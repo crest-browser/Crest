@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x1c, 0x05, 0x4d, 0x42, 0xea, 0xb2, 0xe5, 0x4e, 0x3a, 0x30, 0x0c, 0x89, 0x74, 0xc8, 0xd7, 0x60, 0x51, 0xff, 0x3d, 0x62, 0xc0, 0xcc, 0xce, 0x96, 0x20, 0x7f, 0xbc, 0xee, 0x76, 0x97, 0x53, 0xee
+        0xd5, 0xe4, 0x3c, 0xfb, 0xaf, 0xc6, 0x1d, 0xbf, 0x98, 0xf1, 0x17, 0x26, 0x85, 0x1c, 0x88, 0xa8, 0x19, 0x99, 0x76, 0xd0, 0x0c, 0xd7, 0xb8, 0x45, 0x55, 0xa8, 0xd8, 0x5a, 0xfd, 0xf2, 0x7d, 0xee
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -20278,6 +20278,7 @@ public static class ContractCodec {
             ReadQuickWindowArchivePolicy(reader),
             reader.ReadBool(),
             reader.ReadBool(),
+            reader.ReadBool(),
             reader.ReadList(() => ReadLinkRoute(reader)),
             reader.ReadList(() => ReadRememberedSite(reader)));
     }
@@ -20301,6 +20302,7 @@ public static class ContractCodec {
         WriteQuickWindowArchivePolicy(writer, value.ArchivePolicy);
         writer.WriteBool(value.RemembersSpaceBySite);
         writer.WriteBool(value.CleansCopiedLinks);
+        writer.WriteBool(value.OpensQuickWindowsOverFullScreenApps);
         writer.WriteCount(value.Routes.Count);
         foreach (var itemRoutes in value.Routes) {
             WriteLinkRoute(writer, itemRoutes);

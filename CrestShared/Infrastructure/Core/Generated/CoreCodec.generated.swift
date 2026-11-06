@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x1c, 0x05, 0x4d, 0x42, 0xea, 0xb2, 0xe5, 0x4e, 0x3a, 0x30, 0x0c, 0x89, 0x74, 0xc8, 0xd7, 0x60, 0x51, 0xff, 0x3d, 0x62, 0xc0, 0xcc, 0xce, 0x96, 0x20, 0x7f, 0xbc, 0xee, 0x76, 0x97, 0x53, 0xee
+        0xd5, 0xe4, 0x3c, 0xfb, 0xaf, 0xc6, 0x1d, 0xbf, 0x98, 0xf1, 0x17, 0x26, 0x85, 0x1c, 0x88, 0xa8, 0x19, 0x99, 0x76, 0xd0, 0x0c, 0xd7, 0xb8, 0x45, 0x55, 0xa8, 0xd8, 0x5a, 0xfd, 0xf2, 0x7d, 0xee
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -19806,6 +19806,7 @@ extension LinkPreferences {
         let archivePolicy = try QuickWindowArchivePolicy(from: &reader)
         let remembersSpaceBySite = try reader.readBool()
         let cleansCopiedLinks = try reader.readBool()
+        let opensQuickWindowsOverFullScreenApps = try reader.readBool()
         let routesCount = try reader.readCount()
         var routes: [LinkRoute] = []
         routes.reserveCapacity(routesCount)
@@ -19820,7 +19821,7 @@ extension LinkPreferences {
             let rememberedSitesElement = try RememberedSite(from: &reader)
             rememberedSites.append(rememberedSitesElement)
         }
-        self.init(destination: destination, destinationSpaceID: destinationSpaceID, focusesNewTabs: focusesNewTabs, followsMovedTabs: followsMovedTabs, opensPeekAutomatically: opensPeekAutomatically, peekModifier: peekModifier, dragsLinksToPeek: dragsLinksToPeek, dimsPageBehindPeek: dimsPageBehindPeek, archivePolicy: archivePolicy, remembersSpaceBySite: remembersSpaceBySite, cleansCopiedLinks: cleansCopiedLinks, routes: routes, rememberedSites: rememberedSites)
+        self.init(destination: destination, destinationSpaceID: destinationSpaceID, focusesNewTabs: focusesNewTabs, followsMovedTabs: followsMovedTabs, opensPeekAutomatically: opensPeekAutomatically, peekModifier: peekModifier, dragsLinksToPeek: dragsLinksToPeek, dimsPageBehindPeek: dimsPageBehindPeek, archivePolicy: archivePolicy, remembersSpaceBySite: remembersSpaceBySite, cleansCopiedLinks: cleansCopiedLinks, opensQuickWindowsOverFullScreenApps: opensQuickWindowsOverFullScreenApps, routes: routes, rememberedSites: rememberedSites)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -19840,6 +19841,7 @@ extension LinkPreferences {
         archivePolicy.encode(into: &writer)
         writer.writeBool(remembersSpaceBySite)
         writer.writeBool(cleansCopiedLinks)
+        writer.writeBool(opensQuickWindowsOverFullScreenApps)
         writer.writeCount(routes.count)
         for element0 in routes {
             element0.encode(into: &writer)
