@@ -29,7 +29,10 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                 title: space => new SettingsLiteralText(space.Settings.Name),
                 choosing: (context, space) => new ChooseExternalLinkDestination(context.Links.Destination, space.Id),
                 icon: space => space.MenuIcon,
-                offered: context => context.Links.Destination.AsksForSpace)
+                offered: context => context.Links.Destination.AsksForSpace),
+            new SwitchRowDescription(SettingsItem.OpensQuickWindowsOverFullScreenApps, LinkBehavior.OpensQuickWindowsOverFullScreenApps,
+                offered: context => context.Platform.OpensQuickWindowsOverFullScreenApps
+                    && context.Links.Destination.OpensQuickWindow)
         ]),
         new(SettingsSection.QuickWindow, [
             new MenuChoiceRowDescription<QuickWindowArchivePolicy>(SettingsItem.QuickWindowArchivePolicy,
