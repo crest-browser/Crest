@@ -206,7 +206,7 @@ final class BrowserWebFocusRestorationController {
     func restoreIfNeeded(
         in host: NSView,
         gate: BrowserWebFocusRestorationGate,
-        applicationIsActive: Bool = NSApp.isActive,
+        applicationIsActive: Bool? = nil,
         accessibilityOwnsFocus: Bool =
             NSWorkspace.shared.isVoiceOverEnabled
             || NSApp.isFullKeyboardAccessEnabled,
@@ -239,7 +239,7 @@ final class BrowserWebFocusRestorationController {
                 hasPendingCandidate: true,
                 candidateBelongsToWebView: true,
                 windowIsKey: windowIsKey ?? window.isKeyWindow,
-                applicationIsActive: applicationIsActive,
+                applicationIsActive: applicationIsActive ?? Self.takesKeyboard(window),
                 windowHasAttachedSheet: window.attachedSheet != nil,
                 menuIsTracking: menuIsTracking,
                 accessibilityOwnsFocus: accessibilityOwnsFocus,
@@ -271,7 +271,7 @@ final class BrowserWebFocusRestorationController {
     func takeUnheldKeyboard(
         in host: NSView,
         gate: BrowserWebFocusRestorationGate,
-        applicationIsActive: Bool = NSApp.isActive,
+        applicationIsActive: Bool? = nil,
         menuIsTracking: Bool = BrowserMenuTrackingMonitor.shared.isTracking,
         windowIsKey: Bool? = nil
     ) -> Bool {
@@ -279,7 +279,7 @@ final class BrowserWebFocusRestorationController {
             currentOwner(window.firstResponder, candidate: nil, host: host) == .neutral,
             gate.allowsTakingUnheldKeyboard(
                 windowIsKey: windowIsKey ?? window.isKeyWindow,
-                applicationIsActive: applicationIsActive,
+                applicationIsActive: applicationIsActive ?? Self.takesKeyboard(window),
                 windowHasAttachedSheet: window.attachedSheet != nil,
                 menuIsTracking: menuIsTracking
             )
@@ -320,6 +320,13 @@ final class BrowserWebFocusRestorationController {
 
     private static func isView(_ view: NSView, containedIn ancestor: NSView) -> Bool {
         view === ancestor || view.isDescendant(of: ancestor)
+    }
+
+    /// Whether `window` takes the keyboard while it is key: always while
+    /// Crest is active, and while it is not for a panel that leaves another
+    /// app active, as a Quick Window over a full-screen app can.
+    private static func takesKeyboard(_ window: NSWindow) -> Bool {
+        NSApp.isActive || window.styleMask.contains(.nonactivatingPanel)
     }
 }
 
