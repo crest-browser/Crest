@@ -48,9 +48,9 @@ enum BrowserPictureInPictureScript {
           \#(BrowserMediaPlayerPolicyScript.source)
           // A video floats only while it plays, and plays with sound unless the
           // person lets muted video float too. A muted video, or one without an
-          // audio track, is otherwise a preview or decoration.
+          // enabled audio track, is otherwise a preview or decoration.
           const hasSound = video => !video.muted && video.volume > 0
-            && (video.audioTracks ? video.audioTracks.length > 0 : true);
+            && (video.audioTracks ? Array.from(video.audioTracks).some(track => track.enabled) : true);
           const potentiallyPlayable = video => !video.paused && !video.ended && video.readyState >= 2
             && video.videoWidth > 0 && video.videoHeight > 0
             && !video.disablePictureInPicture && !video.controlsList?.contains('nopictureinpicture');
