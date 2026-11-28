@@ -374,6 +374,7 @@ class SystemVideoPictureInPictureWindow final
   void SetPreviousSlideButtonVisibility(bool visible) override {}
   void SetMediaPosition(const media_session::MediaPosition& position) override {
     position_ = position;
+    seek_target_.reset();
     ReportPlaybackState();
   }
   void SetSourceTitle(const std::u16string& title) override {}
@@ -551,10 +552,12 @@ class SystemVideoPictureInPictureWindow final
     if (!position_)
       return;
     base::TimeDelta target =
-        position_->GetPosition() + base::Seconds(interval);
+        seek_target_.value_or(position_->GetPosition()) +
+        base::Seconds(interval);
     target = std::max(target, base::TimeDelta());
     if (!position_->duration().is_max())
       target = std::min(target, position_->duration());
+    seek_target_ = target;
     controller_->SeekTo(target);
   }
 
@@ -583,6 +586,9 @@ class SystemVideoPictureInPictureWindow final
   viz::SurfaceId surface_;
   gfx::Size natural_size_{320, 180};
   std::optional<media_session::MediaPosition> position_;
+  // Where the last seek went, which a skip starts from until the engine
+  // reports the video's position again.
+  std::optional<base::TimeDelta> seek_target_;
   bool is_playing_ = false;
   bool system_closing_ = false;
   bool exit_requested_ = false;

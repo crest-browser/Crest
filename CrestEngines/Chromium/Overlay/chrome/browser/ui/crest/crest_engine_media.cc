@@ -353,7 +353,15 @@ void PageMedia::PlayerStopped(const content::MediaPlayerId& id) {
   playing_videos_.erase(id);
   playing_players_.erase(id);
   sounding_.erase(id);
-  if (previews_.erase(id)) {
+  const bool was_preview = previews_.erase(id) > 0;
+  // Once no player plays, nothing is playing, also in a muted tab, whose
+  // session the engine leaves inactive and whose playback stood till now.
+  const bool stopped_playing = playing_players_.empty() && (last_playing_ || shown_playing_);
+  if (stopped_playing) {
+    last_playing_ = false;
+    shown_playing_ = false;
+  }
+  if (was_preview || stopped_playing) {
     Publish();
   }
 }

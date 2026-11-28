@@ -311,7 +311,8 @@ void ScreenSharingPicker::WithdrawOffer() {
 // leave it out, and the only one when it asked to share its own tab.
 std::vector<content::WebContents*> ScreenSharingPicker::ShareableTabs() const {
   std::vector<content::WebContents*> tabs;
-  content::WebContents* own = RequestingTab();
+  // A page's floating document asks as the page's own tab.
+  content::WebContents* own = ShownContents(RequestingTab());
   if (!own) {
     return tabs;
   }
@@ -425,9 +426,12 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
     site = TabName(capturer_.get());
   }
   Add(shared_.get(), l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_CURRENT_TAB_LABEL, site));
-  if (capturer_ && capturer_.get() != shared_.get()) {
+  // A page's floating document captures for the page, whose tab shows the
+  // bar and its stop control.
+  content::WebContents* capturing = ShownContents(capturer_.get());
+  if (capturing && capturing != shared_.get()) {
     const std::u16string shared_name = TabName(shared_.get());
-    Add(capturer_.get(),
+    Add(capturing,
         shared_name.empty()
             ? l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_UNTITLED_TAB_LABEL, site)
             : l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_TAB_LABEL, shared_name, site));
