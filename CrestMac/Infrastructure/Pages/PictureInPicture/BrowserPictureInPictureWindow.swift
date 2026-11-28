@@ -67,9 +67,15 @@ final class BrowserPictureInPictureWindow: NSPanel {
         }
     }
 
+    /// A control group's view, which acts on the first click even while the
+    /// panel is not key, as the system's player does.
+    private final class ControlHost<Content: View>: NSHostingView<Content> {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    }
+
     private final class PointerSurface: NSView {
         weak var player: BrowserPictureInPictureWindow?
-        weak var controls: NSView?
+        var controls: [NSView] = []
         private var tracking: NSTrackingArea?
 
         override func layout() {
@@ -91,10 +97,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
         override func hitTest(_ point: NSPoint) -> NSView? {
             let local = convert(point, from: superview)
             guard bounds.contains(local) else { return nil }
-            if let controls, player?.controlsVisible == true, controls.alphaValue > 0.01,
-                controls.frame.contains(local)
+            let shown = { (control: NSView) in !control.isHidden && control.alphaValue > 0.01 }
+            if player?.controlsVisible == true,
+                let control = controls.first(where: { shown($0) && $0.frame.contains(local) })
             {
-                return controls.hitTest(local) ?? controls
+                return control.hitTest(local) ?? control
             }
             return self
         }
@@ -128,13 +135,25 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private static let flyDuration: CFTimeInterval = 0.26
     private static let settleDuration: CFTimeInterval = 0.18
     private static let controlsFadeDuration: TimeInterval = 0.14
+    /// How far the controls sit inside the video's edge.
+    private static let controlInset: CGFloat = CrestSpacing.small
+    /// The smallest video heights that still fit the timeline, and the
+    /// corner controls above it.
+    private static let timelineMinimumHeight: CGFloat = 118
+    private static let cornersMinimumHeight: CGFloat = 84
 
     // MARK: - Variables
 
     let videoContainer = NSView()
     private let surface = PointerSurface()
     private let backdrop = NSHostingView(rootView: BrowserWindowAtmosphere(space: nil))
-    private var controls: NSHostingView<BrowserPictureInPictureControls>?
+    /// Where the video is, which the engine reports and the controls draw.
+    let playback = BrowserPictureInPicturePlayback()
+    private var leave: NSView?
+    private var settings: NSView?
+    private var transport: NSView?
+    private var timeline: NSView?
+    private var controls: [NSView] { [leave, settings, transport, timeline].compactMap(\.self) }
     private var frameAppearance: BrowserDeviceAppearanceStore.PictureInPictureAppearance
     private var borderWidth: CGFloat { frameAppearance.borderWidth }
     private var refreshPending = false
@@ -149,15 +168,11 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private var pointerIsInside = false
     private var controlsVisible = false
     var onPlayback: (Bool) -> Void = { _ in }
+    /// Moves within the video by an interval in seconds, back when negative.
+    var onSkip: (TimeInterval) -> Void = { _ in }
     var onRestore: () -> Void = {}
     var onSettings: () -> Void = {}
     var onClose: () -> Void = {}
-
-    var isPlaying: Bool {
-        didSet {
-            if isPlaying != oldValue { controls?.rootView = controlContent }
-        }
-    }
 
     var restingFrame: CGRect { isPresenting || frameAnimation != nil ? destination : frame }
 
@@ -166,7 +181,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     // MARK: - Initializers
 
-    init(videoSize: CGSize, restingFrame: CGRect?, sourceScreen: NSScreen?, isPlaying: Bool) {
+    init(videoSize: CGSize, restingFrame: CGRect?, sourceScreen: NSScreen?) {
         let workArea =
             NSScreen.screens.first {
                 guard let restingFrame else { return false }
@@ -177,7 +192,6 @@ final class BrowserPictureInPictureWindow: NSPanel {
         let appearance = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
         self.aspect = aspect
         frameAppearance = appearance
-        self.isPlaying = isPlaying
         let border = appearance.borderWidth * 2
         let width = min(
             restingFrame?.width ?? Self.initialWidth, workArea.width, (workArea.height - border) * aspect + border)
@@ -215,18 +229,20 @@ final class BrowserPictureInPictureWindow: NSPanel {
         surface.addSubview(videoContainer)
         contentView = surface
 
-        let controls = NSHostingView(rootView: controlContent)
-        let sizeOfControls = controls.fittingSize
-        controls.frame = CGRect(
-            x: round((surface.bounds.width - sizeOfControls.width) / 2),
-            y: round(surface.bounds.height - sizeOfControls.height - Self.inset - borderWidth),
-            width: sizeOfControls.width, height: sizeOfControls.height)
-        controls.alphaValue = 0
-        surface.addSubview(controls)
+        let actions = controlActions
+        leave = ControlHost(rootView: BrowserPictureInPictureControls.Leave(actions: actions))
+        settings = ControlHost(rootView: BrowserPictureInPictureControls.Settings(actions: actions))
+        transport = ControlHost(
+            rootView: BrowserPictureInPictureControls.Transport(playback: playback, actions: actions))
+        timeline = ControlHost(rootView: BrowserPictureInPictureControls.Timeline(playback: playback, actions: actions))
+        for control in controls {
+            control.alphaValue = 0
+            surface.addSubview(control)
+        }
         surface.controls = controls
-        self.controls = controls
         layoutContent()
         observeAppearance()
+        observePlayback()
     }
 
     // MARK: - Actions - Presentation
@@ -338,16 +354,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         if let video, video.superview === videoContainer, video.frame != videoContainer.bounds {
             video.frame = videoContainer.bounds
         }
-        if let controls {
-            let controlsSize = controls.frame.size
-            let nextOrigin = NSPoint(
-                x: round((bounds.width - controlsSize.width) / 2),
-                y: round(bounds.height - controlsSize.height - Self.inset - borderWidth)
-            )
-            if controls.frame.origin != nextOrigin {
-                controls.setFrameOrigin(nextOrigin)
-            }
-        }
+        layoutControls(in: bounds.insetBy(dx: Self.controlInset + borderWidth, dy: Self.controlInset + borderWidth))
         CATransaction.commit()
     }
 
@@ -386,16 +393,66 @@ final class BrowserPictureInPictureWindow: NSPanel {
         }
     }
 
-    private var controlContent: BrowserPictureInPictureControls {
-        BrowserPictureInPictureControls(
-            isPlaying: isPlaying,
+    private var controlActions: BrowserPictureInPictureControls.Actions {
+        BrowserPictureInPictureControls.Actions(
             playPause: { [weak self] in
                 guard let self else { return }
-                onPlayback(!isPlaying)
+                onPlayback(!playback.isPlaying)
+            },
+            skip: { [weak self] interval in
+                guard let self else { return }
+                let target = playback.elapsed(at: Date()) + interval
+                playback.moved(to: target)
+                onSkip(interval)
+            },
+            seek: { [weak self] time in
+                guard let self else { return }
+                let interval = playback.interval(to: time)
+                playback.moved(to: time)
+                onSkip(interval)
             },
             restore: { [weak self] in self?.onRestore() },
             settings: { [weak self] in self?.onSettings() },
             close: { [weak self] in self?.onClose() })
+    }
+
+    /// Lays the control groups out in `area`, the video's frame less a margin:
+    /// leaving at the top's leading corner, Settings at its trailing corner,
+    /// playback in the middle and the timeline along the bottom. A player too
+    /// small for a group leaves it out.
+    private func layoutControls(in area: CGRect) {
+        func fit(_ control: NSView?, at origin: (CGSize) -> CGPoint) {
+            guard let control else { return }
+            let size = control.fittingSize
+            let frame = CGRect(origin: origin(size), size: size).integral
+            if control.frame != frame { control.frame = frame }
+        }
+        fit(leave) { CGPoint(x: area.minX, y: area.maxY - $0.height) }
+        fit(settings) { CGPoint(x: area.maxX - $0.width, y: area.maxY - $0.height) }
+        fit(transport) { CGPoint(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2) }
+        if let timeline {
+            let height = timeline.fittingSize.height
+            let frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height).integral
+            if timeline.frame != frame { timeline.frame = frame }
+            timeline.isHidden =
+                !BrowserPictureInPictureControls.Timeline.shows(playback) || area.height < Self.timelineMinimumHeight
+        }
+        let roomy = area.height >= Self.cornersMinimumHeight
+        leave?.isHidden = !roomy
+        settings?.isHidden = !roomy
+    }
+
+    /// Lays the controls out again when the video starts or stops offering a
+    /// timeline or skipping.
+    private func observePlayback() {
+        withObservationTracking {
+            _ = BrowserPictureInPictureControls.Timeline.shows(playback)
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.layoutContent()
+                self?.observePlayback()
+            }
+        }
     }
 
     override func becomeKey() {
@@ -416,17 +473,17 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     private func updateControlVisibility(animated: Bool = true) {
         let shouldShow = drag?.resizes != true && (pointerIsInside || isKeyWindow)
-        guard shouldShow != controlsVisible, let controls else { return }
+        guard shouldShow != controlsVisible else { return }
         controlsVisible = shouldShow
         let targetAlpha: CGFloat = shouldShow ? 1 : 0
         if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = Self.controlsFadeDuration
                 context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                controls.animator().alphaValue = targetAlpha
+                for control in controls { control.animator().alphaValue = targetAlpha }
             }
         } else {
-            controls.alphaValue = targetAlpha
+            for control in controls { control.alphaValue = targetAlpha }
         }
     }
 
