@@ -59,7 +59,8 @@ struct BrowserDetailContent: View {
             BrowserLivePageContent(
                 page: page,
                 browser: browser,
-                pages: pages
+                pages: pages,
+                spaceAccess: spaceAccess
             )
         case .unloaded, .automaticRestore:
             BrowserUnloadedPageSurface()

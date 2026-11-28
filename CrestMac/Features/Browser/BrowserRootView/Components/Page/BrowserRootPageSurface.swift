@@ -99,7 +99,7 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
             // over the page the window shows, or here when it shows none.
             .overlay {
                 if isInteractive, !model.spaceAccess.isLocked(space), model.pages.commandPage == nil {
-                    BrowserOffScreenShareRequest(pages: model.pages)
+                    BrowserOffScreenShareRequest(pages: model.pages, spaceAccess: model.spaceAccess)
                 }
             }
             .environment(\.browserPagePresentationWindowID, model.windowState?.id)

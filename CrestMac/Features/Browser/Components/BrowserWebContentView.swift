@@ -10,6 +10,9 @@ struct BrowserWebContentView: View {
     /// Whether a Quick Window shows the page, whose page commands always act
     /// on it; a browser window's pool names the page they act on.
     var isQuickWindowPage = false
+    /// Which Spaces are locked. A browser window's page passes it to show
+    /// what another of the window's pages asks to share.
+    var spaceAccess: BrowserSpaceAccessController? = nil
 
     @Environment(\.browserWebFocusRestorationGate)
     private var browserFocusRestorationGate
@@ -32,8 +35,7 @@ struct BrowserWebContentView: View {
                     tabPlacement: pages.shareTabPlacement(ofPage:),
                     offersPage: { pages.offersToShare($0, from: page) },
                     goToSharingCounterpart: sharingCounterpartActivation,
-                    offScreenShareRequest: showsOffScreenShareRequest
-                        ? BrowserOffScreenShareRequest(pages: pages) : nil
+                    offScreenShareRequest: offScreenShareRequest
                 )
                 .frame(width: layout.contentSize.width, height: layout.contentSize.height)
                 .scaleEffect(layout.scale)
@@ -102,7 +104,13 @@ struct BrowserWebContentView: View {
     /// not on screen, asks to share: it is the window's page, in a browser
     /// window rather than a Quick Window.
     private var showsOffScreenShareRequest: Bool {
-        !isQuickWindowPage && pages.commandPage === page && pages.offScreenShareRequest != nil
+        !isQuickWindowPage && spaceAccess != nil && pages.commandPage === page
+            && pages.offScreenShareRequest != nil
+    }
+
+    private var offScreenShareRequest: BrowserOffScreenShareRequest? {
+        guard showsOffScreenShareRequest, let spaceAccess else { return nil }
+        return BrowserOffScreenShareRequest(pages: pages, spaceAccess: spaceAccess)
     }
 
     private var pagePresentation: PagePresentation {
