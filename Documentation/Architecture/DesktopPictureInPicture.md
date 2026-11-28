@@ -179,14 +179,17 @@ its controls look like.
 
 - **WebKit** applies the checks in Crest's bridge, below.
 - **Chromium** applies them in the engine. Its media session floats its one
-  player with sound, and keeps that player while it is paused, so the session
-  floats only while it plays and offers to float that player, which it does
-  only when the site allows it. A paused player was often paused as it scrolled
-  away and has no picture to show. A page that handles the session's Picture in
-  Picture action itself, as a call floats its own document, decides for itself.
-  A playing video without sound never joins the session: when muted video may
-  float, the one that started playing last floats instead, while it plays or
-  still played as the page left the screen, and only when its page allows it.
+  player with sound, and keeps that player while it is paused or the page mutes
+  it, so the session floats only while it plays and offers to float that
+  player, which it does only when the site allows it, and, unless muted video
+  may float, while the page has not muted it. A paused player was often paused
+  as it scrolled away and has no picture to show. A page that handles the
+  session's Picture in Picture action itself, as a call floats its own
+  document, decides for itself. A video that plays without sound, or in a muted
+  tab, never joins the session (muting a tab takes its players out): when
+  muted video may float, the one that started playing last floats instead,
+  while it plays or still played as the page left the screen, and only when its
+  page allows it.
 
 ## Recognizing a player in WebKit
 
@@ -197,7 +200,7 @@ and messages are routed by their originating WKWebView.
 Automatic entry requires all of the following:
 
 - A playing video with current frame data and nonzero video dimensions, with
-  sound (not muted, a volume above zero and an audio track) unless muted video
+  sound (not muted, a volume above zero and an enabled audio track) unless muted video
   may float.
 - A rendered player at least 160 × 90 CSS pixels intersecting the viewport.
 - WebKit presentation support and no website PiP opt-out

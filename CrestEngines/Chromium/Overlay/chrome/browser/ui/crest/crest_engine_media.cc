@@ -383,8 +383,17 @@ void PageMedia::PlayerChanged(const content::MediaPlayerId& id, bool has_video, 
   Publish();
 }
 
+void PageMedia::PlayerMuted(const content::MediaPlayerId& id, bool muted) {
+  if (muted) {
+    muted_.insert(id);
+  } else {
+    muted_.erase(id);
+  }
+}
+
 void PageMedia::PlayerDestroyed(const content::MediaPlayerId& id) {
   sounded_.erase(id);
+  muted_.erase(id);
   if (previewed_ == id) {
     previewed_.reset();
   }
@@ -408,6 +417,7 @@ void PageMedia::DocumentChanged() {
   sounding_.clear();
   previews_.clear();
   sounded_.clear();
+  muted_.clear();
 }
 
 // Opening the video a preview showed names nothing new, so what the page named
@@ -463,19 +473,21 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
 
 // Floats the video the person watches, never a paused one; no page gesture is
 // synthesized. The browser's Media Session floats its one player with sound,
-// and keeps that player while it is paused, so it floats only while the
-// session plays and offers to float that player, which it does only when the
-// site allows it. A page that floats its own picture, as a call floats its
-// document, handles the session's action itself and decides. A playing video
-// without sound never joins the session; when muted video may float, the one
-// that started playing last floats instead, while it plays or still played as
-// the page left the screen, and only when its page allows it.
+// and keeps that player while it is paused or the page mutes it, so it floats
+// only while the session plays and offers to float that player, which it does
+// only when the site allows it, and, unless muted video may float, while the
+// page has not muted it. A page that floats its own picture, as a call floats
+// its document, handles the session's action itself and decides. A video that
+// plays without sound, or in a muted tab, never joins the session; when muted
+// video may float, the one that started playing last floats instead, while it
+// plays or still played as the page left the screen, and only when its page
+// allows it.
 bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
   }
   auto* session = content::MediaSession::GetIfExists(contents_);
-  if (session && SessionFloats()) {
+  if (session && SessionFloats(includes_muted)) {
     session->EnterPictureInPicture();
     return true;
   }
@@ -489,7 +501,7 @@ bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
 }
 
-bool PageMedia::SessionFloats() const {
+bool PageMedia::SessionFloats(bool includes_muted) const {
   using Action = media_session::mojom::MediaSessionAction;
   using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
   const auto offers = [this](Action action) { return std::ranges::find(actions_, action) != actions_.end(); };
@@ -497,9 +509,10 @@ bool PageMedia::SessionFloats() const {
   if (offers(Action::kEnterAutoPictureInPicture)) {
     return true;
   }
+  const bool sounds = std::ranges::any_of(sounding_, [this](const auto& id) { return !muted_.contains(id); });
   return info_ && info_->state != SessionState::kInactive &&
          info_->playback_state == media_session::mojom::MediaPlaybackState::kPlaying &&
-         offers(Action::kEnterPictureInPicture);
+         offers(Action::kEnterPictureInPicture) && (includes_muted || sounds);
 }
 
 // The engine's window manager closes the Picture in Picture window, and the

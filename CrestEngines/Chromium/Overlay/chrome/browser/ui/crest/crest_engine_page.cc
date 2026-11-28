@@ -857,6 +857,12 @@ void EnginePage::MediaMetadataChanged(const MediaPlayerInfo& info, const content
   }
 }
 
+void EnginePage::MediaMutedStatusChanged(const content::MediaPlayerId& id, bool muted) {
+  if (media_) {
+    media_->PlayerMuted(id, muted);
+  }
+}
+
 void EnginePage::MediaDestroyed(const content::MediaPlayerId& id) {
   if (media_) {
     media_->PlayerDestroyed(id);
