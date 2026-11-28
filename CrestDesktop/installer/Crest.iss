@@ -2,7 +2,7 @@
 ; administrator: the app in %LOCALAPPDATA%\Crest\Application, its Start menu
 ; shortcut, its Uninstall entry, and its registration as a browser.
 ;
-; Scripts/windows/package-windows.py stages the Application folder (the engine,
+; Scripts/package-windows.py stages the Application folder (the engine,
 ; the core, the interface and update.json) and compiles this script:
 ;
 ;   ISCC /DCrestVersion=0.10.170 /DCrestBuild=1170 /DCrestSource=<staged folder>
@@ -67,7 +67,7 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
 WizardStyle=modern
-SetupIconFile=..\..\CrestEngines\Chromium\Overlay\chrome\app\theme\crest\win\crest.ico
+SetupIconFile=..\..\CrestEngines\Chromium\Layers\Windows\Overlay\chrome\app\theme\crest\win\crest.ico
 UninstallDisplayIcon={app}\{#CrestExe},0
 UninstallDisplayName=Crest
 SetupMutex=CrestSetup
