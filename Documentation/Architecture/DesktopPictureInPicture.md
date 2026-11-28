@@ -70,10 +70,11 @@ the visible tab set. Moving focus between cards in a visible split does not ente
 If multiple cards leave together, the focused card is considered first.
 Entering an unlocked empty Space or start page follows the same departure
 lifecycle. Locking a protected Space withdraws its pages' pending automatic
-requests. A departing WebKit page enters through Crest's bridge in the page,
-after the player checks below. A departing Chromium page that is playing, and
-not already in Picture in Picture, enters through the `EnterPictureInPicture`
-page request, which asks Chromium's media session to move its video.
+requests. A departing page floats a video only as "When a video floats"
+below describes. A WebKit page enters through Crest's bridge in the page. A
+Chromium page that is playing, and not already in Picture in Picture, enters
+through the `EnterPictureInPicture` page request, which asks Chromium's media
+session to move its video.
 
 The Mac app observes app deactivation and macOS desktop departures. Both
 routes ask the originating browser window's page pool to consider the focused
@@ -145,49 +146,66 @@ unloading, navigating, or terminating the source ends its presentation.
 Locking a protected Space also closes its video, including a Space in the
 background, as the core asks.
 
-## Recognizing an interactive player
+## When a video floats
 
-These checks apply to WebKit pages. The bridge runs in a named isolated content
-world in every frame. Popups may
+Automatic entry floats a video only when, as the person leaves its tab, app
+or desktop, the video is playing, never paused or ended, and plays with sound:
+neither the page nor the tab mutes it. Site Settings can block automatic entry
+for a site. Manual entry is not subject to these checks.
+
+Sound marks the video a person is watching. Previews, backgrounds and timeline
+posts play muted, so a muted video never floats on its own, whatever its
+controls look like.
+
+- **WebKit** applies the checks in Crest's bridge, below.
+- **Chromium** applies them through its media session. Only a player that has
+  played with sound joins the session; a muted preview never does, and a muted
+  tab has none. The session keeps a player the person or the page paused, so
+  Crest asks for no entry while the session reports its player paused. Such a
+  player was often paused as it scrolled away, and has no picture to show. A
+  session with no player still asks, so a page that floats its own document,
+  such as a call, keeps doing so.
+
+## Recognizing a player in WebKit
+
+The bridge runs in a named isolated content world in every frame. Popups may
 share a user-content controller, so scripts are installed once per controller
 and messages are routed by their originating WKWebView.
 
 Automatic entry requires all of the following:
 
-- A playing video with current frame data and nonzero video dimensions.
+- A playing video with sound: not muted, a volume above zero and an audio
+  track. It has current frame data and nonzero video dimensions.
 - A rendered player at least 160 × 90 CSS pixels intersecting the viewport.
-- WebKit presentation support and no website PiP opt-out.
-- An interactive video and ancestor chain: hidden, inert, transparent,
-  presentation-only, or pointer-disabled content is excluded.
-- Native video controls, or a nearby custom control surface with multiple
-  buttons and a timeline/slider. A player without a timeline can qualify after
-  trusted interaction with multiple identifiable playback controls.
+- WebKit presentation support and no website PiP opt-out
+  (`disablePictureInPicture` or `controlslist="nopictureinpicture"`).
+- A visible video and ancestor chain: hidden, inert, transparent or
+  presentation-only content is excluded.
 
-Muted playback and looping alone do not disqualify a real player. A lone
-"pause background animation" button does not qualify decoration. Auto-hidden
-custom controls are allowed, while controls removed with `display:none` are
-excluded. A bounded media set is updated from DOM and playback events, with
-coalesced state reports rather than periodic full-document polling.
+A player qualifies whatever its controls, including controls that hide
+themselves and an overlay that takes the pointer from the video. A bounded media set is updated from DOM, playback and volume
+events, with coalesced state reports rather than periodic full-document
+polling.
 
 Parents propagate iframe eligibility across frame boundaries. Each hop checks
 the sender's Window identity, so a cross-origin player can account for its
 embedding frame's presentation role and visibility. The parent messages carry
 only eligibility, never media URLs or page contents.
 
-An iframe with `role="presentation"` is excluded even when it embeds an
-interactive video. Frame eligibility is evaluated separately from the player's
-own controls.
+An iframe with `role="presentation"` is excluded even when it embeds a
+playing video. Frame eligibility is evaluated separately from the player's own
+state.
 
 Classification intentionally favors skipping an ambiguous player over opening
-decorative video. Sites with unusual controls, closed shadow trees, or media
-restrictions may need additional compatibility work. Manual PiP remains a
-separate WebKit capability and is not subject to the automatic classifier.
+decorative video. Sites with closed shadow trees or media restrictions may need
+additional compatibility work. Manual PiP remains a separate WebKit capability
+and is not subject to the automatic classifier.
 
 ## Validation
 
-Retained tests cover slot reservation/cancellation, manual occupancy and DOM
-player eligibility. The core's tests cover ending PiP when a page comes back on
-screen, and the return control's routing to the owning window, Space and tab.
+Retained tests cover the player's resize geometry. The core's tests cover
+ending PiP when a page comes back on screen, and the return control's routing
+to the owning window, Space and tab.
 
 Exercise the actual macOS PiP controls in an isolated app with a disposable video
 fixture on both engines. Check each automatic trigger independently, including

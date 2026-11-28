@@ -29,7 +29,7 @@ enum BrowserPictureInPictureScript {
           const idFor = video => {
             if (!ids.has(video)) {
               ids.set(video, String(++nextID));
-              for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize',
+              for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize', 'volumechange',
                                   'enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']) {
                 video.addEventListener(type, schedule);
               }
@@ -46,8 +46,12 @@ enum BrowserPictureInPictureScript {
           };
           const videos = () => connected(knownVideos);
           \#(BrowserMediaPlayerPolicyScript.source)
+          // A video floats only while it plays with sound. A muted video, or
+          // one without an audio track, is a preview or decoration.
+          const hasSound = video => !video.muted && video.volume > 0
+            && (video.audioTracks ? video.audioTracks.length > 0 : true);
           const potentiallyPlayable = video => !video.paused && !video.ended && video.readyState >= 2
-            && video.videoWidth > 0 && video.videoHeight > 0
+            && video.videoWidth > 0 && video.videoHeight > 0 && hasSound(video)
             && !video.disablePictureInPicture && !video.controlsList?.contains('nopictureinpicture');
           const hasInterest = () => videos().some(video => potentiallyPlayable(video) || isActive(video))
             || connected(interestedFrames).length > 0;
@@ -67,7 +71,7 @@ enum BrowserPictureInPictureScript {
               && bounds.top < innerHeight && bounds.left < innerWidth;
             const eligible = bounds.width >= 160 && bounds.height >= 90 && inViewport
               && video.webkitSupportsPresentationMode?.('picture-in-picture') === true
-              && !isDecorative(video) && hasPlayerControls(video, interacted.has(video));
+              && !isDecorative(video, true);
             return { videoID, eligible,
               score: bounds.width * bounds.height + (interacted.has(video) ? 100000000 : 0) };
           };
@@ -106,7 +110,7 @@ enum BrowserPictureInPictureScript {
           const publishFrameEligibility = (refresh = false) => {
             for (const frame of connected(interestedFrames)) {
               const bounds = frame.getBoundingClientRect();
-              const allowed = parentAllows && !isDecorative(frame)
+              const allowed = parentAllows && !isDecorative(frame, true)
                 && bounds.width >= 160 && bounds.height >= 90
                 && bounds.bottom > 0 && bounds.right > 0
                 && bounds.top < innerHeight && bounds.left < innerWidth;
@@ -175,7 +179,7 @@ enum BrowserPictureInPictureScript {
             updateObservation();
             schedule();
           };
-          for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize',
+          for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize', 'volumechange',
                               'enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']) {
             document.addEventListener(type, observeMedia, true);
           }

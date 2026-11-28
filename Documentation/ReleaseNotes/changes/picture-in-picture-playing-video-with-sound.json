@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "automatic-pip-skips-paused-video",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Leaving a tab no longer floats a video you paused in Picture in Picture, as a black window when it had scrolled out of view."
+    },
+    {
+      "id": "automatic-pip-video-with-sound",
+      "category": "improved",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Automatic Picture in Picture floats only a video that is playing with sound, the same in WebKit and Chromium Spaces. Muted previews and background videos stay on the page, and players whose controls hide themselves now float in WebKit Spaces."
+    }
+  ]
+}
