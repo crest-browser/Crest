@@ -70,7 +70,8 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     /// `available`: `ReturnTabId` when it is one; else, when `walksSiblings`,
     /// the nearest tab in the sidebar the window opened behind the closed one
     /// and has not shown yet, handing the tabs opened behind it to the one it
-    /// showed before, so closing them walks the rest before going back there;
+    /// showed before, or to none, so closing them walks the rest before going
+    /// back;
     /// else, when `walksSiblings` and the window would go back to the tab it
     /// opened the closed one behind, the nearest tab in the sidebar it opened
     /// behind that tab too and has not shown yet; else the one it showed
@@ -83,7 +84,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         if (!walksSiblings) return before ?? space.Neighbor(TabId, available);
         if (followUp.UnvisitedBehind(space.Id, TabId, available) is { Count: > 0 } opened
             && space.Neighbor(TabId, opened) is { } nearest) {
-            if (before is { } previous) followUp.HandOver(space.Id, TabId, previous);
+            followUp.HandOver(space.Id, TabId, before);
             return nearest;
         }
         if (followUp.UnvisitedSiblings(space.Id, TabId, before, available) is { Count: > 0 } siblings

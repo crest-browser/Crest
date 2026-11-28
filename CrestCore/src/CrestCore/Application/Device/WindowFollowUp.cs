@@ -13,7 +13,7 @@ internal sealed class WindowFollowUp(Window? window) {
     private readonly Dictionary<Guid, Guid?> tabs = [];
     private readonly List<(Guid SpaceId, Guid TabId)> dismissed = [];
     private readonly List<(Guid SpaceId, Guid TabId)> behind = [];
-    private readonly List<(Guid SpaceId, Guid From, Guid To)> handedOver = [];
+    private readonly List<(Guid SpaceId, Guid From, Guid? To)> handedOver = [];
     private readonly List<(Guid WindowId, Guid SpaceId, Guid TabId)> departed = [];
 
     /// The window that issued the command, as the command read it; null for a
@@ -28,9 +28,9 @@ internal sealed class WindowFollowUp(Window? window) {
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Behind => behind;
 
     /// The tabs the command closed that the window had opened tabs behind,
-    /// each with the tab those now count as opened behind; see
+    /// each with the tab those now count as opened behind, or none; see
     /// `Window.HandOver`.
-    public IReadOnlyList<(Guid SpaceId, Guid From, Guid To)> HandedOver => handedOver;
+    public IReadOnlyList<(Guid SpaceId, Guid From, Guid? To)> HandedOver => handedOver;
 
     /// The tabs another window gave up to the window that issued the command,
     /// which that window's recent tabs forget.
@@ -59,8 +59,9 @@ internal sealed class WindowFollowUp(Window? window) {
     }
 
     /// Records that the tabs the window opened behind `from` count as opened
-    /// behind `to` once the command commits; see `Window.HandOver`.
-    public WindowFollowUp HandOver(Guid spaceId, Guid from, Guid to) {
+    /// behind `to`, or behind none, once the command commits; see
+    /// `Window.HandOver`.
+    public WindowFollowUp HandOver(Guid spaceId, Guid from, Guid? to) {
         handedOver.Add((spaceId, from, to));
         return this;
     }
