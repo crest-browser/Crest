@@ -115,7 +115,11 @@ def engine_key(repo: Path, host: str = MAC) -> str:
     digest = hashlib.sha256()
     for name in inputs(host, repo):
         path = repo / name
-        files = sorted(p for p in path.rglob("*") if p.is_file()) if path.is_dir() else [path]
+        # Ordered by their path's parts as the Mac and Linux compare them, case
+        # and all, since Windows paths compare without case and would hash a
+        # directory's files in another order, under another key.
+        files = sorted((p for p in path.rglob("*") if p.is_file()),
+                       key=lambda p: p.relative_to(repo).parts) if path.is_dir() else [path]
         if not files or not all(p.is_file() for p in files):
             raise SystemExit(f"Missing engine input: {name}")
         for file in files:

@@ -45,7 +45,7 @@ class EngineHostTests(unittest.TestCase):
     def write(self, name: str, text: str):
         path = self.repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+        path.write_text(text, encoding="utf-8", newline="\n")
 
     def keys(self) -> tuple[str, str]:
         return chromium_engine.engine_key(self.repo, MAC), chromium_engine.engine_key(self.repo, WINDOWS)
@@ -55,6 +55,15 @@ class EngineHostTests(unittest.TestCase):
         self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/browser/ui/crest/crest_desktop_host.cc", "// edited\n")
         self.assertEqual(self.keys()[0], mac)
         self.assertNotEqual(self.keys()[1], windows)
+
+    def test_every_machine_computes_the_same_key(self):
+        # Windows compares paths without case, so a layer whose names sort
+        # differently with case (host-inputs.json beside Overlay) must still
+        # hash in the order the Mac and Linux use, or Windows publishes and
+        # finds its engine under a key no other machine computes.
+        self.write(f"{chromium_engine.LAYERS}/Desktop/Overlay/chrome/app/theme/crest/BRANDING", "COMPANY=Crest\n")
+        self.assertEqual(chromium_engine.engine_key(self.repo, WINDOWS),
+                         "eb11641b270ead01105f87fea16e003b78945397ab33540970bb8f1d1d6bf07b")
 
     def test_a_shared_change_rekeys_every_host(self):
         mac, windows = self.keys()
