@@ -14,6 +14,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
@@ -74,6 +75,17 @@ content::WebContents* SharedTab(const DesktopMediaID& media_id) {
   return frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
 }
 
+// The tab whose page Crest shows for `contents`: `contents` itself, or, for
+// the window a page's document floats in Picture in Picture, the page that
+// opened it, which answers for that window.
+content::WebContents* ShownContents(content::WebContents* contents) {
+  if (!contents || EngineBinding::Get().PageFor(contents)) {
+    return contents;
+  }
+  PictureInPictureWindowManager* manager = PictureInPictureWindowManager::GetInstance();
+  return manager->GetChildWebContents() == contents ? manager->GetWebContents() : contents;
+}
+
 // A tab named as its sidebar row names it: its title, or its site when it
 // has none.
 std::u16string TabName(content::WebContents* tab) {
@@ -106,9 +118,11 @@ void ScreenSharingPicker::Show(const Params& params,
                                DoneCallback done_callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   done_ = std::move(done_callback);
-  // Only a page Crest shows has a Space whose choices answer it. The refusal
-  // is posted, since the caller still holds this picker.
-  EnginePage* page = params.web_contents ? EngineBinding::Get().PageFor(params.web_contents) : nullptr;
+  // Only a page Crest shows has a Space whose choices answer it, and a page's
+  // floating document asks as that page. The refusal is posted, since the
+  // caller still holds this picker.
+  content::WebContents* shown = ShownContents(params.web_contents);
+  EnginePage* page = shown ? EngineBinding::Get().PageFor(shown) : nullptr;
   if (!page) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&ScreenSharingPicker::Finish, weak_factory_.GetWeakPtr(),
@@ -121,7 +135,7 @@ void ScreenSharingPicker::Show(const Params& params,
   }
   Observe(params.web_contents);
   question_ = EngineBinding::Get().Prompts().AskToShareScreen(
-      page->id(), origin_, params.web_contents->GetLastCommittedURL(),
+      page->id(), origin_, shown->GetLastCommittedURL(),
       base::BindOnce(&ScreenSharingPicker::Answered, weak_factory_.GetWeakPtr()));
 }
 
@@ -443,7 +457,7 @@ void TabSharingIndicator::MarkShared(bool shared) {
   if (EnginePage* page = shared_ ? EngineBinding::Get().PageFor(shared_.get()) : nullptr) {
     page->SharedChanged(shared);
   }
-  if (EnginePage* page = capturer_ ? EngineBinding::Get().PageFor(capturer_.get()) : nullptr) {
+  if (EnginePage* page = capturer_ ? EngineBinding::Get().PageFor(ShownContents(capturer_.get())) : nullptr) {
     page->SharingChanged(shared);
   }
 }
@@ -518,7 +532,7 @@ bool AllowsScreenCapture(content::WebContents* contents, const content::DesktopM
     }
   }
   missing = true;
-  if (EnginePage* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr) {
+  if (EnginePage* page = contents ? EngineBinding::Get().PageFor(ShownContents(contents)) : nullptr) {
     EngineBinding::Get().Present(engine::ScreenCaptureAccessMissing{.page_id = page->id()});
   }
   return false;
