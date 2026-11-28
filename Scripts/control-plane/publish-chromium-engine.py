@@ -165,7 +165,9 @@ def publish(args):
             zip_engine(source / HOST_OUTPUT, runtime, archive)
         digest = sha256(archive)
         checksum = Path(temporary) / f"{asset}.sha256"
-        checksum.write_text(f"{digest}  {asset}\n")
+        # LF on every machine: release packaging checks it with `sha256sum -c`,
+        # which reads a Windows line ending as part of the file's name.
+        checksum.write_text(f"{digest}  {asset}\n", encoding="utf-8", newline="\n")
         print(f"Packaged {asset} ({archive.stat().st_size // (1 << 20)} MiB, sha256 {digest}).")
         if args.dry_run:
             return
@@ -180,7 +182,8 @@ def publish(args):
             details = {"host": host, "configuration": "performance", "architectures": [target]}
         provenance.write_text(json.dumps({"schemaVersion": 1, "engineKey": key,
             "chromium": lock["chromium"]["version"], "sourceArchiveSHA256": lock["chromium"]["sourceArchiveSha256"],
-            **details, "archiveSHA256": digest, "sourceCommit": source_commit}, indent=2) + "\n")
+            **details, "archiveSHA256": digest, "sourceCommit": source_commit}, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
         purpose = ("an unpublished candidate for review. Release packaging never reads it; a maintainer publishes "
                    f"the engine as `{chromium_engine.release_tag(key)}`" if args.candidate else "for release packaging")
         hosted = "Crest's native host" if mac else f"Crest's desktop host, for {host}"
