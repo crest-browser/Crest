@@ -101,6 +101,45 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void PuttingAPageAwayShowsTheTabsItOpenedBehindItFirst() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Last));
+        Guid Behind(bool loads = true) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, PlacesAsNewTab: true));
+            if (loads) Load(device, window, fixture.Space, id);
+            return id;
+        }
+        Load(device, window, fixture.Space, fixture.Last);
+        Load(device, window, fixture.Space, fixture.Pinned);
+
+        // Two links opened behind a pinned page, at the top of the open tabs:
+        // putting its page away shows the nearer, closing that shows the
+        // other, and closing the other goes back to the tab shown before.
+        device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
+        Guid first = Behind(), second = Behind();
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Pinned));
+        Assert.Equal(second, device.Tab(window, fixture.Space));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, second));
+        Assert.Equal(first, device.Tab(window, fixture.Space));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, first));
+        Assert.Equal(fixture.Last, device.Tab(window, fixture.Space));
+
+        // It never shows one whose page it would have to load, and once the
+        // window has shown the rest it goes back.
+        device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
+        var read = Behind();
+        Behind(loads: false);
+        device.Send(new ShowTab(window, fixture.Space, read));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Last));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Pinned));
+        Assert.Equal(fixture.Last, device.Tab(window, fixture.Space));
+    }
+
+    [Fact]
     public void ClosingATabOpenedBehindWalksTheTabsOpenedWithItBeforeReturning() {
         var fixture = new BatchSpace();
         using var device = new TestDevice(fixture.Session);
