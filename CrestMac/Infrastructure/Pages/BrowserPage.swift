@@ -831,6 +831,32 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
             point: point, presses: presses, revision: (agentPointer?.revision ?? 0) &+ 1)
     }
 
+    /// Runs `act`, which sends an agent's input to the page, with Crest's
+    /// credential suggestions shut: the popup on show closes before any of
+    /// the input reaches the page, and no field offers one and no key
+    /// answers one until the engine has delivered all the input it took,
+    /// after `act` stopped waiting for it too.
+    func whileAgentActs<Value, Failure: Error>(
+        _ act: () async throws(Failure) -> Value
+    ) async throws(Failure) -> Value {
+        let input = await credentialSession.beginAgentInput(
+            evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+        let result: Result<Value, Failure>
+        do throws(Failure) {
+            result = .success(try await act())
+        } catch {
+            result = .failure(error)
+        }
+        let enginePage = enginePage
+        Task { @MainActor [weak self] in
+            await enginePage.inputsDelivered()
+            guard let self else { return }
+            await credentialSession.endAgentInput(
+                input, evaluate: credentialEvaluator, inMainFrame: credentialMainFrameEvaluator)
+        }
+        return try result.get()
+    }
+
     // MARK: - Actions - Reader and info bars
 
     func refreshReaderModeAvailability() async {
@@ -914,6 +940,15 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         guard let scripting = pageEngine.contentScripting else { return engineAdapter.credentialEvaluator }
         return { body, arguments, frame in
             try await scripting.callAsyncJavaScript(body, arguments: arguments, in: frame)
+        }
+    }
+
+    /// Calls on the credential bridge of the page's current main document go
+    /// through the same channel.
+    var credentialMainFrameEvaluator: BrowserCredentialSession.EvaluateInMainFrame? {
+        guard let scripting = pageEngine.contentScripting else { return engineAdapter.credentialMainFrameEvaluator }
+        return { body, arguments in
+            try await scripting.callAsyncJavaScriptInMainFrame(body, arguments: arguments)
         }
     }
 

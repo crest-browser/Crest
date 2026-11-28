@@ -12,7 +12,7 @@ struct BrowserCredentialFormEvent: Hashable, Sendable, Decodable {
 
     /// A field the person focused. It never carries a password.
     static let focus = BrowserCredentialFormEvent(
-        name: "focus", captureEvent: .focus, closesFillWhenRefused: true,
+        name: "focus", captureEvent: .focus, closesFillWhenRefused: true, drivesPopup: true,
         accepts: { message in
             guard message.formID != nil, message.readingID != nil, message.isTrustedUserEvent,
                 let fields = message.fields, let focused = message.focusedField,
@@ -58,7 +58,7 @@ struct BrowserCredentialFormEvent: Hashable, Sendable, Decodable {
     /// carries the key and nothing else, so it can only move or answer the
     /// popup already on show.
     static let key = BrowserCredentialFormEvent(
-        name: "key", captureEvent: nil,
+        name: "key", captureEvent: nil, drivesPopup: true,
         accepts: { message in
             message.formID != nil
                 && message.isTrustedUserEvent
@@ -99,6 +99,11 @@ struct BrowserCredentialFormEvent: Hashable, Sendable, Decodable {
     /// submit against this event.
     let weighsPendingCandidate: Bool
 
+    /// Whether the event opens Crest's popup or moves or answers it, which
+    /// only the person's own input may do: none counts while an agent's
+    /// input is on its way to the page.
+    let drivesPopup: Bool
+
     /// Whether a message of this event has the fields it needs and none it
     /// must not carry.
     let accepts: @Sendable (BrowserCredentialFormFields) -> Bool
@@ -107,12 +112,14 @@ struct BrowserCredentialFormEvent: Hashable, Sendable, Decodable {
 
     private init(
         name: String, captureEvent: CredentialCaptureEvent?, closesFillWhenRefused: Bool = false,
-        weighsPendingCandidate: Bool = false, accepts: @escaping @Sendable (BrowserCredentialFormFields) -> Bool
+        weighsPendingCandidate: Bool = false, drivesPopup: Bool = false,
+        accepts: @escaping @Sendable (BrowserCredentialFormFields) -> Bool
     ) {
         self.name = name
         self.captureEvent = captureEvent
         self.closesFillWhenRefused = closesFillWhenRefused
         self.weighsPendingCandidate = weighsPendingCandidate
+        self.drivesPopup = drivesPopup
         self.accepts = accepts
     }
 

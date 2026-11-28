@@ -47,6 +47,7 @@
         var reporter: EnginePageReporter? { nil }
         /// Fills go through the engine's content scripting.
         var credentialEvaluator: BrowserCredentialSession.Evaluate? { nil }
+        var credentialMainFrameEvaluator: BrowserCredentialSession.EvaluateInMainFrame? { nil }
         /// Translation runs through the engine's content scripting, in the
         /// page's main document.
         var translationDocument: BrowserTranslationDocument? { BrowserTranslationDocument(mainFrameOf: native) }
