@@ -4,6 +4,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/functional/callback.h"
@@ -42,8 +43,12 @@ class EnginePrompts final : public content::JavaScriptDialogManager {
 
   bool Settle(const engine::SettleScriptDialog& settlement);
 
+  // The scheme Crest's prompt answers for `challenge`, or nothing for one it
+  // leaves to the engine.
+  static std::optional<engine::AuthenticationScheme> SchemeOf(const net::AuthChallengeInfo& challenge);
+
   // An HTTP challenge for `page`'s load, the `previous_failures`th for the
-  // same server and realm.
+  // same server and realm, in a scheme `SchemeOf` names.
   void Authenticate(const engine::Guid& page,
                     const net::AuthChallengeInfo& challenge,
                     int previous_failures,
