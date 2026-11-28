@@ -36,6 +36,11 @@ enum BrowserPictureInPictureScript {
               video.addEventListener('leavepictureinpicture', () => {
                 if (automatic?.video === video) automatic = null;
               });
+              // Enabling or adding an audio track gives the video sound
+              // without a volume change.
+              for (const type of ['change', 'addtrack', 'removetrack']) {
+                video.audioTracks?.addEventListener(type, schedule);
+              }
             }
             return ids.get(video);
           };

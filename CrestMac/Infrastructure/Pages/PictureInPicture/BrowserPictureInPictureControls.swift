@@ -135,7 +135,8 @@ enum BrowserPictureInPictureControls {
                 onRelease: { fraction in
                     scrubbed = nil
                     actions.seek(fraction * duration)
-                }
+                },
+                onEnd: { scrubbed = nil }
             )
             .frame(minWidth: 72)
             .accessibilityElement()
@@ -171,15 +172,18 @@ enum BrowserPictureInPictureControls {
 
 /// The timeline's bar: how far the video has played along a thin track, with
 /// a handle that a press or drag moves anywhere along it. It follows playback
-/// until a drag takes it, and the video moves when the drag lets go.
+/// until a drag takes it, and the video moves when the drag lets go; a drag
+/// that is cancelled, or a bar that goes, moves nothing.
 private struct BrowserPictureInPictureScrubber: View {
     // MARK: - Variables
 
     let fraction: Double
     let onScrub: (Double) -> Void
     let onRelease: (Double) -> Void
+    /// The drag is over, released or cancelled, or the bar went.
+    let onEnd: () -> Void
 
-    @State private var isDragging = false
+    @GestureState private var isDragging = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     // MARK: - Actions - Drawing
@@ -201,17 +205,16 @@ private struct BrowserPictureInPictureScrubber: View {
             .contentShape(.rect)
             .gesture(
                 DragGesture(minimumDistance: 0)
-                    .onChanged { drag in
-                        isDragging = true
-                        onScrub(min(max(drag.location.x / width, 0), 1))
-                    }
-                    .onEnded { drag in
-                        isDragging = false
-                        onRelease(min(max(drag.location.x / width, 0), 1))
-                    }
+                    .updating($isDragging) { _, dragging, _ in dragging = true }
+                    .onChanged { drag in onScrub(min(max(drag.location.x / width, 0), 1)) }
+                    .onEnded { drag in onRelease(min(max(drag.location.x / width, 0), 1)) }
             )
         }
         .animation(CrestMotion.press.unlessReducingMotion(reduceMotion), value: isDragging)
+        .onChange(of: isDragging) { _, dragging in
+            if !dragging { onEnd() }
+        }
+        .onDisappear(perform: onEnd)
     }
 
     private static let track: CGFloat = 4
