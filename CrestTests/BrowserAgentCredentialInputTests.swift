@@ -44,11 +44,15 @@ final class BrowserAgentCredentialInputTests: XCTestCase {
         try await focus("#email", in: page)
         try await waitUntil("the person's suggestions") { page.credentialFillRequest != nil }
 
+        // Each is checked on its own: an agent's input closes the suggestions
+        // on show, so a later one would hide an earlier one's.
         _ = try await fixture.message("click", tab.merging(["uid": .string(password)]) { $1 })
+        try await Task.sleep(for: .milliseconds(500))
+        XCTAssertNil(page.credentialFillRequest, "An agent's click must not open Crest's suggestions.")
         _ = try await fixture.message(
             "fill", tab.merging(["uid": .string(email), "value": .string("agent@example.com")]) { $1 })
         try await Task.sleep(for: .milliseconds(500))
-        XCTAssertNil(page.credentialFillRequest, "An agent's click or fill must not open Crest's suggestions.")
+        XCTAssertNil(page.credentialFillRequest, "An agent's fill must not open Crest's suggestions.")
 
         try await waitUntil("the person's suggestions after the agent's input") {
             try await focus("#password", in: page)
