@@ -32,7 +32,7 @@ struct BrowserWebContentView: View {
                     pagePresentation: pagePresentation,
                     isPageActive: isQuickWindowPage || pages.commandPage === page,
                     focusRestorationGate: focusRestorationGate,
-                    tabPlacement: pages.shareTabPlacement(ofPage:),
+                    tabPlacement: { pages.shareTabPlacement(ofPage: $0, from: page) },
                     offersPage: { pages.offersToShare($0, from: page) },
                     goToSharingCounterpart: sharingCounterpartActivation,
                     offScreenShareRequest: offScreenShareRequest

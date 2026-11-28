@@ -13,11 +13,11 @@ struct BrowserOffScreenShareRequest: View {
 
     var body: some View {
         if let page = pages.offScreenShareRequest, let offer = page.shareSourceOffer {
-            let offersTabs = pages.browser.spaceModel(page.spaceID).map { !spaceAccess.isLocked($0) } ?? false
+            let offersTabs = pages.shareSpace(of: page).map { !spaceAccess.isLocked($0) } ?? false
             BrowserShareSourcePicker(
                 offer: offer.keeping { offersTabs && pages.offersToShare($0, from: page) },
                 requestingPageID: page.corePage.id,
-                tabPlacement: pages.shareTabPlacement(ofPage:),
+                tabPlacement: { pages.shareTabPlacement(ofPage: $0, from: page) },
                 requestingTabName: "",
                 isOverRequestingTab: false
             ) { choice in
