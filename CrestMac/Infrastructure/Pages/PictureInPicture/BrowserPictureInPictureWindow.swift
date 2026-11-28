@@ -137,10 +137,9 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private static let controlsFadeDuration: TimeInterval = 0.14
     /// How far the controls sit inside the video's edge.
     private static let controlInset: CGFloat = CrestSpacing.small
-    /// The smallest video heights that still fit the timeline, and the
-    /// corner controls above it.
-    private static let timelineMinimumHeight: CGFloat = 118
-    private static let cornersMinimumHeight: CGFloat = 84
+    /// The least room between the playback controls and the groups above and
+    /// below them.
+    private static let controlGap: CGFloat = CrestSpacing.extraSmall
 
     // MARK: - Variables
 
@@ -149,11 +148,10 @@ final class BrowserPictureInPictureWindow: NSPanel {
     private let backdrop = NSHostingView(rootView: BrowserWindowAtmosphere(space: nil))
     /// Where the video is, which the engine reports and the controls draw.
     let playback = BrowserPictureInPicturePlayback()
-    private var leave: NSView?
-    private var settings: NSView?
+    private var top: NSView?
     private var transport: NSView?
     private var timeline: NSView?
-    private var controls: [NSView] { [leave, settings, transport, timeline].compactMap(\.self) }
+    private var controls: [NSView] { [top, transport, timeline].compactMap(\.self) }
     private var frameAppearance: BrowserDeviceAppearanceStore.PictureInPictureAppearance
     private var borderWidth: CGFloat { frameAppearance.borderWidth }
     private var refreshPending = false
@@ -230,8 +228,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         contentView = surface
 
         let actions = controlActions
-        leave = ControlHost(rootView: BrowserPictureInPictureControls.Leave(actions: actions))
-        settings = ControlHost(rootView: BrowserPictureInPictureControls.Settings(actions: actions))
+        top = ControlHost(rootView: BrowserPictureInPictureControls.Top(actions: actions))
         transport = ControlHost(
             rootView: BrowserPictureInPictureControls.Transport(playback: playback, actions: actions))
         timeline = ControlHost(rootView: BrowserPictureInPictureControls.Timeline(playback: playback, actions: actions))
@@ -417,29 +414,40 @@ final class BrowserPictureInPictureWindow: NSPanel {
     }
 
     /// Lays the control groups out in `area`, the video's frame less a margin:
-    /// leaving at the top's leading corner, Settings at its trailing corner,
-    /// playback in the middle and the timeline along the bottom. A player too
-    /// small for a group leaves it out.
+    /// Close, Return to Tab and Settings at the top's middle, playback in the
+    /// middle and the timeline along the bottom. Playback stays centred while
+    /// that leaves the groups room, and otherwise sits between them; a player
+    /// too small for all three leaves the timeline out, then the top group.
     private func layoutControls(in area: CGRect) {
-        func fit(_ control: NSView?, at origin: (CGSize) -> CGPoint) {
+        func place(_ control: NSView?, in frame: CGRect) {
             guard let control else { return }
-            let size = control.fittingSize
-            let frame = CGRect(origin: origin(size), size: size).integral
+            let frame = frame.integral
             if control.frame != frame { control.frame = frame }
         }
-        fit(leave) { CGPoint(x: area.minX, y: area.maxY - $0.height) }
-        fit(settings) { CGPoint(x: area.maxX - $0.width, y: area.maxY - $0.height) }
-        fit(transport) { CGPoint(x: area.midX - $0.width / 2, y: area.midY - $0.height / 2) }
-        if let timeline {
-            let height = timeline.fittingSize.height
-            let frame = CGRect(x: area.minX, y: area.minY, width: area.width, height: height).integral
-            if timeline.frame != frame { timeline.frame = frame }
-            timeline.isHidden =
-                !BrowserPictureInPictureControls.Timeline.shows(playback) || area.height < Self.timelineMinimumHeight
+        let upper = top?.fittingSize ?? CGSize(width: CGFloat.infinity, height: 0)
+        let middle = transport?.fittingSize ?? .zero
+        let lowerHeight = timeline?.fittingSize.height ?? 0
+        var showsTop = upper.width <= area.width
+        var showsTimeline = timeline != nil && BrowserPictureInPictureControls.Timeline.shows(playback)
+        // The lowest and highest playback may sit, clear of the groups shown.
+        func room() -> (low: CGFloat, high: CGFloat) {
+            (
+                area.minY + (showsTimeline ? lowerHeight + Self.controlGap : 0),
+                area.maxY - (showsTop ? upper.height + Self.controlGap : 0) - middle.height
+            )
         }
-        let roomy = area.height >= Self.cornersMinimumHeight
-        leave?.isHidden = !roomy
-        settings?.isHidden = !roomy
+        if room().low > room().high { showsTimeline = false }
+        if room().low > room().high { showsTop = false }
+        let (low, high) = room()
+        let centred = area.midY - middle.height / 2
+        let y = low <= high ? min(max(centred, low), high) : centred
+        place(transport, in: CGRect(x: area.midX - middle.width / 2, y: y, width: middle.width, height: middle.height))
+        place(
+            top,
+            in: CGRect(origin: CGPoint(x: area.midX - upper.width / 2, y: area.maxY - upper.height), size: upper))
+        place(timeline, in: CGRect(x: area.minX, y: area.minY, width: area.width, height: lowerHeight))
+        top?.isHidden = !showsTop
+        timeline?.isHidden = !showsTimeline
     }
 
     /// Lays the controls out again when the video starts or stops offering a

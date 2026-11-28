@@ -1,9 +1,9 @@
 # Desktop Picture in Picture
 
 Crest hosts WebKit and Chromium video in the same floating Picture in Picture
-window, with the controls the system's own player has. Close and Return to Tab
-sit at the top's leading corner and Settings at its trailing corner. Skip back,
-play or pause and skip forward, 10 seconds a step, sit in the middle. A
+window, with the controls the system's own player has. Close, Return to Tab
+and Settings share one capsule at the top. Skip back, a larger play or pause
+and skip forward, 10 seconds a step, sit in the middle. A
 timeline along the bottom shows elapsed and remaining time, and a press or
 drag on its bar moves within the video. A live video shows that it is live
 and offers neither. The controls show while the pointer is over the window

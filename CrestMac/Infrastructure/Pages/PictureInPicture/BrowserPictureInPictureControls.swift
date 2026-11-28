@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// The floating player's controls, laid out as the system's own player lays
-/// them out: closing and returning at the top, playback in the middle and the
-/// timeline along the bottom, each on its own glass.
+/// them out: closing, returning and Settings at the top, playback in the
+/// middle and the timeline along the bottom, each on its own glass.
 enum BrowserPictureInPictureControls {
     // MARK: - Types
 
@@ -16,32 +16,20 @@ enum BrowserPictureInPictureControls {
         let close: () -> Void
     }
 
-    /// Close and Return to Tab, at the top's leading corner.
-    struct Leave: View {
+    /// Close, Return to Tab and Settings, in one capsule at the top's middle.
+    struct Top: View {
         let actions: Actions
 
         var body: some View {
             HStack(spacing: CrestSpacing.extraSmall) {
                 control("Close", symbol: "xmark", action: actions.close)
                 control("Return to Tab", symbol: "pip.exit", action: actions.restore)
+                control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
             }
             .padding(CrestSpacing.extraSmall)
             .crestGlass(in: Capsule())
             .environment(\.colorScheme, .dark)
             .fixedSize()
-        }
-    }
-
-    /// Settings, at the top's trailing corner.
-    struct Settings: View {
-        let actions: Actions
-
-        var body: some View {
-            control("Picture in Picture Settings", symbol: "gearshape", action: actions.settings)
-                .padding(CrestSpacing.extraSmall)
-                .crestGlass(in: Capsule())
-                .environment(\.colorScheme, .dark)
-                .fixedSize()
         }
     }
 

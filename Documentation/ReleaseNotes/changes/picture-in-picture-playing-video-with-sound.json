@@ -22,7 +22,7 @@
       "platforms": [
         "mac"
       ],
-      "message": "The Picture in Picture window has skip back and forward buttons and a timeline you can drag, with elapsed and remaining time, as the system's own player does. Its controls respond to the first click."
+      "message": "The Picture in Picture window plays and pauses from the middle of the video, between skip back and forward buttons, with a timeline you can drag along the bottom showing elapsed and remaining time, as the system's own player does. Close, Return to Tab and Settings stay at the top, and every control responds to the first click."
     },
     {
       "id": "document-pip-shares-screen",
