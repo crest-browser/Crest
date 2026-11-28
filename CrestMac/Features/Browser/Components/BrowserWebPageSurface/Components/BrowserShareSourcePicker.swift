@@ -28,6 +28,13 @@ struct BrowserShareSourcePicker: View {
     /// answer it rather than reaching the page under it.
     @FocusState private var holdsKeyboard: Bool
 
+    /// The chosen tab while the list still offers it. The list follows the
+    /// Space the window shows, so a tab chosen before the person switched
+    /// Spaces, or before its Space locked, is no longer an answer.
+    private var listedSelection: UUID? {
+        offer.tabs.contains { $0.id == selection } ? selection : nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: BrowserWebPageSurfaceMetrics.sharePickerSpacing) {
             header
@@ -146,14 +153,16 @@ struct BrowserShareSourcePicker: View {
             }
             .buttonStyle(.bordered)
             Button {
-                if let selection { answer(.tab(pageID: selection, audio: offer.asksAudio && sharesAudio)) }
+                if let selection = listedSelection {
+                    answer(.tab(pageID: selection, audio: offer.asksAudio && sharesAudio))
+                }
             } label: {
                 Text("Share Tab", comment: "Screen sharing picker button that shares the selected tab.")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(selection == nil)
+            .disabled(listedSelection == nil)
         }
         .controlSize(.large)
     }
