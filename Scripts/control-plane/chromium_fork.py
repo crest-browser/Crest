@@ -838,12 +838,28 @@ def stable_engine_key(repo, repository):
                       capture_output=True).returncode:
         run("git", "-C", repo, "fetch", "--quiet", "--depth=1", "--no-tags", f"https://github.com/{repository}.git",
             f"{ref}:{ref}")
-    archive = subprocess.run(["git", "-C", repo, "archive", "--format=tar", ref, "--", *chromium_engine.INPUTS],
-                             capture_output=True, check=True).stdout
+    def extract(paths, into):
+        archive = subprocess.run(["git", "-C", repo, "archive", "--format=tar", ref, "--", *paths],
+                                 capture_output=True, check=True).stdout
+        with tarfile.open(fileobj=io.BytesIO(archive)) as files:
+            files.extractall(into, filter="data")
+
+    # The release keyed its engine with its own inputs and its own script; a
+    # later branch may key more files, or key them another way, so the key
+    # comes from the release's script over the inputs it names.
     with tempfile.TemporaryDirectory(prefix="stable-inputs-") as temporary:
-        with tarfile.open(fileobj=io.BytesIO(archive)) as inputs:
-            inputs.extractall(temporary, filter="data")
-        return chromium_engine.engine_key(Path(temporary))
+        root = Path(temporary)
+        extract(["Scripts/control-plane"], root)
+        script = root / "Scripts/control-plane/chromium_engine.py"
+        specification = importlib.util.spec_from_file_location("stable_chromium_engine", script)
+        stable = importlib.util.module_from_spec(specification)
+        sys.path.insert(0, str(script.parent))
+        try:
+            specification.loader.exec_module(stable)
+        finally:
+            sys.path.remove(str(script.parent))
+        extract(stable.INPUTS, root)
+        return stable.engine_key(root)
 
 
 def published_engine(key, directory, repository):

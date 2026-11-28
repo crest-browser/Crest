@@ -423,5 +423,37 @@ class PublicationTests(unittest.TestCase):
                 release_ready(incomplete, key)
 
 
+class StableEngineKeyTests(unittest.TestCase):
+    def test_a_release_is_keyed_by_its_own_script_and_inputs(self):
+        # A branch may key files the stable release never had, or key them
+        # another way; the release's engine is the one its own script named.
+        with tempfile.TemporaryDirectory() as temporary:
+            repo = Path(temporary)
+
+            def git(*arguments):
+                subprocess.run(["git", "-C", str(repo), *arguments], check=True, capture_output=True)
+
+            git("init", "-q")
+            git("config", "user.email", "test@example.com")
+            git("config", "user.name", "Test")
+            script = repo / "Scripts/control-plane/chromium_engine.py"
+            script.parent.mkdir(parents=True)
+            script.write_bytes(b'import hashlib\nfrom pathlib import Path\nINPUTS = ("old-input.txt",)\n'
+                               b'def engine_key(repo):\n'
+                               b'    return hashlib.sha256((Path(repo) / "old-input.txt").read_bytes()).hexdigest()\n')
+            (repo / "old-input.txt").write_bytes(b"released\n")
+            git("add", "-A")
+            git("commit", "-qm", "Release")
+            git("tag", "v0.1.0")
+            script.write_bytes(b'INPUTS = ("old-input.txt", "new-input.txt")\n'
+                               b'def engine_key(repo):\n    raise AssertionError("the branch\'s script keyed the release")\n')
+            (repo / "new-input.txt").write_bytes(b"later\n")
+            git("add", "-A")
+            git("commit", "-qm", "Later")
+            with mock.patch.object(chromium_fork, "run", return_value=json.dumps([{"tagName": "v0.1.0"}])):
+                key = chromium_fork.stable_engine_key(repo, "crest-browser/Crest")
+            self.assertEqual(key, hashlib.sha256(b"released\n").hexdigest())
+
+
 if __name__ == "__main__":
     unittest.main()
