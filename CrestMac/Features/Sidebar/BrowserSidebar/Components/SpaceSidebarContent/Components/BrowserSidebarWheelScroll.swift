@@ -13,8 +13,8 @@ import QuartzCore
 ///
 /// Everything else stays AppKit's: trackpad gestures and their momentum, the
 /// scroll bar, a sideways wheel, and every tick while Reduce Motion is on,
-/// which keeps its direct steps. Any of them, or anything else that moves the
-/// list, ends a glide where it is.
+/// which keeps its direct steps. Any of them, scrolling anywhere off the list,
+/// or anything else that moves the list, ends a glide where it is.
 @MainActor
 final class BrowserSidebarWheelScroll {
     // MARK: - Types
@@ -85,11 +85,16 @@ final class BrowserSidebarWheelScroll {
     // MARK: - Actions - Wheel
 
     private func handle(_ event: NSEvent) -> NSEvent? {
-        guard let scrollView, event.window === scrollView.window else { return event }
+        guard let scrollView else { return event }
         let isWheelTick =
             !event.hasPreciseScrollingDeltas && event.phase.isEmpty && event.momentumPhase.isEmpty
             && abs(event.scrollingDeltaY) > abs(event.scrollingDeltaX)
-        guard isWheelTick || glide != nil, lands(event, on: scrollView) else { return event }
+        guard isWheelTick || glide != nil else { return event }
+        guard event.window === scrollView.window, lands(event, on: scrollView) else {
+            // Scrolling somewhere else ends the glide where it is.
+            settle(in: scrollView)
+            return event
+        }
         guard isWheelTick, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             // Any other scrolling over the list takes it from where it is.
             stop()
@@ -119,10 +124,7 @@ final class BrowserSidebarWheelScroll {
         let current = clipView.bounds.origin.y
         if let placedOrigin, abs(current - placedOrigin) > 0.5 { stop() }
         let distance = lines * scrollView.verticalLineScroll * (documentView.isFlipped ? -1 : 1)
-        // AppKit lands each step on the display's pixels, so the list comes
-        // to rest as sharp as it does without the glide.
-        let scale = scrollView.window?.backingScaleFactor ?? 1
-        let landing = (((glide?.target ?? current) + distance) * scale).rounded() / scale
+        let landing = onPixels((glide?.target ?? current) + distance, in: scrollView)
         let target = reachable(origin: landing, in: clipView)
         let remaining = target - current
         guard abs(remaining) > 0.5 else {
@@ -148,6 +150,13 @@ final class BrowserSidebarWheelScroll {
         scrollView.flashScrollers()
         startClock(in: scrollView)
         return true
+    }
+
+    /// `origin` on the display's pixels, where AppKit lands each step, so the
+    /// list comes to rest as sharp as it does without the glide.
+    private func onPixels(_ origin: CGFloat, in scrollView: NSScrollView) -> CGFloat {
+        let scale = scrollView.window?.backingScaleFactor ?? 1
+        return (origin * scale).rounded() / scale
     }
 
     /// The nearest origin to `origin` the clip view can scroll to.
@@ -189,6 +198,18 @@ final class BrowserSidebarWheelScroll {
         guard origin != clipView.bounds.origin.y else { return }
         clipView.scroll(to: NSPoint(x: clipView.bounds.origin.x, y: origin))
         scrollView.reflectScrolledClipView(clipView)
+    }
+
+    /// Ends a glide where it is, on the nearest pixel, since nothing else
+    /// moves the list on from there. A list something else has moved stays
+    /// where that put it.
+    private func settle(in scrollView: NSScrollView) {
+        guard glide != nil else { return }
+        let clipView = scrollView.contentView
+        if let placedOrigin, abs(clipView.bounds.origin.y - placedOrigin) <= 0.5 {
+            place(reachable(origin: onPixels(placedOrigin, in: scrollView), in: clipView), in: scrollView)
+        }
+        stop()
     }
 
     private func stop() {
