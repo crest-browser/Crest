@@ -64,6 +64,13 @@ final class BrowserAppPreferenceStore {
         set { set { $0.floatsVideoOnDesktopSwitch = newValue } }
     }
 
+    /// Whether automatic Picture in Picture also floats a video playing
+    /// without sound.
+    var floatsMutedVideo: Bool {
+        get { preferences.floatsMutedVideo }
+        set { set { $0.floatsMutedVideo = newValue } }
+    }
+
     var redocksVideoOnFocus: Bool {
         get { preferences.redocksVideoOnFocus }
         set { set { $0.redocksVideoOnFocus = newValue } }

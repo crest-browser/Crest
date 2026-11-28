@@ -2592,7 +2592,8 @@ struct AppPreferences: Equatable, Sendable {
         floatsVideoOnAppSwitch: false,
         floatsVideoOnDesktopSwitch: false,
         redocksVideoOnFocus: true,
-        offersTabTidying: false
+        offersTabTidying: false,
+        floatsMutedVideo: false
     )
 
     var startup: StartupBehavior
@@ -2616,6 +2617,7 @@ struct AppPreferences: Equatable, Sendable {
     var floatsVideoOnDesktopSwitch: Bool
     var redocksVideoOnFocus: Bool
     var offersTabTidying: Bool
+    var floatsMutedVideo: Bool
 }
 
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -4386,6 +4388,7 @@ struct EnterPictureInPicture: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
+    let includesMuted: Bool
 }
 
 struct EraseBrowsingData: Equatable, Sendable {

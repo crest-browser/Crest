@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0x1f, 0x42, 0x4c, 0x3b, 0xa2, 0x3e, 0xb4, 0x5b, 0xa0, 0xb5, 0x85, 0x15, 0xe4, 0xeb, 0xee, 0x92, 0x0d, 0x94, 0x09, 0x7e, 0x96, 0xd1, 0x8c, 0x4c, 0x4b, 0xc7, 0x7f, 0x14, 0xbd, 0x98, 0x80, 0x47};
+    0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -1530,14 +1530,17 @@ inline bool Read(WireReader& reader, EngineRegistration& value) {
 
 struct EnterPictureInPicture {
   Guid page_id = {};
+  bool includes_muted = false;
 
   friend bool operator==(const EnterPictureInPicture&, const EnterPictureInPicture&) = default;
 };
 inline void Write(WireWriter& writer, const EnterPictureInPicture& value) {
   Write(writer, value.page_id);
+  Write(writer, value.includes_muted);
 }
 inline bool Read(WireReader& reader, EnterPictureInPicture& value) {
-  return Read(reader, value.page_id);
+  return Read(reader, value.page_id)
+      && Read(reader, value.includes_muted);
 }
 
 struct EraseBrowsingData {

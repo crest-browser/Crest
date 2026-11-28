@@ -1588,8 +1588,8 @@ void EnginePage::PresentSharing() {
   Present(engine::TabSharingChanged{.page_id = id_, .shared = media_->shared(), .sharing = media_->sharing()});
 }
 
-bool EnginePage::Answer(const engine::EnterPictureInPicture&) {
-  return media_ && media_->EnterPictureInPicture();
+bool EnginePage::Answer(const engine::EnterPictureInPicture& request) {
+  return media_ && media_->EnterPictureInPicture(request.includes_muted);
 }
 
 bool EnginePage::ExitPictureInPicture() {

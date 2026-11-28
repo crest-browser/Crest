@@ -21,6 +21,8 @@ struct BrowserPictureInPictureSettingsSection: View {
                 .accessibilityIdentifier("automatic-picture-in-picture-toggle")
             Toggle("When switching apps", isOn: $preferences.floatsVideoOnAppSwitch)
             Toggle("When leaving Crest’s desktop", isOn: $preferences.floatsVideoOnDesktopSwitch)
+            Toggle("Float muted videos", isOn: $preferences.floatsMutedVideo)
+                .accessibilityIdentifier("picture-in-picture-muted-video")
             Toggle("Return video when its tab regains focus", isOn: $preferences.redocksVideoOnFocus)
         }
     }

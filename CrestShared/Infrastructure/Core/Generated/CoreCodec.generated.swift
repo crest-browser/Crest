@@ -7,11 +7,11 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xe9, 0x4a, 0x64, 0x96, 0x55, 0xec, 0x67, 0x1e, 0xba, 0x8d, 0x7e, 0xbe, 0xa6, 0x06, 0x17, 0xb6, 0x87, 0xd9, 0x13, 0xfc, 0x2e, 0x3a, 0x5d, 0xd4, 0xf0, 0xa6, 0xc3, 0xa9, 0x04, 0x5c, 0xf8, 0x08
+        0xc6, 0x96, 0xa1, 0xd3, 0x17, 0x5f, 0x5e, 0x4c, 0x5f, 0x77, 0x7c, 0x7d, 0x25, 0x89, 0x1f, 0x84, 0xa1, 0xa8, 0x2b, 0xc6, 0xe8, 0x1f, 0x68, 0x3b, 0xef, 0x0e, 0x50, 0x1b, 0x8f, 0x2f, 0xe8, 0xbe
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
-        0x1f, 0x42, 0x4c, 0x3b, 0xa2, 0x3e, 0xb4, 0x5b, 0xa0, 0xb5, 0x85, 0x15, 0xe4, 0xeb, 0xee, 0x92, 0x0d, 0x94, 0x09, 0x7e, 0x96, 0xd1, 0x8c, 0x4c, 0x4b, 0xc7, 0x7f, 0x14, 0xbd, 0x98, 0x80, 0x47
+        0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e
     ]
 
     static func decodeIntent(from reader: inout WireReader) throws(WireError) -> any Intent {
@@ -3477,7 +3477,8 @@ extension AppPreferences {
         let floatsVideoOnDesktopSwitch = try reader.readBool()
         let redocksVideoOnFocus = try reader.readBool()
         let offersTabTidying = try reader.readBool()
-        self.init(startup: startup, offersTranslation: offersTranslation, automaticallyTranslates: automaticallyTranslates, translationRules: translationRules, checksSpelling: checksSpelling, automaticallyEntersPictureInPicture: automaticallyEntersPictureInPicture, pinnedTabClose: pinnedTabClose, savedTabClose: savedTabClose, savedTabFaviconReturnsToSavedURL: savedTabFaviconReturnsToSavedURL, unloadedSavedTabsStay: unloadedSavedTabsStay, splitFocusFollowsMouse: splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar: automaticallyShowsDeveloperToolbar, showsRecentTabs: showsRecentTabs, newTabPosition: newTabPosition, newTabsJoinFolder: newTabsJoinFolder, confirmsQuit: confirmsQuit, palette: palette, floatsVideoOnAppSwitch: floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch: floatsVideoOnDesktopSwitch, redocksVideoOnFocus: redocksVideoOnFocus, offersTabTidying: offersTabTidying)
+        let floatsMutedVideo = try reader.readBool()
+        self.init(startup: startup, offersTranslation: offersTranslation, automaticallyTranslates: automaticallyTranslates, translationRules: translationRules, checksSpelling: checksSpelling, automaticallyEntersPictureInPicture: automaticallyEntersPictureInPicture, pinnedTabClose: pinnedTabClose, savedTabClose: savedTabClose, savedTabFaviconReturnsToSavedURL: savedTabFaviconReturnsToSavedURL, unloadedSavedTabsStay: unloadedSavedTabsStay, splitFocusFollowsMouse: splitFocusFollowsMouse, automaticallyShowsDeveloperToolbar: automaticallyShowsDeveloperToolbar, showsRecentTabs: showsRecentTabs, newTabPosition: newTabPosition, newTabsJoinFolder: newTabsJoinFolder, confirmsQuit: confirmsQuit, palette: palette, floatsVideoOnAppSwitch: floatsVideoOnAppSwitch, floatsVideoOnDesktopSwitch: floatsVideoOnDesktopSwitch, redocksVideoOnFocus: redocksVideoOnFocus, offersTabTidying: offersTabTidying, floatsMutedVideo: floatsMutedVideo)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -3505,6 +3506,7 @@ extension AppPreferences {
         writer.writeBool(floatsVideoOnDesktopSwitch)
         writer.writeBool(redocksVideoOnFocus)
         writer.writeBool(offersTabTidying)
+        writer.writeBool(floatsMutedVideo)
     }
 }
 
@@ -10051,11 +10053,13 @@ extension EnginesChanged {
 extension EnterPictureInPicture {
     init(from reader: inout WireReader) throws(WireError) {
         let pageID = try reader.readUUID()
-        self.init(pageID: pageID)
+        let includesMuted = try reader.readBool()
+        self.init(pageID: pageID, includesMuted: includesMuted)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(pageID)
+        writer.writeBool(includesMuted)
     }
 
     func encodePageRequest(into writer: inout WireWriter) {

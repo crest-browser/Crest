@@ -46,12 +46,13 @@ enum BrowserPictureInPictureScript {
           };
           const videos = () => connected(knownVideos);
           \#(BrowserMediaPlayerPolicyScript.source)
-          // A video floats only while it plays with sound. A muted video, or
-          // one without an audio track, is a preview or decoration.
+          // A video floats only while it plays, and plays with sound unless the
+          // person lets muted video float too. A muted video, or one without an
+          // audio track, is otherwise a preview or decoration.
           const hasSound = video => !video.muted && video.volume > 0
             && (video.audioTracks ? video.audioTracks.length > 0 : true);
           const potentiallyPlayable = video => !video.paused && !video.ended && video.readyState >= 2
-            && video.videoWidth > 0 && video.videoHeight > 0 && hasSound(video)
+            && video.videoWidth > 0 && video.videoHeight > 0
             && !video.disablePictureInPicture && !video.controlsList?.contains('nopictureinpicture');
           const hasInterest = () => videos().some(video => potentiallyPlayable(video) || isActive(video))
             || connected(interestedFrames).length > 0;
@@ -65,14 +66,14 @@ enum BrowserPictureInPictureScript {
             const videoID = idFor(video);
             // Layout reads can synchronously flush an otherwise unrelated page
             // mutation. A paused, unloaded or disallowed player needs none.
-            if (!parentAllows || !potentiallyPlayable(video)) return { videoID, eligible: false, score: 0 };
+            if (!parentAllows || !potentiallyPlayable(video)) return { videoID, eligible: false, sounded: false, score: 0 };
             const bounds = video.getBoundingClientRect();
             const inViewport = bounds.bottom > 0 && bounds.right > 0
               && bounds.top < innerHeight && bounds.left < innerWidth;
             const eligible = bounds.width >= 160 && bounds.height >= 90 && inViewport
               && video.webkitSupportsPresentationMode?.('picture-in-picture') === true
               && !isDecorative(video, true);
-            return { videoID, eligible,
+            return { videoID, eligible, sounded: hasSound(video),
               score: bounds.width * bounds.height + (interacted.has(video) ? 100000000 : 0) };
           };
           const isActive = video => document.pictureInPictureElement === video
@@ -80,8 +81,9 @@ enum BrowserPictureInPictureScript {
           const snapshot = () => {
             flushDiscovery();
             const found = videos();
+            // A video playing with sound comes before any muted one.
             const candidates = found.map(candidate).filter(item => item.eligible)
-              .sort((a, b) => b.score - a.score);
+              .sort((a, b) => (b.sounded - a.sounded) || (b.score - a.score));
             return { kind: 'state', ...candidates[0], eligible: candidates.length > 0,
               active: found.some(isActive) };
           };
@@ -143,10 +145,11 @@ enum BrowserPictureInPictureScript {
             automatic.cancelled = true;
             if (isActive(automatic.video)) automatic.video.webkitSetPresentationMode('inline');
           };
-          const enter = (expectedDocumentID, videoID, requestID) => {
+          const enter = (expectedDocumentID, videoID, requestID, includesMuted) => {
             if (expectedDocumentID !== documentID || document.pictureInPictureElement) return false;
             const video = videos().find(video => idFor(video) === videoID);
-            if (!video || !candidate(video).eligible) return false;
+            const current = video && candidate(video);
+            if (!current?.eligible || !(current.sounded || includesMuted === true)) return false;
             const request = { requestID, video, cancelled: false };
             automatic = request;
             try {

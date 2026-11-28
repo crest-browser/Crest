@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "content/public/browser/audio_service.h"
 #include "content/public/browser/media_session.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "media/audio/audio_input_device.h"
 #include "media/audio/audio_input_ipc.h"
@@ -339,6 +340,7 @@ engine::PageMediaActivity PageMedia::Activity() const {
 void PageMedia::PlayerStarted(const content::MediaPlayerId& id, bool has_video, bool has_audio) {
   if (has_video) {
     playing_videos_.insert(id);
+    last_started_video_ = id;
   }
   playing_players_.insert(id);
   PlayerChanged(id, has_video, has_audio);
@@ -398,6 +400,8 @@ void PageMedia::DocumentChanged() {
   last_playing_ = false;
   playing_videos_.clear();
   played_before_hidden_ = false;
+  last_started_video_.reset();
+  video_before_hidden_.reset();
   hold_.Stop();
   previewed_.reset();
   playing_players_.clear();
@@ -416,6 +420,10 @@ void PageMedia::AddressChanged() {
 
 void PageMedia::VisibilityChanged(bool visible) {
   played_before_hidden_ = !visible && !playing_videos_.empty();
+  video_before_hidden_.reset();
+  if (!visible && last_started_video_ && playing_videos_.contains(*last_started_video_)) {
+    video_before_hidden_ = last_started_video_;
+  }
 }
 
 void PageMedia::PictureInPictureChanged(bool active) {
@@ -453,19 +461,45 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
   return leaving_picture_in_picture_ || contents_->HasPictureInPictureDocument();
 }
 
-// The browser's Media Session chooses the active video player and asks its
-// renderer to enter Picture in Picture; no page gesture is synthesized.
-bool PageMedia::EnterPictureInPicture() {
-  if ((!played_before_hidden_ && playing_videos_.empty() && contents_->GetCurrentlyPlayingVideoCount() == 0) ||
-      contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
+// Floats the video the person watches, never a paused one; no page gesture is
+// synthesized. The browser's Media Session floats its one player with sound,
+// and keeps that player while it is paused, so it floats only while the
+// session plays and offers to float that player, which it does only when the
+// site allows it. A page that floats its own picture, as a call floats its
+// document, handles the session's action itself and decides. A playing video
+// without sound never joins the session; when muted video may float, the one
+// that started playing last floats instead, while it plays or still played as
+// the page left the screen, and only when its page allows it.
+bool PageMedia::EnterPictureInPicture(bool includes_muted) {
+  if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
   }
   auto* session = content::MediaSession::GetIfExists(contents_);
-  if (!session) {
+  if (session && SessionFloats()) {
+    session->EnterPictureInPicture();
+    return true;
+  }
+  if (!includes_muted) {
     return false;
   }
-  session->EnterPictureInPicture();
-  return true;
+  std::optional<content::MediaPlayerId> video = video_before_hidden_;
+  if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
+    video = last_started_video_;
+  }
+  return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
+}
+
+bool PageMedia::SessionFloats() const {
+  using Action = media_session::mojom::MediaSessionAction;
+  using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+  const auto offers = [this](Action action) { return std::ranges::find(actions_, action) != actions_.end(); };
+  // The session offers automatic entry only when the page handles it.
+  if (offers(Action::kEnterAutoPictureInPicture)) {
+    return true;
+  }
+  return info_ && info_->state != SessionState::kInactive &&
+         info_->playback_state == media_session::mojom::MediaPlaybackState::kPlaying &&
+         offers(Action::kEnterPictureInPicture);
 }
 
 // The engine's window manager closes the Picture in Picture window, and the

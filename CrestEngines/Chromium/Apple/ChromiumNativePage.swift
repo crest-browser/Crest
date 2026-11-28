@@ -198,8 +198,6 @@
         /// The committed document's address, which the page's Media Session
         /// names.
         var mediaSessionLocation: String?
-        /// The page's Media Session as the engine presented it last.
-        var mediaSession: MediaSessionChanged?
 
         /// The extension actions the page's toolbar offers, with each one's state
         /// for the page's own tab.
@@ -578,8 +576,6 @@
     extension ChromiumNativePage: BrowserMediaSessionTransport {
         func activateMediaSession(documentIdentifier: String) {
             guard created else { return }
-            // The session presented last belongs to the document before.
-            if mediaSession?.document != documentIdentifier { mediaSession = nil }
             pages?.request(ActivateMediaSession(pageID: pageID, document: documentIdentifier))
         }
 

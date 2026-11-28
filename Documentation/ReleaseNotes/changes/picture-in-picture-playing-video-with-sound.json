@@ -6,7 +6,7 @@
       "platforms": [
         "mac"
       ],
-      "message": "Leaving a tab no longer floats a video you paused in Picture in Picture, as a black window when it had scrolled out of view."
+      "message": "Leaving a tab no longer floats a video you paused in Picture in Picture, as a black window when it had scrolled out of view. Thanks to Matt Van Horn (@mvanhorn)."
     },
     {
       "id": "automatic-pip-video-with-sound",
@@ -14,7 +14,23 @@
       "platforms": [
         "mac"
       ],
-      "message": "Automatic Picture in Picture floats only a video that is playing with sound, the same in WebKit and Chromium Spaces. Muted previews and background videos stay on the page, and players whose controls hide themselves now float in WebKit Spaces."
+      "message": "Automatic Picture in Picture floats only a video that is playing with sound, the same in WebKit and Chromium Spaces, and never one a site keeps out of Picture in Picture. Turn on Float muted videos in Settings to float muted ones too. Players whose controls hide themselves now float in WebKit Spaces."
+    },
+    {
+      "id": "pip-skip-and-timeline",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "The Picture in Picture window has skip back and forward buttons and a timeline you can drag, with elapsed and remaining time, as the system's own player does. Its controls respond to the first click."
+    },
+    {
+      "id": "document-pip-shares-screen",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Sharing your screen from a call's floating window, such as Google Meet's, now asks you what to share instead of being refused, in Chromium Spaces."
     }
   ]
 }

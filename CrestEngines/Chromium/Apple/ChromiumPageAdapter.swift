@@ -23,7 +23,7 @@
             dragsLinksToPeek: { [weak self] in self?.page?.corePage.linkPreferences?.dragsLinksToPeek == true },
             handle: { [weak self] event in self?.page?.handleLinkDrag(event) })
         private(set) lazy var pictureInPicture: (any BrowserPagePictureInPictureController)? =
-            ChromiumPictureInPicturePageController(page: enginePage, native: native)
+            ChromiumPictureInPicturePageController(page: enginePage)
         /// Reader Mode runs through the engine's content scripting, sharing the
         /// exact same core-owned script and session as WebKit.
         private(set) lazy var readerModeSession: BrowserReaderModeSession? = page.map {
@@ -110,12 +110,8 @@
     /// Chromium's browser Media Session can ask the active video player to enter
     /// PiP without page JavaScript or a synthetic click. The floating surface is
     /// still Chromium-owned; this controller only follows Crest's tab lifecycle.
-    ///
-    /// The session floats its one player with sound, and keeps a paused player,
-    /// so a page whose session reports that player paused never floats: the
-    /// person paused it, or the page paused it as it scrolled away, where it
-    /// has no picture to show. A page whose session has no player, such as a
-    /// call whose page floats its own document, still asks.
+    /// The engine decides which video floats: never a paused one, nor one the
+    /// site keeps out of Picture in Picture.
     @MainActor
     private final class ChromiumPictureInPicturePageController:
         BrowserPagePictureInPictureController, BrowserAutomaticPictureInPictureClient
@@ -129,7 +125,6 @@
         // MARK: - Variables
 
         private let page: EnginePage
-        private weak var native: ChromiumNativePage?
         private let coordinator: BrowserAutomaticPictureInPictureCoordinator
         private var completion: (@MainActor (Bool) -> Void)?
         private var reconcileLateEntry: (@MainActor () -> Void)?
@@ -137,24 +132,15 @@
 
         var isPictureInPictureActive: Bool { page.mediaActivity.contains(.pictureInPicture) }
         var protectsPageResidency: Bool { isPictureInPictureActive || completion != nil }
-        var canAutomaticallyEnterPictureInPicture: Bool {
+        func canAutomaticallyEnterPictureInPicture(includesMuted: Bool) -> Bool {
             let activity = page.mediaActivity
-            return activity.contains(.playing) && !activity.contains(.pictureInPicture) && !pausesSessionPlayer
-        }
-        /// Whether the page's Media Session holds a player it reports paused.
-        private var pausesSessionPlayer: Bool {
-            guard let session = native?.mediaSession else { return false }
-            return session.active && session.playback == .paused
+            return activity.contains(.playing) && !activity.contains(.pictureInPicture)
         }
 
         // MARK: - Initializers
 
-        init(
-            page: EnginePage, native: ChromiumNativePage,
-            coordinator: BrowserAutomaticPictureInPictureCoordinator = .shared
-        ) {
+        init(page: EnginePage, coordinator: BrowserAutomaticPictureInPictureCoordinator = .shared) {
             self.page = page
-            self.native = native
             self.coordinator = coordinator
             coordinator.register(self)
         }
@@ -169,8 +155,8 @@
             if completion != nil { self.reconcileLateEntry = reconcileLateEntry }
         }
 
-        func beginAutomaticPictureInPicture(completion: @escaping @MainActor (Bool) -> Void) {
-            guard page.enterPictureInPicture() else {
+        func beginAutomaticPictureInPicture(includesMuted: Bool, completion: @escaping @MainActor (Bool) -> Void) {
+            guard page.enterPictureInPicture(includesMuted: includesMuted) else {
                 DiagnosticLog.pages.notice("Chromium page \(page.id) plays no video to float in Picture in Picture")
                 completion(false)
                 return

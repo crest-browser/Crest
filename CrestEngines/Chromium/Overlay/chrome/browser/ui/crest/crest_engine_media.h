@@ -93,8 +93,9 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // now, or its document is still there.
   bool ReturnsFromPictureInPicture() const;
 
-  // What the platform asks of the session.
-  bool EnterPictureInPicture();
+  // What the platform asks of the session. `includes_muted` lets a playing
+  // video without sound float when none plays with it.
+  bool EnterPictureInPicture(bool includes_muted);
   // Ends the page's own Picture in Picture; one of another page stays.
   bool ExitPictureInPicture();
   bool Activate(const std::string& document);
@@ -127,6 +128,10 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   void ArtworkLoaded(uint64_t generation, const SkBitmap& bitmap);
   // Presents the bands the spectrum tap measured last.
   void SpectrumMeasured(engine::Bytes bands);
+  // Whether the session floats a video now: it plays its one player with
+  // sound and the site allows that player Picture in Picture, or the page
+  // floats its own picture.
+  bool SessionFloats() const;
 
   const raw_ptr<content::WebContents> contents_;
   const engine::Guid page_;
@@ -166,6 +171,10 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   std::set<content::MediaPlayerId> previews_;
   std::set<content::MediaPlayerId> sounded_;
   bool played_before_hidden_ = false;
+  // The video player that started playing last, and the one that still played
+  // as the page left the screen.
+  std::optional<content::MediaPlayerId> last_started_video_;
+  std::optional<content::MediaPlayerId> video_before_hidden_;
   // The page left Picture in Picture in the task running now.
   bool leaving_picture_in_picture_ = false;
   // How many captures share the page as a tab now.
