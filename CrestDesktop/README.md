@@ -278,8 +278,12 @@ test.
    `CREST_WINDOWS_RELEASES=true` after the installer has been exercised on
    Windows. Development release builds reuse the packaging and installed-app
    check, attest Setup, upload it to the matching Mac release and update
-   `appcast-development-windows.xml` using `SPARKLE_EDDSA_PRIVATE_KEY`.
-   Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
+   `appcast-development-windows.xml` using `SPARKLE_EDDSA_PRIVATE_KEY`. A
+   Development release publishes for Windows only when something Windows
+   ships changed since the build that feed offers, as
+   `Scripts/ci-changed-areas.py --windows-release` decides; a change only the
+   Apple apps read publishes for the Mac alone, and a manual release always
+   publishes both. Authenticode uses the optional `WINDOWS_SIGNING_CERTIFICATE_BASE64` PFX
    and `WINDOWS_SIGNING_CERTIFICATE_PASSWORD` in the release environment.
 
 ## The window

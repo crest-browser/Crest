@@ -9,14 +9,21 @@ checks skip a change only the Apple apps read. The version, the release
 notes and the generated project ride along with most app changes without
 deciding which app they reach; a change of nothing else builds both. A release
 source, a manual run, and a change whose files cannot be listed build both.
+
+`--windows-release <feed>` instead prints `windows=true|false`: whether a
+release of this commit publishes for Windows, which it does only when
+something Windows ships changed since the build the published Windows feed
+`<feed>` offers, or when that feed is missing or names no known commit.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 import os
+import re
 import subprocess
 import sys
+import xml.etree.ElementTree as ElementTree
 
 
 @dataclass(frozen=True)
@@ -78,6 +85,63 @@ APPLE_ONLY = Area(
 )
 
 
+# What a Windows release never reads: the Apple apps and their project, the
+# Chromium engine's Apple host, and the workflows other than Windows' own,
+# which DESKTOP_ONLY names. The rest of the engine, the core, the contracts
+# and the scripts all reach the Windows app.
+NOT_WINDOWS = Area(
+    name="not Windows",
+    folders=(
+        "CrestShared/", "CrestMac/", "CrestMobile/", "CrestMobileTests/", "CrestTests/", "CrestNative/",
+        "CrestShareExtension/", "CrestDockTilePlugin/", "CrestAgents/", "CrestAgentHelper/", "Crest.xcodeproj/",
+        "Config/", "ci_scripts/", "CrestEngines/Chromium/Apple/", ".github/",
+    ),
+    files=("project.yml",),
+)
+
+
+def reaches_windows(paths: list[str]) -> bool:
+    """Whether a change of `paths` alters what a Windows release ships."""
+    return any(not DOCUMENTATION.holds(path) and not SHARED_METADATA.holds(path)
+               and (DESKTOP_ONLY.holds(path) or not NOT_WINDOWS.holds(path)) for path in paths)
+
+
+def published_windows_commit(feed: str) -> str | None:
+    """The commit the Windows feed's newest build came from, which its
+    installer's name ends with (`…-<short commit>-windows-x64.exe`), or None
+    when the feed names none."""
+    sparkle ="{http://www.andymatuschak.org/xml-namespaces/sparkle}"
+    try:
+        items = ElementTree.fromstring(feed).iter("item")
+    except ElementTree.ParseError:
+        return None
+    newest = None
+    for item in items:
+        enclosure = item.find("enclosure")
+        build = item.findtext(f"{sparkle}version", "")
+        if enclosure is None or not build.isdigit():
+            continue
+        match = re.search(r"-([0-9a-f]{7,40})-windows-x64\.exe$", enclosure.get("url", ""))
+        if match and (newest is None or int(build) > newest[0]):
+            newest = (int(build), match[1])
+    return newest[1] if newest else None
+
+
+def windows_release(feed_path: str) -> bool:
+    """Whether this commit should publish for Windows: when the Windows feed
+    has nothing yet, names no commit this checkout knows, or names one that
+    a change Windows reads separates from this commit."""
+    try:
+        with open(feed_path, encoding="utf-8") as stream:
+            commit = published_windows_commit(stream.read())
+    except OSError:
+        return True
+    if commit is None:
+        return True
+    paths = git("diff", "--name-only", commit, "HEAD")
+    return True if paths is None else reaches_windows(paths)
+
+
 def git(*arguments: str) -> list[str] | None:
     """The lines git prints, or None when it fails."""
     result = subprocess.run(["git", *arguments], capture_output=True, text=True)
@@ -106,6 +170,10 @@ def changed_paths() -> list[str] | None:
 
 
 def main() -> int:
+    if sys.argv[1:2] == ["--windows-release"]:
+        # The published Windows feed, or a path that doesn't exist when there is none.
+        print(f"windows={str(windows_release(sys.argv[2] if len(sys.argv) > 2 else '')).lower()}")
+        return 0
     paths = changed_paths()
     if paths is None:
         mac = ios = desktop = True
