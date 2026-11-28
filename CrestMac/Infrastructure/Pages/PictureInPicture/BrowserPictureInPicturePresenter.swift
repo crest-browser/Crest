@@ -20,15 +20,27 @@ final class BrowserPictureInPicturePresenter {
         let window: BrowserPictureInPictureWindow
     }
 
+    /// What an engine last told a presenter about playback, kept from before
+    /// the presentation begins.
+    private final class PlaybackRecord: NSObject {
+        var isPlaying = false
+        var report: BrowserPictureInPicturePlayback.Report?
+    }
+
     // MARK: - Static Variables
 
     private static let shared = BrowserPictureInPicturePresenter()
+    private static let skipSelector = NSSelectorFromString("pipAction:skipInterval:")
+    /// The system controller's paused state and live content, as both engines
+    /// report them.
+    private static let pausedStatus: Double = 0
+    private static let liveContentType: Double = 2
     static let installed = shared.install()
 
     // MARK: - Variables
 
     private let managed = NSHashTable<NSViewController>.weakObjects()
-    private let playback = NSMapTable<NSViewController, NSNumber>.weakToStrongObjects()
+    private let playback = NSMapTable<NSViewController, PlaybackRecord>.weakToStrongObjects()
     private var active: Presentation?
     private weak var sourcePage: BrowserPage?
     private var findSourcePage: (NSView) -> BrowserPage? = { _ in nil }
@@ -136,13 +148,7 @@ final class BrowserPictureInPicturePresenter {
                 { [self] presenter, state in
                     original(presenter, setPlayback, state)
                     guard Thread.isMainThread, let state else { return }
-                    MainActor.assumeIsolated {
-                        let selector = NSSelectorFromString("timeControlStatus")
-                        guard state.responds(to: selector) else { return }
-                        typealias Status = @convention(c) (NSObject, Selector) -> Int
-                        let read = unsafeBitCast(state.method(for: selector), to: Status.self)
-                        updatePlaying(read(state, selector) != 0, on: presenter)
-                    }
+                    MainActor.assumeIsolated { receive(state, on: presenter) }
                 } as @convention(block) (NSViewController, NSObject?) -> Void)
         }
         return true
@@ -179,8 +185,11 @@ final class BrowserPictureInPicturePresenter {
         typealias Aspect = @convention(c) (NSViewController, Selector) -> NSSize
         let aspect = unsafeBitCast(presenter.method(for: aspectSelector), to: Aspect.self)(presenter, aspectSelector)
         let window = BrowserPictureInPictureWindow(
-            videoSize: aspect, restingFrame: restingFrame, sourceScreen: inlineWindow?.screen,
-            isPlaying: playback.object(forKey: presenter)?.boolValue ?? false)
+            videoSize: aspect, restingFrame: restingFrame, sourceScreen: inlineWindow?.screen)
+        let record = playback.object(forKey: presenter)
+        if let report = record?.report { window.playback.receive(report) }
+        window.playback.setPlaying(record?.isPlaying ?? false)
+        window.playback.canSeek = delegate(of: presenter)?.responds(to: Self.skipSelector) == true
         let presentation = Presentation(engine: engine, presenter: presenter, source: source, window: window)
         active = presentation
         if engine == .chromium {
@@ -208,6 +217,10 @@ final class BrowserPictureInPicturePresenter {
             guard let self, let active, active.window === window else { return }
             call(playing ? "pipActionPlay:" : "pipActionPause:", on: active)
         }
+        window.onSkip = { [weak self, weak window] interval in
+            guard let self, let active, active.window === window else { return }
+            skip(interval, on: active)
+        }
         // WebKit checks the supplied container is below the presenter's view.
         presenter.view = window.videoContainer
         window.present(view, from: inline)
@@ -228,9 +241,37 @@ final class BrowserPictureInPicturePresenter {
         return true
     }
 
+    private func record(for presenter: NSViewController) -> PlaybackRecord {
+        if let record = playback.object(forKey: presenter) { return record }
+        let record = PlaybackRecord()
+        playback.setObject(record, forKey: presenter)
+        return record
+    }
+
     private func updatePlaying(_ isPlaying: Bool, on presenter: NSViewController) {
-        playback.setObject(NSNumber(value: isPlaying), forKey: presenter)
-        if active?.presenter === presenter { active?.window.isPlaying = isPlaying }
+        record(for: presenter).isPlaying = isPlaying
+        if active?.presenter === presenter { active?.window.playback.setPlaying(isPlaying) }
+    }
+
+    /// Reads the playback state an engine gave the presenter, as the system's
+    /// player reads it: where the video stands, its rate, whether it plays,
+    /// how long it runs and whether it is live.
+    private func receive(_ state: NSObject, on presenter: NSViewController) {
+        func number(_ key: String) -> Double? {
+            guard state.responds(to: NSSelectorFromString(key)) else { return nil }
+            return (state.value(forKey: key) as? NSNumber)?.doubleValue
+        }
+        guard let status = number("timeControlStatus") else { return }
+        let isPlaying = status != Self.pausedStatus
+        let duration = number("contentDuration")
+        let report = BrowserPictureInPicturePlayback.Report(
+            elapsed: number("elapsedTime") ?? 0, rate: number("playbackRate") ?? 1, isPlaying: isPlaying,
+            duration: duration.flatMap { $0.isFinite && $0 > 0 ? $0 : nil },
+            isLive: number("contentType") == Self.liveContentType || duration == .infinity)
+        let record = record(for: presenter)
+        record.isPlaying = isPlaying
+        record.report = report
+        if active?.presenter === presenter { active?.window.playback.receive(report) }
     }
 
     private func stop(_ presentation: Presentation) {
@@ -260,6 +301,17 @@ final class BrowserPictureInPicturePresenter {
         guard let delegate = delegate(of: presentation.presenter), delegate.responds(to: selector) else { return }
         typealias Callback = @convention(c) (NSObject, Selector, NSViewController) -> Void
         unsafeBitCast(delegate.method(for: selector), to: Callback.self)(delegate, selector, presentation.presenter)
+    }
+
+    /// Moves within the video by `interval` seconds through the engine, which
+    /// seeks the page's own way when it handles seeking.
+    private func skip(_ interval: TimeInterval, on presentation: Presentation) {
+        guard let delegate = delegate(of: presentation.presenter), delegate.responds(to: Self.skipSelector) else {
+            return
+        }
+        typealias Callback = @convention(c) (NSObject, Selector, NSViewController, Double) -> Void
+        unsafeBitCast(delegate.method(for: Self.skipSelector), to: Callback.self)(
+            delegate, Self.skipSelector, presentation.presenter, interval)
     }
 
     private func shouldClose(_ presentation: Presentation) -> Bool {

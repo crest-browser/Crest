@@ -19,6 +19,9 @@ struct BrowserWebPageSurface: View {
     /// Shows the tab at the other end of the page's tab sharing, when Crest
     /// knows it; the sharing bars lead there.
     var goToSharingCounterpart: (() -> Void)? = nil
+    /// What another page of the window, whose tab is not on screen, asks to
+    /// share, shown over this page while it is the window's page.
+    var offScreenShareRequest: BrowserOffScreenShareRequest? = nil
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.browserMacWindows) private var windows
@@ -132,6 +135,9 @@ struct BrowserWebPageSurface: View {
                 }
                 .id(offer.id)
                 .zIndex(BrowserWebPageSurfaceMetrics.sharePickerZIndex)
+            } else if let offScreenShareRequest {
+                offScreenShareRequest
+                    .zIndex(BrowserWebPageSurfaceMetrics.sharePickerZIndex)
             }
 
             if let feedback = page.developerCaptureFeedback {

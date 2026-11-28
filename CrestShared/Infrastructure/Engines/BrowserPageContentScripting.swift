@@ -9,6 +9,10 @@ struct BrowserContentFrame {
     let host: String
     let port: Int
     let handle: AnyObject
+    /// The engine's name for the frame's document, where the engine names
+    /// one: every message from the document carries the same name, and no
+    /// other document's does.
+    var document: String? = nil
     /// Where the frame's own viewport's corner sits in the top page's, in
     /// CSS pixels, where the engine draws the frame in a view of its own and
     /// says so; nil otherwise.

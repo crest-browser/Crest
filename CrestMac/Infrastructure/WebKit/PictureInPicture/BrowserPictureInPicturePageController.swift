@@ -11,6 +11,17 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         let documentID: String
         let videoID: String
         let score: Double
+        /// Whether the video plays with sound.
+        let sounded: Bool
+
+        /// Whether it floats when muted video may float as `includesMuted` says.
+        func floats(includesMuted: Bool) -> Bool { sounded || includesMuted }
+
+        /// Whether it floats before `other`: a video with sound first, then
+        /// the larger player.
+        func precedes(_ other: FrameCandidate) -> Bool {
+            sounded != other.sounded ? sounded : score > other.score
+        }
     }
 
     private struct AutomaticRequest {
@@ -56,12 +67,13 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         let eligible: Bool?
         let videoID: String?
         let score: Double?
+        let sounded: Bool?
 
         @MainActor
         func apply(to controller: BrowserPictureInPicturePageController, frame: WKFrameInfo) {
             controller.receiveState(
                 documentID: documentID, active: active == true, eligible: eligible == true,
-                videoID: videoID, score: score, frame: frame)
+                videoID: videoID, score: score, sounded: sounded == true, frame: frame)
         }
     }
 
@@ -103,8 +115,9 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     var isPictureInPictureActive: Bool { nativeIsActive || !activeDocuments.isEmpty }
     var canRestoreSource: Bool { acceptsEvents && isPictureInPictureActive }
     var protectsPageResidency: Bool { isPictureInPictureActive || completion != nil }
-    var canAutomaticallyEnterPictureInPicture: Bool {
-        !candidates.isEmpty && !isPictureInPictureActive && webView != nil
+    func canAutomaticallyEnterPictureInPicture(includesMuted: Bool) -> Bool {
+        candidates.values.contains { $0.floats(includesMuted: includesMuted) } && !isPictureInPictureActive
+            && webView != nil
     }
 
     // MARK: - Initializers
@@ -195,6 +208,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         eligible: Bool,
         videoID: String?,
         score: Double?,
+        sounded: Bool,
         frame: WKFrameInfo
     ) {
         if active {
@@ -211,11 +225,14 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
             return
         }
         candidates[documentID] = FrameCandidate(
-            frame: frame, documentID: documentID, videoID: videoID, score: score)
+            frame: frame, documentID: documentID, videoID: videoID, score: score, sounded: sounded)
     }
 
-    func beginAutomaticPictureInPicture(completion: @escaping @MainActor (Bool) -> Void) {
-        guard let webView, let candidate = candidates.values.max(by: { $0.score < $1.score }) else {
+    func beginAutomaticPictureInPicture(includesMuted: Bool, completion: @escaping @MainActor (Bool) -> Void) {
+        guard let webView,
+            let candidate = candidates.values.filter({ $0.floats(includesMuted: includesMuted) })
+                .min(by: { $0.precedes($1) })
+        else {
             completion(false)
             return
         }
@@ -225,7 +242,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         // evaluateJavaScript provides the native user-activation context. Keep
         // the request synchronous inside that evaluation; awaiting discovery
         // before requestPictureInPicture can lose the activation.
-        let arguments = [candidate.documentID, candidate.videoID, request.id.uuidString]
+        let arguments: [Any] = [candidate.documentID, candidate.videoID, request.id.uuidString, includesMuted]
         guard let data = try? JSONSerialization.data(withJSONObject: arguments),
             let encoded = String(data: data, encoding: .utf8)
         else {

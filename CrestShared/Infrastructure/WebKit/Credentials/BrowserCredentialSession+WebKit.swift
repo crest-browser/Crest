@@ -47,6 +47,16 @@ extension BrowserCredentialSession {
         await focusAdjacentField(step, evaluate: Self.evaluator(in: webView))
     }
 
+    /// Evaluates in the credential bridge's world of `webView`'s current main
+    /// document.
+    static func mainFrameEvaluator(in webView: WKWebView) -> EvaluateInMainFrame {
+        { [weak webView] body, arguments in
+            guard let webView else { return nil }
+            return try await webView.callAsyncJavaScript(
+                body, arguments: arguments, in: nil, contentWorld: BrowserCredentialContentBridge.contentWorld)
+        }
+    }
+
     static func evaluator(in webView: WKWebView) -> Evaluate {
         { [weak webView] body, arguments, frame in
             guard let webView, let frameInfo = frame.handle as? WKFrameInfo else {

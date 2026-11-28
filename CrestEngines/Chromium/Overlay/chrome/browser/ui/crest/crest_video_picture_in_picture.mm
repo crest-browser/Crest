@@ -6,6 +6,8 @@
 
 #include <dlfcn.h>
 #include <algorithm>
+#include <cmath>
+#include <optional>
 
 #include "base/apple/scoped_cftyperef.h"
 #include "base/functional/bind.h"
@@ -25,6 +27,7 @@
 #include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
+#include "services/media_session/public/cpp/media_position.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/accelerated_widget_mac/display_ca_layer_tree.h"
 #include "ui/compositor/layer_surface.h"
@@ -44,6 +47,17 @@
 - (void)setPlaying:(BOOL)playing;
 - (void)presentViewControllerAsPictureInPicture:(NSViewController*)source;
 - (void)dismissViewController:(NSViewController*)source;
+- (void)updatePlaybackStateUsingBlock:(void (^)(id state))block;
+@end
+
+// The controller's playback state, which its presenter shows as elapsed and
+// remaining time, as WebKit reports its own.
+@protocol CrestSystemPlaybackState
+- (void)setContentDuration:(double)duration;
+- (void)setContentType:(NSInteger)type;
+- (void)setPlaybackRate:(double)rate
+            elapsedTime:(double)elapsed
+      timeControlStatus:(NSInteger)status;
 @end
 
 using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
@@ -86,12 +100,19 @@ using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
 
 @interface CrestPictureInPictureDelegate : NSObject
 @property(nonatomic, copy) void (^setPlaying)(BOOL);
+@property(nonatomic, copy) void (^skip)(double);
 @property(nonatomic, copy) void (^exit)(CrestPictureInPictureBehavior);
 @end
 
 @implementation CrestPictureInPictureDelegate
 @synthesize setPlaying = _setPlaying;
+@synthesize skip = _skip;
 @synthesize exit = _exit;
+
+- (void)pipAction:(id)pictureInPicture skipInterval:(double)interval {
+  if (_skip)
+    _skip(interval);
+}
 
 - (void)pipActionPlay:(id)pictureInPicture {
   if (_setPlaying)
@@ -123,6 +144,13 @@ using CrestPictureInPictureBehavior = PictureInPictureWindowManager::UiBehavior;
 
 namespace crest {
 namespace {
+
+// The system controller's content types and play states, as WebKit reports
+// them.
+constexpr NSInteger kOnDemandContent = 1;
+constexpr NSInteger kLiveContent = 2;
+constexpr NSInteger kPausedStatus = 0;
+constexpr NSInteger kPlayingStatus = 2;
 
 // Blink draws WebVTT outside the video FrameSink. Read only the visible cues
 // of the PiP element in its own document, including for a cross-origin frame.
@@ -243,6 +271,10 @@ class SystemVideoPictureInPictureWindow final
         weak->controller_->Pause();
       }
     };
+    delegate_.skip = ^(double interval) {
+      if (weak)
+        weak->Skip(interval);
+    };
     delegate_.exit = ^(CrestPictureInPictureBehavior behavior) {
       if (weak)
         weak->RequestExit(behavior);
@@ -254,6 +286,7 @@ class SystemVideoPictureInPictureWindow final
     [presenter_ setAspectRatio:NSMakeSize(natural_size_.width(),
                                          natural_size_.height())];
     [presenter_ setPlaying:is_playing_];
+    ReportPlaybackState();
     AttachAtSourceVideo();
     Resize();
     compositor_.Unsuspend();
@@ -308,6 +341,7 @@ class SystemVideoPictureInPictureWindow final
   void SetPlaybackState(PlaybackState state) override {
     is_playing_ = state == kPlaying;
     [presenter_ setPlaying:is_playing_];
+    ReportPlaybackState();
   }
 
   void SetSurfaceId(const viz::SurfaceId& surface) override {
@@ -339,6 +373,9 @@ class SystemVideoPictureInPictureWindow final
   void SetNextSlideButtonVisibility(bool visible) override {}
   void SetPreviousSlideButtonVisibility(bool visible) override {}
   void SetMediaPosition(const media_session::MediaPosition& position) override {
+    position_ = position;
+    seek_target_.reset();
+    ReportPlaybackState();
   }
   void SetSourceTitle(const std::u16string& title) override {}
   void SetFaviconImages(
@@ -486,6 +523,44 @@ class SystemVideoPictureInPictureWindow final
       layers_->UpdateCALayerTree(std::move(params));
   }
 
+  // The presenter shows where the video is and how long it runs. A stream
+  // without an end is live.
+  // A system without the playback state API keeps its player without the
+  // timeline.
+  void ReportPlaybackState() {
+    if (!presenter_ || !position_ ||
+        ![presenter_ respondsToSelector:@selector(updatePlaybackStateUsingBlock:)])
+      return;
+    const media_session::MediaPosition position = *position_;
+    const bool playing = is_playing_;
+    [presenter_ updatePlaybackStateUsingBlock:^(id state) {
+      id<CrestSystemPlaybackState> playback = state;
+      const bool live = position.duration().is_max();
+      [playback setContentType:live ? kLiveContent : kOnDemandContent];
+      [playback setContentDuration:live ? INFINITY
+                                        : position.duration().InSecondsF()];
+      [playback setPlaybackRate:playing ? position.playback_rate() : 0
+                    elapsedTime:position.GetPosition().InSecondsF()
+              timeControlStatus:playing ? kPlayingStatus : kPausedStatus];
+    }];
+  }
+
+  // Skips within the video by `interval` seconds, back when negative, through
+  // the controller, which seeks the page's own way when its media session
+  // handles seeking.
+  void Skip(double interval) {
+    if (!position_)
+      return;
+    base::TimeDelta target =
+        seek_target_.value_or(position_->GetPosition()) +
+        base::Seconds(interval);
+    target = std::max(target, base::TimeDelta());
+    if (!position_->duration().is_max())
+      target = std::min(target, position_->duration());
+    seek_target_ = target;
+    controller_->SeekTo(target);
+  }
+
   void RequestExit(CrestPictureInPictureBehavior behavior) {
     if (behavior != CrestPictureInPictureBehavior::kCloseWindowAndFocusOpener)
       system_closing_ = true;
@@ -510,6 +585,10 @@ class SystemVideoPictureInPictureWindow final
   ui::RecyclableCompositorMac compositor_;
   viz::SurfaceId surface_;
   gfx::Size natural_size_{320, 180};
+  std::optional<media_session::MediaPosition> position_;
+  // Where the last seek went, which a skip starts from until the engine
+  // reports the video's position again.
+  std::optional<base::TimeDelta> seek_target_;
   bool is_playing_ = false;
   bool system_closing_ = false;
   bool exit_requested_ = false;

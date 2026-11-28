@@ -269,6 +269,12 @@ final class BrowserCredentialPageState<FillTarget> {
         return now.timeIntervalSince(chosenAccount.chosenAt) < BrowserCredentialChosenAccount.lifetime
     }
 
+    /// Lets go of the login chosen on a username step, so no password step
+    /// after it fills by itself.
+    func forgetChosenAccount() {
+        chosenAccount = nil
+    }
+
     func dismissFillRequest() {
         fillFormID = nil
         keyPress = nil

@@ -14,6 +14,7 @@
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
+#include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
 #include "chrome/browser/ui/crest/crest_chrome_hooks.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
@@ -74,6 +75,17 @@ content::WebContents* SharedTab(const DesktopMediaID& media_id) {
   return frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
 }
 
+// The tab whose page Crest shows for `contents`: `contents` itself, or, for
+// the window a page's document floats in Picture in Picture, the page that
+// opened it, which answers for that window.
+content::WebContents* ShownContents(content::WebContents* contents) {
+  if (!contents || EngineBinding::Get().PageFor(contents)) {
+    return contents;
+  }
+  PictureInPictureWindowManager* manager = PictureInPictureWindowManager::GetInstance();
+  return manager->GetChildWebContents() == contents ? manager->GetWebContents() : contents;
+}
+
 // A tab named as its sidebar row names it: its title, or its site when it
 // has none.
 std::u16string TabName(content::WebContents* tab) {
@@ -106,9 +118,11 @@ void ScreenSharingPicker::Show(const Params& params,
                                DoneCallback done_callback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   done_ = std::move(done_callback);
-  // Only a page Crest shows has a Space whose choices answer it. The refusal
-  // is posted, since the caller still holds this picker.
-  EnginePage* page = params.web_contents ? EngineBinding::Get().PageFor(params.web_contents) : nullptr;
+  // Only a page Crest shows has a Space whose choices answer it, and a page's
+  // floating document asks as that page. The refusal is posted, since the
+  // caller still holds this picker.
+  content::WebContents* shown = ShownContents(params.web_contents);
+  EnginePage* page = shown ? EngineBinding::Get().PageFor(shown) : nullptr;
   if (!page) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(&ScreenSharingPicker::Finish, weak_factory_.GetWeakPtr(),
@@ -121,7 +135,7 @@ void ScreenSharingPicker::Show(const Params& params,
   }
   Observe(params.web_contents);
   question_ = EngineBinding::Get().Prompts().AskToShareScreen(
-      page->id(), origin_, params.web_contents->GetLastCommittedURL(),
+      page->id(), origin_, shown->GetLastCommittedURL(),
       base::BindOnce(&ScreenSharingPicker::Answered, weak_factory_.GetWeakPtr()));
 }
 
@@ -297,7 +311,8 @@ void ScreenSharingPicker::WithdrawOffer() {
 // leave it out, and the only one when it asked to share its own tab.
 std::vector<content::WebContents*> ScreenSharingPicker::ShareableTabs() const {
   std::vector<content::WebContents*> tabs;
-  content::WebContents* own = RequestingTab();
+  // A page's floating document asks as the page's own tab.
+  content::WebContents* own = ShownContents(RequestingTab());
   if (!own) {
     return tabs;
   }
@@ -411,9 +426,12 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
     site = TabName(capturer_.get());
   }
   Add(shared_.get(), l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_CURRENT_TAB_LABEL, site));
-  if (capturer_ && capturer_.get() != shared_.get()) {
+  // A page's floating document captures for the page, whose tab shows the
+  // bar and its stop control.
+  content::WebContents* capturing = ShownContents(capturer_.get());
+  if (capturing && capturing != shared_.get()) {
     const std::u16string shared_name = TabName(shared_.get());
-    Add(capturer_.get(),
+    Add(capturing,
         shared_name.empty()
             ? l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_UNTITLED_TAB_LABEL, site)
             : l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_TAB_LABEL, shared_name, site));
@@ -443,7 +461,7 @@ void TabSharingIndicator::MarkShared(bool shared) {
   if (EnginePage* page = shared_ ? EngineBinding::Get().PageFor(shared_.get()) : nullptr) {
     page->SharedChanged(shared);
   }
-  if (EnginePage* page = capturer_ ? EngineBinding::Get().PageFor(capturer_.get()) : nullptr) {
+  if (EnginePage* page = capturer_ ? EngineBinding::Get().PageFor(ShownContents(capturer_.get())) : nullptr) {
     page->SharingChanged(shared);
   }
 }
@@ -470,8 +488,11 @@ bool StopTabSharing(content::WebContents* contents) {
   return stopped;
 }
 
+// A capture from a page's floating document belongs to that page as well,
+// as its sharing bar does, so the page can stop it.
 bool TabSharingIndicator::Involves(content::WebContents* contents) const {
-  return (shared_ && shared_.get() == contents) || (capturer_ && capturer_.get() == contents);
+  return (shared_ && shared_.get() == contents) ||
+         (capturer_ && (capturer_.get() == contents || ShownContents(capturer_.get()) == contents));
 }
 
 // Stopping ends the stream, and the stream's end lets this indicator go,
@@ -518,7 +539,7 @@ bool AllowsScreenCapture(content::WebContents* contents, const content::DesktopM
     }
   }
   missing = true;
-  if (EnginePage* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr) {
+  if (EnginePage* page = contents ? EngineBinding::Get().PageFor(ShownContents(contents)) : nullptr) {
     EngineBinding::Get().Present(engine::ScreenCaptureAccessMissing{.page_id = page->id()});
   }
   return false;

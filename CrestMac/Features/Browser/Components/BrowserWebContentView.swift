@@ -10,6 +10,9 @@ struct BrowserWebContentView: View {
     /// Whether a Quick Window shows the page, whose page commands always act
     /// on it; a browser window's pool names the page they act on.
     var isQuickWindowPage = false
+    /// Which Spaces are locked. A browser window's page passes it to show
+    /// what another of the window's pages asks to share.
+    var spaceAccess: BrowserSpaceAccessController? = nil
 
     @Environment(\.browserWebFocusRestorationGate)
     private var browserFocusRestorationGate
@@ -29,9 +32,10 @@ struct BrowserWebContentView: View {
                     pagePresentation: pagePresentation,
                     isPageActive: isQuickWindowPage || pages.commandPage === page,
                     focusRestorationGate: focusRestorationGate,
-                    tabPlacement: tabPlacement(ofPage:),
-                    offersPage: offersPage(_:),
-                    goToSharingCounterpart: sharingCounterpartActivation
+                    tabPlacement: pages.shareTabPlacement(ofPage:),
+                    offersPage: { pages.offersToShare($0, from: page) },
+                    goToSharingCounterpart: sharingCounterpartActivation,
+                    offScreenShareRequest: offScreenShareRequest
                 )
                 .frame(width: layout.contentSize.width, height: layout.contentSize.height)
                 .scaleEffect(layout.scale)
@@ -78,28 +82,6 @@ struct BrowserWebContentView: View {
         }
     }
 
-    /// Whether the page that asks to share may offer the page `pageID`: one
-    /// whose tab the asking page's Space shows, so the Spaces of a group,
-    /// which share one profile, never offer each other's tabs. A page that
-    /// holds no tab is offered as before.
-    private func offersPage(_ pageID: UUID) -> Bool {
-        guard let held = pages.livePages.first(where: { $0.corePage.id == pageID }),
-            let tabID = held.navigationContext?.tabID
-        else { return true }
-        return browser.spaceModel(page.spaceID)?.shownTab(tabID) != nil
-    }
-
-    /// Where the tab holding the page `pageID` sits in its Space's tabs, and
-    /// what the sidebar calls it.
-    private func tabPlacement(ofPage pageID: UUID) -> BrowserShareSourceOffer.TabPlacement? {
-        guard let held = pages.livePages.first(where: { $0.corePage.id == pageID }),
-            let tabID = held.navigationContext?.tabID,
-            let space = browser.spaceModel(held.spaceID),
-            let position = space.tabs.models.firstIndex(where: { $0.id == tabID })
-        else { return nil }
-        return BrowserShareSourceOffer.TabPlacement(position: position, name: space.tabs.models[position].shownTitle)
-    }
-
     private var focusRestorationGate: BrowserWebFocusRestorationGate {
         BrowserWebFocusRestorationGate(
             browserChromeOwnsFocus:
@@ -111,9 +93,24 @@ struct BrowserWebContentView: View {
                 || page.credentialSaveCandidate != nil
                 || page.autofillSaveCandidate != nil
                 || page.isRegionCapturePresented
+                || page.shareSourceOffer != nil
+                || showsOffScreenShareRequest
                 || page.live.failure != nil
                 || page.webContentFailureMessage != nil
         )
+    }
+
+    /// Whether the page shows what another page of its window, whose tab is
+    /// not on screen, asks to share: it is the window's page, in a browser
+    /// window rather than a Quick Window.
+    private var showsOffScreenShareRequest: Bool {
+        !isQuickWindowPage && spaceAccess != nil && pages.commandPage === page
+            && pages.offScreenShareRequest != nil
+    }
+
+    private var offScreenShareRequest: BrowserOffScreenShareRequest? {
+        guard showsOffScreenShareRequest, let spaceAccess else { return nil }
+        return BrowserOffScreenShareRequest(pages: pages, spaceAccess: spaceAccess)
     }
 
     private var pagePresentation: PagePresentation {

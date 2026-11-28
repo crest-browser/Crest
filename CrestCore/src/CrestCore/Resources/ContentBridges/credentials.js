@@ -32,6 +32,11 @@
   // The form whose focus Crest may answer with a popup, until the
   // person types in it. Only its popup may hold the keys.
   let offeredForm = null;
+  // The agents' inputs Crest is delivering to the page now, by the name
+  // Crest gave each. Until every one is through, nothing that happens in
+  // the document is the person's own: no field offers Crest's popup, and
+  // no key reaches it.
+  const agentInputs = new Set();
   let trackedField = null;
   let trackedFieldRect = null;
   let lastSubmissionFingerprint = "";
@@ -463,6 +468,7 @@
     // for the password step after a username step where the person
     // chose a login, which fills it. It moves no focus itself.
     offerPasswordStep() {
+      if (agentInputs.size) return false;
       const input = Array.from(document.querySelectorAll("input[type='password']")).find((field) =>
         !field.disabled && !field.readOnly && isVisible(field)
           && !/new-password/i.test(field.getAttribute("autocomplete") || ""));
@@ -472,11 +478,25 @@
     // Crest's popup while it is open for the form, or gives them back.
     holdKeys(formID, hold) {
       if (hold) {
-        // An offer the person typed past while it loaded takes no keys.
-        if (formID !== offeredForm) return false;
+        // An offer the person typed past while it loaded takes no keys,
+        // and none takes them while an agent's input is on its way.
+        if (formID !== offeredForm || agentInputs.size) return false;
         heldForm = formID;
       } else if (heldForm === formID) {
         heldForm = null;
+      }
+      return true;
+    },
+    // Tells the document that the agent's input Crest named `name` is on
+    // its way, or through. On its way, it closes the popup and gives its
+    // keys back.
+    agentInput(name, delivering) {
+      if (typeof name !== "string" || !name) return false;
+      if (delivering) {
+        agentInputs.add(name);
+        dismissOffer();
+      } else {
+        agentInputs.delete(name);
       }
       return true;
     },
@@ -489,7 +509,7 @@
 
   document.addEventListener("focusin", (event) => {
     const input = inputFromEvent(event);
-    if (!event.isTrusted || fillingFocus || !isReadable(input) || input.type === "hidden") return;
+    if (!event.isTrusted || fillingFocus || agentInputs.size || !isReadable(input) || input.type === "hidden") return;
     reportFocus(input);
   }, true);
 
@@ -598,7 +618,7 @@
   const popupKeys = { ArrowDown: "down", ArrowUp: "up", Enter: "choose", Escape: "dismiss" };
   addEventListener("keydown", (event) => {
     const key = popupKeys[event.key];
-    if (!heldForm || !key || !event.isTrusted || event.isComposing) return;
+    if (!heldForm || !key || !event.isTrusted || event.isComposing || agentInputs.size) return;
     const input = inputFromEvent(event);
     if (!input || idsByRoot.get(rootFor(input)) !== heldForm) return;
     event.preventDefault();

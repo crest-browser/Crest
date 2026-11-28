@@ -288,10 +288,11 @@ final class EnginePage: BrowserFindExecuting {
         return pages.request(PageMedia(pageID: id)).activity
     }
 
-    /// Moves the video the page plays into Picture in Picture; false when it
-    /// has none to move.
-    func enterPictureInPicture() -> Bool {
-        pages.request(EnterPictureInPicture(pageID: id))
+    /// Moves the video the page plays into Picture in Picture: the one playing
+    /// with sound, or, when `includesMuted`, a playing video without sound if
+    /// none plays with it. False when it has none to move.
+    func enterPictureInPicture(includesMuted: Bool) -> Bool {
+        pages.request(EnterPictureInPicture(pageID: id, includesMuted: includesMuted))
     }
 
     /// Moves the page into window `windowID`, keeping its history and

@@ -77,6 +77,7 @@ internal static partial class StoredSessionCodec {
         public const string FieldDivision = "fieldDivision";
         public const string Finish = "finish";
         public const string FirstVisitedAt = "firstVisitedAt";
+        public const string FloatsMutedVideo = "floatsMutedVideo";
         public const string FloatsVideoOnAppSwitch = "floatsVideoOnAppSwitch";
         public const string FloatsVideoOnDesktopSwitch = "floatsVideoOnDesktopSwitch";
         public const string FolderColorIntensity = "folderColorIntensity";

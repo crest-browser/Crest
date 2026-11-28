@@ -7,8 +7,8 @@ namespace CrestCore.Application;
 /// tab it shows in each Space it has shown (or none), the column shares of the
 /// split groups it resized, each Space's recently shown tabs, which choose
 /// the tab to show when the shown one is dismissed, and the tabs it opened
-/// behind the one it showed, which a dismissal walks through before it returns
-/// to that tab. The device serializes every call.
+/// behind the one it showed, which a dismissal of that tab or of one of them
+/// walks through before it returns. The device serializes every call.
 internal sealed class Window {
     #region Static Variables
 
@@ -29,8 +29,9 @@ internal sealed class Window {
     /// The tabs in `recent`, by Space, that another window took over.
     private readonly HashSet<(Guid SpaceId, Guid TabId)> departed;
     /// The tabs the window opened behind the tab it showed, by Space, with
-    /// that tab, their opener. Kept in memory only.
-    private readonly Dictionary<(Guid SpaceId, Guid TabId), Guid> openers;
+    /// that tab, their opener, or none once their opener closed while the
+    /// window had no tab to go back to. Kept in memory only.
+    private readonly Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers;
     /// The tabs in `openers` the window has not shown since it opened them.
     private readonly HashSet<(Guid SpaceId, Guid TabId)> unvisited;
 
@@ -50,7 +51,7 @@ internal sealed class Window {
     private Window(Guid id, Guid workspaceId, bool saved, Guid shownSpaceId, Dictionary<Guid, Guid?> tabs,
         Dictionary<Guid, IReadOnlyList<double>> shares, Dictionary<Guid, List<Guid>> recent,
         HashSet<(Guid SpaceId, Guid TabId)> unseen, HashSet<(Guid SpaceId, Guid TabId)> departed,
-        Dictionary<(Guid SpaceId, Guid TabId), Guid> openers, HashSet<(Guid SpaceId, Guid TabId)> unvisited) {
+        Dictionary<(Guid SpaceId, Guid TabId), Guid?> openers, HashSet<(Guid SpaceId, Guid TabId)> unvisited) {
         Id = id;
         WorkspaceId = workspaceId;
         Saved = saved;
@@ -272,14 +273,29 @@ internal sealed class Window {
         unvisited.Add((spaceId, tabId));
     }
 
+    /// The tabs `available` holds that the window opened behind `opener` in
+    /// `spaceId`, or whose opener closed with no tab to go back to when it is
+    /// null, and has not shown since.
+    public IReadOnlySet<Guid> UnvisitedBehind(Guid spaceId, Guid? opener, IReadOnlySet<Guid> available) =>
+        unvisited.Where(entry => entry.SpaceId == spaceId && available.Contains(entry.TabId)
+            && openers.TryGetValue(entry, out var recorded) && recorded == opener).Select(entry => entry.TabId).ToHashSet();
+
     /// The tabs `available` holds that the window opened behind the same tab
     /// as `dismissed` and has not shown since, when `returnsTo`, the tab the
     /// window would go back to once `dismissed` leaves `spaceId`, is that
-    /// opener; none otherwise.
+    /// opener, or none for tabs whose opener closed with nothing to go back
+    /// to; none otherwise.
     public IReadOnlySet<Guid> UnvisitedSiblings(Guid spaceId, Guid dismissed, Guid? returnsTo, IReadOnlySet<Guid> available) {
         if (!openers.TryGetValue((spaceId, dismissed), out var opener) || returnsTo != opener) return new HashSet<Guid>();
-        return unvisited.Where(entry => entry.SpaceId == spaceId && entry.TabId != dismissed && available.Contains(entry.TabId)
-            && openers.GetValueOrDefault(entry) == opener).Select(entry => entry.TabId).ToHashSet();
+        return UnvisitedBehind(spaceId, opener, available).Where(tabId => tabId != dismissed).ToHashSet();
+    }
+
+    /// Counts the tabs the window opened behind `from` in `spaceId` as opened
+    /// behind `to` instead, the tab it goes back to once `from` has left and
+    /// they have been shown, or none when it has no tab to go back to.
+    public void HandOver(Guid spaceId, Guid from, Guid? to) {
+        foreach (var (opened, opener) in openers.ToArray())
+            if (opened.SpaceId == spaceId && opener == from && opened.TabId != to) openers[opened] = to;
     }
 
     /// Counts every tab the window's content shows over `session` as shown:
@@ -292,6 +308,7 @@ internal sealed class Window {
     /// Applies what a command chose for this window to show next.
     public void Apply(WindowFollowUp followUp) {
         foreach (var (spaceId, tabId) in followUp.Behind) OpenBehind(spaceId, tabId);
+        foreach (var (spaceId, from, to) in followUp.HandedOver) HandOver(spaceId, from, to);
         foreach (var (spaceId, tabId) in followUp.Dismissed)
             if (recent.TryGetValue(spaceId, out var history)) history.Remove(tabId);
         foreach (var (spaceId, tabId) in followUp.Tabs) {

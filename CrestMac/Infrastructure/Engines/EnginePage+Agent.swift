@@ -37,10 +37,18 @@ extension EnginePage {
         return await withCheckedContinuation { continuation in
             agentWaits.wait(forInput: inputID, continuation)
             guard !closed, input.send(to: pages, pageID: id, inputID: inputID) else {
-                agentWaits.expire(inputID)
+                agentWaits.refuse(inputID)
                 return
             }
             expire(inputID, after: timeout)
+        }
+    }
+
+    /// Returns once the engine has said how it delivered every input it took
+    /// for the page, waits that ran out included, or the page went.
+    func inputsDelivered() async {
+        await withCheckedContinuation { continuation in
+            agentWaits.waitForDeliveries(continuation)
         }
     }
 

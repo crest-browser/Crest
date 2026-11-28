@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/crest/crest_engine_contract.h"
 #include "content/public/browser/media_player_id.h"
@@ -62,10 +63,12 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   engine::PageMediaActivity Activity() const;
 
   // A player started, stopped, loaded its media or gained or lost sound.
-  // `has_audio` is false for a muted player.
+  // `has_audio` is false for a player that never played with sound; the page
+  // muting it afterwards keeps it true and is reported apart.
   void PlayerStarted(const content::MediaPlayerId& id, bool has_video, bool has_audio);
   void PlayerStopped(const content::MediaPlayerId& id);
   void PlayerChanged(const content::MediaPlayerId& id, bool has_video, bool has_audio);
+  void PlayerMuted(const content::MediaPlayerId& id, bool muted);
   void PlayerDestroyed(const content::MediaPlayerId& id);
   // The page's sound or muting changed.
   void AudioChanged();
@@ -93,8 +96,9 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // now, or its document is still there.
   bool ReturnsFromPictureInPicture() const;
 
-  // What the platform asks of the session.
-  bool EnterPictureInPicture();
+  // What the platform asks of the session. `includes_muted` lets a playing
+  // video without sound float when none plays with it.
+  bool EnterPictureInPicture(bool includes_muted);
   // Ends the page's own Picture in Picture; one of another page stays.
   bool ExitPictureInPicture();
   bool Activate(const std::string& document);
@@ -127,6 +131,13 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   void ArtworkLoaded(uint64_t generation, const SkBitmap& bitmap);
   // Presents the bands the spectrum tap measured last.
   void SpectrumMeasured(engine::Bytes bands);
+  // Whether the session floats a video now: it plays its one player, with
+  // sound unless `includes_muted`, and the site allows that player Picture in
+  // Picture, or the page floats its own picture.
+  bool SessionFloats(bool includes_muted) const;
+  // The video playing now: the one that started last while it plays, or
+  // else another that still plays.
+  std::optional<content::MediaPlayerId> PlayingVideo() const;
 
   const raw_ptr<content::WebContents> contents_;
   const engine::Guid page_;
@@ -165,7 +176,15 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   std::set<content::MediaPlayerId> sounding_;
   std::set<content::MediaPlayerId> previews_;
   std::set<content::MediaPlayerId> sounded_;
+  // The players the page muted. A muted player stays in the session, while
+  // muting the tab takes its players out.
+  std::set<content::MediaPlayerId> muted_;
   bool played_before_hidden_ = false;
+  // The video player that started playing last, and the one that still played
+  // as the page left the screen.
+  std::optional<content::MediaPlayerId> last_started_video_;
+  std::optional<content::MediaPlayerId> video_before_hidden_;
+  base::TimeTicks hidden_at_;
   // The page left Picture in Picture in the task running now.
   bool leaving_picture_in_picture_ = false;
   // How many captures share the page as a tab now.
