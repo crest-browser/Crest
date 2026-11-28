@@ -570,5 +570,21 @@
   "content/browser/media/media_web_contents_observer.h": {
     "before": "f183d143c155e0393324fc2e616b88fb3aec96da52e834c159292749ab12dc6a",
     "after": "cd71cfbd7e8c04669ab8d95dd9992e3a6794a6093a438502e9cd9ecffbc06ee7"
+  },
+  "third_party/blink/renderer/core/html/media/html_video_element.cc": {
+    "before": "6c383bc91e1a529f2ffdd71241720635fd15dda6ade8178b3441e7a0c1d721f9",
+    "after": "a38b0a7ab738487dc473fd918988f68ea31aabfc9d2e768661a2573fdce17e8b"
+  },
+  "third_party/blink/public/platform/web_media_player.h": {
+    "before": "a6f606e31a36cd94098662d7005123cbee70252eb97d9332283ed55d9535745a",
+    "after": "a6140e14cd4672141c18c8ad20d8a0674b3a7d11893de9bf826aa6fe16d67d72"
+  },
+  "third_party/blink/renderer/platform/media/web_media_player_impl.h": {
+    "before": "5464e32081908fb2214c8a6520a9d99d02576810b7cfa71ea67608e8d0086029",
+    "after": "08e054297184438366e5a01fc3fe7ce9ac0a6e7d13ac773b15b292e0a75101fc"
+  },
+  "third_party/blink/renderer/platform/media/web_media_player_impl.cc": {
+    "before": "349c76e6efefce6d6e3ee83c80fa4ef36631432a4f309c84161633467f37169a",
+    "after": "5171c1e615cdd165a3ae2b153d142ef2b589025cc3f1bfa0a6d02d8e08ec545e"
   }
 }

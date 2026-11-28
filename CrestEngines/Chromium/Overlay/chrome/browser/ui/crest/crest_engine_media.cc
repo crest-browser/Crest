@@ -346,6 +346,13 @@ void PageMedia::PlayerStarted(const content::MediaPlayerId& id, bool has_video, 
     last_started_video_ = id;
   }
   playing_players_.insert(id);
+  // The engine leaves a muted tab's session inactive, so a player starting
+  // there is what says the tab plays again after its last player stopped.
+  using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+  const bool engine_active = info_ && info_->state != SessionState::kInactive;
+  if (seen_active_ && !engine_active && contents_->IsAudioMuted()) {
+    last_playing_ = true;
+  }
   PlayerChanged(id, has_video, has_audio);
 }
 
@@ -449,6 +456,15 @@ void PageMedia::VisibilityChanged(bool visible) {
 }
 
 std::optional<content::MediaPlayerId> PageMedia::PlayingVideo() const {
+  const auto sounds = [this](const content::MediaPlayerId& id) {
+    return sounding_.contains(id) && !muted_.contains(id);
+  };
+  if (last_started_video_ && playing_videos_.contains(*last_started_video_) && sounds(*last_started_video_)) {
+    return last_started_video_;
+  }
+  if (auto with_sound = std::ranges::find_if(playing_videos_, sounds); with_sound != playing_videos_.end()) {
+    return *with_sound;
+  }
   if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
     return last_started_video_;
   }
@@ -501,9 +517,10 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
 // page has not muted it. A page that floats its own picture, as a call floats
 // its document, handles the session's action itself and decides. A video that
 // plays without sound, or in a muted tab, never joins the session; when muted
-// video may float, the video playing now floats instead (the one that started
-// last, or another still playing), or the one that played as the page left
-// the screen, and only when its page allows it.
+// video may float, the video playing now floats instead (one with sound first,
+// then the one that started last, or another still playing), or the one that
+// played as the page left the screen, and only when its page allows it and has
+// not paused it itself.
 bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
