@@ -9,7 +9,7 @@ final class BrowserPeekModel {
 
     @ObservationIgnored let browser: BrowserStore
     @ObservationIgnored let pages: BrowserPagePool?
-    @ObservationIgnored private let spaceAccess: BrowserSpaceAccessController
+    @ObservationIgnored let spaceAccess: BrowserSpaceAccessController
     @ObservationIgnored private let coordinator: BrowserTransientBrowsingCoordinator
 
     init(
