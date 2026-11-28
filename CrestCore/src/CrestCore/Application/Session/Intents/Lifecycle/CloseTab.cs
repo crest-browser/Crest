@@ -9,9 +9,12 @@ namespace CrestCore.Contracts;
 /// the tab shows `ReturnTabId` next while the Space holds it, as a tab going
 /// back past its first page returns to the tab that opened it, and otherwise
 /// returns to the tab it showed before. Closing an open tab turns to the tab
-/// beside it in the sidebar when none it showed before is left, and a tab the
-/// window opened behind the tab it would return to first gives way to the
-/// nearest tab opened behind it too that the window has not shown yet.
+/// beside it in the sidebar when none it showed before is left. A tab the
+/// window opened tabs behind first gives way to the nearest of them it has
+/// not shown yet, and those then count as opened behind the tab it would have
+/// returned to; a tab the window opened behind the tab it would return to
+/// gives way to the nearest tab opened behind it too that the window has not
+/// shown yet.
 /// Putting a page away never loads another: the window goes to the tab it
 /// returns to only while that tab shows without loading a page, and
 /// otherwise shows none. Refused with `LastStartPage` for the
@@ -64,17 +67,27 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     }
 
     /// The tab a window that showed the closed tab shows next among
-    /// `available`: `ReturnTabId` when it is one; else, when `walksSiblings`
-    /// and the window would go back to the tab it opened the closed one
-    /// behind, the nearest tab in the sidebar it opened behind that tab too
-    /// and has not shown yet; else the one it showed before, or with none
-    /// left, the one beside it in the sidebar. None for a window that did not
-    /// show it.
+    /// `available`: `ReturnTabId` when it is one; else, when `walksSiblings`,
+    /// the nearest tab in the sidebar the window opened behind the closed one
+    /// and has not shown yet, handing the tabs opened behind it to the one it
+    /// showed before, or to none, so closing them walks the rest before going
+    /// back;
+    /// else, when `walksSiblings` and the window would go back to the tab it
+    /// opened the closed one behind, the nearest tab in the sidebar it opened
+    /// behind that tab too and has not shown yet; else the one it showed
+    /// before, or with none left, the one beside it in the sidebar. None for a
+    /// window that did not show it.
     private Guid? Fallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> available, bool walksSiblings) {
         var before = followUp.FallbackAfterDismissing(space.Id, TabId, available);
         if (followUp.Window?.Tab(space.Id) != TabId) return before;
         if (ReturnTabId is { } returning && returning != TabId && available.Contains(returning)) return returning;
-        if (walksSiblings && followUp.UnvisitedSiblings(space.Id, TabId, before, available) is { Count: > 0 } siblings
+        if (!walksSiblings) return before ?? space.Neighbor(TabId, available);
+        if (followUp.UnvisitedBehind(space.Id, TabId, available) is { Count: > 0 } opened
+            && space.Neighbor(TabId, opened) is { } nearest) {
+            followUp.HandOver(space.Id, TabId, before);
+            return nearest;
+        }
+        if (followUp.UnvisitedSiblings(space.Id, TabId, before, available) is { Count: > 0 } siblings
             && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
         return before ?? space.Neighbor(TabId, available);
     }
