@@ -14,12 +14,12 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xe9, 0x4a, 0x64, 0x96, 0x55, 0xec, 0x67, 0x1e, 0xba, 0x8d, 0x7e, 0xbe, 0xa6, 0x06, 0x17, 0xb6, 0x87, 0xd9, 0x13, 0xfc, 0x2e, 0x3a, 0x5d, 0xd4, 0xf0, 0xa6, 0xc3, 0xa9, 0x04, 0x5c, 0xf8, 0x08
+        0xa8, 0xda, 0x76, 0x8a, 0x04, 0x96, 0xf6, 0x86, 0xc3, 0x30, 0x37, 0x7b, 0x93, 0x70, 0xeb, 0x53, 0xe9, 0xe8, 0x67, 0xfe, 0x36, 0x99, 0x60, 0xf0, 0xb9, 0x45, 0xe1, 0xe7, 0x90, 0x0c, 0xe7, 0x86
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
     public static ReadOnlySpan<byte> EngineFingerprint => [
-        0x1f, 0x42, 0x4c, 0x3b, 0xa2, 0x3e, 0xb4, 0x5b, 0xa0, 0xb5, 0x85, 0x15, 0xe4, 0xeb, 0xee, 0x92, 0x0d, 0x94, 0x09, 0x7e, 0x96, 0xd1, 0x8c, 0x4c, 0x4b, 0xc7, 0x7f, 0x14, 0xbd, 0x98, 0x80, 0x47
+        0x0b, 0x36, 0x3a, 0xe3, 0x39, 0x52, 0xea, 0x8c, 0xbf, 0xad, 0xc2, 0xb1, 0x21, 0x7b, 0x83, 0x27, 0x42, 0x17, 0x77, 0x91, 0xcc, 0x13, 0xf6, 0xd0, 0x7d, 0x29, 0xaf, 0x0d, 0x54, 0xe0, 0xd8, 0x41
     ];
 
     public static Intent ReadIntent(WireReader reader) {
@@ -6702,7 +6702,8 @@ public static class ContractCodec {
         return new ChallengeHandling(
             ReadAuthenticationMethod(reader),
             reader.ReadBool(),
-            reader.ReadInt32());
+            reader.ReadInt32(),
+            reader.ReadBool());
     }
 
     public static void WriteChallengeHandling(WireWriter writer, ChallengeHandling value) {
@@ -6711,6 +6712,7 @@ public static class ContractCodec {
         WriteAuthenticationMethod(writer, value.Method);
         writer.WriteBool(value.IsProxy);
         writer.WriteInt32(value.PreviousFailureCount);
+        writer.WriteBool(value.HasSystemCredential);
     }
 
     public static ChangeEngineExtension ReadChangeEngineExtension(WireReader reader) {
@@ -23590,7 +23592,7 @@ public static class ContractCodec {
 
     public static AuthenticationHandling ReadAuthenticationHandling(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return (AuthenticationHandling)reader.ReadEnum(3);
+        return (AuthenticationHandling)reader.ReadEnum(4);
     }
 
     public static void WriteAuthenticationHandling(WireWriter writer, AuthenticationHandling value) {
@@ -23600,7 +23602,7 @@ public static class ContractCodec {
 
     public static AuthenticationScheme ReadAuthenticationScheme(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return (AuthenticationScheme)reader.ReadEnum(2);
+        return (AuthenticationScheme)reader.ReadEnum(3);
     }
 
     public static void WriteAuthenticationScheme(WireWriter writer, AuthenticationScheme value) {

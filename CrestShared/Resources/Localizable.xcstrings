@@ -7480,6 +7480,9 @@
     "HTTP Digest" : {
 
     },
+    "HTTP NTLM" : {
+
+    },
     "https://example.com" : {
 
     },

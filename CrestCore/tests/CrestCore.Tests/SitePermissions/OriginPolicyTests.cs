@@ -42,10 +42,20 @@ public sealed class OriginPolicyTests {
     }
 
     [Fact]
-    public void BasicAndDigestPromptThreeTimesAndProxiesKeepSystemHandling() {
-        Assert.Equal(AuthenticationHandling.PromptForCredentials, new ChallengeHandling(AuthenticationMethod.HttpBasic, false, 2).Handling);
-        Assert.Equal(AuthenticationHandling.Cancel, new ChallengeHandling(AuthenticationMethod.HttpDigest, false, 3).Handling);
-        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.HttpBasic, true, 0).Handling);
-        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.Other, false, 0).Handling);
+    public void BasicDigestAndNtlmPromptThreeTimesAndProxiesKeepSystemHandling() {
+        Assert.Equal(AuthenticationHandling.PromptForCredentials, new ChallengeHandling(AuthenticationMethod.HttpBasic, false, 2, false).Handling);
+        Assert.Equal(AuthenticationHandling.Cancel, new ChallengeHandling(AuthenticationMethod.HttpDigest, false, 3, false).Handling);
+        Assert.Equal(AuthenticationHandling.PromptForCredentials, new ChallengeHandling(AuthenticationMethod.HttpNtlm, false, 0, true).Handling);
+        Assert.Equal(AuthenticationHandling.Cancel, new ChallengeHandling(AuthenticationMethod.HttpNtlm, false, 3, false).Handling);
+        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.HttpBasic, true, 0, false).Handling);
+        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.Other, false, 0, false).Handling);
+    }
+
+    [Fact]
+    public void NegotiateIsTheSystemsOnlyOnAFirstAttemptItHoldsATicketFor() {
+        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.HttpNegotiate, false, 0, true).Handling);
+        Assert.Equal(AuthenticationHandling.TryNextScheme, new ChallengeHandling(AuthenticationMethod.HttpNegotiate, false, 0, false).Handling);
+        Assert.Equal(AuthenticationHandling.TryNextScheme, new ChallengeHandling(AuthenticationMethod.HttpNegotiate, false, 1, true).Handling);
+        Assert.Equal(AuthenticationHandling.PerformDefaultHandling, new ChallengeHandling(AuthenticationMethod.HttpNegotiate, true, 0, false).Handling);
     }
 }

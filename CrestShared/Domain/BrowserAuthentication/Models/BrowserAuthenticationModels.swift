@@ -5,6 +5,9 @@ struct BrowserAuthenticationChallenge: Equatable, Sendable {
     let protectionSpace: BrowserHTTPAuthenticationProtectionSpace?
     let descriptor: BrowserHTTPAuthenticationDescriptor
     let proposedUsername: String?
+    /// Whether the system holds a credential for a method only such a
+    /// credential answers, such as a Kerberos ticket for Negotiate.
+    let hasSystemCredential: Bool
 }
 
 enum BrowserHTTPAuthenticationDecision: Sendable {
