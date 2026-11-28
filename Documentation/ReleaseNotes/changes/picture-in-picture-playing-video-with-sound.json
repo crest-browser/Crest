@@ -30,7 +30,7 @@
       "platforms": [
         "mac"
       ],
-      "message": "Sharing your screen from a call's floating window, such as Google Meet's, now asks you what to share instead of being refused, in Chromium Spaces."
+      "message": "Sharing your screen from a call's floating window, such as Google Meet's, now asks you what to share instead of being refused, in Chromium Spaces. The question appears over whichever tab you are on, names the site asking, and Escape answers it."
     }
   ]
 }

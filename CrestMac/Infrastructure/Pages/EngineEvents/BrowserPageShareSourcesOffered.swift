@@ -14,5 +14,6 @@ struct BrowserPageShareSourcesOffered: BrowserPageEngineEvent {
             page.enginePage.chooseShareSource(previous.id, choice: .cancel)
         }
         page.shareSourceOffer = offer
+        page.windowRouting?.pool?.revealShareRequest()
     }
 }
