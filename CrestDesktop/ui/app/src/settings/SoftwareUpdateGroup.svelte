@@ -1,6 +1,6 @@
 <script lang="ts">
   import {
-    phaseDetail, phaseProgress, phaseTitles, softwareUpdates, updateChannels, useSoftwareUpdates,
+    offeredChannels, phaseDetail, phaseProgress, phaseTitles, softwareUpdates, useSoftwareUpdates,
   } from "../software-update";
   import { Button, Group, Picker, Row, Toggle } from "./controls";
 
@@ -20,9 +20,12 @@
 <Group title="Software updates" footer={isEnabled ? channel.guidance : "Crest updates itself once it is installed."}>
   <Toggle title="Check for updates automatically" checked={checksAutomatically} disabled={!isEnabled}
     onChange={(checks) => softwareUpdates.setChecksAutomatically(checks)} />
-  <Picker title="Update channel" value={channel.name} disabled={!isEnabled}
-    choices={updateChannels.map((each) => ({ value: each.name, label: each.title }))}
-    onChange={(name) => softwareUpdates.setChannel(name)} />
+  <!-- Only channels with a Windows feed are offered; with one, there's nothing to choose. -->
+  {#if offeredChannels.length > 1}
+    <Picker title="Update channel" value={channel.name} disabled={!isEnabled}
+      choices={offeredChannels.map((each) => ({ value: each.name, label: each.title }))}
+      onChange={(name) => softwareUpdates.setChannel(name)} />
+  {/if}
   {#if phase.name === "idle"}
     <div class="settings-row settings-update-actions">
       <Button disabled={!isEnabled} onClick={() => void softwareUpdates.check()}>Check for Updates…</Button>

@@ -16,15 +16,21 @@ export interface UpdateChannel {
   readonly feed: string;
   /** The feed channels this channel accepts beyond the default one every item without a channel belongs to. */
   readonly accepts: readonly string[];
+  /** Whether releases publish this channel's Windows feed yet; Settings offers only those that do. */
+  readonly published: boolean;
 }
 
 export const updateChannels: readonly UpdateChannel[] = [
-  { name: "stable", title: "Stable", guidance: "Recommended for everyday use.", feed: "appcast-windows.xml", accepts: [] },
+  { name: "stable", title: "Stable", guidance: "Recommended for everyday use.", feed: "appcast-windows.xml", accepts: [],
+    published: false },
   { name: "nightly", title: "Nightly", guidance: "Daily builds. May be less reliable.", feed: "appcast-windows.xml",
-    accepts: ["nightly"] },
+    accepts: ["nightly"], published: false },
   { name: "development", title: "Development", guidance: "Updates several times a day.",
-    feed: "appcast-development-windows.xml", accepts: ["development"] },
+    feed: "appcast-development-windows.xml", accepts: ["development"], published: true },
 ];
+
+/** The channels an installed build can follow: those whose Windows feed releases publish. */
+export const offeredChannels: readonly UpdateChannel[] = updateChannels.filter((channel) => channel.published);
 
 /** An update the feed offers: its version, build, installer and the installer's length and signature. */
 export interface AvailableUpdate {
@@ -138,8 +144,9 @@ export class SoftwareUpdates {
   }
 
   get channel(): UpdateChannel {
-    const name = stored(keys.channel) ?? this.#settings?.channel;
-    return updateChannels.find((channel) => channel.name === name) ?? updateChannels[2];
+    // A channel chosen or built in that has no Windows feed yet follows Development, whose feed there is.
+    const offered = (name: string | null | undefined) => offeredChannels.find((channel) => channel.name === name);
+    return offered(stored(keys.channel)) ?? offered(this.#settings?.channel) ?? updateChannels[2];
   }
 
   /** The state's version, which grows whenever any of it changes. */
@@ -173,7 +180,7 @@ export class SoftwareUpdates {
 
   /** Follows the channel named `name`, as the Update channel picker chooses it. */
   setChannel(name: string) {
-    const channel = updateChannels.find((candidate) => candidate.name === name);
+    const channel = offeredChannels.find((candidate) => candidate.name === name);
     if (!channel) return;
     store(keys.channel, channel.name);
     // An update found on another channel is no longer this one's, nor is what a check still asking that channel finds.
