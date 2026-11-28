@@ -146,6 +146,43 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ClosingATabThatOpenedTabsBehindItShowsTheNearestOfThemFirst() {
+        var fixture = new BatchSpace();
+        using var device = new TestDevice(fixture.Session);
+        var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
+        Guid Behind() {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Last, Shows: false, PlacesAsNewTab: true));
+            return id;
+        }
+
+        // A page of links read after another tab opens three of them behind
+        // it, at the top of the open tabs. Closing it shows the nearest of
+        // them rather than the tab shown before, then walks the other two,
+        // and only then goes back.
+        device.Send(new ShowTab(window, fixture.Space, fixture.Last));
+        Guid first = Behind(), second = Behind(), third = Behind();
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Last));
+        Assert.Equal(first, device.Tab(window, fixture.Space));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, first));
+        Assert.Equal(second, device.Tab(window, fixture.Space));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, second));
+        Assert.Equal(third, device.Tab(window, fixture.Space));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, third));
+        Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));
+
+        // Once the window has shown each of them, closing it goes back.
+        device.Send(new ShowTab(window, fixture.Space, fixture.Filed));
+        Guid read = Behind();
+        device.Send(new ShowTab(window, fixture.Space, read));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Open));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Filed));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Filed));
+        Assert.Equal(fixture.Open, device.Tab(window, fixture.Space));
+    }
+
+    [Fact]
     public void PuttingAwaySavedTabsTogetherReturnsTheWindowToATabOutsideThem() {
         using var device = new TestDevice(MaximalDocument());
         var core = device.Authority;
