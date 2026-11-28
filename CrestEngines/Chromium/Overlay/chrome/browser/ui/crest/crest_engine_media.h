@@ -135,6 +135,9 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // sound unless `includes_muted`, and the site allows that player Picture in
   // Picture, or the page floats its own picture.
   bool SessionFloats(bool includes_muted) const;
+  // The video playing now: the one that started last while it plays, or
+  // else another that still plays.
+  std::optional<content::MediaPlayerId> PlayingVideo() const;
 
   const raw_ptr<content::WebContents> contents_;
   const engine::Guid page_;

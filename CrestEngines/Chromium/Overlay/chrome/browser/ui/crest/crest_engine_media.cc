@@ -434,10 +434,20 @@ void PageMedia::AddressChanged() {
 void PageMedia::VisibilityChanged(bool visible) {
   played_before_hidden_ = !visible && !playing_videos_.empty();
   video_before_hidden_.reset();
-  if (!visible && last_started_video_ && playing_videos_.contains(*last_started_video_)) {
-    video_before_hidden_ = last_started_video_;
+  if (!visible) {
+    video_before_hidden_ = PlayingVideo();
     hidden_at_ = base::TimeTicks::Now();
   }
+}
+
+std::optional<content::MediaPlayerId> PageMedia::PlayingVideo() const {
+  if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
+    return last_started_video_;
+  }
+  if (!playing_videos_.empty()) {
+    return *playing_videos_.begin();
+  }
+  return std::nullopt;
 }
 
 void PageMedia::PictureInPictureChanged(bool active) {
@@ -483,9 +493,9 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
 // page has not muted it. A page that floats its own picture, as a call floats
 // its document, handles the session's action itself and decides. A video that
 // plays without sound, or in a muted tab, never joins the session; when muted
-// video may float, the one that started playing last floats instead, while it
-// plays or still played as the page left the screen, and only when its page
-// allows it.
+// video may float, the video playing now floats instead (the one that started
+// last, or another still playing), or the one that played as the page left
+// the screen, and only when its page allows it.
 bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
@@ -502,10 +512,8 @@ bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   // enters Picture in Picture, so the video that still played as the page
   // left the screen floats for an entry that follows that departure; one
   // paused since stays.
-  std::optional<content::MediaPlayerId> video;
-  if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
-    video = last_started_video_;
-  } else if (video_before_hidden_ && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
+  std::optional<content::MediaPlayerId> video = PlayingVideo();
+  if (!video && video_before_hidden_ && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
     video = video_before_hidden_;
   }
   return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
