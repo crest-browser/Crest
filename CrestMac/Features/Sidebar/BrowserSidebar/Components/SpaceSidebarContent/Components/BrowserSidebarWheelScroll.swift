@@ -125,7 +125,15 @@ final class BrowserSidebarWheelScroll {
         let landing = (((glide?.target ?? current) + distance) * scale).rounded() / scale
         let target = reachable(origin: landing, in: clipView)
         let remaining = target - current
-        guard abs(remaining) > 0.5 else { return glide != nil }
+        guard abs(remaining) > 0.5 else {
+            // The tick leaves the list where it is, such as one back the
+            // other way that cancels what a glide had left: the glide ends
+            // there.
+            guard glide != nil else { return false }
+            place(target, in: scrollView)
+            stop()
+            return true
+        }
 
         // Keeping the speed the list has, rather than slowing to start again,
         // brings it in sooner when it already moves fast enough.
@@ -171,13 +179,16 @@ final class BrowserSidebarWheelScroll {
             stop()
             return
         }
-        let origin = reachable(origin: glide.origin(at: time), in: clipView)
-        if origin != clipView.bounds.origin.y {
-            clipView.scroll(to: NSPoint(x: clipView.bounds.origin.x, y: origin))
-            scrollView.reflectScrolledClipView(clipView)
-        }
+        place(reachable(origin: glide.origin(at: time), in: clipView), in: scrollView)
         placedOrigin = clipView.bounds.origin.y
         if glide.progress(at: time) >= 1 { stop() }
+    }
+
+    private func place(_ origin: CGFloat, in scrollView: NSScrollView) {
+        let clipView = scrollView.contentView
+        guard origin != clipView.bounds.origin.y else { return }
+        clipView.scroll(to: NSPoint(x: clipView.bounds.origin.x, y: origin))
+        scrollView.reflectScrolledClipView(clipView)
     }
 
     private func stop() {
