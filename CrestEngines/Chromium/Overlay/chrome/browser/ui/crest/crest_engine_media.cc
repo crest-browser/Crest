@@ -57,6 +57,9 @@ constexpr int kArtworkMinimumPixels = 0;
 // How long what a page names waits for the player it belongs to. A preview's
 // muted player loads its media well within it.
 constexpr base::TimeDelta kHold = base::Seconds(2);
+// How long after its page hides a video that still played then may float,
+// for the entry that follows the page leaving the screen.
+constexpr base::TimeDelta kHiddenDepartureWindow = base::Seconds(1);
 
 std::optional<std::string> Text(const std::u16string& value) {
   return value.empty() ? std::nullopt : std::optional<std::string>(base::UTF16ToUTF8(value));
@@ -433,6 +436,7 @@ void PageMedia::VisibilityChanged(bool visible) {
   video_before_hidden_.reset();
   if (!visible && last_started_video_ && playing_videos_.contains(*last_started_video_)) {
     video_before_hidden_ = last_started_video_;
+    hidden_at_ = base::TimeTicks::Now();
   }
 }
 
@@ -494,9 +498,15 @@ bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (!includes_muted) {
     return false;
   }
-  std::optional<content::MediaPlayerId> video = video_before_hidden_;
+  // The engine pauses a muted video as its page hides and resumes it as it
+  // enters Picture in Picture, so the video that still played as the page
+  // left the screen floats for an entry that follows that departure; one
+  // paused since stays.
+  std::optional<content::MediaPlayerId> video;
   if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
     video = last_started_video_;
+  } else if (video_before_hidden_ && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
+    video = video_before_hidden_;
   }
   return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
 }

@@ -484,8 +484,11 @@ bool StopTabSharing(content::WebContents* contents) {
   return stopped;
 }
 
+// A capture from a page's floating document belongs to that page as well,
+// as its sharing bar does, so the page can stop it.
 bool TabSharingIndicator::Involves(content::WebContents* contents) const {
-  return (shared_ && shared_.get() == contents) || (capturer_ && capturer_.get() == contents);
+  return (shared_ && shared_.get() == contents) ||
+         (capturer_ && (capturer_.get() == contents || ShownContents(capturer_.get()) == contents));
 }
 
 // Stopping ends the stream, and the stream's end lets this indicator go,

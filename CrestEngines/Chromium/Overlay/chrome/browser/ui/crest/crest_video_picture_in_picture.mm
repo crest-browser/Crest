@@ -524,8 +524,11 @@ class SystemVideoPictureInPictureWindow final
 
   // The presenter shows where the video is and how long it runs. A stream
   // without an end is live.
+  // A system without the playback state API keeps its player without the
+  // timeline.
   void ReportPlaybackState() {
-    if (!presenter_ || !position_)
+    if (!presenter_ || !position_ ||
+        ![presenter_ respondsToSelector:@selector(updatePlaybackStateUsingBlock:)])
       return;
     const media_session::MediaPosition position = *position_;
     const bool playing = is_playing_;

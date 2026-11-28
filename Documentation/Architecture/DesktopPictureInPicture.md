@@ -193,8 +193,9 @@ its controls look like.
   document, decides for itself. A video that plays without sound, or in a muted
   tab, never joins the session (muting a tab takes its players out): when
   muted video may float, the one that started playing last floats instead,
-  while it plays or still played as the page left the screen, and only when its
-  page allows it.
+  while it plays or, for the entry that follows the page leaving the screen,
+  still played as it left (the engine pauses a muted video in a hidden page),
+  and only when its page allows it.
 
 ## Recognizing a player in WebKit
 

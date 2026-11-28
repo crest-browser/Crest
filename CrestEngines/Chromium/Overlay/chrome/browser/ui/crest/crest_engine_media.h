@@ -11,6 +11,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "chrome/browser/ui/crest/crest_engine_contract.h"
 #include "content/public/browser/media_player_id.h"
@@ -180,6 +181,7 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // as the page left the screen.
   std::optional<content::MediaPlayerId> last_started_video_;
   std::optional<content::MediaPlayerId> video_before_hidden_;
+  base::TimeTicks hidden_at_;
   // The page left Picture in Picture in the task running now.
   bool leaving_picture_in_picture_ = false;
   // How many captures share the page as a tab now.
