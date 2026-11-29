@@ -27,7 +27,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             Target: target,
             Heading: heading,
             Host: host,
-            Connection: SiteConnectionReading.Classify(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
+            Connection: page.SiteConnection(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
             Blocking: Blocking(app, page, target),
             Permissions: Permissions(app, target),
             Actions: QuickActions(page, target),

@@ -7,7 +7,14 @@ public sealed record SiteConnectionReading(string? OriginName, SettingsText Titl
     #region Actions - Classifying
 
     /// Reads the same connection and certificate facts for both controls.
-    internal static SiteConnectionReading Classify(PageSecurity security, SiteOrigin? origin, bool hasCertificate) {
+    internal static SiteConnectionReading Classify(PageSecurity? security, SiteOrigin? origin, bool hasCertificate) {
+        var originName = origin is { } site ? SiteControlDisplayText.From(site.DisplayName) : null;
+        if (security is null) {
+            var unavailable = new SiteControlLabelText(Label: SiteControlLabel.ConnectionUnconfirmed);
+            return new(OriginName: originName, Title: unavailable, Detail: null, Symbol: "lock", Tone: null,
+                AddressTitle: unavailable, AddressSymbol: "lock", IsHazardous: false, ReviewTitle: null);
+        }
+
         bool unconfirmed = security.IsSecure && !hasCertificate && origin is { } siteOrigin
             && WebScheme.Named(siteOrigin.Scheme)?.IsSecure == true;
         SettingsText title = unconfirmed ? new SiteControlLabelText(SiteControlLabel.ConnectionUnconfirmed)
@@ -16,7 +23,7 @@ public sealed record SiteConnectionReading(string? OriginName, SettingsText Titl
             : !security.IsSecure ? SiteControlLabel.ConnectionNotSecure
             : hasCertificate ? SiteControlLabel.ReviewCertificate : SiteControlLabel.ConnectionSecure;
         return new(
-            OriginName: origin is { } site ? SiteControlDisplayText.From(site.DisplayName) : null,
+            OriginName: originName,
             Title: title,
             Detail: security.Detail is null ? null : new SiteControlSecurityDetail(Security: security),
             Symbol: unconfirmed ? "lock" : security.Symbol,

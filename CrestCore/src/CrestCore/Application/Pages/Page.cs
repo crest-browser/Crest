@@ -67,8 +67,8 @@ internal sealed class Page {
             var live = Live;
             var siteControl = PublishesSiteControlDocument ? new SiteControlDocument(
                 WindowId: WindowId, Revision: Documents, Origin: documentOrigin,
-                WithoutCertificate: SiteConnectionReading.Classify(security: live.Security, origin: documentOrigin, hasCertificate: false),
-                WithCertificate: SiteConnectionReading.Classify(security: live.Security, origin: documentOrigin, hasCertificate: true))
+                WithoutCertificate: SiteConnection(security: live.Security, origin: documentOrigin, hasCertificate: false),
+                WithCertificate: SiteConnection(security: live.Security, origin: documentOrigin, hasCertificate: true))
                 : null;
             return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl);
         }
@@ -288,6 +288,14 @@ internal sealed class Page {
     #endregion
 
     #region Actions - Navigation
+
+    /// Gives Site Controls the snapshot's security only when it describes the committed origin.
+    internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) {
+        var snapshotDescribesOrigin = shown.Url == DocumentAddress
+            || (shown.Url is { } address ? new WebAddress(address).Origin : null) == origin;
+        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin ? security : null,
+            origin: origin, hasCertificate: hasCertificate);
+    }
 
     /// A navigation took effect at `url`. A new document begins a record of
     /// its own, without the icon of the one it replaced. A move within the

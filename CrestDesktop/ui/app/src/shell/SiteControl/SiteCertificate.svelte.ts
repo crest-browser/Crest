@@ -53,7 +53,7 @@ export class SiteCertificate {
     /** The chain changes with the document, security reading, and the completion of a load. */
     private documentKey(): string {
         const page = this.source.page;
-        return page?.siteControlDocument
+        return page?.siteControlDocument?.withCertificate.reviewTitle
             ? `${page.id}|${page.siteControlDocument.revision}|${page.live.security.name}|${page.live.isLoading}`
             : "";
     }
@@ -62,7 +62,7 @@ export class SiteCertificate {
     private read(key: string): (() => void) | undefined {
         const page = untrack(() => this.source.page);
         const origin = page?.siteControlDocument?.origin;
-        if (!page || !origin || !WebScheme.named(origin.scheme)?.isSecure || !key) return;
+        if (!page || !key || !origin || !WebScheme.named(origin.scheme)?.isSecure) return;
         if (!this.session.shell && !this.session.engine?.siteControlsSnapshot) return;
         let current = true;
         void this.session.core.request(PageCertificates({ pageId: page.id })).then(

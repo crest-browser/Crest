@@ -166,6 +166,33 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(host.Read().Connection.OriginName);
     }
 
+    /// A different origin never inherits the last snapshot's connection or certificate.
+    [Theory]
+    [InlineData("https://news.example/", "http://other.example/", false)]
+    [InlineData("http://news.example/", "https://other.example/", true)]
+    [InlineData("https://news.example/", "https://other.example/", true)]
+    public void ACommittedOriginWaitsForItsOwnSecuritySnapshot(string from, string to, bool secure) {
+        using var host = new SiteControlsHost();
+        host.Navigate(from);
+        host.App.Report(host.Engine, new NavigationCommitted(PageId: host.Page, Url: to, SameDocument: false));
+        var published = Assert.Single(host.App.Drain().OfType<PageChanged>()).Page;
+        var document = Assert.IsType<SiteControlDocument>(published.SiteControlDocument);
+        var withCertificate = host.Question with { HasCertificate = true };
+        var pending = host.App.Query(withCertificate).Connection;
+
+        Assert.Equal(new WebAddress(to).Origin, document.Origin);
+        Assert.Equal(document.WithCertificate, pending);
+        Assert.Equal(document.WithoutCertificate, pending);
+        Assert.Null(pending.Tone);
+        Assert.False(pending.IsHazardous);
+        Assert.Null(pending.ReviewTitle);
+
+        var settled = Assert.Single(host.ReportSnapshot(to).OfType<PageChanged>()).Page.SiteControlDocument;
+        var reading = host.App.Query(withCertificate).Connection;
+        Assert.Equal(settled!.WithCertificate, reading);
+        Assert.Same(secure ? StatusTone.Success : StatusTone.Warning, reading.Tone);
+    }
+
     /// Filters page-supplied text consistently without changing the underlying origin used by the ledger.
     [Fact]
     public void SiteControlsBoundAndFilterTheTitleAndPopupHost() {
@@ -257,8 +284,12 @@ public sealed partial class BrowserContractsTests {
         internal void RefusesReading() => Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => App.Query(Question)).Rejection);
 
         internal IReadOnlyList<Change> Navigate(string address, string title = "News") {
-            bool secure = new WebAddress(address).Origin is { } origin && WebScheme.Named(origin.Scheme)?.IsSecure == true;
             App.Report(Engine, new NavigationCommitted(PageId: Page, Url: address, SameDocument: false));
+            return ReportSnapshot(address, title);
+        }
+
+        internal IReadOnlyList<Change> ReportSnapshot(string address, string title = "News") {
+            bool secure = new WebAddress(address).Origin is { } origin && WebScheme.Named(origin.Scheme)?.IsSecure == true;
             App.Report(Engine, new PageStateChanged(PageId: Page, Snapshot: new PageSnapshot(
                 Url: address, PendingUrl: null, Title: title, IsLoading: false,
                 Security: PageSecurityFacts.Unknown with { CryptographicScheme = secure, ConnectionJudged = secure },
