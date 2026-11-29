@@ -124,15 +124,16 @@ internal static class SwiftEmitter {
             if (record.Statics.Count > 0 && record.Wire.Count > 0) code.Append('\n');
             // A record a platform builds to send is edited in place, so its fields are variables.
             string binding = schema.IsBuilt(record.Type) ? "var" : "let";
-            foreach (var field in record.Wire)
-                code.Append($"    {binding} {Naming.SwiftIdentifier(Naming.SwiftMember(field.Name))}: {TypeName(field.Type, schema, isSent)}\n");
+            var full = schema.Forms(record)[0];
+            foreach (var field in full.Wire)
+                code.Append($"    {binding} {Naming.SwiftIdentifier(Naming.SwiftMember(field.Name))}: {TypeName(field.Type, schema, full.HoldsSeeds)}\n");
             if (record.IsNormalizedOnConstruction) EmitWireInitializer(code, record);
             foreach (var (text, index) in record.Texts.Select((text, index) => (text, index))) {
                 if (record.Fields.Count > 0 || index > 0) code.Append('\n');
                 code.Append($"    var {Naming.SwiftIdentifier(Naming.SwiftMember(text.Name))}: LocalizedStringResource {{\n");
                 code.Append($"        {RecordTextLiteral(text)}\n    }}\n");
             }
-            if (schema.HasSeed(record.Type)) EmitSeed(code, schema, record, equatable);
+            foreach (var seed in schema.Forms(record).Where(form => form.IsSeed)) EmitSeed(code, schema, seed, equatable);
             code.Append("}\n");
         }
 
@@ -177,7 +178,8 @@ internal static class SwiftEmitter {
     /// send and the core resolves when it reads it. A seed has no resolved
     /// value to read, and a platform builds it field by field, so its fields
     /// are variables. A published record gives its own as `seed`.
-    private static void EmitSeed(StringBuilder code, ContractSchema schema, ContractRecord record, HashSet<Type> equatable) {
+    private static void EmitSeed(StringBuilder code, ContractSchema schema, RecordForm seed, HashSet<Type> equatable) {
+        var record = seed.Record;
         if (record.IsNormalizedOnConstruction || record.Fields.Any(field => Naming.SwiftMember(field.Name) == "seed"))
             throw new ContractSchemaException($"{record.Name}: a record with a seed cannot be normalized on construction "
                 + "or name a field Seed.");
@@ -188,9 +190,9 @@ internal static class SwiftEmitter {
         code.Append('\n').Append($"    /// The fields of a `{record.Name}` alone, as a platform builds one to send. The\n");
         code.Append("    /// core resolves the rest when it reads it.\n");
         code.Append($"    struct Seed: {string.Join(", ", conformances)} {{\n");
-        foreach (var field in record.Fields) code.Append($"        var {Local(field.Name)}: {TypeName(field.Type, schema, seeds: true)}\n");
+        foreach (var field in seed.Wire) code.Append($"        var {Local(field.Name)}: {TypeName(field.Type, schema, seed.HoldsSeeds)}\n");
         code.Append("    }\n\n    /// The record's fields alone, as a platform sends it back.\n    var seed: Seed {\n");
-        code.Append(Wrapped("        Seed(", ")", [.. record.Fields.Select(field =>
+        code.Append(Wrapped("        Seed(", ")", [.. seed.Wire.Select(field =>
             $"{Naming.SwiftMember(field.Name)}: {SeedValue(field.Type, schema, Local(field.Name))}")])).Append("\n    }\n");
     }
 
@@ -614,16 +616,17 @@ internal static class SwiftEmitter {
             code.Append('\n').Append($"extension {record.Name} {{\n");
             code.Append("    init(from reader: inout WireReader) throws(WireError) {\n");
             var lines = new List<string>();
-            bool isSent = tags.ContainsKey(record.Type);
-            foreach (var field in record.Wire) Decode(field.Type, Local(field.Name), lines, "        ", schema, isSent);
+            var forms = schema.Forms(record);
+            var full = forms[0];
+            foreach (var field in full.Wire) Decode(field.Type, Local(field.Name), lines, "        ", schema, full.HoldsSeeds);
             foreach (var line in lines) code.Append(line).Append('\n');
             var labels = InitializerLabels(record);
             code.Append("        self.init(");
-            code.Append(string.Join(", ", record.Wire.Select((field, index) => $"{labels[index]}: {Local(field.Name)}")));
+            code.Append(string.Join(", ", full.Wire.Select((field, index) => $"{labels[index]}: {Local(field.Name)}")));
             code.Append(")\n    }\n");
             if (!schema.IsReceiveOnly(record.Type)) {
                 code.Append("\n    func encode(into writer: inout WireWriter) {\n");
-                foreach (var field in record.Wire)
+                foreach (var field in full.Wire)
                     code.Append(Encode(field.Type, Naming.SwiftIdentifier(Naming.SwiftMember(field.Name)), "        ", 0));
                 code.Append("    }\n");
             }
@@ -632,14 +635,14 @@ internal static class SwiftEmitter {
                 code.Append($"        writer.writeTag({owner.Member.Tag})\n        encode(into: &writer)\n    }}\n");
                 if (owner.Root.HasAnswer) {
                     var answer = new List<string>();
-                    Decode(owner.Member.Answer!, "answer", answer, "        ");
+                    Decode(owner.Member.Answer!, "answer", answer, "        ", schema, holdsSeeds: false);
                     code.Append('\n').Append($"    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> {TypeName(owner.Member.Answer!)} {{\n");
                     foreach (var line in answer) code.Append(line).Append('\n');
                     code.Append("        return answer\n    }\n");
                 }
             }
             code.Append("}\n");
-            if (schema.HasSeed(record.Type)) EmitSeedCodec(code, schema, record);
+            foreach (var seed in forms.Where(form => form.IsSeed)) EmitSeedCodec(code, schema, seed);
         }
 
         foreach (var item in schema.Enums) {
@@ -958,17 +961,18 @@ internal static class SwiftEmitter {
         return index < 0 ? text : string.Concat(text.AsSpan(0, index), replacement, text.AsSpan(index + search.Length));
     }
 
-    /// A seed crosses the wire as its fields alone, with seeds in them.
-    private static void EmitSeedCodec(StringBuilder code, ContractSchema schema, ContractRecord record) {
-        code.Append('\n').Append($"extension {record.Name}.Seed {{\n");
+    /// A seed crosses the wire as its fields alone, with seeds in them, read
+    /// and written from the one plan the schema gives.
+    private static void EmitSeedCodec(StringBuilder code, ContractSchema schema, RecordForm seed) {
+        code.Append('\n').Append($"extension {seed.Record.Name}.Seed {{\n");
         code.Append("    init(from reader: inout WireReader) throws(WireError) {\n");
         var lines = new List<string>();
-        foreach (var field in record.Fields) Decode(field.Type, Local(field.Name), lines, "        ", schema, seeds: true);
+        foreach (var field in seed.Wire) Decode(field.Type, Local(field.Name), lines, "        ", schema, seed.HoldsSeeds);
         foreach (var line in lines) code.Append(line).Append('\n');
         code.Append("        self.init(");
-        code.Append(string.Join(", ", record.Fields.Select(field => $"{Naming.SwiftMember(field.Name)}: {Local(field.Name)}")));
+        code.Append(string.Join(", ", seed.Wire.Select(field => $"{Naming.SwiftMember(field.Name)}: {Local(field.Name)}")));
         code.Append(")\n    }\n\n    func encode(into writer: inout WireWriter) {\n");
-        foreach (var field in record.Fields)
+        foreach (var field in seed.Wire)
             code.Append(Encode(field.Type, Naming.SwiftIdentifier(Naming.SwiftMember(field.Name)), "        ", 0));
         code.Append("    }\n}\n");
     }
@@ -1068,17 +1072,18 @@ internal static class SwiftEmitter {
 
     private static string Local(string name) => Naming.SwiftIdentifier(Naming.SwiftMember(name));
 
-    /// Appends statements that declare `name` with the decoded value. With
-    /// `seeds`, a record that has a seed decodes as it.
-    private static void Decode(FieldType type, string name, List<string> lines, string indent, ContractSchema? schema = null,
-        bool seeds = false) {
+    /// Appends statements that declare `name` with the decoded value. Where
+    /// the form `holdsSeeds`, a record that has a seed decodes as it. A value
+    /// encodes as its own type, which this decided, so the writer follows.
+    private static void Decode(FieldType type, string name, List<string> lines, string indent, ContractSchema schema,
+        bool holdsSeeds) {
         string plain = name.Trim('`');
         switch (type) {
             case PrimitiveField primitive:
                 lines.Add($"{indent}let {name} = try reader.read{Method(primitive.Kind)}()");
                 break;
             case EnumField or SetField or RecordField:
-                lines.Add($"{indent}let {name} = try {TypeName(type, schema, seeds)}(from: &reader)");
+                lines.Add($"{indent}let {name} = try {TypeName(type, schema, holdsSeeds)}(from: &reader)");
                 break;
             case RootField { Root.ResolvesToText: true } root:
                 lines.Add($"{indent}let {name} = try CoreCodec.decode{root.Root}(from: &reader)");
@@ -1094,17 +1099,17 @@ internal static class SwiftEmitter {
                 break;
             case ListField list:
                 lines.Add($"{indent}let {plain}Count = try reader.readCount()");
-                lines.Add($"{indent}var {name}: {TypeName(list, schema, seeds)} = []");
+                lines.Add($"{indent}var {name}: {TypeName(list, schema, holdsSeeds)} = []");
                 lines.Add($"{indent}{name}.reserveCapacity({plain}Count)");
                 lines.Add($"{indent}for _ in 0..<{plain}Count {{");
-                Decode(list.Element, $"{plain}Element", lines, indent + "    ", schema, seeds);
+                Decode(list.Element, $"{plain}Element", lines, indent + "    ", schema, holdsSeeds);
                 lines.Add($"{indent}    {name}.append({plain}Element)");
                 lines.Add($"{indent}}}");
                 break;
             case OptionalField optional:
-                lines.Add($"{indent}let {name}: {TypeName(optional, schema, seeds)}");
+                lines.Add($"{indent}let {name}: {TypeName(optional, schema, holdsSeeds)}");
                 lines.Add($"{indent}if try reader.readPresence() {{");
-                Decode(optional.Value, $"{plain}Value", lines, indent + "    ", schema, seeds);
+                Decode(optional.Value, $"{plain}Value", lines, indent + "    ", schema, holdsSeeds);
                 lines.Add($"{indent}    {name} = {plain}Value");
                 lines.Add($"{indent}}} else {{");
                 lines.Add($"{indent}    {name} = nil");
@@ -1144,21 +1149,21 @@ internal static class SwiftEmitter {
         _ => throw new ContractSchemaException($"Unknown primitive {kind}.")
     };
 
-    /// A field's Swift type. With `seeds`, a record that has a seed is it.
-    private static string TypeName(FieldType type, ContractSchema? schema = null, bool seeds = false) => type switch {
+    /// A field's Swift type. Where the form `holdsSeeds`, a record that has a seed is it.
+    private static string TypeName(FieldType type, ContractSchema? schema = null, bool holdsSeeds = false) => type switch {
         PrimitiveField primitive => Method(primitive.Kind),
         EnumField item => item.Type.Name,
         SetField set => set.Type.Name,
         LocalizedField => "LocalizedStringResource",
         KindsField kinds => kinds.Type.Name,
-        RecordField record => seeds && schema!.HasSeed(record.Type) ? $"{record.Type.Name}.Seed" : record.Type.Name,
+        RecordField record => holdsSeeds && schema!.HoldsAsSeed(record, holdsSeeds) ? $"{record.Type.Name}.Seed" : record.Type.Name,
         RootField { Root.ResolvesToText: true } => "String",
         RootField { Root.PlatformSends: true, Base: { } narrowed } => $"any {narrowed.Name}",
         RootField { Root.PlatformSends: true } root => $"any {root.Root}",
         RootField root => root.Root.ToString(),
-        ListField list => $"[{TypeName(list.Element, schema, seeds)}]",
+        ListField list => $"[{TypeName(list.Element, schema, holdsSeeds)}]",
         OptionalField { Value: RootField { Root.PlatformSends: true } } optional => $"({TypeName(optional.Value)})?",
-        OptionalField optional => $"{TypeName(optional.Value, schema, seeds)}?",
+        OptionalField optional => $"{TypeName(optional.Value, schema, holdsSeeds)}?",
         _ => throw new ContractSchemaException($"Unknown field type {type}.")
     };
 

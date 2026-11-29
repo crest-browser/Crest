@@ -211,6 +211,15 @@ internal sealed record ContractRecord(Type Type, IReadOnlyList<ContractField> Fi
     public bool HoldsSecrets => Type.IsDefined(typeof(HoldsSecretsAttribute), inherit: false);
 }
 
+/// One form a record crosses the wire in, from which an emitter writes both
+/// that form's reader and its writer, so the two read and write the same values
+/// with the same records held as seeds and cannot disagree. A record's full
+/// form is everything the core writes of it, its fields and then its resolved
+/// values; its seed is its fields alone, as a platform sends it. Where
+/// `HoldsSeeds`, as in a message the platform sends and in every seed, a record
+/// a field holds that has a seed crosses as that seed.
+internal sealed record RecordForm(ContractRecord Record, bool IsSeed, IReadOnlyList<ContractField> Wire, bool HoldsSeeds);
+
 /// One concrete type of a root, with its tag, for a query its answer, and for
 /// an intent or a query the most bytes one encoded message may take.
 internal sealed record ContractMember(ContractRecord Record, int Tag, FieldType? Answer, int? MaximumBytes) {
@@ -1648,6 +1657,25 @@ internal sealed class ContractSchema {
     /// values, itself or in a record a field holds. The core resolves the rest
     /// when it reads it, so no platform works a resolved value out.
     public bool HasSeed(Type type) => seeded.Contains(type);
+
+    /// The forms `record` crosses the wire in: its full form, then its seed
+    /// where it has one. A message the platform sends holds seeds wherever it
+    /// travels, to the core or back inside an answer, so the core and every
+    /// platform read it as they write it. Every emitter writes each form's
+    /// reader and writer from the one plan this returns.
+    public IReadOnlyList<RecordForm> Forms(ContractRecord record) {
+        ArgumentNullException.ThrowIfNull(record);
+        var full = new RecordForm(record, IsSeed: false, record.Wire, HoldsSeeds: IsSent(record));
+        return HasSeed(record.Type) ? [full, new RecordForm(record, IsSeed: true, record.Fields, HoldsSeeds: true)] : [full];
+    }
+
+    /// Whether a field holding `record`, in a form that holds seeds or not,
+    /// crosses as that record's seed. Readers, writers and the types they
+    /// name all decide through this one answer.
+    public bool HoldsAsSeed(RecordField record, bool holdsSeeds) {
+        ArgumentNullException.ThrowIfNull(record);
+        return holdsSeeds && HasSeed(record.Type);
+    }
 
     /// Whether a platform builds `type` field by field to send, as a record a
     /// message it sends holds: one with no seed, no message itself and not

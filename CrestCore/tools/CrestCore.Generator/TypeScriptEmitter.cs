@@ -189,12 +189,13 @@ internal static class TypeScriptEmitter {
 
     private static void EmitRecord(StringBuilder code, ContractSchema schema, ContractRecord record,
         Dictionary<Type, (ContractRoot Root, ContractMember Member)> members) {
-        bool isMember = members.TryGetValue(record.Type, out var owner);
-        bool sends = isMember && owner.Root.PlatformSends;
+        bool isMember = members.ContainsKey(record.Type);
+        var forms = schema.Forms(record);
+        var full = forms[0];
         code.Append('\n').Append($"export interface {record.Name} {{\n");
         if (isMember) code.Append($"    readonly $kind: \"{record.Name}\";\n");
-        foreach (var field in record.Wire)
-            code.Append($"    readonly {Member(field.Name)}: {TypeName(field.Type, null, seeds: sends, schema)};\n");
+        foreach (var field in full.Wire)
+            code.Append($"    readonly {Member(field.Name)}: {TypeName(field.Type, null, full.HoldsSeeds, schema)};\n");
         code.Append("}\n");
         if (isMember) {
             string fields = record.Wire.Count == 0 ? "" : $"fields: Omit<{record.Name}, \"$kind\">";
@@ -202,11 +203,11 @@ internal static class TypeScriptEmitter {
             code.Append($"export function {record.Name}({fields}): {record.Name} {{\n");
             code.Append($"    return {{ $kind: \"{record.Name}\"{spread} }};\n}}\n");
         }
-        if (schema.HasSeed(record.Type)) {
+        foreach (var seed in forms.Where(form => form.IsSeed)) {
             code.Append($"/** What the interface sends of a `{record.Name}`: its fields, without the values the core resolves. */\n");
-            code.Append($"export interface {record.Name}Seed {{\n");
-            foreach (var field in record.Fields)
-                code.Append($"    readonly {Member(field.Name)}: {TypeName(field.Type, null, seeds: true, schema)};\n");
+            code.Append($"export interface {FormName(seed)} {{\n");
+            foreach (var field in seed.Wire)
+                code.Append($"    readonly {Member(field.Name)}: {TypeName(field.Type, null, seed.HoldsSeeds, schema)};\n");
             code.Append("}\n");
         }
         if (record.Statics.Count > 0) {
@@ -576,7 +577,7 @@ internal static class TypeScriptEmitter {
         code.Append($"export function read{root.Name}Answer<Q extends {root.Name}>(question: Q, reader: WireReader): AnswerOf{root.Name}<Q> {{\n");
         code.Append("    switch (question.$kind) {\n");
         foreach (var member in members)
-            code.Append($"        case \"{member.Name}\": return ({Read(member.Answer!)}) as unknown as AnswerOf{root.Name}<Q>;\n");
+            code.Append($"        case \"{member.Name}\": return ({Read(member.Answer!, schema, holdsSeeds: false)}) as unknown as AnswerOf{root.Name}<Q>;\n");
         code.Append($"        default: throw new Error(`Not a contract {root.Name}: ${{(question as {{ $kind: string }}).$kind}}.`);\n    }}\n}}\n");
         code.Append('\n').Append($"/** Writes what `question` answers with. */\n");
         code.Append($"export function write{root.Name}Answer<Q extends {root.Name}>(question: Q, writer: WireWriter, value: AnswerOf{root.Name}<Q>): void {{\n");
@@ -587,7 +588,7 @@ internal static class TypeScriptEmitter {
                 code.Append($"            throw new Error(\"{member.Name} answer is receive-only and cannot be written.\");\n");
             } else {
                 code.Append($"            const answer = value as {root.Name}Answers[\"{member.Name}\"];\n");
-                code.Append(Write(member.Answer!, "answer", "            ", "answer", null, seeds: false));
+                code.Append(Write(member.Answer!, "answer", "            ", "answer", schema, holdsSeeds: false));
                 code.Append("            break;\n");
             }
             code.Append("        }\n");
@@ -604,29 +605,35 @@ internal static class TypeScriptEmitter {
         code.Append($"export function write{name}(writer: WireWriter, value: {name}): void {{\n    write{narrowed.Root}(writer, value);\n}}\n");
     }
 
-    /// A record reads everything the core writes of it, its fields and then
-    /// its resolved values. It writes its fields, holding seeds where a record
-    /// it holds has one, which is all the core reads from the interface.
+    /// Each form of a record is read and written from the one plan the schema
+    /// gives: its full form, everything the core writes of it, its fields and
+    /// then its resolved values, and its seed, its fields alone. A message the
+    /// interface sends holds seeds, so it reads back, inside an answer, as the
+    /// core wrote it.
     private static void EmitRecordCodec(StringBuilder code, ContractSchema schema, ContractRecord record,
         Dictionary<Type, (ContractRoot Root, ContractMember Member)> members) {
-        bool isMember = members.ContainsKey(record.Type);
-        code.Append('\n').Append($"export function read{record.Name}(reader: WireReader): {record.Name} {{\n");
-        foreach (var field in record.Wire) code.Append($"    const {Local(field.Name)} = {Read(field.Type)};\n");
+        foreach (var form in schema.Forms(record)) EmitFormCodec(code, schema, form, members.ContainsKey(record.Type) && !form.IsSeed);
+    }
+
+    /// A form's reader and writer, which read and write the same values with
+    /// the same records held as seeds. A member's full form carries its `$kind`.
+    private static void EmitFormCodec(StringBuilder code, ContractSchema schema, RecordForm form, bool carriesKind) {
+        string name = FormName(form);
+        code.Append('\n').Append($"export function read{name}(reader: WireReader): {name} {{\n");
+        foreach (var field in form.Wire)
+            code.Append($"    const {Local(field.Name)} = {Read(field.Type, schema, form.HoldsSeeds)};\n");
         var assigned = new List<string>();
-        if (isMember) assigned.Add($"$kind: \"{record.Name}\"");
-        assigned.AddRange(record.Wire.Select(field => Member(field.Name) == Local(field.Name)
+        if (carriesKind) assigned.Add($"$kind: \"{form.Record.Name}\"");
+        assigned.AddRange(form.Wire.Select(field => Member(field.Name) == Local(field.Name)
             ? Member(field.Name) : $"{Member(field.Name)}: {Local(field.Name)}"));
         code.Append($"    return {{ {string.Join(", ", assigned)} }};\n}}\n");
 
-        if (schema.IsReceiveOnly(record.Type)) return;
-        string type = schema.HasSeed(record.Type) ? $"{record.Name}Seed" : record.Name;
-        string parameter = record.Fields.Count == 0 ? "_value" : "value";
-        code.Append($"export function write{record.Name}(writer: WireWriter, {parameter}: {type}): void {{\n");
-        foreach (var field in record.Fields)
-            code.Append(Write(field.Type, $"value.{Member(field.Name)}", "    ", Local(field.Name), schema, seeds: true));
+        if (schema.IsReceiveOnly(form.Record.Type)) return;
+        string parameter = form.Wire.Count == 0 ? "_value" : "value";
+        code.Append($"export function write{name}(writer: WireWriter, {parameter}: {name}): void {{\n");
+        foreach (var field in form.Wire)
+            code.Append(Write(field.Type, $"value.{Member(field.Name)}", "    ", Local(field.Name), schema, form.HoldsSeeds));
         code.Append("}\n");
-        if (schema.HasSeed(record.Type))
-            code.Append($"export const write{record.Name}Seed = write{record.Name};\n");
     }
 
     private static void EmitEnumCodec(StringBuilder code, ContractEnum item) {
@@ -644,32 +651,34 @@ internal static class TypeScriptEmitter {
         code.Append($"export function write{set.Name}(writer: WireWriter, value: {set.Name}): void {{\n    writer.writeEnum(value.tag);\n}}\n");
     }
 
-    private static string Read(FieldType type) => type switch {
+    /// A field's reader. Where the form `holdsSeeds`, a record that has a seed reads it.
+    private static string Read(FieldType type, ContractSchema schema, bool holdsSeeds) => type switch {
         PrimitiveField primitive => $"reader.read{Method(primitive.Kind)}()",
         EnumField item => $"read{item.Type.Name}(reader)",
         SetField set => $"read{set.Type.Name}(reader)",
-        RecordField record => $"read{record.Type.Name}(reader)",
+        RecordField record => $"read{FormName(record, schema, holdsSeeds)}(reader)",
         RootField { Base: { } narrowed } => $"read{narrowed.Name}(reader)",
         RootField root => $"read{root.Root}(reader)",
-        ListField list => $"reader.readList(() => {Read(list.Element)})",
-        OptionalField optional => $"(reader.readPresence() ? {Read(optional.Value)} : null)",
+        ListField list => $"reader.readList(() => {Read(list.Element, schema, holdsSeeds)})",
+        OptionalField optional => $"(reader.readPresence() ? {Read(optional.Value, schema, holdsSeeds)} : null)",
         _ => throw new ContractSchemaException($"Cannot read {type} in TypeScript.")
     };
 
-    private static string Write(FieldType type, string value, string indent, string scope, ContractSchema? schema, bool seeds) => type switch {
+    /// A field's writer. Where the form `holdsSeeds`, a record that has a seed writes it.
+    private static string Write(FieldType type, string value, string indent, string scope, ContractSchema schema, bool holdsSeeds) => type switch {
         PrimitiveField primitive => $"{indent}writer.write{Method(primitive.Kind)}({value});\n",
         EnumField item => $"{indent}write{item.Type.Name}(writer, {value});\n",
         SetField set => $"{indent}write{set.Type.Name}(writer, {value});\n",
-        RecordField record => $"{indent}write{record.Type.Name}(writer, {value});\n",
+        RecordField record => $"{indent}write{FormName(record, schema, holdsSeeds)}(writer, {value});\n",
         RootField { Base: { } narrowed } => $"{indent}write{narrowed.Name}(writer, {value});\n",
         RootField root => $"{indent}write{root.Root}(writer, {value});\n",
         ListField list => $"{indent}writer.writeCount({value}.length);\n"
             + $"{indent}for (const {scope}Item of {value}) {{\n"
-            + Write(list.Element, $"{scope}Item", indent + "    ", $"{scope}Item", schema, seeds)
+            + Write(list.Element, $"{scope}Item", indent + "    ", $"{scope}Item", schema, holdsSeeds)
             + $"{indent}}}\n",
         OptionalField optional => $"{indent}if ({value} !== null && {value} !== undefined) {{\n"
             + $"{indent}    writer.writePresence(true);\n"
-            + Write(optional.Value, value, indent + "    ", $"{scope}Value", schema, seeds)
+            + Write(optional.Value, value, indent + "    ", $"{scope}Value", schema, holdsSeeds)
             + $"{indent}}} else {{\n{indent}    writer.writePresence(false);\n{indent}}}\n",
         _ => throw new ContractSchemaException($"Cannot write {type} in TypeScript.")
     };
@@ -685,9 +694,9 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Types
 
-    /// A field's TypeScript type. With `seeds`, a record that has a seed is
-    /// spelled as its seed, as a message the interface sends holds it.
-    private static string TypeName(FieldType type, ContractSet? set, bool seeds = false, ContractSchema? schema = null) => type switch {
+    /// A field's TypeScript type. Where the form `holdsSeeds`, a record that
+    /// has a seed is spelled as its seed, as a message the interface sends holds it.
+    private static string TypeName(FieldType type, ContractSet? set, bool holdsSeeds = false, ContractSchema? schema = null) => type switch {
         PrimitiveField { Kind: Primitive.Bool } => "boolean",
         PrimitiveField { Kind: Primitive.Int or Primitive.Double or Primitive.Duration } => "number",
         PrimitiveField { Kind: Primitive.Long or Primitive.ULong } => "bigint",
@@ -696,16 +705,25 @@ internal static class TypeScriptEmitter {
         PrimitiveField { Kind: Primitive.Bytes } => "Uint8Array",
         EnumField item => item.Type.Name,
         SetField reference => reference.Type.Name,
-        RecordField record => seeds && schema!.HasSeed(record.Type) ? $"{record.Type.Name}Seed" : record.Type.Name,
+        RecordField record => holdsSeeds ? FormName(record, schema!, holdsSeeds) : record.Type.Name,
         RootField { Root.ResolvesToText: true } => "string",
         RootField { Base: { } narrowed } => narrowed.Name,
         RootField root => root.Root.Name,
-        ListField list => $"readonly {Grouped(TypeName(list.Element, set, seeds, schema))}[]",
-        OptionalField optional => $"{TypeName(optional.Value, set, seeds, schema)} | null",
+        ListField list => $"readonly {Grouped(TypeName(list.Element, set, holdsSeeds, schema))}[]",
+        OptionalField optional => $"{TypeName(optional.Value, set, holdsSeeds, schema)} | null",
         LocalizedField => "string",
         KindsField kinds => $"{set!.Name}{kinds.Type.Name}",
         _ => throw new ContractSchemaException($"Cannot name {type} in TypeScript.")
     };
+
+    /// The name of the form a field holding `record` crosses in, which is
+    /// both its type and the suffix of its reader and writer: the record's own,
+    /// or its seed's.
+    private static string FormName(RecordField record, ContractSchema schema, bool holdsSeeds) =>
+        schema.HoldsAsSeed(record, holdsSeeds) ? $"{record.Type.Name}Seed" : record.Type.Name;
+
+    /// The name of `form`, which is both its type and the suffix of its reader and writer.
+    private static string FormName(RecordForm form) => form.IsSeed ? $"{form.Record.Name}Seed" : form.Record.Name;
 
     private static string Grouped(string type) => type.Contains(' ', StringComparison.Ordinal) ? $"({type})" : type;
 

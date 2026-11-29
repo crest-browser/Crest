@@ -103,7 +103,7 @@ internal static class CSharpCodecEmitter {
         foreach (var member in schema.Members(ContractRoot.Query)) {
             code.Append($"            case {member.Name} question:\n");
             code.Append($"                var answer{member.Tag} = answers.Query(question);\n");
-            code.Append(Write(member.Answer!, $"answer{member.Tag}", "                ", $"Answer{member.Tag}"));
+            code.Append(Write(member.Answer!, $"answer{member.Tag}", "                ", $"Answer{member.Tag}", schema, holdsSeeds: false));
             code.Append("                break;\n");
         }
         code.Append("            default: throw new ArgumentOutOfRangeException(nameof(query), query.GetType().Name, \"Not a contract Query.\");\n");
@@ -120,7 +120,7 @@ internal static class CSharpCodecEmitter {
         foreach (var member in schema.Members(ContractRoot.EngineQuestion)) {
             code.Append($"            case {member.Name} asked:\n");
             code.Append($"                var answer{member.Tag} = answers.Ask(engine, asked);\n");
-            code.Append(Write(member.Answer!, $"answer{member.Tag}", "                ", $"Answer{member.Tag}"));
+            code.Append(Write(member.Answer!, $"answer{member.Tag}", "                ", $"Answer{member.Tag}", schema, holdsSeeds: false));
             code.Append("                break;\n");
         }
         code.Append("            default: throw new ArgumentOutOfRangeException(nameof(question), question.GetType().Name, \"Not a contract EngineQuestion.\");\n");
@@ -130,28 +130,28 @@ internal static class CSharpCodecEmitter {
     /// A record's resolved values follow its fields from the core. It
     /// computes them, so a reader of what it wrote passes over them. A message
     /// the platform sends holds seeds, and a record that has one also reads and
-    /// writes it: its fields alone, with seeds in them.
+    /// writes it: its fields alone, with seeds in them. Each form's reader and
+    /// writer come from the one plan the schema gives.
     private static void EmitRecord(StringBuilder code, ContractSchema schema, ContractRecord record) {
-        bool sent = schema.IsSent(record);
-        EmitRecordCodec(code, schema, record, record.Name, record.Wire, seeds: sent);
-        if (schema.HasSeed(record.Type)) EmitRecordCodec(code, schema, record, $"{record.Name}Seed", record.Fields, seeds: true);
+        foreach (var form in schema.Forms(record)) EmitRecordCodec(code, schema, form);
     }
 
-    private static void EmitRecordCodec(StringBuilder code, ContractSchema schema, ContractRecord record, string name,
-        IReadOnlyList<ContractField> wire, bool seeds) {
-        var passed = wire.Skip(record.Fields.Count).ToList();
+    private static void EmitRecordCodec(StringBuilder code, ContractSchema schema, RecordForm form) {
+        var record = form.Record;
+        string name = form.IsSeed ? $"{record.Name}Seed" : record.Name;
+        var passed = form.Wire.Skip(record.Fields.Count).ToList();
         code.Append('\n').Append($"    public static {record.Name} Read{name}(WireReader reader) {{\n");
         code.Append("        ArgumentNullException.ThrowIfNull(reader);\n");
         code.Append(passed.Count == 0 ? "        return new " : "        var value = new ").Append(record.Name).Append('(');
-        code.Append(string.Join(",", record.Fields.Select(field => $"\n            {Read(field.Type, schema, seeds)}")));
+        code.Append(string.Join(",", record.Fields.Select(field => $"\n            {Read(field.Type, schema, form.HoldsSeeds)}")));
         code.Append(");\n");
-        foreach (var field in passed) code.Append($"        _ = {Read(field.Type, schema, seeds)};\n");
+        foreach (var field in passed) code.Append($"        _ = {Read(field.Type, schema, form.HoldsSeeds)};\n");
         if (passed.Count > 0) code.Append("        return value;\n");
         code.Append("    }\n");
 
         code.Append('\n').Append($"    public static void Write{name}(WireWriter writer, {record.Name} value) {{\n");
         code.Append("        ArgumentNullException.ThrowIfNull(writer);\n        ArgumentNullException.ThrowIfNull(value);\n");
-        foreach (var field in wire) code.Append(Write(field.Type, $"value.{field.Name}", "        ", field.Name, schema, seeds));
+        foreach (var field in form.Wire) code.Append(Write(field.Type, $"value.{field.Name}", "        ", field.Name, schema, form.HoldsSeeds));
         code.Append("    }\n");
     }
 
@@ -230,39 +230,40 @@ internal static class CSharpCodecEmitter {
 
     #region Actions - Fields
 
-    /// A field's reader. With `seeds`, a record that has a seed reads it.
-    private static string Read(FieldType type, ContractSchema? schema = null, bool seeds = false) => type switch {
+    /// A field's reader. Where the form `holdsSeeds`, a record that has a seed reads it.
+    private static string Read(FieldType type, ContractSchema schema, bool holdsSeeds) => type switch {
         PrimitiveField primitive => $"reader.Read{Method(primitive.Kind)}()",
         EnumField item => $"Read{item.Type.Name}(reader)",
         SetField set => $"Read{set.Type.Name}(reader)",
-        RecordField record => $"Read{record.Type.Name}{Seed(record, schema, seeds)}(reader)",
+        RecordField record => $"Read{record.Type.Name}{Seed(record, schema, holdsSeeds)}(reader)",
         RootField { Base: { } narrowed } => $"Read{narrowed.Name}(reader)",
         RootField root => $"Read{root.Root}(reader)",
-        ListField list => $"reader.ReadList(() => {Read(list.Element, schema, seeds)})",
-        OptionalField optional => $"reader.ReadPresence() ? ({TypeName(optional)}){Read(optional.Value, schema, seeds)} : null",
+        ListField list => $"reader.ReadList(() => {Read(list.Element, schema, holdsSeeds)})",
+        OptionalField optional => $"reader.ReadPresence() ? ({TypeName(optional)}){Read(optional.Value, schema, holdsSeeds)} : null",
         _ => throw new ContractSchemaException($"Unknown field type {type}.")
     };
 
-    /// The suffix of the reader or writer of a record's seed, where `seeds`
-    /// asks for one and the record has one.
-    private static string Seed(RecordField record, ContractSchema? schema, bool seeds) =>
-        seeds && schema!.HasSeed(record.Type) ? "Seed" : "";
+    /// The suffix of the reader or writer of a record's seed, where the form
+    /// holding it crosses with seeds and the record has one. Readers and
+    /// writers both name the form through it.
+    private static string Seed(RecordField record, ContractSchema schema, bool holdsSeeds) =>
+        schema.HoldsAsSeed(record, holdsSeeds) ? "Seed" : "";
 
     /// Pattern variables in an `if` share the method's scope, so each carries
     /// the field's name as `scope`.
-    private static string Write(FieldType type, string value, string indent, string scope, ContractSchema? schema = null, bool seeds = false) => type switch {
+    private static string Write(FieldType type, string value, string indent, string scope, ContractSchema schema, bool holdsSeeds) => type switch {
         PrimitiveField primitive => $"{indent}writer.Write{Method(primitive.Kind)}({value});\n",
         EnumField item => $"{indent}Write{item.Type.Name}(writer, {value});\n",
         SetField set => $"{indent}Write{set.Type.Name}(writer, {value});\n",
-        RecordField record => $"{indent}Write{record.Type.Name}{Seed(record, schema, seeds)}(writer, {value});\n",
+        RecordField record => $"{indent}Write{record.Type.Name}{Seed(record, schema, holdsSeeds)}(writer, {value});\n",
         RootField root => $"{indent}Write{root.Root}(writer, {value});\n",
         ListField list => $"{indent}writer.WriteCount({value}.Count);\n"
             + $"{indent}foreach (var item{scope} in {value}) {{\n"
-            + Write(list.Element, $"item{scope}", indent + "    ", $"{scope}Item", schema, seeds)
+            + Write(list.Element, $"item{scope}", indent + "    ", $"{scope}Item", schema, holdsSeeds)
             + $"{indent}}}\n",
         OptionalField optional => $"{indent}if ({value} is {{ }} present{scope}) {{\n"
             + $"{indent}    writer.WritePresence(true);\n"
-            + Write(optional.Value, $"present{scope}", indent + "    ", $"{scope}Value", schema, seeds)
+            + Write(optional.Value, $"present{scope}", indent + "    ", $"{scope}Value", schema, holdsSeeds)
             + $"{indent}}} else {{\n{indent}    writer.WritePresence(false);\n{indent}}}\n",
         _ => throw new ContractSchemaException($"Unknown field type {type}.")
     };
