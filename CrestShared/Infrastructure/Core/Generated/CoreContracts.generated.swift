@@ -1979,6 +1979,31 @@ enum EnginePresentation: Equatable, Sendable {
     }
 }
 
+/// A `CustomFilterListCheck` value carried by the core.
+enum CustomFilterListCheck: Equatable, Sendable {
+    case customFilterListReady(CustomFilterListReady)
+    case customFilterListRejected(CustomFilterListRejected)
+}
+
+/// Visits each case of `CustomFilterListCheck` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol CustomFilterListCheckVisitor<Result> {
+    associatedtype Result
+    func customFilterListReady(_ value: CustomFilterListReady) -> Result
+    func customFilterListRejected(_ value: CustomFilterListRejected) -> Result
+}
+
+extension CustomFilterListCheck {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: CustomFilterListCheckVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .customFilterListReady(let value): visitor.customFilterListReady(value)
+        case .customFilterListRejected(let value): visitor.customFilterListRejected(value)
+        }
+    }
+}
+
 /// A `DrawnFill` value carried by the core.
 enum DrawnFill: Equatable, Sendable {
     case angularDrawnFill(AngularDrawnFill)
@@ -2571,6 +2596,31 @@ extension SetupPlace {
         case .setupSpacePlace(let value): visitor.setupSpacePlace(value)
         case .setupStepPlace(let value): visitor.setupStepPlace(value)
         case .setupWelcomePlace(let value): visitor.setupWelcomePlace(value)
+        }
+    }
+}
+
+/// A `ShortcutAssignment` value carried by the core.
+enum ShortcutAssignment: Sendable {
+    case shortcutAssignmentAccepted(ShortcutAssignmentAccepted)
+    case shortcutAssignmentRejected(ShortcutAssignmentRejected)
+}
+
+/// Visits each case of `ShortcutAssignment` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol ShortcutAssignmentVisitor<Result> {
+    associatedtype Result
+    func shortcutAssignmentAccepted(_ value: ShortcutAssignmentAccepted) -> Result
+    func shortcutAssignmentRejected(_ value: ShortcutAssignmentRejected) -> Result
+}
+
+extension ShortcutAssignment {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: ShortcutAssignmentVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .shortcutAssignmentAccepted(let value): visitor.shortcutAssignmentAccepted(value)
+        case .shortcutAssignmentRejected(let value): visitor.shortcutAssignmentRejected(value)
         }
     }
 }
@@ -3951,7 +4001,21 @@ struct CheckBeforeUnload: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct CheckCustomFilterList: Query, Equatable, Sendable {
+    typealias Answer = CustomFilterListCheck
+
+    let url: String
+}
+
 struct CheckForUpdates: Equatable, Sendable {
+}
+
+struct CheckShortcutAssignment: Query, Equatable, Sendable {
+    typealias Answer = ShortcutAssignment
+
+    let command: ShortcutCommand
+    let keys: KeyCombination
+    let keysTitle: String
 }
 
 struct CheckedCredential: Equatable, Sendable, Identifiable {
@@ -4907,6 +4971,13 @@ struct CustomFilterList: Equatable, Sendable, Identifiable {
 
 struct CustomFilterListLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct CustomFilterListReady: Equatable, Sendable {
+}
+
+struct CustomFilterListRejected: Equatable, Sendable {
+    let message: String
 }
 
 struct CustomFilterListState: Equatable, Sendable {
@@ -10640,6 +10711,14 @@ struct ShiftedDigit: Equatable, Sendable {
     var digit: String
 }
 
+struct ShortcutAssignmentAccepted: Sendable {
+    let commit: SettingsCommit
+}
+
+struct ShortcutAssignmentRejected: Equatable, Sendable {
+    let message: String
+}
+
 struct ShortcutBinding: Equatable, Sendable {
     let command: ShortcutCommand
     let keys: KeyCombination?
@@ -14369,15 +14448,16 @@ struct AutomaticDownloadAction: Hashable, Sendable {
 struct BackgroundPageActivity: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
     private let facts: Facts
 
-    private init(tag: Int, name: String) {
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
         self.tag = tag
-        facts = Facts(name: name)
+        facts = Facts(name: name, title: title)
     }
 
-    static let suspend = BackgroundPageActivity(tag: 0, name: "suspend")
-    static let throttle = BackgroundPageActivity(tag: 1, name: "throttle")
+    static let suspend = BackgroundPageActivity(tag: 0, name: "suspend", title: LocalizedStringResource("Suspend"))
+    static let throttle = BackgroundPageActivity(tag: 1, name: "throttle", title: LocalizedStringResource("Throttle"))
 
     static let all: [BackgroundPageActivity] = [suspend, throttle]
 
@@ -14395,9 +14475,11 @@ struct BackgroundPageActivity: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
+        let title: LocalizedStringResource
 
-        init(name: String) {
+        init(name: String, title: LocalizedStringResource) {
             self.name = name
+            self.title = title
         }
     }
 }
@@ -24658,8 +24740,9 @@ struct OperatingSystemFeature: Hashable, Sendable {
     }
 
     static let automaticTranslation = OperatingSystemFeature(tag: 0, name: "automaticTranslation")
+    static let highFrameRateFeatureFlag = OperatingSystemFeature(tag: 1, name: "highFrameRateFeatureFlag")
 
-    static let all: [OperatingSystemFeature] = [automaticTranslation]
+    static let all: [OperatingSystemFeature] = [automaticTranslation, highFrameRateFeatureFlag]
 
     static func named(_ name: String?) -> OperatingSystemFeature? {
         all.first { $0.name == name }
@@ -28870,6 +28953,31 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "learnedChoicesStay",
         text: LocalizedStringResource("Learned choices stay on this device.")
     )
+    static let customFilterListsSubscribe = SettingsFootnote(
+        tag: 14,
+        name: "customFilterListsSubscribe",
+        text: LocalizedStringResource("Subscribe to any list by its address. It updates with the built-in lists.")
+    )
+    static let customFiltersWithBlockElement = SettingsFootnote(
+        tag: 15,
+        name: "customFiltersWithBlockElement",
+        text: LocalizedStringResource("One rule per line, as filter lists write them. Block Element adds its rules here.")
+    )
+    static let customFiltersPlain = SettingsFootnote(
+        tag: 16,
+        name: "customFiltersPlain",
+        text: LocalizedStringResource("One rule per line, as filter lists write them.")
+    )
+    static let blockingSitesFromPageMenu = SettingsFootnote(
+        tag: 17,
+        name: "blockingSitesFromPageMenu",
+        text: LocalizedStringResource("Turn blocking off for a site from its page menu. Ad blocking settings stay on this device.")
+    )
+    static let blockingSitesFromSiteControls = SettingsFootnote(
+        tag: 18,
+        name: "blockingSitesFromSiteControls",
+        text: LocalizedStringResource("Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
@@ -28885,7 +28993,12 @@ struct SettingsFootnote: Hashable, Sendable {
         defaultSearchPerDevice,
         dragsPaletteSections,
         movesPaletteSectionsWithArrows,
-        learnedChoicesStay
+        learnedChoicesStay,
+        customFilterListsSubscribe,
+        customFiltersWithBlockElement,
+        customFiltersPlain,
+        blockingSitesFromPageMenu,
+        blockingSitesFromSiteControls
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -29449,6 +29562,97 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let contentBlockingLevel = SettingsItem(
+        tag: 74,
+        name: "contentBlockingLevel",
+        title: LocalizedStringResource("Blocking"),
+        subtitle: nil,
+        accessibilityIdentifier: "ad-blocking-level"
+    )
+    static let resetContentBlockingLevel = SettingsItem(
+        tag: 75,
+        name: "resetContentBlockingLevel",
+        title: LocalizedStringResource("Reset to Default"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let adsAndTrackersFilterLists = SettingsItem(
+        tag: 76,
+        name: "adsAndTrackersFilterLists",
+        title: LocalizedStringResource("Ads and Trackers"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let regionalFilterLists = SettingsItem(
+        tag: 77,
+        name: "regionalFilterLists",
+        title: LocalizedStringResource("Regional"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let annoyancesFilterLists = SettingsItem(
+        tag: 78,
+        name: "annoyancesFilterLists",
+        title: LocalizedStringResource("Annoyances"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let filterListUpdates = SettingsItem(
+        tag: 79,
+        name: "filterListUpdates",
+        title: LocalizedStringResource("Updated"),
+        subtitle: nil,
+        accessibilityIdentifier: "ad-blocking-update-now"
+    )
+    static let customFilterLists = SettingsItem(
+        tag: 80,
+        name: "customFilterLists",
+        title: LocalizedStringResource("Your Lists"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let customFilters = SettingsItem(
+        tag: 81,
+        name: "customFilters",
+        title: LocalizedStringResource("My Filters"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let blockingSites = SettingsItem(
+        tag: 82,
+        name: "blockingSites",
+        title: LocalizedStringResource("Sites with Blocking Off"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let shortcuts = SettingsItem(
+        tag: 83,
+        name: "shortcuts",
+        title: LocalizedStringResource("Shortcuts"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let backgroundTabActivity = SettingsItem(
+        tag: 84,
+        name: "backgroundTabActivity",
+        title: LocalizedStringResource("Background tab activity"),
+        subtitle: LocalizedStringResource("Throttle keeps background tabs working and uses more power. Applies to new tabs."),
+        accessibilityIdentifier: "webkit-performance-background-tab-activity"
+    )
+    static let allowsHighFrameRate = SettingsItem(
+        tag: 85,
+        name: "allowsHighFrameRate",
+        title: LocalizedStringResource("Allow 120 FPS"),
+        subtitle: nil,
+        accessibilityIdentifier: "webkit-performance-allow-120-fps"
+    )
+    static let engineFeatureFlags = SettingsItem(
+        tag: 86,
+        name: "engineFeatureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -29524,7 +29728,20 @@ struct SettingsItem: Hashable, Sendable {
         completesInline,
         learnsChoices,
         clearLearnedChoices,
-        searchProviders
+        searchProviders,
+        contentBlockingLevel,
+        resetContentBlockingLevel,
+        adsAndTrackersFilterLists,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        backgroundTabActivity,
+        allowsHighFrameRate,
+        engineFeatureFlags
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -29588,13 +29805,219 @@ struct SettingsLabel: Hashable, Sendable {
         name: "clearLearnedChoices",
         text: LocalizedStringResource("Clear Learned Choices")
     )
+    static let customized = SettingsLabel(tag: 5, name: "customized", text: LocalizedStringResource("Customized"))
+    static let filterListUpdateFailed = SettingsLabel(
+        tag: 6,
+        name: "filterListUpdateFailed",
+        text: LocalizedStringResource("Couldn’t update")
+    )
+    static let filterListUpdating = SettingsLabel(
+        tag: 7,
+        name: "filterListUpdating",
+        text: LocalizedStringResource("Updating…")
+    )
+    static let filterListNotYetUpdated = SettingsLabel(
+        tag: 8,
+        name: "filterListNotYetUpdated",
+        text: LocalizedStringResource("Not yet")
+    )
+    static let filterListUpdateNow = SettingsLabel(
+        tag: 9,
+        name: "filterListUpdateNow",
+        text: LocalizedStringResource("Update Now")
+    )
+    static let filterListAddress = SettingsLabel(
+        tag: 10,
+        name: "filterListAddress",
+        text: LocalizedStringResource("Filter list address")
+    )
+    static let addFilterList = SettingsLabel(tag: 11, name: "addFilterList", text: LocalizedStringResource("Add List"))
+    static let filterListTooLarge = SettingsLabel(
+        tag: 12,
+        name: "filterListTooLarge",
+        text: LocalizedStringResource("Too large to use")
+    )
+    static let removeFilterList = SettingsLabel(
+        tag: 13,
+        name: "removeFilterList",
+        text: LocalizedStringResource("Remove %@")
+    )
+    static let customFilterListLimitReached = SettingsLabel(
+        tag: 14,
+        name: "customFilterListLimitReached",
+        text: LocalizedStringResource("You can add up to %lld lists.")
+    )
+    static let enterHttpsAddress = SettingsLabel(
+        tag: 15,
+        name: "enterHttpsAddress",
+        text: LocalizedStringResource("Enter an https address.")
+    )
+    static let revert = SettingsLabel(tag: 16, name: "revert", text: LocalizedStringResource("Revert"))
+    static let save = SettingsLabel(tag: 17, name: "save", text: LocalizedStringResource("Save"))
+    static let customFiltersTooLarge = SettingsLabel(
+        tag: 18,
+        name: "customFiltersTooLarge",
+        text: LocalizedStringResource("These filters are too long to keep.")
+    )
+    static let searchSites = SettingsLabel(tag: 19, name: "searchSites", text: LocalizedStringResource("Search Sites"))
+    static let noBlockingSites = SettingsLabel(tag: 20, name: "noBlockingSites", text: LocalizedStringResource("None"))
+    static let noSitesFound = SettingsLabel(
+        tag: 21,
+        name: "noSitesFound",
+        text: LocalizedStringResource("No Sites Found")
+    )
+    static let turnOnBlockingForSite = SettingsLabel(
+        tag: 22,
+        name: "turnOnBlockingForSite",
+        text: LocalizedStringResource("Turn on blocking for %@")
+    )
+    static let searchShortcuts = SettingsLabel(
+        tag: 23,
+        name: "searchShortcuts",
+        text: LocalizedStringResource("Search shortcuts")
+    )
+    static let resetAllEllipsis = SettingsLabel(
+        tag: 24,
+        name: "resetAllEllipsis",
+        text: LocalizedStringResource("Reset All…")
+    )
+    static let customShortcut = SettingsLabel(tag: 25, name: "customShortcut", text: LocalizedStringResource("Custom"))
+    static let shortcutActions = SettingsLabel(
+        tag: 26,
+        name: "shortcutActions",
+        text: LocalizedStringResource("Shortcut Actions")
+    )
+    static let shortcutActionsForCommand = SettingsLabel(
+        tag: 27,
+        name: "shortcutActionsForCommand",
+        text: LocalizedStringResource("Actions for %@")
+    )
+    static let shortcutAlreadyInUse = SettingsLabel(
+        tag: 28,
+        name: "shortcutAlreadyInUse",
+        text: LocalizedStringResource("Shortcut Already in Use")
+    )
+    static let replaceExistingShortcut = SettingsLabel(
+        tag: 29,
+        name: "replaceExistingShortcut",
+        text: LocalizedStringResource("Replace Existing Shortcut")
+    )
+    static let resetAllShortcutsQuestion = SettingsLabel(
+        tag: 30,
+        name: "resetAllShortcutsQuestion",
+        text: LocalizedStringResource("Reset all Crest shortcuts?")
+    )
+    static let resetAllShortcutsMessage = SettingsLabel(
+        tag: 31,
+        name: "resetAllShortcutsMessage",
+        text: LocalizedStringResource("Every Crest command will return to its default shortcut.")
+    )
+    static let resetCrestShortcuts = SettingsLabel(
+        tag: 32,
+        name: "resetCrestShortcuts",
+        text: LocalizedStringResource("Reset Crest Shortcuts")
+    )
+    static let shortcutGuidance = SettingsLabel(
+        tag: 33,
+        name: "shortcutGuidance",
+        text: LocalizedStringResource("Click a shortcut, then press the new keys.")
+    )
+    static let invalidShortcutWithCommand = SettingsLabel(
+        tag: 34,
+        name: "invalidShortcutWithCommand",
+        text: LocalizedStringResource("Use a function key, or a key with Command, Option, Control, or Shift.")
+    )
+    static let invalidShortcutWithCtrl = SettingsLabel(
+        tag: 35,
+        name: "invalidShortcutWithCtrl",
+        text: LocalizedStringResource("Use a function key, or a key with Ctrl, Alt, or Shift.")
+    )
+    static let typeShortcut = SettingsLabel(
+        tag: 36,
+        name: "typeShortcut",
+        text: LocalizedStringResource("Type Shortcut")
+    )
+    static let shortcutRecorderHelp = SettingsLabel(
+        tag: 37,
+        name: "shortcutRecorderHelp",
+        text: LocalizedStringResource("Click, then press the new shortcut")
+    )
+    static let shortcutForCommand = SettingsLabel(
+        tag: 38,
+        name: "shortcutForCommand",
+        text: LocalizedStringResource("Shortcut for %@")
+    )
+    static let noResultsForQuery = SettingsLabel(
+        tag: 39,
+        name: "noResultsForQuery",
+        text: LocalizedStringResource("No Results for “%@”")
+    )
+    static let shortcutAssignedSingle = SettingsLabel(
+        tag: 40,
+        name: "shortcutAssignedSingle",
+        text: LocalizedStringResource("%@ is assigned to %@. Replacing it will clear the shortcut from that command.")
+    )
+    static let shortcutAssignedMultiple = SettingsLabel(
+        tag: 41,
+        name: "shortcutAssignedMultiple",
+        text: LocalizedStringResource("%@ is assigned to %@. Replacing it will clear the shortcut from those commands.")
+    )
+    static let featureFlagsUnavailable = SettingsLabel(
+        tag: 42,
+        name: "featureFlagsUnavailable",
+        text: LocalizedStringResource("Feature Flags Unavailable")
+    )
+    static let chromiumFeatureFlags = SettingsLabel(
+        tag: 43,
+        name: "chromiumFeatureFlags",
+        text: LocalizedStringResource("Chromium Feature Flags")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
         milliseconds,
         clearLearnedChoicesQuestion,
         clearLearnedChoicesMessage,
-        clearLearnedChoices
+        clearLearnedChoices,
+        customized,
+        filterListUpdateFailed,
+        filterListUpdating,
+        filterListNotYetUpdated,
+        filterListUpdateNow,
+        filterListAddress,
+        addFilterList,
+        filterListTooLarge,
+        removeFilterList,
+        customFilterListLimitReached,
+        enterHttpsAddress,
+        revert,
+        save,
+        customFiltersTooLarge,
+        searchSites,
+        noBlockingSites,
+        noSitesFound,
+        turnOnBlockingForSite,
+        searchShortcuts,
+        resetAllEllipsis,
+        customShortcut,
+        shortcutActions,
+        shortcutActionsForCommand,
+        shortcutAlreadyInUse,
+        replaceExistingShortcut,
+        resetAllShortcutsQuestion,
+        resetAllShortcutsMessage,
+        resetCrestShortcuts,
+        shortcutGuidance,
+        invalidShortcutWithCommand,
+        invalidShortcutWithCtrl,
+        typeShortcut,
+        shortcutRecorderHelp,
+        shortcutForCommand,
+        noResultsForQuery,
+        shortcutAssignedSingle,
+        shortcutAssignedMultiple,
+        featureFlagsUnavailable,
+        chromiumFeatureFlags
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -29704,6 +30127,45 @@ struct SettingsSection: Hashable, Sendable {
     static let alsoShow = SettingsSection(tag: 29, name: "alsoShow", title: LocalizedStringResource("Also show"))
     static let typing = SettingsSection(tag: 30, name: "typing", title: LocalizedStringResource("Typing"))
     static let searchProviders = SettingsSection(tag: 31, name: "searchProviders", title: nil)
+    static let contentBlockingLevel = SettingsSection(tag: 32, name: "contentBlockingLevel", title: nil)
+    static let adsAndTrackers = SettingsSection(
+        tag: 33,
+        name: "adsAndTrackers",
+        title: LocalizedStringResource("Ads and Trackers")
+    )
+    static let regionalFilterLists = SettingsSection(
+        tag: 34,
+        name: "regionalFilterLists",
+        title: LocalizedStringResource("Regional")
+    )
+    static let annoyancesFilterLists = SettingsSection(
+        tag: 35,
+        name: "annoyancesFilterLists",
+        title: LocalizedStringResource("Annoyances")
+    )
+    static let filterListUpdates = SettingsSection(tag: 36, name: "filterListUpdates", title: nil)
+    static let customFilterLists = SettingsSection(
+        tag: 37,
+        name: "customFilterLists",
+        title: LocalizedStringResource("Your Lists")
+    )
+    static let customFilters = SettingsSection(
+        tag: 38,
+        name: "customFilters",
+        title: LocalizedStringResource("My Filters")
+    )
+    static let blockingSites = SettingsSection(
+        tag: 39,
+        name: "blockingSites",
+        title: LocalizedStringResource("Sites with Blocking Off")
+    )
+    static let shortcuts = SettingsSection(tag: 40, name: "shortcuts", title: nil)
+    static let performance = SettingsSection(
+        tag: 41,
+        name: "performance",
+        title: LocalizedStringResource("Performance")
+    )
+    static let engineFeatureFlags = SettingsSection(tag: 42, name: "engineFeatureFlags", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -29737,7 +30199,18 @@ struct SettingsSection: Hashable, Sendable {
         paletteSections,
         alsoShow,
         typing,
-        searchProviders
+        searchProviders,
+        contentBlockingLevel,
+        adsAndTrackers,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        performance,
+        engineFeatureFlags
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -29925,6 +30398,15 @@ struct SettingsSurface: Hashable, Sendable {
     static let dataPortability = SettingsSurface(tag: 9, name: "dataPortability")
     static let paletteSections = SettingsSurface(tag: 10, name: "paletteSections")
     static let searchProviders = SettingsSurface(tag: 11, name: "searchProviders")
+    static let adsAndTrackersFilterLists = SettingsSurface(tag: 12, name: "adsAndTrackersFilterLists")
+    static let regionalFilterLists = SettingsSurface(tag: 13, name: "regionalFilterLists")
+    static let annoyancesFilterLists = SettingsSurface(tag: 14, name: "annoyancesFilterLists")
+    static let filterListUpdates = SettingsSurface(tag: 15, name: "filterListUpdates")
+    static let customFilterLists = SettingsSurface(tag: 16, name: "customFilterLists")
+    static let customFilters = SettingsSurface(tag: 17, name: "customFilters")
+    static let blockingSites = SettingsSurface(tag: 18, name: "blockingSites")
+    static let shortcuts = SettingsSurface(tag: 19, name: "shortcuts")
+    static let engineFeatureFlags = SettingsSurface(tag: 20, name: "engineFeatureFlags")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -29938,7 +30420,16 @@ struct SettingsSurface: Hashable, Sendable {
         releaseNotes,
         dataPortability,
         paletteSections,
-        searchProviders
+        searchProviders,
+        adsAndTrackersFilterLists,
+        regionalFilterLists,
+        annoyancesFilterLists,
+        filterListUpdates,
+        customFilterLists,
+        customFilters,
+        blockingSites,
+        shortcuts,
+        engineFeatureFlags
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -29979,6 +30470,15 @@ protocol SettingsSurfaceVisitor<Result> {
     func dataPortability() -> Result
     func paletteSections() -> Result
     func searchProviders() -> Result
+    func adsAndTrackersFilterLists() -> Result
+    func regionalFilterLists() -> Result
+    func annoyancesFilterLists() -> Result
+    func filterListUpdates() -> Result
+    func customFilterLists() -> Result
+    func customFilters() -> Result
+    func blockingSites() -> Result
+    func shortcuts() -> Result
+    func engineFeatureFlags() -> Result
 }
 
 extension SettingsSurface {
@@ -29997,6 +30497,15 @@ extension SettingsSurface {
         case Self.dataPortability.tag: visitor.dataPortability()
         case Self.paletteSections.tag: visitor.paletteSections()
         case Self.searchProviders.tag: visitor.searchProviders()
+        case Self.adsAndTrackersFilterLists.tag: visitor.adsAndTrackersFilterLists()
+        case Self.regionalFilterLists.tag: visitor.regionalFilterLists()
+        case Self.annoyancesFilterLists.tag: visitor.annoyancesFilterLists()
+        case Self.filterListUpdates.tag: visitor.filterListUpdates()
+        case Self.customFilterLists.tag: visitor.customFilterLists()
+        case Self.customFilters.tag: visitor.customFilters()
+        case Self.blockingSites.tag: visitor.blockingSites()
+        case Self.shortcuts.tag: visitor.shortcuts()
+        case Self.engineFeatureFlags.tag: visitor.engineFeatureFlags()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
