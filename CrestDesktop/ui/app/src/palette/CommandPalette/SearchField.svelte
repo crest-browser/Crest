@@ -5,18 +5,12 @@
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
-    import { PaletteInput } from "./PaletteInput.svelte";
     import type { PaletteListView } from "./PaletteListView";
     import { type PaletteOffer, PaletteOfferViews } from "./PaletteOfferViews";
     import ProviderIcon from "./ProviderIcon.svelte";
+    import { SearchFieldModel } from "./SearchFieldModel.svelte";
 
-    let {
-        model,
-        list,
-        embedded,
-        inline = false,
-        takesFocus = true,
-    }: {
+    let props: {
         model: PaletteInteraction;
         list: PaletteListView;
         embedded: boolean;
@@ -24,30 +18,11 @@
         takesFocus?: boolean;
     } = $props();
 
-    const field = $derived(new PaletteInput(model, embedded));
+    const view = new SearchFieldModel(untrack(() => props));
     const offers = new PaletteOfferViews({ provider: providerOffer, scope: scopeOffer, completion: completionOffer });
+    const model = $derived(props.model);
+    const field = $derived(view.field);
     const offer = $derived(offers.present(model.tab));
-    const completion = $derived(model.completion);
-    const expanded = $derived(model.rows.length > 0);
-    let native = $state<HTMLInputElement>();
-    let mirror = $state<HTMLSpanElement>();
-
-    $effect(() => {
-        const element = native;
-        const bound = field;
-        if (element) return untrack(() => bound.attach(element));
-    });
-    $effect(() => {
-        void native;
-        const focused = takesFocus;
-        const bound = field;
-        untrack(() => bound.focus(focused));
-    });
-    $effect(() => {
-        void completion;
-        const shadow = mirror;
-        untrack(() => field.locateSuffix(shadow));
-    });
 </script>
 
 {#snippet tabHint()}
@@ -116,18 +91,18 @@
 {/snippet}
 
 <div class="palette-field">
-    {#if !inline}<SymbolIcon name="magnifyingglass" size={19} class="palette-glyph" />{/if}
+    {#if !props.inline}<SymbolIcon name="magnifyingglass" size={19} class="palette-glyph" />{/if}
     {#if model.provider}{@render providerPill(model.provider, true)}{/if}
     {#if model.scope}{@render scopeChip(model.scope, true)}{/if}
     <div class="palette-input">
         <input
-            bind:this={native}
+            bind:this={view.native}
             role="combobox"
             aria-label={PaletteLabel.dialogTitle.text}
             aria-autocomplete="list"
-            aria-expanded={expanded}
-            aria-controls={expanded ? list.id : undefined}
-            aria-activedescendant={list.activeOption}
+            aria-expanded={view.expanded}
+            aria-controls={view.expanded ? props.list.id : undefined}
+            aria-activedescendant={props.list.activeOption}
             placeholder={model.fieldText.placeholder}
             spellcheck={false}
             autocomplete="off"
@@ -140,15 +115,17 @@
             oncompositionstart={() => field.compose(true)}
             oncompositionend={() => field.compose(false)}
         />
-        {#if completion}
-            <span bind:this={mirror} class="palette-mirror" aria-hidden="true"></span>
-            {#key completion.suffix}
-                <span class="palette-suffix" style:left="{field.left}px" aria-hidden="true">{completion.suffix}</span>
+        {#if view.completion}
+            <span bind:this={view.mirror} class="palette-mirror" aria-hidden="true"></span>
+            {#key view.completion.suffix}
+                <span class="palette-suffix" style:left="{field.left}px" aria-hidden="true">
+                    {view.completion.suffix}
+                </span>
             {/key}
         {/if}
     </div>
     {#if offer?.draw}{@render offer.draw(offer)}{/if}
-    {#if !embedded && !inline}
+    {#if !props.embedded && !props.inline}
         <button
             type="button"
             class="palette-close"

@@ -4,44 +4,35 @@
     import { PaletteLabel } from "@crest/contracts";
 
     import type { PaletteListView, PaletteProps } from "./PaletteListView";
+    import type { PaletteResultArea } from "./PaletteResultArea";
+    import { PaletteResultListModel } from "./PaletteResultListModel.svelte";
     import Row from "./Row.svelte";
 
     /** Shows the core's groups and lets the keyboard scroll the current selection. */
-    let {
-        model,
-        bindings,
-        tabs,
-        size,
-        list,
-    }: PaletteProps & {
-        size: { readonly height: number } | { readonly maxHeight: number };
+    let props: PaletteProps & {
+        size: PaletteResultArea;
         list: PaletteListView;
     } = $props();
 
-    let element = $state<HTMLDivElement>();
-    $effect(() => {
-        void model.keyboardRevision;
-        const native = element;
-        untrack(() => list.scroll(native));
-    });
+    const results = new PaletteResultListModel(untrack(() => props));
 </script>
 
-{#snippet rows(items: typeof model.rows)}
+{#snippet rows(items: typeof props.model.rows)}
     {#each items as row (row.id)}
-        <Row {model} {row} {bindings} {tabs} {list} />
+        <Row model={props.model} {row} bindings={props.bindings} tabs={props.tabs} list={props.list} />
     {/each}
 {/snippet}
 
 <div
     class="palette-results"
-    bind:this={element}
-    id={list.id}
+    bind:this={results.element}
+    id={props.list.id}
     role="listbox"
     aria-label={PaletteLabel.resultsTitle.text}
-    style:height={"height" in size ? `${size.height}px` : undefined}
-    style:max-height={"maxHeight" in size ? `${size.maxHeight}px` : undefined}
+    style:height={props.size.height}
+    style:max-height={props.size.maxHeight}
 >
-    {#each model.groups as group (group.section.tag)}
+    {#each props.model.groups as group (group.section.tag)}
         {#if group.rows.length > 0}
             {#if group.section.title}
                 <div class="palette-group">

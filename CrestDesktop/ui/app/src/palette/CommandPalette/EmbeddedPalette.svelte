@@ -1,6 +1,7 @@
 <script lang="ts">
     import { PaletteMorph } from "../PaletteMorph.svelte";
     import { PaletteListView, type PaletteProps } from "./PaletteListView";
+    import { PaletteResultArea } from "./PaletteResultArea";
     import ProviderChips from "./ProviderChips.svelte";
     import ResultList from "./ResultList.svelte";
     import SearchField from "./SearchField.svelte";
@@ -41,7 +42,7 @@
             {bindings}
             {tabs}
             {list}
-            size={{ maxHeight: PaletteListView.metrics.maximumResultAreaHeight }}
+            size={PaletteResultArea.growing(PaletteListView.metrics.maximumResultAreaHeight)}
         />
     {/if}
 </div>
