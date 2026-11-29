@@ -87,7 +87,7 @@ bool KeepsPageResident(content::WebContents* contents);
 // camera, microphone or screen capture. The core keeps such a page loaded
 // however long nobody looks at it.
 bool KeepsPageLoaded(content::WebContents* contents);
-// Shares HTTP Basic and Digest prompts with Crest's per-Space credential flow.
+// Shares HTTP Basic, Digest and NTLM prompts with Crest's per-Space credential flow.
 // False leaves a WebContents that Crest does not own to Chromium.
 bool PresentHTTPAuthentication(content::WebContents* contents, const net::AuthChallengeInfo& challenge,
     std::function<void(bool, const std::u16string&, const std::u16string&)> reply);

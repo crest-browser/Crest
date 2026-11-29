@@ -4,12 +4,14 @@ enum BrowserCredentialScope: Codable, Equatable, Hashable, Sendable {
     case webForm
     case httpBasic(realm: String?)
     case httpDigest(realm: String?)
+    /// NTLM, which has no realm: one sign-in answers the whole server.
+    case httpNTLM
 
     var isHTTPAuthentication: Bool {
         switch self {
         case .webForm:
             false
-        case .httpBasic, .httpDigest:
+        case .httpBasic, .httpDigest, .httpNTLM:
             true
         }
     }
@@ -22,6 +24,8 @@ enum BrowserCredentialScope: Codable, Equatable, Hashable, Sendable {
             Self.httpAuthenticationLabel(method: String(localized: "HTTP Basic"), realm: realm)
         case .httpDigest(let realm):
             Self.httpAuthenticationLabel(method: String(localized: "HTTP Digest"), realm: realm)
+        case .httpNTLM:
+            Self.httpAuthenticationLabel(method: String(localized: "HTTP NTLM"), realm: nil)
         }
     }
 

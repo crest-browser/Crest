@@ -7,6 +7,10 @@ extension AuthenticationMethod {
             self = .httpBasic
         case NSURLAuthenticationMethodHTTPDigest:
             self = .httpDigest
+        case NSURLAuthenticationMethodNTLM:
+            self = .httpNtlm
+        case NSURLAuthenticationMethodNegotiate:
+            self = .httpNegotiate
         default:
             self = .other
         }

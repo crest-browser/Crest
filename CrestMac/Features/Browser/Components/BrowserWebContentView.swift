@@ -10,8 +10,8 @@ struct BrowserWebContentView: View {
     /// Whether a Quick Window shows the page, whose page commands always act
     /// on it; a browser window's pool names the page they act on.
     var isQuickWindowPage = false
-    /// Which Spaces are locked. A browser window's page passes it to show
-    /// what another of the window's pages asks to share.
+    /// Which Spaces are locked. A browser window's page, or its Peek's, passes
+    /// it to show what another of the window's pages asks to share.
     var spaceAccess: BrowserSpaceAccessController? = nil
 
     @Environment(\.browserWebFocusRestorationGate)

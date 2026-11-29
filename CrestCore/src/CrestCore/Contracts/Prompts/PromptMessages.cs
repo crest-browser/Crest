@@ -33,7 +33,8 @@ public sealed record AuthenticationQuestion(string Url, string Host, int Port, s
 /// The HTTP authentication schemes Crest answers.
 public enum AuthenticationScheme {
     Basic,
-    Digest
+    Digest,
+    Ntlm
 }
 
 /// A document in a page asked for `Permission`, from `Origin` inside

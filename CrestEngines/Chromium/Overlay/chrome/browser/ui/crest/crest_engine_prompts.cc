@@ -279,6 +279,19 @@ bool EnginePrompts::Settle(const engine::SettleScriptDialog& settlement) {
 
 // HTTP authentication.
 
+std::optional<engine::AuthenticationScheme> EnginePrompts::SchemeOf(const net::AuthChallengeInfo& challenge) {
+  if (challenge.scheme == "basic") {
+    return engine::AuthenticationScheme::kBasic;
+  }
+  if (challenge.scheme == "digest") {
+    return engine::AuthenticationScheme::kDigest;
+  }
+  if (challenge.scheme == "ntlm") {
+    return engine::AuthenticationScheme::kNtlm;
+  }
+  return std::nullopt;
+}
+
 void EnginePrompts::Authenticate(const engine::Guid& page,
                                  const net::AuthChallengeInfo& challenge,
                                  int previous_failures,
@@ -293,8 +306,7 @@ void EnginePrompts::Authenticate(const engine::Guid& page,
                    .host = challenge.challenger.host(),
                    .port = challenge.challenger.port(),
                    .realm = challenge.realm.empty() ? std::nullopt : std::optional<std::string>(challenge.realm),
-                   .scheme = challenge.scheme == "digest" ? engine::AuthenticationScheme::kDigest
-                                                          : engine::AuthenticationScheme::kBasic,
+                   .scheme = SchemeOf(challenge).value_or(engine::AuthenticationScheme::kBasic),
                    .is_proxy = challenge.is_proxy,
                    .previous_failures = previous_failures}});
 }

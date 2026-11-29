@@ -3735,6 +3735,7 @@ struct ChallengeHandling: Query, Equatable, Sendable {
     let method: AuthenticationMethod
     let isProxy: Bool
     let previousFailureCount: Int
+    let hasSystemCredential: Bool
 }
 
 struct ChangeEngineExtension: Equatable, Sendable {
@@ -12173,11 +12174,13 @@ enum AuthenticationHandling: Int, CaseIterable, Sendable {
     case promptForCredentials = 0
     case performDefaultHandling = 1
     case cancel = 2
+    case tryNextScheme = 3
 }
 
 enum AuthenticationScheme: Int, CaseIterable, Sendable {
     case basic = 0
     case digest = 1
+    case ntlm = 2
 }
 
 enum CredentialCaptureAction: Int, CaseIterable, Sendable {
@@ -13480,18 +13483,50 @@ struct AuthenticationMethod: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var promptsForCredentials: Bool { facts.promptsForCredentials }
+    var usesSystemCredential: Bool { facts.usesSystemCredential }
     private let facts: Facts
 
-    private init(tag: Int, name: String, promptsForCredentials: Bool) {
+    private init(tag: Int, name: String, promptsForCredentials: Bool, usesSystemCredential: Bool) {
         self.tag = tag
-        facts = Facts(name: name, promptsForCredentials: promptsForCredentials)
+        facts = Facts(
+            name: name,
+            promptsForCredentials: promptsForCredentials,
+            usesSystemCredential: usesSystemCredential
+        )
     }
 
-    static let httpBasic = AuthenticationMethod(tag: 0, name: "httpBasic", promptsForCredentials: true)
-    static let httpDigest = AuthenticationMethod(tag: 1, name: "httpDigest", promptsForCredentials: true)
-    static let other = AuthenticationMethod(tag: 2, name: "other", promptsForCredentials: false)
+    static let httpBasic = AuthenticationMethod(
+        tag: 0,
+        name: "httpBasic",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let httpDigest = AuthenticationMethod(
+        tag: 1,
+        name: "httpDigest",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let other = AuthenticationMethod(
+        tag: 2,
+        name: "other",
+        promptsForCredentials: false,
+        usesSystemCredential: false
+    )
+    static let httpNtlm = AuthenticationMethod(
+        tag: 3,
+        name: "httpNtlm",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let httpNegotiate = AuthenticationMethod(
+        tag: 4,
+        name: "httpNegotiate",
+        promptsForCredentials: false,
+        usesSystemCredential: true
+    )
 
-    static let all: [AuthenticationMethod] = [httpBasic, httpDigest, other]
+    static let all: [AuthenticationMethod] = [httpBasic, httpDigest, other, httpNtlm, httpNegotiate]
 
     static func named(_ name: String?) -> AuthenticationMethod? {
         all.first { $0.name == name }
@@ -13508,10 +13543,12 @@ struct AuthenticationMethod: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let promptsForCredentials: Bool
+        let usesSystemCredential: Bool
 
-        init(name: String, promptsForCredentials: Bool) {
+        init(name: String, promptsForCredentials: Bool, usesSystemCredential: Bool) {
             self.name = name
             self.promptsForCredentials = promptsForCredentials
+            self.usesSystemCredential = usesSystemCredential
         }
     }
 }

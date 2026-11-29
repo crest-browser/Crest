@@ -12,4 +12,7 @@ protocol AuthenticationResponder {
     func performDefaultHandling() -> Response
     func cancelChallenge() -> Response
     func promptForCredentials() -> Response
+    /// Declines the challenge's scheme, so the server's next one, if it
+    /// offers another, can ask.
+    func tryNextScheme() -> Response
 }
