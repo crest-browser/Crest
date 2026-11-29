@@ -41,6 +41,8 @@ export class SettingsPageModel {
         SettingsDestination.advanced,
         SettingsDestination.featureFlags,
         SettingsDestination.about,
+        SettingsDestination.lookAndFeel,
+        SettingsDestination.moreCustomization,
     ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
@@ -91,7 +93,7 @@ export class SettingsPageModel {
         this.navigation = navigation;
         this.commits = new SettingsCommits(session);
         this.menus = menus.layer;
-        this.surfaces = new SettingsSurfaceViews(session, menus, this.commits, spaceOf);
+        this.surfaces = new SettingsSurfaceViews(this, session, menus, this.commits, spaceOf);
         this.controls = new SettingsControlViews(this);
         this.answer = new CoreAnswer(
             session,

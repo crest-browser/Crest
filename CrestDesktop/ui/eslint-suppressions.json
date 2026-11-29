@@ -455,14 +455,6 @@
       "count": 1
     }
   },
-  "app/src/settings/controls/LayoutChoice.svelte": {
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "svelte/require-each-key": {
-      "count": 1
-    }
-  },
   "app/src/settings/controls/Picker.svelte": {
     "crest/thin-component": {
       "count": 1

@@ -17,15 +17,12 @@
 <script lang="ts">
     import { SettingsDestination } from "@crest/contracts";
 
-    import AppearancePane from "./AppearancePane.svelte";
     import PrivacyPane from "./PrivacyPane.svelte";
 
     /** The page Settings draws by hand for `destination`, one the core does not describe yet. */
     let { destination, ...props }: PaneProps & { destination: SettingsDestination } = $props();
 </script>
 
-{#if destination === SettingsDestination.lookAndFeel}
-    <AppearancePane {...props} />
-{:else if destination === SettingsDestination.privacy}
+{#if destination === SettingsDestination.privacy}
     <PrivacyPane {...props} />
 {/if}

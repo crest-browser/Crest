@@ -9,6 +9,10 @@ import {
 import type { Session } from "../boot";
 import { DefaultBrowserCheck } from "../default-browser";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import { AddressBarPlacementCards } from "./AddressBarPlacementCards";
+import { AppearanceAccent } from "./AppearanceAccent";
+import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
+import AppearanceCardsSurface from "./AppearanceCardsSurface.svelte";
 import AppIdentitySurface from "./AppIdentitySurface.svelte";
 import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
@@ -25,9 +29,11 @@ import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
+import type { SettingsPageModel } from "./SettingsPageModel.svelte";
 import ShortcutsSurface from "./ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
+import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
 
 /**
  * Chooses the component that draws each row the core leaves to the platform
@@ -35,12 +41,13 @@ import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
  * Windows draws for it, or, for a surface the core never offers Windows, a
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
- * browser check, the link routes, the palette's sections and built-in filter
- * lists.
+ * browser check, the link routes, the palette's sections, built-in filter
+ * lists, and Appearance's cards and accent.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
 
+    private readonly page: SettingsPageModel;
     private readonly session: Session;
     private readonly menus: CoreMenuPresenter;
     private readonly commits: SettingsCommits;
@@ -49,17 +56,23 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly routes: LinkRoutes;
     private readonly paletteSectionList: PaletteSections;
     private readonly filterLists: FilterListsModel;
+    private readonly addressBarCards: AddressBarPlacementCards;
+    private readonly spaceIconCards: SpaceIconDisplayCards;
+    private readonly accent: AppearanceAccent;
 
     // #endregion
 
     // #region Constructors
 
+    /** The surfaces of `page`, whose rows drawn by hand keep its frame and commit through it. */
     public constructor(
+        page: SettingsPageModel,
         session: Session,
         menus: CoreMenuPresenter,
         commits: SettingsCommits,
         spaceOf: () => SpaceState,
     ) {
+        this.page = page;
         this.session = session;
         this.menus = menus;
         this.commits = commits;
@@ -68,6 +81,9 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.routes = new LinkRoutes(session);
         this.paletteSectionList = new PaletteSections(session);
         this.filterLists = new FilterListsModel(session);
+        this.addressBarCards = new AddressBarPlacementCards(session);
+        this.spaceIconCards = new SpaceIconDisplayCards(session);
+        this.accent = new AppearanceAccent(session, spaceOf);
     }
 
     // #endregion
@@ -178,6 +194,26 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
             session: this.session,
             spaceOf: this.spaceOf,
         });
+    }
+
+    public lookAndFeelPreview(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.lookAndFeelPreview);
+    }
+
+    public addressBarPlacement(): SettingsControlView {
+        return SettingsControlView.row(AppearanceCardsSurface, { cards: this.addressBarCards });
+    }
+
+    public spaceIconDisplay(): SettingsControlView {
+        return SettingsControlView.row(AppearanceCardsSurface, { cards: this.spaceIconCards });
+    }
+
+    public appearanceAccent(): SettingsControlView {
+        return SettingsControlView.row(AppearanceAccentSurface, { page: this.page, accent: this.accent });
+    }
+
+    public appIcon(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.appIcon);
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */
