@@ -11,9 +11,9 @@ namespace CrestCore.Contracts;
 public sealed record RememberPalettePick(PaletteOrigin Origin, string Text, PaletteDestination Destination, string? Address) : PaletteIntent {
     #region Actions - Remembering
 
-    /// Checks the frozen origin, even when the host switched the window to another Space.
+    /// Checks the frozen window and Space, even when the host removed the tab or page.
     internal override void Apply(Device device, DeviceTurn turn) {
-        device.PaletteSource(Origin, turn.Pages, followsWindow: false, allowsLocked: false);
+        device.PaletteSpace(Origin, allowsLocked: false);
         if (Destination.Kind == PaletteDestinationKind.Address && Destination != PaletteDestination.Address(Address))
             throw new Rejected(new PaletteSourceChanged(Origin.WindowId));
         Record(device, turn.Now);

@@ -1,5 +1,6 @@
 using CrestCore.Application;
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -108,6 +109,56 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Query(question)).Rejection);
         Assert.Contains(Ranked(device.Query(question with { Origin = origin with { TabId = otherTab } })),
             row => row.Row.Title == "Remembered");
+    }
+
+    /// Both palette paths learn the same accepted command, even if it archives the source tab.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PaletteCommandLearnsInItsOriginSpaceAfterAcceptance(bool archivesTab) {
+        var command = archivesTab ? ShortcutCommand.ArchiveTab : ShortcutCommand.ShowHistory;
+        var tab = Guid.NewGuid();
+        var (session, spaceId) = PaletteSession([OpenTab(tab, "Notes", "https://notes.example/")]);
+        var clock = new TestClock(DateTimeOffset.UtcNow);
+
+        PaletteMemory Learn(bool typed) {
+            using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), clock, new TestIds());
+            app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true), _ => { });
+            var workspace = TestWorkspaces.Open(app, session);
+            var window = Guid.NewGuid();
+            app.Send(new OpenWindow(window, workspace, Saved: false, CopyingWindowId: null, ShowingSpaceId: spaceId,
+                [new ShownTab(spaceId, tab)], RestoresTabs: true));
+            var origin = new PaletteOrigin(window, spaceId, tab, null, PaletteSurface.NewTab);
+            string text = command.Title;
+            Intent intent;
+            if (typed) {
+                var row = Ranked(app.Query(Matching(origin, text))).Single(result => result.Row.Command == command);
+                intent = Assert.IsType<PaletteCommandMove>(row.Primary.Move).Remember!;
+            } else {
+                var row = app.Query(new PaletteSuggestions(window, text, [new PaletteCommand(command, text, command.Section.Title)], [], [],
+                    Provider: null, Scope: null, AllowsCompletion: true, Pasteboard: null))
+                    .Groups.SelectMany(group => group.Rows).Single(result => result.Command == command);
+                intent = new RecordPaletteChoice(window, text, row);
+            }
+
+            var changes = app.Send(new PerformCommand(command, ContextFor(window)));
+            var space = app.Workspace(workspace).Current.Space(spaceId)!;
+            if (archivesTab) {
+                Assert.DoesNotContain(space.Tabs, entry => entry.Id == tab);
+                Assert.Contains(space.ArchivedTabs, entry => entry.Tab.Id == tab);
+            } else {
+                Assert.Contains(space.Tabs, entry => entry.Id == tab);
+                Assert.Contains(new ToggleUtility(UtilitySurface.History), PlatformActionsIn(changes));
+            }
+            app.Send(intent);
+            return app.Device.MemoryOf(spaceId);
+        }
+
+        var legacy = Learn(typed: false);
+        var typed = Learn(typed: true);
+        Assert.Single(typed.Choices);
+        Assert.Equal(legacy.Choices.ToArray(), typed.Choices.ToArray());
+        Assert.Equal(legacy.Places, typed.Places);
     }
 
     /// A move to another Space learns in the Space that ranked the row.
