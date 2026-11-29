@@ -1332,20 +1332,6 @@
       "count": 3
     }
   },
-  "packages/contracts/src/wire.ts": {
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 35
-    },
-    "crest/class-regions": {
-      "count": 46
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "max-classes-per-file": {
-      "count": 1
-    }
-  },
   "packages/core-client/src/core-state.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
