@@ -106,10 +106,3 @@ public sealed record DataRetentionPreferences(DataRetention History, DataRetenti
 public sealed record TranslationRule(string SourceLanguage, string TargetId, bool IsEnabled);
 
 #endregion
-
-#region Models - Colors
-
-/// <summary>A color a person chose for a Space, folder or split. Components run 0 through 1.</summary>
-public sealed record BrandColor(double Red, double Green, double Blue, double Alpha = 1);
-
-#endregion

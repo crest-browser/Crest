@@ -145,8 +145,7 @@ public sealed class Tincture {
     /// The tincture that looks like `color`, allowing for rounding.
     public static Tincture? Matching(BrandColor color) {
         ArgumentNullException.ThrowIfNull(color);
-        return All.FirstOrDefault(tincture => Math.Abs(tincture.Color.Red - color.Red) < 0.004
-            && Math.Abs(tincture.Color.Green - color.Green) < 0.004 && Math.Abs(tincture.Color.Blue - color.Blue) < 0.004);
+        return All.FirstOrDefault(tincture => tincture.Color.Matches(color));
     }
 
     #endregion
