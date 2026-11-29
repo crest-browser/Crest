@@ -74,6 +74,11 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     [Resolved]
     public double PinSpacing => Math.Max(MinimumPinSpacing, BasePinSpacing * TabSize * SidebarSpacing.Factor);
 
+    /// Whether a window that draws dark dims each Space's colors, as the Mac's
+    /// `dimsSpaceColors` does in a dark window: whenever the dimming is above none.
+    [Resolved]
+    public bool DimsSpaceColorsInDark => DarkSpaceDimming > 0;
+
     #endregion
 
     #region Actions - Rules
