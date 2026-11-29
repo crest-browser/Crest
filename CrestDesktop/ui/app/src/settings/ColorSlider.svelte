@@ -98,7 +98,7 @@
         {/if}
     </span>
     <span
-        class={`color-slider-thumb${lifted ? " lifted" : ""}`}
+        class={`color-slider-thumb${lifted ? " held" : ""}`}
         style:left="{inset + Math.min(Math.max(value, 0), 1) * span}px"
         style:background={css(thumb)}
     ></span>

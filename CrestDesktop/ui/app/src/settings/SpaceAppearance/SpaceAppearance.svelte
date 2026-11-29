@@ -149,7 +149,7 @@
         {/if}
     {/if}
     {#each editor.openWell ? [editor.openWell] : [] as shown (shown.element)}
-        {#if shown.fill.legacyFill}
+        {#if shown.fill.drawn}
             <Popover
                 anchor={shown.anchor}
                 label={shown.fill.title}
@@ -158,12 +158,7 @@
                 className="color-popover"
                 onClose={() => editor.closeWell()}
             >
-                <ColorPopoverContent
-                    fill={shown.fill.legacyFill}
-                    flush={editor.flushWell}
-                    onCommit={(fill) => shown.fill.commitLegacy(fill)}
-                    texture={shown.fill.legacyTexture}
-                />
+                <ColorPopoverContent {session} well={shown.fill} flush={editor.flushWell} />
             </Popover>
         {/if}
     {/each}

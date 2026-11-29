@@ -109,7 +109,7 @@
             <p class="setup-error" role="alert">{error}</p>
         {/if}
         {#each well ? [well] : [] as shown (`${shown.fill.title}-${shown.anchor.x}-${shown.anchor.y}`)}
-            {#if shown.fill.legacyFill}
+            {#if shown.fill.drawn}
                 <Popover
                     anchor={shown.anchor}
                     label={shown.fill.title}
@@ -118,12 +118,7 @@
                     className="color-popover"
                     onClose={closeWell}
                 >
-                    <ColorPopoverContent
-                        fill={shown.fill.legacyFill}
-                        {flush}
-                        onCommit={(fill) => shown.fill.commitLegacy(fill)}
-                        texture={shown.fill.legacyTexture}
-                    />
+                    <ColorPopoverContent {session} well={shown.fill} {flush} />
                 </Popover>
             {/if}
         {/each}

@@ -448,17 +448,6 @@
       "count": 2
     }
   },
-  "app/src/settings/ColorPopover.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 7
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 18
-    }
-  },
   "app/src/settings/ColorSlider.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -481,7 +470,7 @@
       "count": 3
     },
     "crest/no-string-comparison": {
-      "count": 5
+      "count": 4
     },
     "crest/thin-component": {
       "count": 27
@@ -621,11 +610,6 @@
   },
   "app/src/settings/WebsiteDataSection.svelte": {
     "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/settings/color-popover.ts": {
-    "crest/no-string-union": {
       "count": 1
     }
   },
@@ -1583,29 +1567,6 @@
     },
     "crest/thin-component": {
       "count": 46
-    }
-  },
-  "app/src/spaces/color-harmony.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 6
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 11
-    },
-    "crest/class-regions": {
-      "count": 19
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 13
-    },
-    "max-classes-per-file": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "app/src/spaces/look-blend.svelte.ts": {

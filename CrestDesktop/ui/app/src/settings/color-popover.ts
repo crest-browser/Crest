@@ -15,6 +15,3 @@ export const metrics = {
     lateness: 8,
     paceStep: 8,
 } as const;
-
-/** How the handles move to their places: springing, as a pick or a press on the open wheel does, or at once under the pointer. */
-export type Placing = "spring" | "instant";
