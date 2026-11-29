@@ -295,8 +295,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.renameFolder(action.spaceId, action.folderId);
     }
 
-    public beginSplitGroupRename(_action: Actions.BeginSplitGroupRename): void {
-        this.notBuilt();
+    public beginSplitGroupRename(action: Actions.BeginSplitGroupRename): void {
+        this.parts.sidebar.renameSplitGroup(action.spaceId, action.groupId);
     }
 
     /** Windows names a Space on its own page of Settings, which opens with its name ready to edit. */
@@ -320,12 +320,12 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.chooseFolderLook(action.spaceId, action.folderId, true);
     }
 
-    public pickSplitGroupIcon(_action: Actions.PickSplitGroupIcon): void {
-        this.notBuilt();
+    public pickSplitGroupIcon(action: Actions.PickSplitGroupIcon): void {
+        this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, false);
     }
 
-    public pickSplitGroupColor(_action: Actions.PickSplitGroupColor): void {
-        this.notBuilt();
+    public pickSplitGroupColor(action: Actions.PickSplitGroupColor): void {
+        this.parts.sidebar.chooseSplitLook(action.spaceId, action.groupId, true);
     }
 
     public editSpaceCrest(action: Actions.EditSpaceCrest): void {

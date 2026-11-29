@@ -6,6 +6,7 @@
     import type { Downloads } from "../../Downloads.svelte";
     import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
     import type { PracticeSidebar } from "./sidebar-parts.svelte";
+    import type { SidebarMenus as WindowSidebarMenus } from "./SidebarMenus";
     import type { WindowSidebar } from "./WindowSidebar.svelte";
 
     /** The virtual-key codes the selection answers. */
@@ -46,6 +47,8 @@
         readonly downloads: Downloads | null;
         /** The window's sidebar as the rest of the window reaches it; the practice's sidebar keeps its own. */
         readonly windowSidebar?: WindowSidebar;
+        /** The window's sidebar menus, which the core answers; the practice's sidebar asks its own. */
+        readonly sidebarMenus?: WindowSidebarMenus;
         /** The window's utility lists; the practice's sidebar opens none. */
         readonly utilityPresentation?: WindowUtilities;
         /** Whether the sidebar is docked beside the page rather than floating over it. */
@@ -67,6 +70,7 @@
         ExpandSavedTabs,
         type FolderState,
         ReleasePage,
+        SelectionMenuAction,
         SetFolderColor,
         SetFolderSymbol,
         ShowTab,
@@ -79,7 +83,7 @@
     import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
     import { emojiOf } from "../../branding";
-    import { type MenuEntry, showContextMenu } from "../../menus";
+    import { QuietIntent } from "../../core/QuietIntent";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
     import { isLocked } from "../../spaces/space-access";
@@ -98,18 +102,6 @@
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import { previewHandlers, tabPreview } from "../preview-state.svelte";
     import { droppedJustNow, type LiftItem, useSidebarLift } from "../sidebar-drag.svelte";
-    import {
-        backgroundMenu,
-        batchIntents,
-        batchMenu,
-        copySelectedLinks,
-        folderMenu,
-        performBatch,
-        send,
-        type SidebarContext,
-        spaceHeaderMenu,
-        tabMenu,
-    } from "../sidebar-menus";
     import {
         allSelected,
         clicked,
@@ -142,6 +134,7 @@
     import PinnedGrid from "./PinnedGrid.svelte";
     import PinnedTileFace from "./PinnedTileFace.svelte";
     import { folderTabCounts, useRowMotion } from "./sidebar-parts.svelte";
+    import { SidebarMenus } from "./SidebarMenus";
     import TabRow from "./TabRow.svelte";
     import { WindowSidebar as OwnSidebar } from "./WindowSidebar.svelte";
 
@@ -164,6 +157,7 @@
         permission,
         downloads,
         windowSidebar,
+        sidebarMenus,
         utilityPresentation,
         docked,
         onToggleDock,
@@ -172,6 +166,7 @@
     }: SidebarProps = $props();
 
     const owner = untrack(() => windowSidebar ?? new OwnSidebar(session, new WindowContents(session)));
+    const menus = untrack(() => sidebarMenus ?? SidebarMenus.standalone(session, owner));
     const aside = $derived(owner.element);
     // Rows coming and going move the rest, as the Mac's sidebar list does: on disclosure as something opens or closes.
     const disclosure = useRowMotion(
@@ -201,9 +196,13 @@
         !!practice || residentNativeTabs.has(tabId)
     );
     const close = (tabId: string) => void browsing.closeTab(space.id, tabId);
+    // The Space the sidebar shows, by its id alone, so what belongs to a Space
+    // ends when another shows, never when the core changes this one, as it
+    // does just before it asks the sidebar to rename or reselect something.
+    const spaceId = $derived(space.id);
     // A rename belongs to the Space it started in.
     $effect(() => {
-        void space.id;
+        void spaceId;
         untrack(() => owner.endRename());
     });
 
@@ -214,7 +213,7 @@
     const selection = $derived(owner.selection.current);
     const select = (next: SidebarSelection) => owner.selection.select(next);
     $effect(() => {
-        void space.id;
+        void spaceId;
         untrack(() => select(noSelection));
     });
     // A change to the outline keeps only what the sidebar still shows.
@@ -243,70 +242,11 @@
         return { units, current: reconciled(selection, units) };
     };
 
-    const context: SidebarContext = {
-        get session() {
-            return session;
-        },
-        get space() {
-            return space;
-        },
-        get spaces() {
-            return spaces;
-        },
-        get shownTabId() {
-            return shownTabId;
-        },
-        get pagesByTab() {
-            return pagesByTab;
-        },
-        rename: (item) =>
-            "tabId" in item ? owner.renameTab(space.id, item.tabId) : owner.renameFolder(space.id, item.folderId),
-        confirmDeleteFolder: (folder) => owner.confirmDeleteFolder(space.id, folder.id),
-        chooseLook: (folder, kind) => owner.chooseFolderLook(space.id, folder.id, kind === "color"),
-        chooseTabIcon: (tab) => owner.chooseTabIcon(space.id, tab.id),
-        addToSelection: (item) => {
-            const { units, current } = selectionOverRows();
-            select(clicked(current, item, units, { command: true, shift: false }, activeItem));
-        },
-        selectAll: () => select(allSelected(unitsShown(aside))),
-        reselect: (how, picks, copies) =>
-            select(
-                how === "cleared"
-                    ? noSelection
-                    : allSelected(
-                          how === "copies" ? [...copies.values()].map((id) => [tabItem(id)]) : rootItems(picks, copies),
-                      ),
-            ),
-        get selectionChanges() {
-            return owner.selection.revision;
-        },
-    };
-    const menu = (event: MouseEvent, entries: Promise<MenuEntry[]> | MenuEntry[]) => {
-        event.preventDefault();
-        event.stopPropagation();
-        const point = { clientX: event.clientX, clientY: event.clientY };
-        void Promise.resolve(entries).then((built) => showContextMenu(point, built));
-    };
-    /**
-     * A row's menu, as the Mac's right click: a row the selection does not
-     * hold lets the selection go and offers its own menu; a held row offers
-     * the selection's.
-     */
-    const rowMenu = (event: MouseEvent, item: SelectionItem, own: () => Promise<MenuEntry[]>) => {
-        const { units, current } = selectionOverRows();
-        const kept = holds(current, item) ? current : noSelection;
-        select(kept);
-        const picked = pickedWith(kept, item, units);
-        menu(
-            event,
-            picked ? preview(session, space.id, picked).then((picks) => batchMenu(context, picks), own) : own(),
-        );
-    };
     // A middle click closes a current tab and puts a saved or pinned tab's page away.
     const middleClick = (tab: TabState) => {
         const pageId = pagesByTab.get(tab.id);
         if (tab.placement === TabPlacement.current) close(tab.id);
-        else if (pageId) void send(session, ReleasePage({ pageId, keepsState: true }));
+        else if (pageId) void QuietIntent.send(session, ReleasePage({ pageId, keepsState: true }));
     };
     const toggleFolder = (folder: FolderState) => {
         disclosure.prepare();
@@ -399,17 +339,6 @@
     // selection monitor: Escape lets it go, Ctrl+A selects every row, Ctrl+C,
     // Ctrl+D and Ctrl+Backspace copy, duplicate and delete it, the arrows,
     // Home and End move it (Shift extends it), and Enter opens what it rests on.
-    const act = async (picked: readonly SelectionItem[], action: "copy" | "duplicate" | "delete" | "close") => {
-        // The picks belong to the Space they were made in; one the window left meanwhile lets them go.
-        const spaceId = space.id;
-        const picks = await preview(session, spaceId, picked);
-        if (space.id !== spaceId) return;
-        const intents = batchIntents(session, spaceId, picks.selection);
-        if (action === "copy") await copySelectedLinks(context, picks);
-        else if (action === "duplicate") await performBatch(context, picks, intents.copying, "copies");
-        else if (action === "delete") await performBatch(context, picks, intents.deleting, "cleared");
-        else await performBatch(context, picks, intents.closing, "cleared");
-    };
     const takeKey = (key: SelectionKey): boolean => {
         if (key.alt) return false;
         const { units, current } = selectionOverRows();
@@ -440,14 +369,14 @@
             const picked = pickedWith(current, current.focused, units);
             const action =
                 key.code === keys.c
-                    ? "copy"
+                    ? SelectionMenuAction.copyLinks
                     : key.code === keys.d
-                      ? "duplicate"
+                      ? SelectionMenuAction.duplicate
                       : key.code === keys.backspace || key.code === keys.delete
-                        ? "delete"
+                        ? SelectionMenuAction.delete
                         : null;
             if (picked && action) {
-                void act(picked, action);
+                void menus.actOnSelection(picked, action);
                 return true;
             }
         }
@@ -497,7 +426,7 @@
         if (!selectionHasKeyboard(current) || !current.focused) return false;
         const picked = pickedWith(current, current.focused, units);
         if (!picked || (picked.length === 1 && picked[0] === activeItem)) return false;
-        void act(picked, "close");
+        void menus.actOnSelection(picked, SelectionMenuAction.archive);
         return true;
     };
     $effect(() => {
@@ -703,7 +632,7 @@
             canClearAll={view.canClearAll}
             canClearOthers={view.canClearOthers}
             onClear={(all) =>
-                void send(
+                void QuietIntent.send(
                     session,
                     ClearCurrentTabs({
                         workspaceId: session.workspaceId,
@@ -760,8 +689,7 @@
                                 );
                                 toggleFolder(folder);
                             }}
-                            onContextMenu={(event) =>
-                                rowMenu(event, folderItem(folder.id), () => folderMenu(context, folder))}
+                            onContextMenu={(event) => menus.folder(event, space.id, folder.id)}
                             onRenamed={(title) => owner.finishRename(title)}
                         />
                         {#if inside}
@@ -811,7 +739,7 @@
                                 onSelect={(event) => activates(event) && activate(tab.id)}
                                 onClose={() => close(tab.id)}
                                 onMiddleClick={() => middleClick(tab)}
-                                onContextMenu={(event) => rowMenu(event, tabItem(tab.id), () => tabMenu(context, tab))}
+                                onContextMenu={(event) => menus.tab(event, space.id, tab.id)}
                                 onRenamed={(title) => owner.finishRename(title)}
                             />
                         {/each}
@@ -825,7 +753,7 @@
                             data-unit={row.members.map(tabItem).join(" ")}
                         >
                             {#if groupId}
-                                <!-- Where the window's selection holds a member, the menu is its tabs'. -->
+                                <!-- Where the window's selection holds a member, the menu is the selection's. -->
                                 <SplitGroupHeader
                                     {session}
                                     space={pageSpace}
@@ -835,12 +763,9 @@
                                     focusedId={focusedMember}
                                     {pagesByTab}
                                     depth={row.depth}
+                                    sidebar={owner}
+                                    {menus}
                                     onToggling={() => disclosure.prepare()}
-                                    onMenu={(event) => {
-                                        if (!row.members.some((id) => view.marked(tabItem(id)))) return false;
-                                        rowMenu(event, tabItem(row.members[0]), () => tabMenu(context, memberTabs[0]));
-                                        return true;
-                                    }}
                                 />
                             {/if}
                             {@render tabRows()}
@@ -885,7 +810,7 @@
                         onpointerdown={(event) => pressRow(tabItem(tab.id), { kind: "tab", id: tab.id }, event)}
                         onclick={(event) => activates(event) && activate(tab.id)}
                         onauxclick={(event) => event.button === 1 && middleClick(tab)}
-                        oncontextmenu={(event) => rowMenu(event, tabItem(tab.id), () => tabMenu(context, tab))}
+                        oncontextmenu={(event) => menus.tab(event, space.id, tab.id)}
                         {...previewHandlers(tab.id)}
                         title={tileTitle(tab)}
                     >
@@ -934,13 +859,7 @@
                     symbol="ellipsis"
                     label="Space Actions"
                     className="space-header-actions"
-                    onClick={(button) => {
-                        const bounds = button.getBoundingClientRect();
-                        void showContextMenu(
-                            { clientX: bounds.left, clientY: bounds.bottom },
-                            spaceHeaderMenu(context),
-                        );
-                    }}
+                    onClick={(button) => menus.spaceActions(button, space.id)}
                 />
             </div>
         {/if}
@@ -951,9 +870,7 @@
             <!-- svelte-ignore a11y_no_static_element_interactions -->
             <div
                 class="tab-list"
-                oncontextmenu={(event) => {
-                    if (!practice && event.target === event.currentTarget) menu(event, backgroundMenu(context));
-                }}
+                oncontextmenu={(event) => !practice && menus.background(event, space.id)}
                 ondblclick={(event) => {
                     if (event.target === event.currentTarget) openNewTab();
                 }}
@@ -1169,7 +1086,7 @@
                 onMiddleClick={() => middleClick(tab)}
                 onContextMenu={(event) => {
                     tabPreview.dismiss();
-                    rowMenu(event, tabItem(tab.id), () => tabMenu(context, tab));
+                    menus.tab(event, space.id, tab.id);
                 }}
                 onRenamed={(title) => owner.finishRename(title)}
             />

@@ -74,6 +74,17 @@ export class ShortcutKeys {
 
     // #endregion
 
+    // #region Actions - Writing
+
+    /** How a menu writes `keys` beside its row, as Windows writes them; nothing for no keys or the system's own. */
+    public static menuText(keys: KeyCombination | null): string | null {
+        if (!keys) return null;
+        const shortcut = new ShortcutKeys(keys);
+        return shortcut.belongToSystem ? null : shortcut.text;
+    }
+
+    // #endregion
+
     // #region Actions - Matching
 
     /** Whether `event` presses exactly these keys. */

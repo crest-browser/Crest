@@ -16,8 +16,8 @@
     import { DeleteFolderAndContents, type FolderState, SelectionPreview } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import { QuietIntent } from "../core/QuietIntent";
     import { Sheet } from "./prompts/PromptSheet";
-    import { send } from "./sidebar-menus";
 
     /** Deleting a folder deletes what it holds, so the person confirms, told what goes, as the Mac asks. */
     let {
@@ -62,7 +62,7 @@
     warning
     destructive
     onPrimary={() => {
-        void send(
+        void QuietIntent.send(
             session,
             DeleteFolderAndContents({
                 workspaceId: session.workspaceId,

@@ -20,26 +20,22 @@
 <script lang="ts">
     import {
         type BrandColor,
-        CloseTab,
         CollapseSplit,
-        DissolveSplit,
-        NameSplit,
-        SetSplitIcon,
         type SpaceState,
         type SplitGroupState,
         SplitGroupStateTexts,
-        TintSplit,
     } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import type { Session } from "../boot";
-    import { showContextMenu } from "../menus";
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeckCard from "./DeckCard.svelte";
     import { ColorPicker, EmojiPicker, folderDefault, Popover } from "./pickers";
     import { TabIcon } from "./Sidebar";
     import { rowStyle } from "./Sidebar/sidebar-parts.svelte";
+    import type { SidebarMenus } from "./Sidebar/SidebarMenus";
+    import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
     import SplitNameField from "./SplitNameField.svelte";
 
     /**
@@ -47,8 +43,10 @@
      * a folder's header does, with its members' icons stacked in the folder
      * symbol's column, or a chevron while it is collapsed, and its title. A click
      * opens or closes the members under it, a double click renames it, and its
-     * menu, behind the trailing ellipsis and a right-click alike, names it, gives
-     * it an emoji or a colour, separates its tabs or closes them.
+     * menu, the core's, behind the trailing ellipsis and a right-click alike,
+     * names it, gives it an emoji or a colour, separates its tabs or closes
+     * them. Its name's field and its pickers are the sidebar's (`WindowSidebar`),
+     * which the core asks to show them.
      */
     let {
         session,
@@ -59,7 +57,8 @@
         focusedId,
         pagesByTab,
         depth,
-        onMenu,
+        sidebar,
+        menus,
         onToggling,
     }: {
         session: Session;
@@ -70,77 +69,31 @@
         focusedId: string | null;
         pagesByTab: ReadonlyMap<string, string>;
         depth: number;
-        /** The menu a right-click shows, where the window's selection holds a member: its tabs' own. */
-        onMenu?: (event: MouseEvent) => boolean;
+        /** The sidebar the header stands in, which renames it and chooses its look. */
+        sidebar: WindowSidebar;
+        /** The sidebar's menus, which offer the selection's where it holds a member. */
+        menus: SidebarMenus;
         /** Called just before the split opens or closes, so the rows around it can move as it does. */
         onToggling?: () => void;
     } = $props();
 
     const title = $derived(group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text);
     const collapsed = $derived(group?.isCollapsed ?? false);
-    let renaming = $state(false);
-    let choosing = $state.raw<{ kind: "icon" | "color"; anchor: DOMRect } | null>(null);
-    let row: HTMLDivElement | null = null;
-    const send = (intent: Parameters<typeof session.core.send>[0]) => void session.core.send(intent).catch(() => {});
-    // A split of open tabs closes; one the session keeps does not.
-    const canClose = $derived(members.length > 0 && !members[0].placement.isDurable);
-
-    const closeMembers = () => {
-        for (const member of members) {
-            send(
-                CloseTab({
-                    workspaceId: session.workspaceId,
-                    windowId: session.windowId,
-                    spaceId: space.id,
-                    tabId: member.id,
-                    returnTabId: null,
-                }),
-            );
-        }
-    };
-    const menu = (at: { clientX: number; clientY: number }) =>
-        void showContextMenu(at, [
-            { title: "Rename Split View…", icon: "pencil", run: () => (renaming = true) },
-            {
-                title: "Change Icon…",
-                icon: "face.smiling",
-                run: () => row && (choosing = { kind: "icon", anchor: row.getBoundingClientRect() }),
-            },
-            {
-                title: "Change Color…",
-                icon: "paintpalette",
-                run: () => row && (choosing = { kind: "color", anchor: row.getBoundingClientRect() }),
-            },
-            "separator",
-            {
-                title: "Separate All Tabs",
-                icon: "rectangle.split.2x1.slash",
-                run: () => send(DissolveSplit({ workspaceId: session.workspaceId, spaceId: space.id, groupId })),
-            },
-            ...(canClose
-                ? [
-                      "separator" as const,
-                      {
-                          title: "Close Split",
-                          icon: "xmark",
-                          // Closing the second to last member ends the split; the last is an ordinary tab's close.
-                          run: closeMembers,
-                      },
-                  ]
-                : []),
-        ]);
-
-    const commit = (name: string | null) => {
-        renaming = false;
-        if (name === null) return;
-        send(NameSplit({ workspaceId: session.workspaceId, spaceId: space.id, groupId, name: name.trim() || null }));
-    };
-    const closeChoosing = () => {
-        choosing = null;
-    };
+    const renaming = $derived(sidebar.renamedSplit === groupId);
+    const colorAnchor = $derived(sidebar.splitColorAnchor(groupId));
+    const iconAnchor = $derived(sidebar.splitIconAnchor(groupId));
     const toggle = () => {
         onToggling?.();
-        send(CollapseSplit({ workspaceId: session.workspaceId, spaceId: space.id, groupId, isCollapsed: !collapsed }));
+        void session.core
+            .send(
+                CollapseSplit({
+                    workspaceId: session.workspaceId,
+                    spaceId: space.id,
+                    groupId,
+                    isCollapsed: !collapsed,
+                }),
+            )
+            .catch(() => {});
     };
 
     // The icon's column shows one of three: the chevron, the split's emoji, or its members' deck.
@@ -156,13 +109,13 @@
 </script>
 
 <div
-    bind:this={row}
     class="sidebar-row folder-row split-header"
     style={rowStyle(depth, true)}
     role="button"
     tabindex="0"
     aria-expanded={!collapsed}
     aria-label={title}
+    data-split-group={groupId}
     {...{ "aria-description": collapsed ? "Expands this Split View" : "Collapses this Split View" }}
     onclick={(event) => {
         if (renaming || event.detail > 1) return;
@@ -173,17 +126,9 @@
         event.preventDefault();
         toggle();
     }}
-    ondblclick={() => (renaming = true)}
-    onauxclick={(event) => {
-        if (event.button !== 1 || !canClose) return;
-        closeMembers();
-    }}
-    oncontextmenu={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (onMenu?.(event)) return;
-        menu(event);
-    }}
+    ondblclick={() => sidebar.renameSplitGroup(space.id, groupId)}
+    onauxclick={(event) => menus.closeSplit(event, space.id, groupId)}
+    oncontextmenu={(event) => menus.splitGroup(event, space.id, groupId, members[0]?.id ?? "")}
 >
     <!-- The one going leaves the column to the one coming, in its place. -->
     <span class="split-header-icon" aria-hidden="true">
@@ -233,7 +178,7 @@
         {/each}
     </span>
     {#if renaming}
-        <SplitNameField initial={title} onDone={commit} />
+        <SplitNameField initial={title} onDone={(name) => sidebar.finishSplitRename(name)} />
     {:else}
         <span class="row-title split-header-title">{title}</span>
     {/if}
@@ -244,39 +189,30 @@
         title="Split View actions"
         onclick={(event) => {
             event.stopPropagation();
-            const bounds = event.currentTarget.getBoundingClientRect();
-            menu({ clientX: bounds.left, clientY: bounds.bottom });
+            menus.splitGroupActions(event.currentTarget, space.id, groupId);
         }}
     >
         <SymbolIcon name="ellipsis" size={14} />
     </button>
-    {#if choosing?.kind === "color"}
-        <Popover anchor={choosing.anchor} label="Split View Color" onClose={closeChoosing}>
+    {#if colorAnchor}
+        <Popover anchor={colorAnchor} label="Split View Color" onClose={() => sidebar.closeSplitLook()}>
             <ColorPicker
                 title="Split View Color"
                 color={group?.tint ?? folderDefault}
                 resetTitle={group?.tint ? "Use Default Color" : null}
-                onChoose={(tint: BrandColor) =>
-                    send(TintSplit({ workspaceId: session.workspaceId, spaceId: space.id, groupId, tint }))}
-                onReset={() =>
-                    send(TintSplit({ workspaceId: session.workspaceId, spaceId: space.id, groupId, tint: null }))}
+                onChoose={(tint: BrandColor) => sidebar.tintSplit(groupId, tint)}
+                onReset={() => sidebar.tintSplit(groupId, null)}
             />
         </Popover>
     {/if}
-    {#if choosing?.kind === "icon"}
-        <Popover anchor={choosing.anchor} label="Split View Icon" onClose={closeChoosing}>
+    {#if iconAnchor}
+        <Popover anchor={iconAnchor} label="Split View Icon" onClose={() => sidebar.closeSplitLook()}>
             <EmojiPicker
                 title="Split View Icon"
                 current={group?.displayEmojiIcon ?? null}
                 resetTitle={group?.displayEmojiIcon ? "Use Stacked Icons" : null}
-                onChoose={(emoji) => {
-                    send(SetSplitIcon({ workspaceId: session.workspaceId, spaceId: space.id, groupId, emoji }));
-                    closeChoosing();
-                }}
-                onReset={() => {
-                    send(SetSplitIcon({ workspaceId: session.workspaceId, spaceId: space.id, groupId, emoji: null }));
-                    closeChoosing();
-                }}
+                onChoose={(emoji) => sidebar.setSplitIcon(groupId, emoji)}
+                onReset={() => sidebar.setSplitIcon(groupId, null)}
             />
         </Popover>
     {/if}

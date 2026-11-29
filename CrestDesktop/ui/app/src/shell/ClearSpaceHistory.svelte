@@ -4,9 +4,9 @@
     import { BrowsingDataRange, ClearHistory } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import { QuietIntent } from "../core/QuietIntent";
     import { coreState } from "../use-core";
     import { Sheet } from "./prompts/PromptSheet";
-    import { send } from "./sidebar-menus";
 
     /**
      * Clearing a Space's history can't be undone, so the person confirms, told
@@ -42,7 +42,7 @@
         warning
         destructive
         onPrimary={() => {
-            void send(
+            void QuietIntent.send(
                 session,
                 ClearHistory({ workspaceId: session.workspaceId, spaceId, range: BrowsingDataRange.allTime }),
             );

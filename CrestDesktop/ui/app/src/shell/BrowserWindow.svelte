@@ -83,6 +83,8 @@
     import { WindowClipboard } from "../WindowClipboard";
     import { blockedPopups } from "./blocked-popups";
     import ChromeButton from "./ChromeButton.svelte";
+    import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+    import { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import { HostPages } from "./HostPages";
     import { HostWindow } from "./HostWindow";
@@ -101,6 +103,7 @@
     import { spaceCards } from "./shown-cards";
     import { Sidebar } from "./Sidebar";
     import PageAddress from "./Sidebar/PageAddress.svelte";
+    import { SidebarMenus } from "./Sidebar/SidebarMenus";
     import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
     import { captureSidebar, initialSidebarIsPresented, initialSidebarWidth } from "./sidebar-layout";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
@@ -156,6 +159,11 @@
         clipboard,
     );
     const palette = commands.palette;
+    const sidebarMenus = new SidebarMenus(
+        opened,
+        windowSidebar,
+        new CoreMenuPresenter(opened, commandContext, MenuLayer.shared),
+    );
     new WindowShortcuts(opened, commands, palette, windowPeek, recentTabs);
     new WindowActionPerformer(opened, {
         window: new HostWindow(opened.shell),
@@ -173,7 +181,7 @@
     const window = $derived(coreState(session).windows.get(session.windowId));
     const workspace = $derived(coreState(session).workspaces.get(session.workspaceId));
     const spaces = $derived(
-        (workspace?.order ?? []).map((id) => workspace!.spaces.get(id)).filter((space): space is SpaceState => !!space),
+        (workspace?.order ?? []).map((id) => workspace?.spaces.get(id)).filter((space): space is SpaceState => !!space),
     );
     const space = $derived(window ? workspace?.spaces.get(window.shownSpaceId) : undefined);
     const shownSpaceId = $derived(space?.id ?? null);
@@ -561,6 +569,7 @@
                 permission={permissionPrompt(coreState(session), page?.id ?? null)}
                 downloads={shell ? downloads : null}
                 {windowSidebar}
+                {sidebarMenus}
                 utilityPresentation={utilities}
                 docked={sidebar === "docked"}
                 onToggleDock={() => sidebarMorph.current?.toggle()}

@@ -1,0 +1,18 @@
+<script lang="ts">
+    import { ShortcutKeys } from "../../core/ShortcutKeys";
+    import MenuIconView from "./MenuIconView.svelte";
+    import MenuItemRow from "./MenuItemRow.svelte";
+    import type { MenuPanel } from "./MenuPanel.svelte";
+    import type { ToggleRowFace } from "./MenuRowFaces";
+
+    /** A row that is on or off, with the checkmark when it is on, before its icon and title. */
+    let { row, panel, index }: { row: ToggleRowFace; panel: MenuPanel; index: number } = $props();
+
+    const keys = $derived(ShortcutKeys.menuText(row.keys));
+</script>
+
+<MenuItemRow {panel} {index} enabled={row.isEnabled} checkable checked={row.isChecked}>
+    <MenuIconView icon={row.icon} />
+    <span class="context-menu-title">{row.title}</span>
+    {#if keys}<span class="context-menu-keys">{keys}</span>{/if}
+</MenuItemRow>

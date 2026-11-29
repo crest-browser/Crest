@@ -31,6 +31,13 @@ export class WindowSettings {
     private readonly session: Session;
     private readonly contents: WindowContents;
 
+    /**
+     * The Settings tab being opened in each Space, until the core has it, so
+     * a second request in the same turn, as New Space asks for its
+     * appearance and its name together, shows that tab rather than another.
+     */
+    private readonly opening = new Map<string, string>();
+
     // #endregion
 
     // #region Constructors
@@ -88,15 +95,18 @@ export class WindowSettings {
     /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
     private show(space: SpaceState, selection: SettingsDestination | null): void {
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
-        const tabId = existing?.id ?? crypto.randomUUID();
+        const opening = this.opening.get(space.id);
+        const tabId = existing?.id ?? opening ?? crypto.randomUUID();
         if (selection) SettingsRequests.shared.request(tabId, selection);
         const { windowId, workspaceId } = this.session;
         if (existing) {
             this.send(ShowTab({ windowId, spaceId: space.id, tabId }));
             return;
         }
+        if (opening) return;
         const shownSpace = this.contents.space;
-        this.send(
+        this.opening.set(space.id, tabId);
+        const opened = this.session.core.send(
             OpenTab({
                 workspaceId,
                 windowId,
@@ -110,6 +120,7 @@ export class WindowSettings {
                 savesInSavedFolder: false,
             }),
         );
+        void opened.catch(() => undefined).finally(() => this.opening.delete(space.id));
     }
 
     private send(intent: Parameters<Session["core"]["send"]>[0]): void {

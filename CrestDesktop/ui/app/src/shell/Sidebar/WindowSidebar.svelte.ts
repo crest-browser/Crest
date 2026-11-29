@@ -1,4 +1,14 @@
-import { type FolderState, RenameFolder, RenameTab, TabPlacement, type TabState } from "@crest/contracts";
+import {
+    type BrandColor,
+    type FolderState,
+    NameSplit,
+    RenameFolder,
+    RenameTab,
+    SetSplitIcon,
+    TabPlacement,
+    type TabState,
+    TintSplit,
+} from "@crest/contracts";
 
 import type { Session } from "../../boot";
 import {
@@ -45,13 +55,20 @@ export interface TabLookChoice {
     readonly anchor: DOMRect;
 }
 
+/** A split whose icon or colour is being chosen, in a popover beside its header. */
+export interface SplitLookChoice {
+    readonly groupId: string;
+    readonly choosesColor: boolean;
+    readonly anchor: DOMRect;
+}
+
 // #endregion
 
 /**
  * A window's sidebar as the rest of the window reaches it, as the Mac's
- * sidebar answers its window: showing and hiding it, renaming a tab or
- * folder in place, the popovers that choose a folder's or tab's look, the
- * questions it asks over the page, and its selection. Each belongs to the
+ * sidebar answers its window: showing and hiding it, renaming a tab,
+ * folder or split in place, the popovers that choose a folder's, tab's or
+ * split's look, the questions it asks over the page, and its selection. Each belongs to the
  * Space the window shows, so a request for another Space is let go.
  */
 export class WindowSidebar {
@@ -75,18 +92,29 @@ export class WindowSidebar {
     /** The folder being renamed in place, or null. */
     public renamedFolder = $state<string | null>(null);
 
+    /** The split whose header is being renamed in place, or null. */
+    public renamedSplit = $state<string | null>(null);
+
     /** The folder whose look is being chosen, or null. */
     public folderLook = $state.raw<FolderLookChoice | null>(null);
 
     /** The tab whose icon is being chosen, or null. */
     public tabLook = $state.raw<TabLookChoice | null>(null);
 
+    /** The split whose icon or colour is being chosen, or null. */
+    public splitLook = $state.raw<SplitLookChoice | null>(null);
+
     /** The question the sidebar asks over the page, or null. */
     public dialog = $state.raw<SidebarDialog | null>(null);
 
-    /** Whether a tab or folder is being renamed. */
+    /** Whether a tab, folder or split is being renamed. */
     public get isRenaming(): boolean {
-        return this.renamedTab !== null || this.renamedFolder !== null;
+        return this.renamedTab !== null || this.renamedFolder !== null || this.renamedSplit !== null;
+    }
+
+    /** The Space the window shows, whose sidebar this is, or null before it shows one. */
+    public get spaceId(): string | null {
+        return this.contents.space?.id ?? null;
     }
 
     // #endregion
@@ -121,15 +149,33 @@ export class WindowSidebar {
             this.ask({ kind: "renameTab", spaceId, tab });
             return;
         }
-        this.renamedFolder = null;
+        this.endRename();
         this.renamedTab = tabId;
     }
 
     /** Starts renaming a folder where it stands. */
     public renameFolder(spaceId: string, folderId: string): void {
         if (!this.shows(spaceId)) return;
-        this.renamedTab = null;
+        this.endRename();
         this.renamedFolder = folderId;
+    }
+
+    /** Starts renaming a split in its header, as the Mac's BrowserSidebarSplitGroupHeader does. */
+    public renameSplitGroup(spaceId: string, groupId: string): void {
+        if (!this.shows(spaceId)) return;
+        this.endRename();
+        this.renamedSplit = groupId;
+    }
+
+    /** Ends the split's rename, naming it `name`, or its default name when `name` is blank, unless the person let it go. */
+    public finishSplitRename(name: string | null): void {
+        const space = this.contents.space;
+        const groupId = this.renamedSplit;
+        this.renamedSplit = null;
+        if (!space || groupId === null || name === null) return;
+        this.send(
+            NameSplit({ workspaceId: this.session.workspaceId, spaceId: space.id, groupId, name: name.trim() || null }),
+        );
     }
 
     /** Ends the rename under way, giving its tab or folder `title` unless the person let it go. */
@@ -148,6 +194,7 @@ export class WindowSidebar {
     public endRename(): void {
         this.renamedTab = null;
         this.renamedFolder = null;
+        this.renamedSplit = null;
     }
 
     // #endregion
@@ -167,12 +214,47 @@ export class WindowSidebar {
         if (row) this.tabLook = { tabId, anchor: row.getBoundingClientRect() };
     }
 
+    /** Opens the popover that chooses a split's colour, or its icon, beside its header. */
+    public chooseSplitLook(spaceId: string, groupId: string, choosesColor: boolean): void {
+        const header = this.shows(spaceId) ? this.row(`[data-split-group="${groupId}"]`) : undefined;
+        if (header) this.splitLook = { groupId, choosesColor, anchor: header.getBoundingClientRect() };
+    }
+
+    /** Where the popover choosing split `groupId`'s colour stands, while it shows. */
+    public splitColorAnchor(groupId: string): DOMRect | null {
+        const look = this.splitLook;
+        return look?.groupId === groupId && look.choosesColor ? look.anchor : null;
+    }
+
+    /** Where the popover choosing split `groupId`'s icon stands, while it shows. */
+    public splitIconAnchor(groupId: string): DOMRect | null {
+        const look = this.splitLook;
+        return look?.groupId === groupId && !look.choosesColor ? look.anchor : null;
+    }
+
+    /** Gives the split `tint`, or its default colour for null. */
+    public tintSplit(groupId: string, tint: BrandColor | null): void {
+        const spaceId = this.spaceId;
+        if (spaceId) this.send(TintSplit({ workspaceId: this.session.workspaceId, spaceId, groupId, tint }));
+    }
+
+    /** Gives the split `emoji` for its icon, or its members' stacked icons for null, and closes the popover. */
+    public setSplitIcon(groupId: string, emoji: string | null): void {
+        const spaceId = this.spaceId;
+        if (spaceId) this.send(SetSplitIcon({ workspaceId: this.session.workspaceId, spaceId, groupId, emoji }));
+        this.closeSplitLook();
+    }
+
     public closeFolderLook(): void {
         this.folderLook = null;
     }
 
     public closeTabLook(): void {
         this.tabLook = null;
+    }
+
+    public closeSplitLook(): void {
+        this.splitLook = null;
     }
 
     /** The shown Space's row `selector` finds, never one of a neighbouring Space a slide keeps drawn. */

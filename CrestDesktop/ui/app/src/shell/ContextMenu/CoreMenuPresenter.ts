@@ -1,0 +1,106 @@
+import {
+    type AnswerOfQuery,
+    ChooseMenuEntry,
+    type CommandContext,
+    type InterfaceLayoutDirection,
+    type MenuAnswer,
+    type MenuChoice,
+    type Query,
+} from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
+
+import type { Session } from "../../boot";
+import { CoreMenuLines } from "./CoreMenuLines";
+import type { MenuLayer, MenuPoint } from "./MenuLayer.svelte";
+
+// #region Types
+
+/** One of the core's questions whose answer is a menu, such as `TabContextMenu`. */
+export type MenuQuestion = {
+    [Kind in Query["$kind"]]: AnswerOfQuery<Extract<Query, { readonly $kind: Kind }>> extends MenuAnswer
+        ? Extract<Query, { readonly $kind: Kind }>
+        : never;
+}[Query["$kind"]];
+
+/** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
+export interface MenuCommandContext {
+    current(): CommandContext;
+}
+
+// #endregion
+
+/**
+ * Presents a menu the core answers, as the Mac's menus present the core's
+ * rows: it asks the core the question, shows the rows on the window's menu
+ * layer, and when the person chooses a row, sends the core that row's choice
+ * in one `ChooseMenuEntry`, with the window's context. What a choice does,
+ * whether a refusal is announced and what the sidebar selects afterwards
+ * are the core's; work only the window can do comes back to the window's
+ * performer by itself.
+ */
+export class CoreMenuPresenter {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly context: MenuCommandContext;
+    private readonly layer: MenuLayer;
+    private readonly lines: CoreMenuLines;
+
+    /** Which way the window reads, which a menu that steps left and right asks with. */
+    public get layoutDirection(): InterfaceLayoutDirection {
+        return this.context.current().layoutDirection;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(session: Session, context: MenuCommandContext, layer: MenuLayer) {
+        this.session = session;
+        this.context = context;
+        this.layer = layer;
+        this.lines = new CoreMenuLines(this);
+    }
+
+    // #endregion
+
+    // #region Actions - Presenting
+
+    /** Asks the core `question` and shows its rows at `point`; answers once the menu has gone. */
+    public async open(point: MenuPoint, question: MenuQuestion): Promise<void> {
+        const menu = await this.session.core.query(question);
+        await this.layer.present(point, this.lines.of(menu.rows));
+    }
+
+    /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
+    public openAt(event: MouseEvent, question: MenuQuestion): void {
+        event.preventDefault();
+        event.stopPropagation();
+        void this.open({ clientX: event.clientX, clientY: event.clientY }, question);
+    }
+
+    /** Shows the menu `question` answers below `anchor`, a button that opens it. */
+    public openBelow(anchor: Element, question: MenuQuestion): void {
+        const bounds = anchor.getBoundingClientRect();
+        void this.open({ clientX: bounds.left, clientY: bounds.bottom }, question);
+    }
+
+    // #endregion
+
+    // #region Actions - Choosing
+
+    /**
+     * Sends the core `choice`, a row's, with the window's context. The core
+     * announces a refusal the person should hear about, so a refusal that
+     * reaches here means the row had nothing to do.
+     */
+    public choose(choice: MenuChoice): void {
+        void this.session.core
+            .send(ChooseMenuEntry({ choice, context: this.context.current() }))
+            .catch((error: unknown) => {
+                if (!(error instanceof CoreRejection)) throw error;
+            });
+    }
+
+    // #endregion
+}

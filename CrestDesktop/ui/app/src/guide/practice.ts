@@ -19,9 +19,9 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
+import { QuietIntent } from "../core/QuietIntent";
 import { bundledTabIcons } from "../page-icon.svelte";
 import { type SpaceCards, spaceCards } from "../shell/shown-cards";
-import { send } from "../shell/sidebar-menus";
 
 /** The marks the practice's tabs wear, shared with the Mac, by asset name. */
 const artwork: Record<string, string> = Object.fromEntries(
@@ -138,7 +138,7 @@ export class Practice {
         const tabId = this.tabId(tab);
         const space = this.space;
         if (!tabId || !space) return;
-        void send(
+        void QuietIntent.send(
             this.session,
             MoveTab({
                 workspaceId: this.session.workspaceId,
@@ -158,7 +158,7 @@ export class Practice {
         if (!space) return;
         const create = async (title: string, parentId: string | null) => {
             const folderId = crypto.randomUUID();
-            const made = await send(
+            const made = await QuietIntent.send(
                 this.session,
                 CreateFolder({
                     workspaceId: this.session.workspaceId,
@@ -190,8 +190,8 @@ export class Practice {
         const trail = this.tabId(PracticeTab.trail);
         if (!space || !packing || !trail) return;
         const { workspaceId, windowId } = this.session;
-        await send(this.session, ShowTab({ windowId, spaceId: space.id, tabId: trail }));
-        await send(
+        await QuietIntent.send(this.session, ShowTab({ windowId, spaceId: space.id, tabId: trail }));
+        await QuietIntent.send(
             this.session,
             JoinSplit({ workspaceId, windowId, spaceId: space.id, tabId: packing, targetTabId: trail, index: null }),
         );
@@ -208,7 +208,7 @@ export class Practice {
         const tabId = crypto.randomUUID();
         const icon = artwork[example.artwork];
         if (icon) bundledTabIcons.set(tabId, icon);
-        void send(
+        void QuietIntent.send(
             this.session,
             OpenTab({
                 workspaceId: this.session.workspaceId,
@@ -228,14 +228,15 @@ export class Practice {
     /** Makes a card the focused one. */
     focus(tabId: string) {
         const space = this.space;
-        if (space) void send(this.session, ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
+        if (space)
+            void QuietIntent.send(this.session, ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
     }
 
     /** Keeps the shares a drag between the split's cards chose, as the window's split does. */
     resize(shares: readonly number[]): Promise<unknown> {
         const { groupId } = this.cards;
         return groupId
-            ? send(this.session, ResizeSplitColumns({ windowId: this.session.windowId, groupId, shares }))
+            ? QuietIntent.send(this.session, ResizeSplitColumns({ windowId: this.session.windowId, groupId, shares }))
             : Promise.resolve();
     }
 
@@ -251,8 +252,8 @@ export class Practice {
         const space = this.space;
         const index = this.cards.tabIds.indexOf(tabId);
         if (!space || index < 0 || !this.canMove(tabId, offset)) return;
-        await send(this.session, ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
-        await send(
+        await QuietIntent.send(this.session, ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
+        await QuietIntent.send(
             this.session,
             MoveSplitMember({ workspaceId: this.session.workspaceId, spaceId: space.id, tabId, index: index + offset }),
         );
