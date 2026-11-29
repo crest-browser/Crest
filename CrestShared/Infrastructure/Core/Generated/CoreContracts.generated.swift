@@ -658,6 +658,8 @@ enum Rejection: Equatable, Error, Sendable {
     case engineLacksCapability(EngineLacksCapability)
     case engineNotRegistered(EngineNotRegistered)
     case extensionNotChangeable(ExtensionNotChangeable)
+    case extensionReviewNotInWindow(ExtensionReviewNotInWindow)
+    case extensionReviewPageMismatch(ExtensionReviewPageMismatch)
     case fileUnreadable(FileUnreadable)
     case filterListAddressInvalid(FilterListAddressInvalid)
     case folderAlreadyExists(FolderAlreadyExists)
@@ -677,6 +679,7 @@ enum Rejection: Equatable, Error, Sendable {
     case invalidCredentialOrigin(InvalidCredentialOrigin)
     case invalidCredentialRecord(InvalidCredentialRecord)
     case invalidCredentialUsername(InvalidCredentialUsername)
+    case invalidDownloadDestination(InvalidDownloadDestination)
     case invalidDownloadIdentity(InvalidDownloadIdentity)
     case invalidDownloadProgress(InvalidDownloadProgress)
     case invalidDownloadSample(InvalidDownloadSample)
@@ -743,6 +746,7 @@ enum Rejection: Equatable, Error, Sendable {
     case privateWorkspaceBoundary(PrivateWorkspaceBoundary)
     case profileInUse(ProfileInUse)
     case promptAnswerMismatch(PromptAnswerMismatch)
+    case promptNotInWindow(PromptNotInWindow)
     case recoveryCheckpointUnusable(RecoveryCheckpointUnusable)
     case saveFailed(SaveFailed)
     case searchEngineLimitReached(SearchEngineLimitReached)
@@ -1024,6 +1028,16 @@ enum Rejection: Equatable, Error, Sendable {
         if case .extensionNotChangeable(let value) = self { value } else { nil }
     }
 
+    /// The `ExtensionReviewNotInWindow` this rejection carries, or nil for another member.
+    var extensionReviewNotInWindow: ExtensionReviewNotInWindow? {
+        if case .extensionReviewNotInWindow(let value) = self { value } else { nil }
+    }
+
+    /// The `ExtensionReviewPageMismatch` this rejection carries, or nil for another member.
+    var extensionReviewPageMismatch: ExtensionReviewPageMismatch? {
+        if case .extensionReviewPageMismatch(let value) = self { value } else { nil }
+    }
+
     /// The `FileUnreadable` this rejection carries, or nil for another member.
     var fileUnreadable: FileUnreadable? {
         if case .fileUnreadable(let value) = self { value } else { nil }
@@ -1117,6 +1131,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `InvalidCredentialUsername` this rejection carries, or nil for another member.
     var invalidCredentialUsername: InvalidCredentialUsername? {
         if case .invalidCredentialUsername(let value) = self { value } else { nil }
+    }
+
+    /// The `InvalidDownloadDestination` this rejection carries, or nil for another member.
+    var invalidDownloadDestination: InvalidDownloadDestination? {
+        if case .invalidDownloadDestination(let value) = self { value } else { nil }
     }
 
     /// The `InvalidDownloadIdentity` this rejection carries, or nil for another member.
@@ -1447,6 +1466,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `PromptAnswerMismatch` this rejection carries, or nil for another member.
     var promptAnswerMismatch: PromptAnswerMismatch? {
         if case .promptAnswerMismatch(let value) = self { value } else { nil }
+    }
+
+    /// The `PromptNotInWindow` this rejection carries, or nil for another member.
+    var promptNotInWindow: PromptNotInWindow? {
+        if case .promptNotInWindow(let value) = self { value } else { nil }
     }
 
     /// The `RecoveryCheckpointUnusable` this rejection carries, or nil for another member.
@@ -2474,6 +2498,78 @@ extension PlatformAction {
     }
 }
 
+/// A `PromptMove` value carried by the core.
+enum PromptMove: Sendable {
+    case promptCommitMove(PromptCommitMove)
+    case promptDismissMove(PromptDismissMove)
+    case promptSubmitConsentMove(PromptSubmitConsentMove)
+    case promptSubmitPermissionMove(PromptSubmitPermissionMove)
+    case promptSubmitSignInMove(PromptSubmitSignInMove)
+    case promptSubmitTextMove(PromptSubmitTextMove)
+}
+
+/// Performs each case of `PromptMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PromptMovePerformer {
+    func promptCommitMove(_ value: PromptCommitMove)
+    func promptDismissMove(_ value: PromptDismissMove)
+    func promptSubmitConsentMove(_ value: PromptSubmitConsentMove)
+    func promptSubmitPermissionMove(_ value: PromptSubmitPermissionMove)
+    func promptSubmitSignInMove(_ value: PromptSubmitSignInMove)
+    func promptSubmitTextMove(_ value: PromptSubmitTextMove)
+}
+
+extension PromptMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PromptMovePerformer) {
+        switch self {
+        case .promptCommitMove(let value): performer.promptCommitMove(value)
+        case .promptDismissMove(let value): performer.promptDismissMove(value)
+        case .promptSubmitConsentMove(let value): performer.promptSubmitConsentMove(value)
+        case .promptSubmitPermissionMove(let value): performer.promptSubmitPermissionMove(value)
+        case .promptSubmitSignInMove(let value): performer.promptSubmitSignInMove(value)
+        case .promptSubmitTextMove(let value): performer.promptSubmitTextMove(value)
+        }
+    }
+}
+
+/// A `PromptSurface` value carried by the core.
+enum PromptSurface: Sendable {
+    case anchoredPermissionPrompt(AnchoredPermissionPrompt)
+    case buttonPrompt(ButtonPrompt)
+    case extensionConsentPrompt(ExtensionConsentPrompt)
+    case fileDestinationPrompt(FileDestinationPrompt)
+    case scriptTextPrompt(ScriptTextPrompt)
+    case signInPrompt(SignInPrompt)
+}
+
+/// Performs each case of `PromptSurface`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PromptSurfacePerformer {
+    func anchoredPermissionPrompt(_ value: AnchoredPermissionPrompt)
+    func buttonPrompt(_ value: ButtonPrompt)
+    func extensionConsentPrompt(_ value: ExtensionConsentPrompt)
+    func fileDestinationPrompt(_ value: FileDestinationPrompt)
+    func scriptTextPrompt(_ value: ScriptTextPrompt)
+    func signInPrompt(_ value: SignInPrompt)
+}
+
+extension PromptSurface {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PromptSurfacePerformer) {
+        switch self {
+        case .anchoredPermissionPrompt(let value): performer.anchoredPermissionPrompt(value)
+        case .buttonPrompt(let value): performer.buttonPrompt(value)
+        case .extensionConsentPrompt(let value): performer.extensionConsentPrompt(value)
+        case .fileDestinationPrompt(let value): performer.fileDestinationPrompt(value)
+        case .scriptTextPrompt(let value): performer.scriptTextPrompt(value)
+        case .signInPrompt(let value): performer.signInPrompt(value)
+        }
+    }
+}
+
 /// A `SettingsCommit` value carried by the core.
 enum SettingsCommit: Sendable {
     case settingsConfirmedCommit(SettingsConfirmedCommit)
@@ -3321,6 +3417,14 @@ struct AlreadyInSplit: Equatable, Sendable {
     let tabID: UUID
 }
 
+struct AnchoredPermissionPrompt: Sendable {
+    let pageID: UUID
+    let display: PromptDisplay
+    let symbol: String
+    let rememberLabel: String
+    let remembers: Bool
+}
+
 struct AngularDrawnFill: Equatable, Sendable {
     let picked: ColorFill
     let middle: BrandColor
@@ -3392,6 +3496,11 @@ struct AnswerWebNotification: PageRequest, Equatable, Sendable {
     let pageID: UUID
     let notificationID: String
     let answer: WebNotificationAnswer
+}
+
+struct AnswerWindowPrompt: Intent, Sendable {
+    let windowID: UUID
+    let answer: any PromptIntent
 }
 
 struct AppConfiguration: Equatable, Sendable {
@@ -3757,6 +3866,16 @@ struct BeginDownloadShare: Equatable, Sendable {
     let downloadID: UUID
 }
 
+struct BeginExtensionReview: Intent, ExtensionIntent, Equatable, Sendable {
+    let installID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let engine: EngineKind
+    let extensionID: String
+    let copySpaceIDs: [UUID]
+}
+
 struct BeginFolderRename: Equatable, Sendable {
     let spaceID: UUID
     let folderID: UUID
@@ -3899,6 +4018,10 @@ struct BrowsingPreferences: Equatable, Sendable {
     var dataRetention: DataRetentionPreferences
 }
 
+struct ButtonPrompt: Sendable {
+    let display: PromptDisplay
+}
+
 struct CanChangeExtensions: Query, Equatable, Sendable {
     typealias Answer = SendPermission
 
@@ -3942,6 +4065,11 @@ struct CancelEngineDownload: Equatable, Sendable {
 }
 
 struct CancelExtensionInstall: Intent, ExtensionIntent, Equatable, Sendable {
+    let installID: UUID
+}
+
+struct CancelExtensionReview: Intent, Equatable, Sendable {
+    let windowID: UUID
     let installID: UUID
 }
 
@@ -6097,6 +6225,22 @@ struct ExtensionActionMenu: Query, Equatable, Sendable {
     let offersSidePanel: Bool
 }
 
+struct ExtensionConsentPrompt: Sendable {
+    let installID: UUID
+    let display: PromptDisplay
+    let review: ExtensionInstallQuestion
+    let installInLabel: String
+    let destination: String
+    let versionLabel: String
+    let caution: String
+    let accessDisclosure: String
+    let accessHeading: String
+    let access: [String]
+    let withholdLabel: String?
+    let copiesLabel: String
+    let copies: ExtensionCopyDestinationList
+}
+
 struct ExtensionCopyDestinationList: Equatable, Sendable {
     let spaceIDs: [UUID]
     let listed: Bool
@@ -6197,6 +6341,23 @@ struct ExtensionNotChangeable: Equatable, Sendable {
     }
 }
 
+struct ExtensionRemovalQuestion: Query, Equatable, Sendable {
+    typealias Answer = PromptSurface
+
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+}
+
+struct ExtensionReviewNotInWindow: Equatable, Sendable {
+    let installID: UUID
+    let windowID: UUID
+}
+
+struct ExtensionReviewPageMismatch: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct ExtensionsChanged: Equatable, Sendable {
     let profileID: UUID
 }
@@ -6265,6 +6426,12 @@ struct FaviconColors: Query, Equatable, Sendable {
 struct FaviconPalette: Equatable, Sendable {
     let ring: TabIconAccent?
     let prominent: [TabIconAccent]
+}
+
+struct FileDestinationPrompt: Equatable, Sendable {
+    let downloadID: UUID
+    let suggestedFilename: String
+    let asksWhereToSave: Bool
 }
 
 struct FileTabs: Intent, SessionIntent, Equatable, Sendable {
@@ -7073,6 +7240,10 @@ struct InvalidCredentialRecord: Equatable, Sendable {
 }
 
 struct InvalidCredentialUsername: Equatable, Sendable {
+}
+
+struct InvalidDownloadDestination: Equatable, Sendable {
+    let promptID: UUID
 }
 
 struct InvalidDownloadIdentity: Equatable, Sendable {
@@ -9465,11 +9636,60 @@ struct PromoteTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let placement: TabPlacement
 }
 
+struct PromptAction: Sendable {
+    let title: String
+    let accessibilityTitle: String?
+    let isDestructive: Bool
+    let isDefault: Bool
+    let answersEscape: Bool
+    let move: PromptMove
+}
+
 struct PromptAnswerMismatch: Equatable, Sendable {
     let promptID: UUID
 }
 
+struct PromptCommitMove: Sendable {
+    let intent: any Intent
+}
+
+struct PromptDismissMove: Equatable, Sendable {
+}
+
+struct PromptDisplay: Sendable {
+    let title: String
+    let paragraphs: [String]
+    let actions: [PromptAction]
+    let warns: Bool
+}
+
+struct PromptNotInWindow: Equatable, Sendable {
+    let promptID: UUID
+    let windowID: UUID
+}
+
 struct PromptSettled: CoreChange, Equatable, Sendable {
+    let promptID: UUID
+}
+
+struct PromptSubmitConsentMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+}
+
+struct PromptSubmitPermissionMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+    let grants: Bool
+}
+
+struct PromptSubmitSignInMove: Equatable, Sendable {
+    let windowID: UUID
+    let promptID: UUID
+}
+
+struct PromptSubmitTextMove: Equatable, Sendable {
+    let windowID: UUID
     let promptID: UUID
 }
 
@@ -9933,6 +10153,22 @@ struct RouteLocalDocument: Query, Equatable, Sendable {
     let windowIDs: [UUID]
 }
 
+struct RoutedExtensionReview: Sendable {
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let install: ExtensionInstallState
+    let display: PromptDisplay
+}
+
+struct RoutedPrompt: Sendable {
+    let promptID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pageID: UUID?
+    let surface: PromptSurface
+}
+
 struct SamePage: Query, Equatable, Sendable {
     typealias Answer = PageMatch
 
@@ -10018,6 +10254,11 @@ struct ScriptDialogQuestion: Equatable, Sendable {
     var message: String
     var defaultText: String
     var sourceURL: String
+}
+
+struct ScriptTextPrompt: Sendable {
+    let display: PromptDisplay
+    let defaultText: String
 }
 
 struct ScrollPage: PageRequest, Equatable, Sendable {
@@ -11162,6 +11403,12 @@ struct SignInForm: Equatable, Sendable {
     let currentPassword: Int?
     let newPasswords: [Int]
     let keptPassword: Int?
+}
+
+struct SignInPrompt: Sendable {
+    let display: PromptDisplay
+    let usernameLabel: String
+    let passwordLabel: String
 }
 
 struct SiteBlockingReading: Sendable {
@@ -12808,6 +13055,17 @@ struct WindowLayout: Equatable, Sendable {
 }
 
 struct WindowNotOpen: Equatable, Sendable {
+    let windowID: UUID
+}
+
+struct WindowPromptAnswer: Sendable {
+    let waiting: [RoutedPrompt]
+    let reviews: [RoutedExtensionReview]
+}
+
+struct WindowPromptQueue: Query, Equatable, Sendable {
+    typealias Answer = WindowPromptAnswer
+
     let windowID: UUID
 }
 
@@ -20644,7 +20902,7 @@ struct DateTextStyle: Hashable, Sendable {
 }
 
 /// The members of the core's `DevicePlatform`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `forcesSetup`.
+/// Core-only behavior, not emitted: `forcesSetup`, `signInScope`.
 struct DevicePlatform: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -22373,6 +22631,7 @@ struct ExtensionInstallFailure: Hashable, Sendable {
 }
 
 /// The members of the core's `ExtensionInstallStage`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `review`.
 struct ExtensionInstallStage: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -22574,6 +22833,113 @@ struct ExtensionMenuAction: Hashable, Sendable {
             self.name = name
             self.label = label
             self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `ExtensionReviewLabel`. A member's wire tag is its index in `all`.
+struct ExtensionReviewLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let addExtension = ExtensionReviewLabel(
+        tag: 0,
+        name: "addExtension",
+        text: LocalizedStringResource("Add Extension")
+    )
+    static let installIn = ExtensionReviewLabel(tag: 1, name: "installIn", text: LocalizedStringResource("Install In"))
+    static let namedSpace = ExtensionReviewLabel(tag: 2, name: "namedSpace", text: LocalizedStringResource("%@ Space"))
+    static let version = ExtensionReviewLabel(tag: 3, name: "version", text: LocalizedStringResource("Version"))
+    static let reviewAccess = ExtensionReviewLabel(
+        tag: 4,
+        name: "reviewAccess",
+        text: LocalizedStringResource("Review Access and Compatibility")
+    )
+    static let chooseCopies = ExtensionReviewLabel(
+        tag: 5,
+        name: "chooseCopies",
+        text: LocalizedStringResource("Install in other Spaces…")
+    )
+    static let installExtension = ExtensionReviewLabel(
+        tag: 6,
+        name: "installExtension",
+        text: LocalizedStringResource("Install Extension")
+    )
+    static let `extension` = ExtensionReviewLabel(tag: 7, name: "extension", text: LocalizedStringResource("Extension"))
+    static let caution = ExtensionReviewLabel(
+        tag: 8,
+        name: "caution",
+        text: LocalizedStringResource("Only install extensions you trust. Review the access below before installing.")
+    )
+    static let accessHeading = ExtensionReviewLabel(
+        tag: 9,
+        name: "accessHeading",
+        text: LocalizedStringResource("Permissions and Website Access")
+    )
+    static let noAccess = ExtensionReviewLabel(
+        tag: 10,
+        name: "noAccess",
+        text: LocalizedStringResource("No additional browser permissions requested.")
+    )
+    static let withhold = ExtensionReviewLabel(
+        tag: 11,
+        name: "withhold",
+        text: LocalizedStringResource("Withhold website access until I grant it")
+    )
+    static let downloading = ExtensionReviewLabel(
+        tag: 12,
+        name: "downloading",
+        text: LocalizedStringResource("Downloading extension…")
+    )
+    static let preparing = ExtensionReviewLabel(
+        tag: 13,
+        name: "preparing",
+        text: LocalizedStringResource("Preparing extension…")
+    )
+
+    static let all: [ExtensionReviewLabel] = [
+        addExtension,
+        installIn,
+        namedSpace,
+        version,
+        reviewAccess,
+        chooseCopies,
+        installExtension,
+        `extension`,
+        caution,
+        accessHeading,
+        noAccess,
+        withhold,
+        downloading,
+        preparing
+    ]
+
+    static func named(_ name: String?) -> ExtensionReviewLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionReviewLabel, rhs: ExtensionReviewLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -28060,6 +28426,193 @@ struct PracticeTab: Hashable, Sendable {
             self.url = url
             self.placement = placement
             self.artwork = artwork
+        }
+    }
+}
+
+/// The members of the core's `PromptLabel`. A member's wire tag is its index in `all`.
+struct PromptLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let product = PromptLabel(tag: 0, name: "product", text: LocalizedStringResource("Crest"))
+    static let scriptSource = PromptLabel(tag: 1, name: "scriptSource", text: LocalizedStringResource("%@ says"))
+    static let okay = PromptLabel(tag: 2, name: "okay", text: LocalizedStringResource("OK"))
+    static let cancel = PromptLabel(tag: 3, name: "cancel", text: LocalizedStringResource("Cancel"))
+    static let leavePageQuestion = PromptLabel(
+        tag: 4,
+        name: "leavePageQuestion",
+        text: LocalizedStringResource("Leave this page?")
+    )
+    static let unsavedChanges = PromptLabel(
+        tag: 5,
+        name: "unsavedChanges",
+        text: LocalizedStringResource("Changes you made on %@ may not be saved.")
+    )
+    static let leavePage = PromptLabel(tag: 6, name: "leavePage", text: LocalizedStringResource("Leave Page"))
+    static let stayOnPage = PromptLabel(tag: 7, name: "stayOnPage", text: LocalizedStringResource("Stay on Page"))
+    static let signInSource = PromptLabel(tag: 8, name: "signInSource", text: LocalizedStringResource("Sign in to %@"))
+    static let realm = PromptLabel(tag: 9, name: "realm", text: LocalizedStringResource("Realm: %@"))
+    static let signInKept = PromptLabel(
+        tag: 10,
+        name: "signInKept",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space. Crest saves it only after the site accepts it.")
+    )
+    static let signInNotKept = PromptLabel(
+        tag: 11,
+        name: "signInNotKept",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space and cannot be saved because the connection is not protected by HTTPS.")
+    )
+    static let signInScope = PromptLabel(
+        tag: 12,
+        name: "signInScope",
+        text: LocalizedStringResource("This sign-in belongs only to the %@ Space.")
+    )
+    static let credentialsRejected = PromptLabel(
+        tag: 13,
+        name: "credentialsRejected",
+        text: LocalizedStringResource("The previous credentials were not accepted.")
+    )
+    static let insecureSignIn = PromptLabel(
+        tag: 14,
+        name: "insecureSignIn",
+        text: LocalizedStringResource("Warning: this connection is not protected by HTTPS.")
+    )
+    static let signIn = PromptLabel(tag: 15, name: "signIn", text: LocalizedStringResource("Sign In"))
+    static let username = PromptLabel(tag: 16, name: "username", text: LocalizedStringResource("Username"))
+    static let password = PromptLabel(tag: 17, name: "password", text: LocalizedStringResource("Password"))
+    static let permissionFrame = PromptLabel(
+        tag: 18,
+        name: "permissionFrame",
+        text: LocalizedStringResource("%@, inside %@")
+    )
+    static let deny = PromptLabel(tag: 19, name: "deny", text: LocalizedStringResource("Deny"))
+    static let allow = PromptLabel(tag: 20, name: "allow", text: LocalizedStringResource("Allow"))
+    static let denyPermission = PromptLabel(
+        tag: 21,
+        name: "denyPermission",
+        text: LocalizedStringResource("Deny %@ %@")
+    )
+    static let allowPermission = PromptLabel(
+        tag: 22,
+        name: "allowPermission",
+        text: LocalizedStringResource("Allow %@ %@")
+    )
+    static let rememberPermission = PromptLabel(
+        tag: 23,
+        name: "rememberPermission",
+        text: LocalizedStringResource("Remember in %@")
+    )
+    static let downloadQuestion = PromptLabel(
+        tag: 24,
+        name: "downloadQuestion",
+        text: LocalizedStringResource("Download “%@”?")
+    )
+    static let keepQuestion = PromptLabel(tag: 25, name: "keepQuestion", text: LocalizedStringResource("Keep “%@”?"))
+    static let download = PromptLabel(tag: 26, name: "download", text: LocalizedStringResource("Download"))
+    static let keepDownload = PromptLabel(tag: 27, name: "keepDownload", text: LocalizedStringResource("Keep Download"))
+    static let downloadSourceAndSpace = PromptLabel(
+        tag: 28,
+        name: "downloadSourceAndSpace",
+        text: LocalizedStringResource("Source: %@ · Space: %@")
+    )
+    static let downloadSpace = PromptLabel(tag: 29, name: "downloadSpace", text: LocalizedStringResource("Space: %@"))
+    static let macQuarantine = PromptLabel(
+        tag: 30,
+        name: "macQuarantine",
+        text: LocalizedStringResource("macOS will quarantine the completed file. Open it only if you trust its source.")
+    )
+    static let windowsMarking = PromptLabel(
+        tag: 31,
+        name: "windowsMarking",
+        text: LocalizedStringResource("Windows marks the finished file as downloaded from the internet. Open it only if you trust its source.")
+    )
+    static let removeExtensionQuestion = PromptLabel(
+        tag: 32,
+        name: "removeExtensionQuestion",
+        text: LocalizedStringResource("Remove Extension?")
+    )
+    static let removeFromSpace = PromptLabel(
+        tag: 33,
+        name: "removeFromSpace",
+        text: LocalizedStringResource("Remove from %@")
+    )
+    static let removedFromGroup = PromptLabel(
+        tag: 34,
+        name: "removedFromGroup",
+        text: LocalizedStringResource("%@ and its data are removed from every Space in this group.")
+    )
+    static let removedFromSpace = PromptLabel(
+        tag: 35,
+        name: "removedFromSpace",
+        text: LocalizedStringResource("%@ and its data are removed from this Space only.")
+    )
+
+    static let all: [PromptLabel] = [
+        product,
+        scriptSource,
+        okay,
+        cancel,
+        leavePageQuestion,
+        unsavedChanges,
+        leavePage,
+        stayOnPage,
+        signInSource,
+        realm,
+        signInKept,
+        signInNotKept,
+        signInScope,
+        credentialsRejected,
+        insecureSignIn,
+        signIn,
+        username,
+        password,
+        permissionFrame,
+        deny,
+        allow,
+        denyPermission,
+        allowPermission,
+        rememberPermission,
+        downloadQuestion,
+        keepQuestion,
+        download,
+        keepDownload,
+        downloadSourceAndSpace,
+        downloadSpace,
+        macQuarantine,
+        windowsMarking,
+        removeExtensionQuestion,
+        removeFromSpace,
+        removedFromGroup,
+        removedFromSpace
+    ]
+
+    static func named(_ name: String?) -> PromptLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PromptLabel, rhs: PromptLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
