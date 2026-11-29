@@ -1940,6 +1940,297 @@ enum EnginePresentation: Equatable, Sendable {
     }
 }
 
+/// A `MenuChoice` value carried by the core.
+enum MenuChoice: Equatable, Sendable {
+}
+
+/// A `MenuIcon` value carried by the core.
+enum MenuIcon: Equatable, Sendable {
+    case spaceCrestMenuIcon(SpaceCrestMenuIcon)
+    case symbolMenuIcon(SymbolMenuIcon)
+    case tintedSymbolMenuIcon(TintedSymbolMenuIcon)
+}
+
+/// Visits each case of `MenuIcon` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol MenuIconVisitor<Result> {
+    associatedtype Result
+    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> Result
+    func symbolMenuIcon(_ value: SymbolMenuIcon) -> Result
+    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> Result
+}
+
+extension MenuIcon {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: MenuIconVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .spaceCrestMenuIcon(let value): visitor.spaceCrestMenuIcon(value)
+        case .symbolMenuIcon(let value): visitor.symbolMenuIcon(value)
+        case .tintedSymbolMenuIcon(let value): visitor.tintedSymbolMenuIcon(value)
+        }
+    }
+}
+
+/// A `MenuRow` value carried by the core.
+enum MenuRow: Equatable, Sendable {
+    case menuActionRow(MenuActionRow)
+    case menuNoteRow(MenuNoteRow)
+    case menuSectionHeaderRow(MenuSectionHeaderRow)
+    case menuSeparatorRow(MenuSeparatorRow)
+    case menuSubmenuRow(MenuSubmenuRow)
+    case menuToggleRow(MenuToggleRow)
+}
+
+/// Visits each case of `MenuRow` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol MenuRowVisitor<Result> {
+    associatedtype Result
+    func menuActionRow(_ value: MenuActionRow) -> Result
+    func menuNoteRow(_ value: MenuNoteRow) -> Result
+    func menuSectionHeaderRow(_ value: MenuSectionHeaderRow) -> Result
+    func menuSeparatorRow(_ value: MenuSeparatorRow) -> Result
+    func menuSubmenuRow(_ value: MenuSubmenuRow) -> Result
+    func menuToggleRow(_ value: MenuToggleRow) -> Result
+}
+
+extension MenuRow {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: MenuRowVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .menuActionRow(let value): visitor.menuActionRow(value)
+        case .menuNoteRow(let value): visitor.menuNoteRow(value)
+        case .menuSectionHeaderRow(let value): visitor.menuSectionHeaderRow(value)
+        case .menuSeparatorRow(let value): visitor.menuSeparatorRow(value)
+        case .menuSubmenuRow(let value): visitor.menuSubmenuRow(value)
+        case .menuToggleRow(let value): visitor.menuToggleRow(value)
+        }
+    }
+}
+
+/// A `PlatformAction` value carried by the core.
+enum PlatformAction: Equatable, Sendable {
+    case addFolderToSidebarSelection(AddFolderToSidebarSelection)
+    case addTabToSidebarSelection(AddTabToSidebarSelection)
+    case applyPageZoom(ApplyPageZoom)
+    case beginFolderRename(BeginFolderRename)
+    case beginSpaceRename(BeginSpaceRename)
+    case beginSplitGroupRename(BeginSplitGroupRename)
+    case beginTabRename(BeginTabRename)
+    case checkForUpdates(CheckForUpdates)
+    case clearSidebarSelection(ClearSidebarSelection)
+    case closeHostWindow(CloseHostWindow)
+    case closePrivateBrowsing(ClosePrivateBrowsing)
+    case confirmClearHistory(ConfirmClearHistory)
+    case confirmDeleteFolder(ConfirmDeleteFolder)
+    case confirmDeleteSpace(ConfirmDeleteSpace)
+    case confirmDeleteSpaceWithSubSpaces(ConfirmDeleteSpaceWithSubSpaces)
+    case confirmJoinSpaceGroup(ConfirmJoinSpaceGroup)
+    case confirmRemoveExtension(ConfirmRemoveExtension)
+    case confirmSeparateSpace(ConfirmSeparateSpace)
+    case copyPlainText(CopyPlainText)
+    case editSpaceCrest(EditSpaceCrest)
+    case exportPageAsPdf(ExportPageAsPdf)
+    case findNextInPage(FindNextInPage)
+    case findPreviousInPage(FindPreviousInPage)
+    case openBlankWindow(OpenBlankWindow)
+    case openDownloadFile(OpenDownloadFile)
+    case openGettingStarted(OpenGettingStarted)
+    case openLocalFile(OpenLocalFile)
+    case openLocationPalette(OpenLocationPalette)
+    case openNewTabPalette(OpenNewTabPalette)
+    case openNextExtension(OpenNextExtension)
+    case openNormalWindow(OpenNormalWindow)
+    case openPrivateWindow(OpenPrivateWindow)
+    case openQuickWindow(OpenQuickWindow)
+    case openSettings(OpenSettings)
+    case openSpaceAppearance(OpenSpaceAppearance)
+    case pickFolderColor(PickFolderColor)
+    case pickFolderIcon(PickFolderIcon)
+    case pickSplitGroupColor(PickSplitGroupColor)
+    case pickSplitGroupIcon(PickSplitGroupIcon)
+    case pickTabIcon(PickTabIcon)
+    case presentFindInPage(PresentFindInPage)
+    case printHostPage(PrintHostPage)
+    case promotePeekToSpace(PromotePeekToSpace)
+    case refreshExtensionActions(RefreshExtensionActions)
+    case refreshHostPageIcon(RefreshHostPageIcon)
+    case reloadHostPage(ReloadHostPage)
+    case reloadHostPageFromOrigin(ReloadHostPageFromOrigin)
+    case reselectSidebarItems(ReselectSidebarItems)
+    case revealDownloadInFolder(RevealDownloadInFolder)
+    case savePageAsWebArchive(SavePageAsWebArchive)
+    case selectAllSidebarItems(SelectAllSidebarItems)
+    case showAbout(ShowAbout)
+    case showArtworkCredits(ShowArtworkCredits)
+    case showPasswords(ShowPasswords)
+    case showRejectionNotice(ShowRejectionNotice)
+    case showWebInspector(ShowWebInspector)
+    case showWebInspectorPanel(ShowWebInspectorPanel)
+    case startElementBlocking(StartElementBlocking)
+    case stopHostPage(StopHostPage)
+    case stopHostTabSharing(StopHostTabSharing)
+    case tidyOpenTabs(TidyOpenTabs)
+    case toggleDeveloperToolbar(ToggleDeveloperToolbar)
+    case togglePageCapture(TogglePageCapture)
+    case toggleReaderMode(ToggleReaderMode)
+    case toggleSidebar(ToggleSidebar)
+    case toggleTranslationToolbar(ToggleTranslationToolbar)
+    case translateHostPage(TranslateHostPage)
+    case unloadHostTabs(UnloadHostTabs)
+}
+
+/// Performs each case of `PlatformAction`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PlatformActionPerformer {
+    func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection)
+    func addTabToSidebarSelection(_ value: AddTabToSidebarSelection)
+    func applyPageZoom(_ value: ApplyPageZoom)
+    func beginFolderRename(_ value: BeginFolderRename)
+    func beginSpaceRename(_ value: BeginSpaceRename)
+    func beginSplitGroupRename(_ value: BeginSplitGroupRename)
+    func beginTabRename(_ value: BeginTabRename)
+    func checkForUpdates(_ value: CheckForUpdates)
+    func clearSidebarSelection(_ value: ClearSidebarSelection)
+    func closeHostWindow(_ value: CloseHostWindow)
+    func closePrivateBrowsing(_ value: ClosePrivateBrowsing)
+    func confirmClearHistory(_ value: ConfirmClearHistory)
+    func confirmDeleteFolder(_ value: ConfirmDeleteFolder)
+    func confirmDeleteSpace(_ value: ConfirmDeleteSpace)
+    func confirmDeleteSpaceWithSubSpaces(_ value: ConfirmDeleteSpaceWithSubSpaces)
+    func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup)
+    func confirmRemoveExtension(_ value: ConfirmRemoveExtension)
+    func confirmSeparateSpace(_ value: ConfirmSeparateSpace)
+    func copyPlainText(_ value: CopyPlainText)
+    func editSpaceCrest(_ value: EditSpaceCrest)
+    func exportPageAsPdf(_ value: ExportPageAsPdf)
+    func findNextInPage(_ value: FindNextInPage)
+    func findPreviousInPage(_ value: FindPreviousInPage)
+    func openBlankWindow(_ value: OpenBlankWindow)
+    func openDownloadFile(_ value: OpenDownloadFile)
+    func openGettingStarted(_ value: OpenGettingStarted)
+    func openLocalFile(_ value: OpenLocalFile)
+    func openLocationPalette(_ value: OpenLocationPalette)
+    func openNewTabPalette(_ value: OpenNewTabPalette)
+    func openNextExtension(_ value: OpenNextExtension)
+    func openNormalWindow(_ value: OpenNormalWindow)
+    func openPrivateWindow(_ value: OpenPrivateWindow)
+    func openQuickWindow(_ value: OpenQuickWindow)
+    func openSettings(_ value: OpenSettings)
+    func openSpaceAppearance(_ value: OpenSpaceAppearance)
+    func pickFolderColor(_ value: PickFolderColor)
+    func pickFolderIcon(_ value: PickFolderIcon)
+    func pickSplitGroupColor(_ value: PickSplitGroupColor)
+    func pickSplitGroupIcon(_ value: PickSplitGroupIcon)
+    func pickTabIcon(_ value: PickTabIcon)
+    func presentFindInPage(_ value: PresentFindInPage)
+    func printHostPage(_ value: PrintHostPage)
+    func promotePeekToSpace(_ value: PromotePeekToSpace)
+    func refreshExtensionActions(_ value: RefreshExtensionActions)
+    func refreshHostPageIcon(_ value: RefreshHostPageIcon)
+    func reloadHostPage(_ value: ReloadHostPage)
+    func reloadHostPageFromOrigin(_ value: ReloadHostPageFromOrigin)
+    func reselectSidebarItems(_ value: ReselectSidebarItems)
+    func revealDownloadInFolder(_ value: RevealDownloadInFolder)
+    func savePageAsWebArchive(_ value: SavePageAsWebArchive)
+    func selectAllSidebarItems(_ value: SelectAllSidebarItems)
+    func showAbout(_ value: ShowAbout)
+    func showArtworkCredits(_ value: ShowArtworkCredits)
+    func showPasswords(_ value: ShowPasswords)
+    func showRejectionNotice(_ value: ShowRejectionNotice)
+    func showWebInspector(_ value: ShowWebInspector)
+    func showWebInspectorPanel(_ value: ShowWebInspectorPanel)
+    func startElementBlocking(_ value: StartElementBlocking)
+    func stopHostPage(_ value: StopHostPage)
+    func stopHostTabSharing(_ value: StopHostTabSharing)
+    func tidyOpenTabs(_ value: TidyOpenTabs)
+    func toggleDeveloperToolbar(_ value: ToggleDeveloperToolbar)
+    func togglePageCapture(_ value: TogglePageCapture)
+    func toggleReaderMode(_ value: ToggleReaderMode)
+    func toggleSidebar(_ value: ToggleSidebar)
+    func toggleTranslationToolbar(_ value: ToggleTranslationToolbar)
+    func translateHostPage(_ value: TranslateHostPage)
+    func unloadHostTabs(_ value: UnloadHostTabs)
+}
+
+extension PlatformAction {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PlatformActionPerformer) {
+        switch self {
+        case .addFolderToSidebarSelection(let value): performer.addFolderToSidebarSelection(value)
+        case .addTabToSidebarSelection(let value): performer.addTabToSidebarSelection(value)
+        case .applyPageZoom(let value): performer.applyPageZoom(value)
+        case .beginFolderRename(let value): performer.beginFolderRename(value)
+        case .beginSpaceRename(let value): performer.beginSpaceRename(value)
+        case .beginSplitGroupRename(let value): performer.beginSplitGroupRename(value)
+        case .beginTabRename(let value): performer.beginTabRename(value)
+        case .checkForUpdates(let value): performer.checkForUpdates(value)
+        case .clearSidebarSelection(let value): performer.clearSidebarSelection(value)
+        case .closeHostWindow(let value): performer.closeHostWindow(value)
+        case .closePrivateBrowsing(let value): performer.closePrivateBrowsing(value)
+        case .confirmClearHistory(let value): performer.confirmClearHistory(value)
+        case .confirmDeleteFolder(let value): performer.confirmDeleteFolder(value)
+        case .confirmDeleteSpace(let value): performer.confirmDeleteSpace(value)
+        case .confirmDeleteSpaceWithSubSpaces(let value): performer.confirmDeleteSpaceWithSubSpaces(value)
+        case .confirmJoinSpaceGroup(let value): performer.confirmJoinSpaceGroup(value)
+        case .confirmRemoveExtension(let value): performer.confirmRemoveExtension(value)
+        case .confirmSeparateSpace(let value): performer.confirmSeparateSpace(value)
+        case .copyPlainText(let value): performer.copyPlainText(value)
+        case .editSpaceCrest(let value): performer.editSpaceCrest(value)
+        case .exportPageAsPdf(let value): performer.exportPageAsPdf(value)
+        case .findNextInPage(let value): performer.findNextInPage(value)
+        case .findPreviousInPage(let value): performer.findPreviousInPage(value)
+        case .openBlankWindow(let value): performer.openBlankWindow(value)
+        case .openDownloadFile(let value): performer.openDownloadFile(value)
+        case .openGettingStarted(let value): performer.openGettingStarted(value)
+        case .openLocalFile(let value): performer.openLocalFile(value)
+        case .openLocationPalette(let value): performer.openLocationPalette(value)
+        case .openNewTabPalette(let value): performer.openNewTabPalette(value)
+        case .openNextExtension(let value): performer.openNextExtension(value)
+        case .openNormalWindow(let value): performer.openNormalWindow(value)
+        case .openPrivateWindow(let value): performer.openPrivateWindow(value)
+        case .openQuickWindow(let value): performer.openQuickWindow(value)
+        case .openSettings(let value): performer.openSettings(value)
+        case .openSpaceAppearance(let value): performer.openSpaceAppearance(value)
+        case .pickFolderColor(let value): performer.pickFolderColor(value)
+        case .pickFolderIcon(let value): performer.pickFolderIcon(value)
+        case .pickSplitGroupColor(let value): performer.pickSplitGroupColor(value)
+        case .pickSplitGroupIcon(let value): performer.pickSplitGroupIcon(value)
+        case .pickTabIcon(let value): performer.pickTabIcon(value)
+        case .presentFindInPage(let value): performer.presentFindInPage(value)
+        case .printHostPage(let value): performer.printHostPage(value)
+        case .promotePeekToSpace(let value): performer.promotePeekToSpace(value)
+        case .refreshExtensionActions(let value): performer.refreshExtensionActions(value)
+        case .refreshHostPageIcon(let value): performer.refreshHostPageIcon(value)
+        case .reloadHostPage(let value): performer.reloadHostPage(value)
+        case .reloadHostPageFromOrigin(let value): performer.reloadHostPageFromOrigin(value)
+        case .reselectSidebarItems(let value): performer.reselectSidebarItems(value)
+        case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
+        case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
+        case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
+        case .showAbout(let value): performer.showAbout(value)
+        case .showArtworkCredits(let value): performer.showArtworkCredits(value)
+        case .showPasswords(let value): performer.showPasswords(value)
+        case .showRejectionNotice(let value): performer.showRejectionNotice(value)
+        case .showWebInspector(let value): performer.showWebInspector(value)
+        case .showWebInspectorPanel(let value): performer.showWebInspectorPanel(value)
+        case .startElementBlocking(let value): performer.startElementBlocking(value)
+        case .stopHostPage(let value): performer.stopHostPage(value)
+        case .stopHostTabSharing(let value): performer.stopHostTabSharing(value)
+        case .tidyOpenTabs(let value): performer.tidyOpenTabs(value)
+        case .toggleDeveloperToolbar(let value): performer.toggleDeveloperToolbar(value)
+        case .togglePageCapture(let value): performer.togglePageCapture(value)
+        case .toggleReaderMode(let value): performer.toggleReaderMode(value)
+        case .toggleSidebar(let value): performer.toggleSidebar(value)
+        case .toggleTranslationToolbar(let value): performer.toggleTranslationToolbar(value)
+        case .translateHostPage(let value): performer.translateHostPage(value)
+        case .unloadHostTabs(let value): performer.unloadHostTabs(value)
+        }
+    }
+}
+
 extension Change {
     /// Applies the change to the read model, as its own `apply(to:)` does.
     @MainActor func apply(to state: CoreState) {
@@ -2226,6 +2517,11 @@ struct AddCustomFilterList: Intent, Equatable, Sendable, Identifiable {
     let url: String
 }
 
+struct AddFolderToSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
 struct AddLinkRoute: Intent, LinkIntent, Equatable, Sendable {
     static let maximumRoutes: Int = 64
 
@@ -2242,6 +2538,11 @@ struct AddSubSpace: Intent, SessionIntent, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let fromSpaceID: UUID
+}
+
+struct AddTabToSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
 }
 
 struct AddressCompletion: Equatable, Sendable {
@@ -2637,6 +2938,12 @@ struct ApplyManualSetup: Intent, ImportWorkspace, SessionIntent, Equatable, Send
     let windowID: UUID
 }
 
+struct ApplyPageZoom: Equatable, Sendable {
+    let pageID: UUID
+    let factor: Double
+    let percent: Int
+}
+
 struct ApproveAgent: Intent, AgentIntent, Equatable, Sendable {
     let agent: ApprovedAgent
 }
@@ -2847,10 +3154,29 @@ struct BeginDownload: Intent, DownloadIntent, Equatable, Sendable {
     let isAcknowledged: Bool
 }
 
+struct BeginFolderRename: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
 struct BeginImportCommit: Intent, SetupFlowIntent, Equatable, Sendable {
 }
 
 struct BeginReopeningPages: Intent, WindowIntent, Equatable, Sendable {
+}
+
+struct BeginSpaceRename: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct BeginSplitGroupRename: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct BeginTabRename: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
 }
 
 struct BeginUnlockingSpace: Intent, SpaceAccessIntent, Equatable, Sendable {
@@ -3133,6 +3459,9 @@ struct CheckBeforeUnload: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct CheckForUpdates: Equatable, Sendable {
+}
+
 struct CheckedCredential: Equatable, Sendable, Identifiable {
     var id: UUID
     var origin: CredentialOrigin
@@ -3219,6 +3548,11 @@ struct ClearHistory: Intent, SessionIntent, Equatable, Sendable {
 struct ClearPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
 }
 
+struct ClearSidebarSelection: Equatable, Sendable {
+    let spaceID: UUID
+    let expectedRevision: Int?
+}
+
 struct ClearedTabs: Query, Equatable, Sendable {
     typealias Answer = RemovedTabs
 
@@ -3247,6 +3581,9 @@ struct ClickPage: PageRequest, Equatable, Sendable {
     let modifiers: KeyModifiers
 }
 
+struct CloseHostWindow: Equatable, Sendable {
+}
+
 struct CloseInspector: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -3260,6 +3597,10 @@ struct ClosePage: Equatable, Sendable {
 
 struct ClosePreparationUnderway: Equatable, Sendable {
     let requestID: UUID
+}
+
+struct ClosePrivateBrowsing: Equatable, Sendable {
+    let workspaceID: UUID
 }
 
 struct CloseReady: CoreChange, Equatable, Sendable {
@@ -3461,6 +3802,37 @@ struct ConfigureCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
     let canReachCloud: Bool
 }
 
+struct ConfirmClearHistory: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ConfirmDeleteFolder: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct ConfirmDeleteSpace: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ConfirmDeleteSpaceWithSubSpaces: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ConfirmJoinSpaceGroup: Equatable, Sendable {
+    let spaceID: UUID
+    let destinationPrimaryID: UUID
+}
+
+struct ConfirmRemoveExtension: Equatable, Sendable {
+    let spaceID: UUID
+    let extensionID: String
+}
+
+struct ConfirmSeparateSpace: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct ContentBlockingApplies: Query, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -3539,6 +3911,10 @@ struct ContentScriptEvaluated: Equatable, Sendable {
 }
 
 struct ContinueImport: Intent, SetupFlowIntent, Equatable, Sendable {
+}
+
+struct CopyPlainText: Equatable, Sendable {
+    let text: String
 }
 
 struct CosmeticFilters: Equatable, Sendable {
@@ -4315,6 +4691,10 @@ struct EditLinkRoute: Intent, LinkIntent, Equatable, Sendable {
     let destinationSpaceID: UUID?
 }
 
+struct EditSpaceCrest: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct ElementSelectorInvalid: Equatable, Sendable {
     let selector: String
 }
@@ -4541,6 +4921,10 @@ struct ExportPage: PageRequest, Equatable, Sendable {
     let exportID: UUID
     let format: PageExportFormat
     let width: Double
+}
+
+struct ExportPageAsPdf: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ExportWorkspace: Query, Equatable, Sendable {
@@ -4822,6 +5206,14 @@ struct FindInPage: PageRequest, Equatable, Sendable {
     let query: String
     let backwards: Bool
     let caseSensitive: Bool
+}
+
+struct FindNextInPage: Equatable, Sendable {
+    let pageID: UUID?
+}
+
+struct FindPreviousInPage: Equatable, Sendable {
+    let pageID: UUID?
 }
 
 struct FinishCloudMerge: Intent, CloudTransportIntent, Equatable, Sendable {
@@ -5928,6 +6320,45 @@ struct MediaSessionReport: Query, Equatable, Sendable {
     let nextOrdinal: UInt64
 }
 
+struct MenuActionRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let choice: MenuChoice
+    let isEnabled: Bool
+    let isDestructive: Bool
+    let keys: KeyCombination?
+    let isOptionAlternate: Bool
+}
+
+struct MenuNoteRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+}
+
+struct MenuSectionHeaderRow: Equatable, Sendable {
+    let title: String
+}
+
+struct MenuSeparatorRow: Equatable, Sendable {
+}
+
+struct MenuSubmenuRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let items: [MenuRow]
+    let isEnabled: Bool
+}
+
+struct MenuToggleRow: Equatable, Sendable {
+    let title: String
+    let icon: MenuIcon
+    let choice: MenuChoice
+    let isChecked: Bool
+    let isEnabled: Bool
+    let keys: KeyCombination?
+    let isOptionAlternate: Bool
+}
+
 struct MergeCloudSnapshot: Intent, CloudSyncIntent, Equatable, Sendable {
     let records: [SyncRecord]
 }
@@ -6316,9 +6747,20 @@ struct OpenAddress: Intent, SessionIntent, Equatable, Sendable {
     let placesAsNewTab: Bool
 }
 
+struct OpenBlankWindow: Equatable, Sendable {
+    let spaceID: UUID?
+}
+
 struct OpenCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let recordSchema: Int
     let legacy: Data?
+}
+
+struct OpenDownloadFile: Equatable, Sendable {
+    let downloadID: UUID
+}
+
+struct OpenGettingStarted: Equatable, Sendable {
 }
 
 struct OpenInspector: PageRequest, Equatable, Sendable {
@@ -6339,6 +6781,24 @@ struct OpenLinkInSplit: Intent, SessionIntent, Equatable, Sendable {
     let address: String
 }
 
+struct OpenLocalFile: Equatable, Sendable {
+}
+
+struct OpenLocationPalette: Equatable, Sendable {
+    let initialAddress: String?
+}
+
+struct OpenNewTabPalette: Equatable, Sendable {
+}
+
+struct OpenNextExtension: Equatable, Sendable {
+}
+
+struct OpenNormalWindow: Equatable, Sendable {
+    let spaceID: UUID?
+    let initialURL: String?
+}
+
 struct OpenPage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let workspaceID: UUID
@@ -6347,6 +6807,22 @@ struct OpenPage: Intent, PageIntent, Equatable, Sendable {
     let windowID: UUID
     let transient: TransientPresentation?
     let openerPageID: UUID?
+}
+
+struct OpenPrivateWindow: Equatable, Sendable {
+    let initialURL: String?
+}
+
+struct OpenQuickWindow: Equatable, Sendable {
+    let spaceID: UUID?
+    let initialURL: String?
+}
+
+struct OpenSettings: Equatable, Sendable {
+}
+
+struct OpenSpaceAppearance: Equatable, Sendable {
+    let spaceID: UUID
 }
 
 struct OpenTab: Intent, SessionIntent, Equatable, Sendable {
@@ -7144,6 +7620,31 @@ struct PersistentWorkspaceRequired: Equatable, Sendable {
     }
 }
 
+struct PickFolderColor: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct PickFolderIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let folderID: UUID
+}
+
+struct PickSplitGroupColor: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct PickSplitGroupIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let groupID: UUID
+}
+
+struct PickTabIcon: Equatable, Sendable {
+    let spaceID: UUID
+    let tabID: UUID
+}
+
 struct PictureInPictureReturned: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
 }
@@ -7210,6 +7711,10 @@ struct PrepareToQuit: Intent, CloseIntent, Equatable, Sendable {
     let requestID: UUID
 }
 
+struct PresentFindInPage: Equatable, Sendable {
+    let pageID: UUID?
+}
+
 struct PresentPage: Query, Equatable, Sendable {
     typealias Answer = PagePresented
 
@@ -7243,6 +7748,10 @@ struct PrimaryCannotSeparate: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Only a Sub-Space can be separated.")
     }
+}
+
+struct PrintHostPage: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct PrivateSpaceCannotLock: Equatable, Sendable {
@@ -7298,6 +7807,10 @@ struct ProfileNotificationPosted: Equatable, Sendable {
 
 struct ProfileReleased: Equatable, Sendable {
     let profileID: UUID
+}
+
+struct PromotePeekToSpace: Equatable, Sendable {
+    let spaceID: UUID
 }
 
 struct PromoteTransientPage: Intent, SessionIntent, Equatable, Sendable {
@@ -7431,7 +7944,14 @@ struct RecoveryCheckpointUnusable: Equatable, Sendable {
     let reason: StorageFailure
 }
 
+struct RefreshExtensionActions: Equatable, Sendable {
+}
+
 struct RefreshFilterLists: Intent, Equatable, Sendable {
+}
+
+struct RefreshHostPageIcon: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct RefreshPageIcon: PageRequest, Equatable, Sendable {
@@ -7463,6 +7983,14 @@ struct ReleaseNotesDue: CoreChange, Equatable, Sendable {
 struct ReleasePage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let keepsState: Bool
+}
+
+struct ReloadHostPage: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ReloadHostPageFromOrigin: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ReloadPage: PageRequest, Equatable, Sendable {
@@ -7583,6 +8111,13 @@ struct RequestCloudPull: Intent, CloudSyncControlIntent, Equatable, Sendable {
 struct RequestCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct ReselectSidebarItems: Equatable, Sendable {
+    let spaceID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
+    let expectedRevision: Int?
+}
+
 struct ResetCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let overwritesCloud: Bool
 }
@@ -7697,6 +8232,10 @@ struct ReturnToSavedAddress: Intent, SessionIntent, Equatable, Sendable {
     let tabID: UUID
 }
 
+struct RevealDownloadInFolder: Equatable, Sendable {
+    let downloadID: UUID
+}
+
 struct ReviewImport: Intent, SetupFlowIntent, Equatable, Sendable {
     let source: ImportSource
     let spaces: [SpaceState.Seed]
@@ -7741,6 +8280,10 @@ struct SaveFailed: Equatable, Sendable {
 struct SaveInteractionState: PageRequest, Equatable, Sendable {
     typealias Answer = InteractionState
 
+    let pageID: UUID
+}
+
+struct SavePageAsWebArchive: Equatable, Sendable {
     let pageID: UUID
 }
 
@@ -7927,6 +8470,10 @@ struct SecureOriginCheck: Query, Equatable, Sendable {
 
 struct SecureOriginVerdict: Equatable, Sendable {
     let allowed: Bool
+}
+
+struct SelectAllSidebarItems: Equatable, Sendable {
+    let spaceID: UUID
 }
 
 struct SelectDefaultEngine: Intent, Equatable, Sendable {
@@ -8462,6 +9009,9 @@ struct ShortcutsChanged: CoreChange, Equatable, Sendable {
     let isCustomized: Bool
 }
 
+struct ShowAbout: Equatable, Sendable {
+}
+
 struct ShowAdjacentSpace: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let direction: AdjacentDirection
@@ -8470,6 +9020,9 @@ struct ShowAdjacentSpace: Intent, WindowIntent, Equatable, Sendable {
 struct ShowAdjacentTab: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let direction: AdjacentDirection
+}
+
+struct ShowArtworkCredits: Equatable, Sendable {
 }
 
 struct ShowBlockedPopups: PageRequest, Equatable, Sendable {
@@ -8501,6 +9054,14 @@ struct ShowPage: PageRequest, Equatable, Sendable {
     let pageID: UUID
 }
 
+struct ShowPasswords: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct ShowRejectionNotice: Equatable, Sendable {
+    let rejection: Rejection
+}
+
 struct ShowSetupStep: Intent, SetupFlowIntent, Equatable, Sendable {
     let step: SetupStep
 }
@@ -8523,6 +9084,15 @@ struct ShowTab: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let tabID: UUID?
+}
+
+struct ShowWebInspector: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ShowWebInspectorPanel: Equatable, Sendable {
+    let pageID: UUID
+    let panel: InspectorPanel
 }
 
 struct ShownCards: Equatable, Sendable {
@@ -8805,6 +9375,11 @@ struct SpaceCrest: Equatable, Sendable {
     var showsOutline: Bool
     var depth: CrestDepth
     var paletteGradients: PaletteGradients?
+}
+
+struct SpaceCrestMenuIcon: Equatable, Sendable {
+    let symbol: String
+    let branding: SpaceBranding
 }
 
 struct SpaceCustomization: Equatable, Sendable {
@@ -9180,6 +9755,10 @@ struct StaleUnlockRequest: Equatable, Sendable {
 struct StartCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
 }
 
+struct StartElementBlocking: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct StartPageNotCopied: Equatable, Sendable {
     let tabID: UUID
 }
@@ -9206,6 +9785,14 @@ struct StopAgentTab: Intent, AgentIntent, Equatable, Sendable {
 }
 
 struct StopAllAgents: Intent, AgentIntent, Equatable, Sendable {
+}
+
+struct StopHostPage: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct StopHostTabSharing: Equatable, Sendable {
+    let tabID: UUID
 }
 
 struct StopLoading: PageRequest, Equatable, Sendable {
@@ -9292,6 +9879,10 @@ struct SwipeNeighbors: Query, Equatable, Sendable {
     typealias Answer = SwipeNeighborTabs
 
     let windowID: UUID
+}
+
+struct SymbolMenuIcon: Equatable, Sendable {
+    let symbol: String
 }
 
 struct SyncJournalChanged: CoreChange, Equatable, Sendable {
@@ -9545,6 +10136,10 @@ struct TearOffPermission: Equatable, Sendable {
     let reason: TearOffRefusal?
 }
 
+struct TidyOpenTabs: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct TidyTabs: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -9567,14 +10162,36 @@ struct TintSplit: Intent, SessionIntent, Equatable, Sendable {
     let tint: BrandColor?
 }
 
+struct TintedSymbolMenuIcon: Equatable, Sendable {
+    let symbol: String
+    let tint: BrandColor
+}
+
+struct ToggleDeveloperToolbar: Equatable, Sendable {
+}
+
 struct ToggleImportSource: Intent, SetupFlowIntent, Equatable, Sendable {
     let source: ImportSource
+}
+
+struct TogglePageCapture: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct TogglePin: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let tabID: UUID
+}
+
+struct ToggleReaderMode: Equatable, Sendable {
+    let pageID: UUID
+}
+
+struct ToggleSidebar: Equatable, Sendable {
+}
+
+struct ToggleTranslationToolbar: Equatable, Sendable {
 }
 
 struct TransientAlreadyCompleted: Equatable, Sendable {
@@ -9591,6 +10208,10 @@ struct TransientPagePromoted: CoreChange, Equatable, Sendable {
     let pageID: UUID
     let tabID: UUID
     let adoptsPage: Bool
+}
+
+struct TranslateHostPage: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct TranslationChoice: Query, Equatable, Sendable {
@@ -9701,6 +10322,10 @@ struct UnknownTab: Equatable, Sendable {
 
 struct UnknownWorkspace: Equatable, Sendable {
     let workspaceID: UUID
+}
+
+struct UnloadHostTabs: Equatable, Sendable {
+    let tabIDs: [UUID]
 }
 
 struct UnpreparedImport: Equatable, Sendable {
@@ -18910,6 +19535,58 @@ struct MemoryPressureLevel: Hashable, Sendable {
             self.name = name
             self.severity = severity
             self.releasesActiveTransientPages = releasesActiveTransientPages
+        }
+    }
+}
+
+/// The members of the core's `MenuLabel`. A member's wire tag is its index in `all`.
+struct MenuLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let stopSharing = MenuLabel(
+        tag: 0,
+        name: "stopSharing",
+        text: LocalizedStringResource("Stop Sharing", comment: "Stops the tab sharing a tab takes part in.")
+    )
+    static let copyLinkURL = MenuLabel(tag: 1, name: "copyLinkUrl", text: LocalizedStringResource("Copy Link URL"))
+    static let pinTab = MenuLabel(tag: 2, name: "pinTab", text: LocalizedStringResource("Pin Tab"))
+    static let pinTabs = MenuLabel(tag: 3, name: "pinTabs", text: LocalizedStringResource("Pin %lld Tabs"))
+    static let tabsSelected = MenuLabel(
+        tag: 4,
+        name: "tabsSelected",
+        text: LocalizedStringResource("%lld tabs selected")
+    )
+    static let deleteSpace = MenuLabel(tag: 5, name: "deleteSpace", text: LocalizedStringResource("Delete “%@”…"))
+
+    static let all: [MenuLabel] = [stopSharing, copyLinkURL, pinTab, pinTabs, tabsSelected, deleteSpace]
+
+    static func named(_ name: String?) -> MenuLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: MenuLabel, rhs: MenuLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }

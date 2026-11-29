@@ -1,0 +1,268 @@
+namespace CrestCore.Contracts;
+
+/// A platform-owned action the core asks a host window or application to
+/// perform, such as opening a native window, showing a picker, or driving a
+/// host page surface. Each case is a concrete record with no kind parameters
+/// or mode flags.
+[ContractUnion(HasPerformer = true)]
+public abstract record PlatformAction;
+
+#region Windows and Chrome
+
+/// Opens a normal browser window, optionally starting on `SpaceId` or loading
+/// `InitialUrl`.
+public sealed record OpenNormalWindow(Guid? SpaceId, string? InitialUrl) : PlatformAction;
+
+/// Opens a temporary blank window, optionally seeded from `SpaceId`.
+public sealed record OpenBlankWindow(Guid? SpaceId) : PlatformAction;
+
+/// Opens a Quick Window, optionally associated with `SpaceId` or loading
+/// `InitialUrl`.
+public sealed record OpenQuickWindow(Guid? SpaceId, string? InitialUrl) : PlatformAction;
+
+/// Opens a private browsing window, optionally loading `InitialUrl`.
+public sealed record OpenPrivateWindow(string? InitialUrl) : PlatformAction;
+
+/// Closes the host browser window.
+public sealed record CloseHostWindow() : PlatformAction;
+
+/// Opens the command palette ready to open a new tab.
+public sealed record OpenNewTabPalette() : PlatformAction;
+
+/// Opens the location palette, optionally prefilled with `InitialAddress`.
+public sealed record OpenLocationPalette(string? InitialAddress) : PlatformAction;
+
+/// Toggles visibility of the window's sidebar.
+public sealed record ToggleSidebar() : PlatformAction;
+
+/// Opens the application's Settings surface.
+public sealed record OpenSettings() : PlatformAction;
+
+/// Opens Settings directly on the appearance page for `SpaceId`.
+public sealed record OpenSpaceAppearance(Guid SpaceId) : PlatformAction;
+
+/// Opens the platform's file picker to load a local file in a tab.
+public sealed record OpenLocalFile() : PlatformAction;
+
+#endregion
+
+#region App and Space Services
+
+/// Presents saved passwords for `SpaceId`.
+public sealed record ShowPasswords(Guid SpaceId) : PlatformAction;
+
+/// Closes private browsing for `WorkspaceId`.
+public sealed record ClosePrivateBrowsing(Guid WorkspaceId) : PlatformAction;
+
+/// Starts tab tidying for open tabs in `SpaceId`.
+public sealed record TidyOpenTabs(Guid SpaceId) : PlatformAction;
+
+/// Shows artwork credits for Space themes and backdrops.
+public sealed record ShowArtworkCredits() : PlatformAction;
+
+/// Shows the application's About panel.
+public sealed record ShowAbout() : PlatformAction;
+
+/// Checks for application updates.
+public sealed record CheckForUpdates() : PlatformAction;
+
+/// Opens the Getting Started flow.
+public sealed record OpenGettingStarted() : PlatformAction;
+
+#endregion
+
+#region Clipboard and Notices
+
+/// Copies plain `Text` to the system clipboard and announces the copy.
+public sealed record CopyPlainText(string Text) : PlatformAction;
+
+/// Shows a non-modal notice describing `Rejection`.
+public sealed record ShowRejectionNotice(Rejection Rejection) : PlatformAction;
+
+#endregion
+
+#region Page and Engine
+
+/// Reloads the host page identified by `PageId`.
+public sealed record ReloadHostPage(Guid PageId) : PlatformAction;
+
+/// Reloads the host page identified by `PageId`, bypassing cached resources.
+public sealed record ReloadHostPageFromOrigin(Guid PageId) : PlatformAction;
+
+/// Stops loading the host page identified by `PageId`.
+public sealed record StopHostPage(Guid PageId) : PlatformAction;
+
+/// Focuses utility search when available, or presents Find in Page for
+/// `PageId`, matching `BrowserCommandActions.presentFind()` on macOS.
+public sealed record PresentFindInPage(Guid? PageId) : PlatformAction;
+
+/// Advances to the next Find match on `PageId`, matching
+/// `BrowserMacCommand.findNext`.
+public sealed record FindNextInPage(Guid? PageId) : PlatformAction;
+
+/// Steps to the previous Find match on `PageId`, matching
+/// `BrowserMacCommand.findPrevious`.
+public sealed record FindPreviousInPage(Guid? PageId) : PlatformAction;
+
+/// Applies zoom `Factor` to `PageId` and displays `Percent` in the zoom
+/// indicator.
+public sealed record ApplyPageZoom(Guid PageId, double Factor, int Percent) : PlatformAction;
+
+/// Toggles Reader Mode on `PageId`.
+public sealed record ToggleReaderMode(Guid PageId) : PlatformAction;
+
+/// Starts interactive element blocking on `PageId`.
+public sealed record StartElementBlocking(Guid PageId) : PlatformAction;
+
+/// Shows the web inspector for `PageId` on whichever panel was open last,
+/// matching `BrowserMacCommand.showWebInspector` and `OpenInspector(pageId, null)`.
+public sealed record ShowWebInspector(Guid PageId) : PlatformAction;
+
+/// Shows the web inspector for `PageId` opened directly to `Panel`, matching
+/// `OpenInspector(pageId, panel)`.
+public sealed record ShowWebInspectorPanel(Guid PageId, InspectorPanel Panel) : PlatformAction;
+
+/// Toggles visibility of the developer toolbar on the active page.
+public sealed record ToggleDeveloperToolbar() : PlatformAction;
+
+/// Toggles visibility of the translation toolbar on the shown page.
+public sealed record ToggleTranslationToolbar() : PlatformAction;
+
+/// Translates `PageId`.
+public sealed record TranslateHostPage(Guid PageId) : PlatformAction;
+
+/// Exports `PageId` as a PDF document.
+public sealed record ExportPageAsPdf(Guid PageId) : PlatformAction;
+
+/// Saves `PageId` as a Web Archive.
+public sealed record SavePageAsWebArchive(Guid PageId) : PlatformAction;
+
+/// Opens the print sheet for `PageId`.
+public sealed record PrintHostPage(Guid PageId) : PlatformAction;
+
+/// Toggles region capture on `PageId`.
+public sealed record TogglePageCapture(Guid PageId) : PlatformAction;
+
+/// Opens the next extension popup in the toolbar.
+public sealed record OpenNextExtension() : PlatformAction;
+
+/// Refreshes the favicon of `PageId`.
+public sealed record RefreshHostPageIcon(Guid PageId) : PlatformAction;
+
+/// Stops active tab sharing for `TabId`.
+public sealed record StopHostTabSharing(Guid TabId) : PlatformAction;
+
+/// Unloads the live host pages for `TabIds`.
+public sealed record UnloadHostTabs(IReadOnlyList<Guid> TabIds) : PlatformAction;
+
+#endregion
+
+#region Inline Renaming
+
+/// Shows the name of `TabId` in `SpaceId` for editing in place; `RenameTab`
+/// commits what the person types.
+public sealed record BeginTabRename(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Shows the name of `FolderId` in `SpaceId` for editing in place;
+/// `RenameFolder` commits what the person types.
+public sealed record BeginFolderRename(Guid SpaceId, Guid FolderId) : PlatformAction;
+
+/// Shows the name of split `GroupId` in `SpaceId` for editing in place;
+/// `NameSplit` commits what the person types.
+public sealed record BeginSplitGroupRename(Guid SpaceId, Guid GroupId) : PlatformAction;
+
+/// Shows the name of `SpaceId` for editing in place; `SetSpaceIdentity`
+/// commits what the person types.
+public sealed record BeginSpaceRename(Guid SpaceId) : PlatformAction;
+
+#endregion
+
+#region Pickers
+
+/// Opens the icon picker for `TabId` in `SpaceId`.
+public sealed record PickTabIcon(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Opens the icon picker for `FolderId` in `SpaceId`.
+public sealed record PickFolderIcon(Guid SpaceId, Guid FolderId) : PlatformAction;
+
+/// Opens the color picker for `FolderId` in `SpaceId`.
+public sealed record PickFolderColor(Guid SpaceId, Guid FolderId) : PlatformAction;
+
+/// Opens the icon picker for split `GroupId` in `SpaceId`.
+public sealed record PickSplitGroupIcon(Guid SpaceId, Guid GroupId) : PlatformAction;
+
+/// Opens the color picker for split `GroupId` in `SpaceId`.
+public sealed record PickSplitGroupColor(Guid SpaceId, Guid GroupId) : PlatformAction;
+
+/// Opens the crest editor for `SpaceId`.
+public sealed record EditSpaceCrest(Guid SpaceId) : PlatformAction;
+
+#endregion
+
+#region Confirmations
+
+/// Prompts the person to confirm deleting `FolderId` in `SpaceId`.
+public sealed record ConfirmDeleteFolder(Guid SpaceId, Guid FolderId) : PlatformAction;
+
+/// Prompts the person to confirm clearing browsing history for `SpaceId`.
+public sealed record ConfirmClearHistory(Guid SpaceId) : PlatformAction;
+
+/// Prompts the person to confirm separating `SpaceId` from its Space group.
+public sealed record ConfirmSeparateSpace(Guid SpaceId) : PlatformAction;
+
+/// Prompts the person to confirm joining `SpaceId` into the Space group led by
+/// `DestinationPrimaryId`.
+public sealed record ConfirmJoinSpaceGroup(Guid SpaceId, Guid DestinationPrimaryId) : PlatformAction;
+
+/// Prompts the person to confirm deleting `SpaceId`.
+public sealed record ConfirmDeleteSpace(Guid SpaceId) : PlatformAction;
+
+/// Prompts the person to confirm deleting `SpaceId` along with its sub-Spaces.
+public sealed record ConfirmDeleteSpaceWithSubSpaces(Guid SpaceId) : PlatformAction;
+
+#endregion
+
+#region Sidebar Selection
+
+/// Selects every selectable sidebar item in `SpaceId`.
+public sealed record SelectAllSidebarItems(Guid SpaceId) : PlatformAction;
+
+/// Clears the sidebar selection in `SpaceId` when the selection revision
+/// matches `ExpectedRevision`, or unconditionally when null.
+public sealed record ClearSidebarSelection(Guid SpaceId, int? ExpectedRevision) : PlatformAction;
+
+/// Adds `TabId` to the sidebar selection in `SpaceId`.
+public sealed record AddTabToSidebarSelection(Guid SpaceId, Guid TabId) : PlatformAction;
+
+/// Adds `FolderId` to the sidebar selection in `SpaceId`.
+public sealed record AddFolderToSidebarSelection(Guid SpaceId, Guid FolderId) : PlatformAction;
+
+/// Replaces the sidebar selection in `SpaceId` with `TabIds` and `FolderIds`
+/// when the selection revision matches `ExpectedRevision`, or unconditionally
+/// when null.
+public sealed record ReselectSidebarItems(
+    Guid SpaceId,
+    IReadOnlyList<Guid> TabIds,
+    IReadOnlyList<Guid> FolderIds,
+    int? ExpectedRevision) : PlatformAction;
+
+#endregion
+
+#region Downloads, Peek and Extensions
+
+/// Opens the downloaded file for `DownloadId`.
+public sealed record OpenDownloadFile(Guid DownloadId) : PlatformAction;
+
+/// Reveals the downloaded file for `DownloadId` in the platform file manager.
+public sealed record RevealDownloadInFolder(Guid DownloadId) : PlatformAction;
+
+/// Promotes the active Peek page into a tab in `SpaceId`.
+public sealed record PromotePeekToSpace(Guid SpaceId) : PlatformAction;
+
+/// Prompts the person to confirm removing `ExtensionId` from `SpaceId`.
+public sealed record ConfirmRemoveExtension(Guid SpaceId, string ExtensionId) : PlatformAction;
+
+/// Refreshes toolbar extension actions after an extension change.
+public sealed record RefreshExtensionActions() : PlatformAction;
+
+#endregion

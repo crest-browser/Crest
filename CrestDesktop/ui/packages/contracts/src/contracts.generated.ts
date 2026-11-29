@@ -5,7 +5,7 @@
 import { WireReader, WireWriter } from "./wire";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x97, 0xc3, 0xf6, 0xfd, 0xa8, 0x3e, 0x63, 0xcd, 0x98, 0xcf, 0xdd, 0xa1, 0x01, 0x0c, 0x35, 0x4d, 0x62, 0xcb, 0x1e, 0xf5, 0xca, 0x59, 0xf7, 0x14, 0xa3, 0xe6, 0x54, 0x96, 0x14, 0xbf, 0xd0, 0x70);
+export const fingerprint = Uint8Array.of(0xc9, 0x2a, 0xa7, 0x8c, 0x4c, 0x22, 0xd8, 0x29, 0xa7, 0x69, 0x97, 0xe3, 0x19, 0x26, 0x58, 0x99, 0x2d, 0x7e, 0x63, 0x1e, 0x6d, 0x9c, 0xe3, 0x41, 0x6e, 0x77, 0xdf, 0xb2, 0x6f, 0x97, 0xae, 0xa6);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e);
 
@@ -2241,55 +2241,17 @@ export const DataRetention = Object.freeze({
     },
 });
 
-export enum DownloadDestinationKinds {
-    Open = "Open",
-    Reveal = "Reveal",
-    QuickLook = "QuickLook",
-    Share = "Share",
-    Files = "Files",
-}
-
-/** A member of the core's `DownloadDestination`. Its wire tag is its index in `all`. */
-export interface DownloadDestination {
-    readonly tag: number;
-    readonly kind: DownloadDestinationKinds;
-    readonly name: string;
-    readonly title: string;
-    readonly symbol: string;
-}
-
-const DownloadDestination_Open: DownloadDestination = Object.freeze({ tag: 0, kind: DownloadDestinationKinds.Open, name: "open", title: "Open", symbol: "arrow.up.forward.square" });
-const DownloadDestination_RevealInFinder: DownloadDestination = Object.freeze({ tag: 1, kind: DownloadDestinationKinds.Reveal, name: "revealInFinder", title: "Show in Finder", symbol: "magnifyingglass" });
-const DownloadDestination_QuickLook: DownloadDestination = Object.freeze({ tag: 2, kind: DownloadDestinationKinds.QuickLook, name: "quickLook", title: "Quick Look", symbol: "eye" });
-const DownloadDestination_Share: DownloadDestination = Object.freeze({ tag: 3, kind: DownloadDestinationKinds.Share, name: "share", title: "Share…", symbol: "square.and.arrow.up" });
-const DownloadDestination_Files: DownloadDestination = Object.freeze({ tag: 4, kind: DownloadDestinationKinds.Files, name: "files", title: "Save to Files…", symbol: "folder.badge.plus" });
-const DownloadDestination_RevealInExplorer: DownloadDestination = Object.freeze({ tag: 5, kind: DownloadDestinationKinds.Reveal, name: "revealInExplorer", title: "Show in Explorer", symbol: "magnifyingglass" });
-export const DownloadDestination = Object.freeze({
-    open: DownloadDestination_Open,
-    revealInFinder: DownloadDestination_RevealInFinder,
-    quickLook: DownloadDestination_QuickLook,
-    share: DownloadDestination_Share,
-    files: DownloadDestination_Files,
-    revealInExplorer: DownloadDestination_RevealInExplorer,
-    all: [DownloadDestination_Open, DownloadDestination_RevealInFinder, DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files, DownloadDestination_RevealInExplorer] as readonly DownloadDestination[],
-    named(name: string | null | undefined): DownloadDestination | undefined {
-        return DownloadDestination.all.find(member => member.name === name);
-    },
-});
-
 /** A member of the core's `DevicePlatform`. Its wire tag is its index in `all`. */
 export interface DevicePlatform {
     readonly tag: number;
     readonly name: string;
     readonly keepsSetupDraft: boolean;
     readonly importsBrowsers: boolean;
-    readonly downloadDestinations: readonly DownloadDestination[];
-    readonly primaryDownloadDestination: DownloadDestination;
 }
 
-const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInFinder]), primaryDownloadDestination: DownloadDestination_RevealInFinder });
-const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_QuickLook, DownloadDestination_Share, DownloadDestination_Files]), primaryDownloadDestination: DownloadDestination_QuickLook });
-const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: false, downloadDestinations: Object.freeze([DownloadDestination_Open, DownloadDestination_RevealInExplorer]), primaryDownloadDestination: DownloadDestination_Open });
+const DevicePlatform_Desktop: DevicePlatform = Object.freeze({ tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true });
+const DevicePlatform_Mobile: DevicePlatform = Object.freeze({ tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false });
+const DevicePlatform_Windows: DevicePlatform = Object.freeze({ tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: false });
 export const DevicePlatform = Object.freeze({
     desktop: DevicePlatform_Desktop,
     mobile: DevicePlatform_Mobile,
@@ -2555,26 +2517,26 @@ const ShortcutCommand_ArchiveTab: ShortcutCommand = Object.freeze({ tag: 17, kin
 const ShortcutCommand_PreviousTab: ShortcutCommand = Object.freeze({ tag: 18, kind: ShortcutCommandKinds.PreviousTab, name: "previousTab", section: ShortcutSection_Tabs, title: "Previous Tab", searchTerms: "switch cycle tabs up down arrow", menuTitle: null, symbol: "chevron.up", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "upArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "upArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "pageUp", isSpecialKey: true, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: true, defaultPreference: ShortcutPreference_PreferCrest });
 const ShortcutCommand_NextTab: ShortcutCommand = Object.freeze({ tag: 19, kind: ShortcutCommandKinds.NextTab, name: "nextTab", section: ShortcutSection_Tabs, title: "Next Tab", searchTerms: "switch cycle tabs up down arrow", menuTitle: null, symbol: "chevron.down", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "downArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "downArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "pageDown", isSpecialKey: true, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: true, defaultPreference: ShortcutPreference_PreferCrest });
 const ShortcutCommand_MostRecentTab: ShortcutCommand = Object.freeze({ tag: 20, kind: ShortcutCommandKinds.MostRecentTab, name: "mostRecentTab", section: ShortcutSection_Tabs, title: "Most Recent Tab", searchTerms: "toggle recent switch tabs", menuTitle: null, symbol: "arrow.left.arrow.right", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "tab", isSpecialKey: true, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "tab", isSpecialKey: true, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "tab", isSpecialKey: true, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: true, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectTab1: ShortcutCommand = Object.freeze({ tag: 21, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab1", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 1, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab2: ShortcutCommand = Object.freeze({ tag: 22, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab2", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 2, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab3: ShortcutCommand = Object.freeze({ tag: 23, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab3", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 3, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab4: ShortcutCommand = Object.freeze({ tag: 24, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab4", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 4, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab5: ShortcutCommand = Object.freeze({ tag: 25, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab5", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 5, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab6: ShortcutCommand = Object.freeze({ tag: 26, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab6", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 6, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab7: ShortcutCommand = Object.freeze({ tag: 27, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab7", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 7, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab8: ShortcutCommand = Object.freeze({ tag: 28, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab8", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 8, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
-const ShortcutCommand_SelectTab9: ShortcutCommand = Object.freeze({ tag: 29, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab9", section: ShortcutSection_Tabs, title: "Select Tab %lld", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 9, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab1: ShortcutCommand = Object.freeze({ tag: 21, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab1", section: ShortcutSection_Tabs, title: "Select Tab 1", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 1, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab2: ShortcutCommand = Object.freeze({ tag: 22, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab2", section: ShortcutSection_Tabs, title: "Select Tab 2", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 2, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab3: ShortcutCommand = Object.freeze({ tag: 23, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab3", section: ShortcutSection_Tabs, title: "Select Tab 3", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 3, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab4: ShortcutCommand = Object.freeze({ tag: 24, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab4", section: ShortcutSection_Tabs, title: "Select Tab 4", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 4, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab5: ShortcutCommand = Object.freeze({ tag: 25, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab5", section: ShortcutSection_Tabs, title: "Select Tab 5", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 5, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab6: ShortcutCommand = Object.freeze({ tag: 26, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab6", section: ShortcutSection_Tabs, title: "Select Tab 6", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 6, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab7: ShortcutCommand = Object.freeze({ tag: 27, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab7", section: ShortcutSection_Tabs, title: "Select Tab 7", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 7, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab8: ShortcutCommand = Object.freeze({ tag: 28, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab8", section: ShortcutSection_Tabs, title: "Select Tab 8", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 8, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
+const ShortcutCommand_SelectTab9: ShortcutCommand = Object.freeze({ tag: 29, kind: ShortcutCommandKinds.SelectNumbered, name: "selectTab9", section: ShortcutSection_Tabs, title: "Select Tab 9", searchTerms: null, menuTitle: null, symbol: "square.on.square", requiredCapability: null, selects: NumberedSelectionTarget_Tab, number: 9, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Command }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_UseBoth });
 const ShortcutCommand_PreviousSpace: ShortcutCommand = Object.freeze({ tag: 30, kind: ShortcutCommandKinds.PreviousSpace, name: "previousSpace", section: ShortcutSection_Spaces, title: "Previous Space", searchTerms: "switch cycle spaces left right arrow", menuTitle: null, symbol: "chevron.up", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "leftArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "leftArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "leftArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
 const ShortcutCommand_NextSpace: ShortcutCommand = Object.freeze({ tag: 31, kind: ShortcutCommandKinds.NextSpace, name: "nextSpace", section: ShortcutSection_Spaces, title: "Next Space", searchTerms: "switch cycle spaces left right arrow", menuTitle: null, symbol: "chevron.down", requiredCapability: null, selects: null, number: null, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "rightArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "rightArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "rightArrow", isSpecialKey: true, modifiers: ShortcutModifiers.Command | ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace1: ShortcutCommand = Object.freeze({ tag: 32, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace1", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 1, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace2: ShortcutCommand = Object.freeze({ tag: 33, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace2", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 2, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace3: ShortcutCommand = Object.freeze({ tag: 34, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace3", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 3, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace4: ShortcutCommand = Object.freeze({ tag: 35, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace4", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 4, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace5: ShortcutCommand = Object.freeze({ tag: 36, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace5", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 5, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace6: ShortcutCommand = Object.freeze({ tag: 37, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace6", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 6, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace7: ShortcutCommand = Object.freeze({ tag: 38, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace7", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 7, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace8: ShortcutCommand = Object.freeze({ tag: 39, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace8", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 8, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
-const ShortcutCommand_SelectSpace9: ShortcutCommand = Object.freeze({ tag: 40, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace9", section: ShortcutSection_Spaces, title: "Select Space %lld", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 9, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace1: ShortcutCommand = Object.freeze({ tag: 32, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace1", section: ShortcutSection_Spaces, title: "Select Space 1", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 1, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "1", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace2: ShortcutCommand = Object.freeze({ tag: 33, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace2", section: ShortcutSection_Spaces, title: "Select Space 2", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 2, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "2", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace3: ShortcutCommand = Object.freeze({ tag: 34, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace3", section: ShortcutSection_Spaces, title: "Select Space 3", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 3, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "3", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace4: ShortcutCommand = Object.freeze({ tag: 35, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace4", section: ShortcutSection_Spaces, title: "Select Space 4", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 4, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "4", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace5: ShortcutCommand = Object.freeze({ tag: 36, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace5", section: ShortcutSection_Spaces, title: "Select Space 5", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 5, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "5", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace6: ShortcutCommand = Object.freeze({ tag: 37, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace6", section: ShortcutSection_Spaces, title: "Select Space 6", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 6, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "6", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace7: ShortcutCommand = Object.freeze({ tag: 38, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace7", section: ShortcutSection_Spaces, title: "Select Space 7", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 7, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "7", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace8: ShortcutCommand = Object.freeze({ tag: 39, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace8", section: ShortcutSection_Spaces, title: "Select Space 8", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 8, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "8", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
+const ShortcutCommand_SelectSpace9: ShortcutCommand = Object.freeze({ tag: 40, kind: ShortcutCommandKinds.SelectNumbered, name: "selectSpace9", section: ShortcutSection_Spaces, title: "Select Space 9", searchTerms: null, menuTitle: null, symbol: "rectangle.3.group", requiredCapability: null, selects: NumberedSelectionTarget_Space, number: 9, defaultShortcuts: Object.freeze([Object.freeze({ platform: DevicePlatform_Desktop, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Mobile, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Control }), yieldsToOverrides: false }), Object.freeze({ platform: DevicePlatform_Windows, keys: Object.freeze({ key: "9", isSpecialKey: false, modifiers: ShortcutModifiers.Option }), yieldsToOverrides: false })]), paletteRest: null, offersInPalette: false, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferCrest });
 const ShortcutCommand_ToggleReaderMode: ShortcutCommand = Object.freeze({ tag: 41, kind: ShortcutCommandKinds.ToggleReaderMode, name: "toggleReaderMode", section: ShortcutSection_Page, title: "Show or Hide Reader", searchTerms: "reader reading mode", menuTitle: null, symbol: "doc.plaintext", requiredCapability: EngineCapability_Reader, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite });
 const ShortcutCommand_ToggleContentBlocking: ShortcutCommand = Object.freeze({ tag: 42, kind: ShortcutCommandKinds.ToggleContentBlocking, name: "toggleContentBlocking", section: ShortcutSection_Page, title: "Toggle Content Blocking", searchTerms: "ads trackers privacy protection", menuTitle: null, symbol: "shield", requiredCapability: EngineCapability_ContentBlocking, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite });
 const ShortcutCommand_BlockElement: ShortcutCommand = Object.freeze({ tag: 43, kind: ShortcutCommandKinds.BlockElement, name: "blockElement", section: ShortcutSection_Page, title: "Block Element", searchTerms: "hide remove ads annoyance picker filter", menuTitle: null, symbol: "eye.slash", requiredCapability: EngineCapability_ContentBlocking, selects: null, number: null, defaultShortcuts: Object.freeze([]), paletteRest: null, offersInPalette: true, isOptionAlternate: false, isReservedFromPages: false, defaultPreference: ShortcutPreference_PreferWebsite });
@@ -2762,37 +2724,6 @@ export const DownloadFailure = Object.freeze({
     },
 });
 
-/** A member of the core's `DownloadFileKind`. Its wire tag is its index in `all`. */
-export interface DownloadFileKind {
-    readonly tag: number;
-    readonly name: string;
-    readonly symbol: string;
-    readonly extensions: readonly string[];
-}
-
-const DownloadFileKind_Image: DownloadFileKind = Object.freeze({ tag: 0, name: "image", symbol: "photo.fill", extensions: Object.freeze(["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "svg"]) });
-const DownloadFileKind_Pdf: DownloadFileKind = Object.freeze({ tag: 1, name: "pdf", symbol: "doc.richtext.fill", extensions: Object.freeze(["pdf"]) });
-const DownloadFileKind_Archive: DownloadFileKind = Object.freeze({ tag: 2, name: "archive", symbol: "archivebox.fill", extensions: Object.freeze(["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar"]) });
-const DownloadFileKind_Audio: DownloadFileKind = Object.freeze({ tag: 3, name: "audio", symbol: "waveform", extensions: Object.freeze(["mp3", "m4a", "aac", "wav", "aiff", "flac", "ogg"]) });
-const DownloadFileKind_Video: DownloadFileKind = Object.freeze({ tag: 4, name: "video", symbol: "film.fill", extensions: Object.freeze(["mov", "mp4", "m4v", "avi", "mkv", "webm"]) });
-const DownloadFileKind_Text: DownloadFileKind = Object.freeze({ tag: 5, name: "text", symbol: "doc.text.fill", extensions: Object.freeze(["txt", "md", "rtf", "doc", "docx", "pages", "csv"]) });
-const DownloadFileKind_DiskImage: DownloadFileKind = Object.freeze({ tag: 6, name: "diskImage", symbol: "externaldrive.fill", extensions: Object.freeze(["dmg", "iso", "pkg"]) });
-const DownloadFileKind_Document: DownloadFileKind = Object.freeze({ tag: 7, name: "document", symbol: "doc.fill", extensions: Object.freeze([]) });
-export const DownloadFileKind = Object.freeze({
-    image: DownloadFileKind_Image,
-    pdf: DownloadFileKind_Pdf,
-    archive: DownloadFileKind_Archive,
-    audio: DownloadFileKind_Audio,
-    video: DownloadFileKind_Video,
-    text: DownloadFileKind_Text,
-    diskImage: DownloadFileKind_DiskImage,
-    document: DownloadFileKind_Document,
-    all: [DownloadFileKind_Image, DownloadFileKind_Pdf, DownloadFileKind_Archive, DownloadFileKind_Audio, DownloadFileKind_Video, DownloadFileKind_Text, DownloadFileKind_DiskImage, DownloadFileKind_Document] as readonly DownloadFileKind[],
-    named(name: string | null | undefined): DownloadFileKind | undefined {
-        return DownloadFileKind.all.find(member => member.name === name);
-    },
-});
-
 export enum DownloadRowActionKinds {
     Retry = "Retry",
     Cancel = "Cancel",
@@ -2838,7 +2769,6 @@ export interface DownloadPhase {
     readonly title: string | null;
     readonly symbol: string | null;
     readonly primaryAction: DownloadRowAction;
-    readonly iconTone: StatusTone | null;
     readonly isLive: boolean;
     readonly isTransferring: boolean;
     readonly isComplete: boolean;
@@ -2849,13 +2779,13 @@ export interface DownloadPhase {
     readonly canFail: boolean;
 }
 
-const DownloadPhase_Preparing: DownloadPhase = Object.freeze({ tag: 0, name: "preparing", title: "Preparing…", symbol: null, primaryAction: DownloadRowAction_Cancel, iconTone: null, isLive: true, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: true });
-const DownloadPhase_AwaitingApproval: DownloadPhase = Object.freeze({ tag: 1, name: "awaitingApproval", title: "Waiting for approval…", symbol: "exclamationmark.shield.fill", primaryAction: DownloadRowAction_Cancel, iconTone: StatusTone_Warning, isLive: true, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: true, canRetry: false, allowsResume: false, canFail: true });
-const DownloadPhase_Downloading: DownloadPhase = Object.freeze({ tag: 2, name: "downloading", title: "Downloading…", symbol: null, primaryAction: DownloadRowAction_Cancel, iconTone: null, isLive: true, isTransferring: true, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: true, canFail: true });
-const DownloadPhase_Finished: DownloadPhase = Object.freeze({ tag: 3, name: "finished", title: "Completed", symbol: null, primaryAction: DownloadRowAction_Open, iconTone: null, isLive: false, isTransferring: false, isComplete: true, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: false });
-const DownloadPhase_BlockedAutomaticDownload: DownloadPhase = Object.freeze({ tag: 4, name: "blockedAutomaticDownload", title: "Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions.", symbol: "arrow.down.circle.fill", primaryAction: DownloadRowAction_Retry, iconTone: StatusTone_Warning, isLive: false, isTransferring: false, isComplete: false, needsAttention: true, awaitsDecision: true, canRetry: true, allowsResume: false, canFail: true });
-const DownloadPhase_Canceled: DownloadPhase = Object.freeze({ tag: 5, name: "canceled", title: null, symbol: "xmark.circle.fill", primaryAction: DownloadRowAction_Remove, iconTone: null, isLive: false, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: false });
-const DownloadPhase_Failed: DownloadPhase = Object.freeze({ tag: 6, name: "failed", title: null, symbol: "exclamationmark.triangle.fill", primaryAction: DownloadRowAction_Remove, iconTone: StatusTone_Danger, isLive: false, isTransferring: false, isComplete: false, needsAttention: true, awaitsDecision: false, canRetry: false, allowsResume: true, canFail: false });
+const DownloadPhase_Preparing: DownloadPhase = Object.freeze({ tag: 0, name: "preparing", title: "Preparing…", symbol: null, primaryAction: DownloadRowAction_Cancel, isLive: true, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: true });
+const DownloadPhase_AwaitingApproval: DownloadPhase = Object.freeze({ tag: 1, name: "awaitingApproval", title: "Waiting for approval…", symbol: "exclamationmark.shield.fill", primaryAction: DownloadRowAction_Cancel, isLive: true, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: true, canRetry: false, allowsResume: false, canFail: true });
+const DownloadPhase_Downloading: DownloadPhase = Object.freeze({ tag: 2, name: "downloading", title: "Downloading…", symbol: null, primaryAction: DownloadRowAction_Cancel, isLive: true, isTransferring: true, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: true, canFail: true });
+const DownloadPhase_Finished: DownloadPhase = Object.freeze({ tag: 3, name: "finished", title: "Completed", symbol: null, primaryAction: DownloadRowAction_Open, isLive: false, isTransferring: false, isComplete: true, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: false });
+const DownloadPhase_BlockedAutomaticDownload: DownloadPhase = Object.freeze({ tag: 4, name: "blockedAutomaticDownload", title: "Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions.", symbol: "arrow.down.circle.fill", primaryAction: DownloadRowAction_Retry, isLive: false, isTransferring: false, isComplete: false, needsAttention: true, awaitsDecision: true, canRetry: true, allowsResume: false, canFail: true });
+const DownloadPhase_Canceled: DownloadPhase = Object.freeze({ tag: 5, name: "canceled", title: null, symbol: "xmark.circle.fill", primaryAction: DownloadRowAction_Remove, isLive: false, isTransferring: false, isComplete: false, needsAttention: false, awaitsDecision: false, canRetry: false, allowsResume: false, canFail: false });
+const DownloadPhase_Failed: DownloadPhase = Object.freeze({ tag: 6, name: "failed", title: null, symbol: "exclamationmark.triangle.fill", primaryAction: DownloadRowAction_Remove, isLive: false, isTransferring: false, isComplete: false, needsAttention: true, awaitsDecision: false, canRetry: false, allowsResume: true, canFail: false });
 export const DownloadPhase = Object.freeze({
     preparing: DownloadPhase_Preparing,
     awaitingApproval: DownloadPhase_AwaitingApproval,
@@ -3593,6 +3523,32 @@ export const MemoryPressureLevel = Object.freeze({
     all: [MemoryPressureLevel_Warning, MemoryPressureLevel_Critical] as readonly MemoryPressureLevel[],
     named(name: string | null | undefined): MemoryPressureLevel | undefined {
         return MemoryPressureLevel.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `MenuLabel`. Its wire tag is its index in `all`. */
+export interface MenuLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const MenuLabel_StopSharing: MenuLabel = Object.freeze({ tag: 0, name: "stopSharing", text: "Stop Sharing" });
+const MenuLabel_CopyLinkUrl: MenuLabel = Object.freeze({ tag: 1, name: "copyLinkUrl", text: "Copy Link URL" });
+const MenuLabel_PinTab: MenuLabel = Object.freeze({ tag: 2, name: "pinTab", text: "Pin Tab" });
+const MenuLabel_PinTabs: MenuLabel = Object.freeze({ tag: 3, name: "pinTabs", text: "Pin %lld Tabs" });
+const MenuLabel_TabsSelected: MenuLabel = Object.freeze({ tag: 4, name: "tabsSelected", text: "%lld tabs selected" });
+const MenuLabel_DeleteSpace: MenuLabel = Object.freeze({ tag: 5, name: "deleteSpace", text: "Delete “%@”…" });
+export const MenuLabel = Object.freeze({
+    stopSharing: MenuLabel_StopSharing,
+    copyLinkUrl: MenuLabel_CopyLinkUrl,
+    pinTab: MenuLabel_PinTab,
+    pinTabs: MenuLabel_PinTabs,
+    tabsSelected: MenuLabel_TabsSelected,
+    deleteSpace: MenuLabel_DeleteSpace,
+    all: [MenuLabel_StopSharing, MenuLabel_CopyLinkUrl, MenuLabel_PinTab, MenuLabel_PinTabs, MenuLabel_TabsSelected, MenuLabel_DeleteSpace] as readonly MenuLabel[],
+    named(name: string | null | undefined): MenuLabel | undefined {
+        return MenuLabel.all.find(member => member.name === name);
     },
 });
 
@@ -5430,111 +5386,6 @@ export const UrlScheme = Object.freeze({
     },
 });
 
-/** A member of the core's `UtilityFilter`. Its wire tag is its index in `all`. */
-export interface UtilityFilter {
-    readonly tag: number;
-    readonly name: string;
-    readonly title: string;
-    readonly symbol: string;
-}
-
-const UtilityFilter_Everything: UtilityFilter = Object.freeze({ tag: 0, name: "all", title: "All", symbol: "line.3.horizontal.decrease" });
-const UtilityFilter_ArchiveClosed: UtilityFilter = Object.freeze({ tag: 1, name: "archive.closed", title: "Closed", symbol: "xmark.circle.fill" });
-const UtilityFilter_ArchiveAutomatic: UtilityFilter = Object.freeze({ tag: 2, name: "archive.automatic", title: "Automatically Cleaned", symbol: "archivebox.fill" });
-const UtilityFilter_ArchiveSynced: UtilityFilter = Object.freeze({ tag: 3, name: "archive.synced", title: "Synced from Another Device", symbol: "icloud.and.arrow.down.fill" });
-const UtilityFilter_ArchiveQuickWindow: UtilityFilter = Object.freeze({ tag: 4, name: "archive.quickWindow", title: "Quick Windows", symbol: "timer" });
-const UtilityFilter_HistoryToday: UtilityFilter = Object.freeze({ tag: 5, name: "history.today", title: "Today", symbol: "calendar" });
-const UtilityFilter_HistoryPastWeek: UtilityFilter = Object.freeze({ tag: 6, name: "history.pastWeek", title: "Past Week", symbol: "calendar.badge.clock" });
-const UtilityFilter_HistoryPastMonth: UtilityFilter = Object.freeze({ tag: 7, name: "history.pastMonth", title: "Past Month", symbol: "calendar.badge.clock" });
-const UtilityFilter_DownloadsInProgress: UtilityFilter = Object.freeze({ tag: 8, name: "downloads.inProgress", title: "In Progress", symbol: "arrow.down.circle" });
-const UtilityFilter_DownloadsFinished: UtilityFilter = Object.freeze({ tag: 9, name: "downloads.finished", title: "Finished", symbol: "checkmark.circle.fill" });
-const UtilityFilter_DownloadsNeedsAttention: UtilityFilter = Object.freeze({ tag: 10, name: "downloads.needsAttention", title: "Needs Attention", symbol: "exclamationmark.triangle.fill" });
-export const UtilityFilter = Object.freeze({
-    everything: UtilityFilter_Everything,
-    archiveClosed: UtilityFilter_ArchiveClosed,
-    archiveAutomatic: UtilityFilter_ArchiveAutomatic,
-    archiveSynced: UtilityFilter_ArchiveSynced,
-    archiveQuickWindow: UtilityFilter_ArchiveQuickWindow,
-    historyToday: UtilityFilter_HistoryToday,
-    historyPastWeek: UtilityFilter_HistoryPastWeek,
-    historyPastMonth: UtilityFilter_HistoryPastMonth,
-    downloadsInProgress: UtilityFilter_DownloadsInProgress,
-    downloadsFinished: UtilityFilter_DownloadsFinished,
-    downloadsNeedsAttention: UtilityFilter_DownloadsNeedsAttention,
-    all: [UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention] as readonly UtilityFilter[],
-    named(name: string | null | undefined): UtilityFilter | undefined {
-        return UtilityFilter.all.find(member => member.name === name);
-    },
-});
-
-export enum UtilitySurfaceKinds {
-    Archive = "Archive",
-    History = "History",
-    Downloads = "Downloads",
-}
-
-/** A member of the core's `UtilitySurface`. Its wire tag is its index in `all`. */
-export interface UtilitySurface {
-    readonly tag: number;
-    readonly kind: UtilitySurfaceKinds;
-    readonly name: string;
-    readonly title: string;
-    readonly symbol: string;
-    readonly searchPrompt: string;
-    readonly emptyTitle: string;
-    readonly emptyDescription: string;
-    readonly noResultsFormat: string;
-    readonly filterLabel: string;
-    readonly filters: readonly UtilityFilter[];
-    readonly clearActionTitle: string | null;
-    readonly clearActionSymbol: string | null;
-    readonly clearsHistory: boolean;
-}
-
-const UtilitySurface_Archive: UtilitySurface = Object.freeze({ tag: 0, kind: UtilitySurfaceKinds.Archive, name: "archive", title: "Archive", symbol: "archivebox", searchPrompt: "Search Archive…", emptyTitle: "No Archived Tabs", emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.", noResultsFormat: "No archived tabs in this Space match “%@”.", filterLabel: "Filter Archive", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
-const UtilitySurface_History: UtilitySurface = Object.freeze({ tag: 1, kind: UtilitySurfaceKinds.History, name: "history", title: "History", symbol: "clock.arrow.circlepath", searchPrompt: "Search History…", emptyTitle: "No History", emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.", noResultsFormat: "No history entries in this Space match “%@”.", filterLabel: "Filter History", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true });
-const UtilitySurface_Downloads: UtilitySurface = Object.freeze({ tag: 2, kind: UtilitySurfaceKinds.Downloads, name: "downloads", title: "Downloads", symbol: "arrow.down.circle", searchPrompt: "Search Downloads…", emptyTitle: "No Downloads", emptyDescription: "Downloads from this Space appear here.", noResultsFormat: "No downloads in this Space match “%@”.", filterLabel: "Filter Downloads", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
-export const UtilitySurface = Object.freeze({
-    archive: UtilitySurface_Archive,
-    history: UtilitySurface_History,
-    downloads: UtilitySurface_Downloads,
-    all: [UtilitySurface_Archive, UtilitySurface_History, UtilitySurface_Downloads] as readonly UtilitySurface[],
-    named(name: string | null | undefined): UtilitySurface | undefined {
-        return UtilitySurface.all.find(member => member.name === name);
-    },
-});
-
-export enum UtilityTimeSectionKinds {
-    Today = "Today",
-    DaysAgo = "DaysAgo",
-    WeeksAgo = "WeeksAgo",
-    Month = "Month",
-}
-
-/** A member of the core's `UtilityTimeSection`. Its wire tag is its index in `all`. */
-export interface UtilityTimeSection {
-    readonly tag: number;
-    readonly kind: UtilityTimeSectionKinds;
-    readonly name: string;
-    readonly title: string | null;
-    readonly titleFormat: string | null;
-}
-
-const UtilityTimeSection_Today: UtilityTimeSection = Object.freeze({ tag: 0, kind: UtilityTimeSectionKinds.Today, name: "today", title: "Today", titleFormat: null });
-const UtilityTimeSection_DaysAgo: UtilityTimeSection = Object.freeze({ tag: 1, kind: UtilityTimeSectionKinds.DaysAgo, name: "daysAgo", title: null, titleFormat: "%lld days ago" });
-const UtilityTimeSection_WeeksAgo: UtilityTimeSection = Object.freeze({ tag: 2, kind: UtilityTimeSectionKinds.WeeksAgo, name: "weeksAgo", title: null, titleFormat: "%lld weeks ago" });
-const UtilityTimeSection_Month: UtilityTimeSection = Object.freeze({ tag: 3, kind: UtilityTimeSectionKinds.Month, name: "month", title: null, titleFormat: null });
-export const UtilityTimeSection = Object.freeze({
-    today: UtilityTimeSection_Today,
-    daysAgo: UtilityTimeSection_DaysAgo,
-    weeksAgo: UtilityTimeSection_WeeksAgo,
-    month: UtilityTimeSection_Month,
-    all: [UtilityTimeSection_Today, UtilityTimeSection_DaysAgo, UtilityTimeSection_WeeksAgo, UtilityTimeSection_Month] as readonly UtilityTimeSection[],
-    named(name: string | null | undefined): UtilityTimeSection | undefined {
-        return UtilityTimeSection.all.find(member => member.name === name);
-    },
-});
-
 /** A member of the core's `WebScheme`. Its wire tag is its index in `all`. */
 export interface WebScheme {
     readonly tag: number;
@@ -5649,6 +5500,15 @@ export function AddCustomFilterList(fields: Omit<AddCustomFilterList, "$kind">):
     return { $kind: "AddCustomFilterList", ...fields };
 }
 
+export interface AddFolderToSidebarSelection {
+    readonly $kind: "AddFolderToSidebarSelection";
+    readonly spaceId: string;
+    readonly folderId: string;
+}
+export function AddFolderToSidebarSelection(fields: Omit<AddFolderToSidebarSelection, "$kind">): AddFolderToSidebarSelection {
+    return { $kind: "AddFolderToSidebarSelection", ...fields };
+}
+
 export interface AddLinkRoute {
     readonly $kind: "AddLinkRoute";
     readonly routeId: string;
@@ -5678,6 +5538,15 @@ export interface AddSubSpace {
 }
 export function AddSubSpace(fields: Omit<AddSubSpace, "$kind">): AddSubSpace {
     return { $kind: "AddSubSpace", ...fields };
+}
+
+export interface AddTabToSidebarSelection {
+    readonly $kind: "AddTabToSidebarSelection";
+    readonly spaceId: string;
+    readonly tabId: string;
+}
+export function AddTabToSidebarSelection(fields: Omit<AddTabToSidebarSelection, "$kind">): AddTabToSidebarSelection {
+    return { $kind: "AddTabToSidebarSelection", ...fields };
 }
 
 export interface AddressCompletion {
@@ -6181,6 +6050,16 @@ export function ApplyManualSetup(fields: Omit<ApplyManualSetup, "$kind">): Apply
     return { $kind: "ApplyManualSetup", ...fields };
 }
 
+export interface ApplyPageZoom {
+    readonly $kind: "ApplyPageZoom";
+    readonly pageId: string;
+    readonly factor: number;
+    readonly percent: number;
+}
+export function ApplyPageZoom(fields: Omit<ApplyPageZoom, "$kind">): ApplyPageZoom {
+    return { $kind: "ApplyPageZoom", ...fields };
+}
+
 export interface ApproveAgent {
     readonly $kind: "ApproveAgent";
     readonly agent: ApprovedAgent;
@@ -6464,6 +6343,15 @@ export function BeginDownload(fields: Omit<BeginDownload, "$kind">): BeginDownlo
     return { $kind: "BeginDownload", ...fields };
 }
 
+export interface BeginFolderRename {
+    readonly $kind: "BeginFolderRename";
+    readonly spaceId: string;
+    readonly folderId: string;
+}
+export function BeginFolderRename(fields: Omit<BeginFolderRename, "$kind">): BeginFolderRename {
+    return { $kind: "BeginFolderRename", ...fields };
+}
+
 export interface BeginImportCommit {
     readonly $kind: "BeginImportCommit";
 }
@@ -6476,6 +6364,32 @@ export interface BeginReopeningPages {
 }
 export function BeginReopeningPages(): BeginReopeningPages {
     return { $kind: "BeginReopeningPages" };
+}
+
+export interface BeginSpaceRename {
+    readonly $kind: "BeginSpaceRename";
+    readonly spaceId: string;
+}
+export function BeginSpaceRename(fields: Omit<BeginSpaceRename, "$kind">): BeginSpaceRename {
+    return { $kind: "BeginSpaceRename", ...fields };
+}
+
+export interface BeginSplitGroupRename {
+    readonly $kind: "BeginSplitGroupRename";
+    readonly spaceId: string;
+    readonly groupId: string;
+}
+export function BeginSplitGroupRename(fields: Omit<BeginSplitGroupRename, "$kind">): BeginSplitGroupRename {
+    return { $kind: "BeginSplitGroupRename", ...fields };
+}
+
+export interface BeginTabRename {
+    readonly $kind: "BeginTabRename";
+    readonly spaceId: string;
+    readonly tabId: string;
+}
+export function BeginTabRename(fields: Omit<BeginTabRename, "$kind">): BeginTabRename {
+    return { $kind: "BeginTabRename", ...fields };
 }
 
 export interface BeginUnlockingSpace {
@@ -6867,6 +6781,13 @@ export function CheckBeforeUnload(fields: Omit<CheckBeforeUnload, "$kind">): Che
     return { $kind: "CheckBeforeUnload", ...fields };
 }
 
+export interface CheckForUpdates {
+    readonly $kind: "CheckForUpdates";
+}
+export function CheckForUpdates(): CheckForUpdates {
+    return { $kind: "CheckForUpdates" };
+}
+
 export interface CheckedCredential {
     readonly id: string;
     readonly origin: CredentialOrigin;
@@ -7007,6 +6928,15 @@ export function ClearPaletteChoices(): ClearPaletteChoices {
     return { $kind: "ClearPaletteChoices" };
 }
 
+export interface ClearSidebarSelection {
+    readonly $kind: "ClearSidebarSelection";
+    readonly spaceId: string;
+    readonly expectedRevision: number | null;
+}
+export function ClearSidebarSelection(fields: Omit<ClearSidebarSelection, "$kind">): ClearSidebarSelection {
+    return { $kind: "ClearSidebarSelection", ...fields };
+}
+
 export interface ClearedTabs {
     readonly $kind: "ClearedTabs";
     readonly workspaceId: string;
@@ -7043,6 +6973,13 @@ export function ClickPage(fields: Omit<ClickPage, "$kind">): ClickPage {
     return { $kind: "ClickPage", ...fields };
 }
 
+export interface CloseHostWindow {
+    readonly $kind: "CloseHostWindow";
+}
+export function CloseHostWindow(): CloseHostWindow {
+    return { $kind: "CloseHostWindow" };
+}
+
 export interface CloseInspector {
     readonly $kind: "CloseInspector";
     readonly pageId: string;
@@ -7066,6 +7003,14 @@ export interface ClosePreparationUnderway {
 }
 export function ClosePreparationUnderway(fields: Omit<ClosePreparationUnderway, "$kind">): ClosePreparationUnderway {
     return { $kind: "ClosePreparationUnderway", ...fields };
+}
+
+export interface ClosePrivateBrowsing {
+    readonly $kind: "ClosePrivateBrowsing";
+    readonly workspaceId: string;
+}
+export function ClosePrivateBrowsing(fields: Omit<ClosePrivateBrowsing, "$kind">): ClosePrivateBrowsing {
+    return { $kind: "ClosePrivateBrowsing", ...fields };
 }
 
 export interface CloseReady {
@@ -7365,6 +7310,65 @@ export function ConfigureCloudSync(fields: Omit<ConfigureCloudSync, "$kind">): C
     return { $kind: "ConfigureCloudSync", ...fields };
 }
 
+export interface ConfirmClearHistory {
+    readonly $kind: "ConfirmClearHistory";
+    readonly spaceId: string;
+}
+export function ConfirmClearHistory(fields: Omit<ConfirmClearHistory, "$kind">): ConfirmClearHistory {
+    return { $kind: "ConfirmClearHistory", ...fields };
+}
+
+export interface ConfirmDeleteFolder {
+    readonly $kind: "ConfirmDeleteFolder";
+    readonly spaceId: string;
+    readonly folderId: string;
+}
+export function ConfirmDeleteFolder(fields: Omit<ConfirmDeleteFolder, "$kind">): ConfirmDeleteFolder {
+    return { $kind: "ConfirmDeleteFolder", ...fields };
+}
+
+export interface ConfirmDeleteSpace {
+    readonly $kind: "ConfirmDeleteSpace";
+    readonly spaceId: string;
+}
+export function ConfirmDeleteSpace(fields: Omit<ConfirmDeleteSpace, "$kind">): ConfirmDeleteSpace {
+    return { $kind: "ConfirmDeleteSpace", ...fields };
+}
+
+export interface ConfirmDeleteSpaceWithSubSpaces {
+    readonly $kind: "ConfirmDeleteSpaceWithSubSpaces";
+    readonly spaceId: string;
+}
+export function ConfirmDeleteSpaceWithSubSpaces(fields: Omit<ConfirmDeleteSpaceWithSubSpaces, "$kind">): ConfirmDeleteSpaceWithSubSpaces {
+    return { $kind: "ConfirmDeleteSpaceWithSubSpaces", ...fields };
+}
+
+export interface ConfirmJoinSpaceGroup {
+    readonly $kind: "ConfirmJoinSpaceGroup";
+    readonly spaceId: string;
+    readonly destinationPrimaryId: string;
+}
+export function ConfirmJoinSpaceGroup(fields: Omit<ConfirmJoinSpaceGroup, "$kind">): ConfirmJoinSpaceGroup {
+    return { $kind: "ConfirmJoinSpaceGroup", ...fields };
+}
+
+export interface ConfirmRemoveExtension {
+    readonly $kind: "ConfirmRemoveExtension";
+    readonly spaceId: string;
+    readonly extensionId: string;
+}
+export function ConfirmRemoveExtension(fields: Omit<ConfirmRemoveExtension, "$kind">): ConfirmRemoveExtension {
+    return { $kind: "ConfirmRemoveExtension", ...fields };
+}
+
+export interface ConfirmSeparateSpace {
+    readonly $kind: "ConfirmSeparateSpace";
+    readonly spaceId: string;
+}
+export function ConfirmSeparateSpace(fields: Omit<ConfirmSeparateSpace, "$kind">): ConfirmSeparateSpace {
+    return { $kind: "ConfirmSeparateSpace", ...fields };
+}
+
 export interface ContentBlockingApplies {
     readonly $kind: "ContentBlockingApplies";
     readonly spaceId: string;
@@ -7475,6 +7479,14 @@ export interface ContinueImport {
 }
 export function ContinueImport(): ContinueImport {
     return { $kind: "ContinueImport" };
+}
+
+export interface CopyPlainText {
+    readonly $kind: "CopyPlainText";
+    readonly text: string;
+}
+export function CopyPlainText(fields: Omit<CopyPlainText, "$kind">): CopyPlainText {
+    return { $kind: "CopyPlainText", ...fields };
 }
 
 export interface CosmeticFilters {
@@ -8089,37 +8101,6 @@ export function DownloadApprovalAsked(fields: Omit<DownloadApprovalAsked, "$kind
     return { $kind: "DownloadApprovalAsked", ...fields };
 }
 
-export interface DownloadBadge {
-    readonly $kind: "DownloadBadge";
-    readonly profileId: string;
-}
-export function DownloadBadge(fields: Omit<DownloadBadge, "$kind">): DownloadBadge {
-    return { $kind: "DownloadBadge", ...fields };
-}
-
-export interface DownloadBadgeState {
-    readonly totalCount: number;
-    readonly newCount: number;
-    readonly displayedCount: number;
-    readonly newestUnacknowledgedId: string | null;
-    readonly isTransferring: boolean;
-    readonly hasLive: boolean;
-    readonly needsAttention: boolean;
-    readonly progress: number | null;
-    readonly usesDangerTint: boolean;
-    readonly fanSymbol: string;
-    readonly downloadsCountLabel: string;
-    readonly newDownloadsLabel: string | null;
-}
-/** The English texts of a `DownloadBadgeState`; `%lld` stands for the field each names. */
-export const DownloadBadgeStateTexts = Object.freeze({
-    commonListsTooltip: Object.freeze({ text: "Archive, History, and Downloads" }),
-    expandedLabel: Object.freeze({ text: "Expanded" }),
-    collapsedLabel: Object.freeze({ text: "Collapsed" }),
-    selectedLabel: Object.freeze({ text: "Selected" }),
-    notSelectedLabel: Object.freeze({ text: "Not selected" }),
-});
-
 export interface DownloadDestinationAsked {
     readonly $kind: "DownloadDestinationAsked";
     readonly promptId: string;
@@ -8193,32 +8174,6 @@ export interface DownloadRiskVerdict {
     readonly assessment: DownloadRiskAssessment;
     readonly requiresConfirmation: boolean;
 }
-
-export interface DownloadRowPresentation {
-    readonly download: DownloadState;
-    readonly fileKind: DownloadFileKind;
-    readonly phaseSymbol: string | null;
-    readonly phaseTone: StatusTone | null;
-    readonly statusText: string;
-    readonly primaryText: string;
-    readonly secondaryText: string | null;
-    readonly primaryNeedsAttention: boolean;
-    readonly secondaryNeedsAttention: boolean;
-    readonly allowsInlineLayout: boolean;
-    readonly accessibilitySummary: string;
-    readonly secondaryAction: DownloadRowAction | null;
-    readonly primaryAction: DownloadRowAction;
-    readonly finishedDestinations: readonly DownloadDestination[];
-    readonly primaryDestination: DownloadDestination | null;
-    readonly canRemove: boolean;
-}
-export const DownloadRowPresentationStatics = Object.freeze({
-    inlineMinimumWidth: 360,
-});
-/** The English texts of a `DownloadRowPresentation`; `%lld` stands for the field each names. */
-export const DownloadRowPresentationTexts = Object.freeze({
-    pausedLabel: Object.freeze({ text: "Paused" }),
-});
 
 export interface DownloadStarted {
     readonly $kind: "DownloadStarted";
@@ -8461,6 +8416,14 @@ export function EditLinkRoute(fields: Omit<EditLinkRoute, "$kind">): EditLinkRou
 export const EditLinkRouteStatics = Object.freeze({
     maximumPatternLength: 2048,
 });
+
+export interface EditSpaceCrest {
+    readonly $kind: "EditSpaceCrest";
+    readonly spaceId: string;
+}
+export function EditSpaceCrest(fields: Omit<EditSpaceCrest, "$kind">): EditSpaceCrest {
+    return { $kind: "EditSpaceCrest", ...fields };
+}
 
 export interface ElementSelectorInvalid {
     readonly $kind: "ElementSelectorInvalid";
@@ -8729,6 +8692,14 @@ export interface ExportPage {
 }
 export function ExportPage(fields: Omit<ExportPage, "$kind">): ExportPage {
     return { $kind: "ExportPage", ...fields };
+}
+
+export interface ExportPageAsPdf {
+    readonly $kind: "ExportPageAsPdf";
+    readonly pageId: string;
+}
+export function ExportPageAsPdf(fields: Omit<ExportPageAsPdf, "$kind">): ExportPageAsPdf {
+    return { $kind: "ExportPageAsPdf", ...fields };
 }
 
 export interface ExportWorkspace {
@@ -9113,6 +9084,22 @@ export interface FindInPage {
 }
 export function FindInPage(fields: Omit<FindInPage, "$kind">): FindInPage {
     return { $kind: "FindInPage", ...fields };
+}
+
+export interface FindNextInPage {
+    readonly $kind: "FindNextInPage";
+    readonly pageId: string | null;
+}
+export function FindNextInPage(fields: Omit<FindNextInPage, "$kind">): FindNextInPage {
+    return { $kind: "FindNextInPage", ...fields };
+}
+
+export interface FindPreviousInPage {
+    readonly $kind: "FindPreviousInPage";
+    readonly pageId: string | null;
+}
+export function FindPreviousInPage(fields: Omit<FindPreviousInPage, "$kind">): FindPreviousInPage {
+    return { $kind: "FindPreviousInPage", ...fields };
 }
 
 export interface FinishCloudMerge {
@@ -10648,6 +10635,69 @@ export function MediaSessionReport(fields: Omit<MediaSessionReport, "$kind">): M
     return { $kind: "MediaSessionReport", ...fields };
 }
 
+export interface MenuActionRow {
+    readonly $kind: "MenuActionRow";
+    readonly title: string;
+    readonly icon: MenuIcon;
+    readonly choice: MenuChoice;
+    readonly isEnabled: boolean;
+    readonly isDestructive: boolean;
+    readonly keys: KeyCombination | null;
+    readonly isOptionAlternate: boolean;
+}
+export function MenuActionRow(fields: Omit<MenuActionRow, "$kind">): MenuActionRow {
+    return { $kind: "MenuActionRow", ...fields };
+}
+
+export interface MenuNoteRow {
+    readonly $kind: "MenuNoteRow";
+    readonly title: string;
+    readonly icon: MenuIcon;
+}
+export function MenuNoteRow(fields: Omit<MenuNoteRow, "$kind">): MenuNoteRow {
+    return { $kind: "MenuNoteRow", ...fields };
+}
+
+export interface MenuSectionHeaderRow {
+    readonly $kind: "MenuSectionHeaderRow";
+    readonly title: string;
+}
+export function MenuSectionHeaderRow(fields: Omit<MenuSectionHeaderRow, "$kind">): MenuSectionHeaderRow {
+    return { $kind: "MenuSectionHeaderRow", ...fields };
+}
+
+export interface MenuSeparatorRow {
+    readonly $kind: "MenuSeparatorRow";
+}
+export function MenuSeparatorRow(): MenuSeparatorRow {
+    return { $kind: "MenuSeparatorRow" };
+}
+
+export interface MenuSubmenuRow {
+    readonly $kind: "MenuSubmenuRow";
+    readonly title: string;
+    readonly icon: MenuIcon;
+    readonly items: readonly MenuRow[];
+    readonly isEnabled: boolean;
+}
+export function MenuSubmenuRow(fields: Omit<MenuSubmenuRow, "$kind">): MenuSubmenuRow {
+    return { $kind: "MenuSubmenuRow", ...fields };
+}
+
+export interface MenuToggleRow {
+    readonly $kind: "MenuToggleRow";
+    readonly title: string;
+    readonly icon: MenuIcon;
+    readonly choice: MenuChoice;
+    readonly isChecked: boolean;
+    readonly isEnabled: boolean;
+    readonly keys: KeyCombination | null;
+    readonly isOptionAlternate: boolean;
+}
+export function MenuToggleRow(fields: Omit<MenuToggleRow, "$kind">): MenuToggleRow {
+    return { $kind: "MenuToggleRow", ...fields };
+}
+
 export interface MergeCloudSnapshot {
     readonly $kind: "MergeCloudSnapshot";
     readonly records: readonly SyncRecord[];
@@ -11236,6 +11286,14 @@ export function OpenAddress(fields: Omit<OpenAddress, "$kind">): OpenAddress {
     return { $kind: "OpenAddress", ...fields };
 }
 
+export interface OpenBlankWindow {
+    readonly $kind: "OpenBlankWindow";
+    readonly spaceId: string | null;
+}
+export function OpenBlankWindow(fields: Omit<OpenBlankWindow, "$kind">): OpenBlankWindow {
+    return { $kind: "OpenBlankWindow", ...fields };
+}
+
 export interface OpenCloudTransport {
     readonly $kind: "OpenCloudTransport";
     readonly recordSchema: number;
@@ -11243,6 +11301,21 @@ export interface OpenCloudTransport {
 }
 export function OpenCloudTransport(fields: Omit<OpenCloudTransport, "$kind">): OpenCloudTransport {
     return { $kind: "OpenCloudTransport", ...fields };
+}
+
+export interface OpenDownloadFile {
+    readonly $kind: "OpenDownloadFile";
+    readonly downloadId: string;
+}
+export function OpenDownloadFile(fields: Omit<OpenDownloadFile, "$kind">): OpenDownloadFile {
+    return { $kind: "OpenDownloadFile", ...fields };
+}
+
+export interface OpenGettingStarted {
+    readonly $kind: "OpenGettingStarted";
+}
+export function OpenGettingStarted(): OpenGettingStarted {
+    return { $kind: "OpenGettingStarted" };
 }
 
 export interface OpenInspector {
@@ -11270,6 +11343,44 @@ export const OpenLinkInSplitStatics = Object.freeze({
     probeAddress: "about:blank",
 });
 
+export interface OpenLocalFile {
+    readonly $kind: "OpenLocalFile";
+}
+export function OpenLocalFile(): OpenLocalFile {
+    return { $kind: "OpenLocalFile" };
+}
+
+export interface OpenLocationPalette {
+    readonly $kind: "OpenLocationPalette";
+    readonly initialAddress: string | null;
+}
+export function OpenLocationPalette(fields: Omit<OpenLocationPalette, "$kind">): OpenLocationPalette {
+    return { $kind: "OpenLocationPalette", ...fields };
+}
+
+export interface OpenNewTabPalette {
+    readonly $kind: "OpenNewTabPalette";
+}
+export function OpenNewTabPalette(): OpenNewTabPalette {
+    return { $kind: "OpenNewTabPalette" };
+}
+
+export interface OpenNextExtension {
+    readonly $kind: "OpenNextExtension";
+}
+export function OpenNextExtension(): OpenNextExtension {
+    return { $kind: "OpenNextExtension" };
+}
+
+export interface OpenNormalWindow {
+    readonly $kind: "OpenNormalWindow";
+    readonly spaceId: string | null;
+    readonly initialUrl: string | null;
+}
+export function OpenNormalWindow(fields: Omit<OpenNormalWindow, "$kind">): OpenNormalWindow {
+    return { $kind: "OpenNormalWindow", ...fields };
+}
+
 export interface OpenPage {
     readonly $kind: "OpenPage";
     readonly pageId: string;
@@ -11282,6 +11393,38 @@ export interface OpenPage {
 }
 export function OpenPage(fields: Omit<OpenPage, "$kind">): OpenPage {
     return { $kind: "OpenPage", ...fields };
+}
+
+export interface OpenPrivateWindow {
+    readonly $kind: "OpenPrivateWindow";
+    readonly initialUrl: string | null;
+}
+export function OpenPrivateWindow(fields: Omit<OpenPrivateWindow, "$kind">): OpenPrivateWindow {
+    return { $kind: "OpenPrivateWindow", ...fields };
+}
+
+export interface OpenQuickWindow {
+    readonly $kind: "OpenQuickWindow";
+    readonly spaceId: string | null;
+    readonly initialUrl: string | null;
+}
+export function OpenQuickWindow(fields: Omit<OpenQuickWindow, "$kind">): OpenQuickWindow {
+    return { $kind: "OpenQuickWindow", ...fields };
+}
+
+export interface OpenSettings {
+    readonly $kind: "OpenSettings";
+}
+export function OpenSettings(): OpenSettings {
+    return { $kind: "OpenSettings" };
+}
+
+export interface OpenSpaceAppearance {
+    readonly $kind: "OpenSpaceAppearance";
+    readonly spaceId: string;
+}
+export function OpenSpaceAppearance(fields: Omit<OpenSpaceAppearance, "$kind">): OpenSpaceAppearance {
+    return { $kind: "OpenSpaceAppearance", ...fields };
 }
 
 export interface OpenTab {
@@ -12231,6 +12374,51 @@ export const PersistentWorkspaceRequiredTexts = Object.freeze({
     message: Object.freeze({ text: "Open a regular window to do this." }),
 });
 
+export interface PickFolderColor {
+    readonly $kind: "PickFolderColor";
+    readonly spaceId: string;
+    readonly folderId: string;
+}
+export function PickFolderColor(fields: Omit<PickFolderColor, "$kind">): PickFolderColor {
+    return { $kind: "PickFolderColor", ...fields };
+}
+
+export interface PickFolderIcon {
+    readonly $kind: "PickFolderIcon";
+    readonly spaceId: string;
+    readonly folderId: string;
+}
+export function PickFolderIcon(fields: Omit<PickFolderIcon, "$kind">): PickFolderIcon {
+    return { $kind: "PickFolderIcon", ...fields };
+}
+
+export interface PickSplitGroupColor {
+    readonly $kind: "PickSplitGroupColor";
+    readonly spaceId: string;
+    readonly groupId: string;
+}
+export function PickSplitGroupColor(fields: Omit<PickSplitGroupColor, "$kind">): PickSplitGroupColor {
+    return { $kind: "PickSplitGroupColor", ...fields };
+}
+
+export interface PickSplitGroupIcon {
+    readonly $kind: "PickSplitGroupIcon";
+    readonly spaceId: string;
+    readonly groupId: string;
+}
+export function PickSplitGroupIcon(fields: Omit<PickSplitGroupIcon, "$kind">): PickSplitGroupIcon {
+    return { $kind: "PickSplitGroupIcon", ...fields };
+}
+
+export interface PickTabIcon {
+    readonly $kind: "PickTabIcon";
+    readonly spaceId: string;
+    readonly tabId: string;
+}
+export function PickTabIcon(fields: Omit<PickTabIcon, "$kind">): PickTabIcon {
+    return { $kind: "PickTabIcon", ...fields };
+}
+
 export interface PictureInPictureReturned {
     readonly $kind: "PictureInPictureReturned";
     readonly pageId: string;
@@ -12346,6 +12534,14 @@ export function PrepareToQuit(fields: Omit<PrepareToQuit, "$kind">): PrepareToQu
     return { $kind: "PrepareToQuit", ...fields };
 }
 
+export interface PresentFindInPage {
+    readonly $kind: "PresentFindInPage";
+    readonly pageId: string | null;
+}
+export function PresentFindInPage(fields: Omit<PresentFindInPage, "$kind">): PresentFindInPage {
+    return { $kind: "PresentFindInPage", ...fields };
+}
+
 export interface PresentPage {
     readonly $kind: "PresentPage";
     readonly surface: TabSurface | null;
@@ -12392,6 +12588,14 @@ export function PrimaryCannotSeparate(fields: Omit<PrimaryCannotSeparate, "$kind
 export const PrimaryCannotSeparateTexts = Object.freeze({
     message: Object.freeze({ text: "Only a Sub-Space can be separated." }),
 });
+
+export interface PrintHostPage {
+    readonly $kind: "PrintHostPage";
+    readonly pageId: string;
+}
+export function PrintHostPage(fields: Omit<PrintHostPage, "$kind">): PrintHostPage {
+    return { $kind: "PrintHostPage", ...fields };
+}
 
 export interface PrivateSpaceCannotLock {
     readonly $kind: "PrivateSpaceCannotLock";
@@ -12476,6 +12680,14 @@ export interface ProfileReleased {
 }
 export function ProfileReleased(fields: Omit<ProfileReleased, "$kind">): ProfileReleased {
     return { $kind: "ProfileReleased", ...fields };
+}
+
+export interface PromotePeekToSpace {
+    readonly $kind: "PromotePeekToSpace";
+    readonly spaceId: string;
+}
+export function PromotePeekToSpace(fields: Omit<PromotePeekToSpace, "$kind">): PromotePeekToSpace {
+    return { $kind: "PromotePeekToSpace", ...fields };
 }
 
 export interface PromoteTransientPage {
@@ -12681,11 +12893,26 @@ export function RecoveryCheckpointUnusable(fields: Omit<RecoveryCheckpointUnusab
     return { $kind: "RecoveryCheckpointUnusable", ...fields };
 }
 
+export interface RefreshExtensionActions {
+    readonly $kind: "RefreshExtensionActions";
+}
+export function RefreshExtensionActions(): RefreshExtensionActions {
+    return { $kind: "RefreshExtensionActions" };
+}
+
 export interface RefreshFilterLists {
     readonly $kind: "RefreshFilterLists";
 }
 export function RefreshFilterLists(): RefreshFilterLists {
     return { $kind: "RefreshFilterLists" };
+}
+
+export interface RefreshHostPageIcon {
+    readonly $kind: "RefreshHostPageIcon";
+    readonly pageId: string;
+}
+export function RefreshHostPageIcon(fields: Omit<RefreshHostPageIcon, "$kind">): RefreshHostPageIcon {
+    return { $kind: "RefreshHostPageIcon", ...fields };
 }
 
 export interface RefreshPageIcon {
@@ -12737,6 +12964,22 @@ export interface ReleasePage {
 }
 export function ReleasePage(fields: Omit<ReleasePage, "$kind">): ReleasePage {
     return { $kind: "ReleasePage", ...fields };
+}
+
+export interface ReloadHostPage {
+    readonly $kind: "ReloadHostPage";
+    readonly pageId: string;
+}
+export function ReloadHostPage(fields: Omit<ReloadHostPage, "$kind">): ReloadHostPage {
+    return { $kind: "ReloadHostPage", ...fields };
+}
+
+export interface ReloadHostPageFromOrigin {
+    readonly $kind: "ReloadHostPageFromOrigin";
+    readonly pageId: string;
+}
+export function ReloadHostPageFromOrigin(fields: Omit<ReloadHostPageFromOrigin, "$kind">): ReloadHostPageFromOrigin {
+    return { $kind: "ReloadHostPageFromOrigin", ...fields };
 }
 
 export interface ReloadPage {
@@ -12943,6 +13186,17 @@ export function RequestCloudSync(): RequestCloudSync {
     return { $kind: "RequestCloudSync" };
 }
 
+export interface ReselectSidebarItems {
+    readonly $kind: "ReselectSidebarItems";
+    readonly spaceId: string;
+    readonly tabIds: readonly string[];
+    readonly folderIds: readonly string[];
+    readonly expectedRevision: number | null;
+}
+export function ReselectSidebarItems(fields: Omit<ReselectSidebarItems, "$kind">): ReselectSidebarItems {
+    return { $kind: "ReselectSidebarItems", ...fields };
+}
+
 export interface ResetCloudTransport {
     readonly $kind: "ResetCloudTransport";
     readonly overwritesCloud: boolean;
@@ -13139,6 +13393,14 @@ export function ReturnToSavedAddress(fields: Omit<ReturnToSavedAddress, "$kind">
     return { $kind: "ReturnToSavedAddress", ...fields };
 }
 
+export interface RevealDownloadInFolder {
+    readonly $kind: "RevealDownloadInFolder";
+    readonly downloadId: string;
+}
+export function RevealDownloadInFolder(fields: Omit<RevealDownloadInFolder, "$kind">): RevealDownloadInFolder {
+    return { $kind: "RevealDownloadInFolder", ...fields };
+}
+
 export interface ReviewImport {
     readonly $kind: "ReviewImport";
     readonly source: ImportSource;
@@ -13204,6 +13466,14 @@ export interface SaveInteractionState {
 }
 export function SaveInteractionState(fields: Omit<SaveInteractionState, "$kind">): SaveInteractionState {
     return { $kind: "SaveInteractionState", ...fields };
+}
+
+export interface SavePageAsWebArchive {
+    readonly $kind: "SavePageAsWebArchive";
+    readonly pageId: string;
+}
+export function SavePageAsWebArchive(fields: Omit<SavePageAsWebArchive, "$kind">): SavePageAsWebArchive {
+    return { $kind: "SavePageAsWebArchive", ...fields };
 }
 
 export interface SaveSearchProvider {
@@ -13411,6 +13681,14 @@ export function SecureOriginCheck(fields: Omit<SecureOriginCheck, "$kind">): Sec
 
 export interface SecureOriginVerdict {
     readonly allowed: boolean;
+}
+
+export interface SelectAllSidebarItems {
+    readonly $kind: "SelectAllSidebarItems";
+    readonly spaceId: string;
+}
+export function SelectAllSidebarItems(fields: Omit<SelectAllSidebarItems, "$kind">): SelectAllSidebarItems {
+    return { $kind: "SelectAllSidebarItems", ...fields };
 }
 
 export interface SelectDefaultEngine {
@@ -14195,6 +14473,13 @@ export function ShortcutsChanged(fields: Omit<ShortcutsChanged, "$kind">): Short
     return { $kind: "ShortcutsChanged", ...fields };
 }
 
+export interface ShowAbout {
+    readonly $kind: "ShowAbout";
+}
+export function ShowAbout(): ShowAbout {
+    return { $kind: "ShowAbout" };
+}
+
 export interface ShowAdjacentSpace {
     readonly $kind: "ShowAdjacentSpace";
     readonly windowId: string;
@@ -14211,6 +14496,13 @@ export interface ShowAdjacentTab {
 }
 export function ShowAdjacentTab(fields: Omit<ShowAdjacentTab, "$kind">): ShowAdjacentTab {
     return { $kind: "ShowAdjacentTab", ...fields };
+}
+
+export interface ShowArtworkCredits {
+    readonly $kind: "ShowArtworkCredits";
+}
+export function ShowArtworkCredits(): ShowArtworkCredits {
+    return { $kind: "ShowArtworkCredits" };
 }
 
 export interface ShowBlockedPopups {
@@ -14262,6 +14554,22 @@ export function ShowPage(fields: Omit<ShowPage, "$kind">): ShowPage {
     return { $kind: "ShowPage", ...fields };
 }
 
+export interface ShowPasswords {
+    readonly $kind: "ShowPasswords";
+    readonly spaceId: string;
+}
+export function ShowPasswords(fields: Omit<ShowPasswords, "$kind">): ShowPasswords {
+    return { $kind: "ShowPasswords", ...fields };
+}
+
+export interface ShowRejectionNotice {
+    readonly $kind: "ShowRejectionNotice";
+    readonly rejection: Rejection;
+}
+export function ShowRejectionNotice(fields: Omit<ShowRejectionNotice, "$kind">): ShowRejectionNotice {
+    return { $kind: "ShowRejectionNotice", ...fields };
+}
+
 export interface ShowSetupStep {
     readonly $kind: "ShowSetupStep";
     readonly step: SetupStep;
@@ -14300,6 +14608,23 @@ export interface ShowTab {
 }
 export function ShowTab(fields: Omit<ShowTab, "$kind">): ShowTab {
     return { $kind: "ShowTab", ...fields };
+}
+
+export interface ShowWebInspector {
+    readonly $kind: "ShowWebInspector";
+    readonly pageId: string;
+}
+export function ShowWebInspector(fields: Omit<ShowWebInspector, "$kind">): ShowWebInspector {
+    return { $kind: "ShowWebInspector", ...fields };
+}
+
+export interface ShowWebInspectorPanel {
+    readonly $kind: "ShowWebInspectorPanel";
+    readonly pageId: string;
+    readonly panel: InspectorPanel;
+}
+export function ShowWebInspectorPanel(fields: Omit<ShowWebInspectorPanel, "$kind">): ShowWebInspectorPanel {
+    return { $kind: "ShowWebInspectorPanel", ...fields };
 }
 
 export interface ShownCards {
@@ -14569,6 +14894,15 @@ export const SpaceCrestStatics = Object.freeze({
     defaultDivisionCount: 4,
     defaultTrimDetail: 12,
 });
+
+export interface SpaceCrestMenuIcon {
+    readonly $kind: "SpaceCrestMenuIcon";
+    readonly symbol: string;
+    readonly branding: SpaceBranding;
+}
+export function SpaceCrestMenuIcon(fields: Omit<SpaceCrestMenuIcon, "$kind">): SpaceCrestMenuIcon {
+    return { $kind: "SpaceCrestMenuIcon", ...fields };
+}
 
 export interface SpaceCustomization {
     readonly name: string;
@@ -14966,6 +15300,14 @@ export function StartCloudSync(): StartCloudSync {
     return { $kind: "StartCloudSync" };
 }
 
+export interface StartElementBlocking {
+    readonly $kind: "StartElementBlocking";
+    readonly pageId: string;
+}
+export function StartElementBlocking(fields: Omit<StartElementBlocking, "$kind">): StartElementBlocking {
+    return { $kind: "StartElementBlocking", ...fields };
+}
+
 export interface StartPageNotCopied {
     readonly $kind: "StartPageNotCopied";
     readonly tabId: string;
@@ -15016,6 +15358,22 @@ export interface StopAllAgents {
 }
 export function StopAllAgents(): StopAllAgents {
     return { $kind: "StopAllAgents" };
+}
+
+export interface StopHostPage {
+    readonly $kind: "StopHostPage";
+    readonly pageId: string;
+}
+export function StopHostPage(fields: Omit<StopHostPage, "$kind">): StopHostPage {
+    return { $kind: "StopHostPage", ...fields };
+}
+
+export interface StopHostTabSharing {
+    readonly $kind: "StopHostTabSharing";
+    readonly tabId: string;
+}
+export function StopHostTabSharing(fields: Omit<StopHostTabSharing, "$kind">): StopHostTabSharing {
+    return { $kind: "StopHostTabSharing", ...fields };
 }
 
 export interface StopLoading {
@@ -15144,6 +15502,14 @@ export interface SwipeNeighbors {
 }
 export function SwipeNeighbors(fields: Omit<SwipeNeighbors, "$kind">): SwipeNeighbors {
     return { $kind: "SwipeNeighbors", ...fields };
+}
+
+export interface SymbolMenuIcon {
+    readonly $kind: "SymbolMenuIcon";
+    readonly symbol: string;
+}
+export function SymbolMenuIcon(fields: Omit<SymbolMenuIcon, "$kind">): SymbolMenuIcon {
+    return { $kind: "SymbolMenuIcon", ...fields };
 }
 
 export interface SyncJournalChanged {
@@ -15441,6 +15807,14 @@ export interface TearOffPermission {
     readonly reason: TearOffRefusal | null;
 }
 
+export interface TidyOpenTabs {
+    readonly $kind: "TidyOpenTabs";
+    readonly spaceId: string;
+}
+export function TidyOpenTabs(fields: Omit<TidyOpenTabs, "$kind">): TidyOpenTabs {
+    return { $kind: "TidyOpenTabs", ...fields };
+}
+
 export interface TidyTabs {
     readonly $kind: "TidyTabs";
     readonly workspaceId: string;
@@ -15475,12 +15849,36 @@ export function TintSplit(fields: Omit<TintSplit, "$kind">): TintSplit {
     return { $kind: "TintSplit", ...fields };
 }
 
+export interface TintedSymbolMenuIcon {
+    readonly $kind: "TintedSymbolMenuIcon";
+    readonly symbol: string;
+    readonly tint: BrandColor;
+}
+export function TintedSymbolMenuIcon(fields: Omit<TintedSymbolMenuIcon, "$kind">): TintedSymbolMenuIcon {
+    return { $kind: "TintedSymbolMenuIcon", ...fields };
+}
+
+export interface ToggleDeveloperToolbar {
+    readonly $kind: "ToggleDeveloperToolbar";
+}
+export function ToggleDeveloperToolbar(): ToggleDeveloperToolbar {
+    return { $kind: "ToggleDeveloperToolbar" };
+}
+
 export interface ToggleImportSource {
     readonly $kind: "ToggleImportSource";
     readonly source: ImportSource;
 }
 export function ToggleImportSource(fields: Omit<ToggleImportSource, "$kind">): ToggleImportSource {
     return { $kind: "ToggleImportSource", ...fields };
+}
+
+export interface TogglePageCapture {
+    readonly $kind: "TogglePageCapture";
+    readonly pageId: string;
+}
+export function TogglePageCapture(fields: Omit<TogglePageCapture, "$kind">): TogglePageCapture {
+    return { $kind: "TogglePageCapture", ...fields };
 }
 
 export interface TogglePin {
@@ -15491,6 +15889,28 @@ export interface TogglePin {
 }
 export function TogglePin(fields: Omit<TogglePin, "$kind">): TogglePin {
     return { $kind: "TogglePin", ...fields };
+}
+
+export interface ToggleReaderMode {
+    readonly $kind: "ToggleReaderMode";
+    readonly pageId: string;
+}
+export function ToggleReaderMode(fields: Omit<ToggleReaderMode, "$kind">): ToggleReaderMode {
+    return { $kind: "ToggleReaderMode", ...fields };
+}
+
+export interface ToggleSidebar {
+    readonly $kind: "ToggleSidebar";
+}
+export function ToggleSidebar(): ToggleSidebar {
+    return { $kind: "ToggleSidebar" };
+}
+
+export interface ToggleTranslationToolbar {
+    readonly $kind: "ToggleTranslationToolbar";
+}
+export function ToggleTranslationToolbar(): ToggleTranslationToolbar {
+    return { $kind: "ToggleTranslationToolbar" };
 }
 
 export interface TransientAlreadyCompleted {
@@ -15519,6 +15939,14 @@ export interface TransientPagePromoted {
 }
 export function TransientPagePromoted(fields: Omit<TransientPagePromoted, "$kind">): TransientPagePromoted {
     return { $kind: "TransientPagePromoted", ...fields };
+}
+
+export interface TranslateHostPage {
+    readonly $kind: "TranslateHostPage";
+    readonly pageId: string;
+}
+export function TranslateHostPage(fields: Omit<TranslateHostPage, "$kind">): TranslateHostPage {
+    return { $kind: "TranslateHostPage", ...fields };
 }
 
 export interface TranslationChoice {
@@ -15704,6 +16132,14 @@ export function UnknownWorkspace(fields: Omit<UnknownWorkspace, "$kind">): Unkno
     return { $kind: "UnknownWorkspace", ...fields };
 }
 
+export interface UnloadHostTabs {
+    readonly $kind: "UnloadHostTabs";
+    readonly tabIds: readonly string[];
+}
+export function UnloadHostTabs(fields: Omit<UnloadHostTabs, "$kind">): UnloadHostTabs {
+    return { $kind: "UnloadHostTabs", ...fields };
+}
+
 export interface UnpreparedImport {
     readonly $kind: "UnpreparedImport";
     readonly cause: string;
@@ -15779,65 +16215,6 @@ export interface UploadBatch {
 export interface UploadedRecord {
     readonly record: SyncRecordReference;
     readonly version: SyncVersion;
-}
-
-export interface UtilityEmptyState {
-    readonly symbol: string;
-    readonly title: string;
-    readonly description: string;
-}
-
-export interface UtilityList {
-    readonly $kind: "UtilityList";
-    readonly workspaceId: string;
-    readonly spaceId: string;
-    readonly surface: UtilitySurface;
-    readonly filter: UtilityFilter | null;
-    readonly searchText: string;
-    readonly now: Date;
-    readonly localMidnight: Date;
-    readonly utcOffsetMinutes: number;
-}
-export function UtilityList(fields: Omit<UtilityList, "$kind">): UtilityList {
-    return { $kind: "UtilityList", ...fields };
-}
-
-export interface UtilityListAnswer {
-    readonly surface: UtilitySurface;
-    readonly filter: UtilityFilter;
-    readonly sections: readonly UtilityListSection[];
-    readonly emptyState: UtilityEmptyState | null;
-}
-/** The English texts of a `UtilityListAnswer`; `%lld` stands for the field each names. */
-export const UtilityListAnswerTexts = Object.freeze({
-    noResultsTitle: Object.freeze({ text: "No Results" }),
-    noFilteredItemsDescription: Object.freeze({ text: "No items match the selected filter." }),
-    clearSearchLabel: Object.freeze({ text: "Clear" }),
-});
-
-export interface UtilityListRow {
-    readonly surface: UtilitySurface;
-    readonly id: string;
-    readonly date: Date;
-    readonly title: string;
-    readonly subtitle: string;
-    readonly subtitleSymbol: string | null;
-    readonly subtitleTone: StatusTone | null;
-    readonly accessibilityLabel: string;
-    readonly trailingSymbol: string | null;
-    readonly archivedTab: ArchivedTabState | null;
-    readonly historyEntry: HistoryEntryState | null;
-    readonly download: DownloadRowPresentation | null;
-}
-
-export interface UtilityListSection {
-    readonly id: string;
-    readonly timeSection: UtilityTimeSection;
-    readonly title: string;
-    readonly count: number | null;
-    readonly monthDate: Date | null;
-    readonly sortDate: Date;
-    readonly rows: readonly UtilityListRow[];
 }
 
 export interface WatchPage {
@@ -16714,7 +17091,6 @@ export type Query =
     | DetachedSession
     | DockMenu
     | DocumentCosmetics
-    | DownloadBadge
     | DownloadRisk
     | DropTargets
     | DueFilterDownloads
@@ -16794,7 +17170,6 @@ export type Query =
     | SystemPasswordOffer
     | SystemPasswordWriteThrough
     | TranslationChoice
-    | UtilityList
     | WearHouseCrest
     | WindowToReopen
     | WriteCodeSetup;
@@ -16839,7 +17214,6 @@ export interface QueryAnswers {
     DetachedSession: SessionState;
     DockMenu: DockMenuContent;
     DocumentCosmetics: CosmeticFilters;
-    DownloadBadge: DownloadBadgeState;
     DownloadRisk: DownloadRiskVerdict;
     DropTargets: DropTargetList;
     DueFilterDownloads: readonly FilterDownload[];
@@ -16919,7 +17293,6 @@ export interface QueryAnswers {
     SystemPasswordOffer: SystemPasswordOfferDecision;
     SystemPasswordWriteThrough: SystemPasswordWriteThroughSupport;
     TranslationChoice: TranslationDecision;
-    UtilityList: UtilityListAnswer;
     WearHouseCrest: NormalizedBranding;
     WindowToReopen: ReopenedWindow;
     WriteCodeSetup: CodeSetupLink;
@@ -17158,6 +17531,288 @@ export interface EngineQuestionAnswers {
     PageInjectedScript: string;
 }
 export type AnswerOfEngineQuestion<Q extends EngineQuestion> = EngineQuestionAnswers[Q["$kind"]];
+
+export type MenuChoice =
+    never;
+
+export type MenuIcon =
+    | SpaceCrestMenuIcon
+    | SymbolMenuIcon
+    | TintedSymbolMenuIcon;
+
+/** Visits each member of `MenuIcon` and returns a value, one method per case. */
+export interface MenuIconVisitor<T> {
+    spaceCrestMenuIcon(value: SpaceCrestMenuIcon): T;
+    symbolMenuIcon(value: SymbolMenuIcon): T;
+    tintedSymbolMenuIcon(value: TintedSymbolMenuIcon): T;
+}
+const menuIconVisitors: Readonly<{
+    [K in MenuIcon["$kind"]]: <T>(visitor: MenuIconVisitor<T>, value: Extract<MenuIcon, { $kind: K }>) => T;
+}> = Object.freeze({
+    SpaceCrestMenuIcon: (visitor, value) => visitor.spaceCrestMenuIcon(value),
+    SymbolMenuIcon: (visitor, value) => visitor.symbolMenuIcon(value),
+    TintedSymbolMenuIcon: (visitor, value) => visitor.tintedSymbolMenuIcon(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitMenuIcon<T>(value: MenuIcon, visitor: MenuIconVisitor<T>): T {
+    if (!Object.hasOwn(menuIconVisitors, value.$kind))
+        throw new Error(`Unknown MenuIcon kind: ${(value as { $kind: string }).$kind}.`);
+    return (menuIconVisitors[value.$kind] as (visitor: MenuIconVisitor<T>, value: MenuIcon) => T)(visitor, value);
+}
+
+export type MenuRow =
+    | MenuActionRow
+    | MenuNoteRow
+    | MenuSectionHeaderRow
+    | MenuSeparatorRow
+    | MenuSubmenuRow
+    | MenuToggleRow;
+
+/** Visits each member of `MenuRow` and returns a value, one method per case. */
+export interface MenuRowVisitor<T> {
+    menuActionRow(value: MenuActionRow): T;
+    menuNoteRow(value: MenuNoteRow): T;
+    menuSectionHeaderRow(value: MenuSectionHeaderRow): T;
+    menuSeparatorRow(value: MenuSeparatorRow): T;
+    menuSubmenuRow(value: MenuSubmenuRow): T;
+    menuToggleRow(value: MenuToggleRow): T;
+}
+const menuRowVisitors: Readonly<{
+    [K in MenuRow["$kind"]]: <T>(visitor: MenuRowVisitor<T>, value: Extract<MenuRow, { $kind: K }>) => T;
+}> = Object.freeze({
+    MenuActionRow: (visitor, value) => visitor.menuActionRow(value),
+    MenuNoteRow: (visitor, value) => visitor.menuNoteRow(value),
+    MenuSectionHeaderRow: (visitor, value) => visitor.menuSectionHeaderRow(value),
+    MenuSeparatorRow: (visitor, value) => visitor.menuSeparatorRow(value),
+    MenuSubmenuRow: (visitor, value) => visitor.menuSubmenuRow(value),
+    MenuToggleRow: (visitor, value) => visitor.menuToggleRow(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitMenuRow<T>(value: MenuRow, visitor: MenuRowVisitor<T>): T {
+    if (!Object.hasOwn(menuRowVisitors, value.$kind))
+        throw new Error(`Unknown MenuRow kind: ${(value as { $kind: string }).$kind}.`);
+    return (menuRowVisitors[value.$kind] as (visitor: MenuRowVisitor<T>, value: MenuRow) => T)(visitor, value);
+}
+
+export type PlatformAction =
+    | AddFolderToSidebarSelection
+    | AddTabToSidebarSelection
+    | ApplyPageZoom
+    | BeginFolderRename
+    | BeginSpaceRename
+    | BeginSplitGroupRename
+    | BeginTabRename
+    | CheckForUpdates
+    | ClearSidebarSelection
+    | CloseHostWindow
+    | ClosePrivateBrowsing
+    | ConfirmClearHistory
+    | ConfirmDeleteFolder
+    | ConfirmDeleteSpace
+    | ConfirmDeleteSpaceWithSubSpaces
+    | ConfirmJoinSpaceGroup
+    | ConfirmRemoveExtension
+    | ConfirmSeparateSpace
+    | CopyPlainText
+    | EditSpaceCrest
+    | ExportPageAsPdf
+    | FindNextInPage
+    | FindPreviousInPage
+    | OpenBlankWindow
+    | OpenDownloadFile
+    | OpenGettingStarted
+    | OpenLocalFile
+    | OpenLocationPalette
+    | OpenNewTabPalette
+    | OpenNextExtension
+    | OpenNormalWindow
+    | OpenPrivateWindow
+    | OpenQuickWindow
+    | OpenSettings
+    | OpenSpaceAppearance
+    | PickFolderColor
+    | PickFolderIcon
+    | PickSplitGroupColor
+    | PickSplitGroupIcon
+    | PickTabIcon
+    | PresentFindInPage
+    | PrintHostPage
+    | PromotePeekToSpace
+    | RefreshExtensionActions
+    | RefreshHostPageIcon
+    | ReloadHostPage
+    | ReloadHostPageFromOrigin
+    | ReselectSidebarItems
+    | RevealDownloadInFolder
+    | SavePageAsWebArchive
+    | SelectAllSidebarItems
+    | ShowAbout
+    | ShowArtworkCredits
+    | ShowPasswords
+    | ShowRejectionNotice
+    | ShowWebInspector
+    | ShowWebInspectorPanel
+    | StartElementBlocking
+    | StopHostPage
+    | StopHostTabSharing
+    | TidyOpenTabs
+    | ToggleDeveloperToolbar
+    | TogglePageCapture
+    | ToggleReaderMode
+    | ToggleSidebar
+    | ToggleTranslationToolbar
+    | TranslateHostPage
+    | UnloadHostTabs;
+
+/** Performs each member of `PlatformAction`, one method per case. */
+export interface PlatformActionPerformer {
+    addFolderToSidebarSelection(value: AddFolderToSidebarSelection): void;
+    addTabToSidebarSelection(value: AddTabToSidebarSelection): void;
+    applyPageZoom(value: ApplyPageZoom): void;
+    beginFolderRename(value: BeginFolderRename): void;
+    beginSpaceRename(value: BeginSpaceRename): void;
+    beginSplitGroupRename(value: BeginSplitGroupRename): void;
+    beginTabRename(value: BeginTabRename): void;
+    checkForUpdates(value: CheckForUpdates): void;
+    clearSidebarSelection(value: ClearSidebarSelection): void;
+    closeHostWindow(value: CloseHostWindow): void;
+    closePrivateBrowsing(value: ClosePrivateBrowsing): void;
+    confirmClearHistory(value: ConfirmClearHistory): void;
+    confirmDeleteFolder(value: ConfirmDeleteFolder): void;
+    confirmDeleteSpace(value: ConfirmDeleteSpace): void;
+    confirmDeleteSpaceWithSubSpaces(value: ConfirmDeleteSpaceWithSubSpaces): void;
+    confirmJoinSpaceGroup(value: ConfirmJoinSpaceGroup): void;
+    confirmRemoveExtension(value: ConfirmRemoveExtension): void;
+    confirmSeparateSpace(value: ConfirmSeparateSpace): void;
+    copyPlainText(value: CopyPlainText): void;
+    editSpaceCrest(value: EditSpaceCrest): void;
+    exportPageAsPdf(value: ExportPageAsPdf): void;
+    findNextInPage(value: FindNextInPage): void;
+    findPreviousInPage(value: FindPreviousInPage): void;
+    openBlankWindow(value: OpenBlankWindow): void;
+    openDownloadFile(value: OpenDownloadFile): void;
+    openGettingStarted(value: OpenGettingStarted): void;
+    openLocalFile(value: OpenLocalFile): void;
+    openLocationPalette(value: OpenLocationPalette): void;
+    openNewTabPalette(value: OpenNewTabPalette): void;
+    openNextExtension(value: OpenNextExtension): void;
+    openNormalWindow(value: OpenNormalWindow): void;
+    openPrivateWindow(value: OpenPrivateWindow): void;
+    openQuickWindow(value: OpenQuickWindow): void;
+    openSettings(value: OpenSettings): void;
+    openSpaceAppearance(value: OpenSpaceAppearance): void;
+    pickFolderColor(value: PickFolderColor): void;
+    pickFolderIcon(value: PickFolderIcon): void;
+    pickSplitGroupColor(value: PickSplitGroupColor): void;
+    pickSplitGroupIcon(value: PickSplitGroupIcon): void;
+    pickTabIcon(value: PickTabIcon): void;
+    presentFindInPage(value: PresentFindInPage): void;
+    printHostPage(value: PrintHostPage): void;
+    promotePeekToSpace(value: PromotePeekToSpace): void;
+    refreshExtensionActions(value: RefreshExtensionActions): void;
+    refreshHostPageIcon(value: RefreshHostPageIcon): void;
+    reloadHostPage(value: ReloadHostPage): void;
+    reloadHostPageFromOrigin(value: ReloadHostPageFromOrigin): void;
+    reselectSidebarItems(value: ReselectSidebarItems): void;
+    revealDownloadInFolder(value: RevealDownloadInFolder): void;
+    savePageAsWebArchive(value: SavePageAsWebArchive): void;
+    selectAllSidebarItems(value: SelectAllSidebarItems): void;
+    showAbout(value: ShowAbout): void;
+    showArtworkCredits(value: ShowArtworkCredits): void;
+    showPasswords(value: ShowPasswords): void;
+    showRejectionNotice(value: ShowRejectionNotice): void;
+    showWebInspector(value: ShowWebInspector): void;
+    showWebInspectorPanel(value: ShowWebInspectorPanel): void;
+    startElementBlocking(value: StartElementBlocking): void;
+    stopHostPage(value: StopHostPage): void;
+    stopHostTabSharing(value: StopHostTabSharing): void;
+    tidyOpenTabs(value: TidyOpenTabs): void;
+    toggleDeveloperToolbar(value: ToggleDeveloperToolbar): void;
+    togglePageCapture(value: TogglePageCapture): void;
+    toggleReaderMode(value: ToggleReaderMode): void;
+    toggleSidebar(value: ToggleSidebar): void;
+    toggleTranslationToolbar(value: ToggleTranslationToolbar): void;
+    translateHostPage(value: TranslateHostPage): void;
+    unloadHostTabs(value: UnloadHostTabs): void;
+}
+const platformActionPerformers: Readonly<{
+    [K in PlatformAction["$kind"]]: (performer: PlatformActionPerformer, value: Extract<PlatformAction, { $kind: K }>) => void;
+}> = Object.freeze({
+    AddFolderToSidebarSelection: (performer, value) => { performer.addFolderToSidebarSelection(value); },
+    AddTabToSidebarSelection: (performer, value) => { performer.addTabToSidebarSelection(value); },
+    ApplyPageZoom: (performer, value) => { performer.applyPageZoom(value); },
+    BeginFolderRename: (performer, value) => { performer.beginFolderRename(value); },
+    BeginSpaceRename: (performer, value) => { performer.beginSpaceRename(value); },
+    BeginSplitGroupRename: (performer, value) => { performer.beginSplitGroupRename(value); },
+    BeginTabRename: (performer, value) => { performer.beginTabRename(value); },
+    CheckForUpdates: (performer, value) => { performer.checkForUpdates(value); },
+    ClearSidebarSelection: (performer, value) => { performer.clearSidebarSelection(value); },
+    CloseHostWindow: (performer, value) => { performer.closeHostWindow(value); },
+    ClosePrivateBrowsing: (performer, value) => { performer.closePrivateBrowsing(value); },
+    ConfirmClearHistory: (performer, value) => { performer.confirmClearHistory(value); },
+    ConfirmDeleteFolder: (performer, value) => { performer.confirmDeleteFolder(value); },
+    ConfirmDeleteSpace: (performer, value) => { performer.confirmDeleteSpace(value); },
+    ConfirmDeleteSpaceWithSubSpaces: (performer, value) => { performer.confirmDeleteSpaceWithSubSpaces(value); },
+    ConfirmJoinSpaceGroup: (performer, value) => { performer.confirmJoinSpaceGroup(value); },
+    ConfirmRemoveExtension: (performer, value) => { performer.confirmRemoveExtension(value); },
+    ConfirmSeparateSpace: (performer, value) => { performer.confirmSeparateSpace(value); },
+    CopyPlainText: (performer, value) => { performer.copyPlainText(value); },
+    EditSpaceCrest: (performer, value) => { performer.editSpaceCrest(value); },
+    ExportPageAsPdf: (performer, value) => { performer.exportPageAsPdf(value); },
+    FindNextInPage: (performer, value) => { performer.findNextInPage(value); },
+    FindPreviousInPage: (performer, value) => { performer.findPreviousInPage(value); },
+    OpenBlankWindow: (performer, value) => { performer.openBlankWindow(value); },
+    OpenDownloadFile: (performer, value) => { performer.openDownloadFile(value); },
+    OpenGettingStarted: (performer, value) => { performer.openGettingStarted(value); },
+    OpenLocalFile: (performer, value) => { performer.openLocalFile(value); },
+    OpenLocationPalette: (performer, value) => { performer.openLocationPalette(value); },
+    OpenNewTabPalette: (performer, value) => { performer.openNewTabPalette(value); },
+    OpenNextExtension: (performer, value) => { performer.openNextExtension(value); },
+    OpenNormalWindow: (performer, value) => { performer.openNormalWindow(value); },
+    OpenPrivateWindow: (performer, value) => { performer.openPrivateWindow(value); },
+    OpenQuickWindow: (performer, value) => { performer.openQuickWindow(value); },
+    OpenSettings: (performer, value) => { performer.openSettings(value); },
+    OpenSpaceAppearance: (performer, value) => { performer.openSpaceAppearance(value); },
+    PickFolderColor: (performer, value) => { performer.pickFolderColor(value); },
+    PickFolderIcon: (performer, value) => { performer.pickFolderIcon(value); },
+    PickSplitGroupColor: (performer, value) => { performer.pickSplitGroupColor(value); },
+    PickSplitGroupIcon: (performer, value) => { performer.pickSplitGroupIcon(value); },
+    PickTabIcon: (performer, value) => { performer.pickTabIcon(value); },
+    PresentFindInPage: (performer, value) => { performer.presentFindInPage(value); },
+    PrintHostPage: (performer, value) => { performer.printHostPage(value); },
+    PromotePeekToSpace: (performer, value) => { performer.promotePeekToSpace(value); },
+    RefreshExtensionActions: (performer, value) => { performer.refreshExtensionActions(value); },
+    RefreshHostPageIcon: (performer, value) => { performer.refreshHostPageIcon(value); },
+    ReloadHostPage: (performer, value) => { performer.reloadHostPage(value); },
+    ReloadHostPageFromOrigin: (performer, value) => { performer.reloadHostPageFromOrigin(value); },
+    ReselectSidebarItems: (performer, value) => { performer.reselectSidebarItems(value); },
+    RevealDownloadInFolder: (performer, value) => { performer.revealDownloadInFolder(value); },
+    SavePageAsWebArchive: (performer, value) => { performer.savePageAsWebArchive(value); },
+    SelectAllSidebarItems: (performer, value) => { performer.selectAllSidebarItems(value); },
+    ShowAbout: (performer, value) => { performer.showAbout(value); },
+    ShowArtworkCredits: (performer, value) => { performer.showArtworkCredits(value); },
+    ShowPasswords: (performer, value) => { performer.showPasswords(value); },
+    ShowRejectionNotice: (performer, value) => { performer.showRejectionNotice(value); },
+    ShowWebInspector: (performer, value) => { performer.showWebInspector(value); },
+    ShowWebInspectorPanel: (performer, value) => { performer.showWebInspectorPanel(value); },
+    StartElementBlocking: (performer, value) => { performer.startElementBlocking(value); },
+    StopHostPage: (performer, value) => { performer.stopHostPage(value); },
+    StopHostTabSharing: (performer, value) => { performer.stopHostTabSharing(value); },
+    TidyOpenTabs: (performer, value) => { performer.tidyOpenTabs(value); },
+    ToggleDeveloperToolbar: (performer, value) => { performer.toggleDeveloperToolbar(value); },
+    TogglePageCapture: (performer, value) => { performer.togglePageCapture(value); },
+    ToggleReaderMode: (performer, value) => { performer.toggleReaderMode(value); },
+    ToggleSidebar: (performer, value) => { performer.toggleSidebar(value); },
+    ToggleTranslationToolbar: (performer, value) => { performer.toggleTranslationToolbar(value); },
+    TranslateHostPage: (performer, value) => { performer.translateHostPage(value); },
+    UnloadHostTabs: (performer, value) => { performer.unloadHostTabs(value); },
+});
+/** Forwards `value` to the matching method on `performer`. */
+export function performPlatformAction(value: PlatformAction, performer: PlatformActionPerformer): void {
+    if (!Object.hasOwn(platformActionPerformers, value.$kind))
+        throw new Error(`Unknown PlatformAction kind: ${(value as { $kind: string }).$kind}.`);
+    (platformActionPerformers[value.$kind] as (performer: PlatformActionPerformer, value: PlatformAction) => void)(performer, value);
+}
 
 /** The members of `Intent` that derive from the core's `AgentIntent`. */
 export type AgentIntent =
@@ -18758,90 +19413,88 @@ export function readQuery(reader: WireReader): Query {
         case 36: return readDetachedSession(reader);
         case 37: return readDockMenu(reader);
         case 38: return readDocumentCosmetics(reader);
-        case 39: return readDownloadBadge(reader);
-        case 40: return readDownloadRisk(reader);
-        case 41: return readDropTargets(reader);
-        case 42: return readDueFilterDownloads(reader);
-        case 43: return readEnforcedLimits(reader);
-        case 44: return readEngineWindowPlacement(reader);
-        case 45: return readEscapedAddress(reader);
-        case 46: return readExportWorkspace(reader);
-        case 47: return readExtensionCopyDestinations(reader);
-        case 48: return readExternalLocalDocument(reader);
-        case 49: return readExternalWebLink(reader);
-        case 50: return readFallbackTab(reader);
-        case 51: return readFindChromiumBrowsers(reader);
-        case 52: return readFindImportData(reader);
-        case 53: return readFirstInstallSession(reader);
-        case 54: return readFolderDeletionTabs(reader);
-        case 55: return readGetAgentPreferences(reader);
-        case 56: return readGetEnginePreferences(reader);
-        case 57: return readGetFilterLists(reader);
-        case 58: return readGetSiteContentBlocking(reader);
-        case 59: return readHistoryAddresses(reader);
-        case 60: return readHttpAuthenticationChallengePlan(reader);
-        case 61: return readHttpAuthenticationSavePlan(reader);
-        case 62: return readImportPasswordDestinations(reader);
-        case 63: return readImportPreview(reader);
-        case 64: return readLanguagesMatching(reader);
-        case 65: return readLaunchIsolation(reader);
-        case 66: return readLaunchPlan(reader);
-        case 67: return readLaunchSetup(reader);
-        case 68: return readLaunchWindows(reader);
-        case 69: return readLinkToCopy(reader);
-        case 70: return readLocalDevelopmentAddress(reader);
-        case 71: return readMediaSessionOrder(reader);
-        case 72: return readMediaSessionReport(reader);
-        case 73: return readMostRecentCredential(reader);
-        case 74: return readNormalizeBranding(reader);
-        case 75: return readNotificationDisplayCheck(reader);
-        case 76: return readNotificationPermissionRequest(reader);
-        case 77: return readNumberedSelections(reader);
-        case 78: return readOneTimeCode(reader);
-        case 79: return readOpenedWindowSelection(reader);
-        case 80: return readPageBlocksElements(reader);
-        case 81: return readPageHistoryEntries(reader);
-        case 82: return readPageScriptlets(reader);
-        case 83: return readPaletteLimiting(reader);
-        case 84: return readPaletteOffering(reader);
-        case 85: return readPaletteSectionMove(reader);
-        case 86: return readPaletteSectionOrder(reader);
-        case 87: return readPaletteSuggestions(reader);
-        case 88: return readParseCodeSetup(reader);
-        case 89: return readPasskeyAccess(reader);
-        case 90: return readPasswordHealth(reader);
-        case 91: return readPasswordImportPreview(reader);
-        case 92: return readPendingSave(reader);
-        case 93: return readPendingUploads(reader);
-        case 94: return readPresentPage(reader);
-        case 95: return readProfileNotificationDisplayCheck(reader);
-        case 96: return readReadArchive(reader);
-        case 97: return readReadImport(reader);
-        case 98: return readRecentTabs(reader);
-        case 99: return readRecordsToUpload(reader);
-        case 100: return readResolveAddress(reader);
-        case 101: return readRouteExternalLink(reader);
-        case 102: return readRouteLocalDocument(reader);
-        case 103: return readSamePage(reader);
-        case 104: return readSavedSiteZoom(reader);
-        case 105: return readSchemeHandling(reader);
-        case 106: return readSearchProviderPreview(reader);
-        case 107: return readSecureOriginCheck(reader);
-        case 108: return readSelectionPreview(reader);
-        case 109: return readSelectionSearch(reader);
-        case 110: return readSiteDecision(reader);
-        case 111: return readSpaceSearch(reader);
-        case 112: return readSplitJoinCandidate(reader);
-        case 113: return readSpreadOneTimeCode(reader);
-        case 114: return readStrongPassword(reader);
-        case 115: return readSwipeNeighbors(reader);
-        case 116: return readSystemPasswordOffer(reader);
-        case 117: return readSystemPasswordWriteThrough(reader);
-        case 118: return readTranslationChoice(reader);
-        case 119: return readUtilityList(reader);
-        case 120: return readWearHouseCrest(reader);
-        case 121: return readWindowToReopen(reader);
-        case 122: return readWriteCodeSetup(reader);
+        case 39: return readDownloadRisk(reader);
+        case 40: return readDropTargets(reader);
+        case 41: return readDueFilterDownloads(reader);
+        case 42: return readEnforcedLimits(reader);
+        case 43: return readEngineWindowPlacement(reader);
+        case 44: return readEscapedAddress(reader);
+        case 45: return readExportWorkspace(reader);
+        case 46: return readExtensionCopyDestinations(reader);
+        case 47: return readExternalLocalDocument(reader);
+        case 48: return readExternalWebLink(reader);
+        case 49: return readFallbackTab(reader);
+        case 50: return readFindChromiumBrowsers(reader);
+        case 51: return readFindImportData(reader);
+        case 52: return readFirstInstallSession(reader);
+        case 53: return readFolderDeletionTabs(reader);
+        case 54: return readGetAgentPreferences(reader);
+        case 55: return readGetEnginePreferences(reader);
+        case 56: return readGetFilterLists(reader);
+        case 57: return readGetSiteContentBlocking(reader);
+        case 58: return readHistoryAddresses(reader);
+        case 59: return readHttpAuthenticationChallengePlan(reader);
+        case 60: return readHttpAuthenticationSavePlan(reader);
+        case 61: return readImportPasswordDestinations(reader);
+        case 62: return readImportPreview(reader);
+        case 63: return readLanguagesMatching(reader);
+        case 64: return readLaunchIsolation(reader);
+        case 65: return readLaunchPlan(reader);
+        case 66: return readLaunchSetup(reader);
+        case 67: return readLaunchWindows(reader);
+        case 68: return readLinkToCopy(reader);
+        case 69: return readLocalDevelopmentAddress(reader);
+        case 70: return readMediaSessionOrder(reader);
+        case 71: return readMediaSessionReport(reader);
+        case 72: return readMostRecentCredential(reader);
+        case 73: return readNormalizeBranding(reader);
+        case 74: return readNotificationDisplayCheck(reader);
+        case 75: return readNotificationPermissionRequest(reader);
+        case 76: return readNumberedSelections(reader);
+        case 77: return readOneTimeCode(reader);
+        case 78: return readOpenedWindowSelection(reader);
+        case 79: return readPageBlocksElements(reader);
+        case 80: return readPageHistoryEntries(reader);
+        case 81: return readPageScriptlets(reader);
+        case 82: return readPaletteLimiting(reader);
+        case 83: return readPaletteOffering(reader);
+        case 84: return readPaletteSectionMove(reader);
+        case 85: return readPaletteSectionOrder(reader);
+        case 86: return readPaletteSuggestions(reader);
+        case 87: return readParseCodeSetup(reader);
+        case 88: return readPasskeyAccess(reader);
+        case 89: return readPasswordHealth(reader);
+        case 90: return readPasswordImportPreview(reader);
+        case 91: return readPendingSave(reader);
+        case 92: return readPendingUploads(reader);
+        case 93: return readPresentPage(reader);
+        case 94: return readProfileNotificationDisplayCheck(reader);
+        case 95: return readReadArchive(reader);
+        case 96: return readReadImport(reader);
+        case 97: return readRecentTabs(reader);
+        case 98: return readRecordsToUpload(reader);
+        case 99: return readResolveAddress(reader);
+        case 100: return readRouteExternalLink(reader);
+        case 101: return readRouteLocalDocument(reader);
+        case 102: return readSamePage(reader);
+        case 103: return readSavedSiteZoom(reader);
+        case 104: return readSchemeHandling(reader);
+        case 105: return readSearchProviderPreview(reader);
+        case 106: return readSecureOriginCheck(reader);
+        case 107: return readSelectionPreview(reader);
+        case 108: return readSelectionSearch(reader);
+        case 109: return readSiteDecision(reader);
+        case 110: return readSpaceSearch(reader);
+        case 111: return readSplitJoinCandidate(reader);
+        case 112: return readSpreadOneTimeCode(reader);
+        case 113: return readStrongPassword(reader);
+        case 114: return readSwipeNeighbors(reader);
+        case 115: return readSystemPasswordOffer(reader);
+        case 116: return readSystemPasswordWriteThrough(reader);
+        case 117: return readTranslationChoice(reader);
+        case 118: return readWearHouseCrest(reader);
+        case 119: return readWindowToReopen(reader);
+        case 120: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -18887,90 +19540,88 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "DetachedSession": writer.writeTag(36); writeDetachedSession(writer, value); break;
         case "DockMenu": writer.writeTag(37); writeDockMenu(writer, value); break;
         case "DocumentCosmetics": writer.writeTag(38); writeDocumentCosmetics(writer, value); break;
-        case "DownloadBadge": writer.writeTag(39); writeDownloadBadge(writer, value); break;
-        case "DownloadRisk": writer.writeTag(40); writeDownloadRisk(writer, value); break;
-        case "DropTargets": writer.writeTag(41); writeDropTargets(writer, value); break;
-        case "DueFilterDownloads": writer.writeTag(42); writeDueFilterDownloads(writer, value); break;
-        case "EnforcedLimits": writer.writeTag(43); writeEnforcedLimits(writer, value); break;
-        case "EngineWindowPlacement": writer.writeTag(44); writeEngineWindowPlacement(writer, value); break;
-        case "EscapedAddress": writer.writeTag(45); writeEscapedAddress(writer, value); break;
-        case "ExportWorkspace": writer.writeTag(46); writeExportWorkspace(writer, value); break;
-        case "ExtensionCopyDestinations": writer.writeTag(47); writeExtensionCopyDestinations(writer, value); break;
-        case "ExternalLocalDocument": writer.writeTag(48); writeExternalLocalDocument(writer, value); break;
-        case "ExternalWebLink": writer.writeTag(49); writeExternalWebLink(writer, value); break;
-        case "FallbackTab": writer.writeTag(50); writeFallbackTab(writer, value); break;
-        case "FindChromiumBrowsers": writer.writeTag(51); writeFindChromiumBrowsers(writer, value); break;
-        case "FindImportData": writer.writeTag(52); writeFindImportData(writer, value); break;
-        case "FirstInstallSession": writer.writeTag(53); writeFirstInstallSession(writer, value); break;
-        case "FolderDeletionTabs": writer.writeTag(54); writeFolderDeletionTabs(writer, value); break;
-        case "GetAgentPreferences": writer.writeTag(55); writeGetAgentPreferences(writer, value); break;
-        case "GetEnginePreferences": writer.writeTag(56); writeGetEnginePreferences(writer, value); break;
-        case "GetFilterLists": writer.writeTag(57); writeGetFilterLists(writer, value); break;
-        case "GetSiteContentBlocking": writer.writeTag(58); writeGetSiteContentBlocking(writer, value); break;
-        case "HistoryAddresses": writer.writeTag(59); writeHistoryAddresses(writer, value); break;
-        case "HttpAuthenticationChallengePlan": writer.writeTag(60); writeHttpAuthenticationChallengePlan(writer, value); break;
-        case "HttpAuthenticationSavePlan": writer.writeTag(61); writeHttpAuthenticationSavePlan(writer, value); break;
-        case "ImportPasswordDestinations": writer.writeTag(62); writeImportPasswordDestinations(writer, value); break;
-        case "ImportPreview": writer.writeTag(63); writeImportPreview(writer, value); break;
-        case "LanguagesMatching": writer.writeTag(64); writeLanguagesMatching(writer, value); break;
-        case "LaunchIsolation": writer.writeTag(65); writeLaunchIsolation(writer, value); break;
-        case "LaunchPlan": writer.writeTag(66); writeLaunchPlan(writer, value); break;
-        case "LaunchSetup": writer.writeTag(67); writeLaunchSetup(writer, value); break;
-        case "LaunchWindows": writer.writeTag(68); writeLaunchWindows(writer, value); break;
-        case "LinkToCopy": writer.writeTag(69); writeLinkToCopy(writer, value); break;
-        case "LocalDevelopmentAddress": writer.writeTag(70); writeLocalDevelopmentAddress(writer, value); break;
-        case "MediaSessionOrder": writer.writeTag(71); writeMediaSessionOrder(writer, value); break;
-        case "MediaSessionReport": writer.writeTag(72); writeMediaSessionReport(writer, value); break;
-        case "MostRecentCredential": writer.writeTag(73); writeMostRecentCredential(writer, value); break;
-        case "NormalizeBranding": writer.writeTag(74); writeNormalizeBranding(writer, value); break;
-        case "NotificationDisplayCheck": writer.writeTag(75); writeNotificationDisplayCheck(writer, value); break;
-        case "NotificationPermissionRequest": writer.writeTag(76); writeNotificationPermissionRequest(writer, value); break;
-        case "NumberedSelections": writer.writeTag(77); writeNumberedSelections(writer, value); break;
-        case "OneTimeCode": writer.writeTag(78); writeOneTimeCode(writer, value); break;
-        case "OpenedWindowSelection": writer.writeTag(79); writeOpenedWindowSelection(writer, value); break;
-        case "PageBlocksElements": writer.writeTag(80); writePageBlocksElements(writer, value); break;
-        case "PageHistoryEntries": writer.writeTag(81); writePageHistoryEntries(writer, value); break;
-        case "PageScriptlets": writer.writeTag(82); writePageScriptlets(writer, value); break;
-        case "PaletteLimiting": writer.writeTag(83); writePaletteLimiting(writer, value); break;
-        case "PaletteOffering": writer.writeTag(84); writePaletteOffering(writer, value); break;
-        case "PaletteSectionMove": writer.writeTag(85); writePaletteSectionMove(writer, value); break;
-        case "PaletteSectionOrder": writer.writeTag(86); writePaletteSectionOrder(writer, value); break;
-        case "PaletteSuggestions": writer.writeTag(87); writePaletteSuggestions(writer, value); break;
-        case "ParseCodeSetup": writer.writeTag(88); writeParseCodeSetup(writer, value); break;
-        case "PasskeyAccess": writer.writeTag(89); writePasskeyAccess(writer, value); break;
-        case "PasswordHealth": writer.writeTag(90); writePasswordHealth(writer, value); break;
-        case "PasswordImportPreview": writer.writeTag(91); writePasswordImportPreview(writer, value); break;
-        case "PendingSave": writer.writeTag(92); writePendingSave(writer, value); break;
-        case "PendingUploads": writer.writeTag(93); writePendingUploads(writer, value); break;
-        case "PresentPage": writer.writeTag(94); writePresentPage(writer, value); break;
-        case "ProfileNotificationDisplayCheck": writer.writeTag(95); writeProfileNotificationDisplayCheck(writer, value); break;
-        case "ReadArchive": writer.writeTag(96); writeReadArchive(writer, value); break;
-        case "ReadImport": writer.writeTag(97); writeReadImport(writer, value); break;
-        case "RecentTabs": writer.writeTag(98); writeRecentTabs(writer, value); break;
-        case "RecordsToUpload": writer.writeTag(99); writeRecordsToUpload(writer, value); break;
-        case "ResolveAddress": writer.writeTag(100); writeResolveAddress(writer, value); break;
-        case "RouteExternalLink": writer.writeTag(101); writeRouteExternalLink(writer, value); break;
-        case "RouteLocalDocument": writer.writeTag(102); writeRouteLocalDocument(writer, value); break;
-        case "SamePage": writer.writeTag(103); writeSamePage(writer, value); break;
-        case "SavedSiteZoom": writer.writeTag(104); writeSavedSiteZoom(writer, value); break;
-        case "SchemeHandling": writer.writeTag(105); writeSchemeHandling(writer, value); break;
-        case "SearchProviderPreview": writer.writeTag(106); writeSearchProviderPreview(writer, value); break;
-        case "SecureOriginCheck": writer.writeTag(107); writeSecureOriginCheck(writer, value); break;
-        case "SelectionPreview": writer.writeTag(108); writeSelectionPreview(writer, value); break;
-        case "SelectionSearch": writer.writeTag(109); writeSelectionSearch(writer, value); break;
-        case "SiteDecision": writer.writeTag(110); writeSiteDecision(writer, value); break;
-        case "SpaceSearch": writer.writeTag(111); writeSpaceSearch(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(112); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(113); writeSpreadOneTimeCode(writer, value); break;
-        case "StrongPassword": writer.writeTag(114); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(115); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(116); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(117); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TranslationChoice": writer.writeTag(118); writeTranslationChoice(writer, value); break;
-        case "UtilityList": writer.writeTag(119); writeUtilityList(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(120); writeWearHouseCrest(writer, value); break;
-        case "WindowToReopen": writer.writeTag(121); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(122); writeWriteCodeSetup(writer, value); break;
+        case "DownloadRisk": writer.writeTag(39); writeDownloadRisk(writer, value); break;
+        case "DropTargets": writer.writeTag(40); writeDropTargets(writer, value); break;
+        case "DueFilterDownloads": writer.writeTag(41); writeDueFilterDownloads(writer, value); break;
+        case "EnforcedLimits": writer.writeTag(42); writeEnforcedLimits(writer, value); break;
+        case "EngineWindowPlacement": writer.writeTag(43); writeEngineWindowPlacement(writer, value); break;
+        case "EscapedAddress": writer.writeTag(44); writeEscapedAddress(writer, value); break;
+        case "ExportWorkspace": writer.writeTag(45); writeExportWorkspace(writer, value); break;
+        case "ExtensionCopyDestinations": writer.writeTag(46); writeExtensionCopyDestinations(writer, value); break;
+        case "ExternalLocalDocument": writer.writeTag(47); writeExternalLocalDocument(writer, value); break;
+        case "ExternalWebLink": writer.writeTag(48); writeExternalWebLink(writer, value); break;
+        case "FallbackTab": writer.writeTag(49); writeFallbackTab(writer, value); break;
+        case "FindChromiumBrowsers": writer.writeTag(50); writeFindChromiumBrowsers(writer, value); break;
+        case "FindImportData": writer.writeTag(51); writeFindImportData(writer, value); break;
+        case "FirstInstallSession": writer.writeTag(52); writeFirstInstallSession(writer, value); break;
+        case "FolderDeletionTabs": writer.writeTag(53); writeFolderDeletionTabs(writer, value); break;
+        case "GetAgentPreferences": writer.writeTag(54); writeGetAgentPreferences(writer, value); break;
+        case "GetEnginePreferences": writer.writeTag(55); writeGetEnginePreferences(writer, value); break;
+        case "GetFilterLists": writer.writeTag(56); writeGetFilterLists(writer, value); break;
+        case "GetSiteContentBlocking": writer.writeTag(57); writeGetSiteContentBlocking(writer, value); break;
+        case "HistoryAddresses": writer.writeTag(58); writeHistoryAddresses(writer, value); break;
+        case "HttpAuthenticationChallengePlan": writer.writeTag(59); writeHttpAuthenticationChallengePlan(writer, value); break;
+        case "HttpAuthenticationSavePlan": writer.writeTag(60); writeHttpAuthenticationSavePlan(writer, value); break;
+        case "ImportPasswordDestinations": writer.writeTag(61); writeImportPasswordDestinations(writer, value); break;
+        case "ImportPreview": writer.writeTag(62); writeImportPreview(writer, value); break;
+        case "LanguagesMatching": writer.writeTag(63); writeLanguagesMatching(writer, value); break;
+        case "LaunchIsolation": writer.writeTag(64); writeLaunchIsolation(writer, value); break;
+        case "LaunchPlan": writer.writeTag(65); writeLaunchPlan(writer, value); break;
+        case "LaunchSetup": writer.writeTag(66); writeLaunchSetup(writer, value); break;
+        case "LaunchWindows": writer.writeTag(67); writeLaunchWindows(writer, value); break;
+        case "LinkToCopy": writer.writeTag(68); writeLinkToCopy(writer, value); break;
+        case "LocalDevelopmentAddress": writer.writeTag(69); writeLocalDevelopmentAddress(writer, value); break;
+        case "MediaSessionOrder": writer.writeTag(70); writeMediaSessionOrder(writer, value); break;
+        case "MediaSessionReport": writer.writeTag(71); writeMediaSessionReport(writer, value); break;
+        case "MostRecentCredential": writer.writeTag(72); writeMostRecentCredential(writer, value); break;
+        case "NormalizeBranding": writer.writeTag(73); writeNormalizeBranding(writer, value); break;
+        case "NotificationDisplayCheck": writer.writeTag(74); writeNotificationDisplayCheck(writer, value); break;
+        case "NotificationPermissionRequest": writer.writeTag(75); writeNotificationPermissionRequest(writer, value); break;
+        case "NumberedSelections": writer.writeTag(76); writeNumberedSelections(writer, value); break;
+        case "OneTimeCode": writer.writeTag(77); writeOneTimeCode(writer, value); break;
+        case "OpenedWindowSelection": writer.writeTag(78); writeOpenedWindowSelection(writer, value); break;
+        case "PageBlocksElements": writer.writeTag(79); writePageBlocksElements(writer, value); break;
+        case "PageHistoryEntries": writer.writeTag(80); writePageHistoryEntries(writer, value); break;
+        case "PageScriptlets": writer.writeTag(81); writePageScriptlets(writer, value); break;
+        case "PaletteLimiting": writer.writeTag(82); writePaletteLimiting(writer, value); break;
+        case "PaletteOffering": writer.writeTag(83); writePaletteOffering(writer, value); break;
+        case "PaletteSectionMove": writer.writeTag(84); writePaletteSectionMove(writer, value); break;
+        case "PaletteSectionOrder": writer.writeTag(85); writePaletteSectionOrder(writer, value); break;
+        case "PaletteSuggestions": writer.writeTag(86); writePaletteSuggestions(writer, value); break;
+        case "ParseCodeSetup": writer.writeTag(87); writeParseCodeSetup(writer, value); break;
+        case "PasskeyAccess": writer.writeTag(88); writePasskeyAccess(writer, value); break;
+        case "PasswordHealth": writer.writeTag(89); writePasswordHealth(writer, value); break;
+        case "PasswordImportPreview": writer.writeTag(90); writePasswordImportPreview(writer, value); break;
+        case "PendingSave": writer.writeTag(91); writePendingSave(writer, value); break;
+        case "PendingUploads": writer.writeTag(92); writePendingUploads(writer, value); break;
+        case "PresentPage": writer.writeTag(93); writePresentPage(writer, value); break;
+        case "ProfileNotificationDisplayCheck": writer.writeTag(94); writeProfileNotificationDisplayCheck(writer, value); break;
+        case "ReadArchive": writer.writeTag(95); writeReadArchive(writer, value); break;
+        case "ReadImport": writer.writeTag(96); writeReadImport(writer, value); break;
+        case "RecentTabs": writer.writeTag(97); writeRecentTabs(writer, value); break;
+        case "RecordsToUpload": writer.writeTag(98); writeRecordsToUpload(writer, value); break;
+        case "ResolveAddress": writer.writeTag(99); writeResolveAddress(writer, value); break;
+        case "RouteExternalLink": writer.writeTag(100); writeRouteExternalLink(writer, value); break;
+        case "RouteLocalDocument": writer.writeTag(101); writeRouteLocalDocument(writer, value); break;
+        case "SamePage": writer.writeTag(102); writeSamePage(writer, value); break;
+        case "SavedSiteZoom": writer.writeTag(103); writeSavedSiteZoom(writer, value); break;
+        case "SchemeHandling": writer.writeTag(104); writeSchemeHandling(writer, value); break;
+        case "SearchProviderPreview": writer.writeTag(105); writeSearchProviderPreview(writer, value); break;
+        case "SecureOriginCheck": writer.writeTag(106); writeSecureOriginCheck(writer, value); break;
+        case "SelectionPreview": writer.writeTag(107); writeSelectionPreview(writer, value); break;
+        case "SelectionSearch": writer.writeTag(108); writeSelectionSearch(writer, value); break;
+        case "SiteDecision": writer.writeTag(109); writeSiteDecision(writer, value); break;
+        case "SpaceSearch": writer.writeTag(110); writeSpaceSearch(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(111); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(112); writeSpreadOneTimeCode(writer, value); break;
+        case "StrongPassword": writer.writeTag(113); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(114); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(115); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(116); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TranslationChoice": writer.writeTag(117); writeTranslationChoice(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(118); writeWearHouseCrest(writer, value); break;
+        case "WindowToReopen": writer.writeTag(119); writeWindowToReopen(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(120); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -19017,7 +19668,6 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "DetachedSession": return (readSessionState(reader)) as unknown as AnswerOfQuery<Q>;
         case "DockMenu": return (readDockMenuContent(reader)) as unknown as AnswerOfQuery<Q>;
         case "DocumentCosmetics": return (readCosmeticFilters(reader)) as unknown as AnswerOfQuery<Q>;
-        case "DownloadBadge": return (readDownloadBadgeState(reader)) as unknown as AnswerOfQuery<Q>;
         case "DownloadRisk": return (readDownloadRiskVerdict(reader)) as unknown as AnswerOfQuery<Q>;
         case "DropTargets": return (readDropTargetList(reader)) as unknown as AnswerOfQuery<Q>;
         case "DueFilterDownloads": return (reader.readList(() => readFilterDownload(reader))) as unknown as AnswerOfQuery<Q>;
@@ -19097,7 +19747,6 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SystemPasswordOffer": return (readSystemPasswordOfferDecision(reader)) as unknown as AnswerOfQuery<Q>;
         case "SystemPasswordWriteThrough": return (readSystemPasswordWriteThroughSupport(reader)) as unknown as AnswerOfQuery<Q>;
         case "TranslationChoice": return (readTranslationDecision(reader)) as unknown as AnswerOfQuery<Q>;
-        case "UtilityList": return (readUtilityListAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "WearHouseCrest": return (readNormalizedBranding(reader)) as unknown as AnswerOfQuery<Q>;
         case "WindowToReopen": return (readReopenedWindow(reader)) as unknown as AnswerOfQuery<Q>;
         case "WriteCodeSetup": return (readCodeSetupLink(reader)) as unknown as AnswerOfQuery<Q>;
@@ -19301,11 +19950,6 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "DocumentCosmetics": {
             const answer = value as QueryAnswers["DocumentCosmetics"];
             writeCosmeticFilters(writer, answer);
-            break;
-        }
-        case "DownloadBadge": {
-            const answer = value as QueryAnswers["DownloadBadge"];
-            writeDownloadBadgeState(writer, answer);
             break;
         }
         case "DownloadRisk": {
@@ -19710,11 +20354,6 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "TranslationChoice": {
             const answer = value as QueryAnswers["TranslationChoice"];
             writeTranslationDecision(writer, answer);
-            break;
-        }
-        case "UtilityList": {
-            const answer = value as QueryAnswers["UtilityList"];
-            writeUtilityListAnswer(writer, answer);
             break;
         }
         case "WearHouseCrest": {
@@ -20475,6 +21114,228 @@ export function writeEngineQuestionAnswer<Q extends EngineQuestion>(question: Q,
     }
 }
 
+export function readMenuChoice(reader: WireReader): MenuChoice {
+    const tag = reader.readTag();
+    throw new Error(`Unknown MenuChoice tag ${tag}.`);
+}
+
+export function writeMenuChoice(_writer: WireWriter, value: MenuChoice): void {
+    throw new Error(`Not a contract MenuChoice: ${(value as { $kind: string }).$kind}.`);
+}
+
+export function readMenuIcon(reader: WireReader): MenuIcon {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readSpaceCrestMenuIcon(reader);
+        case 1: return readSymbolMenuIcon(reader);
+        case 2: return readTintedSymbolMenuIcon(reader);
+        default: throw new Error(`Unknown MenuIcon tag ${tag}.`);
+    }
+}
+
+export function writeMenuIcon(writer: WireWriter, value: MenuIcon): void {
+    switch (value.$kind) {
+        case "SpaceCrestMenuIcon": writer.writeTag(0); writeSpaceCrestMenuIcon(writer, value); break;
+        case "SymbolMenuIcon": writer.writeTag(1); writeSymbolMenuIcon(writer, value); break;
+        case "TintedSymbolMenuIcon": writer.writeTag(2); writeTintedSymbolMenuIcon(writer, value); break;
+        default: throw new Error(`Not a contract MenuIcon: ${(value as { $kind: string }).$kind}.`);
+    }
+}
+
+export function readMenuRow(reader: WireReader): MenuRow {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readMenuActionRow(reader);
+        case 1: return readMenuNoteRow(reader);
+        case 2: return readMenuSectionHeaderRow(reader);
+        case 3: return readMenuSeparatorRow(reader);
+        case 4: return readMenuSubmenuRow(reader);
+        case 5: return readMenuToggleRow(reader);
+        default: throw new Error(`Unknown MenuRow tag ${tag}.`);
+    }
+}
+
+export function readMenuTitle(reader: WireReader): string {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: {
+            const value = readShortcutCommand(reader);
+            return value.menuTitle ?? value.title;
+        }
+        case 1: {
+            const value = readMenuLabel(reader);
+            const count = reader.readInt32();
+            if (!value.text.includes("%lld"))
+                throw new Error(`MenuLabel ${value.name} does not take a count.`);
+            return value.text.replace("%lld", () => count.toLocaleString());
+        }
+        case 2: {
+            const value = readMenuLabel(reader);
+            if (value.text.includes("%lld") || value.text.includes("%@"))
+                throw new Error(`MenuLabel ${value.name} has no plain text.`);
+            return value.text;
+        }
+        case 3: return reader.readString();
+        case 4: {
+            const value = readMenuLabel(reader);
+            const argument = reader.readString();
+            if (!value.text.includes("%@"))
+                throw new Error(`MenuLabel ${value.name} does not take a text argument.`);
+            return value.text.replace("%@", () => argument);
+        }
+        default: throw new Error(`Unknown MenuTitle tag ${tag}.`);
+    }
+}
+
+export function readPlatformAction(reader: WireReader): PlatformAction {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readAddFolderToSidebarSelection(reader);
+        case 1: return readAddTabToSidebarSelection(reader);
+        case 2: return readApplyPageZoom(reader);
+        case 3: return readBeginFolderRename(reader);
+        case 4: return readBeginSpaceRename(reader);
+        case 5: return readBeginSplitGroupRename(reader);
+        case 6: return readBeginTabRename(reader);
+        case 7: return readCheckForUpdates(reader);
+        case 8: return readClearSidebarSelection(reader);
+        case 9: return readCloseHostWindow(reader);
+        case 10: return readClosePrivateBrowsing(reader);
+        case 11: return readConfirmClearHistory(reader);
+        case 12: return readConfirmDeleteFolder(reader);
+        case 13: return readConfirmDeleteSpace(reader);
+        case 14: return readConfirmDeleteSpaceWithSubSpaces(reader);
+        case 15: return readConfirmJoinSpaceGroup(reader);
+        case 16: return readConfirmRemoveExtension(reader);
+        case 17: return readConfirmSeparateSpace(reader);
+        case 18: return readCopyPlainText(reader);
+        case 19: return readEditSpaceCrest(reader);
+        case 20: return readExportPageAsPdf(reader);
+        case 21: return readFindNextInPage(reader);
+        case 22: return readFindPreviousInPage(reader);
+        case 23: return readOpenBlankWindow(reader);
+        case 24: return readOpenDownloadFile(reader);
+        case 25: return readOpenGettingStarted(reader);
+        case 26: return readOpenLocalFile(reader);
+        case 27: return readOpenLocationPalette(reader);
+        case 28: return readOpenNewTabPalette(reader);
+        case 29: return readOpenNextExtension(reader);
+        case 30: return readOpenNormalWindow(reader);
+        case 31: return readOpenPrivateWindow(reader);
+        case 32: return readOpenQuickWindow(reader);
+        case 33: return readOpenSettings(reader);
+        case 34: return readOpenSpaceAppearance(reader);
+        case 35: return readPickFolderColor(reader);
+        case 36: return readPickFolderIcon(reader);
+        case 37: return readPickSplitGroupColor(reader);
+        case 38: return readPickSplitGroupIcon(reader);
+        case 39: return readPickTabIcon(reader);
+        case 40: return readPresentFindInPage(reader);
+        case 41: return readPrintHostPage(reader);
+        case 42: return readPromotePeekToSpace(reader);
+        case 43: return readRefreshExtensionActions(reader);
+        case 44: return readRefreshHostPageIcon(reader);
+        case 45: return readReloadHostPage(reader);
+        case 46: return readReloadHostPageFromOrigin(reader);
+        case 47: return readReselectSidebarItems(reader);
+        case 48: return readRevealDownloadInFolder(reader);
+        case 49: return readSavePageAsWebArchive(reader);
+        case 50: return readSelectAllSidebarItems(reader);
+        case 51: return readShowAbout(reader);
+        case 52: return readShowArtworkCredits(reader);
+        case 53: return readShowPasswords(reader);
+        case 54: return readShowRejectionNotice(reader);
+        case 55: return readShowWebInspector(reader);
+        case 56: return readShowWebInspectorPanel(reader);
+        case 57: return readStartElementBlocking(reader);
+        case 58: return readStopHostPage(reader);
+        case 59: return readStopHostTabSharing(reader);
+        case 60: return readTidyOpenTabs(reader);
+        case 61: return readToggleDeveloperToolbar(reader);
+        case 62: return readTogglePageCapture(reader);
+        case 63: return readToggleReaderMode(reader);
+        case 64: return readToggleSidebar(reader);
+        case 65: return readToggleTranslationToolbar(reader);
+        case 66: return readTranslateHostPage(reader);
+        case 67: return readUnloadHostTabs(reader);
+        default: throw new Error(`Unknown PlatformAction tag ${tag}.`);
+    }
+}
+
+export function writePlatformAction(writer: WireWriter, value: PlatformAction): void {
+    switch (value.$kind) {
+        case "AddFolderToSidebarSelection": writer.writeTag(0); writeAddFolderToSidebarSelection(writer, value); break;
+        case "AddTabToSidebarSelection": writer.writeTag(1); writeAddTabToSidebarSelection(writer, value); break;
+        case "ApplyPageZoom": writer.writeTag(2); writeApplyPageZoom(writer, value); break;
+        case "BeginFolderRename": writer.writeTag(3); writeBeginFolderRename(writer, value); break;
+        case "BeginSpaceRename": writer.writeTag(4); writeBeginSpaceRename(writer, value); break;
+        case "BeginSplitGroupRename": writer.writeTag(5); writeBeginSplitGroupRename(writer, value); break;
+        case "BeginTabRename": writer.writeTag(6); writeBeginTabRename(writer, value); break;
+        case "CheckForUpdates": writer.writeTag(7); writeCheckForUpdates(writer, value); break;
+        case "ClearSidebarSelection": writer.writeTag(8); writeClearSidebarSelection(writer, value); break;
+        case "CloseHostWindow": writer.writeTag(9); writeCloseHostWindow(writer, value); break;
+        case "ClosePrivateBrowsing": writer.writeTag(10); writeClosePrivateBrowsing(writer, value); break;
+        case "ConfirmClearHistory": writer.writeTag(11); writeConfirmClearHistory(writer, value); break;
+        case "ConfirmDeleteFolder": writer.writeTag(12); writeConfirmDeleteFolder(writer, value); break;
+        case "ConfirmDeleteSpace": writer.writeTag(13); writeConfirmDeleteSpace(writer, value); break;
+        case "ConfirmDeleteSpaceWithSubSpaces": writer.writeTag(14); writeConfirmDeleteSpaceWithSubSpaces(writer, value); break;
+        case "ConfirmJoinSpaceGroup": writer.writeTag(15); writeConfirmJoinSpaceGroup(writer, value); break;
+        case "ConfirmRemoveExtension": writer.writeTag(16); writeConfirmRemoveExtension(writer, value); break;
+        case "ConfirmSeparateSpace": writer.writeTag(17); writeConfirmSeparateSpace(writer, value); break;
+        case "CopyPlainText": writer.writeTag(18); writeCopyPlainText(writer, value); break;
+        case "EditSpaceCrest": writer.writeTag(19); writeEditSpaceCrest(writer, value); break;
+        case "ExportPageAsPdf": writer.writeTag(20); writeExportPageAsPdf(writer, value); break;
+        case "FindNextInPage": writer.writeTag(21); writeFindNextInPage(writer, value); break;
+        case "FindPreviousInPage": writer.writeTag(22); writeFindPreviousInPage(writer, value); break;
+        case "OpenBlankWindow": writer.writeTag(23); writeOpenBlankWindow(writer, value); break;
+        case "OpenDownloadFile": writer.writeTag(24); writeOpenDownloadFile(writer, value); break;
+        case "OpenGettingStarted": writer.writeTag(25); writeOpenGettingStarted(writer, value); break;
+        case "OpenLocalFile": writer.writeTag(26); writeOpenLocalFile(writer, value); break;
+        case "OpenLocationPalette": writer.writeTag(27); writeOpenLocationPalette(writer, value); break;
+        case "OpenNewTabPalette": writer.writeTag(28); writeOpenNewTabPalette(writer, value); break;
+        case "OpenNextExtension": writer.writeTag(29); writeOpenNextExtension(writer, value); break;
+        case "OpenNormalWindow": writer.writeTag(30); writeOpenNormalWindow(writer, value); break;
+        case "OpenPrivateWindow": writer.writeTag(31); writeOpenPrivateWindow(writer, value); break;
+        case "OpenQuickWindow": writer.writeTag(32); writeOpenQuickWindow(writer, value); break;
+        case "OpenSettings": writer.writeTag(33); writeOpenSettings(writer, value); break;
+        case "OpenSpaceAppearance": writer.writeTag(34); writeOpenSpaceAppearance(writer, value); break;
+        case "PickFolderColor": writer.writeTag(35); writePickFolderColor(writer, value); break;
+        case "PickFolderIcon": writer.writeTag(36); writePickFolderIcon(writer, value); break;
+        case "PickSplitGroupColor": writer.writeTag(37); writePickSplitGroupColor(writer, value); break;
+        case "PickSplitGroupIcon": writer.writeTag(38); writePickSplitGroupIcon(writer, value); break;
+        case "PickTabIcon": writer.writeTag(39); writePickTabIcon(writer, value); break;
+        case "PresentFindInPage": writer.writeTag(40); writePresentFindInPage(writer, value); break;
+        case "PrintHostPage": writer.writeTag(41); writePrintHostPage(writer, value); break;
+        case "PromotePeekToSpace": writer.writeTag(42); writePromotePeekToSpace(writer, value); break;
+        case "RefreshExtensionActions": writer.writeTag(43); writeRefreshExtensionActions(writer, value); break;
+        case "RefreshHostPageIcon": writer.writeTag(44); writeRefreshHostPageIcon(writer, value); break;
+        case "ReloadHostPage": writer.writeTag(45); writeReloadHostPage(writer, value); break;
+        case "ReloadHostPageFromOrigin": writer.writeTag(46); writeReloadHostPageFromOrigin(writer, value); break;
+        case "ReselectSidebarItems": writer.writeTag(47); writeReselectSidebarItems(writer, value); break;
+        case "RevealDownloadInFolder": writer.writeTag(48); writeRevealDownloadInFolder(writer, value); break;
+        case "SavePageAsWebArchive": writer.writeTag(49); writeSavePageAsWebArchive(writer, value); break;
+        case "SelectAllSidebarItems": writer.writeTag(50); writeSelectAllSidebarItems(writer, value); break;
+        case "ShowAbout": writer.writeTag(51); writeShowAbout(writer, value); break;
+        case "ShowArtworkCredits": writer.writeTag(52); writeShowArtworkCredits(writer, value); break;
+        case "ShowPasswords": writer.writeTag(53); writeShowPasswords(writer, value); break;
+        case "ShowRejectionNotice": writer.writeTag(54); writeShowRejectionNotice(writer, value); break;
+        case "ShowWebInspector": writer.writeTag(55); writeShowWebInspector(writer, value); break;
+        case "ShowWebInspectorPanel": writer.writeTag(56); writeShowWebInspectorPanel(writer, value); break;
+        case "StartElementBlocking": writer.writeTag(57); writeStartElementBlocking(writer, value); break;
+        case "StopHostPage": writer.writeTag(58); writeStopHostPage(writer, value); break;
+        case "StopHostTabSharing": writer.writeTag(59); writeStopHostTabSharing(writer, value); break;
+        case "TidyOpenTabs": writer.writeTag(60); writeTidyOpenTabs(writer, value); break;
+        case "ToggleDeveloperToolbar": writer.writeTag(61); writeToggleDeveloperToolbar(writer, value); break;
+        case "TogglePageCapture": writer.writeTag(62); writeTogglePageCapture(writer, value); break;
+        case "ToggleReaderMode": writer.writeTag(63); writeToggleReaderMode(writer, value); break;
+        case "ToggleSidebar": writer.writeTag(64); writeToggleSidebar(writer, value); break;
+        case "ToggleTranslationToolbar": writer.writeTag(65); writeToggleTranslationToolbar(writer, value); break;
+        case "TranslateHostPage": writer.writeTag(66); writeTranslateHostPage(writer, value); break;
+        case "UnloadHostTabs": writer.writeTag(67); writeUnloadHostTabs(writer, value); break;
+        default: throw new Error(`Not a contract PlatformAction: ${(value as { $kind: string }).$kind}.`);
+    }
+}
+
 export function readImportWorkspace(reader: WireReader): ImportWorkspace {
     const tag = reader.readTag();
     switch (tag) {
@@ -20635,6 +21496,16 @@ export function writeAddCustomFilterList(writer: WireWriter, value: AddCustomFil
     writer.writeString(value.url);
 }
 
+export function readAddFolderToSidebarSelection(reader: WireReader): AddFolderToSidebarSelection {
+    const spaceId = reader.readGuid();
+    const folderId = reader.readGuid();
+    return { $kind: "AddFolderToSidebarSelection", spaceId, folderId };
+}
+export function writeAddFolderToSidebarSelection(writer: WireWriter, value: AddFolderToSidebarSelection): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.folderId);
+}
+
 export function readAddLinkRoute(reader: WireReader): AddLinkRoute {
     const routeId = reader.readGuid();
     const destinationSpaceId = reader.readGuid();
@@ -20670,6 +21541,16 @@ export function writeAddSubSpace(writer: WireWriter, value: AddSubSpace): void {
     writer.writeGuid(value.windowId);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.fromSpaceId);
+}
+
+export function readAddTabToSidebarSelection(reader: WireReader): AddTabToSidebarSelection {
+    const spaceId = reader.readGuid();
+    const tabId = reader.readGuid();
+    return { $kind: "AddTabToSidebarSelection", spaceId, tabId };
+}
+export function writeAddTabToSidebarSelection(writer: WireWriter, value: AddTabToSidebarSelection): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.tabId);
 }
 
 export function readAddressCompletion(reader: WireReader): AddressCompletion {
@@ -21433,6 +22314,18 @@ export function writeApplyManualSetup(writer: WireWriter, value: ApplyManualSetu
     writer.writeGuid(value.windowId);
 }
 
+export function readApplyPageZoom(reader: WireReader): ApplyPageZoom {
+    const pageId = reader.readGuid();
+    const factor = reader.readDouble();
+    const percent = reader.readInt32();
+    return { $kind: "ApplyPageZoom", pageId, factor, percent };
+}
+export function writeApplyPageZoom(writer: WireWriter, value: ApplyPageZoom): void {
+    writer.writeGuid(value.pageId);
+    writer.writeDouble(value.factor);
+    writer.writeInt32(value.percent);
+}
+
 export function readApproveAgent(reader: WireReader): ApproveAgent {
     const agent = readApprovedAgent(reader);
     return { $kind: "ApproveAgent", agent };
@@ -21860,6 +22753,16 @@ export function writeBeginDownload(writer: WireWriter, value: BeginDownload): vo
     writer.writeBool(value.isAcknowledged);
 }
 
+export function readBeginFolderRename(reader: WireReader): BeginFolderRename {
+    const spaceId = reader.readGuid();
+    const folderId = reader.readGuid();
+    return { $kind: "BeginFolderRename", spaceId, folderId };
+}
+export function writeBeginFolderRename(writer: WireWriter, value: BeginFolderRename): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.folderId);
+}
+
 export function readBeginImportCommit(reader: WireReader): BeginImportCommit {
     return { $kind: "BeginImportCommit" };
 }
@@ -21870,6 +22773,34 @@ export function readBeginReopeningPages(reader: WireReader): BeginReopeningPages
     return { $kind: "BeginReopeningPages" };
 }
 export function writeBeginReopeningPages(writer: WireWriter, _value: BeginReopeningPages): void {
+}
+
+export function readBeginSpaceRename(reader: WireReader): BeginSpaceRename {
+    const spaceId = reader.readGuid();
+    return { $kind: "BeginSpaceRename", spaceId };
+}
+export function writeBeginSpaceRename(writer: WireWriter, value: BeginSpaceRename): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readBeginSplitGroupRename(reader: WireReader): BeginSplitGroupRename {
+    const spaceId = reader.readGuid();
+    const groupId = reader.readGuid();
+    return { $kind: "BeginSplitGroupRename", spaceId, groupId };
+}
+export function writeBeginSplitGroupRename(writer: WireWriter, value: BeginSplitGroupRename): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.groupId);
+}
+
+export function readBeginTabRename(reader: WireReader): BeginTabRename {
+    const spaceId = reader.readGuid();
+    const tabId = reader.readGuid();
+    return { $kind: "BeginTabRename", spaceId, tabId };
+}
+export function writeBeginTabRename(writer: WireWriter, value: BeginTabRename): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.tabId);
 }
 
 export function readBeginUnlockingSpace(reader: WireReader): BeginUnlockingSpace {
@@ -22408,6 +23339,12 @@ export function writeCheckBeforeUnload(writer: WireWriter, value: CheckBeforeUnl
     writer.writeGuid(value.pageId);
 }
 
+export function readCheckForUpdates(reader: WireReader): CheckForUpdates {
+    return { $kind: "CheckForUpdates" };
+}
+export function writeCheckForUpdates(writer: WireWriter, _value: CheckForUpdates): void {
+}
+
 export function readCheckedCredential(reader: WireReader): CheckedCredential {
     const id = reader.readGuid();
     const origin = readCredentialOrigin(reader);
@@ -22611,6 +23548,21 @@ export function readClearPaletteChoices(reader: WireReader): ClearPaletteChoices
 export function writeClearPaletteChoices(writer: WireWriter, _value: ClearPaletteChoices): void {
 }
 
+export function readClearSidebarSelection(reader: WireReader): ClearSidebarSelection {
+    const spaceId = reader.readGuid();
+    const expectedRevision = (reader.readPresence() ? reader.readInt32() : null);
+    return { $kind: "ClearSidebarSelection", spaceId, expectedRevision };
+}
+export function writeClearSidebarSelection(writer: WireWriter, value: ClearSidebarSelection): void {
+    writer.writeGuid(value.spaceId);
+    if (value.expectedRevision !== null && value.expectedRevision !== undefined) {
+        writer.writePresence(true);
+        writer.writeInt32(value.expectedRevision);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readClearedTabs(reader: WireReader): ClearedTabs {
     const workspaceId = reader.readGuid();
     const windowId = reader.readGuid();
@@ -22651,6 +23603,12 @@ export function writeClickPage(writer: WireWriter, value: ClickPage): void {
     writeKeyModifiers(writer, value.modifiers);
 }
 
+export function readCloseHostWindow(reader: WireReader): CloseHostWindow {
+    return { $kind: "CloseHostWindow" };
+}
+export function writeCloseHostWindow(writer: WireWriter, _value: CloseHostWindow): void {
+}
+
 export function readCloseInspector(reader: WireReader): CloseInspector {
     const pageId = reader.readGuid();
     return { $kind: "CloseInspector", pageId };
@@ -22675,6 +23633,14 @@ export function readClosePreparationUnderway(reader: WireReader): ClosePreparati
 }
 export function writeClosePreparationUnderway(writer: WireWriter, value: ClosePreparationUnderway): void {
     writer.writeGuid(value.requestId);
+}
+
+export function readClosePrivateBrowsing(reader: WireReader): ClosePrivateBrowsing {
+    const workspaceId = reader.readGuid();
+    return { $kind: "ClosePrivateBrowsing", workspaceId };
+}
+export function writeClosePrivateBrowsing(writer: WireWriter, value: ClosePrivateBrowsing): void {
+    writer.writeGuid(value.workspaceId);
 }
 
 export function readCloseReady(reader: WireReader): CloseReady {
@@ -23133,6 +24099,68 @@ export function writeConfigureCloudSync(writer: WireWriter, value: ConfigureClou
     writer.writeBool(value.canReachCloud);
 }
 
+export function readConfirmClearHistory(reader: WireReader): ConfirmClearHistory {
+    const spaceId = reader.readGuid();
+    return { $kind: "ConfirmClearHistory", spaceId };
+}
+export function writeConfirmClearHistory(writer: WireWriter, value: ConfirmClearHistory): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readConfirmDeleteFolder(reader: WireReader): ConfirmDeleteFolder {
+    const spaceId = reader.readGuid();
+    const folderId = reader.readGuid();
+    return { $kind: "ConfirmDeleteFolder", spaceId, folderId };
+}
+export function writeConfirmDeleteFolder(writer: WireWriter, value: ConfirmDeleteFolder): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.folderId);
+}
+
+export function readConfirmDeleteSpace(reader: WireReader): ConfirmDeleteSpace {
+    const spaceId = reader.readGuid();
+    return { $kind: "ConfirmDeleteSpace", spaceId };
+}
+export function writeConfirmDeleteSpace(writer: WireWriter, value: ConfirmDeleteSpace): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readConfirmDeleteSpaceWithSubSpaces(reader: WireReader): ConfirmDeleteSpaceWithSubSpaces {
+    const spaceId = reader.readGuid();
+    return { $kind: "ConfirmDeleteSpaceWithSubSpaces", spaceId };
+}
+export function writeConfirmDeleteSpaceWithSubSpaces(writer: WireWriter, value: ConfirmDeleteSpaceWithSubSpaces): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readConfirmJoinSpaceGroup(reader: WireReader): ConfirmJoinSpaceGroup {
+    const spaceId = reader.readGuid();
+    const destinationPrimaryId = reader.readGuid();
+    return { $kind: "ConfirmJoinSpaceGroup", spaceId, destinationPrimaryId };
+}
+export function writeConfirmJoinSpaceGroup(writer: WireWriter, value: ConfirmJoinSpaceGroup): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.destinationPrimaryId);
+}
+
+export function readConfirmRemoveExtension(reader: WireReader): ConfirmRemoveExtension {
+    const spaceId = reader.readGuid();
+    const extensionId = reader.readString();
+    return { $kind: "ConfirmRemoveExtension", spaceId, extensionId };
+}
+export function writeConfirmRemoveExtension(writer: WireWriter, value: ConfirmRemoveExtension): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeString(value.extensionId);
+}
+
+export function readConfirmSeparateSpace(reader: WireReader): ConfirmSeparateSpace {
+    const spaceId = reader.readGuid();
+    return { $kind: "ConfirmSeparateSpace", spaceId };
+}
+export function writeConfirmSeparateSpace(writer: WireWriter, value: ConfirmSeparateSpace): void {
+    writer.writeGuid(value.spaceId);
+}
+
 export function readContentBlockingApplies(reader: WireReader): ContentBlockingApplies {
     const spaceId = reader.readGuid();
     const origin = (reader.readPresence() ? readSiteOrigin(reader) : null);
@@ -23288,6 +24316,14 @@ export function readContinueImport(reader: WireReader): ContinueImport {
     return { $kind: "ContinueImport" };
 }
 export function writeContinueImport(writer: WireWriter, _value: ContinueImport): void {
+}
+
+export function readCopyPlainText(reader: WireReader): CopyPlainText {
+    const text = reader.readString();
+    return { $kind: "CopyPlainText", text };
+}
+export function writeCopyPlainText(writer: WireWriter, value: CopyPlainText): void {
+    writer.writeString(value.text);
 }
 
 export function readCosmeticFilters(reader: WireReader): CosmeticFilters {
@@ -24446,59 +25482,6 @@ export function writeDownloadApprovalAsked(writer: WireWriter, value: DownloadAp
     }
 }
 
-export function readDownloadBadge(reader: WireReader): DownloadBadge {
-    const profileId = reader.readGuid();
-    return { $kind: "DownloadBadge", profileId };
-}
-export function writeDownloadBadge(writer: WireWriter, value: DownloadBadge): void {
-    writer.writeGuid(value.profileId);
-}
-
-export function readDownloadBadgeState(reader: WireReader): DownloadBadgeState {
-    const totalCount = reader.readInt32();
-    const newCount = reader.readInt32();
-    const displayedCount = reader.readInt32();
-    const newestUnacknowledgedId = (reader.readPresence() ? reader.readGuid() : null);
-    const isTransferring = reader.readBool();
-    const hasLive = reader.readBool();
-    const needsAttention = reader.readBool();
-    const progress = (reader.readPresence() ? reader.readDouble() : null);
-    const usesDangerTint = reader.readBool();
-    const fanSymbol = reader.readString();
-    const downloadsCountLabel = reader.readString();
-    const newDownloadsLabel = (reader.readPresence() ? reader.readString() : null);
-    return { totalCount, newCount, displayedCount, newestUnacknowledgedId, isTransferring, hasLive, needsAttention, progress, usesDangerTint, fanSymbol, downloadsCountLabel, newDownloadsLabel };
-}
-export function writeDownloadBadgeState(writer: WireWriter, value: DownloadBadgeState): void {
-    writer.writeInt32(value.totalCount);
-    writer.writeInt32(value.newCount);
-    writer.writeInt32(value.displayedCount);
-    if (value.newestUnacknowledgedId !== null && value.newestUnacknowledgedId !== undefined) {
-        writer.writePresence(true);
-        writer.writeGuid(value.newestUnacknowledgedId);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.isTransferring);
-    writer.writeBool(value.hasLive);
-    writer.writeBool(value.needsAttention);
-    if (value.progress !== null && value.progress !== undefined) {
-        writer.writePresence(true);
-        writer.writeDouble(value.progress);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.usesDangerTint);
-    writer.writeString(value.fanSymbol);
-    writer.writeString(value.downloadsCountLabel);
-    if (value.newDownloadsLabel !== null && value.newDownloadsLabel !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.newDownloadsLabel);
-    } else {
-        writer.writePresence(false);
-    }
-}
-
 export function readDownloadDestinationAsked(reader: WireReader): DownloadDestinationAsked {
     const promptId = reader.readGuid();
     const downloadId = reader.readGuid();
@@ -24615,72 +25598,6 @@ export function readDownloadRiskVerdict(reader: WireReader): DownloadRiskVerdict
 export function writeDownloadRiskVerdict(writer: WireWriter, value: DownloadRiskVerdict): void {
     writeDownloadRiskAssessment(writer, value.assessment);
     writer.writeBool(value.requiresConfirmation);
-}
-
-export function readDownloadRowPresentation(reader: WireReader): DownloadRowPresentation {
-    const download = readDownloadState(reader);
-    const fileKind = readDownloadFileKind(reader);
-    const phaseSymbol = (reader.readPresence() ? reader.readString() : null);
-    const phaseTone = (reader.readPresence() ? readStatusTone(reader) : null);
-    const statusText = reader.readString();
-    const primaryText = reader.readString();
-    const secondaryText = (reader.readPresence() ? reader.readString() : null);
-    const primaryNeedsAttention = reader.readBool();
-    const secondaryNeedsAttention = reader.readBool();
-    const allowsInlineLayout = reader.readBool();
-    const accessibilitySummary = reader.readString();
-    const secondaryAction = (reader.readPresence() ? readDownloadRowAction(reader) : null);
-    const primaryAction = readDownloadRowAction(reader);
-    const finishedDestinations = reader.readList(() => readDownloadDestination(reader));
-    const primaryDestination = (reader.readPresence() ? readDownloadDestination(reader) : null);
-    const canRemove = reader.readBool();
-    return { download, fileKind, phaseSymbol, phaseTone, statusText, primaryText, secondaryText, primaryNeedsAttention, secondaryNeedsAttention, allowsInlineLayout, accessibilitySummary, secondaryAction, primaryAction, finishedDestinations, primaryDestination, canRemove };
-}
-export function writeDownloadRowPresentation(writer: WireWriter, value: DownloadRowPresentation): void {
-    writeDownloadState(writer, value.download);
-    writeDownloadFileKind(writer, value.fileKind);
-    if (value.phaseSymbol !== null && value.phaseSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.phaseSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.phaseTone !== null && value.phaseTone !== undefined) {
-        writer.writePresence(true);
-        writeStatusTone(writer, value.phaseTone);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeString(value.statusText);
-    writer.writeString(value.primaryText);
-    if (value.secondaryText !== null && value.secondaryText !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.secondaryText);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.primaryNeedsAttention);
-    writer.writeBool(value.secondaryNeedsAttention);
-    writer.writeBool(value.allowsInlineLayout);
-    writer.writeString(value.accessibilitySummary);
-    if (value.secondaryAction !== null && value.secondaryAction !== undefined) {
-        writer.writePresence(true);
-        writeDownloadRowAction(writer, value.secondaryAction);
-    } else {
-        writer.writePresence(false);
-    }
-    writeDownloadRowAction(writer, value.primaryAction);
-    writer.writeCount(value.finishedDestinations.length);
-    for (const finishedDestinationsItem of value.finishedDestinations) {
-        writeDownloadDestination(writer, finishedDestinationsItem);
-    }
-    if (value.primaryDestination !== null && value.primaryDestination !== undefined) {
-        writer.writePresence(true);
-        writeDownloadDestination(writer, value.primaryDestination);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.canRemove);
 }
 
 export function readDownloadStarted(reader: WireReader): DownloadStarted {
@@ -25089,6 +26006,14 @@ export function writeEditLinkRoute(writer: WireWriter, value: EditLinkRoute): vo
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readEditSpaceCrest(reader: WireReader): EditSpaceCrest {
+    const spaceId = reader.readGuid();
+    return { $kind: "EditSpaceCrest", spaceId };
+}
+export function writeEditSpaceCrest(writer: WireWriter, value: EditSpaceCrest): void {
+    writer.writeGuid(value.spaceId);
 }
 
 export function readElementSelectorInvalid(reader: WireReader): ElementSelectorInvalid {
@@ -25536,6 +26461,14 @@ export function writeExportPage(writer: WireWriter, value: ExportPage): void {
     writer.writeGuid(value.exportId);
     writePageExportFormat(writer, value.format);
     writer.writeDouble(value.width);
+}
+
+export function readExportPageAsPdf(reader: WireReader): ExportPageAsPdf {
+    const pageId = reader.readGuid();
+    return { $kind: "ExportPageAsPdf", pageId };
+}
+export function writeExportPageAsPdf(writer: WireWriter, value: ExportPageAsPdf): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readExportWorkspace(reader: WireReader): ExportWorkspace {
@@ -26190,6 +27123,32 @@ export function writeFindInPage(writer: WireWriter, value: FindInPage): void {
     writer.writeString(value.query);
     writer.writeBool(value.backwards);
     writer.writeBool(value.caseSensitive);
+}
+
+export function readFindNextInPage(reader: WireReader): FindNextInPage {
+    const pageId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "FindNextInPage", pageId };
+}
+export function writeFindNextInPage(writer: WireWriter, value: FindNextInPage): void {
+    if (value.pageId !== null && value.pageId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.pageId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readFindPreviousInPage(reader: WireReader): FindPreviousInPage {
+    const pageId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "FindPreviousInPage", pageId };
+}
+export function writeFindPreviousInPage(writer: WireWriter, value: FindPreviousInPage): void {
+    if (value.pageId !== null && value.pageId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.pageId);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readFinishCloudMerge(reader: WireReader): FinishCloudMerge {
@@ -28581,6 +29540,53 @@ export function writeMediaSessionReport(writer: WireWriter, value: MediaSessionR
     writer.writeUInt64(value.nextOrdinal);
 }
 
+export function readMenuActionRow(reader: WireReader): MenuActionRow {
+    const title = readMenuTitle(reader);
+    const icon = readMenuIcon(reader);
+    const choice = readMenuChoice(reader);
+    const isEnabled = reader.readBool();
+    const isDestructive = reader.readBool();
+    const keys = (reader.readPresence() ? readKeyCombination(reader) : null);
+    const isOptionAlternate = reader.readBool();
+    return { $kind: "MenuActionRow", title, icon, choice, isEnabled, isDestructive, keys, isOptionAlternate };
+}
+
+export function readMenuNoteRow(reader: WireReader): MenuNoteRow {
+    const title = readMenuTitle(reader);
+    const icon = readMenuIcon(reader);
+    return { $kind: "MenuNoteRow", title, icon };
+}
+
+export function readMenuSectionHeaderRow(reader: WireReader): MenuSectionHeaderRow {
+    const title = readMenuTitle(reader);
+    return { $kind: "MenuSectionHeaderRow", title };
+}
+
+export function readMenuSeparatorRow(reader: WireReader): MenuSeparatorRow {
+    return { $kind: "MenuSeparatorRow" };
+}
+export function writeMenuSeparatorRow(writer: WireWriter, _value: MenuSeparatorRow): void {
+}
+
+export function readMenuSubmenuRow(reader: WireReader): MenuSubmenuRow {
+    const title = readMenuTitle(reader);
+    const icon = readMenuIcon(reader);
+    const items = reader.readList(() => readMenuRow(reader));
+    const isEnabled = reader.readBool();
+    return { $kind: "MenuSubmenuRow", title, icon, items, isEnabled };
+}
+
+export function readMenuToggleRow(reader: WireReader): MenuToggleRow {
+    const title = readMenuTitle(reader);
+    const icon = readMenuIcon(reader);
+    const choice = readMenuChoice(reader);
+    const isChecked = reader.readBool();
+    const isEnabled = reader.readBool();
+    const keys = (reader.readPresence() ? readKeyCombination(reader) : null);
+    const isOptionAlternate = reader.readBool();
+    return { $kind: "MenuToggleRow", title, icon, choice, isChecked, isEnabled, keys, isOptionAlternate };
+}
+
 export function readMergeCloudSnapshot(reader: WireReader): MergeCloudSnapshot {
     const records = reader.readList(() => readSyncRecord(reader));
     return { $kind: "MergeCloudSnapshot", records };
@@ -29394,6 +30400,19 @@ export function writeOpenAddress(writer: WireWriter, value: OpenAddress): void {
     writer.writeBool(value.placesAsNewTab);
 }
 
+export function readOpenBlankWindow(reader: WireReader): OpenBlankWindow {
+    const spaceId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "OpenBlankWindow", spaceId };
+}
+export function writeOpenBlankWindow(writer: WireWriter, value: OpenBlankWindow): void {
+    if (value.spaceId !== null && value.spaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.spaceId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readOpenCloudTransport(reader: WireReader): OpenCloudTransport {
     const recordSchema = reader.readInt32();
     const legacy = (reader.readPresence() ? reader.readBytes() : null);
@@ -29407,6 +30426,20 @@ export function writeOpenCloudTransport(writer: WireWriter, value: OpenCloudTran
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readOpenDownloadFile(reader: WireReader): OpenDownloadFile {
+    const downloadId = reader.readGuid();
+    return { $kind: "OpenDownloadFile", downloadId };
+}
+export function writeOpenDownloadFile(writer: WireWriter, value: OpenDownloadFile): void {
+    writer.writeGuid(value.downloadId);
+}
+
+export function readOpenGettingStarted(reader: WireReader): OpenGettingStarted {
+    return { $kind: "OpenGettingStarted" };
+}
+export function writeOpenGettingStarted(writer: WireWriter, _value: OpenGettingStarted): void {
 }
 
 export function readOpenInspector(reader: WireReader): OpenInspector {
@@ -29442,6 +30475,57 @@ export function writeOpenLinkInSplit(writer: WireWriter, value: OpenLinkInSplit)
     writer.writeString(value.address);
 }
 
+export function readOpenLocalFile(reader: WireReader): OpenLocalFile {
+    return { $kind: "OpenLocalFile" };
+}
+export function writeOpenLocalFile(writer: WireWriter, _value: OpenLocalFile): void {
+}
+
+export function readOpenLocationPalette(reader: WireReader): OpenLocationPalette {
+    const initialAddress = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "OpenLocationPalette", initialAddress };
+}
+export function writeOpenLocationPalette(writer: WireWriter, value: OpenLocationPalette): void {
+    if (value.initialAddress !== null && value.initialAddress !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.initialAddress);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readOpenNewTabPalette(reader: WireReader): OpenNewTabPalette {
+    return { $kind: "OpenNewTabPalette" };
+}
+export function writeOpenNewTabPalette(writer: WireWriter, _value: OpenNewTabPalette): void {
+}
+
+export function readOpenNextExtension(reader: WireReader): OpenNextExtension {
+    return { $kind: "OpenNextExtension" };
+}
+export function writeOpenNextExtension(writer: WireWriter, _value: OpenNextExtension): void {
+}
+
+export function readOpenNormalWindow(reader: WireReader): OpenNormalWindow {
+    const spaceId = (reader.readPresence() ? reader.readGuid() : null);
+    const initialUrl = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "OpenNormalWindow", spaceId, initialUrl };
+}
+export function writeOpenNormalWindow(writer: WireWriter, value: OpenNormalWindow): void {
+    if (value.spaceId !== null && value.spaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.spaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.initialUrl !== null && value.initialUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.initialUrl);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readOpenPage(reader: WireReader): OpenPage {
     const pageId = reader.readGuid();
     const workspaceId = reader.readGuid();
@@ -29475,6 +30559,53 @@ export function writeOpenPage(writer: WireWriter, value: OpenPage): void {
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readOpenPrivateWindow(reader: WireReader): OpenPrivateWindow {
+    const initialUrl = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "OpenPrivateWindow", initialUrl };
+}
+export function writeOpenPrivateWindow(writer: WireWriter, value: OpenPrivateWindow): void {
+    if (value.initialUrl !== null && value.initialUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.initialUrl);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readOpenQuickWindow(reader: WireReader): OpenQuickWindow {
+    const spaceId = (reader.readPresence() ? reader.readGuid() : null);
+    const initialUrl = (reader.readPresence() ? reader.readString() : null);
+    return { $kind: "OpenQuickWindow", spaceId, initialUrl };
+}
+export function writeOpenQuickWindow(writer: WireWriter, value: OpenQuickWindow): void {
+    if (value.spaceId !== null && value.spaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.spaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.initialUrl !== null && value.initialUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.initialUrl);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readOpenSettings(reader: WireReader): OpenSettings {
+    return { $kind: "OpenSettings" };
+}
+export function writeOpenSettings(writer: WireWriter, _value: OpenSettings): void {
+}
+
+export function readOpenSpaceAppearance(reader: WireReader): OpenSpaceAppearance {
+    const spaceId = reader.readGuid();
+    return { $kind: "OpenSpaceAppearance", spaceId };
+}
+export function writeOpenSpaceAppearance(writer: WireWriter, value: OpenSpaceAppearance): void {
+    writer.writeGuid(value.spaceId);
 }
 
 export function readOpenTab(reader: WireReader): OpenTab {
@@ -31096,6 +32227,56 @@ export function writePersistentWorkspaceRequired(writer: WireWriter, value: Pers
     writer.writeGuid(value.workspaceId);
 }
 
+export function readPickFolderColor(reader: WireReader): PickFolderColor {
+    const spaceId = reader.readGuid();
+    const folderId = reader.readGuid();
+    return { $kind: "PickFolderColor", spaceId, folderId };
+}
+export function writePickFolderColor(writer: WireWriter, value: PickFolderColor): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.folderId);
+}
+
+export function readPickFolderIcon(reader: WireReader): PickFolderIcon {
+    const spaceId = reader.readGuid();
+    const folderId = reader.readGuid();
+    return { $kind: "PickFolderIcon", spaceId, folderId };
+}
+export function writePickFolderIcon(writer: WireWriter, value: PickFolderIcon): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.folderId);
+}
+
+export function readPickSplitGroupColor(reader: WireReader): PickSplitGroupColor {
+    const spaceId = reader.readGuid();
+    const groupId = reader.readGuid();
+    return { $kind: "PickSplitGroupColor", spaceId, groupId };
+}
+export function writePickSplitGroupColor(writer: WireWriter, value: PickSplitGroupColor): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.groupId);
+}
+
+export function readPickSplitGroupIcon(reader: WireReader): PickSplitGroupIcon {
+    const spaceId = reader.readGuid();
+    const groupId = reader.readGuid();
+    return { $kind: "PickSplitGroupIcon", spaceId, groupId };
+}
+export function writePickSplitGroupIcon(writer: WireWriter, value: PickSplitGroupIcon): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.groupId);
+}
+
+export function readPickTabIcon(reader: WireReader): PickTabIcon {
+    const spaceId = reader.readGuid();
+    const tabId = reader.readGuid();
+    return { $kind: "PickTabIcon", spaceId, tabId };
+}
+export function writePickTabIcon(writer: WireWriter, value: PickTabIcon): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.tabId);
+}
+
 export function readPictureInPictureReturned(reader: WireReader): PictureInPictureReturned {
     const pageId = reader.readGuid();
     return { $kind: "PictureInPictureReturned", pageId };
@@ -31204,6 +32385,19 @@ export function writePrepareToQuit(writer: WireWriter, value: PrepareToQuit): vo
     writer.writeGuid(value.requestId);
 }
 
+export function readPresentFindInPage(reader: WireReader): PresentFindInPage {
+    const pageId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "PresentFindInPage", pageId };
+}
+export function writePresentFindInPage(writer: WireWriter, value: PresentFindInPage): void {
+    if (value.pageId !== null && value.pageId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.pageId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readPresentPage(reader: WireReader): PresentPage {
     const surface = (reader.readPresence() ? readTabSurface(reader) : null);
     const hasPage = reader.readBool();
@@ -31253,6 +32447,14 @@ export function readPrimaryCannotSeparate(reader: WireReader): PrimaryCannotSepa
 }
 export function writePrimaryCannotSeparate(writer: WireWriter, value: PrimaryCannotSeparate): void {
     writer.writeGuid(value.spaceId);
+}
+
+export function readPrintHostPage(reader: WireReader): PrintHostPage {
+    const pageId = reader.readGuid();
+    return { $kind: "PrintHostPage", pageId };
+}
+export function writePrintHostPage(writer: WireWriter, value: PrintHostPage): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readPrivateSpaceCannotLock(reader: WireReader): PrivateSpaceCannotLock {
@@ -31335,6 +32537,14 @@ export function readProfileReleased(reader: WireReader): ProfileReleased {
 }
 export function writeProfileReleased(writer: WireWriter, value: ProfileReleased): void {
     writer.writeGuid(value.profileId);
+}
+
+export function readPromotePeekToSpace(reader: WireReader): PromotePeekToSpace {
+    const spaceId = reader.readGuid();
+    return { $kind: "PromotePeekToSpace", spaceId };
+}
+export function writePromotePeekToSpace(writer: WireWriter, value: PromotePeekToSpace): void {
+    writer.writeGuid(value.spaceId);
 }
 
 export function readPromoteTransientPage(reader: WireReader): PromoteTransientPage {
@@ -31606,10 +32816,24 @@ export function writeRecoveryCheckpointUnusable(writer: WireWriter, value: Recov
     writeStorageFailure(writer, value.reason);
 }
 
+export function readRefreshExtensionActions(reader: WireReader): RefreshExtensionActions {
+    return { $kind: "RefreshExtensionActions" };
+}
+export function writeRefreshExtensionActions(writer: WireWriter, _value: RefreshExtensionActions): void {
+}
+
 export function readRefreshFilterLists(reader: WireReader): RefreshFilterLists {
     return { $kind: "RefreshFilterLists" };
 }
 export function writeRefreshFilterLists(writer: WireWriter, _value: RefreshFilterLists): void {
+}
+
+export function readRefreshHostPageIcon(reader: WireReader): RefreshHostPageIcon {
+    const pageId = reader.readGuid();
+    return { $kind: "RefreshHostPageIcon", pageId };
+}
+export function writeRefreshHostPageIcon(writer: WireWriter, value: RefreshHostPageIcon): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readRefreshPageIcon(reader: WireReader): RefreshPageIcon {
@@ -31664,6 +32888,22 @@ export function readReleasePage(reader: WireReader): ReleasePage {
 export function writeReleasePage(writer: WireWriter, value: ReleasePage): void {
     writer.writeGuid(value.pageId);
     writer.writeBool(value.keepsState);
+}
+
+export function readReloadHostPage(reader: WireReader): ReloadHostPage {
+    const pageId = reader.readGuid();
+    return { $kind: "ReloadHostPage", pageId };
+}
+export function writeReloadHostPage(writer: WireWriter, value: ReloadHostPage): void {
+    writer.writeGuid(value.pageId);
+}
+
+export function readReloadHostPageFromOrigin(reader: WireReader): ReloadHostPageFromOrigin {
+    const pageId = reader.readGuid();
+    return { $kind: "ReloadHostPageFromOrigin", pageId };
+}
+export function writeReloadHostPageFromOrigin(writer: WireWriter, value: ReloadHostPageFromOrigin): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readReloadPage(reader: WireReader): ReloadPage {
@@ -31918,6 +33158,31 @@ export function readRequestCloudSync(reader: WireReader): RequestCloudSync {
 export function writeRequestCloudSync(writer: WireWriter, _value: RequestCloudSync): void {
 }
 
+export function readReselectSidebarItems(reader: WireReader): ReselectSidebarItems {
+    const spaceId = reader.readGuid();
+    const tabIds = reader.readList(() => reader.readGuid());
+    const folderIds = reader.readList(() => reader.readGuid());
+    const expectedRevision = (reader.readPresence() ? reader.readInt32() : null);
+    return { $kind: "ReselectSidebarItems", spaceId, tabIds, folderIds, expectedRevision };
+}
+export function writeReselectSidebarItems(writer: WireWriter, value: ReselectSidebarItems): void {
+    writer.writeGuid(value.spaceId);
+    writer.writeCount(value.tabIds.length);
+    for (const tabIdsItem of value.tabIds) {
+        writer.writeGuid(tabIdsItem);
+    }
+    writer.writeCount(value.folderIds.length);
+    for (const folderIdsItem of value.folderIds) {
+        writer.writeGuid(folderIdsItem);
+    }
+    if (value.expectedRevision !== null && value.expectedRevision !== undefined) {
+        writer.writePresence(true);
+        writer.writeInt32(value.expectedRevision);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
 export function readResetCloudTransport(reader: WireReader): ResetCloudTransport {
     const overwritesCloud = reader.readBool();
     return { $kind: "ResetCloudTransport", overwritesCloud };
@@ -32167,6 +33432,14 @@ export function writeReturnToSavedAddress(writer: WireWriter, value: ReturnToSav
     writer.writeGuid(value.tabId);
 }
 
+export function readRevealDownloadInFolder(reader: WireReader): RevealDownloadInFolder {
+    const downloadId = reader.readGuid();
+    return { $kind: "RevealDownloadInFolder", downloadId };
+}
+export function writeRevealDownloadInFolder(writer: WireWriter, value: RevealDownloadInFolder): void {
+    writer.writeGuid(value.downloadId);
+}
+
 export function readReviewImport(reader: WireReader): ReviewImport {
     const source = readImportSource(reader);
     const spaces = reader.readList(() => readSpaceState(reader));
@@ -32267,6 +33540,14 @@ export function readSaveInteractionState(reader: WireReader): SaveInteractionSta
     return { $kind: "SaveInteractionState", pageId };
 }
 export function writeSaveInteractionState(writer: WireWriter, value: SaveInteractionState): void {
+    writer.writeGuid(value.pageId);
+}
+
+export function readSavePageAsWebArchive(reader: WireReader): SavePageAsWebArchive {
+    const pageId = reader.readGuid();
+    return { $kind: "SavePageAsWebArchive", pageId };
+}
+export function writeSavePageAsWebArchive(writer: WireWriter, value: SavePageAsWebArchive): void {
     writer.writeGuid(value.pageId);
 }
 
@@ -32627,6 +33908,14 @@ export function readSecureOriginVerdict(reader: WireReader): SecureOriginVerdict
 }
 export function writeSecureOriginVerdict(writer: WireWriter, value: SecureOriginVerdict): void {
     writer.writeBool(value.allowed);
+}
+
+export function readSelectAllSidebarItems(reader: WireReader): SelectAllSidebarItems {
+    const spaceId = reader.readGuid();
+    return { $kind: "SelectAllSidebarItems", spaceId };
+}
+export function writeSelectAllSidebarItems(writer: WireWriter, value: SelectAllSidebarItems): void {
+    writer.writeGuid(value.spaceId);
 }
 
 export function readSelectDefaultEngine(reader: WireReader): SelectDefaultEngine {
@@ -33845,6 +35134,12 @@ export function writeShortcutsChanged(writer: WireWriter, value: ShortcutsChange
     writer.writeBool(value.isCustomized);
 }
 
+export function readShowAbout(reader: WireReader): ShowAbout {
+    return { $kind: "ShowAbout" };
+}
+export function writeShowAbout(writer: WireWriter, _value: ShowAbout): void {
+}
+
 export function readShowAdjacentSpace(reader: WireReader): ShowAdjacentSpace {
     const windowId = reader.readGuid();
     const direction = readAdjacentDirection(reader);
@@ -33863,6 +35158,12 @@ export function readShowAdjacentTab(reader: WireReader): ShowAdjacentTab {
 export function writeShowAdjacentTab(writer: WireWriter, value: ShowAdjacentTab): void {
     writer.writeGuid(value.windowId);
     writeAdjacentDirection(writer, value.direction);
+}
+
+export function readShowArtworkCredits(reader: WireReader): ShowArtworkCredits {
+    return { $kind: "ShowArtworkCredits" };
+}
+export function writeShowArtworkCredits(writer: WireWriter, _value: ShowArtworkCredits): void {
 }
 
 export function readShowBlockedPopups(reader: WireReader): ShowBlockedPopups {
@@ -33913,6 +35214,22 @@ export function readShowPage(reader: WireReader): ShowPage {
 }
 export function writeShowPage(writer: WireWriter, value: ShowPage): void {
     writer.writeGuid(value.pageId);
+}
+
+export function readShowPasswords(reader: WireReader): ShowPasswords {
+    const spaceId = reader.readGuid();
+    return { $kind: "ShowPasswords", spaceId };
+}
+export function writeShowPasswords(writer: WireWriter, value: ShowPasswords): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readShowRejectionNotice(reader: WireReader): ShowRejectionNotice {
+    const rejection = readRejection(reader);
+    return { $kind: "ShowRejectionNotice", rejection };
+}
+export function writeShowRejectionNotice(writer: WireWriter, value: ShowRejectionNotice): void {
+    writeRejection(writer, value.rejection);
 }
 
 export function readShowSetupStep(reader: WireReader): ShowSetupStep {
@@ -33966,6 +35283,24 @@ export function writeShowTab(writer: WireWriter, value: ShowTab): void {
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readShowWebInspector(reader: WireReader): ShowWebInspector {
+    const pageId = reader.readGuid();
+    return { $kind: "ShowWebInspector", pageId };
+}
+export function writeShowWebInspector(writer: WireWriter, value: ShowWebInspector): void {
+    writer.writeGuid(value.pageId);
+}
+
+export function readShowWebInspectorPanel(reader: WireReader): ShowWebInspectorPanel {
+    const pageId = reader.readGuid();
+    const panel = readInspectorPanel(reader);
+    return { $kind: "ShowWebInspectorPanel", pageId, panel };
+}
+export function writeShowWebInspectorPanel(writer: WireWriter, value: ShowWebInspectorPanel): void {
+    writer.writeGuid(value.pageId);
+    writeInspectorPanel(writer, value.panel);
 }
 
 export function readShownCards(reader: WireReader): ShownCards {
@@ -34511,6 +35846,16 @@ export function writeSpaceCrest(writer: WireWriter, value: SpaceCrest): void {
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readSpaceCrestMenuIcon(reader: WireReader): SpaceCrestMenuIcon {
+    const symbol = reader.readString();
+    const branding = readSpaceBranding(reader);
+    return { $kind: "SpaceCrestMenuIcon", symbol, branding };
+}
+export function writeSpaceCrestMenuIcon(writer: WireWriter, value: SpaceCrestMenuIcon): void {
+    writer.writeString(value.symbol);
+    writeSpaceBranding(writer, value.branding);
 }
 
 export function readSpaceCustomization(reader: WireReader): SpaceCustomization {
@@ -35087,6 +36432,14 @@ export function readStartCloudSync(reader: WireReader): StartCloudSync {
 export function writeStartCloudSync(writer: WireWriter, _value: StartCloudSync): void {
 }
 
+export function readStartElementBlocking(reader: WireReader): StartElementBlocking {
+    const pageId = reader.readGuid();
+    return { $kind: "StartElementBlocking", pageId };
+}
+export function writeStartElementBlocking(writer: WireWriter, value: StartElementBlocking): void {
+    writer.writeGuid(value.pageId);
+}
+
 export function readStartPageNotCopied(reader: WireReader): StartPageNotCopied {
     const tabId = reader.readGuid();
     return { $kind: "StartPageNotCopied", tabId };
@@ -35141,6 +36494,22 @@ export function readStopAllAgents(reader: WireReader): StopAllAgents {
     return { $kind: "StopAllAgents" };
 }
 export function writeStopAllAgents(writer: WireWriter, _value: StopAllAgents): void {
+}
+
+export function readStopHostPage(reader: WireReader): StopHostPage {
+    const pageId = reader.readGuid();
+    return { $kind: "StopHostPage", pageId };
+}
+export function writeStopHostPage(writer: WireWriter, value: StopHostPage): void {
+    writer.writeGuid(value.pageId);
+}
+
+export function readStopHostTabSharing(reader: WireReader): StopHostTabSharing {
+    const tabId = reader.readGuid();
+    return { $kind: "StopHostTabSharing", tabId };
+}
+export function writeStopHostTabSharing(writer: WireWriter, value: StopHostTabSharing): void {
+    writer.writeGuid(value.tabId);
 }
 
 export function readStopLoading(reader: WireReader): StopLoading {
@@ -35327,6 +36696,14 @@ export function readSwipeNeighbors(reader: WireReader): SwipeNeighbors {
 }
 export function writeSwipeNeighbors(writer: WireWriter, value: SwipeNeighbors): void {
     writer.writeGuid(value.windowId);
+}
+
+export function readSymbolMenuIcon(reader: WireReader): SymbolMenuIcon {
+    const symbol = reader.readString();
+    return { $kind: "SymbolMenuIcon", symbol };
+}
+export function writeSymbolMenuIcon(writer: WireWriter, value: SymbolMenuIcon): void {
+    writer.writeString(value.symbol);
 }
 
 export function readSyncJournalChanged(reader: WireReader): SyncJournalChanged {
@@ -35845,6 +37222,14 @@ export function writeTearOffPermission(writer: WireWriter, value: TearOffPermiss
     }
 }
 
+export function readTidyOpenTabs(reader: WireReader): TidyOpenTabs {
+    const spaceId = reader.readGuid();
+    return { $kind: "TidyOpenTabs", spaceId };
+}
+export function writeTidyOpenTabs(writer: WireWriter, value: TidyOpenTabs): void {
+    writer.writeGuid(value.spaceId);
+}
+
 export function readTidyTabs(reader: WireReader): TidyTabs {
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
@@ -35900,12 +37285,36 @@ export function writeTintSplit(writer: WireWriter, value: TintSplit): void {
     }
 }
 
+export function readTintedSymbolMenuIcon(reader: WireReader): TintedSymbolMenuIcon {
+    const symbol = reader.readString();
+    const tint = readBrandColor(reader);
+    return { $kind: "TintedSymbolMenuIcon", symbol, tint };
+}
+export function writeTintedSymbolMenuIcon(writer: WireWriter, value: TintedSymbolMenuIcon): void {
+    writer.writeString(value.symbol);
+    writeBrandColor(writer, value.tint);
+}
+
+export function readToggleDeveloperToolbar(reader: WireReader): ToggleDeveloperToolbar {
+    return { $kind: "ToggleDeveloperToolbar" };
+}
+export function writeToggleDeveloperToolbar(writer: WireWriter, _value: ToggleDeveloperToolbar): void {
+}
+
 export function readToggleImportSource(reader: WireReader): ToggleImportSource {
     const source = readImportSource(reader);
     return { $kind: "ToggleImportSource", source };
 }
 export function writeToggleImportSource(writer: WireWriter, value: ToggleImportSource): void {
     writeImportSource(writer, value.source);
+}
+
+export function readTogglePageCapture(reader: WireReader): TogglePageCapture {
+    const pageId = reader.readGuid();
+    return { $kind: "TogglePageCapture", pageId };
+}
+export function writeTogglePageCapture(writer: WireWriter, value: TogglePageCapture): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readTogglePin(reader: WireReader): TogglePin {
@@ -35918,6 +37327,26 @@ export function writeTogglePin(writer: WireWriter, value: TogglePin): void {
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.tabId);
+}
+
+export function readToggleReaderMode(reader: WireReader): ToggleReaderMode {
+    const pageId = reader.readGuid();
+    return { $kind: "ToggleReaderMode", pageId };
+}
+export function writeToggleReaderMode(writer: WireWriter, value: ToggleReaderMode): void {
+    writer.writeGuid(value.pageId);
+}
+
+export function readToggleSidebar(reader: WireReader): ToggleSidebar {
+    return { $kind: "ToggleSidebar" };
+}
+export function writeToggleSidebar(writer: WireWriter, _value: ToggleSidebar): void {
+}
+
+export function readToggleTranslationToolbar(reader: WireReader): ToggleTranslationToolbar {
+    return { $kind: "ToggleTranslationToolbar" };
+}
+export function writeToggleTranslationToolbar(writer: WireWriter, _value: ToggleTranslationToolbar): void {
 }
 
 export function readTransientAlreadyCompleted(reader: WireReader): TransientAlreadyCompleted {
@@ -35950,6 +37379,14 @@ export function writeTransientPagePromoted(writer: WireWriter, value: TransientP
     writer.writeGuid(value.pageId);
     writer.writeGuid(value.tabId);
     writer.writeBool(value.adoptsPage);
+}
+
+export function readTranslateHostPage(reader: WireReader): TranslateHostPage {
+    const pageId = reader.readGuid();
+    return { $kind: "TranslateHostPage", pageId };
+}
+export function writeTranslateHostPage(writer: WireWriter, value: TranslateHostPage): void {
+    writer.writeGuid(value.pageId);
 }
 
 export function readTranslationChoice(reader: WireReader): TranslationChoice {
@@ -36159,6 +37596,17 @@ export function writeUnknownWorkspace(writer: WireWriter, value: UnknownWorkspac
     writer.writeGuid(value.workspaceId);
 }
 
+export function readUnloadHostTabs(reader: WireReader): UnloadHostTabs {
+    const tabIds = reader.readList(() => reader.readGuid());
+    return { $kind: "UnloadHostTabs", tabIds };
+}
+export function writeUnloadHostTabs(writer: WireWriter, value: UnloadHostTabs): void {
+    writer.writeCount(value.tabIds.length);
+    for (const tabIdsItem of value.tabIds) {
+        writer.writeGuid(tabIdsItem);
+    }
+}
+
 export function readUnpreparedImport(reader: WireReader): UnpreparedImport {
     const cause = reader.readString();
     return { $kind: "UnpreparedImport", cause };
@@ -36237,160 +37685,6 @@ export function readUploadedRecord(reader: WireReader): UploadedRecord {
 export function writeUploadedRecord(writer: WireWriter, value: UploadedRecord): void {
     writeSyncRecordReference(writer, value.record);
     writeSyncVersion(writer, value.version);
-}
-
-export function readUtilityEmptyState(reader: WireReader): UtilityEmptyState {
-    const symbol = reader.readString();
-    const title = reader.readString();
-    const description = reader.readString();
-    return { symbol, title, description };
-}
-export function writeUtilityEmptyState(writer: WireWriter, value: UtilityEmptyState): void {
-    writer.writeString(value.symbol);
-    writer.writeString(value.title);
-    writer.writeString(value.description);
-}
-
-export function readUtilityList(reader: WireReader): UtilityList {
-    const workspaceId = reader.readGuid();
-    const spaceId = reader.readGuid();
-    const surface = readUtilitySurface(reader);
-    const filter = (reader.readPresence() ? readUtilityFilter(reader) : null);
-    const searchText = reader.readString();
-    const now = reader.readDate();
-    const localMidnight = reader.readDate();
-    const utcOffsetMinutes = reader.readInt32();
-    return { $kind: "UtilityList", workspaceId, spaceId, surface, filter, searchText, now, localMidnight, utcOffsetMinutes };
-}
-export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
-    writer.writeGuid(value.workspaceId);
-    writer.writeGuid(value.spaceId);
-    writeUtilitySurface(writer, value.surface);
-    if (value.filter !== null && value.filter !== undefined) {
-        writer.writePresence(true);
-        writeUtilityFilter(writer, value.filter);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeString(value.searchText);
-    writer.writeDate(value.now);
-    writer.writeDate(value.localMidnight);
-    writer.writeInt32(value.utcOffsetMinutes);
-}
-
-export function readUtilityListAnswer(reader: WireReader): UtilityListAnswer {
-    const surface = readUtilitySurface(reader);
-    const filter = readUtilityFilter(reader);
-    const sections = reader.readList(() => readUtilityListSection(reader));
-    const emptyState = (reader.readPresence() ? readUtilityEmptyState(reader) : null);
-    return { surface, filter, sections, emptyState };
-}
-export function writeUtilityListAnswer(writer: WireWriter, value: UtilityListAnswer): void {
-    writeUtilitySurface(writer, value.surface);
-    writeUtilityFilter(writer, value.filter);
-    writer.writeCount(value.sections.length);
-    for (const sectionsItem of value.sections) {
-        writeUtilityListSection(writer, sectionsItem);
-    }
-    if (value.emptyState !== null && value.emptyState !== undefined) {
-        writer.writePresence(true);
-        writeUtilityEmptyState(writer, value.emptyState);
-    } else {
-        writer.writePresence(false);
-    }
-}
-
-export function readUtilityListRow(reader: WireReader): UtilityListRow {
-    const surface = readUtilitySurface(reader);
-    const id = reader.readGuid();
-    const date = reader.readDate();
-    const title = reader.readString();
-    const subtitle = reader.readString();
-    const subtitleSymbol = (reader.readPresence() ? reader.readString() : null);
-    const subtitleTone = (reader.readPresence() ? readStatusTone(reader) : null);
-    const accessibilityLabel = reader.readString();
-    const trailingSymbol = (reader.readPresence() ? reader.readString() : null);
-    const archivedTab = (reader.readPresence() ? readArchivedTabState(reader) : null);
-    const historyEntry = (reader.readPresence() ? readHistoryEntryState(reader) : null);
-    const download = (reader.readPresence() ? readDownloadRowPresentation(reader) : null);
-    return { surface, id, date, title, subtitle, subtitleSymbol, subtitleTone, accessibilityLabel, trailingSymbol, archivedTab, historyEntry, download };
-}
-export function writeUtilityListRow(writer: WireWriter, value: UtilityListRow): void {
-    writeUtilitySurface(writer, value.surface);
-    writer.writeGuid(value.id);
-    writer.writeDate(value.date);
-    writer.writeString(value.title);
-    writer.writeString(value.subtitle);
-    if (value.subtitleSymbol !== null && value.subtitleSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.subtitleSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.subtitleTone !== null && value.subtitleTone !== undefined) {
-        writer.writePresence(true);
-        writeStatusTone(writer, value.subtitleTone);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeString(value.accessibilityLabel);
-    if (value.trailingSymbol !== null && value.trailingSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.trailingSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.archivedTab !== null && value.archivedTab !== undefined) {
-        writer.writePresence(true);
-        writeArchivedTabState(writer, value.archivedTab);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.historyEntry !== null && value.historyEntry !== undefined) {
-        writer.writePresence(true);
-        writeHistoryEntryState(writer, value.historyEntry);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.download !== null && value.download !== undefined) {
-        writer.writePresence(true);
-        writeDownloadRowPresentation(writer, value.download);
-    } else {
-        writer.writePresence(false);
-    }
-}
-
-export function readUtilityListSection(reader: WireReader): UtilityListSection {
-    const id = reader.readString();
-    const timeSection = readUtilityTimeSection(reader);
-    const title = reader.readString();
-    const count = (reader.readPresence() ? reader.readInt32() : null);
-    const monthDate = (reader.readPresence() ? reader.readDate() : null);
-    const sortDate = reader.readDate();
-    const rows = reader.readList(() => readUtilityListRow(reader));
-    return { id, timeSection, title, count, monthDate, sortDate, rows };
-}
-export function writeUtilityListSection(writer: WireWriter, value: UtilityListSection): void {
-    writer.writeString(value.id);
-    writeUtilityTimeSection(writer, value.timeSection);
-    writer.writeString(value.title);
-    if (value.count !== null && value.count !== undefined) {
-        writer.writePresence(true);
-        writer.writeInt32(value.count);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.monthDate !== null && value.monthDate !== undefined) {
-        writer.writePresence(true);
-        writer.writeDate(value.monthDate);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeDate(value.sortDate);
-    writer.writeCount(value.rows.length);
-    for (const rowsItem of value.rows) {
-        writeUtilityListRow(writer, rowsItem);
-    }
 }
 
 export function readWatchPage(reader: WireReader): WatchPage {
@@ -37304,24 +38598,10 @@ export function writeDockMenuCommand(writer: WireWriter, value: DockMenuCommand)
     writer.writeEnum(value.tag);
 }
 
-export function readDownloadDestination(reader: WireReader): DownloadDestination {
-    return DownloadDestination.all[reader.readEnum(DownloadDestination.all.length)]!;
-}
-export function writeDownloadDestination(writer: WireWriter, value: DownloadDestination): void {
-    writer.writeEnum(value.tag);
-}
-
 export function readDownloadFailure(reader: WireReader): DownloadFailure {
     return DownloadFailure.all[reader.readEnum(DownloadFailure.all.length)]!;
 }
 export function writeDownloadFailure(writer: WireWriter, value: DownloadFailure): void {
-    writer.writeEnum(value.tag);
-}
-
-export function readDownloadFileKind(reader: WireReader): DownloadFileKind {
-    return DownloadFileKind.all[reader.readEnum(DownloadFileKind.all.length)]!;
-}
-export function writeDownloadFileKind(writer: WireWriter, value: DownloadFileKind): void {
     writer.writeEnum(value.tag);
 }
 
@@ -37490,6 +38770,13 @@ export function readMemoryPressureLevel(reader: WireReader): MemoryPressureLevel
     return MemoryPressureLevel.all[reader.readEnum(MemoryPressureLevel.all.length)]!;
 }
 export function writeMemoryPressureLevel(writer: WireWriter, value: MemoryPressureLevel): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readMenuLabel(reader: WireReader): MenuLabel {
+    return MenuLabel.all[reader.readEnum(MenuLabel.all.length)]!;
+}
+export function writeMenuLabel(writer: WireWriter, value: MenuLabel): void {
     writer.writeEnum(value.tag);
 }
 
@@ -37987,27 +39274,6 @@ export function readUrlScheme(reader: WireReader): UrlScheme {
     return UrlScheme.all[reader.readEnum(UrlScheme.all.length)]!;
 }
 export function writeUrlScheme(writer: WireWriter, value: UrlScheme): void {
-    writer.writeEnum(value.tag);
-}
-
-export function readUtilityFilter(reader: WireReader): UtilityFilter {
-    return UtilityFilter.all[reader.readEnum(UtilityFilter.all.length)]!;
-}
-export function writeUtilityFilter(writer: WireWriter, value: UtilityFilter): void {
-    writer.writeEnum(value.tag);
-}
-
-export function readUtilitySurface(reader: WireReader): UtilitySurface {
-    return UtilitySurface.all[reader.readEnum(UtilitySurface.all.length)]!;
-}
-export function writeUtilitySurface(writer: WireWriter, value: UtilitySurface): void {
-    writer.writeEnum(value.tag);
-}
-
-export function readUtilityTimeSection(reader: WireReader): UtilityTimeSection {
-    return UtilityTimeSection.all[reader.readEnum(UtilityTimeSection.all.length)]!;
-}
-export function writeUtilityTimeSection(writer: WireWriter, value: UtilityTimeSection): void {
     writer.writeEnum(value.tag);
 }
 
