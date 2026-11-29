@@ -1,4 +1,4 @@
-import { type CoreReply, CoreStatus, type CoreTransport } from "./transport";
+import { type CoreReply, CoreStatus, type CoreTransport } from "./CoreTransport";
 
 /** What Crest's shell calls into the interface (crest_desktop_ui.h). */
 interface ShellCallbacks {

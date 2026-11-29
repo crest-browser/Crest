@@ -28,7 +28,7 @@ import {
 } from "@crest/contracts";
 
 import { CoreState } from "./core-state";
-import { type CoreReply, CoreStatus, type CoreTransport } from "./transport";
+import { type CoreReply, CoreStatus, type CoreTransport } from "./CoreTransport";
 import { UnreadableReply } from "./UnreadableReply";
 
 /** The rule the core refused an intent or a query with. */
