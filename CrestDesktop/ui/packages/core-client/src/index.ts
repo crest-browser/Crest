@@ -1,4 +1,4 @@
-export * from "./core-state";
+export * from "./CoreState";
 export * from "./CoreTransport";
 export * from "./crest-core";
 export * from "./DevSocketTransport";

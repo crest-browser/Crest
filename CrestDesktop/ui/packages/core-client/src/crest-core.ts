@@ -27,7 +27,7 @@ import {
     writeQuery,
 } from "@crest/contracts";
 
-import { CoreState } from "./core-state";
+import { CoreState } from "./CoreState";
 import { type CoreReply, CoreStatus, type CoreTransport } from "./CoreTransport";
 import { UnreadableReply } from "./UnreadableReply";
 
