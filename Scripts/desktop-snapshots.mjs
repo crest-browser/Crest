@@ -2225,6 +2225,7 @@ class SceneCatalog {
         list.push(...this.promptScenes());
         list.push(...this.siteControlsAndNoticeScenes());
         list.push(...this.privateExtensionScenes());
+        list.push(...this.crestGeometryScenes());
         return list;
     }
 
@@ -6556,6 +6557,422 @@ class SceneCatalog {
                 await rest(page);
             }),
         ];
+    }
+
+    // #endregion
+
+    // #region Actions - Crest Geometry Scenes
+
+    /**
+     * Pins every member of every crest and banner set at both Studio size (188 px on the Stage)
+     * and sidebar size (in the sidebar header and switcher), in light and dark mode, plus
+     * reduced transparency on the banner. Each crest wears high-contrast tinctures set through
+     * the core's `SetSpaceBranding` intent so every member — including those Studio galleries do
+     * not offer in their UI pickers — is validated and painted by the core.
+     */
+    crestGeometryScenes() {
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
+        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`;
+        const openAppearance = async (page) => {
+            await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+            await page.waitUntilIdle();
+            const spaceName = await page.evaluate(shownSpaceName);
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlComma);
+            await page.waitForSelector(liveSettings, 10_000);
+            await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+            await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+            await page.waitForSelector(stage, 10_000);
+            await page.waitUntilIdle();
+        };
+        const palette = [
+            { red: 0.14, green: 0.22, blue: 0.44, alpha: 1 },
+            { red: 0.88, green: 0.67, blue: 0.24, alpha: 1 },
+            { red: 0.68, green: 0.2, blue: 0.28, alpha: 1 },
+        ];
+        const crestPalette = [
+            { red: 0.16, green: 0.28, blue: 0.52, alpha: 1 },
+            { red: 0.72, green: 0.22, blue: 0.28, alpha: 1 },
+            { red: 0.92, green: 0.74, blue: 0.26, alpha: 1 },
+            { red: 0.96, green: 0.94, blue: 0.88, alpha: 1 },
+            { red: 0.18, green: 0.56, blue: 0.44, alpha: 1 },
+            { red: 0.1, green: 0.12, blue: 0.18, alpha: 1 },
+        ];
+        const bannerGradients = {
+            slots: [
+                { colors: { colors: [{ red: 0.26, green: 0.42, blue: 0.68, alpha: 1 }] }, kind: { tag: 0 }, angle: 75 },
+                { colors: { colors: [{ red: 0.96, green: 0.84, blue: 0.44, alpha: 1 }] }, kind: { tag: 0 }, angle: 45 },
+                { colors: { colors: [{ red: 0.46, green: 0.12, blue: 0.22, alpha: 1 }] }, kind: { tag: 0 }, angle: 120 },
+            ],
+        };
+        const combinations = [
+            {
+                slug: "none-laurel-solid",
+                backplate: 0,
+                division: 0,
+                ordinary: 0,
+                trim: 4,
+                layout: 0,
+                symbol: 0,
+                charge: null,
+                weight: 2,
+                finish: 0,
+                depth: 0,
+                banner: 0,
+            },
+            {
+                slug: "circle-perpale-pale-shield-paired-split",
+                backplate: 1,
+                division: 1,
+                ordinary: 1,
+                trim: 1,
+                layout: 1,
+                symbol: 48,
+                charge: null,
+                weight: 0,
+                finish: 1,
+                sheenAngle: 30,
+                depth: 1,
+                banner: 1,
+                edgeWidth: 0.4,
+            },
+            {
+                slug: "shield-perfess-fess-line-trio-bands",
+                backplate: 2,
+                division: 2,
+                ordinary: 2,
+                trim: 2,
+                layout: 2,
+                symbol: 0,
+                charge: { kind: { tag: 1 }, symbol: null, text: "star.fill", style: null },
+                weight: 1,
+                finish: 2,
+                depth: 2,
+                banner: 2,
+                showsOutline: true,
+            },
+            {
+                slug: "french-perbend-bend-doubleline-quad-diagonal",
+                backplate: 3,
+                division: 3,
+                ordinary: 3,
+                trim: 3,
+                layout: 3,
+                symbol: 0,
+                charge: { kind: { tag: 2 }, symbol: null, text: "🦁", style: null },
+                weight: 2,
+                finish: 0,
+                depth: 3,
+                banner: 3,
+                edgeWidth: 0.3,
+                showsOutline: true,
+            },
+            {
+                slug: "diamond-perchevron-chevron-sunburst-ring-chevron",
+                backplate: 4,
+                division: 4,
+                ordinary: 4,
+                trim: 5,
+                trimDetail: 10,
+                trimWeight: 1.4,
+                layout: 4,
+                symbol: 0,
+                charge: { kind: { tag: 3 }, symbol: null, text: "A", style: { tag: 0 } },
+                weight: 2,
+                finish: 1,
+                sheenAngle: 135,
+                depth: 1,
+                banner: 4,
+            },
+            {
+                slug: "seal-quarterly-cross-doublering-single-quartered",
+                backplate: 5,
+                sealTeeth: 16,
+                division: 5,
+                ordinary: 5,
+                trim: 6,
+                layout: 0,
+                symbol: 0,
+                charge: { kind: { tag: 3 }, symbol: null, text: "CR", style: { tag: 1 } },
+                weight: 0,
+                finish: 2,
+                depth: 2,
+                banner: 5,
+                plateScale: 1.1,
+            },
+            {
+                slug: "hexagon-persaltire-saltire-seal-paired-stripes",
+                backplate: 6,
+                division: 6,
+                ordinary: 6,
+                ordinaryWidth: 1.2,
+                trim: 7,
+                trimDetail: 14,
+                layout: 1,
+                symbol: 0,
+                charge: { kind: { tag: 4 }, symbol: null, text: null, style: null },
+                weight: 1,
+                finish: 0,
+                depth: 0,
+                banner: 6,
+            },
+            {
+                slug: "octagon-gyronny-chief-beaded-trio-checkered",
+                backplate: 7,
+                division: 7,
+                divisionCount: 6,
+                ordinary: 7,
+                trim: 8,
+                trimDetail: 12,
+                trimWeight: 1.3,
+                layout: 2,
+                symbol: 2,
+                charge: null,
+                weight: 2,
+                finish: 1,
+                sheenAngle: 225,
+                depth: 1,
+                banner: 7,
+            },
+            {
+                slug: "roundedsquare-barry-bordure-none-single-lozenges",
+                backplate: 8,
+                division: 8,
+                divisionCount: 5,
+                ordinary: 8,
+                ordinaryWidth: 1.3,
+                trim: 0,
+                layout: 0,
+                symbol: 3,
+                charge: null,
+                weight: 1,
+                finish: 2,
+                depth: 2,
+                banner: 8,
+            },
+            {
+                slug: "oval-paly-pall-line-paired-gradient",
+                backplate: 9,
+                division: 9,
+                divisionCount: 5,
+                ordinary: 9,
+                trim: 2,
+                layout: 1,
+                symbol: 0,
+                charge: { kind: { tag: 3 }, symbol: null, text: "AB", style: { tag: 0 } },
+                weight: 1,
+                finish: 0,
+                depth: 3,
+                banner: 0,
+                themeMode: 1,
+                gradientAngle: 45,
+                chargeOffset: -0.08,
+            },
+            {
+                slug: "banner-checky-pile-doubleline-trio-splitgrad",
+                backplate: 10,
+                division: 10,
+                divisionCount: 4,
+                ordinary: 10,
+                trim: 3,
+                layout: 2,
+                symbol: 0,
+                charge: { kind: { tag: 1 }, symbol: null, text: "crown.fill", style: null },
+                weight: 2,
+                finish: 1,
+                sheenAngle: 315,
+                depth: 1,
+                banner: 1,
+                gradients: true,
+                chargeScale: 1.2,
+            },
+            {
+                slug: "badge-perpale-canton-laurelbold-single-bandsgrad",
+                backplate: 11,
+                division: 1,
+                ordinary: 11,
+                trim: 4,
+                trimWeight: 1.5,
+                layout: 0,
+                symbol: 20,
+                charge: null,
+                weight: 2,
+                finish: 2,
+                depth: 2,
+                banner: 2,
+                gradients: true,
+                edgeWidth: 0.5,
+            },
+            {
+                slug: "softshield-perchevron-roundel-none-single-diaggrad",
+                backplate: 12,
+                division: 4,
+                ordinary: 12,
+                trim: 0,
+                layout: 0,
+                symbol: 64,
+                charge: null,
+                weight: 2,
+                finish: 0,
+                depth: 3,
+                banner: 3,
+                gradients: true,
+                chargeOffset: 0.08,
+            },
+            {
+                slug: "softhexagon-quarterly-cross-beaded-quad-quartgrad",
+                backplate: 13,
+                division: 5,
+                ordinary: 5,
+                trim: 8,
+                trimDetail: 8,
+                layout: 3,
+                symbol: 0,
+                charge: { kind: { tag: 3 }, symbol: null, text: "X", style: { tag: 1 } },
+                weight: 2,
+                finish: 1,
+                sheenAngle: 90,
+                depth: 0,
+                banner: 5,
+                gradients: true,
+                plateScale: 0.85,
+            },
+            {
+                slug: "ribbon-plain-bordure-sunburst-ring-lozengegrad",
+                backplate: 14,
+                division: 0,
+                ordinary: 8,
+                trim: 5,
+                trimDetail: 16,
+                layout: 4,
+                symbol: 67,
+                charge: null,
+                weight: 0,
+                finish: 0,
+                depth: 3,
+                banner: 8,
+                gradients: true,
+                showsOutline: true,
+            },
+        ];
+        const applyCombination = async (page, combo, extra = {}) => {
+            const payload = JSON.stringify({
+                palette,
+                crestPalette,
+                colorGradients: combo.gradients ? bannerGradients : null,
+                bannerPattern: combo.banner,
+                themeMode: combo.themeMode ?? 0,
+                gradientAngle: combo.gradientAngle ?? 0,
+                bannerStrength: extra.bannerStrength ?? 0.9,
+                readabilityFade: extra.readabilityFade ?? 0.2,
+                textureStrength: extra.textureStrength ?? 0,
+                crest: {
+                    backplate: { tag: combo.backplate },
+                    fieldDivision: { tag: combo.division },
+                    ordinary: { tag: combo.ordinary },
+                    trim: { tag: combo.trim },
+                    symbol: { tag: combo.symbol },
+                    chargeLayout: { tag: combo.layout },
+                    backplateColorIndex: 0,
+                    secondaryFieldColorIndex: 1,
+                    ordinaryColorIndex: 2,
+                    trimColorIndex: 4,
+                    symbolColorIndex: 3,
+                    startingPresetId: null,
+                    edgeColorIndex: 5,
+                    palette: { colors: crestPalette },
+                    charge: combo.charge,
+                    plateScale: combo.plateScale ?? 1,
+                    edgeWidth: combo.edgeWidth ?? 0,
+                    divisionCount: combo.divisionCount ?? 4,
+                    finish: { tag: combo.finish },
+                    ordinaryWidth: combo.ordinaryWidth ?? 1,
+                    trimWeight: combo.trimWeight ?? 1,
+                    trimDetail: combo.trimDetail ?? 12,
+                    chargeScale: combo.chargeScale ?? 1,
+                    chargeOffset: combo.chargeOffset ?? 0,
+                    chargeWeight: { tag: combo.weight },
+                    sheenAngle: combo.sheenAngle ?? 45,
+                    sealTeeth: combo.sealTeeth ?? 12,
+                    showsOutline: combo.showsOutline ?? false,
+                    depth: { tag: combo.depth },
+                    paletteGradients: null,
+                },
+            });
+            await page.callInSession(`async (session) => {
+                const config = ${payload};
+                const workspace = session.core.state.workspaces.get(session.workspaceId);
+                const spaceId = workspace.order[0];
+                const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
+                await session.core.send({
+                    $kind: "SetSpaceBranding",
+                    workspaceId: session.workspaceId,
+                    spaceId,
+                    branding: {
+                        ...look,
+                        colors: { colors: config.palette },
+                        colorGradients: config.colorGradients,
+                        bannerPattern: { tag: config.bannerPattern },
+                        themeMode: { tag: config.themeMode },
+                        gradientAngle: config.gradientAngle,
+                        bannerStrength: config.bannerStrength,
+                        readabilityFade: config.readabilityFade,
+                        textureStrength: config.textureStrength,
+                        iconStyle: { tag: 1 },
+                        crest: config.crest,
+                        hasCustomAppearance: true,
+                    },
+                });
+                return true;
+            }`);
+            await page.waitUntilIdle();
+            await page.evaluate(`new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))`);
+        };
+
+        const scenes = [];
+        combinations.forEach((combo, index) => {
+            scenes.push(
+                new Scene(`crest-geometry-light-${combo.slug}`, ColorScheme.light, async (page) => {
+                    if (index === 0) {
+                        await this.restartInterface(page, []);
+                        await openAppearance(page);
+                    }
+                    await applyCombination(page, combo);
+                }),
+            );
+        });
+        combinations.forEach((combo, index) => {
+            scenes.push(
+                new Scene(`crest-geometry-dark-${combo.slug}`, ColorScheme.dark, async (page) => {
+                    if (index === 0) {
+                        await page.waitForCondition(
+                            `document.documentElement.dataset.appearance === "dark"`,
+                            5000,
+                            "dark colour scheme",
+                        );
+                    }
+                    await applyCombination(page, combo);
+                }),
+            );
+        });
+        scenes.push(
+            new Scene("crest-geometry-banner-reduced-transparency", ColorScheme.light, async (page) => {
+                await page.client.send("Emulation.setEmulatedMedia", {
+                    features: [
+                        { name: "prefers-reduced-motion", value: "reduce" },
+                        { name: "prefers-color-scheme", value: ColorScheme.light.value },
+                        { name: "prefers-reduced-transparency", value: "reduce" },
+                    ],
+                });
+                await applyCombination(page, combinations[4], {
+                    bannerStrength: 0.6,
+                    readabilityFade: 0.2,
+                    textureStrength: 0.4,
+                });
+            }),
+        );
+        return scenes;
     }
 
     // #endregion
