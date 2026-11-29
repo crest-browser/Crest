@@ -277,7 +277,8 @@ internal static class TypeScriptEmitter {
 
     private static void EmitSetCodec(StringBuilder code, ContractSet set) {
         code.Append('\n').Append($"export function read{set.Name}(reader: WireReader): {set.Name} {{\n");
-        code.Append($"    return {set.Name}.all[reader.readEnum({set.Name}.all.length)];\n}}\n");
+        // readEnum rejects any tag outside [0, all.length - 1], so the indexed member is always present.
+        code.Append($"    return {set.Name}.all[reader.readEnum({set.Name}.all.length)]!;\n}}\n");
         code.Append($"export function write{set.Name}(writer: WireWriter, value: {set.Name}): void {{\n    writer.writeEnum(value.tag);\n}}\n");
     }
 

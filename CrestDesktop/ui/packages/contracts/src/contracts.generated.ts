@@ -36343,1071 +36343,1071 @@ export function writeWebNotificationAnswer(writer: WireWriter, value: WebNotific
 }
 
 export function readAdjacentDirection(reader: WireReader): AdjacentDirection {
-    return AdjacentDirection.all[reader.readEnum(AdjacentDirection.all.length)];
+    return AdjacentDirection.all[reader.readEnum(AdjacentDirection.all.length)]!;
 }
 export function writeAdjacentDirection(writer: WireWriter, value: AdjacentDirection): void {
     writer.writeEnum(value.tag);
 }
 
 export function readAgentActivityKind(reader: WireReader): AgentActivityKind {
-    return AgentActivityKind.all[reader.readEnum(AgentActivityKind.all.length)];
+    return AgentActivityKind.all[reader.readEnum(AgentActivityKind.all.length)]!;
 }
 export function writeAgentActivityKind(writer: WireWriter, value: AgentActivityKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readArchiveFilterGroup(reader: WireReader): ArchiveFilterGroup {
-    return ArchiveFilterGroup.all[reader.readEnum(ArchiveFilterGroup.all.length)];
+    return ArchiveFilterGroup.all[reader.readEnum(ArchiveFilterGroup.all.length)]!;
 }
 export function writeArchiveFilterGroup(writer: WireWriter, value: ArchiveFilterGroup): void {
     writer.writeEnum(value.tag);
 }
 
 export function readArchiveReason(reader: WireReader): ArchiveReason {
-    return ArchiveReason.all[reader.readEnum(ArchiveReason.all.length)];
+    return ArchiveReason.all[reader.readEnum(ArchiveReason.all.length)]!;
 }
 export function writeArchiveReason(writer: WireWriter, value: ArchiveReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readAuthenticationMethod(reader: WireReader): AuthenticationMethod {
-    return AuthenticationMethod.all[reader.readEnum(AuthenticationMethod.all.length)];
+    return AuthenticationMethod.all[reader.readEnum(AuthenticationMethod.all.length)]!;
 }
 export function writeAuthenticationMethod(writer: WireWriter, value: AuthenticationMethod): void {
     writer.writeEnum(value.tag);
 }
 
 export function readAutofillFieldRole(reader: WireReader): AutofillFieldRole {
-    return AutofillFieldRole.all[reader.readEnum(AutofillFieldRole.all.length)];
+    return AutofillFieldRole.all[reader.readEnum(AutofillFieldRole.all.length)]!;
 }
 export function writeAutofillFieldRole(writer: WireWriter, value: AutofillFieldRole): void {
     writer.writeEnum(value.tag);
 }
 
 export function readAutofillSectionKind(reader: WireReader): AutofillSectionKind {
-    return AutofillSectionKind.all[reader.readEnum(AutofillSectionKind.all.length)];
+    return AutofillSectionKind.all[reader.readEnum(AutofillSectionKind.all.length)]!;
 }
 export function writeAutofillSectionKind(writer: WireWriter, value: AutofillSectionKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readAutomaticDownloadAction(reader: WireReader): AutomaticDownloadAction {
-    return AutomaticDownloadAction.all[reader.readEnum(AutomaticDownloadAction.all.length)];
+    return AutomaticDownloadAction.all[reader.readEnum(AutomaticDownloadAction.all.length)]!;
 }
 export function writeAutomaticDownloadAction(writer: WireWriter, value: AutomaticDownloadAction): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBackgroundPageActivity(reader: WireReader): BackgroundPageActivity {
-    return BackgroundPageActivity.all[reader.readEnum(BackgroundPageActivity.all.length)];
+    return BackgroundPageActivity.all[reader.readEnum(BackgroundPageActivity.all.length)]!;
 }
 export function writeBackgroundPageActivity(writer: WireWriter, value: BackgroundPageActivity): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBlockedPopupEvent(reader: WireReader): BlockedPopupEvent {
-    return BlockedPopupEvent.all[reader.readEnum(BlockedPopupEvent.all.length)];
+    return BlockedPopupEvent.all[reader.readEnum(BlockedPopupEvent.all.length)]!;
 }
 export function writeBlockedPopupEvent(writer: WireWriter, value: BlockedPopupEvent): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBlockedPopupStatus(reader: WireReader): BlockedPopupStatus {
-    return BlockedPopupStatus.all[reader.readEnum(BlockedPopupStatus.all.length)];
+    return BlockedPopupStatus.all[reader.readEnum(BlockedPopupStatus.all.length)]!;
 }
 export function writeBlockedPopupStatus(writer: WireWriter, value: BlockedPopupStatus): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBrowsingDataCategory(reader: WireReader): BrowsingDataCategory {
-    return BrowsingDataCategory.all[reader.readEnum(BrowsingDataCategory.all.length)];
+    return BrowsingDataCategory.all[reader.readEnum(BrowsingDataCategory.all.length)]!;
 }
 export function writeBrowsingDataCategory(writer: WireWriter, value: BrowsingDataCategory): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBrowsingDataRange(reader: WireReader): BrowsingDataRange {
-    return BrowsingDataRange.all[reader.readEnum(BrowsingDataRange.all.length)];
+    return BrowsingDataRange.all[reader.readEnum(BrowsingDataRange.all.length)]!;
 }
 export function writeBrowsingDataRange(writer: WireWriter, value: BrowsingDataRange): void {
     writer.writeEnum(value.tag);
 }
 
 export function readBuiltInSearchProvider(reader: WireReader): BuiltInSearchProvider {
-    return BuiltInSearchProvider.all[reader.readEnum(BuiltInSearchProvider.all.length)];
+    return BuiltInSearchProvider.all[reader.readEnum(BuiltInSearchProvider.all.length)]!;
 }
 export function writeBuiltInSearchProvider(writer: WireWriter, value: BuiltInSearchProvider): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCardNetwork(reader: WireReader): CardNetwork {
-    return CardNetwork.all[reader.readEnum(CardNetwork.all.length)];
+    return CardNetwork.all[reader.readEnum(CardNetwork.all.length)]!;
 }
 export function writeCardNetwork(writer: WireWriter, value: CardNetwork): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudAccountState(reader: WireReader): CloudAccountState {
-    return CloudAccountState.all[reader.readEnum(CloudAccountState.all.length)];
+    return CloudAccountState.all[reader.readEnum(CloudAccountState.all.length)]!;
 }
 export function writeCloudAccountState(writer: WireWriter, value: CloudAccountState): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudAccountTransition(reader: WireReader): CloudAccountTransition {
-    return CloudAccountTransition.all[reader.readEnum(CloudAccountTransition.all.length)];
+    return CloudAccountTransition.all[reader.readEnum(CloudAccountTransition.all.length)]!;
 }
 export function writeCloudAccountTransition(writer: WireWriter, value: CloudAccountTransition): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudSyncPhase(reader: WireReader): CloudSyncPhase {
-    return CloudSyncPhase.all[reader.readEnum(CloudSyncPhase.all.length)];
+    return CloudSyncPhase.all[reader.readEnum(CloudSyncPhase.all.length)]!;
 }
 export function writeCloudSyncPhase(writer: WireWriter, value: CloudSyncPhase): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudSyncProblem(reader: WireReader): CloudSyncProblem {
-    return CloudSyncProblem.all[reader.readEnum(CloudSyncProblem.all.length)];
+    return CloudSyncProblem.all[reader.readEnum(CloudSyncProblem.all.length)]!;
 }
 export function writeCloudSyncProblem(writer: WireWriter, value: CloudSyncProblem): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudSyncStepKind(reader: WireReader): CloudSyncStepKind {
-    return CloudSyncStepKind.all[reader.readEnum(CloudSyncStepKind.all.length)];
+    return CloudSyncStepKind.all[reader.readEnum(CloudSyncStepKind.all.length)]!;
 }
 export function writeCloudSyncStepKind(writer: WireWriter, value: CloudSyncStepKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudTransportReport(reader: WireReader): CloudTransportReport {
-    return CloudTransportReport.all[reader.readEnum(CloudTransportReport.all.length)];
+    return CloudTransportReport.all[reader.readEnum(CloudTransportReport.all.length)]!;
 }
 export function writeCloudTransportReport(writer: WireWriter, value: CloudTransportReport): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCloudZoneLoss(reader: WireReader): CloudZoneLoss {
-    return CloudZoneLoss.all[reader.readEnum(CloudZoneLoss.all.length)];
+    return CloudZoneLoss.all[reader.readEnum(CloudZoneLoss.all.length)]!;
 }
 export function writeCloudZoneLoss(writer: WireWriter, value: CloudZoneLoss): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCodeSetupRefusal(reader: WireReader): CodeSetupRefusal {
-    return CodeSetupRefusal.all[reader.readEnum(CodeSetupRefusal.all.length)];
+    return CodeSetupRefusal.all[reader.readEnum(CodeSetupRefusal.all.length)]!;
 }
 export function writeCodeSetupRefusal(writer: WireWriter, value: CodeSetupRefusal): void {
     writer.writeEnum(value.tag);
 }
 
 export function readContentBlockKind(reader: WireReader): ContentBlockKind {
-    return ContentBlockKind.all[reader.readEnum(ContentBlockKind.all.length)];
+    return ContentBlockKind.all[reader.readEnum(ContentBlockKind.all.length)]!;
 }
 export function writeContentBlockKind(writer: WireWriter, value: ContentBlockKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readContentBlockingLevel(reader: WireReader): ContentBlockingLevel {
-    return ContentBlockingLevel.all[reader.readEnum(ContentBlockingLevel.all.length)];
+    return ContentBlockingLevel.all[reader.readEnum(ContentBlockingLevel.all.length)]!;
 }
 export function writeContentBlockingLevel(writer: WireWriter, value: ContentBlockingLevel): void {
     writer.writeEnum(value.tag);
 }
 
 export function readContentBlockingPolicy(reader: WireReader): ContentBlockingPolicy {
-    return ContentBlockingPolicy.all[reader.readEnum(ContentBlockingPolicy.all.length)];
+    return ContentBlockingPolicy.all[reader.readEnum(ContentBlockingPolicy.all.length)]!;
 }
 export function writeContentBlockingPolicy(writer: WireWriter, value: ContentBlockingPolicy): void {
     writer.writeEnum(value.tag);
 }
 
 export function readContentBridge(reader: WireReader): ContentBridge {
-    return ContentBridge.all[reader.readEnum(ContentBridge.all.length)];
+    return ContentBridge.all[reader.readEnum(ContentBridge.all.length)]!;
 }
 export function writeContentBridge(writer: WireWriter, value: ContentBridge): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialCaptureEvent(reader: WireReader): CredentialCaptureEvent {
-    return CredentialCaptureEvent.all[reader.readEnum(CredentialCaptureEvent.all.length)];
+    return CredentialCaptureEvent.all[reader.readEnum(CredentialCaptureEvent.all.length)]!;
 }
 export function writeCredentialCaptureEvent(writer: WireWriter, value: CredentialCaptureEvent): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialFileColumn(reader: WireReader): CredentialFileColumn {
-    return CredentialFileColumn.all[reader.readEnum(CredentialFileColumn.all.length)];
+    return CredentialFileColumn.all[reader.readEnum(CredentialFileColumn.all.length)]!;
 }
 export function writeCredentialFileColumn(writer: WireWriter, value: CredentialFileColumn): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialFileFlaw(reader: WireReader): CredentialFileFlaw {
-    return CredentialFileFlaw.all[reader.readEnum(CredentialFileFlaw.all.length)];
+    return CredentialFileFlaw.all[reader.readEnum(CredentialFileFlaw.all.length)]!;
 }
 export function writeCredentialFileFlaw(writer: WireWriter, value: CredentialFileFlaw): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialFileFormat(reader: WireReader): CredentialFileFormat {
-    return CredentialFileFormat.all[reader.readEnum(CredentialFileFormat.all.length)];
+    return CredentialFileFormat.all[reader.readEnum(CredentialFileFormat.all.length)]!;
 }
 export function writeCredentialFileFormat(writer: WireWriter, value: CredentialFileFormat): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialFillSource(reader: WireReader): CredentialFillSource {
-    return CredentialFillSource.all[reader.readEnum(CredentialFillSource.all.length)];
+    return CredentialFillSource.all[reader.readEnum(CredentialFillSource.all.length)]!;
 }
 export function writeCredentialFillSource(writer: WireWriter, value: CredentialFillSource): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialImportEffect(reader: WireReader): CredentialImportEffect {
-    return CredentialImportEffect.all[reader.readEnum(CredentialImportEffect.all.length)];
+    return CredentialImportEffect.all[reader.readEnum(CredentialImportEffect.all.length)]!;
 }
 export function writeCredentialImportEffect(writer: WireWriter, value: CredentialImportEffect): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialRefusal(reader: WireReader): CredentialRefusal {
-    return CredentialRefusal.all[reader.readEnum(CredentialRefusal.all.length)];
+    return CredentialRefusal.all[reader.readEnum(CredentialRefusal.all.length)]!;
 }
 export function writeCredentialRefusal(writer: WireWriter, value: CredentialRefusal): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialRowCaution(reader: WireReader): CredentialRowCaution {
-    return CredentialRowCaution.all[reader.readEnum(CredentialRowCaution.all.length)];
+    return CredentialRowCaution.all[reader.readEnum(CredentialRowCaution.all.length)]!;
 }
 export function writeCredentialRowCaution(writer: WireWriter, value: CredentialRowCaution): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialRowFlaw(reader: WireReader): CredentialRowFlaw {
-    return CredentialRowFlaw.all[reader.readEnum(CredentialRowFlaw.all.length)];
+    return CredentialRowFlaw.all[reader.readEnum(CredentialRowFlaw.all.length)]!;
 }
 export function writeCredentialRowFlaw(writer: WireWriter, value: CredentialRowFlaw): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCredentialUse(reader: WireReader): CredentialUse {
-    return CredentialUse.all[reader.readEnum(CredentialUse.all.length)];
+    return CredentialUse.all[reader.readEnum(CredentialUse.all.length)]!;
 }
 export function writeCredentialUse(writer: WireWriter, value: CredentialUse): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestBackplate(reader: WireReader): CrestBackplate {
-    return CrestBackplate.all[reader.readEnum(CrestBackplate.all.length)];
+    return CrestBackplate.all[reader.readEnum(CrestBackplate.all.length)]!;
 }
 export function writeCrestBackplate(writer: WireWriter, value: CrestBackplate): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestChargeKind(reader: WireReader): CrestChargeKind {
-    return CrestChargeKind.all[reader.readEnum(CrestChargeKind.all.length)];
+    return CrestChargeKind.all[reader.readEnum(CrestChargeKind.all.length)]!;
 }
 export function writeCrestChargeKind(writer: WireWriter, value: CrestChargeKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestChargeLayout(reader: WireReader): CrestChargeLayout {
-    return CrestChargeLayout.all[reader.readEnum(CrestChargeLayout.all.length)];
+    return CrestChargeLayout.all[reader.readEnum(CrestChargeLayout.all.length)]!;
 }
 export function writeCrestChargeLayout(writer: WireWriter, value: CrestChargeLayout): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestChargeWeight(reader: WireReader): CrestChargeWeight {
-    return CrestChargeWeight.all[reader.readEnum(CrestChargeWeight.all.length)];
+    return CrestChargeWeight.all[reader.readEnum(CrestChargeWeight.all.length)]!;
 }
 export function writeCrestChargeWeight(writer: WireWriter, value: CrestChargeWeight): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestDepth(reader: WireReader): CrestDepth {
-    return CrestDepth.all[reader.readEnum(CrestDepth.all.length)];
+    return CrestDepth.all[reader.readEnum(CrestDepth.all.length)]!;
 }
 export function writeCrestDepth(writer: WireWriter, value: CrestDepth): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestFieldDivision(reader: WireReader): CrestFieldDivision {
-    return CrestFieldDivision.all[reader.readEnum(CrestFieldDivision.all.length)];
+    return CrestFieldDivision.all[reader.readEnum(CrestFieldDivision.all.length)]!;
 }
 export function writeCrestFieldDivision(writer: WireWriter, value: CrestFieldDivision): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestFinish(reader: WireReader): CrestFinish {
-    return CrestFinish.all[reader.readEnum(CrestFinish.all.length)];
+    return CrestFinish.all[reader.readEnum(CrestFinish.all.length)]!;
 }
 export function writeCrestFinish(writer: WireWriter, value: CrestFinish): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestMeasure(reader: WireReader): CrestMeasure {
-    return CrestMeasure.all[reader.readEnum(CrestMeasure.all.length)];
+    return CrestMeasure.all[reader.readEnum(CrestMeasure.all.length)]!;
 }
 export function writeCrestMeasure(writer: WireWriter, value: CrestMeasure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestMonogramStyle(reader: WireReader): CrestMonogramStyle {
-    return CrestMonogramStyle.all[reader.readEnum(CrestMonogramStyle.all.length)];
+    return CrestMonogramStyle.all[reader.readEnum(CrestMonogramStyle.all.length)]!;
 }
 export function writeCrestMonogramStyle(writer: WireWriter, value: CrestMonogramStyle): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestOrdinary(reader: WireReader): CrestOrdinary {
-    return CrestOrdinary.all[reader.readEnum(CrestOrdinary.all.length)];
+    return CrestOrdinary.all[reader.readEnum(CrestOrdinary.all.length)]!;
 }
 export function writeCrestOrdinary(writer: WireWriter, value: CrestOrdinary): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestSymbol(reader: WireReader): CrestSymbol {
-    return CrestSymbol.all[reader.readEnum(CrestSymbol.all.length)];
+    return CrestSymbol.all[reader.readEnum(CrestSymbol.all.length)]!;
 }
 export function writeCrestSymbol(writer: WireWriter, value: CrestSymbol): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestTrim(reader: WireReader): CrestTrim {
-    return CrestTrim.all[reader.readEnum(CrestTrim.all.length)];
+    return CrestTrim.all[reader.readEnum(CrestTrim.all.length)]!;
 }
 export function writeCrestTrim(writer: WireWriter, value: CrestTrim): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCrestVocabulary(reader: WireReader): CrestVocabulary {
-    return CrestVocabulary.all[reader.readEnum(CrestVocabulary.all.length)];
+    return CrestVocabulary.all[reader.readEnum(CrestVocabulary.all.length)]!;
 }
 export function writeCrestVocabulary(writer: WireWriter, value: CrestVocabulary): void {
     writer.writeEnum(value.tag);
 }
 
 export function readCurrentTabCleanup(reader: WireReader): CurrentTabCleanup {
-    return CurrentTabCleanup.all[reader.readEnum(CurrentTabCleanup.all.length)];
+    return CurrentTabCleanup.all[reader.readEnum(CurrentTabCleanup.all.length)]!;
 }
 export function writeCurrentTabCleanup(writer: WireWriter, value: CurrentTabCleanup): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDataRetention(reader: WireReader): DataRetention {
-    return DataRetention.all[reader.readEnum(DataRetention.all.length)];
+    return DataRetention.all[reader.readEnum(DataRetention.all.length)]!;
 }
 export function writeDataRetention(writer: WireWriter, value: DataRetention): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDevicePlatform(reader: WireReader): DevicePlatform {
-    return DevicePlatform.all[reader.readEnum(DevicePlatform.all.length)];
+    return DevicePlatform.all[reader.readEnum(DevicePlatform.all.length)]!;
 }
 export function writeDevicePlatform(writer: WireWriter, value: DevicePlatform): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDockMenuCommand(reader: WireReader): DockMenuCommand {
-    return DockMenuCommand.all[reader.readEnum(DockMenuCommand.all.length)];
+    return DockMenuCommand.all[reader.readEnum(DockMenuCommand.all.length)]!;
 }
 export function writeDockMenuCommand(writer: WireWriter, value: DockMenuCommand): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadFailure(reader: WireReader): DownloadFailure {
-    return DownloadFailure.all[reader.readEnum(DownloadFailure.all.length)];
+    return DownloadFailure.all[reader.readEnum(DownloadFailure.all.length)]!;
 }
 export function writeDownloadFailure(writer: WireWriter, value: DownloadFailure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadPhase(reader: WireReader): DownloadPhase {
-    return DownloadPhase.all[reader.readEnum(DownloadPhase.all.length)];
+    return DownloadPhase.all[reader.readEnum(DownloadPhase.all.length)]!;
 }
 export function writeDownloadPhase(writer: WireWriter, value: DownloadPhase): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadRiskReason(reader: WireReader): DownloadRiskReason {
-    return DownloadRiskReason.all[reader.readEnum(DownloadRiskReason.all.length)];
+    return DownloadRiskReason.all[reader.readEnum(DownloadRiskReason.all.length)]!;
 }
 export function writeDownloadRiskReason(writer: WireWriter, value: DownloadRiskReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadRowAction(reader: WireReader): DownloadRowAction {
-    return DownloadRowAction.all[reader.readEnum(DownloadRowAction.all.length)];
+    return DownloadRowAction.all[reader.readEnum(DownloadRowAction.all.length)]!;
 }
 export function writeDownloadRowAction(writer: WireWriter, value: DownloadRowAction): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadTextField(reader: WireReader): DownloadTextField {
-    return DownloadTextField.all[reader.readEnum(DownloadTextField.all.length)];
+    return DownloadTextField.all[reader.readEnum(DownloadTextField.all.length)]!;
 }
 export function writeDownloadTextField(writer: WireWriter, value: DownloadTextField): void {
     writer.writeEnum(value.tag);
 }
 
 export function readDownloadWarning(reader: WireReader): DownloadWarning {
-    return DownloadWarning.all[reader.readEnum(DownloadWarning.all.length)];
+    return DownloadWarning.all[reader.readEnum(DownloadWarning.all.length)]!;
 }
 export function writeDownloadWarning(writer: WireWriter, value: DownloadWarning): void {
     writer.writeEnum(value.tag);
 }
 
 export function readEngineCapability(reader: WireReader): EngineCapability {
-    return EngineCapability.all[reader.readEnum(EngineCapability.all.length)];
+    return EngineCapability.all[reader.readEnum(EngineCapability.all.length)]!;
 }
 export function writeEngineCapability(writer: WireWriter, value: EngineCapability): void {
     writer.writeEnum(value.tag);
 }
 
 export function readEngineKind(reader: WireReader): EngineKind {
-    return EngineKind.all[reader.readEnum(EngineKind.all.length)];
+    return EngineKind.all[reader.readEnum(EngineKind.all.length)]!;
 }
 export function writeEngineKind(writer: WireWriter, value: EngineKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readExportFormat(reader: WireReader): ExportFormat {
-    return ExportFormat.all[reader.readEnum(ExportFormat.all.length)];
+    return ExportFormat.all[reader.readEnum(ExportFormat.all.length)]!;
 }
 export function writeExportFormat(writer: WireWriter, value: ExportFormat): void {
     writer.writeEnum(value.tag);
 }
 
 export function readExtensionInstallFailure(reader: WireReader): ExtensionInstallFailure {
-    return ExtensionInstallFailure.all[reader.readEnum(ExtensionInstallFailure.all.length)];
+    return ExtensionInstallFailure.all[reader.readEnum(ExtensionInstallFailure.all.length)]!;
 }
 export function writeExtensionInstallFailure(writer: WireWriter, value: ExtensionInstallFailure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readExtensionInstallStage(reader: WireReader): ExtensionInstallStage {
-    return ExtensionInstallStage.all[reader.readEnum(ExtensionInstallStage.all.length)];
+    return ExtensionInstallStage.all[reader.readEnum(ExtensionInstallStage.all.length)]!;
 }
 export function writeExtensionInstallStage(writer: WireWriter, value: ExtensionInstallStage): void {
     writer.writeEnum(value.tag);
 }
 
 export function readExternalLinkDestination(reader: WireReader): ExternalLinkDestination {
-    return ExternalLinkDestination.all[reader.readEnum(ExternalLinkDestination.all.length)];
+    return ExternalLinkDestination.all[reader.readEnum(ExternalLinkDestination.all.length)]!;
 }
 export function writeExternalLinkDestination(writer: WireWriter, value: ExternalLinkDestination): void {
     writer.writeEnum(value.tag);
 }
 
 export function readExternalSchemeDisposition(reader: WireReader): ExternalSchemeDisposition {
-    return ExternalSchemeDisposition.all[reader.readEnum(ExternalSchemeDisposition.all.length)];
+    return ExternalSchemeDisposition.all[reader.readEnum(ExternalSchemeDisposition.all.length)]!;
 }
 export function writeExternalSchemeDisposition(writer: WireWriter, value: ExternalSchemeDisposition): void {
     writer.writeEnum(value.tag);
 }
 
 export function readFilterList(reader: WireReader): FilterList {
-    return FilterList.all[reader.readEnum(FilterList.all.length)];
+    return FilterList.all[reader.readEnum(FilterList.all.length)]!;
 }
 export function writeFilterList(writer: WireWriter, value: FilterList): void {
     writer.writeEnum(value.tag);
 }
 
 export function readFilterListGroup(reader: WireReader): FilterListGroup {
-    return FilterListGroup.all[reader.readEnum(FilterListGroup.all.length)];
+    return FilterListGroup.all[reader.readEnum(FilterListGroup.all.length)]!;
 }
 export function writeFilterListGroup(writer: WireWriter, value: FilterListGroup): void {
     writer.writeEnum(value.tag);
 }
 
 export function readFormInputType(reader: WireReader): FormInputType {
-    return FormInputType.all[reader.readEnum(FormInputType.all.length)];
+    return FormInputType.all[reader.readEnum(FormInputType.all.length)]!;
 }
 export function writeFormInputType(writer: WireWriter, value: FormInputType): void {
     writer.writeEnum(value.tag);
 }
 
 export function readFormPurpose(reader: WireReader): FormPurpose {
-    return FormPurpose.all[reader.readEnum(FormPurpose.all.length)];
+    return FormPurpose.all[reader.readEnum(FormPurpose.all.length)]!;
 }
 export function writeFormPurpose(writer: WireWriter, value: FormPurpose): void {
     writer.writeEnum(value.tag);
 }
 
 export function readHostedNotificationRequestAction(reader: WireReader): HostedNotificationRequestAction {
-    return HostedNotificationRequestAction.all[reader.readEnum(HostedNotificationRequestAction.all.length)];
+    return HostedNotificationRequestAction.all[reader.readEnum(HostedNotificationRequestAction.all.length)]!;
 }
 export function writeHostedNotificationRequestAction(writer: WireWriter, value: HostedNotificationRequestAction): void {
     writer.writeEnum(value.tag);
 }
 
 export function readImportSource(reader: WireReader): ImportSource {
-    return ImportSource.all[reader.readEnum(ImportSource.all.length)];
+    return ImportSource.all[reader.readEnum(ImportSource.all.length)]!;
 }
 export function writeImportSource(writer: WireWriter, value: ImportSource): void {
     writer.writeEnum(value.tag);
 }
 
 export function readKeySystem(reader: WireReader): KeySystem {
-    return KeySystem.all[reader.readEnum(KeySystem.all.length)];
+    return KeySystem.all[reader.readEnum(KeySystem.all.length)]!;
 }
 export function writeKeySystem(writer: WireWriter, value: KeySystem): void {
     writer.writeEnum(value.tag);
 }
 
 export function readLinkBehavior(reader: WireReader): LinkBehavior {
-    return LinkBehavior.all[reader.readEnum(LinkBehavior.all.length)];
+    return LinkBehavior.all[reader.readEnum(LinkBehavior.all.length)]!;
 }
 export function writeLinkBehavior(writer: WireWriter, value: LinkBehavior): void {
     writer.writeEnum(value.tag);
 }
 
 export function readLinkNavigationDecision(reader: WireReader): LinkNavigationDecision {
-    return LinkNavigationDecision.all[reader.readEnum(LinkNavigationDecision.all.length)];
+    return LinkNavigationDecision.all[reader.readEnum(LinkNavigationDecision.all.length)]!;
 }
 export function writeLinkNavigationDecision(writer: WireWriter, value: LinkNavigationDecision): void {
     writer.writeEnum(value.tag);
 }
 
 export function readLinkPeekModifier(reader: WireReader): LinkPeekModifier {
-    return LinkPeekModifier.all[reader.readEnum(LinkPeekModifier.all.length)];
+    return LinkPeekModifier.all[reader.readEnum(LinkPeekModifier.all.length)]!;
 }
 export function writeLinkPeekModifier(writer: WireWriter, value: LinkPeekModifier): void {
     writer.writeEnum(value.tag);
 }
 
 export function readLinkRouteMatch(reader: WireReader): LinkRouteMatch {
-    return LinkRouteMatch.all[reader.readEnum(LinkRouteMatch.all.length)];
+    return LinkRouteMatch.all[reader.readEnum(LinkRouteMatch.all.length)]!;
 }
 export function writeLinkRouteMatch(writer: WireWriter, value: LinkRouteMatch): void {
     writer.writeEnum(value.tag);
 }
 
 export function readMemoryPressureLevel(reader: WireReader): MemoryPressureLevel {
-    return MemoryPressureLevel.all[reader.readEnum(MemoryPressureLevel.all.length)];
+    return MemoryPressureLevel.all[reader.readEnum(MemoryPressureLevel.all.length)]!;
 }
 export function writeMemoryPressureLevel(writer: WireWriter, value: MemoryPressureLevel): void {
     writer.writeEnum(value.tag);
 }
 
 export function readNativeView(reader: WireReader): NativeView {
-    return NativeView.all[reader.readEnum(NativeView.all.length)];
+    return NativeView.all[reader.readEnum(NativeView.all.length)]!;
 }
 export function writeNativeView(writer: WireWriter, value: NativeView): void {
     writer.writeEnum(value.tag);
 }
 
 export function readNavigationError(reader: WireReader): NavigationError {
-    return NavigationError.all[reader.readEnum(NavigationError.all.length)];
+    return NavigationError.all[reader.readEnum(NavigationError.all.length)]!;
 }
 export function writeNavigationError(writer: WireWriter, value: NavigationError): void {
     writer.writeEnum(value.tag);
 }
 
 export function readNewTabPosition(reader: WireReader): NewTabPosition {
-    return NewTabPosition.all[reader.readEnum(NewTabPosition.all.length)];
+    return NewTabPosition.all[reader.readEnum(NewTabPosition.all.length)]!;
 }
 export function writeNewTabPosition(writer: WireWriter, value: NewTabPosition): void {
     writer.writeEnum(value.tag);
 }
 
 export function readNumberedSelectionTarget(reader: WireReader): NumberedSelectionTarget {
-    return NumberedSelectionTarget.all[reader.readEnum(NumberedSelectionTarget.all.length)];
+    return NumberedSelectionTarget.all[reader.readEnum(NumberedSelectionTarget.all.length)]!;
 }
 export function writeNumberedSelectionTarget(writer: WireWriter, value: NumberedSelectionTarget): void {
     writer.writeEnum(value.tag);
 }
 
 export function readOneTimeCodeAlgorithm(reader: WireReader): OneTimeCodeAlgorithm {
-    return OneTimeCodeAlgorithm.all[reader.readEnum(OneTimeCodeAlgorithm.all.length)];
+    return OneTimeCodeAlgorithm.all[reader.readEnum(OneTimeCodeAlgorithm.all.length)]!;
 }
 export function writeOneTimeCodeAlgorithm(writer: WireWriter, value: OneTimeCodeAlgorithm): void {
     writer.writeEnum(value.tag);
 }
 
 export function readOneTimeCodeStyle(reader: WireReader): OneTimeCodeStyle {
-    return OneTimeCodeStyle.all[reader.readEnum(OneTimeCodeStyle.all.length)];
+    return OneTimeCodeStyle.all[reader.readEnum(OneTimeCodeStyle.all.length)]!;
 }
 export function writeOneTimeCodeStyle(writer: WireWriter, value: OneTimeCodeStyle): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPageExportFailure(reader: WireReader): PageExportFailure {
-    return PageExportFailure.all[reader.readEnum(PageExportFailure.all.length)];
+    return PageExportFailure.all[reader.readEnum(PageExportFailure.all.length)]!;
 }
 export function writePageExportFailure(writer: WireWriter, value: PageExportFailure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPagePhase(reader: WireReader): PagePhase {
-    return PagePhase.all[reader.readEnum(PagePhase.all.length)];
+    return PagePhase.all[reader.readEnum(PagePhase.all.length)]!;
 }
 export function writePagePhase(writer: WireWriter, value: PagePhase): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPagePresentation(reader: WireReader): PagePresentation {
-    return PagePresentation.all[reader.readEnum(PagePresentation.all.length)];
+    return PagePresentation.all[reader.readEnum(PagePresentation.all.length)]!;
 }
 export function writePagePresentation(writer: WireWriter, value: PagePresentation): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPageResourceKind(reader: WireReader): PageResourceKind {
-    return PageResourceKind.all[reader.readEnum(PageResourceKind.all.length)];
+    return PageResourceKind.all[reader.readEnum(PageResourceKind.all.length)]!;
 }
 export function writePageResourceKind(writer: WireWriter, value: PageResourceKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPageSecurity(reader: WireReader): PageSecurity {
-    return PageSecurity.all[reader.readEnum(PageSecurity.all.length)];
+    return PageSecurity.all[reader.readEnum(PageSecurity.all.length)]!;
 }
 export function writePageSecurity(writer: WireWriter, value: PageSecurity): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteActivation(reader: WireReader): PaletteActivation {
-    return PaletteActivation.all[reader.readEnum(PaletteActivation.all.length)];
+    return PaletteActivation.all[reader.readEnum(PaletteActivation.all.length)]!;
 }
 export function writePaletteActivation(writer: WireWriter, value: PaletteActivation): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteLayout(reader: WireReader): PaletteLayout {
-    return PaletteLayout.all[reader.readEnum(PaletteLayout.all.length)];
+    return PaletteLayout.all[reader.readEnum(PaletteLayout.all.length)]!;
 }
 export function writePaletteLayout(writer: WireWriter, value: PaletteLayout): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteReason(reader: WireReader): PaletteReason {
-    return PaletteReason.all[reader.readEnum(PaletteReason.all.length)];
+    return PaletteReason.all[reader.readEnum(PaletteReason.all.length)]!;
 }
 export function writePaletteReason(writer: WireWriter, value: PaletteReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteRowKind(reader: WireReader): PaletteRowKind {
-    return PaletteRowKind.all[reader.readEnum(PaletteRowKind.all.length)];
+    return PaletteRowKind.all[reader.readEnum(PaletteRowKind.all.length)]!;
 }
 export function writePaletteRowKind(writer: WireWriter, value: PaletteRowKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteScope(reader: WireReader): PaletteScope {
-    return PaletteScope.all[reader.readEnum(PaletteScope.all.length)];
+    return PaletteScope.all[reader.readEnum(PaletteScope.all.length)]!;
 }
 export function writePaletteScope(writer: WireWriter, value: PaletteScope): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteSection(reader: WireReader): PaletteSection {
-    return PaletteSection.all[reader.readEnum(PaletteSection.all.length)];
+    return PaletteSection.all[reader.readEnum(PaletteSection.all.length)]!;
 }
 export function writePaletteSection(writer: WireWriter, value: PaletteSection): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPaletteSource(reader: WireReader): PaletteSource {
-    return PaletteSource.all[reader.readEnum(PaletteSource.all.length)];
+    return PaletteSource.all[reader.readEnum(PaletteSource.all.length)]!;
 }
 export function writePaletteSource(writer: WireWriter, value: PaletteSource): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPasskeyAccessStatus(reader: WireReader): PasskeyAccessStatus {
-    return PasskeyAccessStatus.all[reader.readEnum(PasskeyAccessStatus.all.length)];
+    return PasskeyAccessStatus.all[reader.readEnum(PasskeyAccessStatus.all.length)]!;
 }
 export function writePasskeyAccessStatus(writer: WireWriter, value: PasskeyAccessStatus): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPasskeyAuthorizationState(reader: WireReader): PasskeyAuthorizationState {
-    return PasskeyAuthorizationState.all[reader.readEnum(PasskeyAuthorizationState.all.length)];
+    return PasskeyAuthorizationState.all[reader.readEnum(PasskeyAuthorizationState.all.length)]!;
 }
 export function writePasskeyAuthorizationState(writer: WireWriter, value: PasskeyAuthorizationState): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPasskeyDeviceConfiguration(reader: WireReader): PasskeyDeviceConfiguration {
-    return PasskeyDeviceConfiguration.all[reader.readEnum(PasskeyDeviceConfiguration.all.length)];
+    return PasskeyDeviceConfiguration.all[reader.readEnum(PasskeyDeviceConfiguration.all.length)]!;
 }
 export function writePasskeyDeviceConfiguration(writer: WireWriter, value: PasskeyDeviceConfiguration): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPasswordConcern(reader: WireReader): PasswordConcern {
-    return PasswordConcern.all[reader.readEnum(PasswordConcern.all.length)];
+    return PasswordConcern.all[reader.readEnum(PasswordConcern.all.length)]!;
 }
 export function writePasswordConcern(writer: WireWriter, value: PasswordConcern): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPasswordStyle(reader: WireReader): PasswordStyle {
-    return PasswordStyle.all[reader.readEnum(PasswordStyle.all.length)];
+    return PasswordStyle.all[reader.readEnum(PasswordStyle.all.length)]!;
 }
 export function writePasswordStyle(writer: WireWriter, value: PasswordStyle): void {
     writer.writeEnum(value.tag);
 }
 
 export function readPracticeTab(reader: WireReader): PracticeTab {
-    return PracticeTab.all[reader.readEnum(PracticeTab.all.length)];
+    return PracticeTab.all[reader.readEnum(PracticeTab.all.length)]!;
 }
 export function writePracticeTab(writer: WireWriter, value: PracticeTab): void {
     writer.writeEnum(value.tag);
 }
 
 export function readQuickWindowArchivePolicy(reader: WireReader): QuickWindowArchivePolicy {
-    return QuickWindowArchivePolicy.all[reader.readEnum(QuickWindowArchivePolicy.all.length)];
+    return QuickWindowArchivePolicy.all[reader.readEnum(QuickWindowArchivePolicy.all.length)]!;
 }
 export function writeQuickWindowArchivePolicy(writer: WireWriter, value: QuickWindowArchivePolicy): void {
     writer.writeEnum(value.tag);
 }
 
 export function readRehostReason(reader: WireReader): RehostReason {
-    return RehostReason.all[reader.readEnum(RehostReason.all.length)];
+    return RehostReason.all[reader.readEnum(RehostReason.all.length)]!;
 }
 export function writeRehostReason(writer: WireWriter, value: RehostReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSavedTabClosePolicy(reader: WireReader): SavedTabClosePolicy {
-    return SavedTabClosePolicy.all[reader.readEnum(SavedTabClosePolicy.all.length)];
+    return SavedTabClosePolicy.all[reader.readEnum(SavedTabClosePolicy.all.length)]!;
 }
 export function writeSavedTabClosePolicy(writer: WireWriter, value: SavedTabClosePolicy): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSearchChoice(reader: WireReader): SearchChoice {
-    return SearchChoice.all[reader.readEnum(SearchChoice.all.length)];
+    return SearchChoice.all[reader.readEnum(SearchChoice.all.length)]!;
 }
 export function writeSearchChoice(writer: WireWriter, value: SearchChoice): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSearchEngineFlaw(reader: WireReader): SearchEngineFlaw {
-    return SearchEngineFlaw.all[reader.readEnum(SearchEngineFlaw.all.length)];
+    return SearchEngineFlaw.all[reader.readEnum(SearchEngineFlaw.all.length)]!;
 }
 export function writeSearchEngineFlaw(writer: WireWriter, value: SearchEngineFlaw): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSearchProviderKind(reader: WireReader): SearchProviderKind {
-    return SearchProviderKind.all[reader.readEnum(SearchProviderKind.all.length)];
+    return SearchProviderKind.all[reader.readEnum(SearchProviderKind.all.length)]!;
 }
 export function writeSearchProviderKind(writer: WireWriter, value: SearchProviderKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSearchProviderOption(reader: WireReader): SearchProviderOption {
-    return SearchProviderOption.all[reader.readEnum(SearchProviderOption.all.length)];
+    return SearchProviderOption.all[reader.readEnum(SearchProviderOption.all.length)]!;
 }
 export function writeSearchProviderOption(writer: WireWriter, value: SearchProviderOption): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSearchProviderSpaceTrigger(reader: WireReader): SearchProviderSpaceTrigger {
-    return SearchProviderSpaceTrigger.all[reader.readEnum(SearchProviderSpaceTrigger.all.length)];
+    return SearchProviderSpaceTrigger.all[reader.readEnum(SearchProviderSpaceTrigger.all.length)]!;
 }
 export function writeSearchProviderSpaceTrigger(writer: WireWriter, value: SearchProviderSpaceTrigger): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSetupEntry(reader: WireReader): SetupEntry {
-    return SetupEntry.all[reader.readEnum(SetupEntry.all.length)];
+    return SetupEntry.all[reader.readEnum(SetupEntry.all.length)]!;
 }
 export function writeSetupEntry(writer: WireWriter, value: SetupEntry): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSetupFailureReason(reader: WireReader): SetupFailureReason {
-    return SetupFailureReason.all[reader.readEnum(SetupFailureReason.all.length)];
+    return SetupFailureReason.all[reader.readEnum(SetupFailureReason.all.length)]!;
 }
 export function writeSetupFailureReason(writer: WireWriter, value: SetupFailureReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSetupLook(reader: WireReader): SetupLook {
-    return SetupLook.all[reader.readEnum(SetupLook.all.length)];
+    return SetupLook.all[reader.readEnum(SetupLook.all.length)]!;
 }
 export function writeSetupLook(writer: WireWriter, value: SetupLook): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSetupPhase(reader: WireReader): SetupPhase {
-    return SetupPhase.all[reader.readEnum(SetupPhase.all.length)];
+    return SetupPhase.all[reader.readEnum(SetupPhase.all.length)]!;
 }
 export function writeSetupPhase(writer: WireWriter, value: SetupPhase): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSetupStep(reader: WireReader): SetupStep {
-    return SetupStep.all[reader.readEnum(SetupStep.all.length)];
+    return SetupStep.all[reader.readEnum(SetupStep.all.length)]!;
 }
 export function writeSetupStep(writer: WireWriter, value: SetupStep): void {
     writer.writeEnum(value.tag);
 }
 
 export function readShortcutCommand(reader: WireReader): ShortcutCommand {
-    return ShortcutCommand.all[reader.readEnum(ShortcutCommand.all.length)];
+    return ShortcutCommand.all[reader.readEnum(ShortcutCommand.all.length)]!;
 }
 export function writeShortcutCommand(writer: WireWriter, value: ShortcutCommand): void {
     writer.writeEnum(value.tag);
 }
 
 export function readShortcutMenu(reader: WireReader): ShortcutMenu {
-    return ShortcutMenu.all[reader.readEnum(ShortcutMenu.all.length)];
+    return ShortcutMenu.all[reader.readEnum(ShortcutMenu.all.length)]!;
 }
 export function writeShortcutMenu(writer: WireWriter, value: ShortcutMenu): void {
     writer.writeEnum(value.tag);
 }
 
 export function readShortcutPreference(reader: WireReader): ShortcutPreference {
-    return ShortcutPreference.all[reader.readEnum(ShortcutPreference.all.length)];
+    return ShortcutPreference.all[reader.readEnum(ShortcutPreference.all.length)]!;
 }
 export function writeShortcutPreference(writer: WireWriter, value: ShortcutPreference): void {
     writer.writeEnum(value.tag);
 }
 
 export function readShortcutSection(reader: WireReader): ShortcutSection {
-    return ShortcutSection.all[reader.readEnum(ShortcutSection.all.length)];
+    return ShortcutSection.all[reader.readEnum(ShortcutSection.all.length)]!;
 }
 export function writeShortcutSection(writer: WireWriter, value: ShortcutSection): void {
     writer.writeEnum(value.tag);
 }
 
 export function readShortcutSpecialKey(reader: WireReader): ShortcutSpecialKey {
-    return ShortcutSpecialKey.all[reader.readEnum(ShortcutSpecialKey.all.length)];
+    return ShortcutSpecialKey.all[reader.readEnum(ShortcutSpecialKey.all.length)]!;
 }
 export function writeShortcutSpecialKey(writer: WireWriter, value: ShortcutSpecialKey): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSidebarRowKind(reader: WireReader): SidebarRowKind {
-    return SidebarRowKind.all[reader.readEnum(SidebarRowKind.all.length)];
+    return SidebarRowKind.all[reader.readEnum(SidebarRowKind.all.length)]!;
 }
 export function writeSidebarRowKind(writer: WireWriter, value: SidebarRowKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSiteControlAction(reader: WireReader): SiteControlAction {
-    return SiteControlAction.all[reader.readEnum(SiteControlAction.all.length)];
+    return SiteControlAction.all[reader.readEnum(SiteControlAction.all.length)]!;
 }
 export function writeSiteControlAction(writer: WireWriter, value: SiteControlAction): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSiteControlActionGroup(reader: WireReader): SiteControlActionGroup {
-    return SiteControlActionGroup.all[reader.readEnum(SiteControlActionGroup.all.length)];
+    return SiteControlActionGroup.all[reader.readEnum(SiteControlActionGroup.all.length)]!;
 }
 export function writeSiteControlActionGroup(writer: WireWriter, value: SiteControlActionGroup): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSitePermission(reader: WireReader): SitePermission {
-    return SitePermission.all[reader.readEnum(SitePermission.all.length)];
+    return SitePermission.all[reader.readEnum(SitePermission.all.length)]!;
 }
 export function writeSitePermission(writer: WireWriter, value: SitePermission): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSitePermissionDecision(reader: WireReader): SitePermissionDecision {
-    return SitePermissionDecision.all[reader.readEnum(SitePermissionDecision.all.length)];
+    return SitePermissionDecision.all[reader.readEnum(SitePermissionDecision.all.length)]!;
 }
 export function writeSitePermissionDecision(writer: WireWriter, value: SitePermissionDecision): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceAccent(reader: WireReader): SpaceAccent {
-    return SpaceAccent.all[reader.readEnum(SpaceAccent.all.length)];
+    return SpaceAccent.all[reader.readEnum(SpaceAccent.all.length)]!;
 }
 export function writeSpaceAccent(writer: WireWriter, value: SpaceAccent): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceBannerPattern(reader: WireReader): SpaceBannerPattern {
-    return SpaceBannerPattern.all[reader.readEnum(SpaceBannerPattern.all.length)];
+    return SpaceBannerPattern.all[reader.readEnum(SpaceBannerPattern.all.length)]!;
 }
 export function writeSpaceBannerPattern(writer: WireWriter, value: SpaceBannerPattern): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceGradientKind(reader: WireReader): SpaceGradientKind {
-    return SpaceGradientKind.all[reader.readEnum(SpaceGradientKind.all.length)];
+    return SpaceGradientKind.all[reader.readEnum(SpaceGradientKind.all.length)]!;
 }
 export function writeSpaceGradientKind(writer: WireWriter, value: SpaceGradientKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceHouse(reader: WireReader): SpaceHouse {
-    return SpaceHouse.all[reader.readEnum(SpaceHouse.all.length)];
+    return SpaceHouse.all[reader.readEnum(SpaceHouse.all.length)]!;
 }
 export function writeSpaceHouse(writer: WireWriter, value: SpaceHouse): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceHouseStyle(reader: WireReader): SpaceHouseStyle {
-    return SpaceHouseStyle.all[reader.readEnum(SpaceHouseStyle.all.length)];
+    return SpaceHouseStyle.all[reader.readEnum(SpaceHouseStyle.all.length)]!;
 }
 export function writeSpaceHouseStyle(writer: WireWriter, value: SpaceHouseStyle): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceIconStyle(reader: WireReader): SpaceIconStyle {
-    return SpaceIconStyle.all[reader.readEnum(SpaceIconStyle.all.length)];
+    return SpaceIconStyle.all[reader.readEnum(SpaceIconStyle.all.length)]!;
 }
 export function writeSpaceIconStyle(writer: WireWriter, value: SpaceIconStyle): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceScheme(reader: WireReader): SpaceScheme {
-    return SpaceScheme.all[reader.readEnum(SpaceScheme.all.length)];
+    return SpaceScheme.all[reader.readEnum(SpaceScheme.all.length)]!;
 }
 export function writeSpaceScheme(writer: WireWriter, value: SpaceScheme): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceTextColorMode(reader: WireReader): SpaceTextColorMode {
-    return SpaceTextColorMode.all[reader.readEnum(SpaceTextColorMode.all.length)];
+    return SpaceTextColorMode.all[reader.readEnum(SpaceTextColorMode.all.length)]!;
 }
 export function writeSpaceTextColorMode(writer: WireWriter, value: SpaceTextColorMode): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSpaceThemeMode(reader: WireReader): SpaceThemeMode {
-    return SpaceThemeMode.all[reader.readEnum(SpaceThemeMode.all.length)];
+    return SpaceThemeMode.all[reader.readEnum(SpaceThemeMode.all.length)]!;
 }
 export function writeSpaceThemeMode(writer: WireWriter, value: SpaceThemeMode): void {
     writer.writeEnum(value.tag);
 }
 
 export function readStartupBehavior(reader: WireReader): StartupBehavior {
-    return StartupBehavior.all[reader.readEnum(StartupBehavior.all.length)];
+    return StartupBehavior.all[reader.readEnum(StartupBehavior.all.length)]!;
 }
 export function writeStartupBehavior(writer: WireWriter, value: StartupBehavior): void {
     writer.writeEnum(value.tag);
 }
 
 export function readStatusTone(reader: WireReader): StatusTone {
-    return StatusTone.all[reader.readEnum(StatusTone.all.length)];
+    return StatusTone.all[reader.readEnum(StatusTone.all.length)]!;
 }
 export function writeStatusTone(writer: WireWriter, value: StatusTone): void {
     writer.writeEnum(value.tag);
 }
 
 export function readStorageFailure(reader: WireReader): StorageFailure {
-    return StorageFailure.all[reader.readEnum(StorageFailure.all.length)];
+    return StorageFailure.all[reader.readEnum(StorageFailure.all.length)]!;
 }
 export function writeStorageFailure(writer: WireWriter, value: StorageFailure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSubmitTrigger(reader: WireReader): SubmitTrigger {
-    return SubmitTrigger.all[reader.readEnum(SubmitTrigger.all.length)];
+    return SubmitTrigger.all[reader.readEnum(SubmitTrigger.all.length)]!;
 }
 export function writeSubmitTrigger(writer: WireWriter, value: SubmitTrigger): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSyncDeletionReason(reader: WireReader): SyncDeletionReason {
-    return SyncDeletionReason.all[reader.readEnum(SyncDeletionReason.all.length)];
+    return SyncDeletionReason.all[reader.readEnum(SyncDeletionReason.all.length)]!;
 }
 export function writeSyncDeletionReason(writer: WireWriter, value: SyncDeletionReason): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSyncRecordFlaw(reader: WireReader): SyncRecordFlaw {
-    return SyncRecordFlaw.all[reader.readEnum(SyncRecordFlaw.all.length)];
+    return SyncRecordFlaw.all[reader.readEnum(SyncRecordFlaw.all.length)]!;
 }
 export function writeSyncRecordFlaw(writer: WireWriter, value: SyncRecordFlaw): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSyncRecordKind(reader: WireReader): SyncRecordKind {
-    return SyncRecordKind.all[reader.readEnum(SyncRecordKind.all.length)];
+    return SyncRecordKind.all[reader.readEnum(SyncRecordKind.all.length)]!;
 }
 export function writeSyncRecordKind(writer: WireWriter, value: SyncRecordKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readSyncStagingFailure(reader: WireReader): SyncStagingFailure {
-    return SyncStagingFailure.all[reader.readEnum(SyncStagingFailure.all.length)];
+    return SyncStagingFailure.all[reader.readEnum(SyncStagingFailure.all.length)]!;
 }
 export function writeSyncStagingFailure(writer: WireWriter, value: SyncStagingFailure): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTabGroupColor(reader: WireReader): TabGroupColor {
-    return TabGroupColor.all[reader.readEnum(TabGroupColor.all.length)];
+    return TabGroupColor.all[reader.readEnum(TabGroupColor.all.length)]!;
 }
 export function writeTabGroupColor(writer: WireWriter, value: TabGroupColor): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTabIconMode(reader: WireReader): TabIconMode {
-    return TabIconMode.all[reader.readEnum(TabIconMode.all.length)];
+    return TabIconMode.all[reader.readEnum(TabIconMode.all.length)]!;
 }
 export function writeTabIconMode(writer: WireWriter, value: TabIconMode): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTabPlacement(reader: WireReader): TabPlacement {
-    return TabPlacement.all[reader.readEnum(TabPlacement.all.length)];
+    return TabPlacement.all[reader.readEnum(TabPlacement.all.length)]!;
 }
 export function writeTabPlacement(writer: WireWriter, value: TabPlacement): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTabSurface(reader: WireReader): TabSurface {
-    return TabSurface.all[reader.readEnum(TabSurface.all.length)];
+    return TabSurface.all[reader.readEnum(TabSurface.all.length)]!;
 }
 export function writeTabSurface(writer: WireWriter, value: TabSurface): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTincture(reader: WireReader): Tincture {
-    return Tincture.all[reader.readEnum(Tincture.all.length)];
+    return Tincture.all[reader.readEnum(Tincture.all.length)]!;
 }
 export function writeTincture(writer: WireWriter, value: Tincture): void {
     writer.writeEnum(value.tag);
 }
 
 export function readTransientPresentation(reader: WireReader): TransientPresentation {
-    return TransientPresentation.all[reader.readEnum(TransientPresentation.all.length)];
+    return TransientPresentation.all[reader.readEnum(TransientPresentation.all.length)]!;
 }
 export function writeTransientPresentation(writer: WireWriter, value: TransientPresentation): void {
     writer.writeEnum(value.tag);
 }
 
 export function readUrlScheme(reader: WireReader): UrlScheme {
-    return UrlScheme.all[reader.readEnum(UrlScheme.all.length)];
+    return UrlScheme.all[reader.readEnum(UrlScheme.all.length)]!;
 }
 export function writeUrlScheme(writer: WireWriter, value: UrlScheme): void {
     writer.writeEnum(value.tag);
 }
 
 export function readWebScheme(reader: WireReader): WebScheme {
-    return WebScheme.all[reader.readEnum(WebScheme.all.length)];
+    return WebScheme.all[reader.readEnum(WebScheme.all.length)]!;
 }
 export function writeWebScheme(writer: WireWriter, value: WebScheme): void {
     writer.writeEnum(value.tag);
 }
 
 export function readWebsiteDataKind(reader: WireReader): WebsiteDataKind {
-    return WebsiteDataKind.all[reader.readEnum(WebsiteDataKind.all.length)];
+    return WebsiteDataKind.all[reader.readEnum(WebsiteDataKind.all.length)]!;
 }
 export function writeWebsiteDataKind(writer: WireWriter, value: WebsiteDataKind): void {
     writer.writeEnum(value.tag);
 }
 
 export function readWorkspaceKind(reader: WireReader): WorkspaceKind {
-    return WorkspaceKind.all[reader.readEnum(WorkspaceKind.all.length)];
+    return WorkspaceKind.all[reader.readEnum(WorkspaceKind.all.length)]!;
 }
 export function writeWorkspaceKind(writer: WireWriter, value: WorkspaceKind): void {
     writer.writeEnum(value.tag);
