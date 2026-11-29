@@ -46,6 +46,56 @@ internal sealed partial class Device {
         }
     }
 
+    /// The rule that would refuse `intent` in `authority` on `basis` at `now`,
+    /// or null when it would be accepted. The identities a check draws are
+    /// never used.
+    internal static Rejection? Refusal(NativeSessionAuthority authority, SessionState basis, SessionIntent intent,
+        DateTimeOffset now, Pages pages) {
+        try {
+            authority.Check(basis, intent, now, new SystemIdSource(), pages);
+            return null;
+        } catch (Rejected refused) {
+            return refused.Rejection;
+        }
+    }
+
+    /// Prepares one sidebar lift on a single captured session basis: previews
+    /// the picks, releases pinned tabs mixed with other picks in sidebar order,
+    /// refuses a pressed released pin with `PinnedTabsDragAlone`, and otherwise
+    /// discovers the drop targets for the surviving selection.
+    internal PreparedSidebarLift PrepareLift(PrepareSidebarLift request, Pages pages) {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(pages);
+        var window = Opened(request.WindowId);
+        var authority = Workspace(request.WorkspaceId);
+        SessionState basis;
+        SpaceState space;
+        try {
+            lock (NativeSessionAuthority.Gate) {
+                basis = authority.IntentBasis();
+                if (authority.IssuingWindow(request.WindowId)?.ShownSpaceId != request.SpaceId)
+                    throw new Rejected(new SelectionChanged());
+                space = authority.Editable(basis, request.SpaceId);
+            }
+        } catch (Rejected refused) {
+            SelectedTabs empty = new(new([], [], []), [], [], []);
+            return new(empty, [], new(refused.Rejection, [], [], Split: null, []));
+        }
+        var initial = SelectionPreview.Answer(space, request.TabIds, request.FolderIds);
+        Guid[] pins = [.. initial.Members.Where(member => member.Placement == TabPlacement.Pinned).Select(member => member.Id)];
+        if (pins.Length == 0 || (pins.Length == initial.Members.Count && initial.FolderIds.Count == 0)) {
+            return new(initial, [], DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
+                request.WindowId, request.SpaceId, initial.Selection, clock.Now, pages));
+        }
+        var released = pins.ToHashSet();
+        Guid[] remainingTabs = [.. request.TabIds.Where(id => !released.Contains(id))];
+        var filtered = SelectionPreview.Answer(space, remainingTabs, request.FolderIds);
+        if (released.Contains(request.PressedRowId))
+            return new(filtered, pins, new(new PinnedTabsDragAlone(), [], [], Split: null, []));
+        return new(filtered, pins, DropTargets.Discover(this, window, authority, basis, request.WorkspaceId,
+            request.WindowId, request.SpaceId, filtered.Selection, clock.Now, pages));
+    }
+
     #endregion
 
     #region Actions - Lookup

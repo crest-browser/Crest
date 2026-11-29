@@ -87,13 +87,27 @@ public sealed partial class NativeSessionAuthority {
         if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(intent, Stamp(now), ids, pages);
     }
 
+    /// Throws the `Rejected` that would refuse `intent` on `basis` at `now`,
+    /// and changes nothing. New identities come from `ids`, and are never used.
+    internal void Check(SessionState basis, SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages = null) {
+        ArgumentNullException.ThrowIfNull(basis);
+        ArgumentNullException.ThrowIfNull(intent);
+        ArgumentNullException.ThrowIfNull(ids);
+        if (!intent.MovedAcross(this, Stamp(now), commits: false)) lock (Gate) _ = Edit(basis, intent, Stamp(now), ids, pages);
+    }
+
     /// The edit an intent makes to the accepted session, validated, or null
     /// for a sweep the last one makes unnecessary. `pages` are what the
     /// device's windows show, which a copy of a tab starts from. An import
     /// `previewed` reads Spaces this process has not unlocked, as a person
     /// sees them before they import. The caller holds the gate.
-    private SessionEdit? Edit(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages, bool previewed = false) {
-        var basis = IntentBasis();
+    private SessionEdit? Edit(SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages, bool previewed = false) =>
+        Edit(IntentBasis(), intent, now, ids, pages, previewed);
+
+    /// The edit an intent makes to `basis`, validated, or null for a sweep the
+    /// last one makes unnecessary. The caller holds the gate.
+    private SessionEdit? Edit(SessionState basis, SessionIntent intent, DateTimeOffset now, IIdSource ids, Pages? pages,
+        bool previewed = false) {
         var edit = intent.Edit(this, new SessionTurn(basis, now, ids, pages, previewed));
         if (edit is null) return null;
         var cleared = edit.Next.ClearingEmptiedFolders(basis);
@@ -115,8 +129,8 @@ public sealed partial class NativeSessionAuthority {
 
     /// The accepted session an intent edits. A borrowed Space takes its
     /// owner's current settings, as a refresh would, since an intent proposes
-    /// no settings of its own.
-    private SessionState IntentBasis() {
+    /// no settings of its own. The caller holds the gate.
+    internal SessionState IntentBasis() {
         if (released) throw new Rejected(new UnknownWorkspace(workspaceId));
         if (replacement is not null) throw new Rejected(new WorkspaceBusy(workspaceId));
         if (borrowedSource is not { } source) return session;

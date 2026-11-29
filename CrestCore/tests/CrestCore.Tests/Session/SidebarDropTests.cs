@@ -115,6 +115,221 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(space.Stops(), stop => stop.Id == f.Split);
     }
 
+    /// Preparing a mixed selection of a pin and a folder releases the pin in
+    /// sidebar order and keeps the folder; pressing a released pin prepares no
+    /// destinations and refuses with `PinnedTabsDragAlone`, while a pin alone
+    /// lifts freely.
+    [Fact]
+    public void PreparingASidebarLiftReleasesMixedPinsAndRefusesAPressedReleasedPin() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C5));
+
+        var mixedFolder = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.Open,
+            TabIds: [f.P2, f.P1], FolderIds: [f.Open]));
+        Assert.Equal([f.P1, f.P2], mixedFolder.ReleasedPinIds);
+        Assert.Equal([new SelectedRoot(f.Open, SidebarRowKind.Folder)], mixedFolder.Picks.Roots);
+        Assert.Equal([f.C3], mixedFolder.Picks.Members.Select(tab => tab.Id));
+        Assert.Equal([f.Open], mixedFolder.Picks.FolderIds);
+        Assert.Null(mixedFolder.Targets.Refusal);
+        Assert.Equal([f.Second, f.Third], mixedFolder.Targets.SpaceIds);
+
+        var pressedPin = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.P1,
+            TabIds: [f.P1], FolderIds: [f.Open]));
+        Assert.Equal([f.P1], pressedPin.ReleasedPinIds);
+        Assert.Equal([f.C3], pressedPin.Picks.Members.Select(tab => tab.Id));
+        Assert.IsType<PinnedTabsDragAlone>(pressedPin.Targets.Refusal);
+        Assert.Empty(pressedPin.Targets.Lists);
+        Assert.Empty(pressedPin.Targets.SpaceIds);
+        Assert.Null(pressedPin.Targets.Split);
+        Assert.Empty(pressedPin.Targets.FolderAroundTabIds);
+
+        var alone = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, PressedRowId: f.P1,
+            TabIds: [f.P1], FolderIds: []));
+        Assert.Empty(alone.ReleasedPinIds);
+        Assert.Equal([f.P1], alone.Picks.Selection.MemberTabIds);
+        Assert.Null(alone.Targets.Refusal);
+        Assert.NotEmpty(alone.Targets.Lists);
+        Assert.NotNull(alone.Targets.Split);
+        Assert.Null(alone.Targets.Split!.Refusal);
+    }
+
+    /// Every `SidebarLandingPlace` case commits the exact same session state as
+    /// sending its underlying `SidebarDrop` intent directly.
+    [Fact]
+    public void EachSidebarLandingPlaceCommitsTheSameSessionAsItsDirectDropIntent() {
+        var f = new OrderSpace();
+        var at = new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero);
+        var generated = Enumerable.Range(0, 8).Select(_ => Guid.NewGuid()).ToArray();
+
+        void Matches(Guid shown, Func<Guid, Guid, PlaceSidebarLift> place, Func<Guid, Guid, SidebarDrop> direct) {
+            using var viaPlace = new TestDevice(f.Session.DeepClone());
+            using var viaDirect = new TestDevice(f.Session.DeepClone());
+            viaPlace.Clock.Now = at;
+            viaDirect.Clock.Now = at;
+            viaPlace.Ids.Supply(generated);
+            viaDirect.Ids.Supply(generated);
+            var w1 = viaPlace.Open(f.Space, (f.Space, shown));
+            var w2 = viaDirect.Open(f.Space, (f.Space, shown));
+            viaPlace.Send(place(viaPlace.Workspace, w1));
+            viaDirect.Send(direct(viaDirect.Workspace, w2));
+            Assert.Equal(viaDirect.Authority.Current, viaPlace.Authority.Current);
+        }
+
+        // Gap before a tab row.
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.C5),
+                new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)),
+            (ws, w) => new DropIntoList(ws, w, f.Space, Picking(f.C5),
+                TabPlacement.Current, FolderId: null, BeforeTabId: f.C2, BeforeFolderId: null));
+
+        // Gap before a folder row.
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.C5),
+                new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.Open)),
+            (ws, w) => new DropIntoList(ws, w, f.Space, Picking(f.C5),
+                TabPlacement.Current, FolderId: null, BeforeTabId: null, BeforeFolderId: f.Open));
+
+        // Gap before a split row when lifting its first member alone resolves
+        // to the first remaining split member, matching the Mac's anchor rule.
+        Matches(f.A,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.A),
+                new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.Split)),
+            (ws, w) => new DropIntoList(ws, w, f.Space, Picking(f.A),
+                TabPlacement.Current, FolderId: null, BeforeTabId: f.B, BeforeFolderId: null));
+
+        // Append into a collapsed folder.
+        Matches(f.A,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.A, f.B),
+                new SidebarListGap(TabPlacement.Current, FolderId: f.Shut, BeforeRowId: null)),
+            (ws, w) => new DropIntoList(ws, w, f.Space, Picking(f.A, f.B),
+                TabPlacement.Current, FolderId: f.Shut, BeforeTabId: null, BeforeFolderId: null));
+
+        // Tab centre (new folder around an open tab).
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.A), new SidebarTabCentre(f.C1)),
+            (ws, w) => new DropAroundTab(ws, w, f.Space, Picking(f.A), f.C1));
+
+        // Space tile.
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.C1, f.C2), new SidebarSpaceTile(f.Second)),
+            (ws, w) => new DropOnSpace(ws, w, f.Space, Picking(f.C1, f.C2), f.Second));
+
+        // Split slot on the window's shown tab.
+        Matches(f.C1,
+            (ws, w) => new PlaceSidebarLift(ws, w, f.Space, Picking(f.C5), new SidebarSplitSlot(f.C1, Index: 0)),
+            (ws, w) => new DropIntoSplit(ws, w, f.Space, Picking(f.C5), f.C1, Index: 0));
+    }
+
+    /// A landing place refuses a gone row, a split slot whose tab the window no
+    /// longer shows, a locked Space, or several pins to another Space, and
+    /// leaves the session unchanged.
+    [Fact]
+    public void PlaceSidebarLiftRefusesStaleRowsWrongSplitTabLockedSpaceAndMultiplePins() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        var before = device.Authority.Current;
+
+        // Gone row.
+        Assert.IsType<InvalidFolderPlacement>(Assert.Throws<Rejected>(() => device.Send(new PlaceSidebarLift(
+            device.Workspace, window, f.Space, Picking(f.C5),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: Guid.NewGuid())))).Rejection);
+
+        // Split slot naming a tab the window is not showing.
+        Assert.IsType<SelectionChanged>(Assert.Throws<Rejected>(() => device.Send(new PlaceSidebarLift(
+            device.Workspace, window, f.Space, Picking(f.C5),
+            new SidebarSplitSlot(f.C2, Index: 1)))).Rejection);
+
+        // Several pins to another Space.
+        Assert.IsType<PinnedTabsStayPut>(Assert.Throws<Rejected>(() => device.Send(new PlaceSidebarLift(
+            device.Workspace, window, f.Space, Picking(f.P1, f.P2),
+            new SidebarSpaceTile(f.Second)))).Rejection);
+
+        Assert.Equal(before, device.Authority.Current);
+
+        // Locked Space refuses both preparation and placement without changing the session.
+        device.Send(new SetSpaceAccess(device.Workspace, f.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        var locked = device.Authority.Current;
+        var prepared = device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, f.C1, [f.C1], []));
+        Assert.IsType<SpaceLocked>(prepared.Targets.Refusal);
+        Assert.Empty(prepared.Picks.Members);
+        Assert.Empty(prepared.ReleasedPinIds);
+        Assert.IsType<SpaceLocked>(Assert.Throws<Rejected>(() => device.Send(new PlaceSidebarLift(
+            device.Workspace, window, f.Space, Picking(f.C5),
+            new SidebarListGap(TabPlacement.Current, FolderId: null, BeforeRowId: f.C2)))).Rejection);
+        Assert.Equal(locked, device.Authority.Current);
+    }
+
+    /// Every `Change` named in `PrepareSidebarLift`'s `[RefreshedBy]` list is
+    /// emitted by a state change that alters the query's answer or availability.
+    [Fact]
+    public void PrepareSidebarLiftRefreshedByCoversEveryAffectingChange() {
+        var f = new OrderSpace();
+        using var device = new TestDevice(f.Session);
+        var window = device.Open(f.Space, (f.Space, f.C1));
+        PreparedSidebarLift Ask(Guid pressed, Guid[] tabs, Guid[] folders) =>
+            device.Query(new PrepareSidebarLift(device.Workspace, window, f.Space, pressed, tabs, folders));
+
+        // 1. SidebarChanged + TabsChanged: moving C2 into Open removes it from top-level FolderAroundTabIds.
+        var baseline = Ask(f.C5, [f.C5], []);
+        Assert.Contains(f.C2, baseline.Targets.FolderAroundTabIds);
+        var moved = device.Send(new MoveTab(device.Workspace, f.Space, f.C2, TabPlacement.Current, f.Open, null, false));
+        Assert.Contains(moved, change => change is SidebarChanged);
+        Assert.Contains(moved, change => change is TabsChanged);
+        Assert.DoesNotContain(f.C2, Ask(f.C5, [f.C5], []).Targets.FolderAroundTabIds);
+
+        // 2. FoldersChanged: creating a folder adds a list target.
+        int listsBefore = Ask(f.C5, [f.C5], []).Targets.Lists.Count;
+        var foldered = device.Send(new CreateFolder(device.Workspace, f.Space, Guid.NewGuid(), TabPlacement.Current, null,
+            "Extra", FolderState.DefaultColor, FolderState.DefaultSymbol, [f.C1], false));
+        Assert.Contains(foldered, change => change is FoldersChanged);
+        Assert.Equal(listsBefore + 1, Ask(f.C5, [f.C5], []).Targets.Lists.Count);
+
+        // 3. SpacesChanged: reordering Spaces changes Targets.SpaceIds order.
+        var reordered = device.Send(new ReorderSpaces(device.Workspace, [f.Space, f.Third, f.Second]));
+        Assert.Contains(reordered, change => change is SpacesChanged);
+        Assert.Equal([f.Third, f.Second], Ask(f.C5, [f.C5], []).Targets.SpaceIds);
+
+        // 4. WorkspaceChanged: marking a Space pending deletion removes it from Targets.SpaceIds.
+        var deleting = device.Send(new BeginDeletingSpace(device.Workspace, window, f.Third, Guid.NewGuid()));
+        Assert.Contains(deleting, change => change is WorkspaceChanged);
+        Assert.Equal([f.Second], Ask(f.C5, [f.C5], []).Targets.SpaceIds);
+
+        // 5. SpaceSettingsChanged: requiring authentication locks the Space and refuses the lift.
+        var guarded = device.Send(new SetSpaceAccess(device.Workspace, f.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Contains(guarded, change => change is SpaceSettingsChanged);
+        Assert.IsType<SpaceLocked>(Ask(f.C5, [f.C5], []).Targets.Refusal);
+
+        // 6. SpaceLockChanged: unlocking the Space restores lift targets.
+        var request = Guid.NewGuid();
+        var began = device.Send(new BeginUnlockingSpace(device.Workspace, f.Space, request));
+        var unlocked = device.Send(new FinishUnlockingSpace(f.Space, request, Authenticated: true));
+        Assert.Contains(began.Concat(unlocked), change => change is SpaceLockChanged);
+        Assert.Null(Ask(f.C5, [f.C5], []).Targets.Refusal);
+
+        // 7. WindowChanged: showing another tab changes Targets.Split.TabId, and showing another Space refuses with SelectionChanged.
+        var shownTab = device.Send(new ShowTab(window, f.Space, f.C2));
+        Assert.Contains(shownTab, change => change is WindowChanged);
+        Assert.Equal(f.C2, Ask(f.C5, [f.C5], []).Targets.Split!.TabId);
+        var shownSpace = device.Send(new ShowSpace(window, f.Second));
+        Assert.Contains(shownSpace, change => change is WindowChanged);
+        Assert.IsType<SelectionChanged>(Ask(f.C5, [f.C5], []).Targets.Refusal);
+
+        // 8. WindowClosed: closing the window refuses the query with WindowNotOpen.
+        var closedWindow = device.Send(new CloseWindow(window));
+        Assert.Contains(closedWindow, change => change is WindowClosed);
+        Assert.IsType<WindowNotOpen>(Assert.Throws<Rejected>(() => Ask(f.C5, [f.C5], [])).Rejection);
+
+        // 9. WorkspaceClosed: closing the workspace refuses the query with UnknownWorkspace even from an open window.
+        var otherWorkspace = device.Attach(new OrderSpace().Session);
+        var otherWindow = device.OpenIn(otherWorkspace, device.Session(otherWorkspace).Current.Spaces[0].Id);
+        var closedWorkspace = device.Send(new CloseWorkspace(device.Workspace));
+        Assert.Contains(closedWorkspace, change => change is WorkspaceClosed);
+        Assert.IsType<UnknownWorkspace>(Assert.Throws<Rejected>(() =>
+            device.Query(new PrepareSidebarLift(device.Workspace, otherWindow, f.Space, f.C5, [f.C5], []))).Rejection);
+    }
+
     /// A session whose first Space holds, in order: pinned tabs P1 and P2, a
     /// saved tab S1 in the collapsed saved folder Kept, a saved tab S2, open tabs
     /// C1, the split A B, the Start Page N, C2, C3 in the open folder Open, C4 in
