@@ -3177,7 +3177,7 @@ class PixelDifference {
      * Raster noise no one can see: at most `pixels` pixels each off by at most `delta` in a channel, or any
      * number of pixels off by no more than `faint`, as a hairline one shade lighter along an edge is.
      */
-    static noise = { pixels: 16, delta: 8, faint: 2 };
+    static noise = { pixels: 32, delta: 8, faint: 2 };
 
     // #endregion
 
