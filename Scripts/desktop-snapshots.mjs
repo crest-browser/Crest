@@ -2107,6 +2107,7 @@ class SceneCatalog {
         list.push(...this.setupWaitingScenes());
         list.push(...this.aboutAndAdvancedScenes());
         list.push(...this.spaceEditingScenes());
+        list.push(...this.spacePaintScenes());
         return list;
     }
 
@@ -4909,6 +4910,209 @@ class SceneCatalog {
                     `(${palette})?.getAttribute("aria-pressed") === "true"`,
                     10_000,
                     'Setup palette "forest" applied',
+                );
+                await rest(page);
+            }),
+        ];
+    }
+
+    // #endregion
+
+    // #region Actions - Space Paint Scenes
+
+    /**
+     * Drawings of Spaces whose paint and choices the core supplies, each from a fresh session: every
+     * Crest Studio step's gallery scrolled into view, in the order the studio offers its parts; Setup's
+     * Spaces page listing two draft Spaces of different looks; a tab's Move to Space menu listing a
+     * Space whose crest wears gradients; and the Appearance page asked while the core's answers are
+     * held, which keeps the tab shown whole until the page's choices are in, and then shows it whole.
+     */
+    spacePaintScenes() {
+        const alpha = OfflineFixtures.pages[0];
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
+        const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
+        const setupRows = `document.querySelectorAll(".setup-page .setup-space-row").length`;
+        const delayed = "window.crestAnswerDelay";
+        const spaceTab = (label) =>
+            `[...document.querySelectorAll('${liveSettings} [role="radiogroup"][aria-label="Space settings"] [role="radio"]')].find((el) => el.textContent?.trim() === ${JSON.stringify(label)})`;
+        const shownSpaceName = `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`;
+        // Waits until the page is idle and the overlay scroll bar a scroll showed has faded.
+        const rest = async (page) => {
+            await page.waitUntilIdle();
+            await delay(1500);
+        };
+        /** Opens Settings on the shown Space's Appearance page. */
+        const openAppearance = async (page) => {
+            await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+            await page.waitUntilIdle();
+            const spaceName = await page.evaluate(shownSpaceName);
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlComma);
+            await page.waitForSelector(liveSettings, 10_000);
+            await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+            await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+            await page.waitForSelector(stage, 10_000);
+            await page.waitUntilIdle();
+        };
+        /** Shows Crest Studio's `step` and scrolls what it shows into the middle of the page. */
+        const showStudioStep = async (page, step, shown) => {
+            const stepButton = `[...document.querySelectorAll('${liveSettings} [data-testid="space-forge-steps"] [role="radio"]')].find((el) => el.textContent?.trim() === ${JSON.stringify(step)})`;
+            await page.clickElement(stepButton, `Crest Studio step "${step}"`);
+            await page.waitForCondition(
+                `(${stepButton})?.getAttribute("aria-checked") === "true" && Boolean(document.querySelector('${liveSettings} ${shown}'))`,
+                10_000,
+                `Crest Studio step "${step}" shown`,
+            );
+            await page.evaluate(`(() => {
+                document.querySelector('${liveSettings} ${shown}')?.scrollIntoView({ block: "center" });
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+                return true;
+            })()`);
+            await rest(page);
+        };
+        const gallery = '[data-testid="space-forge-gallery"]';
+        const studioScene = (name, step, shown) =>
+            new Scene(name, ColorScheme.light, async (page) => {
+                await showStudioStep(page, step, shown);
+            });
+        // Gives the window's last Space a crest that follows its colors, each running on into a gradient.
+        const saveGradientCrest = `async (session) => {
+            const order = session.core.state.workspaces.get(session.workspaceId).order;
+            const spaceId = order[order.length - 1];
+            const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
+            const amber = { red: 0.95, green: 0.74, blue: 0.32, alpha: 1 };
+            const slots = look.colors.colors.map(() => ({ colors: { colors: [amber] }, kind: { tag: 0 }, angle: 45 }));
+            await session.core.send({
+                $kind: "SetSpaceBranding",
+                workspaceId: session.workspaceId,
+                spaceId,
+                branding: {
+                    ...look,
+                    colorGradients: { slots },
+                    crest: { ...look.crest, palette: null, paletteGradients: null },
+                    hasCustomAppearance: true,
+                },
+            });
+            return true;
+        }`;
+        /** Holds the core's answers to queries, with the refresh declaration check standing aside meanwhile. */
+        const hold = async (page) => {
+            await page.waitUntilIdle();
+            await page.waitForCondition(`(window.crestRefreshCheck?.pending ?? 0) === 0`, 5000, "refresh checks done");
+            await page.evaluate(`(() => { window.crestRefreshCheck.enabled = false; ${delayed}.hold(); return true; })()`);
+        };
+        const release = (page) =>
+            page.evaluate(`(() => { ${delayed}.release(); window.crestRefreshCheck.enabled = true; return true; })()`);
+        return [
+            new Scene("crest-studio-shape-gallery", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await openAppearance(page);
+                await this.expandMoreCustomization(page, liveSettings);
+                await showStudioStep(page, "Shape", gallery);
+            }),
+            studioScene("crest-studio-field-gallery", "Field", gallery),
+            studioScene("crest-studio-band-gallery", "Band", gallery),
+            studioScene("crest-studio-emblem-controls", "Emblem", ".crest-emblem"),
+            studioScene("crest-studio-border-gallery", "Border", gallery),
+            studioScene("crest-studio-finish-gallery", "Finish", gallery),
+
+            new Scene("setup-spaces-two-looks", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["setup"]);
+                await page.waitForSelector('[data-testid="setup-continue"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-continue"]');
+                await page.waitForSelector('.setup-header [data-testid="setup-step-spaces"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-header [data-testid="setup-step-spaces"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+                await page.waitUntilIdle();
+                const before = await page.evaluate(setupRows);
+                // A new Space opens its own page, where it takes another palette than the Space before it.
+                await page.clickSelector('.setup-page [data-testid="setup-add-space"]');
+                const palette = `document.querySelector('.setup-page [data-testid="space-palette-forest"]')`;
+                await page.waitForCondition(`Boolean(${palette})`, 10_000, "the new Space's page");
+                await page.waitUntilIdle();
+                await page.clickElement(palette, 'Setup palette "forest"');
+                await page.waitForCondition(
+                    `(${palette})?.getAttribute("aria-pressed") === "true"`,
+                    10_000,
+                    'Setup palette "forest" applied',
+                );
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-done"]');
+                await page.waitForCondition(
+                    `${setupPage} === "Spaces" && ${setupRows} === ${before + 1}`,
+                    10_000,
+                    "Setup's Spaces listing the new Space",
+                );
+                await rest(page);
+            }),
+
+            new Scene("move-to-space-gradient-crest", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                await this.openFixtureTab(page, alpha.url, alpha.host);
+                await page.waitUntilIdle();
+                await openAppearance(page);
+                const addSpaceButton = `document.querySelector('${liveSettings} button[aria-label="Add Space"]')`;
+                await page.clickElement(addSpaceButton, "Add Space");
+                await page.waitForCondition(
+                    `document.querySelectorAll('.space-strip .space-segment').length === 2`,
+                    10_000,
+                    "second Space created",
+                );
+                await page.waitUntilIdle();
+                await page.callInSession(saveGradientCrest);
+                await page.waitUntilIdle();
+                await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "first Space");
+                await page.waitForCondition(
+                    `Boolean(${this.sidebarTabLocator(alpha.host)})`,
+                    10_000,
+                    "returned to the first Space",
+                );
+                await this.closeSettingsToTab(page, alpha.host);
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, alpha.host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Move to Space");
+                await page.waitForMenu(2);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("space-appearance-waiting", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu closed");
+                const address = new URL(await page.evaluate("location.href"));
+                const next = new URL(address.origin);
+                next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("answerDelay", "150");
+                await page.navigate(next.href);
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(".browser-window, .boot-failure"))`,
+                    30_000,
+                    "interface boot with answers delayed",
+                );
+                const failure = await page.evaluate(`document.querySelector(".boot-failure")?.textContent ?? null`);
+                if (failure) throw new Error(`Interface failed to boot: ${failure}`);
+                await openAppearance(page);
+                await this.selectSpaceSettingsTab(page, liveSettings, "Browsing");
+                await page.waitUntilIdle();
+                await hold(page);
+                await page.clickElement(spaceTab("Appearance"), 'Space settings tab "Appearance"');
+                await page.waitForCondition(`${delayed}.heldAnswers > 0`, 10_000, "an answer held mid-wait");
+                await delay(150);
+            }),
+
+            new Scene("space-appearance-whole", ColorScheme.light, async (page) => {
+                await release(page);
+                await page.waitForCondition(
+                    `(${spaceTab("Appearance")})?.getAttribute("aria-checked") === "true" && Boolean(document.querySelector('${stage}'))` +
+                        ` && Boolean(document.querySelector('${liveSettings} [data-testid="space-starter-crests"] button[aria-pressed="true"]'))`,
+                    10_000,
+                    "the Appearance page shown whole",
                 );
                 await rest(page);
             }),
