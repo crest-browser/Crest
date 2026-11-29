@@ -1271,37 +1271,6 @@
       "count": 4
     }
   },
-  "app/src/switcher/RecentTabSwitcher.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 8
-    },
-    "crest/no-string-comparison": {
-      "count": 11
-    },
-    "crest/thin-component": {
-      "count": 27
-    },
-    "no-restricted-syntax": {
-      "count": 6
-    }
-  },
-  "app/src/switcher/tab-pictures.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 6
-    },
-    "crest/class-regions": {
-      "count": 10
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
-    }
-  },
   "app/src/tab-icon-store.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 3
