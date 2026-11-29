@@ -71,7 +71,9 @@ export class SettingsControlViews implements SettingsControlVisitor<SettingsCont
 
     public settingsSurfaceControl(control: SettingsSurfaceControl): SettingsControlView {
         const surface = this.page.surfaces.of(control.surface);
-        return SettingsControlView.row(SettingsSurfaceRow, { control, page: this.page }, surface.footnote);
+        return surface.isFramed
+            ? SettingsControlView.row(SettingsSurfaceRow, { control, page: this.page }, surface.footnote)
+            : SettingsControlView.unframed(SettingsSurfaceRow, { control, page: this.page }, surface.footnote);
     }
 
     public settingsDestinationControl(control: SettingsDestinationControl): SettingsControlView {

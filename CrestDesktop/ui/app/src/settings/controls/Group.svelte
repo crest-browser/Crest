@@ -14,19 +14,22 @@
         title,
         footer,
         onReset,
+        disabled = false,
         children,
     }: {
         title?: string;
         footer?: string | Snippet;
         /** Puts the group's rows back as they ship, offered while any of them changed. */
         onReset?: (() => void) | null;
+        /** Whether every row in this group is disabled and waits. */
+        disabled?: boolean;
         children?: Snippet;
     } = $props();
 
     const id = $props.id();
 </script>
 
-<section class="settings-group" aria-labelledby={title ? id : undefined}>
+<section class={["settings-group", disabled && "disabled"]} aria-labelledby={title ? id : undefined}>
     {#if title || onReset !== undefined}
         <div class="settings-group-header">
             {#if title}<h3 {id}>{title}</h3>{/if}
@@ -43,7 +46,7 @@
             {/if}
         </div>
     {/if}
-    <div class="settings-card">{@render children?.()}</div>
+    <div class="settings-card" aria-disabled={disabled || undefined} inert={disabled}>{@render children?.()}</div>
     {#if footer}
         <p class="settings-footer">
             {#if typeof footer === "string"}{footer}{:else}{@render footer()}{/if}

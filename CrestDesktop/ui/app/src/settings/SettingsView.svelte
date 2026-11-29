@@ -86,7 +86,6 @@
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { keptScroll } from "./controls";
-    import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
     import SettingsPane from "./panes.svelte";
     import { send } from "./preferences.svelte";
     import { SettingsGlyphTint } from "./SettingsGlyphTint";
@@ -310,33 +309,30 @@
                     {/if}
                     <h2>{selection.destination.title}</h2>
                 </header>
-                {#if selection.destination === SettingsDestination.featureFlags}
-                    <FeatureFlagsPane {session} {menus} {spaces} {shownSpace} />
-                {:else}
-                    {#key selection.destination}
-                        <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
-                            <div class="settings-column">
-                                {#if SettingsPageModel.describes(selection.destination)}
-                                    <SettingsPage
-                                        {session}
-                                        {menus}
-                                        {navigation}
-                                        destination={selection.destination}
-                                        prepared={navigation.preparedPage}
-                                    />
-                                {:else}
-                                    <SettingsPane
-                                        destination={selection.destination}
-                                        {session}
-                                        {menus}
-                                        {spaces}
-                                        {shownSpace}
-                                    />
-                                {/if}
-                            </div>
+                {#key selection.destination}
+                    <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
+                        <div class="settings-column">
+                            {#if SettingsPageModel.describes(selection.destination)}
+                                <SettingsPage
+                                    {session}
+                                    {menus}
+                                    {navigation}
+                                    {shownSpace}
+                                    destination={selection.destination}
+                                    prepared={navigation.preparedPage}
+                                />
+                            {:else}
+                                <SettingsPane
+                                    destination={selection.destination}
+                                    {session}
+                                    {menus}
+                                    {spaces}
+                                    {shownSpace}
+                                />
+                            {/if}
                         </div>
-                    {/key}
-                {/if}
+                    </div>
+                {/key}
             {:else if selectedSpace}
                 <SpacePage
                     {session}

@@ -4,11 +4,13 @@ import {
     SettingsDestination,
     SettingsPageContent,
     type SettingsPageContentAnswer,
+    type SpaceState,
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsCommits } from "./SettingsCommits";
@@ -34,7 +36,10 @@ export class SettingsPageModel {
         SettingsDestination.tabs,
         SettingsDestination.links,
         SettingsDestination.search,
+        SettingsDestination.shortcuts,
+        SettingsDestination.adBlocking,
         SettingsDestination.advanced,
+        SettingsDestination.featureFlags,
         SettingsDestination.about,
     ];
 
@@ -77,15 +82,16 @@ export class SettingsPageModel {
     public constructor(
         session: Session,
         destination: SettingsDestination,
-        menus: MenuLayer,
+        menus: CoreMenuPresenter,
         navigation: SettingsPageNavigator,
+        spaceOf: () => SpaceState,
         prepared: PreparedAnswer<SettingsPageContent> | null,
     ) {
         this.links = new LinkPreferencesAdoption(session);
         this.navigation = navigation;
         this.commits = new SettingsCommits(session);
-        this.menus = menus;
-        this.surfaces = new SettingsSurfaceViews(session);
+        this.menus = menus.layer;
+        this.surfaces = new SettingsSurfaceViews(session, menus, this.commits, spaceOf);
         this.controls = new SettingsControlViews(this);
         this.answer = new CoreAnswer(
             session,

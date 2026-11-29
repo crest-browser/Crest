@@ -372,47 +372,6 @@
       "count": 1
     }
   },
-  "app/src/settings/AdBlockingPane/BlockingSitesSection.svelte": {
-    "crest/thin-component": {
-      "count": 4
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/settings/AdBlockingPane/CustomFiltersSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 5
-    },
-    "svelte/no-useless-mustaches": {
-      "count": 1
-    }
-  },
-  "app/src/settings/AdBlockingPane/CustomListsSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
-  "app/src/settings/AdBlockingPane/FilterListsSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 7
-    }
-  },
   "app/src/settings/AdBlockingPane/LevelSection.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -520,17 +479,6 @@
       "count": 1
     }
   },
-  "app/src/settings/FeatureFlagsPane.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 7
-    }
-  },
   "app/src/settings/LinkRoutingSection.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -554,22 +502,6 @@
     },
     "svelte/prefer-svelte-reactivity": {
       "count": 1
-    }
-  },
-  "app/src/settings/ShortcutRow.svelte": {
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
-  "app/src/settings/ShortcutsPane.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 6
     }
   },
   "app/src/settings/SoftwareUpdateGroup.svelte": {

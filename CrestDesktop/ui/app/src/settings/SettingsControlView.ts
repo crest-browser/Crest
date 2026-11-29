@@ -32,6 +32,9 @@ export class SettingsControlView {
     /** The line the row adds under its group, where it has one. */
     public readonly footnote: SettingsRowFootnote | null;
 
+    /** Whether the group frames the row inside a card, or lets a full-column surface draw its own groups. */
+    public readonly isFramed: boolean;
+
     // #endregion
 
     // #region Constructors
@@ -40,10 +43,12 @@ export class SettingsControlView {
         component: Component<Record<string, unknown>>,
         props: Record<string, unknown>,
         footnote: SettingsRowFootnote | null,
+        isFramed: boolean,
     ) {
         this.component = component;
         this.props = props;
         this.footnote = footnote;
+        this.isFramed = isFramed;
     }
 
     // #endregion
@@ -60,7 +65,26 @@ export class SettingsControlView {
         props: Omit<P, keyof PlacedSettingsRow>,
         footnote: SettingsRowFootnote | null = null,
     ): SettingsControlView {
-        return new SettingsControlView(component as unknown as Component<Record<string, unknown>>, props, footnote);
+        return new SettingsControlView(
+            component as unknown as Component<Record<string, unknown>>,
+            props,
+            footnote,
+            true,
+        );
+    }
+
+    /** A full-column or full-bleed surface drawn without an outer card wrapper. */
+    public static unframed<P extends PlacedSettingsRow>(
+        component: Component<P>,
+        props: Omit<P, keyof PlacedSettingsRow>,
+        footnote: SettingsRowFootnote | null = null,
+    ): SettingsControlView {
+        return new SettingsControlView(
+            component as unknown as Component<Record<string, unknown>>,
+            props,
+            footnote,
+            false,
+        );
     }
 
     // #endregion

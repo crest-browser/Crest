@@ -11,8 +11,14 @@
     const group = $derived(new SettingsGroupModel(section, page));
 </script>
 
-<Group title={group.title} footer={group.footer}>
+{#if group.isFramed}
+    <Group title={group.title} footer={group.footer} disabled={group.isDisabled}>
+        {#each group.rows as entry (entry.row.item.tag)}
+            <entry.view.component row={entry.row} {...entry.view.props} />
+        {/each}
+    </Group>
+{:else}
     {#each group.rows as entry (entry.row.item.tag)}
         <entry.view.component row={entry.row} {...entry.view.props} />
     {/each}
-</Group>
+{/if}

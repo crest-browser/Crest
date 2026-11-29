@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { SettingsDestination, SettingsPageContent } from "@crest/contracts";
+    import type { SettingsDestination, SettingsPageContent, SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import type { PreparedAnswer } from "../core/PreparedAnswer";
@@ -19,6 +19,7 @@
         session,
         menus,
         navigation,
+        shownSpace,
         destination,
         prepared,
     }: {
@@ -27,6 +28,8 @@
         menus: CoreMenuPresenter;
         /** The Settings tab's navigation, which a navigation row opens another page on. */
         navigation: SettingsPageNavigator;
+        /** The Space the Settings tab belongs to, for surfaces that host an engine page. */
+        shownSpace: SpaceState;
         destination: SettingsDestination;
         prepared: PreparedAnswer<SettingsPageContent> | null;
     } = $props();
@@ -34,8 +37,9 @@
     const page = new SettingsPageModel(
         untrack(() => session),
         untrack(() => destination),
-        untrack(() => menus.layer),
+        untrack(() => menus),
         untrack(() => navigation),
+        () => shownSpace,
         untrack(() => prepared),
     );
 </script>

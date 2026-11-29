@@ -1,15 +1,31 @@
-import { SettingsSurface, type SettingsSurfaceVisitor, visitSettingsSurface } from "@crest/contracts";
+import {
+    FilterListGroup,
+    SettingsSurface,
+    type SettingsSurfaceVisitor,
+    type SpaceState,
+    visitSettingsSurface,
+} from "@crest/contracts";
 
 import type { Session } from "../boot";
 import { DefaultBrowserCheck } from "../default-browser";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import AppIdentitySurface from "./AppIdentitySurface.svelte";
+import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
+import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
+import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
+import EngineFeatureFlagsSurface from "./EngineFeatureFlagsSurface.svelte";
+import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
+import { FilterListsModel } from "./FilterListsModel";
+import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
 import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
+import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
+import ShortcutsSurface from "./ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 
@@ -19,23 +35,39 @@ import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
  * Windows draws for it, or, for a surface the core never offers Windows, a
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
- * browser check, the link routes and the palette's sections.
+ * browser check, the link routes, the palette's sections and built-in filter
+ * lists.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
 
+    private readonly session: Session;
+    private readonly menus: CoreMenuPresenter;
+    private readonly commits: SettingsCommits;
+    private readonly spaceOf: () => SpaceState;
     private readonly defaultBrowserCheck: DefaultBrowserCheck;
     private readonly routes: LinkRoutes;
     private readonly paletteSectionList: PaletteSections;
+    private readonly filterLists: FilterListsModel;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(
+        session: Session,
+        menus: CoreMenuPresenter,
+        commits: SettingsCommits,
+        spaceOf: () => SpaceState,
+    ) {
+        this.session = session;
+        this.menus = menus;
+        this.commits = commits;
+        this.spaceOf = spaceOf;
         this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell);
         this.routes = new LinkRoutes(session);
         this.paletteSectionList = new PaletteSections(session);
+        this.filterLists = new FilterListsModel(session);
     }
 
     // #endregion
@@ -94,6 +126,58 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public searchProviders(): SettingsControlView {
         return this.neverOffered(SettingsSurface.searchProviders);
+    }
+
+    public adsAndTrackersFilterLists(): SettingsControlView {
+        return SettingsControlView.row(FilterListGroupSurface, {
+            lists: this.filterLists,
+            group: FilterListGroup.ads,
+        });
+    }
+
+    public regionalFilterLists(): SettingsControlView {
+        return SettingsControlView.row(FilterListGroupSurface, {
+            lists: this.filterLists,
+            group: FilterListGroup.regional,
+        });
+    }
+
+    public annoyancesFilterLists(): SettingsControlView {
+        return SettingsControlView.row(FilterListGroupSurface, {
+            lists: this.filterLists,
+            group: FilterListGroup.annoyances,
+        });
+    }
+
+    public filterListUpdates(): SettingsControlView {
+        return SettingsControlView.row(FilterListUpdatesSurface, { session: this.session });
+    }
+
+    public customFilterLists(): SettingsControlView {
+        return SettingsControlView.row(CustomFilterListsSurface, { session: this.session });
+    }
+
+    public customFilters(): SettingsControlView {
+        return SettingsControlView.row(CustomFiltersSurface, { session: this.session });
+    }
+
+    public blockingSites(): SettingsControlView {
+        return SettingsControlView.row(BlockingSitesSurface, { session: this.session });
+    }
+
+    public shortcuts(): SettingsControlView {
+        return SettingsControlView.unframed(ShortcutsSurface, {
+            session: this.session,
+            menus: this.menus,
+            commits: this.commits,
+        });
+    }
+
+    public engineFeatureFlags(): SettingsControlView {
+        return SettingsControlView.unframed(EngineFeatureFlagsSurface, {
+            session: this.session,
+            spaceOf: this.spaceOf,
+        });
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

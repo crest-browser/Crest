@@ -269,6 +269,16 @@
 
 .settings-group {
     margin-bottom: 32px;
+    transition: opacity 120ms ease-in-out;
+}
+
+.settings-group.disabled {
+    opacity: 0.45;
+}
+
+.settings-group.disabled .settings-switch:disabled,
+.settings-group.disabled .settings-button:disabled {
+    opacity: 1;
 }
 
 .settings-group-header {
@@ -2171,6 +2181,22 @@ button.forge-swatch.selected {
     bottom: 5%;
     left: 50%;
     transform: translateX(-50%) scale(1.8);
+}
+
+.settings-scroll:has(.settings-engine-page) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.settings-scroll:has(.settings-engine-page) > .settings-column {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    max-width: none;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
 }
 
 .settings-engine-page {

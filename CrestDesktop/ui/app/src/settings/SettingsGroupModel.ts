@@ -41,6 +41,16 @@ export class SettingsGroupModel {
         );
     }
 
+    /** Whether every row of the group is disabled by the core, so the whole group waits. */
+    public get isDisabled(): boolean {
+        return this.rows.length > 0 && this.rows.every((entry) => !entry.row.isEnabled);
+    }
+
+    /** Whether the group wraps its rows in a card, or lets an unframed surface draw its own layout. */
+    public get isFramed(): boolean {
+        return this.title !== undefined || this.footer !== undefined || this.rows.some((entry) => entry.view.isFramed);
+    }
+
     // #endregion
 
     // #region Constructors
