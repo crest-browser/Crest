@@ -1,0 +1,120 @@
+import { NativeView, OpenTab, ShowTab, type SpaceState, TabPlacement } from "@crest/contracts";
+
+import type { Session } from "../boot";
+import type { WindowContents } from "../shell/WindowContents.svelte";
+import type { SettingsPageName } from "./catalog";
+import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
+
+/**
+ * A window's Settings, as the Mac's Settings presentation: a tab of a Space,
+ * one to a Space. Ctrl+, shows the shown Space's Settings tab, or opens one
+ * beside the shown tab; a page of Settings, or a Space's own page there, is
+ * asked of the tab as it shows. Windows edits a Space's name, icon and
+ * profile on its page, as the Mac's Edit Space… opens its editor.
+ */
+export class WindowSettings {
+    // #region Static Variables
+
+    /** Each window's Settings, by the session it is open over: each window is its own document. */
+    private static readonly windows = new WeakMap<Session, WindowSettings>();
+
+    /** The pages of Settings that are a Space's own, with the tab of its page each opens on. */
+    private static readonly spacePages: Readonly<Partial<Record<SettingsPageName, string | null>>> = {
+        spaces: null,
+        extensions: "extensions",
+    };
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly contents: WindowContents;
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(session: Session, contents: WindowContents) {
+        this.session = session;
+        this.contents = contents;
+        WindowSettings.windows.set(session, this);
+    }
+
+    // #endregion
+
+    // #region Actions - Lookup
+
+    /** The Settings of the window open over `session`, once it has drawn. */
+    public static of(session: Session): WindowSettings | undefined {
+        return WindowSettings.windows.get(session);
+    }
+
+    // #endregion
+
+    // #region Actions - Showing
+
+    /** Shows the shown Space's Settings tab, or opens one. */
+    public open(): void {
+        const space = this.contents.space;
+        if (space) this.show(space, null);
+    }
+
+    /** Shows Settings on the page the palette's Settings Pages named. */
+    public openPage(name: SettingsPageName): void {
+        const space = this.contents.space;
+        if (!space) return;
+        const spaceTab = WindowSettings.spacePages[name];
+        this.show(
+            space,
+            spaceTab === undefined
+                ? { kind: "page", name }
+                : { kind: "space", spaceId: space.id, tab: spaceTab ?? undefined },
+        );
+    }
+
+    /** Shows a Space's own page of Settings on its appearance, in that Space. */
+    public openSpaceAppearance(spaceId: string): void {
+        const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
+        if (space) this.show(space, { kind: "space", spaceId, tab: "appearance" });
+    }
+
+    /** Shows the shown Space's extensions in Settings. */
+    public openExtensions(): void {
+        const space = this.contents.space;
+        if (space) this.show(space, { kind: "space", spaceId: space.id, tab: "extensions" });
+    }
+
+    /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
+    private show(space: SpaceState, selection: SettingsDestination | null): void {
+        const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
+        const tabId = existing?.id ?? crypto.randomUUID();
+        if (selection) SettingsRequests.shared.request(tabId, selection);
+        const { windowId, workspaceId } = this.session;
+        if (existing) {
+            this.send(ShowTab({ windowId, spaceId: space.id, tabId }));
+            return;
+        }
+        const shownSpace = this.contents.space;
+        this.send(
+            OpenTab({
+                workspaceId,
+                windowId,
+                spaceId: space.id,
+                tabId,
+                content: { address: null, view: NativeView.settings, title: null },
+                placement: TabPlacement.current,
+                afterTabId: space.id === shownSpace?.id ? this.contents.tabId : null,
+                shows: true,
+                placesAsNewTab: false,
+                savesInSavedFolder: false,
+            }),
+        );
+    }
+
+    private send(intent: Parameters<Session["core"]["send"]>[0]): void {
+        void this.session.core.send(intent).catch(() => undefined);
+    }
+
+    // #endregion
+}

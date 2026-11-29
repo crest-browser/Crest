@@ -1,5 +1,4 @@
 <script lang="ts" module>
-    import { Listeners } from "../reactive";
     import type { SettingsPageName } from "./catalog";
     import type { SpacePageTab } from "./SpacePage.svelte";
 
@@ -7,21 +6,6 @@
     export type SettingsSelection =
         | { readonly kind: "page"; readonly name: SettingsPageName }
         | { readonly kind: "space"; readonly spaceId: string; readonly tab?: SpacePageTab };
-
-    /**
-     * Where a Settings tab is asked to go, from the palette's Settings Pages or
-     * a menu's Edit Space…: each request names its tab and carries a revision,
-     * and the tab takes only a newer one, as the Mac's do.
-     */
-    let request: { readonly tabId: string; readonly selection: SettingsSelection; readonly revision: number } | null =
-        null;
-    const listeners = new Listeners();
-    const settingsRequest = listeners.reader(() => request);
-
-    export function requestSettings(tabId: string, selection: SettingsSelection) {
-        request = { tabId, selection, revision: (request?.revision ?? 0) + 1 };
-        listeners.notify();
-    }
 
     /**
      * What one Settings tab keeps while it stays open, as the Mac's
@@ -96,7 +80,6 @@
 
     import { useReadsDark } from "../appearance.svelte";
     import type { Session } from "../boot";
-    import { spaceEditing } from "../commands";
     import { residentNativeTabs } from "../native-tabs";
     import AppIcon from "../shell/AppIcon.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
@@ -107,7 +90,9 @@
     import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
     import SettingsPane from "./panes.svelte";
     import { send } from "./preferences.svelte";
+    import { SettingsRequests } from "./SettingsRequests.svelte";
     import SpacePage, { movedOrder } from "./SpacePage.svelte";
+    import { WindowSettings } from "./WindowSettings";
     import "./settings.css";
 
     /**
@@ -139,16 +124,16 @@
     let spaceTab = $state<SpacePageTab>(untrack(() => kept.spaceTab));
     let search = $state("");
     $effect(() => {
-        const asked = settingsRequest();
+        const asked = SettingsRequests.shared.current;
         const id = tabId;
         untrack(() => {
             if (!asked || asked.tabId !== id || asked.revision <= kept.taken) return;
             kept.taken = asked.revision;
-            setSelection(asked.selection);
+            setSelection(asked.destination as SettingsSelection);
             // A request for a Space's page may name its tab, as Extensions does.
-            if (asked.selection.kind === "space" && asked.selection.tab) {
-                kept.spaceTab = asked.selection.tab;
-                spaceTab = asked.selection.tab;
+            if (asked.destination.kind === "space" && asked.destination.tab) {
+                kept.spaceTab = asked.destination.tab as SpacePageTab;
+                spaceTab = kept.spaceTab;
             }
         });
     });
@@ -188,7 +173,7 @@
             await session.core.send(
                 CreateSpace({ workspaceId: session.workspaceId, windowId: session.windowId, spaceId }),
             );
-            spaceEditing.open(spaceId);
+            WindowSettings.of(session)?.openSpaceAppearance(spaceId);
         } catch {
             /* The core can refuse a Space in this window. */
         }

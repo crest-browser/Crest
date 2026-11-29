@@ -4,8 +4,9 @@
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
     import type { Downloads } from "../../Downloads.svelte";
-    import type { SidebarDialog } from "../SidebarDialogs.svelte";
+    import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
     import type { PracticeSidebar } from "./sidebar-parts.svelte";
+    import type { WindowSidebar } from "./WindowSidebar.svelte";
 
     /** The virtual-key codes the selection answers. */
     const keys = {
@@ -23,9 +24,6 @@
         c: 0x43,
         d: 0x44,
     } as const;
-
-    /** What the sidebar is renaming in place, if anything. */
-    type Renaming = { readonly tabId: string } | { readonly folderId: string } | null;
 
     interface SidebarProps {
         readonly previews?: { pictures: import("../../switcher/tab-pictures").TabPictures; enabled: boolean };
@@ -46,8 +44,10 @@
         readonly permission: PermissionAsked | null;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
-        /** Asks a question over the page, as the Mac's sidebar asks in a dialog. */
-        readonly onDialog: (dialog: SidebarDialog) => void;
+        /** The window's sidebar as the rest of the window reaches it; the practice's sidebar keeps its own. */
+        readonly windowSidebar?: WindowSidebar;
+        /** The window's utility lists; the practice's sidebar opens none. */
+        readonly utilityPresentation?: WindowUtilities;
         /** Whether the sidebar is docked beside the page rather than floating over it. */
         readonly docked: boolean;
         /** Floats a docked sidebar over the page, or docks a floating one. */
@@ -67,8 +67,6 @@
         ExpandSavedTabs,
         type FolderState,
         ReleasePage,
-        RenameFolder,
-        RenameTab,
         SetFolderColor,
         SetFolderSymbol,
         ShowTab,
@@ -81,7 +79,6 @@
     import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
     import { emojiOf } from "../../branding";
-    import { openPalette } from "../../commands";
     import { type MenuEntry, showContextMenu } from "../../menus";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
@@ -136,6 +133,8 @@
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
+    import { WindowCommands } from "../WindowCommands";
+    import { WindowContents } from "../WindowContents.svelte";
     import CurrentTabsDivider from "./CurrentTabsDivider.svelte";
     import FolderRow from "./FolderRow.svelte";
     import LiftPreview from "./LiftPreview.svelte";
@@ -144,6 +143,7 @@
     import PinnedTileFace from "./PinnedTileFace.svelte";
     import { folderTabCounts, useRowMotion } from "./sidebar-parts.svelte";
     import TabRow from "./TabRow.svelte";
+    import { WindowSidebar as OwnSidebar } from "./WindowSidebar.svelte";
 
     /**
      * The window's sidebar: navigation, the address field, the Space's pinned
@@ -163,14 +163,16 @@
         showsNavigation,
         permission,
         downloads,
-        onDialog,
+        windowSidebar,
+        utilityPresentation,
         docked,
         onToggleDock,
         practice,
         previews,
     }: SidebarProps = $props();
 
-    let aside = $state<HTMLElement | null>(null);
+    const owner = untrack(() => windowSidebar ?? new OwnSidebar(session, new WindowContents(session)));
+    const aside = $derived(owner.element);
     // Rows coming and going move the rest, as the Mac's sidebar list does: on disclosure as something opens or closes.
     const disclosure = useRowMotion(
         () => aside?.querySelector(".space-page:not([aria-hidden])") ?? aside,
@@ -182,7 +184,7 @@
     // open in place of the Space's tabs, if any, with its search and filter,
     // which the Common Lists button, its fan and Show Downloads open and close.
     // The practice's sidebar opens none of the window's lists.
-    const utilities = untrack(() => (practice ? null : new UtilityPresentation(session)));
+    const utilities = untrack(() => (practice ? null : (utilityPresentation ?? new UtilityPresentation(session))));
     let windowElement = $state<HTMLElement | null>(null);
     $effect(() => {
         windowElement = aside?.closest<HTMLElement>(".browser-window") ?? null;
@@ -200,27 +202,17 @@
     );
     const close = (tabId: string) => void browsing.closeTab(space.id, tabId);
     // A rename belongs to the Space it started in.
-    let renaming = $state.raw<Renaming>(null);
-    // A folder's icon or colour being chosen, in a popover beside its row.
-    let folderLook = $state.raw<{ folderId: string; kind: "icon" | "color"; anchor: DOMRect } | null>(null);
-    let tabLook = $state.raw<{ tabId: string; anchor: DOMRect } | null>(null);
     $effect(() => {
         void space.id;
-        untrack(() => {
-            renaming = null;
-        });
+        untrack(() => owner.endRename());
     });
 
     // The window's selection, which the Mac's sidebar keeps beside the shown
     // tab and the core never sees. It belongs to the Space it was made in.
-    let selection = $state.raw<SidebarSelection>(noSelection);
-    // Each change but the outline's own keeping, so a batch action that ends
-    // later leaves a selection the person made meanwhile alone.
-    let selectionChanges = 0;
-    const select = (next: SidebarSelection) => {
-        selection = next;
-        selectionChanges++;
-    };
+    // Each change but the outline's own keeping advances its revision, so a
+    // batch action that ends later leaves a selection the person made meanwhile alone.
+    const selection = $derived(owner.selection.current);
+    const select = (next: SidebarSelection) => owner.selection.select(next);
     $effect(() => {
         void space.id;
         untrack(() => select(noSelection));
@@ -232,7 +224,7 @@
         void space.folders;
         untrack(() => {
             const next = reconciled(selection, unitsShown(aside));
-            if (next !== selection) selection = next;
+            if (next !== selection) owner.selection.keep(next);
         });
     });
     // Pinned tabs a lift let go of shake, as the Mac's do.
@@ -267,26 +259,11 @@
         get pagesByTab() {
             return pagesByTab;
         },
-        rename: (item) => {
-            const tab = "tabId" in item ? tabs.get(item.tabId) : undefined;
-            // A pinned tile has no room for a field, so it asks in a dialog.
-            if (tab?.placement === TabPlacement.pinned) onDialog({ kind: "renameTab", spaceId: space.id, tab });
-            else renaming = item;
-        },
-        confirmDeleteFolder: (folder) => onDialog({ kind: "deleteFolder", spaceId: space.id, folder }),
-        chooseLook: (folder, kind) => {
-            const row = [...document.querySelectorAll<HTMLElement>(`[data-folder="${folder.id}"]`)].find(
-                (element) => !inOtherSpace(element),
-            );
-            if (row) folderLook = { folderId: folder.id, kind, anchor: row.getBoundingClientRect() };
-        },
-        chooseTabIcon: (tab) => {
-            const shownPage = aside?.querySelector(".space-page:not([aria-hidden])") ?? aside;
-            const row = shownPage?.querySelector<HTMLElement>(
-                `[data-row="${tab.id}"], [data-before-tab="${tab.id}"], [data-unit~="${tabItem(tab.id)}"]`,
-            );
-            if (row) tabLook = { tabId: tab.id, anchor: row.getBoundingClientRect() };
-        },
+        rename: (item) =>
+            "tabId" in item ? owner.renameTab(space.id, item.tabId) : owner.renameFolder(space.id, item.folderId),
+        confirmDeleteFolder: (folder) => owner.confirmDeleteFolder(space.id, folder.id),
+        chooseLook: (folder, kind) => owner.chooseFolderLook(space.id, folder.id, kind === "color"),
+        chooseTabIcon: (tab) => owner.chooseTabIcon(space.id, tab.id),
         addToSelection: (item) => {
             const { units, current } = selectionOverRows();
             select(clicked(current, item, units, { command: true, shift: false }, activeItem));
@@ -301,7 +278,7 @@
                       ),
             ),
         get selectionChanges() {
-            return selectionChanges;
+            return owner.selection.revision;
         },
     };
     const menu = (event: MouseEvent, entries: Promise<MenuEntry[]> | MenuEntry[]) => {
@@ -593,15 +570,6 @@
         lift.aim.section === section &&
         lift.aim.folderId === folderId &&
         lift.aim.gapBefore === beforeRow;
-    const finishRename = (title: string | null) => {
-        const current = renaming;
-        renaming = null;
-        if (!current || title === null) return;
-        const { workspaceId } = session;
-        if ("tabId" in current)
-            void send(session, RenameTab({ workspaceId, spaceId: space.id, tabId: current.tabId, title }));
-        else void send(session, RenameFolder({ workspaceId, spaceId: space.id, folderId: current.folderId, title }));
-    };
     // A locked Space's address field shows nothing of its tabs.
     const shownLocked = $derived.by(() => (useCoreVersion(session), isLocked(session.core, space)));
     const toggleSavedTabs = (pageSpace: SpaceState) => {
@@ -616,7 +584,7 @@
     };
     const isPinnedTop = (list: SidebarList) => list.section.name === "pinned" && list.folderId === null;
     const isCurrentTop = (list: SidebarList) => list.folderId === null && list.section.name === "current";
-    const openNewTab = () => (practice ? practice.openExampleTab() : openPalette("newTab"));
+    const openNewTab = () => (practice ? practice.openExampleTab() : WindowCommands.of(session)?.palette.openNewTab());
     // The card says what the tile is, where the person keeps previews, which each change reads again.
     const tileTitle = (tab: TabState) => (previewTabs.current ? undefined : tab.displayTitle);
 
@@ -650,7 +618,8 @@
             shownTabId: pageShownTabId,
             selection: isLive ? selection : noSelection,
             lift: pageLift,
-            renaming: isLive ? renaming : null,
+            renamedTab: isLive ? owner.renamedTab : null,
+            renamedFolder: isLive ? owner.renamedFolder : null,
             shaken: isLive ? shaken : new Set<string>(),
             liftedFolders: isLive ? liftedFolders : new Set<string>(),
             marked: isLive ? marked : () => false,
@@ -699,16 +668,10 @@
     };
 
     // The folder or tab whose look is being chosen, while it stands.
-    const lookedFolder = $derived(folderLook ? (folders.get(folderLook.folderId) ?? null) : null);
-    const lookedTab = $derived(tabLook ? (tabs.get(tabLook.tabId) ?? null) : null);
+    const lookedFolder = $derived(owner.folderLook ? (folders.get(owner.folderLook.folderId) ?? null) : null);
+    const lookedTab = $derived(owner.tabLook ? (tabs.get(owner.tabLook.tabId) ?? null) : null);
     const sendLook = (intent: Parameters<typeof session.core.send>[0]) =>
         void session.core.send(intent).catch(() => {});
-    const closeFolderLook = () => {
-        folderLook = null;
-    };
-    const closeTabLook = () => {
-        tabLook = null;
-    };
     const chooseTabLook = (tab: TabState, mode: TabIconMode, emoji: string | null) => {
         void session.core
             .send(
@@ -722,7 +685,7 @@
                 }),
             )
             .catch(() => {});
-        closeTabLook();
+        owner.closeTabLook();
     };
 </script>
 
@@ -767,10 +730,7 @@
                 {#if row.kind.name === "folder"}
                     {@const folder = view.folders.get(row.id)}
                     {#if folder}
-                        {@const renamesFolder =
-                            view.renaming !== null &&
-                            "folderId" in view.renaming &&
-                            view.renaming.folderId === folder.id}
+                        {@const renamesFolder = view.renamedFolder === folder.id}
                         {@const inside = folderList(view, folder)}
                         <FolderRow
                             {folder}
@@ -802,7 +762,7 @@
                             }}
                             onContextMenu={(event) =>
                                 rowMenu(event, folderItem(folder.id), () => folderMenu(context, folder))}
-                            onRenamed={finishRename}
+                            onRenamed={(title) => owner.finishRename(title)}
                         />
                         {#if inside}
                             {@render renderList(inside)}
@@ -822,8 +782,7 @@
                         : memberTabs}
                     {#snippet tabRows()}
                         {#each listed as tab (tab.id)}
-                            {@const renamesTab =
-                                view.renaming !== null && "tabId" in view.renaming && view.renaming.tabId === tab.id}
+                            {@const renamesTab = view.renamedTab === tab.id}
                             <!-- A current tab at the top level, in no split, may have a folder made around it; a split's members
                    draw the selection on the split's card. -->
                             <TabRow
@@ -853,7 +812,7 @@
                                 onClose={() => close(tab.id)}
                                 onMiddleClick={() => middleClick(tab)}
                                 onContextMenu={(event) => rowMenu(event, tabItem(tab.id), () => tabMenu(context, tab))}
-                                onRenamed={finishRename}
+                                onRenamed={(title) => owner.finishRename(title)}
                             />
                         {/each}
                     {/snippet}
@@ -1021,7 +980,7 @@
                 presentation={utilities}
                 space={pageSpace}
                 {downloads}
-                onClearHistory={() => onDialog({ kind: "clearHistory", spaceId: pageSpace.id })}
+                onClearHistory={() => owner.confirmClearHistory(pageSpace.id)}
             />
         {/if}
     {:else if (useCoreVersion(session), isLocked(session.core, pageSpace))}
@@ -1034,7 +993,7 @@
     {/if}
 {/snippet}
 
-<aside bind:this={aside} class={`sidebar${practice ? " practice-sidebar" : ""}`}>
+<aside bind:this={owner.element} class={`sidebar${practice ? " practice-sidebar" : ""}`}>
     {#if practice}
         <!-- The practice has one Space, and no Space strip to slide. -->
         <div class="space-pages"><div class="space-page">{@render renderPage(space, true)}</div></div>
@@ -1086,11 +1045,11 @@
             <UtilityFan presentation={utilities} />
         </div>
     {/if}
-    {#if folderLook?.kind === "color" && lookedFolder}
+    {#if owner.folderLook?.choosesColor && lookedFolder}
         <Popover
-            anchor={folderLook.anchor}
+            anchor={owner.folderLook.anchor}
             label={lookedFolder.isGroup ? "Group Color" : "Folder Color"}
-            onClose={closeFolderLook}
+            onClose={() => owner.closeFolderLook()}
         >
             <ColorPicker
                 title={lookedFolder.isGroup ? "Group Color" : "Folder Color"}
@@ -1105,13 +1064,13 @@
                             color,
                         }),
                     )}
-                onReset={closeFolderLook}
+                onReset={() => owner.closeFolderLook()}
             />
         </Popover>
     {/if}
-    {#if folderLook?.kind === "icon" && lookedFolder}
+    {#if owner.folderLook && !owner.folderLook.choosesColor && lookedFolder}
         {@const drawn = lookedFolder.displaySymbol !== "folder" && lookedFolder.displaySymbol !== "folder.fill"}
-        <Popover anchor={folderLook.anchor} label="Folder Icon" onClose={closeFolderLook}>
+        <Popover anchor={owner.folderLook.anchor} label="Folder Icon" onClose={() => owner.closeFolderLook()}>
             <EmojiPicker
                 title="Folder Icon"
                 current={emojiOf(lookedFolder.displaySymbol)}
@@ -1125,7 +1084,7 @@
                             symbol: `crest.emoji:${emoji}`,
                         }),
                     );
-                    closeFolderLook();
+                    owner.closeFolderLook();
                 }}
                 onReset={() => {
                     sendLook(
@@ -1136,14 +1095,14 @@
                             symbol: "folder",
                         }),
                     );
-                    closeFolderLook();
+                    owner.closeFolderLook();
                 }}
             />
         </Popover>
     {/if}
-    {#if tabLook && lookedTab}
+    {#if owner.tabLook && lookedTab}
         <!-- The Mac's BrowserIconCustomizationPresentation for a tab. -->
-        <Popover anchor={tabLook.anchor} label="Tab Icon" onClose={closeTabLook}>
+        <Popover anchor={owner.tabLook.anchor} label="Tab Icon" onClose={() => owner.closeTabLook()}>
             <EmojiPicker
                 title="Tab Icon"
                 current={emojiOf(lookedTab.symbol)}
@@ -1172,7 +1131,7 @@
         {shownTabId}
         {pagesByTab}
         pictures={previews.pictures}
-        enabled={previews.enabled && !shownLocked && !lift && !renaming && !utilities?.surface}
+        enabled={previews.enabled && !shownLocked && !lift && !owner.isRenaming && !utilities?.surface}
         onSelect={(id) => {
             if (!shownLocked) activate(id);
         }}
@@ -1212,7 +1171,7 @@
                     tabPreview.dismiss();
                     rowMenu(event, tabItem(tab.id), () => tabMenu(context, tab));
                 }}
-                onRenamed={finishRename}
+                onRenamed={(title) => owner.finishRename(title)}
             />
         {/snippet}
     </TabPreviewLayer>

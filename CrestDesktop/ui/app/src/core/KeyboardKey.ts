@@ -4,8 +4,21 @@ export class KeyboardKey {
 
     public static readonly escape = new KeyboardKey("Escape");
     public static readonly enter = new KeyboardKey("Enter");
+    public static readonly backspace = new KeyboardKey("Backspace");
+    public static readonly delete = new KeyboardKey("Delete");
+    public static readonly control = new KeyboardKey("Control");
+    public static readonly shift = new KeyboardKey("Shift");
+    public static readonly alt = new KeyboardKey("Alt");
 
-    public static readonly all: readonly KeyboardKey[] = [KeyboardKey.escape, KeyboardKey.enter];
+    public static readonly all: readonly KeyboardKey[] = [
+        KeyboardKey.escape,
+        KeyboardKey.enter,
+        KeyboardKey.backspace,
+        KeyboardKey.delete,
+        KeyboardKey.control,
+        KeyboardKey.shift,
+        KeyboardKey.alt,
+    ];
 
     // #endregion
 
@@ -30,7 +43,7 @@ export class KeyboardKey {
     }
 
     /** Whether `event` reports this key. */
-    public matches(event: KeyboardEvent): boolean {
+    public matches(event: { readonly key: string }): boolean {
         return event.key === this.name;
     }
 

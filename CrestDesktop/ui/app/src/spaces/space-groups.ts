@@ -9,8 +9,8 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { spaceEditing } from "../commands";
 import { failureNotice, notices } from "../notices";
+import { WindowSettings } from "../settings/WindowSettings";
 import { unlockSpace } from "./space-access";
 import { groupMembers, isDeleting, isSubSpace } from "./space-deletion";
 
@@ -145,7 +145,7 @@ export async function addSubSpace(session: Session, fromSpaceId: string) {
         return;
     }
     showUpdateNoticeIfDue();
-    spaceEditing.open(spaceId);
+    WindowSettings.of(session)?.openSpaceAppearance(spaceId);
 }
 
 /** Whether `space` can start a Sub-Space: outside a private window, while it isn't being deleted. */

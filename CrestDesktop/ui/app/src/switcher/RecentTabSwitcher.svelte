@@ -1,46 +1,16 @@
 <script lang="ts" module>
-    /** The modifiers the switcher's keys hold, whose release picks the highlighted tab. */
-    export interface SwitcherHold {
-        readonly control: boolean;
-        readonly shift: boolean;
-        readonly alt: boolean;
-    }
+    import {
+        RecentTabHold,
+        type SwitcherControls,
+        type SwitcherHold,
+        type SwitcherStart,
+    } from "./RecentTabHold.svelte";
 
-    /**
-     * How a switcher began, which the window keeps from the first press on: the
-     * window takes the keyboard for it at once, before the switcher draws, so a
-     * quick release still arrives, and notes here what came before the switcher
-     * could hear it.
-     */
-    export interface SwitcherStart {
-        /** The step the first press took. */
-        readonly direction: 1 | -1;
-        readonly hold: SwitcherHold;
-        /** Further steps taken before the switcher drew. */
-        steps: number;
-        /** Whether the held keys were let go before the switcher drew. */
-        released: boolean;
-        /** Whether the keyboard went elsewhere before the switcher drew. */
-        lost: boolean;
-    }
-
-    /** What the window passes on to a switcher while it is held. */
-    export interface SwitcherControls {
-        /** Another press of the keys that opened it, or the other direction's, that the window heard. */
-        step(direction: 1 | -1): void;
-        keyDown(event: KeyboardEvent): void;
-        keyUp(event: KeyboardEvent): void;
-        /** The keyboard went elsewhere: a click away, or the window going to the background. */
-        lostKeys(): void;
-    }
+    export type { SwitcherControls, SwitcherHold, SwitcherStart };
 
     /** Whether a key coming up is one of the modifiers the switcher's keys hold. */
     export function releasesHold(event: { readonly key: string }, hold: SwitcherHold): boolean {
-        return (
-            (event.key === "Control" && hold.control) ||
-            (event.key === "Shift" && hold.shift) ||
-            (event.key === "Alt" && hold.alt)
-        );
+        return RecentTabHold.releases(event, hold);
     }
 
     /** RecentTabSwitcherMetrics. */

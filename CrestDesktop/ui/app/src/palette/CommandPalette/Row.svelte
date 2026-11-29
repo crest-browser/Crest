@@ -2,9 +2,9 @@
     import type { ShortcutBinding, TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
+    import { ShortcutKeys } from "../../core/ShortcutKeys";
     import { presence } from "../../motion";
     import { cachedTabIcon } from "../../page-icon.svelte";
-    import { shortcutText } from "../../shortcuts";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { PaletteItem, PaletteModel } from "../palette-model";
     import { usePaletteVersion } from "./palette-view";
@@ -87,7 +87,7 @@
     {/if}
     {#if !opening?.title}
         {#if keys}
-            <span class="palette-shortcut">{shortcutText(keys)}</span>
+            <span class="palette-shortcut">{new ShortcutKeys(keys).text}</span>
         {:else if section === "results"}
             <span class="palette-row-kind">{row.kind.label}</span>
         {:else if row.kind.action}

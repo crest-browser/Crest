@@ -1,11 +1,5 @@
 <script lang="ts" module>
-    import type { FolderState, TabState } from "@crest/contracts";
-
-    /** A question the sidebar asks over the page, as the Mac's sidebar asks it in a dialog. */
-    export type SidebarDialog =
-        | { readonly kind: "deleteFolder"; readonly spaceId: string; readonly folder: FolderState }
-        | { readonly kind: "renameTab"; readonly spaceId: string; readonly tab: TabState }
-        | { readonly kind: "clearHistory"; readonly spaceId: string };
+    import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
 
     /** Motion's own fade, which the backdrop came and went on: 0.3 s on its default curve. */
     const fading = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;

@@ -11,6 +11,7 @@
     import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
     import { useCertificates } from "../site-control.svelte";
     import { SiteControlPanel } from "../SiteControl";
+    import { WindowCommands } from "../WindowCommands";
     import AddressField from "./AddressField.svelte";
 
     let {
@@ -76,7 +77,7 @@
 <AddressField
     space={space.id}
     {focused}
-    {activate}
+    activate={activate ?? (() => WindowCommands.of(session)?.palette.openLocation(null))}
     address={shownLocked ? "" : (live?.address ?? live?.url ?? tabUrl)}
     site={addressSite}
     secure={live ? live.security.isSecure : !shownLocked && tabUrl.toLowerCase().startsWith("https:")}

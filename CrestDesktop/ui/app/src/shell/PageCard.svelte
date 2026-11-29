@@ -2,6 +2,7 @@
     import type { Session } from "../boot";
     import { reader } from "../reactive";
     import { pageStills } from "../spaces/page-stills";
+    import { ShownPage } from "./ShownPage";
 
     /** Follows the stills the window keeps. */
     const readStills = reader(pageStills.subscribe, () => pageStills.version);
@@ -13,11 +14,7 @@
      * palette.
      */
     export function focusShownPage() {
-        const card = ".space-content-page.live .page-column.focused .page-card:not(.passive)";
-        const shown =
-            document.querySelector<HTMLElement>(`${card} .page-frame:not([data-hidden])`) ??
-            document.querySelector<HTMLElement>(`${card} .start-page .palette-input input`);
-        shown?.focus();
+        ShownPage.focus();
     }
 
     /**

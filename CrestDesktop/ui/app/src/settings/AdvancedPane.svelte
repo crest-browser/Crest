@@ -1,7 +1,7 @@
 <script lang="ts">
     import { SetupEntry } from "@crest/contracts";
 
-    import { setupLauncher } from "../commands";
+    import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import { Group } from "./controls";
 
     let { onFlags }: { onFlags?: () => void } = $props();
@@ -19,7 +19,7 @@
         class="settings-row settings-link-row settings-action-row"
         title="Restart setup from the welcome screen"
         data-testid="settings-rerun-onboarding"
-        onclick={() => setupLauncher.open(SetupEntry.rerun)}
+        onclick={() => SetupLauncher.shared.open(SetupEntry.rerun)}
     >
         <span class="settings-row-title">Rerun onboarding</span>
     </button>
@@ -28,7 +28,7 @@
         class="settings-row settings-link-row settings-action-row"
         title="Customize current Spaces or add new Spaces"
         data-testid="settings-manual-setup"
-        onclick={() => setupLauncher.open(SetupEntry.manualSetup)}
+        onclick={() => SetupLauncher.shared.open(SetupEntry.manualSetup)}
     >
         <span class="settings-row-title">Review &amp; Customize Setup…</span>
     </button>

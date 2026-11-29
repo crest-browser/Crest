@@ -38,6 +38,12 @@ export const urlCopiedNotice: WindowNotice = { message: "URL Copied", symbol: "c
 /** Text went to the clipboard. */
 export const copiedNotice: WindowNotice = { message: "Copied", symbol: "checkmark.circle.fill" };
 
+/** A feature Crest offers here that the window has not built yet, as the shell says of Chromium's own. */
+export const unavailableNotice: WindowNotice = {
+    message: "This is not available in Crest yet.",
+    symbol: "info.circle",
+};
+
 /** An action that could not run, with `reason` saying why. */
 export const failureNotice = (reason: string): WindowNotice => ({
     message: reason,

@@ -26,9 +26,9 @@
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
+    import { ShortcutKeys } from "../core/ShortcutKeys";
     import { presence } from "../motion";
     import { Sheet } from "../shell/prompts/PromptSheet";
-    import { commandTitle, shortcutText } from "../shortcuts";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
     import ShortcutRow from "./ShortcutRow.svelte";
@@ -55,9 +55,9 @@
         return bindings.filter(
             (binding) =>
                 !query ||
-                commandTitle(binding.command).toLowerCase().includes(query) ||
+                binding.command.title.toLowerCase().includes(query) ||
                 (binding.command.searchTerms ?? "").toLowerCase().includes(query) ||
-                (binding.keys && shortcutText(binding.keys).toLowerCase().includes(query)),
+                (binding.keys && new ShortcutKeys(binding.keys).text.toLowerCase().includes(query)),
         );
     });
 
@@ -68,7 +68,7 @@
             const rejection = error.rejection;
             if (rejection.$kind === "ShortcutInUse")
                 question = { kind: "conflict", command, keys, holders: rejection.commands };
-            else warning = `${shortcutText(keys)} is reserved by Crest.`;
+            else warning = `${new ShortcutKeys(keys).text} is reserved by Crest.`;
         });
     };
 </script>
@@ -144,7 +144,7 @@
                     onEscape={() => (question = null)}
                 >
                     <p class="sheet-message">
-                        {`${shortcutText(asked.keys)} is assigned to ${asked.holders.map(commandTitle).join(", ")}. ` +
+                        {`${new ShortcutKeys(asked.keys).text} is assigned to ${asked.holders.map((holder) => holder.title).join(", ")}. ` +
                             "Replacing it will clear the shortcut from that command."}
                     </p>
                 </Sheet>

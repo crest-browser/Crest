@@ -1,13 +1,10 @@
 <script lang="ts" module>
-    import type { PaletteCommand, ShortcutBinding, ShortcutCommand, SpaceState } from "@crest/contracts";
+    import type { ShortcutBinding, SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
-
-    /** A request for a Start Page's palette to start over, for the tab it names. */
-    export interface StartPageFocus {
-        readonly tabId: string | null;
-        readonly count: number;
-    }
+    import type { StartPageFocus } from "../palette/WindowPalette.svelte";
+    import type { WindowClipboard } from "../WindowClipboard";
+    import type { WindowCommands } from "./WindowCommands";
 
     /** What the window lends each card it shows (BrowserWindow), read as it stands now. */
     export interface CardHost {
@@ -20,11 +17,9 @@
         /** Whether a tab is taking a Peek's page, which no card opens another page for meanwhile. */
         readonly adopting: { readonly current: boolean };
         readonly entries: number;
-        readonly commands: Readonly<Record<string, () => void>>;
-        readonly offered: {
-            readonly current: { bindings?: readonly ShortcutBinding[]; unavailable?: readonly ShortcutCommand[] };
-        };
-        readonly copyAnswer: (text: string) => void;
+        /** The window's commands, which a Start Page's palette lists and runs. */
+        readonly commands: WindowCommands;
+        readonly clipboard: WindowClipboard;
         readonly bindings: readonly ShortcutBinding[];
         /** Whether the overlay palette covers the cards. */
         readonly obscured: boolean;
@@ -34,23 +29,6 @@
         readonly livePageIds: ReadonlySet<string>;
         /** The workspace's Spaces, which Settings lists. */
         readonly spaces: readonly SpaceState[];
-    }
-
-    /**
-     * The commands the palette may offer, as the Mac's registry offers them: each
-     * the core offers on this device that the palette lists, that this window
-     * runs and can run now, under its title and section.
-     */
-    export function paletteCommands(
-        bindings: readonly ShortcutBinding[],
-        unavailable: readonly ShortcutCommand[],
-        handlers: Readonly<Record<string, () => void>>,
-    ): PaletteCommand[] {
-        const blocked = new Set(unavailable.map((command) => command.name));
-        return bindings
-            .map((binding) => binding.command)
-            .filter((command) => command.offersInPalette && handlers[command.name] && !blocked.has(command.name))
-            .map((command) => ({ command, title: command.title, sectionTitle: command.section.title }));
     }
 </script>
 
@@ -197,7 +175,7 @@
         const shown = { spaceId, tabId, commands: host.commands };
         void focusCount;
         return untrack(() => {
-            const { session, offered, copyAnswer } = host;
+            const { session, clipboard } = host;
             return new PaletteModel(
                 {
                     core: session.core,
@@ -209,14 +187,10 @@
                     tabId: shown.tabId,
                     pageId: null,
                     get commands() {
-                        return paletteCommands(
-                            offered.current.bindings ?? [],
-                            offered.current.unavailable ?? [],
-                            shown.commands,
-                        );
+                        return shown.commands.paletteCommands;
                     },
-                    runCommand: (name) => shown.commands[name]?.(),
-                    copy: copyAnswer,
+                    runCommand: (command) => shown.commands.run(command),
+                    copy: (text) => clipboard.copyText(text),
                     // The page's palette stays where it is.
                     dismiss: () => {},
                 },

@@ -31,12 +31,13 @@ import {
     type SpaceState,
     type SplitGroupState,
     type TabState,
-    type TransientPageClosed,
     type TransientPagePromoted,
     type WebsiteDataRead,
     type WindowState,
     type WorkspaceKind,
 } from "@crest/contracts";
+
+import { PlatformActionDelivery } from "./PlatformActionDelivery";
 
 /** One workspace the core keeps open: the persistent session, private browsing, a borrowed one. */
 export interface WorkspaceModel {
@@ -123,8 +124,12 @@ export class CoreState {
     public websiteDataReads = new Map<string, WebsiteDataRead>();
     /** Whether each data deletion the core finished erased everything, by its request. */
     public deletions = new Map<string, boolean>();
-    /** How each transient page, a Peek's or a Quick Window's, ended: kept as a tab, or closed by its page or engine. */
-    public transientOutcomes = new Map<string, TransientPagePromoted | TransientPageClosed>();
+    /** The transient pages, a Peek's or a Quick Window's, kept as tabs, by page. */
+    public promotedTransientPages = new Map<string, TransientPagePromoted>();
+    /** The transient pages their page or engine closed. */
+    public closedTransientPages = new Set<string>();
+    /** What the core asks this document's window to perform, which it hands over once each batch is applied. */
+    public readonly platformActions = new PlatformActionDelivery();
     public version = 0;
 
     #listeners = new Set<() => void>();
@@ -133,13 +138,17 @@ export class CoreState {
 
     // #region Actions - Read model
 
-    /** Applies a batch the core published, in order, then tells the listeners once. */
+    /**
+     * Applies a batch the core published, in order, then tells the listeners
+     * once, and then has the window perform what the batch asked of it.
+     */
     public apply(changes: readonly Change[]): void {
         if (changes.length === 0) return;
         for (const change of changes)
             (appliers[change.$kind] as (state: CoreState, change: Change) => void)(this, change);
         this.version++;
         for (const listener of this.#listeners) listener();
+        this.platformActions.deliver();
     }
 
     public subscribe(listener: () => void): () => void {
@@ -368,8 +377,7 @@ const appliers: ChangeAppliers = {
     OfferedWindowAdopted: unread,
     PageRehosted: unread,
     PageUnloaded: unread,
-    // A later package delivers requested platform actions to the matching window performer.
-    PlatformActionRequested: unread,
+    PlatformActionRequested: (state, change) => state.platformActions.request(change),
     QuitWithDownloadsAsked: unread,
     Saved: unread,
     SessionAdopted: unread,
@@ -399,8 +407,8 @@ const appliers: ChangeAppliers = {
     TabPagePutAway: unread,
     TabSavedImageChanged: unread,
     TabsImported: unread,
-    TransientPageClosed: (state, change) => void state.transientOutcomes.set(change.pageId, change),
-    TransientPagePromoted: (state, change) => void state.transientOutcomes.set(change.pageId, change),
+    TransientPageClosed: (state, change) => void state.closedTransientPages.add(change.pageId),
+    TransientPagePromoted: (state, change) => void state.promotedTransientPages.set(change.pageId, change),
     WebsiteDataRead: (state, change) => void state.websiteDataReads.set(change.requestId, change),
     WindowBroughtForward: unread,
     WindowRecordsAdopted: unread,

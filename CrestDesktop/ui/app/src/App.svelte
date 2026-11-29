@@ -1,9 +1,7 @@
 <script lang="ts">
-    import type { SetupEntry } from "@crest/contracts";
-
     import { useReadsDark } from "./appearance.svelte";
     import { boot, type Session } from "./boot";
-    import { setupLauncher } from "./commands";
+    import { SetupLauncher } from "./setup/SetupLauncher.svelte";
     import SetupWindow from "./setup/SetupWindow.svelte";
     import BrowserWindow from "./shell/BrowserWindow.svelte";
     import ContextMenuLayer from "./shell/ContextMenu/ContextMenuLayer.svelte";
@@ -20,17 +18,14 @@
     let failure = $state<string | null>(null);
     // Setup over the window: a launch held for first-run Setup shows it until it finishes, then the window opens beneath it
     // and Setup fades into it; Settings opens it over the window that is already open.
-    let setup = $state<{ entry: SetupEntry; held: boolean; handingOver: boolean } | null>(null);
+    const launcher = SetupLauncher.shared;
+    const setup = $derived(launcher.shown);
 
-    setupLauncher.open = (entry) => {
-        setup ??= { entry, held: false, handingOver: false };
-    };
     boot(bridge).then(
         (started) => {
             // Development builds expose the session for inspection from the console.
             if (import.meta.env.DEV) Object.assign(window, { crest: started });
-            const held = started.setup.current;
-            setup = held ? { entry: held.entry, held: true, handingOver: false } : null;
+            launcher.holdLaunch(started.setup.current?.entry ?? null);
             session = started;
         },
         (error: unknown) => {
@@ -52,11 +47,9 @@
             {session}
             entry={setup.entry}
             holdsLaunch={setup.held}
-            onOpened={() => {
-                if (setup) setup = { ...setup, handingOver: true };
-            }}
-            onHandedOver={() => (setup = null)}
-            onCancel={setup.held ? null : () => (setup = null)}
+            onOpened={() => launcher.handOver()}
+            onHandedOver={() => launcher.close()}
+            onCancel={setup.held ? null : () => launcher.close()}
         />
     {/if}
     <ContextMenuLayer />

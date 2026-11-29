@@ -1,4 +1,4 @@
-import { type FindFinished, FindInPage, ZoomPage } from "@crest/contracts";
+import { type FindFinished, FindInPage } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import { reader } from "../reactive";
@@ -40,23 +40,13 @@ const closed: FindSession = {
     lastQuery: "",
 };
 
-/** The zoom levels a page steps through, as the Mac's pageZoomLevels. */
-const zoomLevels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
-const zoomTolerance = 0.001;
-/** The zoom a page opens at and Actual Size returns to, until Windows has the Mac's default zoom setting. */
-const defaultZoom = 1;
-
 /**
  * The page work this window keeps for each page it shows, as the Mac's
- * BrowserPage keeps it beside the page: find in page and zoom. The engine
- * does the searching and zooming (`FindInPage`, `ZoomPage`) and reports what
- * a search found (`FindFinished`).
+ * BrowserPage keeps it beside the page: find in page. The engine does the
+ * searching (`FindInPage`) and reports what a search found (`FindFinished`).
  */
-class PageTools {
+export class PageTools {
     #finds = new Map<string, FindSession>();
-    #zooms = new Map<string, number>();
-    // Each page's zoom steps run one after another, each from the zoom the one before reached.
-    #zoomSteps = new Map<string, Promise<number | null>>();
     #listeners = new Set<() => void>();
     version = 0;
 
@@ -130,43 +120,6 @@ class PageTools {
         this.#settle(report.pageId, session.query, "found", counted);
     }
 
-    /** The page's zoom. */
-    zoom(pageId: string): number {
-        return this.#zooms.get(pageId) ?? defaultZoom;
-    }
-
-    /**
-     * Steps the page's zoom a level in or out, or back to its default, as the
-     * Mac's page does; answers the zoom it reached, or null where it did not
-     * change.
-     */
-    setZoom(core: CrestCore, pageId: string, step: "in" | "out" | "reset"): Promise<number | null> {
-        const before = this.#zoomSteps.get(pageId) ?? Promise.resolve(null);
-        const reached = before.then(() => this.#stepZoom(core, pageId, step)).catch(() => null);
-        this.#zoomSteps.set(pageId, reached);
-        void reached.then(() => {
-            if (this.#zoomSteps.get(pageId) === reached) this.#zoomSteps.delete(pageId);
-        });
-        return reached;
-    }
-
-    async #stepZoom(core: CrestCore, pageId: string, step: "in" | "out" | "reset"): Promise<number | null> {
-        const current = this.zoom(pageId);
-        const next =
-            step === "reset"
-                ? defaultZoom
-                : step === "in"
-                  ? (zoomLevels.find((level) => level > current + zoomTolerance) ??
-                    Math.max(current, zoomLevels.at(-1)!))
-                  : (zoomLevels.findLast((level) => level < current - zoomTolerance) ??
-                    Math.min(current, zoomLevels[0]));
-        if (Math.abs(next - current) <= zoomTolerance) return null;
-        if (!(await core.request(ZoomPage({ pageId, factor: next })).catch(() => false))) return null;
-        this.#zooms.set(pageId, next);
-        this.#changed();
-        return next;
-    }
-
     #settle(pageId: string, query: string, matchState: FindMatchState, matches: FindMatches | null) {
         const session = this.find(pageId);
         // A later search, or a closed bar, outranks this answer.
@@ -204,9 +157,4 @@ const readPageTools = reader(pageTools.subscribe, () => pageTools.version);
 export function usePageTools(): PageTools {
     readPageTools();
     return pageTools;
-}
-
-/** A zoom as the person reads it, such as "125%". */
-export function zoomPercentage(zoom: number): string {
-    return `${Math.round(zoom * 100)}%`;
 }

@@ -4,7 +4,7 @@ import {
     AcknowledgeDownloads,
     AnswerDownloadApproval,
     AnswerDownloadDestination,
-    type DownloadDestination,
+    DownloadDestination,
     type DownloadDestinationAsked,
     type DownloadRowAction,
     type DownloadState,
@@ -61,6 +61,21 @@ export class Downloads {
         const shell = this.session.shell;
         if (!shell || download.destination === null) return;
         performDownloadDestination(destination, new DownloadedFile(shell, download.destination));
+    }
+
+    /** Opens the finished file of the download `downloadId`. */
+    public openFile(downloadId: string): void {
+        this.openById(downloadId, DownloadDestination.open);
+    }
+
+    /** Shows the finished file of the download `downloadId` in Explorer. */
+    public revealFile(downloadId: string): void {
+        this.openById(downloadId, DownloadDestination.revealInExplorer);
+    }
+
+    private openById(downloadId: string, destination: DownloadDestination): void {
+        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
+        if (download) this.open(download, destination);
     }
 
     /** The person saw a profile's downloads, so its badge clears. */

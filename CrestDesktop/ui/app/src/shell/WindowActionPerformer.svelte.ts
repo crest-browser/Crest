@@ -1,0 +1,434 @@
+import type * as Actions from "@crest/contracts";
+import { messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
+
+import type { Session } from "../boot";
+import type { Downloads } from "../Downloads.svelte";
+import type { extensions as windowExtensions } from "../extensions";
+import { failureNotice, notices, unavailableNotice } from "../notices";
+import type { WindowPalette } from "../palette/WindowPalette.svelte";
+import type { WindowSettings } from "../settings/WindowSettings";
+import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
+import type { WindowClipboard } from "../WindowClipboard";
+import { DocumentFocus } from "./DocumentFocus";
+import type { HostPages } from "./HostPages";
+import type { HostWindow } from "./HostWindow";
+import type { PageZoom } from "./PageZoom";
+import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+import type { WindowPeek } from "./WindowPeek.svelte";
+
+// #region Types
+
+/** The parts of a window that perform what the core asks of it. */
+export interface WindowParts {
+    readonly window: HostWindow;
+    readonly pages: HostPages;
+    readonly zoom: PageZoom;
+    readonly sidebar: WindowSidebar;
+    readonly palette: WindowPalette;
+    readonly utilities: UtilityPresentation;
+    readonly settings: WindowSettings;
+    readonly peek: WindowPeek;
+    readonly downloads: Downloads;
+    readonly extensions: typeof windowExtensions;
+    readonly clipboard: WindowClipboard;
+}
+
+// #endregion
+
+/**
+ * Performs what the core asks of a desktop window (`PlatformAction`), as the
+ * Mac's `BrowserCommandActions` performs it: each action goes to the part of
+ * the window that does the work. An action the core never offers on Windows
+ * says so if it ever arrives; one Windows offers but has not built yet shows
+ * the notice the window shows for features not available yet.
+ */
+export class WindowActionPerformer implements PlatformActionPerformer {
+    // #region Static Variables
+
+    /** What the person is told of a refused action whose rule says nothing of its own. */
+    private static readonly unexplained = "Crest couldn’t complete that. Try again.";
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly parts: WindowParts;
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(session: Session, parts: WindowParts) {
+        this.parts = parts;
+        $effect(() => session.core.state.platformActions.attach(session.windowId, this, new DocumentFocus()));
+    }
+
+    // #endregion
+
+    // #region Actions - Windows and Chrome
+
+    public openNormalWindow(_action: Actions.OpenNormalWindow): void {
+        this.parts.window.openNew();
+    }
+
+    public openBlankWindow(action: Actions.OpenBlankWindow): void {
+        this.neverOffered(action);
+    }
+
+    public openQuickWindow(action: Actions.OpenQuickWindow): void {
+        this.neverOffered(action);
+    }
+
+    public openPrivateWindow(_action: Actions.OpenPrivateWindow): void {
+        this.notBuilt();
+    }
+
+    public closeHostWindow(_action: Actions.CloseHostWindow): void {
+        this.parts.window.requestClose();
+    }
+
+    public openNewTabPalette(_action: Actions.OpenNewTabPalette): void {
+        this.parts.palette.toggleNewTab();
+    }
+
+    public openLocationPalette(action: Actions.OpenLocationPalette): void {
+        this.parts.palette.toggleLocation(action.initialAddress);
+    }
+
+    public toggleSidebar(_action: Actions.ToggleSidebar): void {
+        this.parts.sidebar.togglePresentation();
+    }
+
+    public toggleUtility(action: Actions.ToggleUtility): void {
+        this.parts.utilities.toggle(action.surface);
+    }
+
+    public chooseUtilitySurface(action: Actions.ChooseUtilitySurface): void {
+        this.parts.utilities.choose(action.surface);
+    }
+
+    public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
+        this.parts.utilities.chooseFilter(action.surface, action.filter);
+    }
+
+    public openSettings(action: Actions.OpenSettings): void {
+        this.neverOffered(action);
+    }
+
+    public openSpaceAppearance(action: Actions.OpenSpaceAppearance): void {
+        this.parts.settings.openSpaceAppearance(action.spaceId);
+    }
+
+    public openLocalFile(_action: Actions.OpenLocalFile): void {
+        this.notBuilt();
+    }
+
+    // #endregion
+
+    // #region Actions - App and Space Services
+
+    public showPasswords(action: Actions.ShowPasswords): void {
+        this.neverOffered(action);
+    }
+
+    public closePrivateBrowsing(action: Actions.ClosePrivateBrowsing): void {
+        this.neverOffered(action);
+    }
+
+    public tidyOpenTabs(action: Actions.TidyOpenTabs): void {
+        this.neverOffered(action);
+    }
+
+    public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {
+        this.notBuilt();
+    }
+
+    public showAbout(action: Actions.ShowAbout): void {
+        this.neverOffered(action);
+    }
+
+    public checkForUpdates(action: Actions.CheckForUpdates): void {
+        this.neverOffered(action);
+    }
+
+    public openGettingStarted(action: Actions.OpenGettingStarted): void {
+        this.neverOffered(action);
+    }
+
+    // #endregion
+
+    // #region Actions - Clipboard and Notices
+
+    public copyLinkUrls(action: Actions.CopyLinkUrls): void {
+        this.parts.clipboard.copyLinks(action.links);
+    }
+
+    public copyLinkMarkdown(action: Actions.CopyLinkMarkdown): void {
+        this.parts.clipboard.copyMarkdown(action.link);
+    }
+
+    public copyPlainText(action: Actions.CopyPlainText): void {
+        this.parts.clipboard.copyText(action.text);
+    }
+
+    public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
+        notices.post(failureNotice(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained));
+    }
+
+    // #endregion
+
+    // #region Actions - Page and Engine
+
+    public reloadHostPage(action: Actions.ReloadHostPage): void {
+        this.parts.pages.reload(action.pageId, false);
+    }
+
+    public reloadHostPageFromOrigin(action: Actions.ReloadHostPageFromOrigin): void {
+        this.parts.pages.reload(action.pageId, true);
+    }
+
+    public stopHostPage(action: Actions.StopHostPage): void {
+        this.parts.pages.stop(action.pageId);
+    }
+
+    public presentFindInPage(action: Actions.PresentFindInPage): void {
+        if (!this.parts.utilities.focusSearch() && action.pageId) this.parts.pages.presentFind(action.pageId);
+    }
+
+    public findNextInPage(action: Actions.FindNextInPage): void {
+        if (action.pageId) this.parts.pages.findAgain(action.pageId, false);
+    }
+
+    public findPreviousInPage(action: Actions.FindPreviousInPage): void {
+        if (action.pageId) this.parts.pages.findAgain(action.pageId, true);
+    }
+
+    public applyPageZoom(action: Actions.ApplyPageZoom): void {
+        this.parts.zoom.apply(action.pageId, action.factor, action.percent);
+    }
+
+    public toggleReaderMode(action: Actions.ToggleReaderMode): void {
+        this.neverOffered(action);
+    }
+
+    public startElementBlocking(_action: Actions.StartElementBlocking): void {
+        this.notBuilt();
+    }
+
+    public showWebInspector(action: Actions.ShowWebInspector): void {
+        this.parts.pages.inspect(action.pageId, null);
+    }
+
+    public showWebInspectorPanel(action: Actions.ShowWebInspectorPanel): void {
+        this.parts.pages.inspect(action.pageId, action.panel);
+    }
+
+    public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {
+        this.notBuilt();
+    }
+
+    public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
+        this.neverOffered(action);
+    }
+
+    public translateHostPage(action: Actions.TranslateHostPage): void {
+        this.neverOffered(action);
+    }
+
+    public shareHostPage(action: Actions.ShareHostPage): void {
+        this.neverOffered(action);
+    }
+
+    public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {
+        this.notBuilt();
+    }
+
+    public savePageAsWebArchive(_action: Actions.SavePageAsWebArchive): void {
+        this.notBuilt();
+    }
+
+    public printHostPage(_action: Actions.PrintHostPage): void {
+        this.notBuilt();
+    }
+
+    public togglePageCapture(_action: Actions.TogglePageCapture): void {
+        this.notBuilt();
+    }
+
+    public showPageQrCode(_action: Actions.ShowPageQrCode): void {
+        this.notBuilt();
+    }
+
+    public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
+        this.neverOffered(action);
+    }
+
+    public hideCompactToolbar(action: Actions.HideCompactToolbar): void {
+        this.neverOffered(action);
+    }
+
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.notBuilt();
+    }
+
+    public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
+        this.parts.pages.refreshIcon(action.pageId);
+    }
+
+    public stopHostTabSharing(action: Actions.StopHostTabSharing): void {
+        this.neverOffered(action);
+    }
+
+    public unloadHostTabs(action: Actions.UnloadHostTabs): void {
+        this.parts.pages.unload(action.tabIds);
+    }
+
+    // #endregion
+
+    // #region Actions - Inline Renaming
+
+    public beginTabRename(action: Actions.BeginTabRename): void {
+        this.parts.sidebar.renameTab(action.spaceId, action.tabId);
+    }
+
+    public beginFolderRename(action: Actions.BeginFolderRename): void {
+        this.parts.sidebar.renameFolder(action.spaceId, action.folderId);
+    }
+
+    public beginSplitGroupRename(_action: Actions.BeginSplitGroupRename): void {
+        this.notBuilt();
+    }
+
+    /** Windows names a Space on its own page of Settings, which opens with its name ready to edit. */
+    public beginSpaceRename(action: Actions.BeginSpaceRename): void {
+        this.parts.settings.openSpaceAppearance(action.spaceId);
+    }
+
+    // #endregion
+
+    // #region Actions - Pickers
+
+    public pickTabIcon(action: Actions.PickTabIcon): void {
+        this.parts.sidebar.chooseTabIcon(action.spaceId, action.tabId);
+    }
+
+    public pickFolderIcon(action: Actions.PickFolderIcon): void {
+        this.parts.sidebar.chooseFolderLook(action.spaceId, action.folderId, false);
+    }
+
+    public pickFolderColor(action: Actions.PickFolderColor): void {
+        this.parts.sidebar.chooseFolderLook(action.spaceId, action.folderId, true);
+    }
+
+    public pickSplitGroupIcon(_action: Actions.PickSplitGroupIcon): void {
+        this.notBuilt();
+    }
+
+    public pickSplitGroupColor(_action: Actions.PickSplitGroupColor): void {
+        this.notBuilt();
+    }
+
+    public editSpaceCrest(action: Actions.EditSpaceCrest): void {
+        this.parts.settings.openSpaceAppearance(action.spaceId);
+    }
+
+    // #endregion
+
+    // #region Actions - Confirmations
+
+    public confirmDeleteFolder(action: Actions.ConfirmDeleteFolder): void {
+        this.parts.sidebar.confirmDeleteFolder(action.spaceId, action.folderId);
+    }
+
+    public confirmClearHistory(action: Actions.ConfirmClearHistory): void {
+        this.parts.sidebar.confirmClearHistory(action.spaceId);
+    }
+
+    public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {
+        this.notBuilt();
+    }
+
+    public confirmJoinSpaceGroup(_action: Actions.ConfirmJoinSpaceGroup): void {
+        this.notBuilt();
+    }
+
+    public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {
+        this.notBuilt();
+    }
+
+    public confirmDeleteSpaceWithSubSpaces(_action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {
+        this.notBuilt();
+    }
+
+    public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {
+        this.notBuilt();
+    }
+
+    // #endregion
+
+    // #region Actions - Sidebar Selection
+
+    public selectAllSidebarItems(action: Actions.SelectAllSidebarItems): void {
+        this.parts.sidebar.selectAll(action.spaceId);
+    }
+
+    public clearSidebarSelection(action: Actions.ClearSidebarSelection): void {
+        this.parts.sidebar.clearSelection(action.spaceId, action.expectedRevision);
+    }
+
+    public addTabToSidebarSelection(action: Actions.AddTabToSidebarSelection): void {
+        this.parts.sidebar.addTabToSelection(action.spaceId, action.tabId);
+    }
+
+    public addFolderToSidebarSelection(action: Actions.AddFolderToSidebarSelection): void {
+        this.parts.sidebar.addFolderToSelection(action.spaceId, action.folderId);
+    }
+
+    public reselectSidebarItems(action: Actions.ReselectSidebarItems): void {
+        this.parts.sidebar.reselect(action.spaceId, action.tabIds, action.folderIds, action.expectedRevision);
+    }
+
+    // #endregion
+
+    // #region Actions - Downloads, Peek and Extensions
+
+    public openDownloadFile(action: Actions.OpenDownloadFile): void {
+        this.parts.downloads.openFile(action.downloadId);
+    }
+
+    public revealDownloadInFolder(action: Actions.RevealDownloadInFolder): void {
+        this.parts.downloads.revealFile(action.downloadId);
+    }
+
+    public promotePeekToSpace(action: Actions.PromotePeekToSpace): void {
+        void this.parts.peek.promote(action.spaceId);
+    }
+
+    public confirmRemoveExtension(action: Actions.ConfirmRemoveExtension): void {
+        this.parts.extensions.askRemoval(action.spaceId, action.extensionId);
+    }
+
+    public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {
+        this.parts.extensions.changedHere();
+    }
+
+    public openExtensionSidePanel(_action: Actions.OpenExtensionSidePanel): void {
+        this.notBuilt();
+    }
+
+    // #endregion
+
+    // #region Actions - Unavailable
+
+    /** An action Windows offers and has not built yet. */
+    private notBuilt(): void {
+        notices.post(unavailableNotice);
+    }
+
+    /** An action the core never offers on Windows, which arriving means a rule changed underneath the window. */
+    private neverOffered(action: Actions.PlatformAction): never {
+        throw new Error(`The core never offers ${action.$kind} on Windows, yet asked this window to perform it.`);
+    }
+
+    // #endregion
+}

@@ -19,6 +19,7 @@ import {
     RestoreArchivedTab,
     type SearchOffer,
     type SearchProvider,
+    type ShortcutCommand,
     ShowTab,
     TabPlacement,
 } from "@crest/contracts";
@@ -91,10 +92,10 @@ export interface PaletteHost {
     readonly tabId: string | null;
     /** The live page of that tab, or null. */
     readonly pageId: string | null;
-    /** The commands the palette may offer: those the window runs, with their titles. */
+    /** The commands the palette may offer, as the window offers them, with their titles. */
     readonly commands: readonly PaletteCommand[];
-    /** Runs a command the person picked. */
-    runCommand(name: string): void;
+    /** Runs a command the person picked, putting away a palette that is in its way. */
+    runCommand(command: ShortcutCommand): void;
     /** Copies an answer the palette gives, such as the calculator's. */
     copy(text: string): void;
     /** Fetches search suggestions from the address the core names, or none where this host cannot. */
@@ -430,9 +431,7 @@ export class PaletteModel {
             case "runsCommand": {
                 const command = row.command;
                 if (!command) return false;
-                // A command that opens or closes the palette itself keeps it; any other runs once it is away.
-                if (command.name !== "newTab" && command.name !== "openLocation") this.host.dismiss();
-                this.host.runCommand(command.name);
+                this.host.runCommand(command);
                 return true;
             }
             case "showsSpace":

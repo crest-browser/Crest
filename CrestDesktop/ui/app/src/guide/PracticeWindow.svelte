@@ -21,10 +21,10 @@
     import { PracticeTab, type TabState } from "@crest/contracts";
 
     import { Browsing } from "../browsing";
+    import { ShortcutKeys } from "../core/ShortcutKeys";
     import type { Timing } from "../motion";
     import PageColumns from "../shell/PageColumns.svelte";
     import { Sidebar, TabIcon } from "../shell/Sidebar";
-    import { shortcutText } from "../shortcuts";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
@@ -78,7 +78,7 @@
 
     const keys = (name: string) => {
         const bound = bindings.find((binding) => binding.command.name === name)?.keys;
-        return bound ? shortcutText(bound) : null;
+        return bound ? new ShortcutKeys(bound).text : null;
     };
     const stop = (run: () => void) => (event: MouseEvent) => {
         event.stopPropagation();
@@ -237,7 +237,6 @@
                     showsNavigation={false}
                     permission={null}
                     downloads={null}
-                    onDialog={() => {}}
                     docked
                     onToggleDock={() => {}}
                     practice={{ openExampleTab: () => practice.openExampleTab() }}

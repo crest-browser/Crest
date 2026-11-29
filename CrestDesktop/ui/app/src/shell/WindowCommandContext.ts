@@ -1,0 +1,106 @@
+import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
+
+import type { Session } from "../boot";
+import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
+import type { PageTools } from "./page-tools";
+import type { PageZoom } from "./PageZoom";
+import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+import type { WindowContents } from "./WindowContents.svelte";
+import type { WindowPeek } from "./WindowPeek.svelte";
+
+/**
+ * What the core asks of a window with each command, Site Controls action or
+ * menu choice it runs there (`CommandContext`): the window; the page the
+ * command acts on, a Peek's while one shows over the tab, as the Mac's
+ * `commandPage`; the facts about that page only the window knows; which way
+ * the window reads; and the revision of its sidebar selection.
+ */
+export class WindowCommandContext {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly contents: WindowContents;
+    private readonly peek: WindowPeek;
+    private readonly sidebar: WindowSidebar;
+    private readonly utilities: UtilityPresentation;
+    private readonly pageTools: PageTools;
+    private readonly zoom: PageZoom;
+
+    /** Which way the window reads, as its document's direction says. */
+    private get layoutDirection(): InterfaceLayoutDirection {
+        return document.documentElement.matches(":dir(rtl)")
+            ? InterfaceLayoutDirection.rightToLeft
+            : InterfaceLayoutDirection.leftToRight;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor(
+        session: Session,
+        contents: WindowContents,
+        peek: WindowPeek,
+        sidebar: WindowSidebar,
+        utilities: UtilityPresentation,
+        pageTools: PageTools,
+        zoom: PageZoom,
+    ) {
+        this.session = session;
+        this.contents = contents;
+        this.peek = peek;
+        this.sidebar = sidebar;
+        this.utilities = utilities;
+        this.pageTools = pageTools;
+        this.zoom = zoom;
+    }
+
+    // #endregion
+
+    // #region Actions - Context
+
+    /** The context of a command run in the window now. */
+    public current(): CommandContext {
+        const pageId = this.peek.commandPageId ?? this.contents.page?.id ?? null;
+        return {
+            windowId: this.session.windowId,
+            pageId,
+            layoutDirection: this.layoutDirection,
+            pageFacts: this.facts(pageId),
+            selectionRevision: this.sidebar.selection.revision,
+        };
+    }
+
+    /**
+     * What only the window knows of the page `pageId` and of itself. Windows
+     * has no Reader, developer toolbar, Home Screen or collapsing toolbar, so
+     * those facts are always false; the page's engine can capture it, so the
+     * core may ask, and the window says it has not built capture yet.
+     */
+    private facts(pageId: string | null): CommandPageFacts {
+        const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;
+        const hasDocument = !!page && page.live.url !== null;
+        return {
+            hasDocument,
+            currentZoom: pageId ? this.zoom.factor(pageId) : null,
+            canToggleReaderMode: false,
+            isReaderModeActive: false,
+            canFindAgain: pageId !== null && this.pageTools.canFindAgain(pageId),
+            canSearchUtility: this.utilities.hasSearch,
+            hasDeveloperViewport: false,
+            isDeveloperModeEnabled: false,
+            canCapture: hasDocument,
+            canOpenNextExtension: this.hasExtensions(),
+            canAddToHomeScreen: false,
+            canHideToolbar: false,
+        };
+    }
+
+    /** Whether the shown Space's profile has extensions whose popups the next-extension command steps through. */
+    private hasExtensions(): boolean {
+        const profileId = this.contents.space?.profileId;
+        return !!profileId && (this.session.core.state.installedExtensions.get(profileId)?.length ?? 0) > 0;
+    }
+
+    // #endregion
+}

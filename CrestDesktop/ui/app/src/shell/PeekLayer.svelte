@@ -7,29 +7,9 @@
     import type { Session } from "../boot";
     import { presence, reducesMotion, timed } from "../motion";
     import { useLinkPreferences } from "../settings/preferences.svelte";
+    import type { Peek, PeekExit } from "./WindowPeek.svelte";
 
-    /** A Peek the window shows: a page the core opened for a link, over the page that followed it. */
-    export interface Peek {
-        /** The Peek's own page, transient until it is kept as a tab. */
-        readonly pageId: string;
-        readonly sourcePageId: string | null;
-        readonly sourceTabId: string;
-        /** The Space the link was followed in, which Open In keeps the page in. */
-        readonly spaceId: string;
-        readonly url: string;
-    }
-
-    /**
-     * How a Peek goes, which the window says as it closes it, as Motion's
-     * `AnimatePresence` told its leaving children with `custom`, and what it
-     * hears once the Peek has gone, as its `onExitComplete`.
-     */
-    export interface PeekExit {
-        /** Whether the Peek goes back into its link, rather than at once, as one kept as a tab does. */
-        readonly animates: boolean;
-        readonly pickup: number;
-        readonly onComplete: (pageId: string) => void;
-    }
+    export type { Peek, PeekExit };
 
     function snaps() {
         return reducesMotion() || peekTime.current === 0;

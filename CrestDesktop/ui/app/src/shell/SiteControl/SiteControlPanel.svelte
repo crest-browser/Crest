@@ -36,19 +36,19 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { BrowsingDataCategory, InspectorPanel, OpenInspector } from "@crest/contracts";
+    import { BrowsingDataCategory, InspectorPanel, OpenInspector, SiteControlAction } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { CopiedLink } from "../../copied-link";
     import { extensions } from "../../extensions";
     import { isMenuOpen } from "../../menus";
     import { presence } from "../../motion";
-    import { notices, urlCopiedNotice } from "../../notices";
+    import { WindowSettings } from "../../settings/WindowSettings";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { noticeTitle } from "../blocked-popups";
     import { SiteExtensionsSection } from "../ExtensionActions";
     import { originName } from "../prompts/prompt-text";
     import { clearSiteData, hostOf, siteOriginOf } from "../site-control.svelte";
+    import { WindowCommands } from "../WindowCommands";
     import Permissions from "./Permissions.svelte";
     import SiteBlocking from "./SiteBlocking.svelte";
 
@@ -109,11 +109,6 @@
     const perform = (action: () => void) => () => {
         onClose();
         requestAnimationFrame(action);
-    };
-    const copyLink = async () => {
-        if (!session.shell || !address) return;
-        await session.shell.copy((await CopiedLink.of(session.core, address)).url);
-        notices.post(urlCopiedNotice);
     };
     const reviewCertificate = () => {
         if (certificates.length === 0) return;
@@ -217,7 +212,7 @@
                 {#if session.shell}{@render quickAction(
                         "Copy Link",
                         "square.and.arrow.up",
-                        perform(() => void copyLink()),
+                        perform(() => WindowCommands.of(session)?.performSiteControl(SiteControlAction.copyLink)),
                     )}{/if}
                 {@render quickAction(
                     "Reload",
@@ -244,7 +239,7 @@
                     pageId={page.id}
                     pageKey="{page.live.url ?? ''}|{page.live.title}"
                     onRun={(run) => perform(run)()}
-                    onManage={perform(() => extensions.openSettings())}
+                    onManage={perform(() => WindowSettings.of(session)?.openExtensions())}
                 />
                 {@const listed = webStoreExtensionId(address)}
                 {#if listed}

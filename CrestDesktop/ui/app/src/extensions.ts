@@ -49,8 +49,6 @@ export interface ExtensionRemoval {
 class Extensions {
     review: ExtensionReview | null = null;
     removal: ExtensionRemoval | null = null;
-    /** Opens the shown Space's Extensions in Settings; the window sets it. */
-    openSettings: () => void = () => {};
     /** Advances whenever an engine says a profile's extensions changed, so lists ask again. */
     revision = 0;
     version = 0;

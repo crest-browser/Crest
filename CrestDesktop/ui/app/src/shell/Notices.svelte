@@ -1,5 +1,5 @@
 <script lang="ts" module>
-    import type { WindowNotice } from "../notices";
+    import { unavailableNotice, type WindowNotice } from "../notices";
 
     interface ShownNotice extends WindowNotice {
         readonly id: number;
@@ -22,7 +22,6 @@
         ["Chrome Labs is not available in Crest.", "flask"],
         ["Translating a selection is not available in Crest yet.", "translate"],
     ];
-    const fallback = ["This is not available in Crest yet.", "info.circle"] as const;
 </script>
 
 <script lang="ts">
@@ -57,7 +56,7 @@
         transport.onNotice = (message, kind) =>
             show({ message, symbol: kind === "link" ? "link" : "checkmark.circle.fill" });
         transport.onUnavailable = (feature) => {
-            const [message, symbol] = unavailable[feature] ?? fallback;
+            const [message, symbol] = unavailable[feature] ?? [unavailableNotice.message, unavailableNotice.symbol];
             show({ message, symbol });
         };
         return () => {

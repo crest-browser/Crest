@@ -6,9 +6,9 @@
     import { entranceScale, motion as tokens } from "@crest/design";
 
     import { portal } from "../../attachments";
+    import { ShortcutKeys } from "../../core/ShortcutKeys";
     import { type MenuAction, type MenuIcon, type MenuRequest, presentMenusWith, type ShownEntry } from "../../menus";
     import { presence } from "../../motion";
-    import { shortcutText } from "../../shortcuts";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
 
@@ -86,7 +86,7 @@
     /** The keys beside a row, as Windows writes them; Control combinations are the Mac's alone. */
     function keysText(entry: ShownEntry): string | null {
         if (!isRow(entry) || "submenu" in entry || !entry.keys) return null;
-        return entry.keys.modifiers & ShortcutModifiers.Control ? null : shortcutText(entry.keys);
+        return entry.keys.modifiers & ShortcutModifiers.Control ? null : new ShortcutKeys(entry.keys).text;
     }
 
     /**

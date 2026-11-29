@@ -9,7 +9,6 @@ import {
 
 import type { Session } from "../boot";
 import { indigo } from "../branding";
-import { toggleUtilityEvent } from "../commands";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { useCoreVersion } from "../use-core";
 import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";
@@ -45,6 +44,11 @@ export class UtilityPresentation {
     /** What the open list searches for. */
     public get searchText(): string {
         return this.searched;
+    }
+
+    /** Whether an open list's search can take Find, as the Mac's utility search does. */
+    public get hasSearch(): boolean {
+        return this.shown !== null;
     }
 
     /** Whether there is a search to clear. */
@@ -99,7 +103,6 @@ export class UtilityPresentation {
     public constructor(session: Session) {
         this.session = session;
         this.downloadBadge = new CoreAnswer(session, () => this.badgeQuestion());
-        $effect(() => this.listenForToggles());
         $effect(() => this.dismissOnPageFocus());
     }
 
@@ -151,6 +154,21 @@ export class UtilityPresentation {
 
     // #region Actions - Search
 
+    /** Gives the open list's search the keyboard, as Find does while a list is open; answers whether one took it. */
+    public focusSearch(): boolean {
+        if (this.shown === null) return false;
+        const field = document.querySelector<HTMLInputElement>(".utility-search-input");
+        field?.focus();
+        field?.select();
+        return field !== null;
+    }
+
+    /** Opens `surface` showing only what `filter` keeps. */
+    public chooseFilter(surface: UtilitySurface, filter: UtilityFilter): void {
+        this.present(surface);
+        this.filterBy(filter);
+    }
+
     /** Searches the open list for `text`. */
     public search(text: string): void {
         this.searched = text;
@@ -189,12 +207,6 @@ export class UtilityPresentation {
     private badgeQuestion(): DownloadBadge | null {
         const space = this.space;
         return space ? DownloadBadge({ profileId: space.profileId }) : null;
-    }
-
-    private listenForToggles(): () => void {
-        const toggle = (event: Event): void => this.toggle((event as CustomEvent<UtilitySurface>).detail);
-        window.addEventListener(toggleUtilityEvent, toggle);
-        return () => window.removeEventListener(toggleUtilityEvent, toggle);
     }
 
     /** A click on the page puts the list away, as the Mac's web content interaction does. */

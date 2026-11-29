@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { openPalette } from "../../commands";
     import { useFieldHandedOff } from "../../palette/palette-morph";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { BlockedPopupNotice } from "../blocked-popups";
@@ -26,7 +25,7 @@
         loading,
         accent,
         focused = true,
-        activate = () => openPalette("editLocation"),
+        activate,
     }: {
         /** The Space the field shows, whose change swaps its parts. */
         space: string;

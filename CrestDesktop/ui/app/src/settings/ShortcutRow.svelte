@@ -11,8 +11,11 @@
     } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import { KeyboardKey } from "../core/KeyboardKey";
+    import { KeyCapture } from "../core/KeyCapture.svelte";
+    import { ShortcutKeys } from "../core/ShortcutKeys";
+    import { SpecialKey } from "../core/SpecialKey";
     import { showContextMenu } from "../menus";
-    import { commandTitle, keyCapture, pressedKeys, shortcutText } from "../shortcuts";
     import SymbolIcon from "../SymbolIcon.svelte";
 
     let {
@@ -40,7 +43,7 @@
         if (!recording) return;
         return untrack(() => {
             recorder?.focus();
-            return keyCapture.begin();
+            return KeyCapture.shared.begin();
         });
     });
     const menu = (at: { clientX: number; clientY: number }) =>
@@ -81,14 +84,14 @@
         menu(event);
     }}
 >
-    <span class="settings-row-title shortcut-title">{commandTitle(command)}</span>
+    <span class="settings-row-title shortcut-title">{command.title}</span>
     {#if binding.isCustomized}<span class="shortcut-custom">Custom</span>{/if}
     <button
         bind:this={recorder}
         type="button"
         class={["shortcut-recorder", recording && "recording"]}
         title="Click, then press the new shortcut"
-        aria-label={`${commandTitle(command)} shortcut`}
+        aria-label={`${command.title} shortcut`}
         onclick={() => onRecord(!recording)}
         onfocusout={() => recording && onRecord(false)}
         onkeydown={(event) => {
@@ -96,16 +99,16 @@
             event.preventDefault();
             event.stopPropagation();
             const plain = !event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey;
-            if (plain && event.key === "Escape") return onRecord(false);
-            if (plain && (event.key === "Backspace" || event.key === "Delete")) {
+            if (plain && KeyboardKey.escape.matches(event)) return onRecord(false);
+            if (plain && (KeyboardKey.backspace.matches(event) || KeyboardKey.delete.matches(event))) {
                 onRecord(false);
                 return onClear();
             }
-            const keys = pressedKeys(event);
+            const keys = ShortcutKeys.pressed(event);
             if (!keys) return;
             // Keys holding the Windows key are the system's, which a window never binds.
             if (keys.modifiers & ShortcutModifiers.Control) return onInvalid();
-            const function_ = keys.isSpecialKey && /^f\d+$/.test(keys.key);
+            const function_ = keys.isSpecialKey && (SpecialKey.named(keys.key)?.key.functionKeyNumber ?? null) !== null;
             const held =
                 keys.modifiers &
                 (ShortcutModifiers.Command |
@@ -116,7 +119,7 @@
             onKeys(keys);
         }}
     >
-        {recording ? "Type Shortcut" : binding.keys ? shortcutText(binding.keys) : "—"}
+        {recording ? "Type Shortcut" : binding.keys ? new ShortcutKeys(binding.keys).text : "—"}
     </button>
     <button
         type="button"

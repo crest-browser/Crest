@@ -23,6 +23,7 @@ import {
     KeepPageLoaded,
     KeepTabsLoaded,
     LeaveSplit,
+    LinkToCopy,
     messageOfRejection,
     MoveFolder,
     MoveFolderToSpace,
@@ -38,6 +39,7 @@ import {
     SeparateSplits,
     type SessionIntent,
     SetFolderGroup,
+    ShortcutCommand,
     type SpaceState,
     SplitTabs,
     StepSplitMember,
@@ -46,17 +48,16 @@ import {
     type TabSelection,
     type TabState,
     TabSurface,
-    UtilitySurface,
     WebPagesOnly,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { openPalette, spaceEditing, toggleUtility } from "../commands";
-import { CopiedLink } from "../copied-link";
 import { folderDefault, folderMenuIcon, type MenuEntry, spaceMenuIcon } from "../menus";
 import { failureNotice, notices, urlCopiedNotice } from "../notices";
+import { WindowSettings } from "../settings/WindowSettings";
 import { folderItem, type SelectionItem, tabItem } from "./sidebar-selection";
+import { WindowCommands } from "./WindowCommands";
 
 /** What the sidebar's menus act on and how they reach the rest of the window. */
 export interface SidebarContext {
@@ -825,8 +826,8 @@ export async function copySelectedLinks(context: SidebarContext, selected: Selec
         }
         urls.push(tab.url);
     }
-    const links = await Promise.all(urls.map((url) => CopiedLink.of(session.core, url)));
-    await session.shell.copy(links.map((link) => link.url).join("\n"));
+    const links = await Promise.all(urls.map((url) => session.core.query(LinkToCopy({ url }))));
+    await session.shell.copy(links.join("\n"));
     notices.post(urlCopiedNotice);
 }
 
@@ -1102,7 +1103,7 @@ export function spaceHeaderMenu(context: SidebarContext): MenuEntry[] {
     const spaceId = space.id;
     const hasOpenFolder = space.folders.some((folder) => !folder.isCollapsed);
     return [
-        { title: "New Tab", icon: "plus.square", run: () => openPalette("newTab") },
+        { title: "New Tab", icon: "plus.square", run: () => WindowCommands.of(session)?.palette.openNewTab() },
         { title: "New Folder", icon: "folder.badge.plus", run: () => void newSavedFolder(context) },
         {
             title: "Collapse All Folders",
@@ -1110,7 +1111,11 @@ export function spaceHeaderMenu(context: SidebarContext): MenuEntry[] {
             enabled: hasOpenFolder,
             run: () => void send(session, CollapseAllFolders({ workspaceId, spaceId })),
         },
-        { title: "Show History", icon: "clock", run: () => toggleUtility(UtilitySurface.history) },
+        {
+            title: "Show History",
+            icon: "clock",
+            run: () => WindowCommands.of(session)?.run(ShortcutCommand.showHistory),
+        },
         {
             title: "Clear Other Tabs",
             icon: "sparkles",
@@ -1159,7 +1164,7 @@ export async function backgroundMenu(context: SidebarContext): Promise<MenuEntry
     ]);
     return [
         // The Mac edits a Space in its own sheet; Windows edits it on its page in Settings.
-        { title: "Edit Space…", icon: "pencil", run: () => spaceEditing.open(space.id) },
+        { title: "Edit Space…", icon: "pencil", run: () => WindowSettings.of(session)?.openSpaceAppearance(space.id) },
         {
             title: "Collapse All Folders",
             icon: "rectangle.compress.vertical",
@@ -1173,7 +1178,9 @@ export async function backgroundMenu(context: SidebarContext): Promise<MenuEntry
                       title: "New Space…",
                       icon: "plus",
                       run: () =>
-                          void send(session, newSpace).then((made) => made && spaceEditing.open(newSpace.spaceId)),
+                          void send(session, newSpace).then(
+                              (made) => made && WindowSettings.of(session)?.openSpaceAppearance(newSpace.spaceId),
+                          ),
                   },
               ]
             : []),
@@ -1226,7 +1233,6 @@ function slotAfterOutermostFolder(
 
 async function copyLink(session: Session, url: string) {
     if (!session.shell) return;
-    const link = await CopiedLink.of(session.core, url);
-    await session.shell.copy(link.url);
+    await session.shell.copy(await session.core.query(LinkToCopy({ url })));
     notices.post(urlCopiedNotice);
 }
