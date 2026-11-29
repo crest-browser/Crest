@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -172,7 +173,7 @@ internal sealed record LocalizedField : FieldType;
 /// avoid. Swift receives it nested in the set's struct. It never crosses the wire.
 internal sealed record KindsField(Type Type) : FieldType;
 
-internal sealed record ContractField(string Name, FieldType Type);
+internal sealed record ContractField(string Name, FieldType Type, bool IsSensitive = false);
 
 /// A record's user-facing English text: a `[Localized]` computed property
 /// whose value is the same for every instance, the note for translators, and
@@ -709,7 +710,8 @@ internal sealed class ContractSchema {
             var property = type.GetProperty(parameter.Name!, BindingFlags.Public | BindingFlags.Instance);
             if (property is null || property.PropertyType != parameter.ParameterType)
                 throw new ContractSchemaException($"{where}: every constructor parameter must be a positional property.");
-            fields.Add(new ContractField(parameter.Name!, Resolve(parameter.ParameterType, nullability.Create(parameter), where)));
+            fields.Add(new ContractField(parameter.Name!, Resolve(parameter.ParameterType, nullability.Create(parameter), where),
+                property.IsDefined(typeof(SensitiveAttribute), false)));
         }
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
             .Where(property => property.IsDefined(typeof(ResolvedAttribute), false)).OrderBy(property => property.MetadataToken)) {
@@ -717,7 +719,19 @@ internal sealed class ContractSchema {
             if (fields.Any(field => field.Name == property.Name) || property.SetMethod is not null
                 || property.GetIndexParameters().Length > 0)
                 throw new ContractSchemaException($"{where}: a [Resolved] value is a get-only computed property, not a field.");
-            resolved.Add(new ContractField(property.Name, Resolve(property.PropertyType, nullability.Create(property), where)));
+            resolved.Add(new ContractField(property.Name, Resolve(property.PropertyType, nullability.Create(property), where),
+                property.IsDefined(typeof(SensitiveAttribute), false)));
+        }
+        foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance)
+            .Where(property => property.IsDefined(typeof(SensitiveAttribute), false))) {
+            if (!record.Wire.Any(field => field.Name == property.Name))
+                throw new ContractSchemaException($"{type.Name}.{property.Name}: [Sensitive] requires a positional or [Resolved] property.");
+        }
+        if (record.Wire.Any(field => field.IsSensitive)) {
+            var description = type.GetMethod(nameof(ToString), BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly, []);
+            if (description is null || description.GetBaseDefinition() == description
+                || description.IsDefined(typeof(CompilerGeneratedAttribute), false))
+                throw new ContractSchemaException($"{type.Name}: a record with [Sensitive] properties must override ToString and redact them.");
         }
         texts.AddRange(RecordTexts(type, fields));
         statics.AddRange(RecordStatics(type));
@@ -1295,6 +1309,8 @@ internal sealed class ContractSchema {
     private TextCase ResolveTextCase(ContractRoot root, ContractMember member) {
         var record = member.Record;
         string where = $"{root.Name}.{record.Name}";
+        if (record.Fields.Any(field => field.IsSensitive))
+            throw new ContractSchemaException($"{where}: a text-resolving case cannot render a [Sensitive] property.");
         if (record.Resolved.Count > 0 || record.Texts.Count > 0)
             throw new ContractSchemaException($"{where}: a text-resolving union case cannot carry [Resolved] or [Localized] properties.");
         var sourceAttr = record.Type.GetCustomAttribute<LocalizedSourceAttribute>(inherit: false);
@@ -1704,6 +1720,31 @@ internal sealed class ContractSchema {
         for (var current = type.BaseType; current is not null && current != root; current = current.BaseType)
             if (current is { IsAbstract: true, IsPublic: true, IsGenericType: false }) yield return current;
     }
+
+    #endregion
+
+    #region Actions - Record containment
+
+    /// Finds the designated records and everything that can hold one through
+    /// another record, a union case, a list or an optional.
+    public HashSet<Type> RecordsContaining(Func<ContractRecord, bool> matches) {
+        var found = records.Values.Where(matches).Select(record => record.Type).ToHashSet();
+        bool changed;
+        do {
+            changed = false;
+            foreach (var record in records.Values.Where(record => !found.Contains(record.Type)))
+                if (record.Wire.Any(field => ContainsRecord(field.Type, found))) changed |= found.Add(record.Type);
+        } while (changed);
+        return found;
+    }
+
+    public bool ContainsRecord(FieldType type, HashSet<Type> found) => type switch {
+        RecordField record => found.Contains(record.Type),
+        RootField union => Members(union).Any(member => found.Contains(member.Record.Type)),
+        ListField list => ContainsRecord(list.Element, found),
+        OptionalField optional => ContainsRecord(optional.Value, found),
+        _ => false
+    };
 
     #endregion
 

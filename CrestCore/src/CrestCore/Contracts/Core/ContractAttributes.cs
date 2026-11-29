@@ -7,6 +7,12 @@ namespace CrestCore.Contracts;
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class HoldsSecretsAttribute : Attribute;
 
+/// Marks a record property whose value the generated platform diagnostics
+/// conceal. Its codec still reads and writes the value. The C# record must
+/// provide its own redacting ToString override.
+[AttributeUsage(AttributeTargets.Property, Inherited = false)]
+public sealed class SensitiveAttribute : Attribute;
+
 /// Marks a fixed set's string member as user-facing English text. The
 /// generator gives Swift a `LocalizedStringResource` built from the literal, so
 /// Xcode extracts it into the string catalog. A string member named after it

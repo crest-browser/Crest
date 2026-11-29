@@ -834,3 +834,24 @@ public sealed record QueryReceivedResolvedUnion() : Query<ReceivedResolvedUnion>
 }
 
 #endregion
+
+#region Sensitive field fixtures
+
+[ContractUnion]
+public abstract record SensitiveFixtureCase;
+
+public sealed record MissingSensitiveDescription([property: Sensitive] string Secret) : SensitiveFixtureCase;
+
+public sealed record SensitiveFixtureAnswer(
+    [property: Sensitive] string Secret,
+    IReadOnlyList<SensitiveFixtureValue>? Values) : SensitiveFixtureCase {
+    #region Actions - Description
+
+    public override string ToString() => "<redacted>";
+
+    #endregion
+}
+
+public sealed record SensitiveFixtureEnvelope(SensitiveFixtureCase? Answer) : Change;
+
+#endregion

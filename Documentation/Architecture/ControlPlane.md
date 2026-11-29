@@ -129,6 +129,12 @@ the generated files are stale.
   a normalizing platform initializer.
 - A message's byte limit is data on its type (`[MessageLimit]`), which the
   dispatcher checks before it reads the message.
+- A positional or `[Resolved]` property marked `[Sensitive]` keeps its wire
+  value and is concealed in generated Swift descriptions and mirrors and
+  TypeScript enumeration and inspection. The C# record must declare a
+  redacting `ToString` override. TypeScript readers and factories produce
+  records whose marked fields remain available by name and are dropped when
+  the record itself is spread or structured-cloned.
 - A record that holds a password is `[HoldsSecrets]`: its text names no
   secret, and a containment test proves no change, intent, stored session,
   device record or sync journal reaches it. An answer buffer is cleared when

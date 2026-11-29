@@ -71,9 +71,11 @@ internal static class TypeScriptEmitter {
             if (set.HasVisitor) EmitSetVisitor(code, set);
         }
 
+        var sensitive = schema.RecordsContaining(record => record.Wire.Any(field => field.IsSensitive));
         code.Append("\n// Records\n");
+        if (sensitive.Count > 0) EmitSensitivePropertyStorage(code);
         foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type)))
-            EmitRecord(code, schema, record, members);
+            EmitRecord(code, schema, record, members, sensitive);
 
         code.Append("\n// Roots\n");
         foreach (var root in schema.Roots.Where(root => !root.ResolvesToText)) {
@@ -96,7 +98,7 @@ internal static class TypeScriptEmitter {
         }
         foreach (var narrowed in schema.Bases) EmitBaseCodec(code, schema, narrowed);
         foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type)))
-            EmitRecordCodec(code, schema, record, members);
+            EmitRecordCodec(code, schema, record, members, sensitive);
         foreach (var item in schema.Enums) EmitEnumCodec(code, item);
         foreach (var set in schema.Sets.Where(set => !set.IsOpen)) EmitSetCodec(code, set);
         return code.ToString();
@@ -188,7 +190,7 @@ internal static class TypeScriptEmitter {
     }
 
     private static void EmitRecord(StringBuilder code, ContractSchema schema, ContractRecord record,
-        Dictionary<Type, (ContractRoot Root, ContractMember Member)> members) {
+        Dictionary<Type, (ContractRoot Root, ContractMember Member)> members, HashSet<Type> sensitive) {
         bool isMember = members.ContainsKey(record.Type);
         var forms = schema.Forms(record);
         var full = forms[0];
@@ -200,8 +202,14 @@ internal static class TypeScriptEmitter {
         if (isMember) {
             string fields = record.Wire.Count == 0 ? "" : $"fields: Omit<{record.Name}, \"$kind\">";
             string spread = record.Wire.Count == 0 ? "" : ", ...fields";
+            string value = sensitive.Contains(record.Type)
+                ? $"protect{record.Name}({{ $kind: \"{record.Name}\", ...fields }}, fields)"
+                : $"{{ $kind: \"{record.Name}\"{spread} }}";
             code.Append($"export function {record.Name}({fields}): {record.Name} {{\n");
-            code.Append($"    return {{ $kind: \"{record.Name}\"{spread} }};\n}}\n");
+            code.Append($"    return {value};\n}}\n");
+        } else if (record.Wire.Any(field => field.IsSensitive)) {
+            code.Append($"export function {record.Name}(fields: {record.Name}): {record.Name} {{\n");
+            code.Append($"    return protect{record.Name}({{ ...fields }}, fields);\n}}\n");
         }
         foreach (var seed in forms.Where(form => form.IsSeed)) {
             code.Append($"/** What the interface sends of a `{record.Name}`: its fields, without the values the core resolves. */\n");
@@ -209,6 +217,10 @@ internal static class TypeScriptEmitter {
             foreach (var field in seed.Wire)
                 code.Append($"    readonly {Member(field.Name)}: {TypeName(field.Type, null, seed.HoldsSeeds, schema)};\n");
             code.Append("}\n");
+        }
+        if (sensitive.Contains(record.Type)) {
+            foreach (var form in forms)
+                EmitSensitiveRecord(code, schema, form, isMember && !form.IsSeed, sensitive);
         }
         if (record.Statics.Count > 0) {
             code.Append($"export const {record.Name}Statics = Object.freeze({{\n");
@@ -225,6 +237,50 @@ internal static class TypeScriptEmitter {
             code.Append("});\n");
         }
     }
+
+    /// Accessible to the binary codec by name and absent from enumeration,
+    /// structured cloning and ordinary inspection. The getter stores no value
+    /// in the property descriptor that an inspector could print.
+    private static void EmitSensitivePropertyStorage(StringBuilder code) => code.Append("""
+
+        function hideSensitiveProperty<T extends object, K extends keyof T>(value: T, key: K, field: T[K]): void {
+            Object.defineProperty(value, key, { enumerable: false, configurable: false, get: () => field });
+        }
+
+        """);
+
+    /// Protects a fresh record and any structural inputs its factory accepted.
+    /// Each nested copy reads explicitly named properties, so already hidden
+    /// properties survive when passed to another factory.
+    private static void EmitSensitiveRecord(StringBuilder code, ContractSchema schema, RecordForm form, bool isMember,
+        HashSet<Type> sensitive) {
+        string name = FormName(form);
+        string fields = isMember ? $"Omit<{name}, \"$kind\">" : name;
+        bool readsFields = form.Wire.Any(field => field.IsSensitive || schema.ContainsRecord(field.Type, sensitive));
+        code.Append($"function protect{name}(value: {name}, {(readsFields ? "fields" : "_fields")}: {fields}): {name} {{\n");
+        foreach (var field in form.Wire) {
+            string member = Member(field.Name);
+            string source = $"fields.{member}";
+            if (field.IsSensitive) {
+                code.Append($"    hideSensitiveProperty(value, {StringLiteral(member)}, {source});\n");
+            } else if (schema.ContainsRecord(field.Type, sensitive)) {
+                string protectedValue = ProtectedField(schema, field.Type, source, "item", form.HoldsSeeds, sensitive);
+                code.Append($"    if (value !== fields) Object.assign(value, {{ {member}: {protectedValue} }});\n");
+            }
+        }
+        code.Append("    return value;\n}\n");
+    }
+
+    private static string ProtectedField(ContractSchema schema, FieldType type, string value, string item,
+        bool holdsSeeds, HashSet<Type> sensitive) => type switch {
+            RecordField record => $"protect{FormName(record, schema, holdsSeeds)}({{ ...{value} }}, {value})",
+            RootField root => schema.Members(root).Where(member => sensitive.Contains(member.Record.Type))
+                .Reverse().Aggregate(value, (fallback, member) =>
+                    $"({value}.$kind === \"{member.Name}\" ? protect{member.Name}({{ ...{value} }}, {value}) : {fallback})"),
+            ListField list => $"{value}.map({item} => {ProtectedField(schema, list.Element, item, item + "Item", holdsSeeds, sensitive)})",
+            OptionalField optional => $"({value} === null ? null : {ProtectedField(schema, optional.Value, value, item, holdsSeeds, sensitive)})",
+            _ => value
+        };
 
     /// A root is the union of its members. A root with answers also maps each
     /// member to the type it answers with.
@@ -611,13 +667,14 @@ internal static class TypeScriptEmitter {
     /// interface sends holds seeds, so it reads back, inside an answer, as the
     /// core wrote it.
     private static void EmitRecordCodec(StringBuilder code, ContractSchema schema, ContractRecord record,
-        Dictionary<Type, (ContractRoot Root, ContractMember Member)> members) {
-        foreach (var form in schema.Forms(record)) EmitFormCodec(code, schema, form, members.ContainsKey(record.Type) && !form.IsSeed);
+        Dictionary<Type, (ContractRoot Root, ContractMember Member)> members, HashSet<Type> sensitive) {
+        foreach (var form in schema.Forms(record))
+            EmitFormCodec(code, schema, form, members.ContainsKey(record.Type) && !form.IsSeed, sensitive.Contains(record.Type));
     }
 
     /// A form's reader and writer, which read and write the same values with
     /// the same records held as seeds. A member's full form carries its `$kind`.
-    private static void EmitFormCodec(StringBuilder code, ContractSchema schema, RecordForm form, bool carriesKind) {
+    private static void EmitFormCodec(StringBuilder code, ContractSchema schema, RecordForm form, bool carriesKind, bool protectsFields) {
         string name = FormName(form);
         code.Append('\n').Append($"export function read{name}(reader: WireReader): {name} {{\n");
         foreach (var field in form.Wire)
@@ -626,7 +683,15 @@ internal static class TypeScriptEmitter {
         if (carriesKind) assigned.Add($"$kind: \"{form.Record.Name}\"");
         assigned.AddRange(form.Wire.Select(field => Member(field.Name) == Local(field.Name)
             ? Member(field.Name) : $"{Member(field.Name)}: {Local(field.Name)}"));
-        code.Append($"    return {{ {string.Join(", ", assigned)} }};\n}}\n");
+        string value = $"{{ {string.Join(", ", assigned)} }}";
+        if (protectsFields) {
+            string decoded = "decoded";
+            var locals = form.Wire.Select(field => Local(field.Name)).ToHashSet(StringComparer.Ordinal);
+            while (locals.Contains(decoded)) decoded = "_" + decoded;
+            code.Append($"    const {decoded}: {name} = {value};\n");
+            value = $"protect{name}({decoded}, {decoded})";
+        }
+        code.Append($"    return {value};\n}}\n");
 
         if (schema.IsReceiveOnly(form.Record.Type)) return;
         string parameter = form.Wire.Count == 0 ? "_value" : "value";
@@ -761,7 +826,10 @@ internal static class TypeScriptEmitter {
         if (members.ContainsKey(record.Record.Type)) values.Add($"$kind: \"{record.Record.Name}\"");
         values.AddRange(record.Record.Wire.Select((field, index) =>
             $"{Member(field.Name)}: {Literal(field.Type, record.Values[index], set, members)}"));
-        return $"Object.freeze({{ {string.Join(", ", values)} }})";
+        string literal = $"{{ {string.Join(", ", values)} }}";
+        if (record.Record.Wire.Any(field => field.IsSensitive))
+            literal = $"{record.Record.Name}({literal})";
+        return $"Object.freeze({literal})";
     }
 
     private static string EnumLiteral(EnumField item, Enum value) {

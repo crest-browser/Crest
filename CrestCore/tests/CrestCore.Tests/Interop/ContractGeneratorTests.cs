@@ -136,6 +136,37 @@ public sealed class ContractGeneratorTests {
 
     #endregion
 
+    #region Actions - Sensitive fields
+
+    [Fact]
+    public void SensitiveRecordsRequireAnExplicitDescription() {
+        var error = Assert.Throws<ContractSchemaException>(() =>
+            ContractSchema.Load([typeof(SensitiveFixtureCase), typeof(MissingSensitiveDescription)]));
+        Assert.Contains(nameof(MissingSensitiveDescription), error.Message, StringComparison.Ordinal);
+        Assert.Contains("override ToString and redact", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SensitivePropertiesAreConcealedOnRecordsAndNestedUnionCases() {
+        var schema = ContractSchema.Load([
+            typeof(SensitiveFixtureCase), typeof(SensitiveFixtureAnswer), typeof(SensitiveFixtureEnvelope)
+        ]);
+
+        string swift = SwiftEmitter.EmitContracts(schema);
+        string ts = TypeScriptEmitter.Emit(schema);
+        foreach (string name in new[] {
+            nameof(SensitiveFixtureValue), nameof(SensitiveFixtureAnswer) }) {
+            Assert.Contains($"extension {name}: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable", swift,
+                StringComparison.Ordinal);
+        }
+        Assert.Contains("\"secret\": \"<redacted>\"", swift, StringComparison.Ordinal);
+        Assert.Contains("hideSensitiveProperty(value, \"secret\", fields.secret);", ts, StringComparison.Ordinal);
+        Assert.Contains("fields.values.map(item => protectSensitiveFixtureValue({ ...item }, item))", ts, StringComparison.Ordinal);
+        Assert.Contains("fields.answer.$kind === \"SensitiveFixtureAnswer\"", ts, StringComparison.Ordinal);
+    }
+
+    #endregion
+
     #region Actions - Performers and Visitors
 
     [Fact]
