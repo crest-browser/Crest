@@ -202,18 +202,15 @@
 <script lang="ts">
     import { MediaQuery } from "svelte/reactivity";
 
-    import { type SpaceBranding, SpaceThemeModeKinds, SpaceWell } from "@crest/contracts";
+    import { type SpaceBranding, type SpacePaint, SpaceThemeModeKinds, SpaceWell } from "@crest/contracts";
 
-    import { DraftFills } from "../../spaces/DraftFills";
     import FillDefinition from "../../spaces/FillDefinition.svelte";
-    import type { LookFills } from "../../spaces/space-fills";
     import Grain from "./Grain.svelte";
 
     /**
      * The Space's sidebar field at `width` by `height`, as its banner draws it,
-     * in the colors the core draws the Space in (`paint`) under its readability
-     * `fade`; the Space editor's stage shows its draft look, which gives only
-     * the look.
+     * in the colors the core draws the look in (`paint`) under its readability
+     * `fade`.
      */
     let {
         branding,
@@ -221,7 +218,7 @@
         fade: shownFade,
         width,
         height,
-    }: { branding: SpaceBranding; paint?: LookFills; fade?: number; width: number; height: number } = $props();
+    }: { branding: SpaceBranding; paint: SpacePaint; fade?: number; width: number; height: number } = $props();
 
     const reducedTransparency = new MediaQuery("(prefers-reduced-transparency: reduce)");
     const moreContrast = new MediaQuery("(prefers-contrast: more)");
@@ -234,15 +231,14 @@
     const configuredFade = $derived(reducesTransparency ? Math.max(readabilityFade, 0.42) : readabilityFade);
     const fade = $derived(Math.min(configuredFade * 0.55 + (increasesContrast ? 0.1 : 0), 0.7));
     const grain = $derived(branding.textureStrength * (reducesTransparency ? 0.24 : 0.38));
-    // The palette's colors as the banner fills them, each running into its own gradient where it has one.
-    const fills = $derived(paint ?? new DraftFills(branding));
     // Banners blend over each other, so each one's gradients need names of their own.
     const uid = $props.id();
     const id = `space-banner-${uid.replace(/:/g, "")}`;
     const field = $derived(
         branding.themeMode.kind === SpaceThemeModeKinds.Gradient
-            ? gradientField(fills.wells[SpaceWell.background.slot], id, width, height)
-            : patternField(branding.bannerPattern.name, fills.slots, id, width, height),
+            ? gradientField(paint.wells[SpaceWell.background.slot], id, width, height)
+            : // The palette's colors as the banner fills them, each running into its own gradient where it has one.
+              patternField(branding.bannerPattern.name, paint.slots, id, width, height),
     );
 </script>
 

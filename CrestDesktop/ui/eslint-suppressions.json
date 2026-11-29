@@ -504,25 +504,6 @@
       "count": 1
     }
   },
-  "app/src/settings/CrestStudio/CrestStudio.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    },
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
-  "app/src/settings/CrestStudio/crest-studio.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 3
-    }
-  },
   "app/src/settings/ExtensionCopySheet.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -625,36 +606,6 @@
     },
     "svelte/valid-each-key": {
       "count": 2
-    }
-  },
-  "app/src/settings/SpaceAppearance/SpaceAppearance.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 9
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 12
-    }
-  },
-  "app/src/settings/SpaceAppearance/Stage.svelte": {
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
-  "app/src/settings/SpaceAppearance/space-appearance.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-module-functions": {
-      "count": 5
-    },
-    "crest/no-string-comparison": {
-      "count": 4
     }
   },
   "app/src/settings/SpacePage.svelte": {
@@ -780,16 +731,10 @@
   },
   "app/src/setup/pages/SpacePage.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 4
-    },
-    "crest/no-string-union": {
-      "count": 1
+      "count": 2
     },
     "crest/thin-component": {
-      "count": 6
+      "count": 4
     }
   },
   "app/src/setup/pages/SpacesPage.svelte": {
@@ -1725,20 +1670,6 @@
     },
     "crest/no-string-union": {
       "count": 1
-    }
-  },
-  "app/src/spaces/space-look.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 7
-    },
-    "crest/no-module-functions": {
-      "count": 35
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/no-string-union": {
-      "count": 2
     }
   },
   "app/src/spaces/space-pager.ts": {

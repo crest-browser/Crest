@@ -1,5 +1,6 @@
 <script lang="ts">
-    import type { SpaceFill } from "../../spaces/space-fills";
+    import type { DrawnFill } from "@crest/contracts";
+
     import FillDot from "./FillDot.svelte";
 
     /** CrestColorWell: a 30-point circle of the fill in a ring, which opens its color popover below it. */
@@ -10,7 +11,7 @@
         onToggle,
     }: {
         title: string;
-        fill: SpaceFill;
+        fill: DrawnFill | null;
         selected: boolean;
         onToggle: (element: HTMLElement) => void;
     } = $props();
@@ -18,12 +19,12 @@
 
 <button
     type="button"
-    class={`color-well${selected ? " selected" : ""}`}
+    class={["color-well", selected && "selected"]}
     {title}
     aria-label={title}
-    {...{ "aria-description": fill.colors.length > 1 ? "Gradient" : "Color" }}
+    {...{ "aria-description": fill?.label.title }}
     aria-expanded={selected}
     onclick={(event) => onToggle(event.currentTarget)}
 >
-    <FillDot {fill} size={30} line />
+    {#if fill}<FillDot {fill} size={30} line />{/if}
 </button>

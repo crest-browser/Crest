@@ -1,18 +1,23 @@
 <script lang="ts">
-    import FillDefinition from "../../spaces/FillDefinition.svelte";
-    import { fillPaint, type SpaceFill } from "../../spaces/space-fills";
+    import type { DrawnFill } from "@crest/contracts";
 
-    /** A circle filled with a color or a gradient, as the Mac blends one, with the stage's light inner ring or the brand's line where asked. */
+    import FillDefinition from "../../spaces/FillDefinition.svelte";
+    import { SvgFillPaint } from "../../spaces/SvgFillPaint";
+
+    /**
+     * A circle filled with a color or a gradient as the core drew it, with the
+     * stage's light inner ring or the brand's line where asked.
+     */
     let {
         fill,
         size,
         ring = false,
         line = false,
-    }: { fill: SpaceFill; size: number; ring?: boolean; line?: boolean } = $props();
+    }: { fill: DrawnFill; size: number; ring?: boolean; line?: boolean } = $props();
 
     const uid = $props.id();
     const id = `fill-dot-${uid}`;
-    const painted = $derived(fillPaint(fill, id, { x: 0, y: 0, width: size, height: size }));
+    const painted = $derived(new SvgFillPaint(fill, id, { x: 0, y: 0, width: size, height: size }));
 </script>
 
 <svg class="fill-dot" width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">

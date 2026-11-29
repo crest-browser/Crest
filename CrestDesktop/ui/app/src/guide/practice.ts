@@ -88,6 +88,7 @@ export class Practice {
             closing: { current: false },
             setup: { current: null },
             settingsCatalog: base.settingsCatalog,
+            lookTiles: base.lookTiles,
         };
         try {
             await base.core.send(

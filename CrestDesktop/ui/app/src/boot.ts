@@ -16,6 +16,7 @@ import {
     LaunchPlan,
     type LaunchWindowPlan,
     LaunchWindows,
+    LookTiles,
     OpenWindow,
     OpenWorkspace,
     ReleasePage,
@@ -33,6 +34,8 @@ import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@c
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison-guests";
+import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
+import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
@@ -70,6 +73,8 @@ export interface Session extends CoreConnection {
     readonly setup: { current: HeldLaunch | null };
     /** The pages of Settings this device offers, held for the session from before the window first paints. */
     readonly settingsCatalog: SettingsDestinations;
+    /** What every house and palette tile draws, held for the session from before the window first paints. */
+    readonly lookTiles: HeldAnswer<LookTiles>;
 }
 
 /** A launch held for Setup: the setup it opens, and the windows it opens once Setup finishes. */
@@ -211,6 +216,9 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     // The Settings catalog, asked now and held for the session, so nothing
     // that lists Settings' pages draws before it; awaited with the window.
     const settingsCatalog = SettingsDestinations.ask(core, shell === null);
+    // The house and palette tiles the appearance editor and Setup draw, held the same way, so an
+    // Appearance page is whole from its first frame.
+    const lookTiles = HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null));
     const setup: { current: HeldLaunch | null } = { current: null };
     if (shell && launches) {
         const plan = await core.query(LaunchWindows({ environment: LaunchEnvironmentStatics.installed }));
@@ -278,6 +286,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         closing,
         setup,
         settingsCatalog: await settingsCatalog,
+        lookTiles: await lookTiles,
     };
 }
 

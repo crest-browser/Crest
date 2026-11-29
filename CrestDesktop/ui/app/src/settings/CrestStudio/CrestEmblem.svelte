@@ -1,14 +1,13 @@
 <script lang="ts" module>
-    import type { CrestCharge, CrestChargeLayout } from "@crest/contracts";
-
-    import { offeredLayouts } from "../../spaces/space-look";
+    import { type CrestCharge, CrestChargeLayout } from "@crest/contracts";
 
     const chargeKey = (charge: CrestCharge) =>
         `${charge.kind.name}|${charge.symbol?.name ?? ""}|${charge.text ?? ""}|${charge.style?.name ?? ""}`;
 
     /** One, Two and Three, and the crest's own arrangement where it wears another. */
     function layoutChoices(worn: CrestChargeLayout): readonly CrestChargeLayout[] {
-        return offeredLayouts.some((layout) => layout.name === worn.name) ? offeredLayouts : [...offeredLayouts, worn];
+        const offered = CrestChargeLayout.all.filter((layout) => layout.isOffered);
+        return offered.includes(worn) ? offered : [...offered, worn];
     }
 </script>
 
@@ -19,18 +18,18 @@
         CrestChargeKind,
         type CrestMonogramStyle,
         CrestMonogramStyle as MonogramStyles,
+        CrestSymbol,
         type SpaceBranding,
         type SpaceCrest,
         SpaceIconStyle,
+        type SpacePaint,
     } from "@crest/contracts";
 
     import { EmojiPicker, Popover } from "../../shell/pickers";
-    import { resolvedCharge, selectableSymbols } from "../../spaces/space-look";
     import { SpaceCrestIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { Row, Segmented } from "../controls";
     import ChoiceTile from "./ChoiceTile.svelte";
-    import { emblemCrest, firstEmblems } from "./crest-studio";
     import MenuRow from "./MenuRow.svelte";
     import SymbolPicker from "./SymbolPicker.svelte";
 
@@ -42,18 +41,30 @@
     let {
         branding,
         preview,
+        paint,
         defaults,
         write,
     }: {
         branding: SpaceBranding;
         preview: SpaceBranding;
+        paint: SpacePaint;
         defaults: SpaceBranding;
         write: (next: SpaceBranding) => void;
     } = $props();
 
+    /** The Emblem grid's crests, and how many emblems show before Browse all. */
+    const emblemCrest = 52;
+    const firstEmblems = 12;
+    /** The heraldic emblems the core offers. */
+    const selectableSymbols = CrestSymbol.all.filter((symbol) => symbol.isOffered);
     const crest = $derived(branding.crest);
-    const charge = $derived(resolvedCharge(crest));
-    let source = $state.raw<CrestChargeKind>(untrack(() => resolvedCharge(branding.crest).kind));
+    // The figure the crest draws: its charge, or its heraldic symbol, as the crest's drawing reads it.
+    const charge = $derived(
+        crest.charge ?? { kind: CrestChargeKind.heraldic, symbol: crest.symbol, text: null, style: null },
+    );
+    let source = $state.raw<CrestChargeKind>(
+        untrack(() => (branding.crest.charge ?? { kind: CrestChargeKind.heraldic }).kind),
+    );
     let systemName = $state("sparkles");
     let emoji = $state("🦁");
     let letters = $state("C");
@@ -109,7 +120,14 @@
         words ? selectableSymbols.filter((symbol) => symbol.title.toLowerCase().includes(words)) : selectableSymbols,
     );
     const shown = $derived(words || showsAll ? matching : matching.slice(0, firstEmblems));
-    const defaultCharge = $derived(resolvedCharge(defaults.crest));
+    const defaultCharge = $derived(
+        defaults.crest.charge ?? {
+            kind: CrestChargeKind.heraldic,
+            symbol: defaults.crest.symbol,
+            text: null,
+            style: null,
+        },
+    );
 </script>
 
 <div class="crest-emblem">
@@ -144,6 +162,7 @@
                                     iconStyle: SpaceIconStyle.layeredCrest,
                                     crest: { ...preview.crest, symbol, charge: null },
                                 }}
+                                {paint}
                                 size={emblemCrest}
                             />
                         </ChoiceTile>

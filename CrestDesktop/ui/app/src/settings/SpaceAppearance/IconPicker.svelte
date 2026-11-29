@@ -5,40 +5,40 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type SpaceBranding, SpaceHouse, SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
+    import { SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
 
     import { emojiOf } from "../../branding";
     import { EmojiPicker, Popover } from "../../shell/pickers";
-    import { houseTileLook, wearsHouse } from "../../spaces/space-look";
     import { SpaceCrestIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { Segmented } from "../controls";
     import { ChoiceTile, SymbolPicker } from "../CrestStudio";
+    import type { LookEditor } from "./LookEditor.svelte";
 
     /**
      * BrowserSpaceIconPicker: Crest, Symbol or Emoji. A crest offers the starter
-     * houses, Simple then Heraldic, each in its own colors; a symbol and an
-     * emoji each open a picker, and wear what is picked.
+     * houses, Simple then Heraldic, each in its own colors as the core draws
+     * them (`LookTiles`), the one the look wears selected (`LookChoices`); a
+     * house is applied by the core. A symbol and an emoji each open a picker,
+     * and wear what is picked.
      */
     let {
-        branding,
+        editor,
         symbol,
-        onCrest,
         onWear,
     }: {
-        branding: SpaceBranding;
+        editor: LookEditor;
         symbol: string;
-        onCrest: (house: SpaceHouse | null) => void;
         onWear: (symbol: string) => void;
     } = $props();
 
     const emoji = $derived(emojiOf(symbol));
     const worn: IconKind = $derived(
-        branding.iconStyle === SpaceIconStyle.layeredCrest ? "crest" : emoji ? "emoji" : "symbol",
+        editor.look.iconStyle === SpaceIconStyle.layeredCrest ? "crest" : emoji ? "emoji" : "symbol",
     );
     // Choosing a first emoji shows the Emoji kind before anything is worn.
     let override = $state<IconKind | null>(null);
-    const iconStyle = $derived(branding.iconStyle);
+    const iconStyle = $derived(editor.look.iconStyle);
     $effect(() => {
         iconStyle;
         symbol;
@@ -64,7 +64,7 @@
                 { value: "emoji", label: "Emoji" },
             ]}
             onChange={(next: IconKind) => {
-                if (next === "crest") onCrest(null);
+                if (next === "crest") editor.wearCrest();
                 else if (next === "symbol") onWear(emoji ? "sparkles" : symbol);
                 else {
                     override = "emoji";
@@ -79,13 +79,13 @@
                 <div class="forge-starter-group">
                     <h4 class="forge-caps">{style.title}</h4>
                     <div class="forge-gallery">
-                        {#each SpaceHouse.all.filter((house) => house.style === style) as house (house.name)}
+                        {#each editor.tiles.houses.filter((tile) => tile.house.style === style) as tile (tile.house.name)}
                             <ChoiceTile
-                                title={house.title}
-                                selected={wearsHouse(house, branding)}
-                                onChoose={() => onCrest(house)}
+                                title={tile.house.title}
+                                selected={editor.choices?.wornHouse === tile.house}
+                                onChoose={() => editor.applyHouse(tile.house)}
                             >
-                                <SpaceCrestIcon branding={houseTileLook(house)} size={56} />
+                                <SpaceCrestIcon branding={tile.house.look} paint={tile.paint} size={56} />
                             </ChoiceTile>
                         {/each}
                     </div>
