@@ -662,6 +662,7 @@
                                           windowId: session.windowId,
                                           groupId: rowCards.groupId,
                                           shares,
+                                          expectedMembers: null,
                                       }),
                                   )
                                 : Promise.resolve()}

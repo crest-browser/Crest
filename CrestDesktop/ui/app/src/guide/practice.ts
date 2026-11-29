@@ -245,7 +245,9 @@ export class Practice {
     resize(shares: readonly number[]): Promise<unknown> {
         const { groupId } = this.cards;
         return groupId
-            ? this.session.core.sendQuietly(ResizeSplitColumns({ windowId: this.session.windowId, groupId, shares }))
+            ? this.session.core.sendQuietly(
+                  ResizeSplitColumns({ windowId: this.session.windowId, groupId, shares, expectedMembers: null }),
+              )
             : Promise.resolve();
     }
 
