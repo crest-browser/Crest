@@ -1650,6 +1650,7 @@ class SceneCatalog {
         list.push(...this.menuScenes());
         list.push(...this.appearanceScenes());
         list.push(...this.colourScenes());
+        list.push(...this.windowMenuScenes());
         return list;
     }
 
@@ -1998,6 +1999,208 @@ class SceneCatalog {
                     "dim unloaded tabs turned off",
                 );
                 await this.closeSettingsToTab(page, gamma.host);
+            }),
+        ];
+    }
+
+    /**
+     * Scenes of the window's other menus, each from what the scene before left: the Common Lists
+     * button's, the History list changing beneath its search as the shown tab navigates, a command's
+     * row in Settings, a Space's page and crest there with the questions their rows ask, a site's
+     * permission in Site Controls and the choice it saved in Settings, Peek's destinations, and a
+     * locked Space's Switch Space. Locking comes last, since only Windows Hello unlocks a Space again.
+     * Setup, and with it Getting Started's practice, refuses the practice workspace the harness opens.
+     */
+    windowMenuScenes() {
+        const alpha = OfflineFixtures.pages[0];
+        const menuGone = `!document.querySelector('[role="menu"]')`;
+        const commonLists = `document.querySelector('button[title="Archive, History, and Downloads"]')`;
+        const historyRows = `[...document.querySelectorAll('section[aria-label="History"] .utility-row')]`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="dialog"], .sheet-backdrop [role="alertdialog"]')`;
+        const sheetGone = `!document.querySelector('.sheet-backdrop')`;
+        // A question has shown once its backdrop has faded all the way in.
+        const sheetShown = `Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
+        const spaceMenuButton = `document.querySelector('[data-testid="space-settings-menu"]')`;
+        return [
+            new Scene("common-lists-menu", ColorScheme.light, async (page) => {
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.waitUntilIdle();
+                await page.rightClickElement(commonLists, "Common Lists button");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("history-list-changes", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.clickElement(commonLists, "Common Lists button");
+                await page.waitForSelector('button[aria-label="History"][aria-pressed]');
+                await page.clickSelector('button[aria-label="History"][aria-pressed]');
+                await page.waitForCondition(`${historyRows}.length >= 3`, 5000, "populated history list");
+                await page.waitUntilIdle();
+                // A tab navigates to a fixture page while the list shows, so the list's answer changes beneath
+                // it. It opens in a new tab: a frame that navigates in place leaves the harness's offline pages.
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlT);
+                const input = '[role="dialog"][aria-label="Command Palette"] input[role="combobox"]';
+                await page.waitForSelector(input);
+                await page.clickSelector(input);
+                await page.type(alpha.url);
+                await page.waitForCondition(
+                    `document.querySelector(${JSON.stringify(input)})?.value === ${JSON.stringify(alpha.url)}`,
+                    5000,
+                    `typed ${alpha.url}`,
+                );
+                await page.press(KeySpec.enter);
+                await page.waitForCondition(
+                    `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')` +
+                        ` && ${historyRows}[0]?.textContent?.includes(${JSON.stringify(alpha.host)})`,
+                    10_000,
+                    "history list showing the new visit first",
+                );
+            }),
+
+            new Scene("settings-shortcut-menu", ColorScheme.light, async (page) => {
+                await page.clickElement(commonLists, "Common Lists button");
+                await page.waitForCondition(
+                    `!document.querySelector('section[aria-label="History"]')`,
+                    5000,
+                    "history list closed",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector('[data-testid="settings"]');
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Shortcuts");
+                await page.waitUntilIdle();
+                await page.rightClickElement(`document.querySelector('.shortcut-row')`, "first shortcut row");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("settings-space-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await this.selectSettingsNav(page, "Practice");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("settings-artwork-credits", ColorScheme.light, async (page) => {
+                await page.clickMenuItem("Artwork Credits");
+                await page.waitForSelector('[data-testid="artwork-credits"]');
+                await page.waitForCondition(sheetShown, 5000, "credits shown");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-delete-space-question", ColorScheme.light, async (page) => {
+                const done = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Done")`;
+                await page.clickElement(done, "Done");
+                await page.waitForCondition(sheetGone, 5000, "credits closed");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Delete “Practice”…");
+                await page.waitForCondition(sheetShown, 5000, "deletion question");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-space-crest-menu", ColorScheme.light, async (page) => {
+                const cancel = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Cancel")`;
+                await page.clickElement(cancel, "Cancel");
+                await page.waitForCondition(sheetGone, 5000, "deletion question closed");
+                await page.waitUntilIdle();
+                await page.rightClickElement(
+                    `document.querySelector('[data-testid^="space-group-crest-"]')`,
+                    "the Space's crest",
+                );
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("settings-join-group-question", ColorScheme.light, async (page) => {
+                await page.clickMenuItem("Make Sub-Space of");
+                await page.waitForMenu(2);
+                const other = `[...document.querySelectorAll('[role="menu"]')][1]?.querySelector('[role="menuitem"]')`;
+                await page.clickElement(other, "the other Space");
+                await page.waitForCondition(sheetShown, 5000, "join question");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("site-control-permission-menu", ColorScheme.light, async (page) => {
+                const cancel = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Cancel")`;
+                await page.clickElement(cancel, "Cancel");
+                await page.waitForCondition(sheetGone, 5000, "join question closed");
+                await this.selectSidebarTab(page, alpha.host);
+                await page.waitForSelector(".site-control-trigger");
+                await page.waitUntilIdle();
+                await page.clickSelector(".site-control-trigger");
+                await page.waitForSelector(".site-control-panel .site-permissions-toggle");
+                const toggle = `document.querySelector('.site-control-panel .site-permissions-toggle')`;
+                if ((await page.evaluate(`${toggle}.getAttribute("aria-expanded")`)) !== "true") {
+                    await page.clickElement(toggle, "Permissions");
+                }
+                const notifications = `document.querySelector('.site-control-panel .site-permission-choice[aria-label^="Notifications:"]')`;
+                await page.waitForCondition(`Boolean(${notifications})`, 5000, "the Notifications permission");
+                await page.waitUntilIdle();
+                await page.clickElement(notifications, "the Notifications permission");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("settings-site-permission-menu", ColorScheme.light, async (page) => {
+                await page.clickMenuItem("Block");
+                await page.waitForCondition(menuGone, 5000, "permission menu close");
+                await page.waitUntilIdle();
+                // The trigger puts the panel away: an Escape the panel lets through reaches headless Chrome,
+                // whose own window then covers the interface's and stops its frames.
+                await page.clickSelector(".site-control-trigger");
+                await page.waitForCondition(
+                    `!document.querySelector('.site-control-panel')`,
+                    5000,
+                    "site controls closed",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector('[data-testid="settings"]');
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Privacy");
+                await page.waitForSelector(".settings-permission-row .settings-menu-button");
+                await page.waitUntilIdle();
+                await page.clickSelector(".settings-permission-row .settings-menu-button");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("peek-destination-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await this.selectSettingsNav(page, "Links");
+                const testPeek = `[...document.querySelectorAll('[data-testid="settings"] button')].find((el) => el.textContent?.trim() === "Test Peek")`;
+                await page.clickElement(testPeek, "Test Peek");
+                await page.waitForSelector('button[aria-label="Choose Destination Space"]');
+                await page.waitUntilIdle();
+                await page.clickSelector('button[aria-label="Choose Destination Space"]');
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("locked-space-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.clickSelector('button[aria-label="Close Peek"]');
+                await page.waitForCondition(
+                    `!document.querySelector('button[aria-label="Choose Destination Space"]')`,
+                    5000,
+                    "peek closed",
+                );
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Practice");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Lock Space");
+                await page.waitForSelector('[data-testid="switch-private-space"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="switch-private-space"]');
+                await page.waitForMenu(1);
             }),
         ];
     }
