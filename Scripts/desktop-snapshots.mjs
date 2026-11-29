@@ -3305,8 +3305,11 @@ class SceneCatalog {
                     functionDeclaration: `function () {
                         const cores = new Set(this.filter((value) => value?.paints && value.core && value.workspaceId)
                             .map((value) => value.core));
-                        const finds = this.filter((value) => typeof value?.findAgain === "function" &&
-                            typeof value?.find === "function" && typeof value?.finished === "function");
+                        const finds = this.filter((value) => {
+                            const owner = value && Object.getPrototypeOf(value);
+                            return owner && Object.hasOwn(owner, "findAgain") && Object.hasOwn(owner, "finished") &&
+                                typeof value.find === "function";
+                        });
                         if (!cores.size || !finds.length) throw Error("The baseline Find owner is missing.");
                         const restore = new Map();
                         for (const core of cores) {
