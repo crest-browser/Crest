@@ -290,6 +290,22 @@ public sealed partial class BrowserContractsTests {
         foreach (var choice in forbidden) Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, context)));
     }
 
+    /// Choosing a list from a Space's Common Lists menu asks the window to make
+    /// it the list that Space's button opens, naming the Space, since each
+    /// Space keeps its own and the window may show another by the time it acts.
+    [Fact]
+    public void ChoosingACommonListNamesTheSpaceItWasChosenFor() {
+        using var fixture = MenuFixture.Build();
+        foreach (var spaceId in new[] { fixture.Space, fixture.OtherSpace }) {
+            var history = Choosable(fixture.Answer(new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, spaceId,
+                UtilitySurface.Archive)).Rows).Single(row => row.Choice is UtilitySurfaceMenuChoice { Surface: var surface }
+                && surface == UtilitySurface.History);
+            var requested = Assert.IsType<PlatformActionRequested>(Assert.Single(fixture.Choose(history.Choice)));
+            Assert.Equal(new ChooseUtilitySurface(spaceId, UtilitySurface.History), requested.Action);
+            Assert.Equal(fixture.Window, requested.WindowId);
+        }
+    }
+
     /// Choosing a dimmed row of a selection's menu says why the core refuses
     /// it, as the Mac shows it in the selection's message; a tab's dimmed rows
     /// say nothing, as the Mac's sidebar leaves a refusal unsaid.

@@ -147,8 +147,8 @@ public sealed class UtilitySurface {
         new SymbolMenuIcon(Symbol), new UtilitySurfaceMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsChecked: this == chosen);
 
     /// Asks the platform to make this surface the list the Common Lists button
-    /// opens.
-    internal void Choose(MenuTurn turn) => turn.Request(new ChooseUtilitySurface(this));
+    /// opens in the Space `spaceId`, which keeps its own choice.
+    internal void Choose(Guid spaceId, MenuTurn turn) => turn.Request(new ChooseUtilitySurface(spaceId, this));
 
     /// The destructive row this surface's filter menu appends in `scope`'s
     /// Space, or null where it appends none.

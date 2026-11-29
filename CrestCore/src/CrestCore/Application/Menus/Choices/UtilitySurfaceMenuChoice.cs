@@ -8,7 +8,7 @@ public sealed record UtilitySurfaceMenuChoice(Guid WorkspaceId, Guid SpaceId, Ut
     #region Actions - Choosing
 
     internal override void Perform(MenuTurn turn) {
-        if (MenuSpace.Unlocked(turn.App, WorkspaceId, turn.WindowId, SpaceId) is not null) Surface.Choose(turn);
+        if (MenuSpace.Unlocked(turn.App, WorkspaceId, turn.WindowId, SpaceId) is not null) Surface.Choose(SpaceId, turn);
     }
 
     #endregion

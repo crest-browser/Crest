@@ -38,8 +38,9 @@ public sealed record ToggleSidebar() : PlatformAction;
 /// Opens the `Surface` utility list, or closes it when it is already shown.
 public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
 
-/// Switches the utility list to `Surface`.
-public sealed record ChooseUtilitySurface(UtilitySurface Surface) : PlatformAction;
+/// Makes `Surface` the list the Common Lists button opens in the Space
+/// `SpaceId`, as each Space keeps its own.
+public sealed record ChooseUtilitySurface(Guid SpaceId, UtilitySurface Surface) : PlatformAction;
 
 /// Applies `Filter` to the `Surface` utility list.
 public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
