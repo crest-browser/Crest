@@ -26,6 +26,7 @@ namespace CrestCore.Contracts;
     typeof(InstalledExtensionsChanged),
     typeof(PageChanged),
     typeof(WindowChanged),
+    typeof(WindowClosed),
     typeof(SpaceSettingsChanged),
     typeof(SpaceLockChanged),
     typeof(SpacesChanged),

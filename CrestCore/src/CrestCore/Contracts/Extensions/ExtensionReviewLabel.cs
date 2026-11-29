@@ -2,8 +2,9 @@ namespace CrestCore.Contracts;
 
 /// The words of an extension's install review, as the Mac's
 /// `BrowserChromeWebStoreInstallView` shows them. Each member's `Text` is the
-/// Mac's String Catalog key for the same words, so both platforms read one
-/// translation. A label travels as its index in `All`, so `All` is
+/// Mac's English; where the Mac's String Catalog has it as a key both
+/// platforms read one translation, and the members that say otherwise are
+/// words the Mac shows that its catalog does not hold yet. A label travels as its index in `All`, so `All` is
 /// append-only.
 public sealed class ExtensionReviewLabel {
     #region Static Variables
@@ -29,8 +30,40 @@ public sealed class ExtensionReviewLabel {
     /// The button that chooses other Spaces to install a copy in.
     public static readonly ExtensionReviewLabel ChooseCopies = new(name: "chooseCopies", text: "Install in other Spaces…");
 
+    /// The review's heading before the package's name is known
+    /// (`BrowserChromeWebStoreInstallView.swift:22`). Not a String Catalog key.
+    public static readonly ExtensionReviewLabel InstallExtension = new(name: "installExtension", text: "Install Extension");
+
+    /// What the review calls a package with no name where it names it, as in
+    /// the sentence that says it is ready (line 42). Not a String Catalog key.
+    public static readonly ExtensionReviewLabel Extension = new(name: "extension", text: "Extension");
+
+    /// The caution above the access the package asks for (line 57). Not a
+    /// String Catalog key.
+    public static readonly ExtensionReviewLabel Caution = new(name: "caution",
+        text: "Only install extensions you trust. Review the access below before installing.");
+
+    /// The heading of the access the package asks for (line 63). Not a String
+    /// Catalog key.
+    public static readonly ExtensionReviewLabel AccessHeading = new(name: "accessHeading", text: "Permissions and Website Access");
+
+    /// That the package asks for no access (line 65). Not a String Catalog key.
+    public static readonly ExtensionReviewLabel NoAccess = new(name: "noAccess", text: "No additional browser permissions requested.");
+
+    /// The choice to keep the package's site access back (line 67). Not a
+    /// String Catalog key.
+    public static readonly ExtensionReviewLabel Withhold = new(name: "withhold", text: "Withhold website access until I grant it");
+
+    /// That the package is downloading (line 33). Not a String Catalog key.
+    public static readonly ExtensionReviewLabel Downloading = new(name: "downloading", text: "Downloading extension…");
+
+    /// That the engine is preparing the package it downloaded (line 37). Not a
+    /// String Catalog key.
+    public static readonly ExtensionReviewLabel Preparing = new(name: "preparing", text: "Preparing extension…");
+
     /// Every label, in wire order.
-    public static IReadOnlyList<ExtensionReviewLabel> All { get; } = [AddExtension, InstallIn, NamedSpace, Version, ReviewAccess, ChooseCopies];
+    public static IReadOnlyList<ExtensionReviewLabel> All { get; } = [AddExtension, InstallIn, NamedSpace, Version, ReviewAccess, ChooseCopies,
+        InstallExtension, Extension, Caution, AccessHeading, NoAccess, Withhold, Downloading, Preparing];
 
     #endregion
 

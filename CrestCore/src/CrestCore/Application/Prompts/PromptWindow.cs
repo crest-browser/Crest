@@ -4,12 +4,17 @@ namespace CrestCore.Application;
 
 /// One open window as its waiting questions see it: the workspace it is over,
 /// the Space it shows and the tabs it shows of it on screen. A question
-/// belongs to one window, the one its owner names, and that window lists it
-/// while its Space is one the person may see, neither locked nor being
-/// deleted, and, for a page's question, while the window shows that page: a
-/// tab's page while the window's content shows the tab, as one card of a
-/// split or alone, and a Quick Window's or Peek's page always. A hidden page's
-/// question keeps waiting and is listed again once its page is shown.
+/// belongs to one window, the one its owner names, and that window lists it,
+/// and may answer it, exactly while it shows it: while its Space is one the
+/// person may see, neither locked nor being deleted, and the window shows the
+/// question's page or Space. A tab's page is shown while the window shows its
+/// Space and its content shows the tab, alone or as one card of a split. A
+/// Quick Window's or Peek's page, which has no tab, is shown while the window
+/// hosts it, as `Pages.IsShown` reads it. A question that belongs to the
+/// window rather than a page, a download's or one of a review begun from
+/// Settings, is shown while the window shows its Space. A question that is
+/// not shown keeps waiting and is listed again, and may be answered again,
+/// once it is.
 internal sealed class PromptWindow {
     #region Variables
 
@@ -55,13 +60,13 @@ internal sealed class PromptWindow {
 
     #region Actions - Listing
 
-    /// Whether this window answers a question `owner` holds: the owner names
-    /// this window over its workspace, in a Space the person may see.
-    public bool Answers(PromptOwner owner) => owner.WindowId == Id && owner.WorkspaceId == workspaceId && Space(owner.SpaceId) is not null;
-
-    /// Whether this window lists a question `owner` holds now: it answers
-    /// the question, and it shows the owner's page where a page asked it.
-    public bool Lists(PromptOwner owner) => Answers(owner) && (owner.PageId is not { } pageId || Shows(pageId));
+    /// Whether this window lists a question `owner` holds now, and so may
+    /// answer it: the owner names this window over its workspace, in a Space
+    /// the person may see, and the window shows the owner's page, or, for a
+    /// question no page owns, the owner's Space.
+    public bool Lists(PromptOwner owner) =>
+        owner.WindowId == Id && owner.WorkspaceId == workspaceId && Space(owner.SpaceId) is not null
+        && (owner.PageId is { } pageId ? Shows(pageId) : owner.SpaceId == shownSpaceId);
 
     /// Whether the window shows the page `pageId` names now.
     private bool Shows(Guid pageId) =>
@@ -71,8 +76,12 @@ internal sealed class PromptWindow {
     /// The question `promptId` names, which `owner` holds, as this window
     /// routes it, described by `describe` for the page address `address`.
     public RoutedPrompt Route(Guid promptId, PromptOwner owner, string? address, Func<PromptContext, PromptSurface> describe) =>
-        new(promptId, owner.WindowId, owner.SpaceId, owner.PageId,
-            describe(new PromptContext(promptId, owner, Space(owner.SpaceId)?.Settings.Name ?? "", address, device.Platform)));
+        new(promptId, owner.WindowId, owner.SpaceId, owner.PageId, describe(Context(promptId, owner, address)));
+
+    /// What describing the question `promptId` names, which `owner` holds,
+    /// reads in this window, for the page address `address`.
+    public PromptContext Context(Guid promptId, PromptOwner owner, string? address) =>
+        new(promptId, owner, Space(owner.SpaceId)?.Settings.Name ?? "", address, device.Platform);
 
     /// The Space `spaceId` names while the person may see it in this window's
     /// workspace, or null.

@@ -4,9 +4,9 @@ namespace CrestCore.Contracts;
 
 /// The question whether to remove the extension `ExtensionId` the engine of
 /// `Engine` installed in Space `SpaceId`, as the Mac's
-/// `BrowserExtensionSettingsPane` asks it: headed Remove Extension?, saying,
-/// where other Spaces of a group share the Space's profile, that it leaves
-/// every one of them; then Remove from the Space, drawn as destructive and
+/// `BrowserExtensionSettingsPane` asks it (lines 69-84): headed Remove
+/// Extension?, saying that it leaves every Space of the group where other
+/// Spaces share the Space's profile, and this Space only otherwise; then Remove from the Space, drawn as destructive and
 /// pressed by neither Return nor Escape, which commits `ChangeExtension` with
 /// `ExtensionChange.Remove`, and Cancel, which answers Escape and only closes
 /// the question. Refused as `ChangeExtension` refuses the change: as
@@ -24,7 +24,7 @@ public sealed record ExtensionRemovalQuestion(Guid SpaceId, EngineKind Engine, s
         var group = app.Device.Persistent() is (_, var workspace)
             && workspace.Current.Spaces.Any(other => other.Id != space.Id && other.ProfileId == space.ProfileId);
         return new ButtonPrompt(new(PromptLabel.RemoveExtensionQuestion.Plain(),
-            group ? [PromptLabel.RemovedFromGroup.Naming(new PromptLiteralText(extension.Name))] : [], [
+            [(group ? PromptLabel.RemovedFromGroup : PromptLabel.RemovedFromSpace).Naming(PromptLiteral.ExtensionName.Text(extension.Name))], [
                 new(PromptLabel.RemoveFromSpace.Naming(new PromptLiteralText(space.Settings.Name)), AccessibilityTitle: null,
                     IsDestructive: true, IsDefault: false, AnswersEscape: false,
                     new PromptCommitMove(new ChangeExtension(space.Id, Engine, ExtensionId, ExtensionChange.Remove))),

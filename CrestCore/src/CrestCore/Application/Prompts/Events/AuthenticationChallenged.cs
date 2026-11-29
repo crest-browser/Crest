@@ -27,7 +27,7 @@ public sealed record AuthenticationChallenged(Guid PromptId, Guid PageId, Authen
         var scheme = Uri.TryCreate(Question.Url, UriKind.Absolute, out var address) ? address.Scheme : null;
         var secure = WebScheme.Spelled(scheme)?.IsSecure == true;
         List<PromptText> paragraphs = [];
-        if (Question.Realm is { Length: > 0 } realm) paragraphs.Add(PromptLabel.Realm.Naming(new PromptLiteralText(realm)));
+        if (Question.Realm is { Length: > 0 } realm) paragraphs.Add(PromptLabel.Realm.Naming(PromptLiteral.Realm.Text(realm)));
         paragraphs.Add(context.Platform.SignInScope(secure).Naming(context.Space));
         if (Question.PreviousFailures > 0) paragraphs.Add(PromptLabel.CredentialsRejected.Plain());
         if (!secure) paragraphs.Add(PromptLabel.InsecureSignIn.Plain());

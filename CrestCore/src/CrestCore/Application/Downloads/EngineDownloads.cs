@@ -157,24 +157,46 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
         waiting.Where(entry => entry.Value.Download.Owner is { } owner && window.Lists(owner))
             .Select(entry => (entry.Value.Arrival, window.Route(entry.Key, entry.Value.Download.Owner!, address: null, entry.Value.Describe)));
 
+    /// Hands the questions of each download that waits on the person to a
+    /// window that may show them: one whose window closed goes to the window
+    /// its workspace returns to for its Space, as `Device.ReturnWindow`
+    /// chooses it, and one that belongs to no window, as one asked before any
+    /// window was open, to the window over its Space once one is open. One
+    /// whose workspace has no window open keeps waiting until one opens.
+    internal void Reattach() {
+        foreach (var download in waiting.Values.Select(prompt => prompt.Download).Distinct())
+            download.Owner = download.Owner is { } owner ? Reattached(owner) : ProfileOwner(download.ProfileId);
+    }
+
     /// Gives `download` the owner `reported` says it has, if it had none
-    /// yet, as when no window over its Space was open when it began.
-    private void Claim(Tracked download, EngineDownload reported) => download.Owner ??= OwnerOf(reported);
+    /// yet, as when no window over its Space was open when it began, or the
+    /// window its workspace returns to when its own closed.
+    private void Claim(Tracked download, EngineDownload reported) =>
+        download.Owner = download.Owner is { } owner ? Reattached(owner) : OwnerOf(reported);
+
+    /// `owner`, or, when its window closed, the same owner in the window its
+    /// workspace returns to for its Space, while one is open.
+    private PromptOwner Reattached(PromptOwner owner) =>
+        device.OpenWindow(owner.WindowId) is null && device.ReturnWindow(owner.WorkspaceId, owner.SpaceId, owner.WindowId) is { } window
+            ? owner with { WindowId = window } : owner;
 
     /// Who the questions of the download `reported` describes belong to: the
     /// workspace, window and Space of the page it began on, while that page
     /// lives in a Space of the download's profile the person may see; or else
-    /// the one Space of its profile the person may see, in the window over its
-    /// workspace that hosts or shows it, else any window over that workspace;
-    /// null while no such window is open. It names no page, since the
-    /// question outlives the page.
-    private PromptOwner? OwnerOf(EngineDownload reported) {
-        if (reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page)
-            return new(page.WorkspaceId, page.WindowId, space, PageId: null);
-        if (device.ShowableSpaceOf(reported.ProfileId) is not { } showable) return null;
-        return device.ReturnWindow(showable.WorkspaceId, showable.SpaceId, hostId: Guid.Empty) is { } window
+    /// as `ProfileOwner` says. It names no page, since the question outlives
+    /// the page.
+    private PromptOwner? OwnerOf(EngineDownload reported) =>
+        reported.SourcePageId is { } pageId && PageSpaceOf(reported) is { } space && pages.Hosted(pageId) is { } page
+            ? new(page.WorkspaceId, page.WindowId, space, PageId: null)
+            : ProfileOwner(reported.ProfileId);
+
+    /// The one Space of `profileId` the person may see, in the window over its
+    /// workspace that shows it, else any window over that workspace; null
+    /// while no such window is open.
+    private PromptOwner? ProfileOwner(Guid profileId) =>
+        device.ShowableSpaceOf(profileId) is { } showable
+            && device.ReturnWindow(showable.WorkspaceId, showable.SpaceId, hostId: Guid.Empty) is { } window
             ? new(showable.WorkspaceId, window, showable.SpaceId, PageId: null) : null;
-    }
 
     #endregion
 

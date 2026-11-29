@@ -150,8 +150,10 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     /// page forgets the tab that opened it, what a page that went had asked
     /// no longer waits, and an extension install whose Space went out of
     /// reach ends. The engine commands the turn caused are delivered once the
-    /// lock is released. A page's question whose page moved to another
-    /// window or Space is refused to the engine that still waits for it.
+    /// lock is released. Where the platform refuses them, a page's question
+    /// whose page moved to another window or Space is refused to the engine
+    /// that still waits for it; a download's question whose window closed
+    /// goes to the window its workspace returns to.
     internal IReadOnlyList<Change> Turn(Action<ChangeFeed> apply) {
         IReadOnlyList<Change> published;
         storedSync?.RequireNoTransactionHeldHere();
@@ -168,6 +170,8 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
             pages.PruneOpeners(changes);
             // What a page that went had asked no longer waits.
             prompts.Prune(changes, Issue);
+            // A download's question whose window closed goes to another.
+            engineDownloads.Reattach();
             closePreparations.Prune(changes, Issue);
             extensions.Prune(changes, Issue);
             // Agents let go of the tabs they may no longer use.

@@ -59,14 +59,14 @@ internal sealed class DownloadApprovalSurface {
         List<PromptText> paragraphs = [.. asked.Reasons.Select(reason => new PromptRiskReasonText(reason))];
         if (asked.Warning is { } warning) paragraphs.Add(new PromptWarningText(warning));
         paragraphs.Add(asked.SourceHost is { } host
-            ? PromptLabel.DownloadSourceAndSpace.Pairing(new PromptLiteralText(host), context.Space)
+            ? PromptLabel.DownloadSourceAndSpace.Pairing(PromptLiteral.Host.Text(host), context.Space)
             : PromptLabel.DownloadSpace.Naming(context.Space));
         if (notesMarking && context.Platform.DownloadMarking is { } marking) paragraphs.Add(marking.Plain());
         var goesOn = new PromptAction(approve.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: approvesByDefault,
             AnswersEscape: false, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: true)));
         var cancels = new PromptAction(PromptLabel.Cancel.Plain(), AccessibilityTitle: null, IsDestructive: false,
             IsDefault: !approvesByDefault, AnswersEscape: true, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: false)));
-        return new ButtonPrompt(new(title.Naming(new PromptLiteralText(asked.Filename)), paragraphs,
+        return new ButtonPrompt(new(title.Naming(PromptLiteral.Filename.Text(asked.Filename)), paragraphs,
             approvesByDefault ? [goesOn, cancels] : [cancels, goesOn], Warns: true));
     }
 

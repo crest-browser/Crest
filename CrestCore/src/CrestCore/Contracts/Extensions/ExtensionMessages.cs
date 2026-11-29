@@ -78,6 +78,10 @@ public sealed record UnknownExtension(string ExtensionId) : Rejection {
 /// review's window and Space, on the install's engine, or that page is gone.
 public sealed record ExtensionReviewPageMismatch(Guid PageId) : Rejection;
 
+/// The review of the extension install `InstallId` is not one the window
+/// `WindowId` shows now, which may not cancel it.
+public sealed record ExtensionReviewNotInWindow(Guid InstallId, Guid WindowId) : Rejection;
+
 /// The person may not change the extension, as one a policy installed.
 public sealed record ExtensionNotChangeable(string ExtensionId) : Rejection {
     #region Variables

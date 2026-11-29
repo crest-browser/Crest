@@ -13,6 +13,9 @@ internal sealed class EngineDownloadQuestion {
         answerDestination: (app, answer, prompt, changes) => {
             var engineDownloads = app.EngineDownloads;
             var download = prompt.Download;
+            // A path that names no file is refused before anything settles, so the question keeps waiting.
+            if (answer.Path is { Length: > 0 } named && download.IsLive && !Uri.TryCreate(named, UriKind.Absolute, out _))
+                throw new Rejected(new InvalidDownloadDestination(answer.PromptId));
             engineDownloads.Settle(answer.PromptId, changes);
             if (answer.Path is { Length: > 0 } path && download.IsLive)
                 engineDownloads.Record(new SetDownloadDestination(download.DownloadId, EngineDownloads.FileAddress(path),

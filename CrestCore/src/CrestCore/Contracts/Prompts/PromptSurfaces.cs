@@ -93,7 +93,11 @@ public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabe
 /// A site's permission request, waiting in the Site Controls of the page
 /// `PageId` names, drawn with the SF Symbol `Symbol`. Its choice to remember
 /// the answer for the site in its Space is named `RememberLabel`, and starts
-/// chosen when `Remembers`. Neither button is pressed by Return or Escape.
+/// chosen when `Remembers`, which the core answers true on purpose: the Mac
+/// starts the choice on and turns it on again after each answer
+/// (`CrestShared/Features/SiteControls/Models/SiteControlsModel.swift:86,334`),
+/// and the Mac is the specification here. Neither button is the default and
+/// neither answers Escape, so no key pressed in the page grants a permission.
 public sealed record AnchoredPermissionPrompt(Guid PageId, PromptDisplay Display, string Symbol, PromptText RememberLabel,
     bool Remembers) : PromptSurface;
 
@@ -106,10 +110,15 @@ public sealed record FileDestinationPrompt(Guid DownloadId, string SuggestedFile
 /// The consent of the extension install `InstallId`, on its install review:
 /// the package the engine verified, as `Review` describes it, which the
 /// person installs in the Space `Destination` names and, where they choose,
-/// copies to the Spaces of `Copies`. `InstallInLabel`, `VersionLabel`,
-/// `AccessLabel` and `CopiesLabel` name the review's rows.
+/// copies to the Spaces of `Copies`. `InstallInLabel`, `VersionLabel` and
+/// `CopiesLabel` name the review's rows; `Caution` warns above the access,
+/// which opens under `AccessDisclosure` and lists, under `AccessHeading`,
+/// `Access`: each permission as the engine words it, or that it asks for
+/// none. `WithholdLabel` names the choice to keep its site access back where
+/// the package allows it, which starts as `Review.WithholdsSiteAccess`.
 public sealed record ExtensionConsentPrompt(Guid InstallId, PromptDisplay Display, ExtensionInstallQuestion Review,
-    PromptText InstallInLabel, PromptText Destination, PromptText VersionLabel, PromptText AccessLabel, PromptText CopiesLabel,
+    PromptText InstallInLabel, PromptText Destination, PromptText VersionLabel, PromptText Caution, PromptText AccessDisclosure,
+    PromptText AccessHeading, IReadOnlyList<PromptText> Access, PromptText? WithholdLabel, PromptText CopiesLabel,
     ExtensionCopyDestinationList Copies) : PromptSurface;
 
 #endregion
@@ -123,8 +132,13 @@ public sealed record RoutedPrompt(Guid PromptId, Guid WindowId, Guid SpaceId, Gu
 
 /// An extension install the window `WindowId` reviews, for the Space
 /// `SpaceId`, from the store listing on the page `PageId` where it started
-/// on one, as it stands now.
-public sealed record RoutedExtensionReview(Guid WindowId, Guid SpaceId, Guid? PageId, ExtensionInstallState Install);
+/// on one, as it stands now, and what its review shows in its stage, as
+/// `ExtensionInstallStage` describes it: while the package is on its way,
+/// that it downloads or prepares it, with Cancel; while it asks, the same
+/// display as its consent; once the person consented, the package's name and
+/// summary with nothing to press while it installs.
+public sealed record RoutedExtensionReview(Guid WindowId, Guid SpaceId, Guid? PageId, ExtensionInstallState Install,
+    PromptDisplay Display);
 
 /// The questions waiting on the person in one window, oldest first, and the
 /// extension installs it reviews, in the order they began.

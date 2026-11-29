@@ -169,13 +169,47 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
                 return;
             }
             if (install.Holds(space.ProfileId)
-                || (!first || install.PreApproved) && Has(install.Engine, space.ProfileId, install.ExtensionId)) continue;
+                || (!first || install.PreApproved) && Has(install.Engine, space.ProfileId, install.ExtensionId)
+                || !first && !StillOffers(install, space)) continue;
             install.Begin(space.Id, space.ProfileId, first);
             issue(install.Engine, new InstallExtensionPackage(install.Id, space.ProfileId));
             return;
         }
         End(install, failure: null, changes, issue);
     }
+
+    /// The copies `chosen` names that `install` may make: for a review a
+    /// window shows, only the Spaces its consent offered, each once; for an
+    /// install `InstallExtension` began, every one, as each is checked when
+    /// its turn comes.
+    private IReadOnlyList<Guid> Chosen(ExtensionInstall install, IReadOnlyList<Guid> chosen) {
+        if (install.Owner is null) return chosen;
+        var offered = Copies(install).SpaceIds;
+        return [.. chosen.Where(offered.Contains).Distinct()];
+    }
+
+    /// Whether a review a window shows may still copy its extension to
+    /// `space`, which its source Space's copies may go to now. An install
+    /// `InstallExtension` began is checked only as `Advance` checks every
+    /// copy.
+    private bool StillOffers(ExtensionInstall install, SpaceState space) =>
+        install.Owner is null
+        || Reach(install.SpaceId, install.Engine.Kind, out _)?.Space is { } source && CopyTargets(source).Any(target => target.Id == space.Id);
+
+    /// Forgets the question each review a window shows asked once its engine
+    /// withdrew it, so nothing later declines a question no engine waits on,
+    /// and the review shows that the package is being prepared again. An
+    /// install `InstallExtension` began keeps what it asked, as it always has.
+    internal void Unasked(ChangeFeed changes) {
+        foreach (var install in installs.Values)
+            if (install.Owner is not null && install.AskingPromptId is { } promptId && !prompts.WaitingPrompts.ContainsKey(promptId)) {
+                install.Withdrawn();
+                changes.Publish(new ExtensionInstallChanged(install.State));
+            }
+    }
+
+    /// The install `installId` names while it runs, or null.
+    internal ExtensionInstall? Running(Guid installId) => installs.GetValueOrDefault(installId);
 
     /// The engine asks whether to install `question`'s package for `install`.
     /// A copy whose question asks for the consent already given is answered
@@ -211,7 +245,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
         prompts.Answer<ExtensionInstallQuestion>(answer.PromptId,
             new SettleExtensionInstall(answer.PromptId, answer.Accepted, answer.WithholdsSiteAccess), changes, issue);
         if (installs.Values.FirstOrDefault(install => install.AskingPromptId == answer.PromptId) is not { } asking) return;
-        asking.Answer(answer.Accepted, answer.WithholdsSiteAccess, answer.CopySpaceIds);
+        asking.Answer(answer.Accepted, answer.WithholdsSiteAccess, Chosen(asking, answer.CopySpaceIds));
         changes.Publish(new ExtensionInstallChanged(asking.State));
     }
 
@@ -241,26 +275,31 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// done, as a Space that locked or began to be deleted. A copy whose Space
     /// went out of reach is skipped and the install moves on, as a copy that
     /// failed is. The engine finishes an install it already began, and the
-    /// core ignores it. A review the person has not consented to yet is
-    /// canceled once its window closes, or its store listing's page goes,
-    /// moves to another engine, window or Space; after consent the install
-    /// finishes the copies the person chose.
+    /// core ignores it. Then each review ends as `PruneReviews` ends it.
     public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         foreach (var install in installs.Values.ToArray()) {
             var sourceGone = install.InstalledCount == 0 && Reach(install.SpaceId, install.Engine.Kind, out _) is null;
             var targetGone = install.InstallingSpaceId is { } target && Reach(target, install.Engine.Kind, out _) is null;
             if (sourceGone || targetGone && install.InstallingFirst) {
                 End(install, ExtensionInstallFailure.SpaceUnavailable, changes, issue);
-                continue;
-            }
-            if (targetGone) {
+            } else if (targetGone) {
                 install.Skipped();
                 Advance(install, changes, issue);
-                continue;
             }
+        }
+        PruneReviews(changes, issue);
+    }
+
+    /// Cancels each review the person has not consented to yet whose window
+    /// closed, or whose store listing's page went or moved to another
+    /// engine, window or Space; after consent the install finishes the copies
+    /// the person chose. Only an install `BeginExtensionReview` began has a
+    /// review: one `InstallExtension` begins has no owner, and nothing here
+    /// touches it.
+    public void PruneReviews(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        foreach (var install in installs.Values.ToArray())
             if (install.Consent is null && install.Owner is { } owner && !Reviewable(owner, install.Engine))
                 End(install, ExtensionInstallFailure.Canceled, changes, issue);
-        }
     }
 
     /// Whether a review `owner` holds may still be answered: its window is
@@ -291,8 +330,9 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// prompts begun.
     internal IEnumerable<(long Arrival, RoutedExtensionReview Review)> Reviews(PromptWindow window) =>
         installs.Values.Where(install => install.Owner is { } owner && window.Lists(owner))
-            .Select(install => (install.Arrival,
-                new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId, install.Owner.PageId, install.State)));
+            .Select(install => (install.Arrival, new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId,
+                install.Owner.PageId, install.State,
+                install.Stage.Review(install, window.Context(install.AskingPromptId ?? install.Id, install.Owner, address: null)))));
 
     /// The Spaces a copy of `install`'s extension may go to now, or none
     /// while its first Space is out of reach.

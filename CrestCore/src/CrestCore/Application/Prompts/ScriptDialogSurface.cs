@@ -97,7 +97,7 @@ internal sealed class ScriptDialogSurface {
 
     /// The page's message, where it wrote one.
     private static IReadOnlyList<PromptText> Message(ScriptDialogQuestion question) =>
-        question.Message.Length > 0 ? [new PromptLiteralText(question.Message)] : [];
+        question.Message.Length > 0 ? [PromptLiteral.Message.Text(question.Message)] : [];
 
     /// The server whose document opened the dialog, as
     /// `BrowserDialogPresenter.sourceLabel` names it: the document's address,
@@ -108,7 +108,7 @@ internal sealed class ScriptDialogSurface {
         if (!Uri.TryCreate(question.SourceUrl, UriKind.Absolute, out var address)
             && !Uri.TryCreate(context.Address, UriKind.Absolute, out address))
             return PromptLabel.Product.Plain();
-        if (address.Host.Length > 0 && address.IsDefaultPort) return new PromptLiteralText(address.Host);
+        if (address.Host.Length > 0 && address.IsDefaultPort) return PromptLiteral.Host.Text(address.Host);
         return new AuthenticationSource(address.Host, address.Port, address.Scheme).Shown();
     }
 

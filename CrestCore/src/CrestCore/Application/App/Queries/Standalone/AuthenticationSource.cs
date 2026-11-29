@@ -30,7 +30,7 @@ public sealed record AuthenticationSource(string Host, int Port, string? Scheme)
 
     /// The server as a question in a window names it, or Crest itself when
     /// the challenge has no host.
-    internal PromptText Shown() => Label is { } label ? new PromptLiteralText(label) : PromptLabel.Product.Plain();
+    internal PromptText Shown() => Label is { } label ? PromptLiteral.Host.Text(label) : PromptLabel.Product.Plain();
 
     #endregion
 }

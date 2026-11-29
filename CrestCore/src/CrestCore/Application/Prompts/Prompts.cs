@@ -85,9 +85,13 @@ internal sealed class Prompts(Device device, Pages pages) {
 
     /// Settles each prompt whose page is gone, no longer holds its engine
     /// page, or moved to another engine: the engine that asked closes that
-    /// page and what it asked with it, so it hears nothing. A prompt whose
-    /// page moved to another workspace, window or Space settles too, and the
-    /// engine, which still waits, hears the question's refusal.
+    /// page and what it asked with it, so it hears nothing. Where the platform
+    /// `RefusesStrandedPagePrompts`, a prompt whose page moved to another
+    /// workspace, window or Space, or whose window closed, settles too, and
+    /// the engine, which still waits, hears the question's refusal; one whose
+    /// engine's binding retired settles, since no engine waits. Elsewhere such
+    /// a prompt goes on waiting as it always has, and belongs where its page
+    /// lives now.
     public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(issue);
@@ -97,11 +101,21 @@ internal sealed class Prompts(Device device, Pages pages) {
                 Settle(id, changes);
                 continue;
             }
-            if (prompt.Owner?.StillHolds(page) != false) continue;
+            if (prompt.Owner is not { } owner || !Stranded(prompt, owner, page)) continue;
+            if (!device.Platform.RefusesStrandedPagePrompts) {
+                if (!owner.StillHolds(page)) waiting[id] = prompt with { Owner = PromptOwner.Of(page) };
+                continue;
+            }
             Settle(id, changes);
             issue(prompt.Engine, prompt.Declining);
         }
     }
+
+    /// Whether `prompt`, which `owner` holds, can no longer be answered where
+    /// it was asked: its page moved, the window it belongs to closed, or its
+    /// engine's binding retired.
+    private bool Stranded(Waiting prompt, PromptOwner owner, Page page) =>
+        !owner.StillHolds(page) || device.OpenWindow(owner.WindowId) is null || prompt.Engine.IsRetired;
 
     #endregion
 

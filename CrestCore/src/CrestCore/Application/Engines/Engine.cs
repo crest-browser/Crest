@@ -51,5 +51,8 @@ public sealed class Engine {
     /// Stops every later command from reaching the binding.
     internal void Retire() => isRetired = true;
 
+    /// Whether the binding retired, so it takes no more commands.
+    internal bool IsRetired => isRetired;
+
     #endregion
 }

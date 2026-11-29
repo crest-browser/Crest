@@ -39,11 +39,18 @@ public sealed partial class CrestApp {
         return engine;
     }
 
-    /// Removes a binding. Commands still waiting for it are dropped.
+    /// Removes a binding. Commands still waiting for it are dropped. Where the
+    /// platform refuses stranded page prompts, the questions the binding's
+    /// pages asked settle, since no engine waits for them.
     public void UnregisterEngine(Engine engine) {
         lock (gate) {
             engines.Unregister(engine);
             PublishEngines(Announce);
+            if (device.Platform.RefusesStrandedPagePrompts) {
+                var changes = new ChangeFeed();
+                prompts.Prune(changes, Issue);
+                foreach (var change in changes.Published) Announce(change);
+            }
         }
         WakeIfOwed();
     }
@@ -96,7 +103,7 @@ public sealed partial class CrestApp {
         PublishEngines(changes.Publish);
         prompts.Prune(changes, Issue);
         closePreparations.Prune(changes, Issue);
-        extensions.Prune(changes, Issue);
+        extensions.PruneReviews(changes, Issue);
     }
 
     /// Answers what an engine asks about one of its pages while the engine

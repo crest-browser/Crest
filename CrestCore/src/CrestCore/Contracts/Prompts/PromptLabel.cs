@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
 /// a download to confirm or keep, and removing an extension. Each member's
 /// `Text` is the Mac's String Catalog key for the same words where the Mac
 /// shows them, so both platforms read one translation; the two members whose
-/// words only Windows shows say so. A label travels as its index in `All`, so
+/// words only Windows shows, and the one the Mac shows that its catalog does
+/// not hold yet, say so. A label travels as its index in `All`, so
 /// `All` is append-only.
 public sealed class PromptLabel {
     #region Static Variables
@@ -131,13 +132,18 @@ public sealed class PromptLabel {
     public static readonly PromptLabel RemovedFromGroup =
         new(name: "removedFromGroup", text: "%@ and its data are removed from every Space in this group.");
 
+    /// That removing it leaves only this Space, naming the extension, as
+    /// `BrowserExtensionSettingsPane.swift:82` says it. Not a String Catalog key.
+    public static readonly PromptLabel RemovedFromSpace =
+        new(name: "removedFromSpace", text: "%@ and its data are removed from this Space only.");
+
     /// Every label, in wire order.
     public static IReadOnlyList<PromptLabel> All { get; } = [
         Product, ScriptSource, Okay, Cancel, LeavePageQuestion, UnsavedChanges, LeavePage, StayOnPage,
         SignInSource, Realm, SignInKept, SignInNotKept, SignInScope, CredentialsRejected, InsecureSignIn, SignIn, Username, Password,
         PermissionFrame, Deny, Allow, DenyPermission, AllowPermission, RememberPermission,
         DownloadQuestion, KeepQuestion, Download, KeepDownload, DownloadSourceAndSpace, DownloadSpace, MacQuarantine, WindowsMarking,
-        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup
+        RemoveExtensionQuestion, RemoveFromSpace, RemovedFromGroup, RemovedFromSpace
     ];
 
     #endregion

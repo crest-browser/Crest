@@ -32,10 +32,15 @@ public sealed partial class BrowserContractsTests {
 
     #region Fixtures
 
-    private static PromptDesk Desk() {
+    private static PromptDesk Desk(DevicePlatform? platform = null) {
         var session = TwoSpaceSession();
         var (first, second) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
-        var (app, engine, binding, workspace, window) = PageHost(session);
+        var app = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Desktop));
+        var binding = new RecordingEngine();
+        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, session);
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var other = Guid.NewGuid();
         app.Send(new OpenWindow(other, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var (shown, hidden, quick) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
@@ -115,9 +120,15 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(commands, desk.Binding.Commands.Count);
         Assert.Equal([shown], desk.Waiting(desk.Window));
 
-        // Showing the hidden page's Space lists its question, and hides the other.
+        // Showing the hidden page's Space lists its question, and hides the
+        // other, which the window may no longer answer: it keeps waiting.
         desk.App.Send(new ShowSpace(desk.Window, desk.Second));
         Assert.Equal([hidden], desk.Waiting(desk.Window));
+        commands = desk.Binding.Commands.Count;
+        Assert.Equal(new PromptNotInWindow(shown, desk.Window),
+            Refusal(desk.App, new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(shown, Accepted: true, Text: null))));
+        Assert.Equal(commands, desk.Binding.Commands.Count);
+        Assert.True(desk.App.Prompts.WaitingPrompts.ContainsKey(shown));
 
         // Its default button settles it once; a second answer is refused and reaches no engine.
         var accept = Buttons(Assert.Single(desk.Queue(desk.Window).Waiting).Surface).Single(button => button.IsDefault).Commits;
@@ -132,12 +143,52 @@ public sealed partial class BrowserContractsTests {
         // The first Space's question waited, and is back once its page is.
         desk.App.Send(new ShowSpace(desk.Window, desk.First));
         Assert.Equal([shown], desk.Waiting(desk.Window));
+
+        // Showing no tab in the Space hides it again, and it may not be
+        // answered until its tab is shown, when it may.
+        var tab = desk.App.Pages.Hosted(desk.Shown)!.TabId;
+        desk.App.Send(new ShowTab(desk.Window, desk.First, null));
+        Assert.Empty(desk.Waiting(desk.Window));
+        commands = desk.Binding.Commands.Count;
+        Assert.Equal(new PromptNotInWindow(shown, desk.Window),
+            Refusal(desk.App, new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(shown, Accepted: true, Text: null))));
+        Assert.Equal(commands, desk.Binding.Commands.Count);
+        desk.App.Send(new ShowTab(desk.Window, desk.First, tab));
+        Assert.Contains(new PromptSettled(shown),
+            desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(shown, Accepted: false, Text: null))));
+        Assert.Equal(new SettleScriptDialog(shown, Accepted: false, Text: null), desk.Binding.Commands[^1]);
     }
 
-    [Fact]
-    public void APromptWhosePageGoesOrMovesIsSettledOnceAndOnlyAMoveIsRefusedToTheEngine() {
-        using var desk = Desk();
+    /// A page's question settles once when its page goes. On Windows a page
+    /// that moves to another window or Space has its question refused to its
+    /// engine once; on the Mac, iPhone and iPad it goes on waiting exactly as
+    /// before the core described prompts: nothing settles, the engine hears
+    /// nothing, and the page's own answer still settles it.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void APromptWhosePageGoesSettlesOnceAndOneWhosePageMovesIsRefusedOnlyOnWindows(string platform, bool refuses) {
+        using var desk = Desk(DevicePlatform.Named(platform));
         int Settles(Guid prompt) => desk.Binding.Commands.Count(command => command is SettleScriptDialog settle && settle.PromptId == prompt);
+        void Moved(Guid prompt, IReadOnlyList<Change> changes, int commandsBefore) {
+            if (refuses) {
+                Assert.Single(changes.OfType<PromptSettled>(), settled => settled.PromptId == prompt);
+                Assert.Equal(commandsBefore + 1, desk.Binding.Commands.Count);
+                Assert.Equal(new SettleScriptDialog(prompt, Accepted: false, Text: null), desk.Binding.Commands[^1]);
+                desk.App.Send(new ShowSpace(desk.Other, desk.First));
+                Assert.Equal(1, Settles(prompt));
+                Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
+                return;
+            }
+            Assert.DoesNotContain(changes, change => change is PromptSettled);
+            Assert.Equal(commandsBefore, desk.Binding.Commands.Count);
+            desk.App.Send(new ShowSpace(desk.Other, desk.First));
+            Assert.Equal(0, Settles(prompt));
+            Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
+            Assert.Equal(new SettleScriptDialog(prompt, Accepted: true, Text: null), desk.Binding.Commands[^1]);
+            Assert.Equal(1, Settles(prompt));
+        }
 
         // A page that closes takes its question with it: it settles once, and
         // its engine, which closes the page, hears nothing more.
@@ -150,30 +201,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(0, Settles(closing));
         Assert.Empty(desk.Waiting(desk.Other));
 
-        // A page that moves to another window is refused to its engine, once.
+        // A page that moves to another window.
         var moving = Guid.NewGuid();
         desk.App.Report(desk.Engine, new ScriptDialogOpened(moving, desk.Shown, Dialog(JavaScriptDialogKind.Prompt, defaultText: "draft")));
         desk.App.Drain();
-        var moved = desk.App.Send(new MovePage(desk.Shown, desk.Workspace, desk.First, desk.App.Pages.Hosted(desk.Shown)!.TabId, desk.Other));
-        Assert.Single(moved.OfType<PromptSettled>(), settled => settled.PromptId == moving);
-        Assert.Equal(new SettleScriptDialog(moving, Accepted: false, Text: null), desk.Binding.Commands[^1]);
-        desk.App.Send(new ShowSpace(desk.Other, desk.First));
-        Assert.Equal(1, Settles(moving));
+        var commands = desk.Binding.Commands.Count;
+        Moved(moving, desk.App.Send(new MovePage(desk.Shown, desk.Workspace, desk.First, desk.App.Pages.Hosted(desk.Shown)!.TabId,
+            desk.Other)), commands);
         Assert.Empty(desk.Waiting(desk.Window));
-        Assert.Empty(desk.Waiting(desk.Other));
 
-        // A page that moves to another Space of its profile is refused once too.
+        // A page that moves to another Space of its profile.
         var member = Guid.NewGuid();
         desk.App.Send(new AddSubSpace(desk.Workspace, desk.Window, member, desk.Second));
         var spaceMove = Guid.NewGuid();
         desk.App.Report(desk.Engine, new ScriptDialogOpened(spaceMove, desk.Hidden, Dialog(JavaScriptDialogKind.Confirm)));
         desk.App.Drain();
-        var commands = desk.Binding.Commands.Count;
-        desk.App.Send(new MovePage(desk.Hidden, desk.Workspace, member, null, desk.Window));
-        Assert.Equal(commands + 1, desk.Binding.Commands.Count);
-        Assert.Equal(new SettleScriptDialog(spaceMove, Accepted: false, Text: null), desk.Binding.Commands[^1]);
-        Assert.Equal(new UnknownPrompt(spaceMove), Refusal(desk.App, new AnswerScriptDialog(spaceMove, Accepted: true, Text: null)));
-        Assert.Equal(1, Settles(spaceMove));
+        commands = desk.Binding.Commands.Count;
+        Moved(spaceMove, desk.App.Send(new MovePage(desk.Hidden, desk.Workspace, member, null, desk.Window)), commands);
     }
 
     #endregion
@@ -262,12 +306,26 @@ public sealed partial class BrowserContractsTests {
             Buttons(proceed.Surface));
         Assert.Empty(desk.Waiting(desk.Other));
 
+        // A question no page owns is shown while its window shows its Space.
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Equal(new PromptNotInWindow(proceed.PromptId, desk.Window), Refusal(desk.App,
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadApproval(proceed.PromptId, Approved: true))));
+        desk.App.Send(new ShowSpace(desk.Window, desk.First));
+
         // Going on asks where its file goes, through the platform's chooser.
         desk.App.Send(Assert.IsAssignableFrom<Intent>(Buttons(proceed.Surface)[0].Commits));
         var destination = Assert.Single(desk.Queue(desk.Window).Waiting);
         Assert.Equal(new FileDestinationPrompt(desk.App.Downloads.Ledger.Items[0].Id, "setup.pkg", AsksWhereToSave: false),
             destination.Surface);
+        // A destination that names no file is refused, and the question waits on.
+        var commands = desk.Binding.Commands.Count;
+        Assert.Equal(new InvalidDownloadDestination(destination.PromptId), Refusal(desk.App,
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(destination.PromptId, "setup.pkg"))));
+        Assert.Equal(commands, desk.Binding.Commands.Count);
+        Assert.Equal([destination.PromptId], desk.Waiting(desk.Window));
         desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(destination.PromptId, "/tmp/setup.pkg")));
+        Assert.Equal(new SettleDownloadDestination(destination.PromptId, "/tmp/setup.pkg"), desk.Binding.Commands[^1]);
 
         // Its page goes; a warning about the file still asks in its window:
         // Cancel first and by default, Keep Download second.
@@ -294,7 +352,7 @@ public sealed partial class BrowserContractsTests {
 
         // Remove is destructive and pressed by neither key; Cancel only closes, on Escape.
         var question = Assert.IsType<ButtonPrompt>(app.Query(new ExtensionRemovalQuestion(first, EngineKind.Chromium, "reader")));
-        Assert.Empty(question.Display.Paragraphs);
+        Assert.Equal(PromptLabel.RemovedFromSpace, Assert.IsType<PromptNamedText>(Assert.Single(question.Display.Paragraphs)).Label);
         Assert.Equal([(new ChangeExtension(first, EngineKind.Chromium, "reader", ExtensionChange.Remove), false, false, true),
             ((object)new PromptDismissMove(), false, true, false)], Buttons(question));
         app.Send(Assert.IsAssignableFrom<Intent>(Buttons(question)[0].Commits));
@@ -302,8 +360,8 @@ public sealed partial class BrowserContractsTests {
 
         // A Space whose profile another Space of its group shares says the removal reaches them all.
         app.Send(new AddSubSpace(workspace, Guid.NewGuid(), Guid.NewGuid(), first));
-        Assert.Single(Assert.IsType<ButtonPrompt>(app.Query(new ExtensionRemovalQuestion(first, EngineKind.Chromium, "reader"))).Display
-            .Paragraphs);
+        Assert.Equal(PromptLabel.RemovedFromGroup, Assert.IsType<PromptNamedText>(Assert.Single(Assert.IsType<ButtonPrompt>(
+            app.Query(new ExtensionRemovalQuestion(first, EngineKind.Chromium, "reader"))).Display.Paragraphs)).Label);
     }
 
     #endregion
@@ -338,12 +396,27 @@ public sealed partial class BrowserContractsTests {
         refusals.Add(Refusal(desk.App, new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(text, Accepted: true, typed))));
         Read();
 
-        foreach (var marker in new[] { user, password, typed }) {
+        // Printing any record that holds what the person typed or chose,
+        // the window's wrapper around an answer too, prints none of it.
+        const string path = "/Users/marker-path-41c8/report.pdf";
+        object[] holders = [
+            credential,
+            new AnswerAuthentication(signIn, credential),
+            new SettleAuthentication(signIn, credential),
+            new AnswerScriptDialog(text, Accepted: true, typed),
+            new SettleScriptDialog(text, Accepted: true, typed),
+            new AnswerDownloadDestination(Guid.NewGuid(), path),
+            new SettleDownloadDestination(Guid.NewGuid(), path),
+            new AnswerWindowPrompt(desk.Window, new AnswerAuthentication(signIn, credential)),
+            new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(text, Accepted: true, typed)),
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(Guid.NewGuid(), path))
+        ];
+        foreach (var marker in new[] { user, password, typed, path }) {
             Assert.DoesNotContain(published, change => Printed(change).Contains(marker, StringComparison.Ordinal));
             Assert.DoesNotContain(answers, answer => answer.Contains(marker, StringComparison.Ordinal));
             Assert.DoesNotContain(refusals, refusal => Printed(refusal).Contains(marker, StringComparison.Ordinal));
-            Assert.DoesNotContain(marker, credential.ToString(), StringComparison.Ordinal);
-            Assert.DoesNotContain(marker, new AnswerScriptDialog(text, Accepted: true, typed).ToString(), StringComparison.Ordinal);
+            Assert.All(holders, holder => Assert.DoesNotContain(marker, holder.ToString(), StringComparison.Ordinal));
+            Assert.All(desk.Binding.Commands, command => Assert.DoesNotContain(marker, command.ToString(), StringComparison.Ordinal));
         }
         // Only the commands that carry the answers to the engine hold them.
         var carrying = desk.Binding.Commands.Where(command =>
@@ -392,14 +465,23 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((window, first, (Guid?)listing, ExtensionInstallStage.Downloading),
             (review.WindowId, review.SpaceId, review.PageId, review.Install.Stage));
         Assert.Empty(app.Query(new WindowPromptQueue(elsewhere)).Reviews);
+        // Downloading, then preparing the package, the review offers only Cancel.
+        Assert.Equal(ExtensionReviewLabel.Downloading, Assert.IsType<ExtensionReviewLabelText>(Assert.Single(review.Display.Paragraphs)).Label);
+        Assert.Equal([((object)new CancelExtensionReview(window, canceled), false, true, false)], Buttons(new ButtonPrompt(review.Display)));
         app.Report(chromium, new ExtensionDownloaded(canceled));
+        Assert.Equal(ExtensionReviewLabel.Preparing, Assert.IsType<ExtensionReviewLabelText>(Assert.Single(
+            Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews).Display.Paragraphs)).Label);
         var asked = Guid.NewGuid();
         app.Report(chromium, new ExtensionInstallRequested(asked, canceled, question));
         app.Drain();
         var consent = Assert.IsType<ExtensionConsentPrompt>(Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).Surface);
-        Assert.Equal([(new CancelExtensionInstall(canceled), false, true, false),
+        Assert.Equal([(new CancelExtensionReview(window, canceled), false, true, false),
             ((object)new PromptSubmitConsentMove(window, asked), true, false, false)], Buttons(consent));
         Assert.Equal([second], consent.Copies.SpaceIds);
+        Assert.Equal([new PromptLiteralText("Read your history")], consent.Access);
+        Assert.NotNull(consent.WithholdLabel);
+        // While it asks, the review shows its consent's buttons.
+        Assert.Equal(Buttons(consent), Buttons(new ButtonPrompt(Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews).Display)));
         var ended = app.Send(new ReleasePage(listing, KeepsState: false));
         Assert.Equal(new SettleExtensionInstall(asked, Accepted: false, WithholdsSiteAccess: false),
             binding.Commands.OfType<SettleExtensionInstall>().Last());
@@ -417,6 +499,7 @@ public sealed partial class BrowserContractsTests {
         app.Report(chromium, new ExtensionInstallRequested(consenting, install, question));
         app.Drain();
         app.Send(new AnswerWindowPrompt(window, new AnswerExtensionInstall(consenting, Accepted: true, WithholdsSiteAccess: true, [second])));
+        Assert.Empty(Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews).Display.Actions);
         app.Send(new ReleasePage(listingAgain, KeepsState: false));
         app.Report(chromium, new ExtensionInstalled(install, firstProfile));
         Assert.Equal(new InstallExtensionPackage(install, secondProfile), binding.Commands[^1]);
@@ -495,10 +578,11 @@ public sealed partial class BrowserContractsTests {
         Step(typeof(SpaceLockChanged), () => desk.App.Send(new FinishUnlockingSpace(desk.First, unlocking, Authenticated: true)));
         Step(typeof(SpaceLockChanged), () => desk.App.Send(new LockSpace(desk.First)));
 
-        // The review's own changes are proven with an extension host below.
+        // The review's own changes are proven with an extension host below,
+        // and a window closing with a download's question that moves.
         Assert.Equal(names.Where(name => !proven.Contains(name)).Select(name => name.Name).Order(),
-            new[] { nameof(ExtensionInstallChanged), nameof(InstalledExtensionsChanged), nameof(SpacesChanged), nameof(WorkspaceChanged) }
-                .Order());
+            new[] { nameof(ExtensionInstallChanged), nameof(InstalledExtensionsChanged), nameof(SpacesChanged), nameof(WorkspaceChanged),
+                nameof(WindowClosed) }.Order());
 
         // Something the query does not name leaves the answer as it was.
         var unchanged = Printed(desk.Queue(desk.Window));
@@ -541,6 +625,181 @@ public sealed partial class BrowserContractsTests {
         var added = Guid.NewGuid();
         Step(typeof(SpacesChanged), app.Send(new CreateSpace(workspace, Guid.NewGuid(), added)));
         Step(typeof(WorkspaceChanged), app.Send(new BeginDeletingSpace(workspace, Guid.NewGuid(), added, Guid.NewGuid())));
+    }
+
+    #endregion
+
+    #region Reattaching and installs no window reviews
+
+    /// A download's question whose window closes goes to the window its
+    /// workspace returns to, or, with none open, to the next one that opens;
+    /// it is listed there only while its Space may be seen, and its old
+    /// window may no longer answer it.
+    [Fact]
+    public void ADownloadsQuestionWhoseWindowClosesGoesToTheWindowItsWorkspaceReturnsTo() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var names = typeof(WindowPromptQueue).GetCustomAttribute<RefreshedByAttribute>()!.Changes.ToHashSet();
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "notes.txt"));
+        desk.App.Drain();
+        var prompt = Assert.Single(desk.Waiting(desk.Window));
+        Assert.Empty(desk.Waiting(desk.Other));
+
+        // Its window closes with another open: the other lists it, and the
+        // closing alone tells the other window's held answer to look again.
+        var before = Printed(desk.Queue(desk.Other));
+        var closed = desk.App.Send(new CloseWindow(desk.Window));
+        Assert.Contains(closed, change => change is WindowClosed);
+        Assert.All(closed.Where(change => change is not WindowClosed), change => Assert.DoesNotContain(change.GetType(), names));
+        Assert.NotEqual(before, Printed(desk.Queue(desk.Other)));
+        Assert.Equal([prompt], desk.Waiting(desk.Other));
+        Assert.Equal(new WindowNotOpen(desk.Window), Refusal(desk.App,
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, Path: null))));
+
+        // With no window open it waits; the next window over the workspace takes
+        // it, but lists it only once its locked Space unlocks.
+        desk.App.Send(new CloseWindow(desk.Other));
+        desk.App.Send(new SetSpaceAccess(desk.Workspace, desk.First, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        var next = Guid.NewGuid();
+        desk.App.Send(new OpenWindow(next, desk.Workspace, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.Empty(desk.Waiting(next));
+        Assert.Equal(new PromptNotInWindow(prompt, next), Refusal(desk.App,
+            new AnswerWindowPrompt(next, new AnswerDownloadDestination(prompt, Path: null))));
+        var unlocking = Guid.NewGuid();
+        desk.App.Send(new BeginUnlockingSpace(desk.Workspace, desk.First, unlocking));
+        desk.App.Send(new FinishUnlockingSpace(desk.First, unlocking, Authenticated: true));
+        Assert.Equal([prompt], desk.Waiting(next));
+        Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerWindowPrompt(next, new AnswerDownloadDestination(prompt, Path: null))));
+        Assert.Equal(new SettleDownloadDestination(prompt, Path: null), desk.Binding.Commands[^1]);
+    }
+
+    /// An install `InstallExtension` begins, as the Apple apps begin every
+    /// install, has no review in the core: its pages going and coming, and
+    /// the engine's reports about them, end nothing and publish nothing about
+    /// it, and its question waits and is answered as before.
+    [Fact]
+    public void AnInstallNoWindowReviewsIsLeftAloneByPageReports() {
+        var (app, chromium, binding, _, window, first, _, firstProfile, _, listing) = ReviewHost();
+        using var disposal = app;
+        var install = Guid.NewGuid();
+        app.Send(new InstallExtension(install, first, EngineKind.Chromium, "reader", [], PreApproved: false));
+        app.Report(chromium, new ExtensionDownloaded(install));
+        var asked = Guid.NewGuid();
+        app.Report(chromium, new ExtensionInstallRequested(asked, install, new ExtensionInstallQuestion("reader", "Reader", "2.1", "",
+            [], Icon: null, CanWithholdSiteAccess: false, WithholdsSiteAccess: false)));
+        app.Drain();
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Reviews);
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
+
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, app.Pages.Hosted(listing)!.WorkspaceId, first, null, window));
+        app.Report(chromium, new PageCreated(page));
+        app.Report(chromium, new PageClosed(listing, RestoreState: null));
+        var reported = app.Drain().Concat(app.Send(new ReleasePage(page, KeepsState: false))).ToList();
+        Assert.DoesNotContain(reported, change => change is ExtensionInstallChanged or PromptSettled);
+        Assert.DoesNotContain(binding.Commands, command => command is EndExtensionInstall or SettleExtensionInstall);
+
+        app.Send(new AnswerExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false, []));
+        Assert.Equal(new SettleExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false), binding.Commands[^1]);
+        app.Report(chromium, new ExtensionInstalled(install, firstProfile));
+        Assert.Equal(new EndExtensionInstall(install), binding.Commands[^1]);
+    }
+
+    /// Where the platform refuses stranded page prompts, a page's question
+    /// settles once its window closes while the page lives on, or once its
+    /// engine's binding retires; on the Mac, iPhone and iPad it settles only as
+    /// it always did, when its page goes.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void APagesQuestionLeftByItsWindowOrEngineSettlesOnlyWhereThePlatformRefusesIt(string platform, bool refuses) {
+        using (var desk = Desk(DevicePlatform.Named(platform))) {
+            var prompt = Guid.NewGuid();
+            desk.App.Report(desk.Engine, new ScriptDialogOpened(prompt, desk.Quick, Dialog(JavaScriptDialogKind.Alert)));
+            desk.App.Drain();
+            var closed = desk.App.Send(new CloseWindow(desk.Other));
+            var pageLives = desk.App.Pages.Hosted(desk.Quick) is not null;
+            Assert.Equal(refuses || !pageLives, closed.Contains(new PromptSettled(prompt)));
+            Assert.Equal(!refuses && pageLives, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
+            Assert.True(desk.Binding.Commands.Count(command => command is SettleScriptDialog settle && settle.PromptId == prompt) <= 1);
+        }
+        using (var desk = Desk(DevicePlatform.Named(platform))) {
+            var prompt = Guid.NewGuid();
+            desk.App.Report(desk.Engine, new ScriptDialogOpened(prompt, desk.Shown, Dialog(JavaScriptDialogKind.Confirm)));
+            desk.App.Drain();
+            desk.App.UnregisterEngine(desk.Engine);
+            Assert.Equal(refuses, desk.App.Drain().Contains(new PromptSettled(prompt)));
+            Assert.Equal(!refuses, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
+        }
+    }
+
+    /// A review's Cancel stops it only from the window that shows it; its
+    /// consent makes only the copies it offered, each once; and a consent its
+    /// engine withdrew is forgotten, so nothing later declines it.
+    [Fact]
+    public void AReviewIsCanceledOnlyFromItsWindowCopiesOnlyWhatItOfferedAndForgetsAWithdrawnConsent() {
+        var (app, chromium, binding, workspace, window, first, second, firstProfile, secondProfile, listing) = ReviewHost();
+        using var disposal = app;
+        var other = Guid.NewGuid();
+        app.Send(new OpenWindow(other, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        var question = new ExtensionInstallQuestion("reader", "Reader", "2.1", "", [], Icon: null, CanWithholdSiteAccess: false,
+            WithholdsSiteAccess: false);
+
+        var canceling = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(canceling, window, first, listing, EngineKind.Chromium, "reader", []));
+        Assert.Equal(new ExtensionReviewNotInWindow(canceling, other), Refusal(app, new CancelExtensionReview(other, canceling)));
+        Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews);
+        var stopped = app.Send(new CancelExtensionReview(window, canceling));
+        Assert.Equal(ExtensionInstallFailure.Canceled, Assert.Single(stopped.OfType<ExtensionInstallChanged>()).Install.Failure);
+
+        // A consent naming Spaces it did not offer copies only to the offered one, once.
+        var copying = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(copying, window, first, listing, EngineKind.Chromium, "reader", []));
+        app.Report(chromium, new ExtensionDownloaded(copying));
+        var asked = Guid.NewGuid();
+        app.Report(chromium, new ExtensionInstallRequested(asked, copying, question));
+        app.Send(new AnswerWindowPrompt(window, new AnswerExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false,
+            [Guid.NewGuid(), second, first, second])));
+        app.Report(chromium, new ExtensionInstalled(copying, firstProfile));
+        Assert.Equal(new InstallExtensionPackage(copying, secondProfile), binding.Commands[^1]);
+        app.Report(chromium, new ExtensionInstalled(copying, secondProfile));
+        Assert.Equal(new EndExtensionInstall(copying), binding.Commands[^1]);
+        Assert.Single(binding.Commands.OfType<InstallExtensionPackage>(), command => command.InstallId == copying
+            && command.ProfileId == secondProfile);
+
+        // The engine withdraws a consent: the review prepares again, and
+        // canceling it declines no withdrawn question.
+        var withdrawing = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(withdrawing, window, first, listing, EngineKind.Chromium, "notes", []));
+        app.Report(chromium, new ExtensionDownloaded(withdrawing));
+        var withdrawn = Guid.NewGuid();
+        app.Report(chromium, new ExtensionInstallRequested(withdrawn, withdrawing, question with { ExtensionId = "notes" }));
+        app.Drain();
+        app.Report(chromium, new PromptWithdrawn(withdrawn));
+        var review = Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews);
+        Assert.Equal(ExtensionInstallStage.Downloading, review.Install.Stage);
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
+        app.Send(new CancelExtensionReview(window, withdrawing));
+        Assert.DoesNotContain(binding.Commands, command => command is SettleExtensionInstall settle && settle.PromptId == withdrawn);
+        Assert.Equal(new EndExtensionInstall(withdrawing), binding.Commands[^1]);
+    }
+
+    /// What a site supplies loses the characters that reverse or break a
+    /// sentence, and is cut with an ellipsis at its bound.
+    [Fact]
+    public void ASitesRealmCannotReverseOrFloodTheSignInsWords() {
+        using var desk = Desk(DevicePlatform.Windows);
+        PromptText Realm(string realm) {
+            var prompt = Guid.NewGuid();
+            desk.App.Report(desk.Engine, new AuthenticationChallenged(prompt, desk.Shown, SignInQuestion() with { Realm = realm }));
+            var signIn = Assert.IsType<SignInPrompt>(desk.Queue(desk.Window).Waiting.Single(waiting => waiting.PromptId == prompt).Surface);
+            return Assert.IsType<PromptNamedText>(signIn.Display.Paragraphs[0]).Argument;
+        }
+        Assert.Equal(new PromptLiteralText("Staff fdp.exe"), Realm("Staff\u202E\u2066 fdp.exe\n\u0007"));
+        var flooded = Assert.IsType<PromptLiteralText>(Realm(new string('x', 10_000))).Text;
+        Assert.Equal(PromptLiteral.Realm.Limit, flooded.Length);
+        Assert.EndsWith("…", flooded, StringComparison.Ordinal);
     }
 
     #endregion
