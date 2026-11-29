@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x55, 0x33, 0x42, 0x12, 0xb3, 0x2b, 0x26, 0xd4, 0x9b, 0xaf, 0xa4, 0xf7, 0xfa, 0x28, 0x7a, 0x72, 0xe0, 0x04, 0xf2, 0xbb, 0xd3, 0x30, 0x24, 0xe2, 0xf5, 0x90, 0xb5, 0x8b, 0xb8, 0xd6, 0x0e, 0x6b
+        0xc0, 0x78, 0xc6, 0xbe, 0xcb, 0x44, 0x4f, 0x11, 0xfd, 0x84, 0xae, 0xbb, 0x3b, 0xaf, 0x96, 0xf0, 0x7d, 0xb3, 0x45, 0x0e, 0x23, 0x88, 0x8a, 0x5d, 0xf8, 0x0f, 0x39, 0x13, 0xb3, 0x81, 0x12, 0xa6
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -5193,6 +5193,49 @@ extension BannerPatternEdit {
     }
 }
 
+extension BannerPolygonRegion {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pointsCount = try reader.readCount()
+        var points: [CrestPoint] = []
+        points.reserveCapacity(pointsCount)
+        for _ in 0..<pointsCount {
+            let pointsElement = try CrestPoint(from: &reader)
+            points.append(pointsElement)
+        }
+        let colorSlot = try reader.readInt()
+        self.init(points: points, colorSlot: colorSlot)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(points.count)
+        for element0 in points {
+            element0.encode(into: &writer)
+        }
+        writer.writeInt(colorSlot)
+    }
+}
+
+extension BannerRectRegion {
+    init(from reader: inout WireReader) throws(WireError) {
+        let x = try reader.readDouble()
+        let y = try reader.readDouble()
+        let width = try reader.readDouble()
+        let height = try reader.readDouble()
+        let colorSlot = try reader.readInt()
+        let usesOwnFillBox = try reader.readBool()
+        self.init(x: x, y: y, width: width, height: height, colorSlot: colorSlot, usesOwnFillBox: usesOwnFillBox)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeDouble(x)
+        writer.writeDouble(y)
+        writer.writeDouble(width)
+        writer.writeDouble(height)
+        writer.writeInt(colorSlot)
+        writer.writeBool(usesOwnFillBox)
+    }
+}
+
 extension BeforeUnloadAnswered {
     init(from reader: inout WireReader) throws(WireError) {
         let pageID = try reader.readUUID()
@@ -9934,6 +9977,21 @@ extension CrestFinishEdit {
     }
 }
 
+extension CrestFinishStop {
+    init(from reader: inout WireReader) throws(WireError) {
+        let isHighlight = try reader.readBool()
+        let opacity = try reader.readDouble()
+        let offset = try reader.readDouble()
+        self.init(isHighlight: isHighlight, opacity: opacity, offset: offset)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeBool(isHighlight)
+        writer.writeDouble(opacity)
+        writer.writeDouble(offset)
+    }
+}
+
 extension CrestLayerFillEdit {
     init(from reader: inout WireReader) throws(WireError) {
         let layer = try CrestLayer(from: &reader)
@@ -9956,6 +10014,55 @@ extension CrestLayerPaint {
         let title = try CoreCodec.decodeStudioText(from: &reader)
         let enablingHint = try CoreCodec.decodeStudioText(from: &reader)
         self.init(layer: layer, fill: fill, isDrawn: isDrawn, enablingStep: enablingStep, title: title, enablingHint: enablingHint)
+    }
+}
+
+extension CrestPoint {
+    init(from reader: inout WireReader) throws(WireError) {
+        let x = try reader.readDouble()
+        let y = try reader.readDouble()
+        self.init(x: x, y: y)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeDouble(x)
+        writer.writeDouble(y)
+    }
+}
+
+extension CrestShadow {
+    init(from reader: inout WireReader) throws(WireError) {
+        let dropFraction = try reader.readDouble()
+        let blurFraction = try reader.readDouble()
+        let red = try reader.readInt()
+        let green = try reader.readInt()
+        let blue = try reader.readInt()
+        let opacity = try reader.readDouble()
+        let liftsFigureOnly = try reader.readBool()
+        self.init(dropFraction: dropFraction, blurFraction: blurFraction, red: red, green: green, blue: blue, opacity: opacity, liftsFigureOnly: liftsFigureOnly)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeDouble(dropFraction)
+        writer.writeDouble(blurFraction)
+        writer.writeInt(red)
+        writer.writeInt(green)
+        writer.writeInt(blue)
+        writer.writeDouble(opacity)
+        writer.writeBool(liftsFigureOnly)
+    }
+}
+
+extension CrestTrimRing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let scale = try reader.readDouble()
+        let weightMultiplier = try reader.readDouble()
+        self.init(scale: scale, weightMultiplier: weightMultiplier)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeDouble(scale)
+        writer.writeDouble(weightMultiplier)
     }
 }
 

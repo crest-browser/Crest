@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x55, 0x33, 0x42, 0x12, 0xb3, 0x2b, 0x26, 0xd4, 0x9b, 0xaf, 0xa4, 0xf7, 0xfa, 0x28, 0x7a, 0x72, 0xe0, 0x04, 0xf2, 0xbb, 0xd3, 0x30, 0x24, 0xe2, 0xf5, 0x90, 0xb5, 0x8b, 0xb8, 0xd6, 0x0e, 0x6b
+        0xc0, 0x78, 0xc6, 0xbe, 0xcb, 0x44, 0x4f, 0x11, 0xfd, 0x84, 0xae, 0xbb, 0x3b, 0xaf, 0x96, 0xf0, 0x7d, 0xb3, 0x45, 0x0e, 0x23, 0x88, 0x8a, 0x5d, 0xf8, 0x0f, 0x39, 0x13, 0xb3, 0x81, 0x12, 0xa6
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -8549,6 +8549,45 @@ public static class ContractCodec {
         WriteSpaceBannerPattern(writer, value.Pattern);
     }
 
+    public static BannerPolygonRegion ReadBannerPolygonRegion(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new BannerPolygonRegion(
+            reader.ReadList(() => ReadCrestPoint(reader)),
+            reader.ReadInt32());
+    }
+
+    public static void WriteBannerPolygonRegion(WireWriter writer, BannerPolygonRegion value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteCount(value.Points.Count);
+        foreach (var itemPoints in value.Points) {
+            WriteCrestPoint(writer, itemPoints);
+        }
+        writer.WriteInt32(value.ColorSlot);
+    }
+
+    public static BannerRectRegion ReadBannerRectRegion(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new BannerRectRegion(
+            reader.ReadDouble(),
+            reader.ReadDouble(),
+            reader.ReadDouble(),
+            reader.ReadDouble(),
+            reader.ReadInt32(),
+            reader.ReadBool());
+    }
+
+    public static void WriteBannerRectRegion(WireWriter writer, BannerRectRegion value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteDouble(value.X);
+        writer.WriteDouble(value.Y);
+        writer.WriteDouble(value.Width);
+        writer.WriteDouble(value.Height);
+        writer.WriteInt32(value.ColorSlot);
+        writer.WriteBool(value.UsesOwnFillBox);
+    }
+
     public static BeforeUnloadAnswered ReadBeforeUnloadAnswered(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new BeforeUnloadAnswered(
@@ -12034,6 +12073,22 @@ public static class ContractCodec {
         WriteCrestFinishChoice(writer, value.Finish);
     }
 
+    public static CrestFinishStop ReadCrestFinishStop(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new CrestFinishStop(
+            reader.ReadBool(),
+            reader.ReadDouble(),
+            reader.ReadDouble());
+    }
+
+    public static void WriteCrestFinishStop(WireWriter writer, CrestFinishStop value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteBool(value.IsHighlight);
+        writer.WriteDouble(value.Opacity);
+        writer.WriteDouble(value.Offset);
+    }
+
     public static CrestLayerFillEdit ReadCrestLayerFillEdit(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new CrestLayerFillEdit(
@@ -12092,6 +12147,58 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         WriteCrestLayer(writer, value.Layer);
+    }
+
+    public static CrestPoint ReadCrestPoint(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new CrestPoint(
+            reader.ReadDouble(),
+            reader.ReadDouble());
+    }
+
+    public static void WriteCrestPoint(WireWriter writer, CrestPoint value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteDouble(value.X);
+        writer.WriteDouble(value.Y);
+    }
+
+    public static CrestShadow ReadCrestShadow(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new CrestShadow(
+            reader.ReadDouble(),
+            reader.ReadDouble(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadDouble(),
+            reader.ReadBool());
+    }
+
+    public static void WriteCrestShadow(WireWriter writer, CrestShadow value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteDouble(value.DropFraction);
+        writer.WriteDouble(value.BlurFraction);
+        writer.WriteInt32(value.Red);
+        writer.WriteInt32(value.Green);
+        writer.WriteInt32(value.Blue);
+        writer.WriteDouble(value.Opacity);
+        writer.WriteBool(value.LiftsFigureOnly);
+    }
+
+    public static CrestTrimRing ReadCrestTrimRing(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new CrestTrimRing(
+            reader.ReadDouble(),
+            reader.ReadDouble());
+    }
+
+    public static void WriteCrestTrimRing(WireWriter writer, CrestTrimRing value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteDouble(value.Scale);
+        writer.WriteDouble(value.WeightMultiplier);
     }
 
     public static CurrentTabsOnly ReadCurrentTabsOnly(WireReader reader) {

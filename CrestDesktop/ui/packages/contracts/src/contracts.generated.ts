@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x55, 0x33, 0x42, 0x12, 0xb3, 0x2b, 0x26, 0xd4, 0x9b, 0xaf, 0xa4, 0xf7, 0xfa, 0x28, 0x7a, 0x72, 0xe0, 0x04, 0xf2, 0xbb, 0xd3, 0x30, 0x24, 0xe2, 0xf5, 0x90, 0xb5, 0x8b, 0xb8, 0xd6, 0x0e, 0x6b);
+export const fingerprint = Uint8Array.of(0xc0, 0x78, 0xc6, 0xbe, 0xcb, 0x44, 0x4f, 0x11, 0xfd, 0x84, 0xae, 0xbb, 0x3b, 0xaf, 0x96, 0xf0, 0x7d, 0xb3, 0x45, 0x0e, 0x23, 0x88, 0x8a, 0x5d, 0xf8, 0x0f, 0x39, 0x13, 0xb3, 0x81, 0x12, 0xa6);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -2223,25 +2223,30 @@ export interface CrestBackplate {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly hasPlate: boolean;
     readonly hasTeeth: boolean;
+    readonly unitPath: string | null;
 }
 
-const CrestBackplate_None: CrestBackplate = Object.freeze({ tag: 0, kind: CrestBackplateKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, hasTeeth: false });
-const CrestBackplate_Circle: CrestBackplate = Object.freeze({ tag: 1, kind: CrestBackplateKinds.Circle, name: "circle", title: "Round", drawnSince: CrestVocabulary_Baseline, hasTeeth: false });
-const CrestBackplate_Shield: CrestBackplate = Object.freeze({ tag: 2, kind: CrestBackplateKinds.Shield, name: "shield", title: "Shield", drawnSince: CrestVocabulary_Baseline, hasTeeth: false });
-const CrestBackplate_FrenchShield: CrestBackplate = Object.freeze({ tag: 3, kind: CrestBackplateKinds.FrenchShield, name: "frenchShield", title: "French Shield", drawnSince: CrestVocabulary_Studio, hasTeeth: false });
-const CrestBackplate_Diamond: CrestBackplate = Object.freeze({ tag: 4, kind: CrestBackplateKinds.Diamond, name: "diamond", title: "Lozenge", drawnSince: CrestVocabulary_Baseline, hasTeeth: false });
-const CrestBackplate_Seal: CrestBackplate = Object.freeze({ tag: 5, kind: CrestBackplateKinds.Seal, name: "seal", title: "Seal", drawnSince: CrestVocabulary_Baseline, hasTeeth: true });
-const CrestBackplate_Hexagon: CrestBackplate = Object.freeze({ tag: 6, kind: CrestBackplateKinds.Hexagon, name: "hexagon", title: "Hexagon", drawnSince: CrestVocabulary_Baseline, hasTeeth: false });
-const CrestBackplate_Octagon: CrestBackplate = Object.freeze({ tag: 7, kind: CrestBackplateKinds.Octagon, name: "octagon", title: "Octagon", drawnSince: CrestVocabulary_Customization, hasTeeth: false });
-const CrestBackplate_RoundedSquare: CrestBackplate = Object.freeze({ tag: 8, kind: CrestBackplateKinds.RoundedSquare, name: "roundedSquare", title: "Rounded Square", drawnSince: CrestVocabulary_Customization, hasTeeth: false });
-const CrestBackplate_Oval: CrestBackplate = Object.freeze({ tag: 9, kind: CrestBackplateKinds.Oval, name: "oval", title: "Oval", drawnSince: CrestVocabulary_Studio, hasTeeth: false });
-const CrestBackplate_Banner: CrestBackplate = Object.freeze({ tag: 10, kind: CrestBackplateKinds.Banner, name: "banner", title: "Banner", drawnSince: CrestVocabulary_Studio, hasTeeth: false });
-const CrestBackplate_Badge: CrestBackplate = Object.freeze({ tag: 11, kind: CrestBackplateKinds.Badge, name: "badge", title: "Badge", drawnSince: CrestVocabulary_Studio, hasTeeth: false });
-const CrestBackplate_SoftShield: CrestBackplate = Object.freeze({ tag: 12, kind: CrestBackplateKinds.SoftShield, name: "softShield", title: "Soft Shield", drawnSince: CrestVocabulary_Simple, hasTeeth: false });
-const CrestBackplate_SoftHexagon: CrestBackplate = Object.freeze({ tag: 13, kind: CrestBackplateKinds.SoftHexagon, name: "softHexagon", title: "Soft Hexagon", drawnSince: CrestVocabulary_Simple, hasTeeth: false });
-const CrestBackplate_Ribbon: CrestBackplate = Object.freeze({ tag: 14, kind: CrestBackplateKinds.Ribbon, name: "ribbon", title: "Ribbon", drawnSince: CrestVocabulary_Simple, hasTeeth: false });
+const CrestBackplate_None: CrestBackplate = Object.freeze({ tag: 0, kind: CrestBackplateKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, hasPlate: false, hasTeeth: false, unitPath: null });
+const CrestBackplate_Circle: CrestBackplate = Object.freeze({ tag: 1, kind: CrestBackplateKinds.Circle, name: "circle", title: "Round", drawnSince: CrestVocabulary_Baseline, hasPlate: true, hasTeeth: false, unitPath: "M0 0.5A0.5 0.5 0 1 0 1 0.5A0.5 0.5 0 1 0 0 0.5Z" });
+const CrestBackplate_Shield: CrestBackplate = Object.freeze({ tag: 2, kind: CrestBackplateKinds.Shield, name: "shield", title: "Shield", drawnSince: CrestVocabulary_Baseline, hasPlate: true, hasTeeth: false, unitPath: "M0.06 0.08L0.94 0.08L0.94 0.46Q0.94 0.86 0.5 0.98Q0.06 0.86 0.06 0.46Z" });
+const CrestBackplate_FrenchShield: CrestBackplate = Object.freeze({ tag: 3, kind: CrestBackplateKinds.FrenchShield, name: "frenchShield", title: "French Shield", drawnSince: CrestVocabulary_Studio, hasPlate: true, hasTeeth: false, unitPath: "M0.08 0.04L0.92 0.04L0.92 0.7Q0.92 0.97 0.5 0.97Q0.08 0.97 0.08 0.7Z" });
+const CrestBackplate_Diamond: CrestBackplate = Object.freeze({ tag: 4, kind: CrestBackplateKinds.Diamond, name: "diamond", title: "Lozenge", drawnSince: CrestVocabulary_Baseline, hasPlate: true, hasTeeth: false, unitPath: "M0.5 0.02L0.96 0.5L0.5 0.98L0.04 0.5Z" });
+const CrestBackplate_Seal: CrestBackplate = Object.freeze({ tag: 5, kind: CrestBackplateKinds.Seal, name: "seal", title: "Seal", drawnSince: CrestVocabulary_Baseline, hasPlate: true, hasTeeth: true, unitPath: null });
+const CrestBackplate_Hexagon: CrestBackplate = Object.freeze({ tag: 6, kind: CrestBackplateKinds.Hexagon, name: "hexagon", title: "Hexagon", drawnSince: CrestVocabulary_Baseline, hasPlate: true, hasTeeth: false, unitPath: "M0.5 0L0.9330127018922193 0.25L0.93301270189221941 0.74999999999999989L0.5 1L0.066987298107780757 0.75000000000000022L0.066987298107780702 0.24999999999999994Z" });
+const CrestBackplate_Octagon: CrestBackplate = Object.freeze({ tag: 7, kind: CrestBackplateKinds.Octagon, name: "octagon", title: "Octagon", drawnSince: CrestVocabulary_Customization, hasPlate: true, hasTeeth: false, unitPath: "M0.96193976625564337 0.69134171618254492L0.69134171618254492 0.96193976625564337L0.30865828381745514 0.96193976625564337L0.038060233744356631 0.69134171618254492L0.038060233744356575 0.30865828381745519L0.30865828381745486 0.038060233744356742L0.69134171618254503 0.038060233744356686L0.96193976625564326 0.3086582838174548Z" });
+const CrestBackplate_RoundedSquare: CrestBackplate = Object.freeze({ tag: 8, kind: CrestBackplateKinds.RoundedSquare, name: "roundedSquare", title: "Rounded Square", drawnSince: CrestVocabulary_Customization, hasPlate: true, hasTeeth: false, unitPath: "M0.27 0.05H0.73A0.22 0.22 0 0 1 0.95 0.27V0.73A0.22 0.22 0 0 1 0.73 0.95H0.27A0.22 0.22 0 0 1 0.05 0.73V0.27A0.22 0.22 0 0 1 0.27 0.05Z" });
+const CrestBackplate_Oval: CrestBackplate = Object.freeze({ tag: 9, kind: CrestBackplateKinds.Oval, name: "oval", title: "Oval", drawnSince: CrestVocabulary_Studio, hasPlate: true, hasTeeth: false, unitPath: "M0.11 0.5A0.39 0.5 0 1 0 0.89 0.5A0.39 0.5 0 1 0 0.11 0.5Z" });
+const CrestBackplate_Banner: CrestBackplate = Object.freeze({ tag: 10, kind: CrestBackplateKinds.Banner, name: "banner", title: "Banner", drawnSince: CrestVocabulary_Studio, hasPlate: true, hasTeeth: false, unitPath: "M0.12 0.04L0.88 0.04L0.88 0.76L0.5 0.97L0.12 0.76Z" });
+const CrestBackplate_Badge: CrestBackplate = Object.freeze({ tag: 11, kind: CrestBackplateKinds.Badge, name: "badge", title: "Badge", drawnSince: CrestVocabulary_Studio, hasPlate: true, hasTeeth: false, unitPath: "M0.086535246854200332 0.59048886306329429A0.44 0.44 0 1 1 0.91346475314579978 0.59048886306329429L0.5 0.98Z" });
+const CrestBackplate_SoftShield: CrestBackplate = Object.freeze({ tag: 12, kind: CrestBackplateKinds.SoftShield, name: "softShield", title: "Soft Shield", drawnSince: CrestVocabulary_Simple, hasPlate: true, hasTeeth: false, unitPath: "M0.18 0.1H0.82Q0.9 0.1 0.9 0.18V0.48C0.9 0.74 0.72 0.88 0.5 0.96C0.28 0.88 0.1 0.74 0.1 0.48V0.18Q0.1 0.1 0.18 0.1Z" });
+const CrestBackplate_SoftHexagon: CrestBackplate = Object.freeze({ tag: 13, kind: CrestBackplateKinds.SoftHexagon, name: "softHexagon", title: "Soft Hexagon", drawnSince: CrestVocabulary_Simple, hasPlate: true, hasTeeth: false, unitPath: "M0.4134 0.0898Q0.5 0.04 0.5866 0.0898L0.8134 0.2202Q0.9 0.27 0.9 0.37L0.9 0.63Q0.9 0.73 0.8134 0.7798L0.5866 0.9102Q0.5 0.96 0.4134 0.9102L0.1866 0.7798Q0.1 0.73 0.1 0.63L0.1 0.37Q0.1 0.27 0.1866 0.2202Z" });
+const CrestBackplate_Ribbon: CrestBackplate = Object.freeze({ tag: 14, kind: CrestBackplateKinds.Ribbon, name: "ribbon", title: "Ribbon", drawnSince: CrestVocabulary_Simple, hasPlate: true, hasTeeth: false, unitPath: "M0.14 0.16Q0.14 0.06 0.24 0.06L0.76 0.06Q0.86 0.06 0.86 0.16L0.86 0.84Q0.86 0.94 0.7726 0.8914L0.5874 0.7886Q0.5 0.74 0.4126 0.7886L0.2274 0.8914Q0.14 0.94 0.14 0.84Z" });
 export const CrestBackplate = Object.freeze({
+    scallopInnerRatio: 0.9,
+    scallopControlRatio: 1.08,
+    minimumScallops: 6,
     none: CrestBackplate_None,
     circle: CrestBackplate_Circle,
     shield: CrestBackplate_Shield,
@@ -2262,6 +2267,49 @@ export const CrestBackplate = Object.freeze({
         return CrestBackplate.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `CrestBackplate` and returns a value, one method per member. */
+export interface CrestBackplateVisitor<T> {
+    none(): T;
+    circle(): T;
+    shield(): T;
+    frenchShield(): T;
+    diamond(): T;
+    seal(): T;
+    hexagon(): T;
+    octagon(): T;
+    roundedSquare(): T;
+    oval(): T;
+    banner(): T;
+    badge(): T;
+    softShield(): T;
+    softHexagon(): T;
+    ribbon(): T;
+}
+const crestBackplateVisitors: readonly (<T>(visitor: CrestBackplateVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.none(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.circle(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.shield(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.frenchShield(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.diamond(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.seal(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.hexagon(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.octagon(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.roundedSquare(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.oval(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.banner(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.badge(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.softShield(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.softHexagon(),
+    <T>(visitor: CrestBackplateVisitor<T>): T => visitor.ribbon(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestBackplate<T>(value: CrestBackplate, visitor: CrestBackplateVisitor<T>): T {
+    const handler = crestBackplateVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestBackplate tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 export enum CrestChargeKindKinds {
     Heraldic = "Heraldic",
@@ -2287,6 +2335,10 @@ const CrestChargeKind_Emoji: CrestChargeKind = Object.freeze({ tag: 2, kind: Cre
 const CrestChargeKind_Monogram: CrestChargeKind = Object.freeze({ tag: 3, kind: CrestChargeKindKinds.Monogram, name: "monogram", title: "Monogram", isTinted: true, takesWeight: true });
 const CrestChargeKind_None: CrestChargeKind = Object.freeze({ tag: 4, kind: CrestChargeKindKinds.None, name: "none", title: "None", isTinted: false, takesWeight: false });
 export const CrestChargeKind = Object.freeze({
+    heraldicArtworkScale: 1.25,
+    emojiFontScale: 1.05,
+    singleLetterScale: 1.15,
+    multiLetterScale: 0.92,
     heraldic: CrestChargeKind_Heraldic,
     system: CrestChargeKind_System,
     emoji: CrestChargeKind_Emoji,
@@ -2297,6 +2349,29 @@ export const CrestChargeKind = Object.freeze({
         return CrestChargeKind.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `CrestChargeKind` and returns a value, one method per member. */
+export interface CrestChargeKindVisitor<T> {
+    heraldic(): T;
+    system(): T;
+    emoji(): T;
+    monogram(): T;
+    none(): T;
+}
+const crestChargeKindVisitors: readonly (<T>(visitor: CrestChargeKindVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestChargeKindVisitor<T>): T => visitor.heraldic(),
+    <T>(visitor: CrestChargeKindVisitor<T>): T => visitor.system(),
+    <T>(visitor: CrestChargeKindVisitor<T>): T => visitor.emoji(),
+    <T>(visitor: CrestChargeKindVisitor<T>): T => visitor.monogram(),
+    <T>(visitor: CrestChargeKindVisitor<T>): T => visitor.none(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestChargeKind<T>(value: CrestChargeKind, visitor: CrestChargeKindVisitor<T>): T {
+    const handler = crestChargeKindVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestChargeKind tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 export enum CrestChargeLayoutKinds {
     Single = "Single",
@@ -2313,14 +2388,19 @@ export interface CrestChargeLayout {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly baseScale: number;
+    readonly horizontalSpacing: number;
+    readonly verticalSpacing: number;
 }
 
-const CrestChargeLayout_Single: CrestChargeLayout = Object.freeze({ tag: 0, kind: CrestChargeLayoutKinds.Single, name: "single", title: "One", drawnSince: CrestVocabulary_Baseline });
-const CrestChargeLayout_Paired: CrestChargeLayout = Object.freeze({ tag: 1, kind: CrestChargeLayoutKinds.Paired, name: "paired", title: "Two", drawnSince: CrestVocabulary_Baseline });
-const CrestChargeLayout_Trio: CrestChargeLayout = Object.freeze({ tag: 2, kind: CrestChargeLayoutKinds.Trio, name: "trio", title: "Three", drawnSince: CrestVocabulary_Baseline });
-const CrestChargeLayout_Quad: CrestChargeLayout = Object.freeze({ tag: 3, kind: CrestChargeLayoutKinds.Quad, name: "quad", title: "Four", drawnSince: CrestVocabulary_Studio });
-const CrestChargeLayout_Ring: CrestChargeLayout = Object.freeze({ tag: 4, kind: CrestChargeLayoutKinds.Ring, name: "ring", title: "Ring", drawnSince: CrestVocabulary_Studio });
+const CrestChargeLayout_Single: CrestChargeLayout = Object.freeze({ tag: 0, kind: CrestChargeLayoutKinds.Single, name: "single", title: "One", drawnSince: CrestVocabulary_Baseline, baseScale: 0.31, horizontalSpacing: 0, verticalSpacing: 0 });
+const CrestChargeLayout_Paired: CrestChargeLayout = Object.freeze({ tag: 1, kind: CrestChargeLayoutKinds.Paired, name: "paired", title: "Two", drawnSince: CrestVocabulary_Baseline, baseScale: 0.22, horizontalSpacing: 0.07, verticalSpacing: 0 });
+const CrestChargeLayout_Trio: CrestChargeLayout = Object.freeze({ tag: 2, kind: CrestChargeLayoutKinds.Trio, name: "trio", title: "Three", drawnSince: CrestVocabulary_Baseline, baseScale: 0.18, horizontalSpacing: 0.07, verticalSpacing: -0.03 });
+const CrestChargeLayout_Quad: CrestChargeLayout = Object.freeze({ tag: 3, kind: CrestChargeLayoutKinds.Quad, name: "quad", title: "Four", drawnSince: CrestVocabulary_Studio, baseScale: 0.17, horizontalSpacing: 0.08, verticalSpacing: 0.02 });
+const CrestChargeLayout_Ring: CrestChargeLayout = Object.freeze({ tag: 4, kind: CrestChargeLayoutKinds.Ring, name: "ring", title: "Ring", drawnSince: CrestVocabulary_Studio, baseScale: 0.13, horizontalSpacing: 0, verticalSpacing: 0 });
 export const CrestChargeLayout = Object.freeze({
+    ringCount: 5,
+    ringRadiusFraction: 0.2,
     single: CrestChargeLayout_Single,
     paired: CrestChargeLayout_Paired,
     trio: CrestChargeLayout_Trio,
@@ -2331,6 +2411,29 @@ export const CrestChargeLayout = Object.freeze({
         return CrestChargeLayout.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `CrestChargeLayout` and returns a value, one method per member. */
+export interface CrestChargeLayoutVisitor<T> {
+    single(): T;
+    paired(): T;
+    trio(): T;
+    quad(): T;
+    ring(): T;
+}
+const crestChargeLayoutVisitors: readonly (<T>(visitor: CrestChargeLayoutVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestChargeLayoutVisitor<T>): T => visitor.single(),
+    <T>(visitor: CrestChargeLayoutVisitor<T>): T => visitor.paired(),
+    <T>(visitor: CrestChargeLayoutVisitor<T>): T => visitor.trio(),
+    <T>(visitor: CrestChargeLayoutVisitor<T>): T => visitor.quad(),
+    <T>(visitor: CrestChargeLayoutVisitor<T>): T => visitor.ring(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestChargeLayout<T>(value: CrestChargeLayout, visitor: CrestChargeLayoutVisitor<T>): T {
+    const handler = crestChargeLayoutVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestChargeLayout tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 export enum CrestChargeWeightKinds {
     Light = "Light",
@@ -2345,11 +2448,13 @@ export interface CrestChargeWeight {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly fontWeight: number;
+    readonly strokeWidth: number;
 }
 
-const CrestChargeWeight_Light: CrestChargeWeight = Object.freeze({ tag: 0, kind: CrestChargeWeightKinds.Light, name: "light", title: "Light", drawnSince: CrestVocabulary_Studio });
-const CrestChargeWeight_Regular: CrestChargeWeight = Object.freeze({ tag: 1, kind: CrestChargeWeightKinds.Regular, name: "regular", title: "Regular", drawnSince: CrestVocabulary_Studio });
-const CrestChargeWeight_Bold: CrestChargeWeight = Object.freeze({ tag: 2, kind: CrestChargeWeightKinds.Bold, name: "bold", title: "Bold", drawnSince: CrestVocabulary_Baseline });
+const CrestChargeWeight_Light: CrestChargeWeight = Object.freeze({ tag: 0, kind: CrestChargeWeightKinds.Light, name: "light", title: "Light", drawnSince: CrestVocabulary_Studio, fontWeight: 500, strokeWidth: 1.75 });
+const CrestChargeWeight_Regular: CrestChargeWeight = Object.freeze({ tag: 1, kind: CrestChargeWeightKinds.Regular, name: "regular", title: "Regular", drawnSince: CrestVocabulary_Studio, fontWeight: 600, strokeWidth: 2.1 });
+const CrestChargeWeight_Bold: CrestChargeWeight = Object.freeze({ tag: 2, kind: CrestChargeWeightKinds.Bold, name: "bold", title: "Bold", drawnSince: CrestVocabulary_Baseline, fontWeight: 700, strokeWidth: 2.5 });
 export const CrestChargeWeight = Object.freeze({
     light: CrestChargeWeight_Light,
     regular: CrestChargeWeight_Regular,
@@ -2374,12 +2479,13 @@ export interface CrestDepth {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly shadow: CrestShadow | null;
 }
 
-const CrestDepth_None: CrestDepth = Object.freeze({ tag: 0, kind: CrestDepthKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline });
-const CrestDepth_Soft: CrestDepth = Object.freeze({ tag: 1, kind: CrestDepthKinds.Soft, name: "soft", title: "Soft", drawnSince: CrestVocabulary_Studio });
-const CrestDepth_Lifted: CrestDepth = Object.freeze({ tag: 2, kind: CrestDepthKinds.Lifted, name: "lifted", title: "Lifted", drawnSince: CrestVocabulary_Studio });
-const CrestDepth_Figure: CrestDepth = Object.freeze({ tag: 3, kind: CrestDepthKinds.Figure, name: "figure", title: "Raised Figure", drawnSince: CrestVocabulary_Simple });
+const CrestDepth_None: CrestDepth = Object.freeze({ tag: 0, kind: CrestDepthKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, shadow: null });
+const CrestDepth_Soft: CrestDepth = Object.freeze({ tag: 1, kind: CrestDepthKinds.Soft, name: "soft", title: "Soft", drawnSince: CrestVocabulary_Studio, shadow: Object.freeze({ dropFraction: 0.02, blurFraction: 0.04, red: 0, green: 0, blue: 0, opacity: 0.28, liftsFigureOnly: false }) });
+const CrestDepth_Lifted: CrestDepth = Object.freeze({ tag: 2, kind: CrestDepthKinds.Lifted, name: "lifted", title: "Lifted", drawnSince: CrestVocabulary_Studio, shadow: Object.freeze({ dropFraction: 0.06, blurFraction: 0.1, red: 0, green: 0, blue: 0, opacity: 0.36, liftsFigureOnly: false }) });
+const CrestDepth_Figure: CrestDepth = Object.freeze({ tag: 3, kind: CrestDepthKinds.Figure, name: "figure", title: "Raised Figure", drawnSince: CrestVocabulary_Simple, shadow: Object.freeze({ dropFraction: 0.025, blurFraction: 0.034375, red: 23, green: 34, blue: 56, opacity: 0.38, liftsFigureOnly: true }) });
 export const CrestDepth = Object.freeze({
     none: CrestDepth_None,
     soft: CrestDepth_Soft,
@@ -2413,20 +2519,22 @@ export interface CrestFieldDivision {
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
     readonly isCounted: boolean;
+    readonly unitPath: string | null;
 }
 
-const CrestFieldDivision_Plain: CrestFieldDivision = Object.freeze({ tag: 0, kind: CrestFieldDivisionKinds.Plain, name: "plain", title: "Plain", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_PerPale: CrestFieldDivision = Object.freeze({ tag: 1, kind: CrestFieldDivisionKinds.PerPale, name: "perPale", title: "Vertical", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_PerFess: CrestFieldDivision = Object.freeze({ tag: 2, kind: CrestFieldDivisionKinds.PerFess, name: "perFess", title: "Horizontal", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_PerBend: CrestFieldDivision = Object.freeze({ tag: 3, kind: CrestFieldDivisionKinds.PerBend, name: "perBend", title: "Diagonal", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_PerChevron: CrestFieldDivision = Object.freeze({ tag: 4, kind: CrestFieldDivisionKinds.PerChevron, name: "perChevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_Quarterly: CrestFieldDivision = Object.freeze({ tag: 5, kind: CrestFieldDivisionKinds.Quarterly, name: "quarterly", title: "Quartered", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestFieldDivision_PerSaltire: CrestFieldDivision = Object.freeze({ tag: 6, kind: CrestFieldDivisionKinds.PerSaltire, name: "perSaltire", title: "Crossed", drawnSince: CrestVocabulary_Studio, isCounted: false });
-const CrestFieldDivision_Gyronny: CrestFieldDivision = Object.freeze({ tag: 7, kind: CrestFieldDivisionKinds.Gyronny, name: "gyronny", title: "Wedges", drawnSince: CrestVocabulary_Studio, isCounted: true });
-const CrestFieldDivision_Barry: CrestFieldDivision = Object.freeze({ tag: 8, kind: CrestFieldDivisionKinds.Barry, name: "barry", title: "Bars", drawnSince: CrestVocabulary_Studio, isCounted: true });
-const CrestFieldDivision_Paly: CrestFieldDivision = Object.freeze({ tag: 9, kind: CrestFieldDivisionKinds.Paly, name: "paly", title: "Stripes", drawnSince: CrestVocabulary_Studio, isCounted: true });
-const CrestFieldDivision_Checky: CrestFieldDivision = Object.freeze({ tag: 10, kind: CrestFieldDivisionKinds.Checky, name: "checky", title: "Checks", drawnSince: CrestVocabulary_Studio, isCounted: true });
+const CrestFieldDivision_Plain: CrestFieldDivision = Object.freeze({ tag: 0, kind: CrestFieldDivisionKinds.Plain, name: "plain", title: "Plain", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: null });
+const CrestFieldDivision_PerPale: CrestFieldDivision = Object.freeze({ tag: 1, kind: CrestFieldDivisionKinds.PerPale, name: "perPale", title: "Vertical", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: "M0.5 0h0.5v1h-0.5Z" });
+const CrestFieldDivision_PerFess: CrestFieldDivision = Object.freeze({ tag: 2, kind: CrestFieldDivisionKinds.PerFess, name: "perFess", title: "Horizontal", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: "M0 0.5h1v0.5h-1Z" });
+const CrestFieldDivision_PerBend: CrestFieldDivision = Object.freeze({ tag: 3, kind: CrestFieldDivisionKinds.PerBend, name: "perBend", title: "Diagonal", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: "M1 0L1 1L0 1Z" });
+const CrestFieldDivision_PerChevron: CrestFieldDivision = Object.freeze({ tag: 4, kind: CrestFieldDivisionKinds.PerChevron, name: "perChevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: "M0 0.48L0.5 0.68L1 0.48L1 1L0 1Z" });
+const CrestFieldDivision_Quarterly: CrestFieldDivision = Object.freeze({ tag: 5, kind: CrestFieldDivisionKinds.Quarterly, name: "quarterly", title: "Quartered", drawnSince: CrestVocabulary_Baseline, isCounted: false, unitPath: "M0.5 0h0.5v0.5h-0.5ZM0 0.5h0.5v0.5h-0.5Z" });
+const CrestFieldDivision_PerSaltire: CrestFieldDivision = Object.freeze({ tag: 6, kind: CrestFieldDivisionKinds.PerSaltire, name: "perSaltire", title: "Crossed", drawnSince: CrestVocabulary_Studio, isCounted: false, unitPath: "M0 0L1 0L0.5 0.5ZM0 1L1 1L0.5 0.5Z" });
+const CrestFieldDivision_Gyronny: CrestFieldDivision = Object.freeze({ tag: 7, kind: CrestFieldDivisionKinds.Gyronny, name: "gyronny", title: "Wedges", drawnSince: CrestVocabulary_Studio, isCounted: true, unitPath: null });
+const CrestFieldDivision_Barry: CrestFieldDivision = Object.freeze({ tag: 8, kind: CrestFieldDivisionKinds.Barry, name: "barry", title: "Bars", drawnSince: CrestVocabulary_Studio, isCounted: true, unitPath: null });
+const CrestFieldDivision_Paly: CrestFieldDivision = Object.freeze({ tag: 9, kind: CrestFieldDivisionKinds.Paly, name: "paly", title: "Stripes", drawnSince: CrestVocabulary_Studio, isCounted: true, unitPath: null });
+const CrestFieldDivision_Checky: CrestFieldDivision = Object.freeze({ tag: 10, kind: CrestFieldDivisionKinds.Checky, name: "checky", title: "Checks", drawnSince: CrestVocabulary_Studio, isCounted: true, unitPath: null });
 export const CrestFieldDivision = Object.freeze({
+    minimumCount: 2,
     plain: CrestFieldDivision_Plain,
     perPale: CrestFieldDivision_PerPale,
     perFess: CrestFieldDivision_PerFess,
@@ -2444,6 +2552,41 @@ export const CrestFieldDivision = Object.freeze({
     },
 });
 
+/** Visits each member of `CrestFieldDivision` and returns a value, one method per member. */
+export interface CrestFieldDivisionVisitor<T> {
+    plain(): T;
+    perPale(): T;
+    perFess(): T;
+    perBend(): T;
+    perChevron(): T;
+    quarterly(): T;
+    perSaltire(): T;
+    gyronny(): T;
+    barry(): T;
+    paly(): T;
+    checky(): T;
+}
+const crestFieldDivisionVisitors: readonly (<T>(visitor: CrestFieldDivisionVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.plain(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.perPale(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.perFess(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.perBend(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.perChevron(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.quarterly(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.perSaltire(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.gyronny(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.barry(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.paly(),
+    <T>(visitor: CrestFieldDivisionVisitor<T>): T => visitor.checky(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestFieldDivision<T>(value: CrestFieldDivision, visitor: CrestFieldDivisionVisitor<T>): T {
+    const handler = crestFieldDivisionVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestFieldDivision tag: ${value.tag}.`);
+    return handler(visitor);
+}
+
 export enum CrestFinishKinds {
     Flat = "Flat",
     Sheen = "Sheen",
@@ -2458,11 +2601,12 @@ export interface CrestFinish {
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
     readonly hasAngle: boolean;
+    readonly stops: readonly CrestFinishStop[];
 }
 
-const CrestFinish_Flat: CrestFinish = Object.freeze({ tag: 0, kind: CrestFinishKinds.Flat, name: "flat", title: "Flat", drawnSince: CrestVocabulary_Baseline, hasAngle: false });
-const CrestFinish_Sheen: CrestFinish = Object.freeze({ tag: 1, kind: CrestFinishKinds.Sheen, name: "sheen", title: "Sheen", drawnSince: CrestVocabulary_Studio, hasAngle: true });
-const CrestFinish_Embossed: CrestFinish = Object.freeze({ tag: 2, kind: CrestFinishKinds.Embossed, name: "embossed", title: "Embossed", drawnSince: CrestVocabulary_Studio, hasAngle: false });
+const CrestFinish_Flat: CrestFinish = Object.freeze({ tag: 0, kind: CrestFinishKinds.Flat, name: "flat", title: "Flat", drawnSince: CrestVocabulary_Baseline, hasAngle: false, stops: Object.freeze([]) });
+const CrestFinish_Sheen: CrestFinish = Object.freeze({ tag: 1, kind: CrestFinishKinds.Sheen, name: "sheen", title: "Sheen", drawnSince: CrestVocabulary_Studio, hasAngle: true, stops: Object.freeze([Object.freeze({ isHighlight: true, opacity: 0.34, offset: 0 }), Object.freeze({ isHighlight: true, opacity: 0.06, offset: 0.5 }), Object.freeze({ isHighlight: false, opacity: 0.1, offset: 1 })]) });
+const CrestFinish_Embossed: CrestFinish = Object.freeze({ tag: 2, kind: CrestFinishKinds.Embossed, name: "embossed", title: "Embossed", drawnSince: CrestVocabulary_Studio, hasAngle: false, stops: Object.freeze([Object.freeze({ isHighlight: true, opacity: 0.22, offset: 0 }), Object.freeze({ isHighlight: true, opacity: 0, offset: 0.45 }), Object.freeze({ isHighlight: false, opacity: 0.26, offset: 1 })]) });
 export const CrestFinish = Object.freeze({
     flat: CrestFinish_Flat,
     sheen: CrestFinish_Sheen,
@@ -2601,6 +2745,11 @@ const CrestMeasure_ChargeOffset: CrestMeasure = Object.freeze({ tag: 7, name: "c
 const CrestMeasure_SheenAngle: CrestMeasure = Object.freeze({ tag: 8, name: "sheenAngle", minimum: 0, maximum: 360, default: 45, isCount: false });
 const CrestMeasure_SealTeeth: CrestMeasure = Object.freeze({ tag: 9, name: "sealTeeth", minimum: 6, maximum: 24, default: 12, isCount: true });
 export const CrestMeasure = Object.freeze({
+    plateFraction: 0.78,
+    edgeWidthFraction: 0.06,
+    minimumEdgeWidth: 0.75,
+    outlineWidthFraction: 0.012,
+    minimumOutlineWidth: 0.6,
     plateScale: CrestMeasure_PlateScale,
     edgeWidth: CrestMeasure_EdgeWidth,
     divisionCount: CrestMeasure_DivisionCount,
@@ -2642,6 +2791,23 @@ export const CrestMonogramStyle = Object.freeze({
     },
 });
 
+/** Visits each member of `CrestMonogramStyle` and returns a value, one method per member. */
+export interface CrestMonogramStyleVisitor<T> {
+    serif(): T;
+    sans(): T;
+}
+const crestMonogramStyleVisitors: readonly (<T>(visitor: CrestMonogramStyleVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestMonogramStyleVisitor<T>): T => visitor.serif(),
+    <T>(visitor: CrestMonogramStyleVisitor<T>): T => visitor.sans(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestMonogramStyle<T>(value: CrestMonogramStyle, visitor: CrestMonogramStyleVisitor<T>): T {
+    const handler = crestMonogramStyleVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestMonogramStyle tag: ${value.tag}.`);
+    return handler(visitor);
+}
+
 export enum CrestOrdinaryKinds {
     None = "None",
     Pale = "Pale",
@@ -2665,22 +2831,32 @@ export interface CrestOrdinary {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly unitPath: string | null;
 }
 
-const CrestOrdinary_None: CrestOrdinary = Object.freeze({ tag: 0, kind: CrestOrdinaryKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Pale: CrestOrdinary = Object.freeze({ tag: 1, kind: CrestOrdinaryKinds.Pale, name: "pale", title: "Pale", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Fess: CrestOrdinary = Object.freeze({ tag: 2, kind: CrestOrdinaryKinds.Fess, name: "fess", title: "Fess", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Bend: CrestOrdinary = Object.freeze({ tag: 3, kind: CrestOrdinaryKinds.Bend, name: "bend", title: "Bend", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Chevron: CrestOrdinary = Object.freeze({ tag: 4, kind: CrestOrdinaryKinds.Chevron, name: "chevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Cross: CrestOrdinary = Object.freeze({ tag: 5, kind: CrestOrdinaryKinds.Cross, name: "cross", title: "Cross", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Saltire: CrestOrdinary = Object.freeze({ tag: 6, kind: CrestOrdinaryKinds.Saltire, name: "saltire", title: "Saltire", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Chief: CrestOrdinary = Object.freeze({ tag: 7, kind: CrestOrdinaryKinds.Chief, name: "chief", title: "Chief", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Bordure: CrestOrdinary = Object.freeze({ tag: 8, kind: CrestOrdinaryKinds.Bordure, name: "bordure", title: "Bordure", drawnSince: CrestVocabulary_Baseline });
-const CrestOrdinary_Pall: CrestOrdinary = Object.freeze({ tag: 9, kind: CrestOrdinaryKinds.Pall, name: "pall", title: "Pall", drawnSince: CrestVocabulary_Studio });
-const CrestOrdinary_Pile: CrestOrdinary = Object.freeze({ tag: 10, kind: CrestOrdinaryKinds.Pile, name: "pile", title: "Pile", drawnSince: CrestVocabulary_Studio });
-const CrestOrdinary_Canton: CrestOrdinary = Object.freeze({ tag: 11, kind: CrestOrdinaryKinds.Canton, name: "canton", title: "Canton", drawnSince: CrestVocabulary_Studio });
-const CrestOrdinary_Roundel: CrestOrdinary = Object.freeze({ tag: 12, kind: CrestOrdinaryKinds.Roundel, name: "roundel", title: "Roundel", drawnSince: CrestVocabulary_Studio });
+const CrestOrdinary_None: CrestOrdinary = Object.freeze({ tag: 0, kind: CrestOrdinaryKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Pale: CrestOrdinary = Object.freeze({ tag: 1, kind: CrestOrdinaryKinds.Pale, name: "pale", title: "Pale", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Fess: CrestOrdinary = Object.freeze({ tag: 2, kind: CrestOrdinaryKinds.Fess, name: "fess", title: "Fess", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Bend: CrestOrdinary = Object.freeze({ tag: 3, kind: CrestOrdinaryKinds.Bend, name: "bend", title: "Bend", drawnSince: CrestVocabulary_Baseline, unitPath: "M-0.1 -0.1L1.1 1.1" });
+const CrestOrdinary_Chevron: CrestOrdinary = Object.freeze({ tag: 4, kind: CrestOrdinaryKinds.Chevron, name: "chevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline, unitPath: "M0.04 0.78L0.5 0.34L0.96 0.78" });
+const CrestOrdinary_Cross: CrestOrdinary = Object.freeze({ tag: 5, kind: CrestOrdinaryKinds.Cross, name: "cross", title: "Cross", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Saltire: CrestOrdinary = Object.freeze({ tag: 6, kind: CrestOrdinaryKinds.Saltire, name: "saltire", title: "Saltire", drawnSince: CrestVocabulary_Baseline, unitPath: "M-0.1 -0.1L1.1 1.1M1.1 -0.1L-0.1 1.1" });
+const CrestOrdinary_Chief: CrestOrdinary = Object.freeze({ tag: 7, kind: CrestOrdinaryKinds.Chief, name: "chief", title: "Chief", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Bordure: CrestOrdinary = Object.freeze({ tag: 8, kind: CrestOrdinaryKinds.Bordure, name: "bordure", title: "Bordure", drawnSince: CrestVocabulary_Baseline, unitPath: null });
+const CrestOrdinary_Pall: CrestOrdinary = Object.freeze({ tag: 9, kind: CrestOrdinaryKinds.Pall, name: "pall", title: "Pall", drawnSince: CrestVocabulary_Studio, unitPath: "M0.02 0.02L0.5 0.5M0.98 0.02L0.5 0.5M0.5 0.5L0.5 1.02" });
+const CrestOrdinary_Pile: CrestOrdinary = Object.freeze({ tag: 10, kind: CrestOrdinaryKinds.Pile, name: "pile", title: "Pile", drawnSince: CrestVocabulary_Studio, unitPath: null });
+const CrestOrdinary_Canton: CrestOrdinary = Object.freeze({ tag: 11, kind: CrestOrdinaryKinds.Canton, name: "canton", title: "Canton", drawnSince: CrestVocabulary_Studio, unitPath: null });
+const CrestOrdinary_Roundel: CrestOrdinary = Object.freeze({ tag: 12, kind: CrestOrdinaryKinds.Roundel, name: "roundel", title: "Roundel", drawnSince: CrestVocabulary_Studio, unitPath: null });
 export const CrestOrdinary = Object.freeze({
+    bandFraction: 0.17,
+    strokeMiterLimit: 10,
+    chiefHeightMultiplier: 1.4,
+    bordureWidthFraction: 0.09,
+    pileHalfWidthFraction: 0.28,
+    pileTopY: -0.02,
+    pileTipY: 0.8,
+    cantonSideFraction: 0.36,
+    roundelDiameterFraction: 0.34,
     none: CrestOrdinary_None,
     pale: CrestOrdinary_Pale,
     fess: CrestOrdinary_Fess,
@@ -2699,6 +2875,45 @@ export const CrestOrdinary = Object.freeze({
         return CrestOrdinary.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `CrestOrdinary` and returns a value, one method per member. */
+export interface CrestOrdinaryVisitor<T> {
+    none(): T;
+    pale(): T;
+    fess(): T;
+    bend(): T;
+    chevron(): T;
+    cross(): T;
+    saltire(): T;
+    chief(): T;
+    bordure(): T;
+    pall(): T;
+    pile(): T;
+    canton(): T;
+    roundel(): T;
+}
+const crestOrdinaryVisitors: readonly (<T>(visitor: CrestOrdinaryVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.none(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.pale(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.fess(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.bend(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.chevron(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.cross(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.saltire(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.chief(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.bordure(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.pall(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.pile(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.canton(),
+    <T>(visitor: CrestOrdinaryVisitor<T>): T => visitor.roundel(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestOrdinary<T>(value: CrestOrdinary, visitor: CrestOrdinaryVisitor<T>): T {
+    const handler = crestOrdinaryVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestOrdinary tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 /** A member of the core's `CrestSymbol`. Its wire tag is its index in `all`. */
 export interface CrestSymbol {
@@ -2878,18 +3093,34 @@ export interface CrestTrim {
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
     readonly isCounted: boolean;
+    readonly rings: readonly CrestTrimRing[];
 }
 
-const CrestTrim_None: CrestTrim = Object.freeze({ tag: 0, kind: CrestTrimKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestTrim_Shield: CrestTrim = Object.freeze({ tag: 1, kind: CrestTrimKinds.Shield, name: "shield", title: "Shield", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestTrim_Line: CrestTrim = Object.freeze({ tag: 2, kind: CrestTrimKinds.Line, name: "line", title: "Line", drawnSince: CrestVocabulary_Studio, isCounted: false });
-const CrestTrim_DoubleLine: CrestTrim = Object.freeze({ tag: 3, kind: CrestTrimKinds.DoubleLine, name: "doubleLine", title: "Double Line", drawnSince: CrestVocabulary_Studio, isCounted: false });
-const CrestTrim_Laurel: CrestTrim = Object.freeze({ tag: 4, kind: CrestTrimKinds.Laurel, name: "laurel", title: "Laurel", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestTrim_Sunburst: CrestTrim = Object.freeze({ tag: 5, kind: CrestTrimKinds.Sunburst, name: "sunburst", title: "Sunburst", drawnSince: CrestVocabulary_Baseline, isCounted: true });
-const CrestTrim_DoubleRing: CrestTrim = Object.freeze({ tag: 6, kind: CrestTrimKinds.DoubleRing, name: "doubleRing", title: "Double Ring", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestTrim_Seal: CrestTrim = Object.freeze({ tag: 7, kind: CrestTrimKinds.Seal, name: "seal", title: "Seal", drawnSince: CrestVocabulary_Baseline, isCounted: false });
-const CrestTrim_Beaded: CrestTrim = Object.freeze({ tag: 8, kind: CrestTrimKinds.Beaded, name: "beaded", title: "Beaded", drawnSince: CrestVocabulary_Studio, isCounted: true });
+const CrestTrim_None: CrestTrim = Object.freeze({ tag: 0, kind: CrestTrimKinds.None, name: "none", title: "None", drawnSince: CrestVocabulary_Baseline, isCounted: false, rings: Object.freeze([]) });
+const CrestTrim_Shield: CrestTrim = Object.freeze({ tag: 1, kind: CrestTrimKinds.Shield, name: "shield", title: "Shield", drawnSince: CrestVocabulary_Baseline, isCounted: false, rings: Object.freeze([Object.freeze({ scale: 1.12, weightMultiplier: 1.15 })]) });
+const CrestTrim_Line: CrestTrim = Object.freeze({ tag: 2, kind: CrestTrimKinds.Line, name: "line", title: "Line", drawnSince: CrestVocabulary_Studio, isCounted: false, rings: Object.freeze([Object.freeze({ scale: 1.1, weightMultiplier: 0.8 })]) });
+const CrestTrim_DoubleLine: CrestTrim = Object.freeze({ tag: 3, kind: CrestTrimKinds.DoubleLine, name: "doubleLine", title: "Double Line", drawnSince: CrestVocabulary_Studio, isCounted: false, rings: Object.freeze([Object.freeze({ scale: 1.09, weightMultiplier: 0.8 }), Object.freeze({ scale: 1.2, weightMultiplier: 0.6 })]) });
+const CrestTrim_Laurel: CrestTrim = Object.freeze({ tag: 4, kind: CrestTrimKinds.Laurel, name: "laurel", title: "Laurel", drawnSince: CrestVocabulary_Baseline, isCounted: false, rings: Object.freeze([]) });
+const CrestTrim_Sunburst: CrestTrim = Object.freeze({ tag: 5, kind: CrestTrimKinds.Sunburst, name: "sunburst", title: "Sunburst", drawnSince: CrestVocabulary_Baseline, isCounted: true, rings: Object.freeze([]) });
+const CrestTrim_DoubleRing: CrestTrim = Object.freeze({ tag: 6, kind: CrestTrimKinds.DoubleRing, name: "doubleRing", title: "Double Ring", drawnSince: CrestVocabulary_Baseline, isCounted: false, rings: Object.freeze([Object.freeze({ scale: 1.09, weightMultiplier: 0.8 }), Object.freeze({ scale: 1.2, weightMultiplier: 0.6 })]) });
+const CrestTrim_Seal: CrestTrim = Object.freeze({ tag: 7, kind: CrestTrimKinds.Seal, name: "seal", title: "Seal", drawnSince: CrestVocabulary_Baseline, isCounted: false, rings: Object.freeze([]) });
+const CrestTrim_Beaded: CrestTrim = Object.freeze({ tag: 8, kind: CrestTrimKinds.Beaded, name: "beaded", title: "Beaded", drawnSince: CrestVocabulary_Studio, isCounted: true, rings: Object.freeze([]) });
 export const CrestTrim = Object.freeze({
+    lineWidthFraction: 0.032,
+    minimumLineWidth: 0.75,
+    sealScale: 1.14,
+    sealWeightMultiplier: 0.8,
+    minimumSealDetail: 8,
+    laurelHeightFraction: 0.5,
+    laurelGapFraction: 0.26,
+    laurelBoldThreshold: 1.3,
+    minimumDetail: 6,
+    sunburstInnerRadius: 0.41,
+    sunburstOuterRadius: 0.5,
+    sunburstThicknessFraction: 0.35,
+    sunburstMaxSpread: 0.45,
+    beadedRingRadius: 0.455,
+    beadRadiusFraction: 0.018,
     none: CrestTrim_None,
     shield: CrestTrim_Shield,
     line: CrestTrim_Line,
@@ -2904,6 +3135,37 @@ export const CrestTrim = Object.freeze({
         return CrestTrim.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `CrestTrim` and returns a value, one method per member. */
+export interface CrestTrimVisitor<T> {
+    none(): T;
+    shield(): T;
+    line(): T;
+    doubleLine(): T;
+    laurel(): T;
+    sunburst(): T;
+    doubleRing(): T;
+    seal(): T;
+    beaded(): T;
+}
+const crestTrimVisitors: readonly (<T>(visitor: CrestTrimVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.none(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.shield(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.line(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.doubleLine(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.laurel(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.sunburst(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.doubleRing(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.seal(),
+    <T>(visitor: CrestTrimVisitor<T>): T => visitor.beaded(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitCrestTrim<T>(value: CrestTrim, visitor: CrestTrimVisitor<T>): T {
+    const handler = crestTrimVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown CrestTrim tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 /** A member of the core's `CurrentTabCleanup`. Its wire tag is its index in `all`. */
 export interface CurrentTabCleanup {
@@ -4228,18 +4490,31 @@ export interface SpaceBannerPattern {
     readonly name: string;
     readonly title: string;
     readonly drawnSince: CrestVocabulary;
+    readonly isTiled: boolean;
+    readonly rects: readonly BannerRectRegion[];
+    readonly polygons: readonly BannerPolygonRegion[];
 }
 
-const SpaceBannerPattern_Solid: SpaceBannerPattern = Object.freeze({ tag: 0, kind: SpaceBannerPatternKinds.Solid, name: "solid", title: "Solid", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Split: SpaceBannerPattern = Object.freeze({ tag: 1, kind: SpaceBannerPatternKinds.Split, name: "split", title: "Split", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Bands: SpaceBannerPattern = Object.freeze({ tag: 2, kind: SpaceBannerPatternKinds.Bands, name: "bands", title: "Bands", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Diagonal: SpaceBannerPattern = Object.freeze({ tag: 3, kind: SpaceBannerPatternKinds.Diagonal, name: "diagonal", title: "Diagonal", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Chevron: SpaceBannerPattern = Object.freeze({ tag: 4, kind: SpaceBannerPatternKinds.Chevron, name: "chevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Quartered: SpaceBannerPattern = Object.freeze({ tag: 5, kind: SpaceBannerPatternKinds.Quartered, name: "quartered", title: "Quartered", drawnSince: CrestVocabulary_Baseline });
-const SpaceBannerPattern_Stripes: SpaceBannerPattern = Object.freeze({ tag: 6, kind: SpaceBannerPatternKinds.Stripes, name: "stripes", title: "Stripes", drawnSince: CrestVocabulary_Customization });
-const SpaceBannerPattern_Checkered: SpaceBannerPattern = Object.freeze({ tag: 7, kind: SpaceBannerPatternKinds.Checkered, name: "checkered", title: "Checkered", drawnSince: CrestVocabulary_Customization });
-const SpaceBannerPattern_Lozenges: SpaceBannerPattern = Object.freeze({ tag: 8, kind: SpaceBannerPatternKinds.Lozenges, name: "lozenges", title: "Lozenges", drawnSince: CrestVocabulary_Customization });
+const SpaceBannerPattern_Solid: SpaceBannerPattern = Object.freeze({ tag: 0, kind: SpaceBannerPatternKinds.Solid, name: "solid", title: "Solid", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Split: SpaceBannerPattern = Object.freeze({ tag: 1, kind: SpaceBannerPatternKinds.Split, name: "split", title: "Split", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 0.5, height: 1, colorSlot: 0, usesOwnFillBox: true }), Object.freeze({ x: 0.5, y: 0, width: 0.5, height: 1, colorSlot: 1, usesOwnFillBox: true })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Bands: SpaceBannerPattern = Object.freeze({ tag: 2, kind: SpaceBannerPatternKinds.Bands, name: "bands", title: "Bands", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 0.3333333333333333, colorSlot: 0, usesOwnFillBox: true }), Object.freeze({ x: 0, y: 0.3333333333333333, width: 1, height: 0.3333333333333333, colorSlot: 1, usesOwnFillBox: true }), Object.freeze({ x: 0, y: 0.6666666666666666, width: 1, height: 0.3333333333333333, colorSlot: 2, usesOwnFillBox: true })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Diagonal: SpaceBannerPattern = Object.freeze({ tag: 3, kind: SpaceBannerPatternKinds.Diagonal, name: "diagonal", title: "Diagonal", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([Object.freeze({ points: Object.freeze([Object.freeze({ x: 0, y: 0.5 }), Object.freeze({ x: 1, y: 0.34 }), Object.freeze({ x: 1, y: 0.5 }), Object.freeze({ x: 0, y: 0.68 })]), colorSlot: 1 }), Object.freeze({ points: Object.freeze([Object.freeze({ x: 0, y: 0.68 }), Object.freeze({ x: 1, y: 0.5 }), Object.freeze({ x: 1, y: 1 }), Object.freeze({ x: 0, y: 1 })]), colorSlot: 2 })]) });
+const SpaceBannerPattern_Chevron: SpaceBannerPattern = Object.freeze({ tag: 4, kind: SpaceBannerPatternKinds.Chevron, name: "chevron", title: "Chevron", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([Object.freeze({ points: Object.freeze([Object.freeze({ x: 0, y: 0.42 }), Object.freeze({ x: 0.5, y: 0.58 }), Object.freeze({ x: 1, y: 0.42 }), Object.freeze({ x: 1, y: 0.62 }), Object.freeze({ x: 0.5, y: 0.78 }), Object.freeze({ x: 0, y: 0.62 })]), colorSlot: 1 }), Object.freeze({ points: Object.freeze([Object.freeze({ x: 0, y: 0.62 }), Object.freeze({ x: 0.5, y: 0.78 }), Object.freeze({ x: 1, y: 0.62 }), Object.freeze({ x: 1, y: 1 }), Object.freeze({ x: 0, y: 1 })]), colorSlot: 2 })]) });
+const SpaceBannerPattern_Quartered: SpaceBannerPattern = Object.freeze({ tag: 5, kind: SpaceBannerPatternKinds.Quartered, name: "quartered", title: "Quartered", drawnSince: CrestVocabulary_Baseline, isTiled: false, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false }), Object.freeze({ x: 0.5, y: 0, width: 0.5, height: 0.5, colorSlot: 1, usesOwnFillBox: false }), Object.freeze({ x: 0, y: 0.5, width: 0.5, height: 0.5, colorSlot: 2, usesOwnFillBox: false })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Stripes: SpaceBannerPattern = Object.freeze({ tag: 6, kind: SpaceBannerPatternKinds.Stripes, name: "stripes", title: "Stripes", drawnSince: CrestVocabulary_Customization, isTiled: true, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Checkered: SpaceBannerPattern = Object.freeze({ tag: 7, kind: SpaceBannerPatternKinds.Checkered, name: "checkered", title: "Checkered", drawnSince: CrestVocabulary_Customization, isTiled: true, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([]) });
+const SpaceBannerPattern_Lozenges: SpaceBannerPattern = Object.freeze({ tag: 8, kind: SpaceBannerPatternKinds.Lozenges, name: "lozenges", title: "Lozenges", drawnSince: CrestVocabulary_Customization, isTiled: true, rects: Object.freeze([Object.freeze({ x: 0, y: 0, width: 1, height: 1, colorSlot: 0, usesOwnFillBox: false })]), polygons: Object.freeze([]) });
 export const SpaceBannerPattern = Object.freeze({
+    minimumCellSize: 16,
+    cellsAcrossWidth: 5,
+    maximumGridExtent: 200,
+    tileOpacity: 0.35,
+    reducedTransparencyMinimumStrength: 0.85,
+    reducedTransparencyMinimumFade: 0.42,
+    readabilityFadeFactor: 0.55,
+    increasedContrastFadeBonus: 0.1,
+    maximumReadabilityFade: 0.7,
+    fullGrainOpacity: 0.38,
     solid: SpaceBannerPattern_Solid,
     split: SpaceBannerPattern_Split,
     bands: SpaceBannerPattern_Bands,
@@ -4254,6 +4529,37 @@ export const SpaceBannerPattern = Object.freeze({
         return SpaceBannerPattern.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `SpaceBannerPattern` and returns a value, one method per member. */
+export interface SpaceBannerPatternVisitor<T> {
+    solid(): T;
+    split(): T;
+    bands(): T;
+    diagonal(): T;
+    chevron(): T;
+    quartered(): T;
+    stripes(): T;
+    checkered(): T;
+    lozenges(): T;
+}
+const spaceBannerPatternVisitors: readonly (<T>(visitor: SpaceBannerPatternVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.solid(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.split(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.bands(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.diagonal(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.chevron(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.quartered(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.stripes(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.checkered(),
+    <T>(visitor: SpaceBannerPatternVisitor<T>): T => visitor.lozenges(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitSpaceBannerPattern<T>(value: SpaceBannerPattern, visitor: SpaceBannerPatternVisitor<T>): T {
+    const handler = spaceBannerPatternVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown SpaceBannerPattern tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 export enum SpaceThemeModeKinds {
     Banner = "Banner",
@@ -4278,6 +4584,23 @@ export const SpaceThemeMode = Object.freeze({
         return SpaceThemeMode.all.find(member => member.name === name);
     },
 });
+
+/** Visits each member of `SpaceThemeMode` and returns a value, one method per member. */
+export interface SpaceThemeModeVisitor<T> {
+    banner(): T;
+    gradient(): T;
+}
+const spaceThemeModeVisitors: readonly (<T>(visitor: SpaceThemeModeVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: SpaceThemeModeVisitor<T>): T => visitor.banner(),
+    <T>(visitor: SpaceThemeModeVisitor<T>): T => visitor.gradient(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitSpaceThemeMode<T>(value: SpaceThemeMode, visitor: SpaceThemeModeVisitor<T>): T {
+    const handler = spaceThemeModeVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown SpaceThemeMode tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 export enum SpaceIconStyleKinds {
     SimpleSymbol = "SimpleSymbol",
@@ -9492,6 +9815,20 @@ export function BannerPatternEdit(fields: Omit<BannerPatternEdit, "$kind">): Ban
     return { $kind: "BannerPatternEdit", ...fields };
 }
 
+export interface BannerPolygonRegion {
+    readonly points: readonly CrestPoint[];
+    readonly colorSlot: number;
+}
+
+export interface BannerRectRegion {
+    readonly x: number;
+    readonly y: number;
+    readonly width: number;
+    readonly height: number;
+    readonly colorSlot: number;
+    readonly usesOwnFillBox: boolean;
+}
+
 export interface BeforeUnloadAnswered {
     readonly $kind: "BeforeUnloadAnswered";
     readonly pageId: string;
@@ -11366,6 +11703,12 @@ export function CrestFinishEdit(fields: Omit<CrestFinishEdit, "$kind">): CrestFi
     return { $kind: "CrestFinishEdit", ...fields };
 }
 
+export interface CrestFinishStop {
+    readonly isHighlight: boolean;
+    readonly opacity: number;
+    readonly offset: number;
+}
+
 export interface CrestLayerFillEdit {
     readonly $kind: "CrestLayerFillEdit";
     readonly layer: CrestLayer;
@@ -11382,6 +11725,26 @@ export interface CrestLayerPaint {
     readonly enablingStep: CrestStudioStep;
     readonly title: string;
     readonly enablingHint: string;
+}
+
+export interface CrestPoint {
+    readonly x: number;
+    readonly y: number;
+}
+
+export interface CrestShadow {
+    readonly dropFraction: number;
+    readonly blurFraction: number;
+    readonly red: number;
+    readonly green: number;
+    readonly blue: number;
+    readonly opacity: number;
+    readonly liftsFigureOnly: boolean;
+}
+
+export interface CrestTrimRing {
+    readonly scale: number;
+    readonly weightMultiplier: number;
 }
 
 export interface CurrentTabsOnly {
@@ -29913,6 +30276,37 @@ export function writeBannerPatternEdit(writer: WireWriter, value: BannerPatternE
     writeSpaceBannerPattern(writer, value.pattern);
 }
 
+export function readBannerPolygonRegion(reader: WireReader): BannerPolygonRegion {
+    const points = reader.readList(() => readCrestPoint(reader));
+    const colorSlot = reader.readInt32();
+    return { points, colorSlot };
+}
+export function writeBannerPolygonRegion(writer: WireWriter, value: BannerPolygonRegion): void {
+    writer.writeCount(value.points.length);
+    for (const pointsItem of value.points) {
+        writeCrestPoint(writer, pointsItem);
+    }
+    writer.writeInt32(value.colorSlot);
+}
+
+export function readBannerRectRegion(reader: WireReader): BannerRectRegion {
+    const x = reader.readDouble();
+    const y = reader.readDouble();
+    const width = reader.readDouble();
+    const height = reader.readDouble();
+    const colorSlot = reader.readInt32();
+    const usesOwnFillBox = reader.readBool();
+    return { x, y, width, height, colorSlot, usesOwnFillBox };
+}
+export function writeBannerRectRegion(writer: WireWriter, value: BannerRectRegion): void {
+    writer.writeDouble(value.x);
+    writer.writeDouble(value.y);
+    writer.writeDouble(value.width);
+    writer.writeDouble(value.height);
+    writer.writeInt32(value.colorSlot);
+    writer.writeBool(value.usesOwnFillBox);
+}
+
 export function readBeforeUnloadAnswered(reader: WireReader): BeforeUnloadAnswered {
     const pageId = reader.readGuid();
     const proceeds = reader.readBool();
@@ -32677,6 +33071,18 @@ export function writeCrestFinishEdit(writer: WireWriter, value: CrestFinishEdit)
     writeCrestFinishChoice(writer, value.finish);
 }
 
+export function readCrestFinishStop(reader: WireReader): CrestFinishStop {
+    const isHighlight = reader.readBool();
+    const opacity = reader.readDouble();
+    const offset = reader.readDouble();
+    return { isHighlight, opacity, offset };
+}
+export function writeCrestFinishStop(writer: WireWriter, value: CrestFinishStop): void {
+    writer.writeBool(value.isHighlight);
+    writer.writeDouble(value.opacity);
+    writer.writeDouble(value.offset);
+}
+
 export function readCrestLayerFillEdit(reader: WireReader): CrestLayerFillEdit {
     const layer = readCrestLayer(reader);
     const fill = readColorFill(reader);
@@ -32695,6 +33101,46 @@ export function readCrestLayerPaint(reader: WireReader): CrestLayerPaint {
     const title = readStudioText(reader);
     const enablingHint = readStudioText(reader);
     return { layer, fill, isDrawn, enablingStep, title, enablingHint };
+}
+
+export function readCrestPoint(reader: WireReader): CrestPoint {
+    const x = reader.readDouble();
+    const y = reader.readDouble();
+    return { x, y };
+}
+export function writeCrestPoint(writer: WireWriter, value: CrestPoint): void {
+    writer.writeDouble(value.x);
+    writer.writeDouble(value.y);
+}
+
+export function readCrestShadow(reader: WireReader): CrestShadow {
+    const dropFraction = reader.readDouble();
+    const blurFraction = reader.readDouble();
+    const red = reader.readInt32();
+    const green = reader.readInt32();
+    const blue = reader.readInt32();
+    const opacity = reader.readDouble();
+    const liftsFigureOnly = reader.readBool();
+    return { dropFraction, blurFraction, red, green, blue, opacity, liftsFigureOnly };
+}
+export function writeCrestShadow(writer: WireWriter, value: CrestShadow): void {
+    writer.writeDouble(value.dropFraction);
+    writer.writeDouble(value.blurFraction);
+    writer.writeInt32(value.red);
+    writer.writeInt32(value.green);
+    writer.writeInt32(value.blue);
+    writer.writeDouble(value.opacity);
+    writer.writeBool(value.liftsFigureOnly);
+}
+
+export function readCrestTrimRing(reader: WireReader): CrestTrimRing {
+    const scale = reader.readDouble();
+    const weightMultiplier = reader.readDouble();
+    return { scale, weightMultiplier };
+}
+export function writeCrestTrimRing(writer: WireWriter, value: CrestTrimRing): void {
+    writer.writeDouble(value.scale);
+    writer.writeDouble(value.weightMultiplier);
 }
 
 export function readCurrentTabsOnly(reader: WireReader): CurrentTabsOnly {
