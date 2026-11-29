@@ -2318,6 +2318,58 @@ extension PlatformAction {
     }
 }
 
+/// A `SettingsCommit` value carried by the core.
+enum SettingsCommit: Sendable {
+    case settingsConfirmedCommit(SettingsConfirmedCommit)
+    case settingsImmediateCommit(SettingsImmediateCommit)
+}
+
+/// Performs each case of `SettingsCommit`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsCommitPerformer {
+    func settingsConfirmedCommit(_ value: SettingsConfirmedCommit)
+    func settingsImmediateCommit(_ value: SettingsImmediateCommit)
+}
+
+extension SettingsCommit {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any SettingsCommitPerformer) {
+        switch self {
+        case .settingsConfirmedCommit(let value): performer.settingsConfirmedCommit(value)
+        case .settingsImmediateCommit(let value): performer.settingsImmediateCommit(value)
+        }
+    }
+}
+
+/// A `SettingsControl` value carried by the core.
+enum SettingsControl: Sendable {
+    case settingsMenuControl(SettingsMenuControl)
+    case settingsSurfaceControl(SettingsSurfaceControl)
+    case settingsSwitchControl(SettingsSwitchControl)
+}
+
+/// Visits each case of `SettingsControl` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsControlVisitor<Result> {
+    associatedtype Result
+    func settingsMenuControl(_ value: SettingsMenuControl) -> Result
+    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
+    func settingsSwitchControl(_ value: SettingsSwitchControl) -> Result
+}
+
+extension SettingsControl {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: SettingsControlVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
+        case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
+        case .settingsSwitchControl(let value): visitor.settingsSwitchControl(value)
+        }
+    }
+}
+
 /// A `UtilityListAnswer` value carried by the core.
 enum UtilityListAnswer: Equatable, Sendable {
     case utilityListEmpty(UtilityListEmpty)
@@ -3697,6 +3749,11 @@ struct ChooseMenuEntry: Intent, Equatable, Sendable {
     let context: CommandContext
 }
 
+struct ChooseNewTabPosition: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let position: NewTabPosition
+}
+
 struct ChoosePeekModifier: Intent, LinkIntent, Equatable, Sendable {
     let modifier: LinkPeekModifier
 }
@@ -3705,8 +3762,18 @@ struct ChoosePinLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
     let layout: PinLayout
 }
 
+struct ChoosePinnedTabClose: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let policy: SavedTabClosePolicy
+}
+
 struct ChooseQuickWindowArchivePolicy: Intent, LinkIntent, Equatable, Sendable {
     let policy: QuickWindowArchivePolicy
+}
+
+struct ChooseSavedTabClose: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let policy: SavedTabClosePolicy
 }
 
 struct ChooseSelectedTabStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
@@ -3744,6 +3811,11 @@ struct ChooseSpaceIconDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendab
 
 struct ChooseSpaceIconSizing: Intent, DeviceAppearanceIntent, Equatable, Sendable {
     let sizing: SpaceIconSizing
+}
+
+struct ChooseStartupBehavior: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let behavior: StartupBehavior
 }
 
 struct ChooseSurfaceMaterial: Intent, DeviceAppearanceIntent, Equatable, Sendable {
@@ -9337,6 +9409,12 @@ struct SetAgents: Intent, AgentIntent, Equatable, Sendable {
     let isOn: Bool
 }
 
+struct SetAppPreferenceSwitch: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let choice: AppPreferenceSwitch
+    let isOn: Bool
+}
+
 struct SetAppPreferences: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let preferences: AppPreferences
@@ -9551,6 +9629,66 @@ struct SettingsCatalogAnswer: Equatable, Sendable {
     let trailing: [SettingsDestination]
     let offered: [SettingsDestination]
     let spaceTabs: [SettingsSpaceTab]
+}
+
+struct SettingsConfirmedCommit: Sendable {
+    let title: String
+    let message: String
+    let confirmTitle: String
+    let isDestructive: Bool
+    let intent: any Intent
+}
+
+struct SettingsImmediateCommit: Sendable {
+    let intent: any Intent
+}
+
+struct SettingsMenuControl: Sendable {
+    let options: [SettingsOption]
+}
+
+struct SettingsOption: Sendable {
+    let title: String
+    let icon: MenuIcon?
+    let isSelected: Bool
+    let select: SettingsCommit
+}
+
+struct SettingsPageContent: Query, Equatable, Sendable {
+    typealias Answer = SettingsPageContentAnswer
+
+    let destination: SettingsDestination
+    let workspaceID: UUID
+    let systemFeatures: [OperatingSystemFeature]
+}
+
+struct SettingsPageContentAnswer: Sendable {
+    let title: String
+    let sections: [SettingsPageSection]
+}
+
+struct SettingsPageSection: Sendable {
+    let section: SettingsSection
+    let title: String?
+    let footer: String?
+    let rows: [SettingsRow]
+}
+
+struct SettingsRow: Sendable {
+    let item: SettingsItem
+    let title: String
+    let subtitle: String?
+    let isEnabled: Bool
+    let control: SettingsControl
+}
+
+struct SettingsSurfaceControl: Equatable, Sendable {
+    let surface: SettingsSurface
+}
+
+struct SettingsSwitchControl: Sendable {
+    let isOn: Bool
+    let toggle: SettingsCommit
 }
 
 struct SettleAuthentication: Equatable, Sendable {
@@ -12458,6 +12596,79 @@ struct AppMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.keys = keys
+        }
+    }
+}
+
+/// The members of the core's `AppPreferenceSwitch`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOn`, `setting`.
+struct AppPreferenceSwitch: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let offersTranslation = AppPreferenceSwitch(tag: 0, name: "offersTranslation")
+    static let automaticallyTranslates = AppPreferenceSwitch(tag: 1, name: "automaticallyTranslates")
+    static let checksSpelling = AppPreferenceSwitch(tag: 2, name: "checksSpelling")
+    static let automaticallyEntersPictureInPicture = AppPreferenceSwitch(
+        tag: 3,
+        name: "automaticallyEntersPictureInPicture"
+    )
+    static let floatsVideoOnAppSwitch = AppPreferenceSwitch(tag: 4, name: "floatsVideoOnAppSwitch")
+    static let floatsVideoOnDesktopSwitch = AppPreferenceSwitch(tag: 5, name: "floatsVideoOnDesktopSwitch")
+    static let floatsMutedVideo = AppPreferenceSwitch(tag: 6, name: "floatsMutedVideo")
+    static let redocksVideoOnFocus = AppPreferenceSwitch(tag: 7, name: "redocksVideoOnFocus")
+    static let automaticallyShowsDeveloperToolbar = AppPreferenceSwitch(
+        tag: 8,
+        name: "automaticallyShowsDeveloperToolbar"
+    )
+    static let confirmsQuit = AppPreferenceSwitch(tag: 9, name: "confirmsQuit")
+    static let newTabsJoinFolder = AppPreferenceSwitch(tag: 10, name: "newTabsJoinFolder")
+    static let unloadedSavedTabsStay = AppPreferenceSwitch(tag: 11, name: "unloadedSavedTabsStay")
+    static let savedTabFaviconReturnsToSavedURL = AppPreferenceSwitch(tag: 12, name: "savedTabFaviconReturnsToSavedUrl")
+    static let splitFocusFollowsMouse = AppPreferenceSwitch(tag: 13, name: "splitFocusFollowsMouse")
+    static let showsRecentTabs = AppPreferenceSwitch(tag: 14, name: "showsRecentTabs")
+
+    static let all: [AppPreferenceSwitch] = [
+        offersTranslation,
+        automaticallyTranslates,
+        checksSpelling,
+        automaticallyEntersPictureInPicture,
+        floatsVideoOnAppSwitch,
+        floatsVideoOnDesktopSwitch,
+        floatsMutedVideo,
+        redocksVideoOnFocus,
+        automaticallyShowsDeveloperToolbar,
+        confirmsQuit,
+        newTabsJoinFolder,
+        unloadedSavedTabsStay,
+        savedTabFaviconReturnsToSavedURL,
+        splitFocusFollowsMouse,
+        showsRecentTabs
+    ]
+
+    static func named(_ name: String?) -> AppPreferenceSwitch? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppPreferenceSwitch, rhs: AppPreferenceSwitch) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
         }
     }
 }
@@ -18431,7 +18642,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsQuickWindows: true,
         supportsSystemShare: true,
         supportsTabSharing: false,
-        supportsTabTidying: false,
+        supportsTabTidying: true,
         supportsMultipleWindows: true,
         supportsSplitView: true,
         offersSplitInSiteControls: false,
@@ -23140,6 +23351,42 @@ struct OneTimeCodeStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `OperatingSystemFeature`. A member's wire tag is its index in `all`.
+struct OperatingSystemFeature: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let automaticTranslation = OperatingSystemFeature(tag: 0, name: "automaticTranslation")
+
+    static let all: [OperatingSystemFeature] = [automaticTranslation]
+
+    static func named(_ name: String?) -> OperatingSystemFeature? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: OperatingSystemFeature, rhs: OperatingSystemFeature) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
 /// The members of the core's `PageExportFailure`. A member's wire tag is its index in `all`.
 struct PageExportFailure: Hashable, Sendable {
     let tag: Int
@@ -26936,6 +27183,458 @@ struct SettingsDestination: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SettingsFootnote`. A member's wire tag is its index in `all`.
+struct SettingsFootnote: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let spellingAppliesAfterRestart = SettingsFootnote(
+        tag: 0,
+        name: "spellingAppliesAfterRestart",
+        text: LocalizedStringResource("Spelling changes apply after Crest restarts.")
+    )
+    static let localPages = SettingsFootnote(
+        tag: 1,
+        name: "localPages",
+        text: LocalizedStringResource("Local pages are localhost, private network addresses, .local, .test and files.")
+    )
+    static let translationLanguagesInSystemSettings = SettingsFootnote(
+        tag: 2,
+        name: "translationLanguagesInSystemSettings",
+        text: LocalizedStringResource("Add languages in System Settings › General › Language & Region.")
+    )
+    static let translationLanguagesInTranslateApp = SettingsFootnote(
+        tag: 3,
+        name: "translationLanguagesInTranslateApp",
+        text: LocalizedStringResource("Download languages in the Translate app.")
+    )
+
+    static let all: [SettingsFootnote] = [
+        spellingAppliesAfterRestart,
+        localPages,
+        translationLanguagesInSystemSettings,
+        translationLanguagesInTranslateApp
+    ]
+
+    static func named(_ name: String?) -> SettingsFootnote? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsFootnote, rhs: SettingsFootnote) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `SettingsItem`. A member's wire tag is its index in `all`.
+struct SettingsItem: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var subtitle: LocalizedStringResource? { facts.subtitle }
+    var accessibilityIdentifier: String? { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        subtitle: LocalizedStringResource?,
+        accessibilityIdentifier: String?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, subtitle: subtitle, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let defaultBrowser = SettingsItem(
+        tag: 0,
+        name: "defaultBrowser",
+        title: LocalizedStringResource("Default browser"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let startupBehavior = SettingsItem(
+        tag: 1,
+        name: "startupBehavior",
+        title: LocalizedStringResource("When Crest opens"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let startsOnNewTab = SettingsItem(
+        tag: 2,
+        name: "startsOnNewTab",
+        title: LocalizedStringResource("Start on new tab"),
+        subtitle: nil,
+        accessibilityIdentifier: "start-on-new-tab"
+    )
+    static let defaultSpace = SettingsItem(
+        tag: 3,
+        name: "defaultSpace",
+        title: LocalizedStringResource("Default Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-space-picker"
+    )
+    static let allowsFloatingSidebar = SettingsItem(
+        tag: 4,
+        name: "allowsFloatingSidebar",
+        title: LocalizedStringResource("Allow floating sidebar"),
+        subtitle: nil,
+        accessibilityIdentifier: "allow-floating-sidebar"
+    )
+    static let offersTranslation = SettingsItem(
+        tag: 5,
+        name: "offersTranslation",
+        title: LocalizedStringResource("Offer to translate pages"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let automaticallyTranslates = SettingsItem(
+        tag: 6,
+        name: "automaticallyTranslates",
+        title: LocalizedStringResource("Translate automatically"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-translation-toggle"
+    )
+    static let translationLanguages = SettingsItem(
+        tag: 7,
+        name: "translationLanguages",
+        title: LocalizedStringResource("Translate automatically from"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let checksSpelling = SettingsItem(
+        tag: 8,
+        name: "checksSpelling",
+        title: LocalizedStringResource("Check spelling"),
+        subtitle: nil,
+        accessibilityIdentifier: "continuous-spell-checking-toggle"
+    )
+    static let pictureInPicturePreview = SettingsItem(
+        tag: 9,
+        name: "pictureInPicturePreview",
+        title: LocalizedStringResource("Picture in Picture preview"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsPictureInPictureBorder = SettingsItem(
+        tag: 10,
+        name: "showsPictureInPictureBorder",
+        title: LocalizedStringResource("Show border"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-window-border"
+    )
+    static let usesSquarePictureInPictureCorners = SettingsItem(
+        tag: 11,
+        name: "usesSquarePictureInPictureCorners",
+        title: LocalizedStringResource("Square corners"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-square-corners"
+    )
+    static let automaticallyEntersPictureInPicture = SettingsItem(
+        tag: 12,
+        name: "automaticallyEntersPictureInPicture",
+        title: LocalizedStringResource("When switching tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-picture-in-picture-toggle"
+    )
+    static let floatsVideoOnAppSwitch = SettingsItem(
+        tag: 13,
+        name: "floatsVideoOnAppSwitch",
+        title: LocalizedStringResource("When switching apps"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let floatsVideoOnDesktopSwitch = SettingsItem(
+        tag: 14,
+        name: "floatsVideoOnDesktopSwitch",
+        title: LocalizedStringResource("When leaving Crest’s desktop"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let floatsMutedVideo = SettingsItem(
+        tag: 15,
+        name: "floatsMutedVideo",
+        title: LocalizedStringResource("Float muted videos"),
+        subtitle: nil,
+        accessibilityIdentifier: "picture-in-picture-muted-video"
+    )
+    static let redocksVideoOnFocus = SettingsItem(
+        tag: 16,
+        name: "redocksVideoOnFocus",
+        title: LocalizedStringResource("Return video when its tab regains focus"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let automaticallyShowsDeveloperToolbar = SettingsItem(
+        tag: 17,
+        name: "automaticallyShowsDeveloperToolbar",
+        title: LocalizedStringResource("Developer toolbar on local pages"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-developer-toolbar-toggle"
+    )
+    static let confirmsQuit = SettingsItem(
+        tag: 18,
+        name: "confirmsQuit",
+        title: LocalizedStringResource("Ask before quitting"),
+        subtitle: nil,
+        accessibilityIdentifier: "ask-before-quitting"
+    )
+    static let focusesNewTabs = SettingsItem(
+        tag: 19,
+        name: "focusesNewTabs",
+        title: LocalizedStringResource("Switch to tabs opened from links"),
+        subtitle: LocalizedStringResource("Hold Shift as you open a link to do the opposite."),
+        accessibilityIdentifier: "focus-new-tabs-opened-from-links-toggle"
+    )
+    static let followsMovedTabs = SettingsItem(
+        tag: 20,
+        name: "followsMovedTabs",
+        title: LocalizedStringResource("Follow tabs moved to another Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "follow-tabs-moved-to-another-space-toggle"
+    )
+    static let newTabPosition = SettingsItem(
+        tag: 21,
+        name: "newTabPosition",
+        title: LocalizedStringResource("Open new tabs at"),
+        subtitle: nil,
+        accessibilityIdentifier: "new-tab-position"
+    )
+    static let newTabsJoinFolder = SettingsItem(
+        tag: 22,
+        name: "newTabsJoinFolder",
+        title: LocalizedStringResource("Open new tabs in the current folder"),
+        subtitle: nil,
+        accessibilityIdentifier: "new-tabs-join-folder-toggle"
+    )
+    static let pinnedTabClose = SettingsItem(
+        tag: 23,
+        name: "pinnedTabClose",
+        title: LocalizedStringResource("Pinned tabs after closing"),
+        subtitle: nil,
+        accessibilityIdentifier: "pinned-tab-close-policy"
+    )
+    static let savedTabClose = SettingsItem(
+        tag: 24,
+        name: "savedTabClose",
+        title: LocalizedStringResource("Saved tabs after closing"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-close-policy"
+    )
+    static let unloadedSavedTabsStay = SettingsItem(
+        tag: 25,
+        name: "unloadedSavedTabsStay",
+        title: LocalizedStringResource("Keep saved tabs after unloading"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-unload-keeps-tab"
+    )
+    static let savedTabFaviconReturnsToSavedURL = SettingsItem(
+        tag: 26,
+        name: "savedTabFaviconReturnsToSavedUrl",
+        title: LocalizedStringResource("Click the favicon to return to the saved URL"),
+        subtitle: nil,
+        accessibilityIdentifier: "saved-tab-favicon-root-return"
+    )
+    static let splitFocusFollowsMouse = SettingsItem(
+        tag: 27,
+        name: "splitFocusFollowsMouse",
+        title: LocalizedStringResource("Focus follows pointer"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsRecentTabs = SettingsItem(
+        tag: 28,
+        name: "showsRecentTabs",
+        title: LocalizedStringResource("Show recent tabs while switching"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabTidying = SettingsItem(
+        tag: 29,
+        name: "tabTidying",
+        title: LocalizedStringResource("Offer Tidy for open tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "offer-tab-tidying-toggle"
+    )
+    static let sidebarWidgets = SettingsItem(
+        tag: 30,
+        name: "sidebarWidgets",
+        title: LocalizedStringResource("Sidebar widgets"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+
+    static let all: [SettingsItem] = [
+        defaultBrowser,
+        startupBehavior,
+        startsOnNewTab,
+        defaultSpace,
+        allowsFloatingSidebar,
+        offersTranslation,
+        automaticallyTranslates,
+        translationLanguages,
+        checksSpelling,
+        pictureInPicturePreview,
+        showsPictureInPictureBorder,
+        usesSquarePictureInPictureCorners,
+        automaticallyEntersPictureInPicture,
+        floatsVideoOnAppSwitch,
+        floatsVideoOnDesktopSwitch,
+        floatsMutedVideo,
+        redocksVideoOnFocus,
+        automaticallyShowsDeveloperToolbar,
+        confirmsQuit,
+        focusesNewTabs,
+        followsMovedTabs,
+        newTabPosition,
+        newTabsJoinFolder,
+        pinnedTabClose,
+        savedTabClose,
+        unloadedSavedTabsStay,
+        savedTabFaviconReturnsToSavedURL,
+        splitFocusFollowsMouse,
+        showsRecentTabs,
+        tabTidying,
+        sidebarWidgets
+    ]
+
+    static func named(_ name: String?) -> SettingsItem? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsItem, rhs: SettingsItem) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let subtitle: LocalizedStringResource?
+        let accessibilityIdentifier: String?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            subtitle: LocalizedStringResource?,
+            accessibilityIdentifier: String?
+        ) {
+            self.name = name
+            self.title = title
+            self.subtitle = subtitle
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// The members of the core's `SettingsSection`. A member's wire tag is its index in `all`.
+struct SettingsSection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource? { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource?) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let defaultBrowser = SettingsSection(tag: 0, name: "defaultBrowser", title: nil)
+    static let startup = SettingsSection(tag: 1, name: "startup", title: LocalizedStringResource("Startup"))
+    static let sidebar = SettingsSection(tag: 2, name: "sidebar", title: LocalizedStringResource("Sidebar"))
+    static let translation = SettingsSection(tag: 3, name: "translation", title: LocalizedStringResource("Translation"))
+    static let translationLanguages = SettingsSection(
+        tag: 4,
+        name: "translationLanguages",
+        title: LocalizedStringResource("Translate automatically from")
+    )
+    static let webpages = SettingsSection(tag: 5, name: "webpages", title: LocalizedStringResource("Webpages"))
+    static let pictureInPicture = SettingsSection(
+        tag: 6,
+        name: "pictureInPicture",
+        title: LocalizedStringResource("Picture in Picture")
+    )
+    static let developer = SettingsSection(tag: 7, name: "developer", title: LocalizedStringResource("Developer"))
+    static let quitting = SettingsSection(tag: 8, name: "quitting", title: LocalizedStringResource("Quitting"))
+    static let newTabs = SettingsSection(tag: 9, name: "newTabs", title: LocalizedStringResource("New tabs"))
+    static let pinnedAndSavedTabs = SettingsSection(
+        tag: 10,
+        name: "pinnedAndSavedTabs",
+        title: LocalizedStringResource("Pinned and saved tabs")
+    )
+    static let splitView = SettingsSection(tag: 11, name: "splitView", title: LocalizedStringResource("Split View"))
+    static let switching = SettingsSection(tag: 12, name: "switching", title: LocalizedStringResource("Switching"))
+    static let tidy = SettingsSection(tag: 13, name: "tidy", title: LocalizedStringResource("Tidy"))
+    static let sidebarWidgets = SettingsSection(
+        tag: 14,
+        name: "sidebarWidgets",
+        title: LocalizedStringResource("Sidebar widgets")
+    )
+
+    static let all: [SettingsSection] = [
+        defaultBrowser,
+        startup,
+        sidebar,
+        translation,
+        translationLanguages,
+        webpages,
+        pictureInPicture,
+        developer,
+        quitting,
+        newTabs,
+        pinnedAndSavedTabs,
+        splitView,
+        switching,
+        tidy,
+        sidebarWidgets
+    ]
+
+    static func named(_ name: String?) -> SettingsSection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSection, rhs: SettingsSection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource?
+
+        init(name: String, title: LocalizedStringResource?) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
 /// The members of the core's `SettingsSidebarPlacement`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `listsInLeading`, `listsInTrailing`.
 struct SettingsSidebarPlacement: Hashable, Sendable {
@@ -27071,6 +27770,78 @@ struct SettingsSpaceTab: Hashable, Sendable {
             self.searchTerms = searchTerms
             self.destination = destination
             self.requiredCapability = requiredCapability
+        }
+    }
+}
+
+/// The members of the core's `SettingsSurface`. A member's wire tag is its index in `all`.
+struct SettingsSurface: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let defaultBrowser = SettingsSurface(tag: 0, name: "defaultBrowser")
+    static let translationLanguages = SettingsSurface(tag: 1, name: "translationLanguages")
+    static let pictureInPicturePreview = SettingsSurface(tag: 2, name: "pictureInPicturePreview")
+    static let tabTidying = SettingsSurface(tag: 3, name: "tabTidying")
+    static let sidebarWidgets = SettingsSurface(tag: 4, name: "sidebarWidgets")
+
+    static let all: [SettingsSurface] = [
+        defaultBrowser,
+        translationLanguages,
+        pictureInPicturePreview,
+        tabTidying,
+        sidebarWidgets
+    ]
+
+    static func named(_ name: String?) -> SettingsSurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSurface, rhs: SettingsSurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// Visits each member of `SettingsSurface` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SettingsSurfaceVisitor<Result> {
+    associatedtype Result
+    func defaultBrowser() -> Result
+    func translationLanguages() -> Result
+    func pictureInPicturePreview() -> Result
+    func tabTidying() -> Result
+    func sidebarWidgets() -> Result
+}
+
+extension SettingsSurface {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SettingsSurfaceVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.defaultBrowser.tag: visitor.defaultBrowser()
+        case Self.translationLanguages.tag: visitor.translationLanguages()
+        case Self.pictureInPicturePreview.tag: visitor.pictureInPicturePreview()
+        case Self.tabTidying.tag: visitor.tabTidying()
+        case Self.sidebarWidgets.tag: visitor.sidebarWidgets()
+        default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
 }
