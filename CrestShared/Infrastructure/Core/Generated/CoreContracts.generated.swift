@@ -57,6 +57,9 @@ protocol CloudTransportIntent: Intent {}
 /// The members of `Intent` that derive from the core's `DataDeletionIntent`.
 protocol DataDeletionIntent: Intent {}
 
+/// The members of `Intent` that derive from the core's `DeviceAppearanceIntent`.
+protocol DeviceAppearanceIntent: Intent {}
+
 /// The members of `Intent` that derive from the core's `DevicePreferenceIntent`.
 protocol DevicePreferenceIntent: Intent {}
 
@@ -136,6 +139,7 @@ enum Change: Equatable, Sendable {
     case cloudTransportChanged(CloudTransportChanged)
     case contentRuleListsChanged(ContentRuleListsChanged)
     case dataDeleted(DataDeleted)
+    case deviceAppearanceChanged(DeviceAppearanceChanged)
     case downloadApprovalAsked(DownloadApprovalAsked)
     case downloadDestinationAsked(DownloadDestinationAsked)
     case downloadPreferencesChanged(DownloadPreferencesChanged)
@@ -258,6 +262,11 @@ enum Change: Equatable, Sendable {
     /// The `DataDeleted` this change carries, or nil for another member.
     var dataDeleted: DataDeleted? {
         if case .dataDeleted(let value) = self { value } else { nil }
+    }
+
+    /// The `DeviceAppearanceChanged` this change carries, or nil for another member.
+    var deviceAppearanceChanged: DeviceAppearanceChanged? {
+        if case .deviceAppearanceChanged(let value) = self { value } else { nil }
     }
 
     /// The `DownloadApprovalAsked` this change carries, or nil for another member.
@@ -2377,6 +2386,7 @@ extension Change {
         case .cloudTransportChanged(let change): change.apply(to: state)
         case .contentRuleListsChanged(let change): change.apply(to: state)
         case .dataDeleted(let change): change.apply(to: state)
+        case .deviceAppearanceChanged(let change): change.apply(to: state)
         case .downloadApprovalAsked(let change): change.apply(to: state)
         case .downloadDestinationAsked(let change): change.apply(to: state)
         case .downloadPreferencesChanged(let change): change.apply(to: state)
@@ -2463,6 +2473,7 @@ extension Change {
         case .cloudTransportChanged(let change): change.apply(to: core, in: &batch)
         case .contentRuleListsChanged(let change): change.apply(to: core, in: &batch)
         case .dataDeleted(let change): change.apply(to: core, in: &batch)
+        case .deviceAppearanceChanged(let change): change.apply(to: core, in: &batch)
         case .downloadApprovalAsked(let change): change.apply(to: core, in: &batch)
         case .downloadDestinationAsked(let change): change.apply(to: core, in: &batch)
         case .downloadPreferencesChanged(let change): change.apply(to: core, in: &batch)
@@ -2549,6 +2560,7 @@ extension Change {
         case .cloudTransportChanged(let change): change.note(in: &receipts)
         case .contentRuleListsChanged(let change): change.note(in: &receipts)
         case .dataDeleted(let change): change.note(in: &receipts)
+        case .deviceAppearanceChanged(let change): change.note(in: &receipts)
         case .downloadApprovalAsked(let change): change.note(in: &receipts)
         case .downloadDestinationAsked(let change): change.note(in: &receipts)
         case .downloadPreferencesChanged(let change): change.note(in: &receipts)
@@ -2683,6 +2695,17 @@ struct AddTabToSidebarSelection: Equatable, Sendable {
     let tabID: UUID
 }
 
+struct AddressAppearance: Equatable, Sendable {
+    var fill: Double
+    var border: Double
+    var usesAccentWhenEditing: Bool
+    var animatesIntoCommandPalette: Bool
+    var tintsPaletteWithSpaceAccent: Bool
+    var showsCopyURLButton: Bool
+    var display: AddressDisplay
+    var color: BrandColor?
+}
+
 struct AddressCompletion: Equatable, Sendable {
     let typed: String
     let suffix: String
@@ -2714,6 +2737,10 @@ struct AddressRecord: Equatable, Sendable, Identifiable {
     var country: String
     var phone: String
     var email: String
+}
+
+struct AdoptDeviceAppearance: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let legacy: DeviceAppearance.Seed?
 }
 
 struct AdoptDevicePreferences: Intent, DevicePreferenceIntent, Equatable, Sendable {
@@ -3635,8 +3662,24 @@ struct CheckedCredential: Equatable, Sendable, Identifiable {
     var password: String
 }
 
+struct ChooseAddressBarPlacement: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let placement: AddressBarPlacement
+}
+
+struct ChooseAddressDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let display: AddressDisplay
+}
+
+struct ChooseAppearanceMode: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let mode: AppearanceMode
+}
+
 struct ChooseCloudCopy: Intent, CloudSyncControlIntent, Equatable, Sendable {
     let usesCloud: Bool
+}
+
+struct ChooseCornerRadius: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let preset: CornerRadiusPreset
 }
 
 struct ChooseExternalLinkDestination: Intent, LinkIntent, Equatable, Sendable {
@@ -3658,8 +3701,16 @@ struct ChoosePeekModifier: Intent, LinkIntent, Equatable, Sendable {
     let modifier: LinkPeekModifier
 }
 
+struct ChoosePinLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let layout: PinLayout
+}
+
 struct ChooseQuickWindowArchivePolicy: Intent, LinkIntent, Equatable, Sendable {
     let policy: QuickWindowArchivePolicy
+}
+
+struct ChooseSelectedTabStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let style: SelectedTabStyle
 }
 
 struct ChooseShareSource: PageRequest, Equatable, Sendable {
@@ -3677,10 +3728,34 @@ struct ChooseShortcutPreference: Intent, ShortcutIntent, Equatable, Sendable {
     let preference: ShortcutPreference
 }
 
+struct ChooseSidebarSpacing: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let spacing: SidebarSpacing
+}
+
 struct ChooseSiteEngine: Intent, Equatable, Sendable {
     let spaceID: UUID
     let origin: SiteOrigin
     let engine: EngineKind
+}
+
+struct ChooseSpaceIconDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let display: SpaceIconDisplay
+}
+
+struct ChooseSpaceIconSizing: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let sizing: SpaceIconSizing
+}
+
+struct ChooseSurfaceMaterial: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let material: SurfaceMaterial
+}
+
+struct ChooseSurfaceTone: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let tone: SurfaceTone
+}
+
+struct ChooseTabBorders: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let scope: TabBorderScope
 }
 
 struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
@@ -3690,6 +3765,10 @@ struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
     let mode: TabIconMode
     let emoji: String?
     let accent: TabIconAccent?
+}
+
+struct ChooseTabStatusStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let style: TabStatusStyle
 }
 
 struct ChooseUtilityFilter: Equatable, Sendable {
@@ -4567,6 +4646,188 @@ struct DetachedSession: Query, Equatable, Sendable {
 
 struct DevelopmentAddressVerdict: Equatable, Sendable {
     let isLocal: Bool
+}
+
+struct DeviceAppearance: Equatable, Sendable {
+    static let `default` = DeviceAppearance(
+        mode: AppearanceMode.system,
+        surfaceMaterial: SurfaceMaterial.regular,
+        surfaceTone: SurfaceTone.automatic,
+        darkSpaceDimming: 0,
+        windowBorderWidth: 8,
+        sidebarOnRight: false,
+        addressBarPlacement: AddressBarPlacement.sidebar,
+        sidebarRevealWidth: 14,
+        sidebarRevealDelay: 200,
+        sidebarSlideLength: 160,
+        revealsSidebarInFullScreen: false,
+        revealsSidebarOnSpaceShortcut: false,
+        animatesSpacePages: true,
+        cornerRadius: 10,
+        tabSize: 1,
+        sidebarSpacing: SidebarSpacing.standard,
+        pinLayout: PinLayout.balanced,
+        pinsFillRow: false,
+        spaceIcons: nil,
+        spaceIconSizing: SpaceIconSizing.automatic,
+        spaceIconScale: 1,
+        peekSize: 1,
+        peekOpenLength: 240,
+        showsPictureInPictureBorder: true,
+        usesSquarePictureInPictureCorners: false,
+        allowsFloatingSidebar: false,
+        previewsTabsOnHover: true,
+        previewsFoldersOnHover: true,
+        tabs: TabAppearance(
+            borders: TabBorderScope.selected,
+            outlinesSelectedTabs: false,
+            selectedTabStyle: SelectedTabStyle.white,
+            selectedTabOpacity: 0.8,
+            tintsSelectedPins: true,
+            usesWebsitePinColor: true,
+            dimsUnloadedTabs: true,
+            pinFill: 0,
+            pinGlow: 0,
+            hoverFill: 0,
+            color: nil,
+            statusStyle: TabStatusStyle.badge,
+            showsAudioVisualizer: true
+        ),
+        address: AddressAppearance(
+            fill: 0,
+            border: 0,
+            usesAccentWhenEditing: false,
+            animatesIntoCommandPalette: true,
+            tintsPaletteWithSpaceAccent: false,
+            showsCopyURLButton: false,
+            display: AddressDisplay.twoLines,
+            color: nil
+        ),
+        folders: FolderAppearance(
+            alwaysVisible: false,
+            showsTabCounts: true,
+            showsBorders: true,
+            iconOnly: false,
+            tintsTitle: false
+        ),
+        groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
+        isBorderless: false,
+        shownSpaceIcons: SpaceIconDisplay.icons
+    )
+
+    let mode: AppearanceMode
+    let surfaceMaterial: SurfaceMaterial
+    let surfaceTone: SurfaceTone
+    let darkSpaceDimming: Double
+    let windowBorderWidth: Double
+    let sidebarOnRight: Bool
+    let addressBarPlacement: AddressBarPlacement
+    let sidebarRevealWidth: Double
+    let sidebarRevealDelay: Double
+    let sidebarSlideLength: Double
+    let revealsSidebarInFullScreen: Bool
+    let revealsSidebarOnSpaceShortcut: Bool
+    let animatesSpacePages: Bool
+    let cornerRadius: Double
+    let tabSize: Double
+    let sidebarSpacing: SidebarSpacing
+    let pinLayout: PinLayout
+    let pinsFillRow: Bool
+    let spaceIcons: SpaceIconDisplay?
+    let spaceIconSizing: SpaceIconSizing
+    let spaceIconScale: Double
+    let peekSize: Double
+    let peekOpenLength: Double
+    let showsPictureInPictureBorder: Bool
+    let usesSquarePictureInPictureCorners: Bool
+    let allowsFloatingSidebar: Bool
+    let previewsTabsOnHover: Bool
+    let previewsFoldersOnHover: Bool
+    let tabs: TabAppearance
+    let address: AddressAppearance
+    let folders: FolderAppearance
+    let groups: GroupAppearance
+    let isBorderless: Bool
+    let shownSpaceIcons: SpaceIconDisplay
+
+    /// The fields of a `DeviceAppearance` alone, as a platform builds one to send. The
+    /// core resolves the rest when it reads it.
+    struct Seed: Equatable, Sendable {
+        var mode: AppearanceMode
+        var surfaceMaterial: SurfaceMaterial
+        var surfaceTone: SurfaceTone
+        var darkSpaceDimming: Double
+        var windowBorderWidth: Double
+        var sidebarOnRight: Bool
+        var addressBarPlacement: AddressBarPlacement
+        var sidebarRevealWidth: Double
+        var sidebarRevealDelay: Double
+        var sidebarSlideLength: Double
+        var revealsSidebarInFullScreen: Bool
+        var revealsSidebarOnSpaceShortcut: Bool
+        var animatesSpacePages: Bool
+        var cornerRadius: Double
+        var tabSize: Double
+        var sidebarSpacing: SidebarSpacing
+        var pinLayout: PinLayout
+        var pinsFillRow: Bool
+        var spaceIcons: SpaceIconDisplay?
+        var spaceIconSizing: SpaceIconSizing
+        var spaceIconScale: Double
+        var peekSize: Double
+        var peekOpenLength: Double
+        var showsPictureInPictureBorder: Bool
+        var usesSquarePictureInPictureCorners: Bool
+        var allowsFloatingSidebar: Bool
+        var previewsTabsOnHover: Bool
+        var previewsFoldersOnHover: Bool
+        var tabs: TabAppearance
+        var address: AddressAppearance
+        var folders: FolderAppearance
+        var groups: GroupAppearance
+    }
+
+    /// The record's fields alone, as a platform sends it back.
+    var seed: Seed {
+        Seed(
+            mode: mode,
+            surfaceMaterial: surfaceMaterial,
+            surfaceTone: surfaceTone,
+            darkSpaceDimming: darkSpaceDimming,
+            windowBorderWidth: windowBorderWidth,
+            sidebarOnRight: sidebarOnRight,
+            addressBarPlacement: addressBarPlacement,
+            sidebarRevealWidth: sidebarRevealWidth,
+            sidebarRevealDelay: sidebarRevealDelay,
+            sidebarSlideLength: sidebarSlideLength,
+            revealsSidebarInFullScreen: revealsSidebarInFullScreen,
+            revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut,
+            animatesSpacePages: animatesSpacePages,
+            cornerRadius: cornerRadius,
+            tabSize: tabSize,
+            sidebarSpacing: sidebarSpacing,
+            pinLayout: pinLayout,
+            pinsFillRow: pinsFillRow,
+            spaceIcons: spaceIcons,
+            spaceIconSizing: spaceIconSizing,
+            spaceIconScale: spaceIconScale,
+            peekSize: peekSize,
+            peekOpenLength: peekOpenLength,
+            showsPictureInPictureBorder: showsPictureInPictureBorder,
+            usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners,
+            allowsFloatingSidebar: allowsFloatingSidebar,
+            previewsTabsOnHover: previewsTabsOnHover,
+            previewsFoldersOnHover: previewsFoldersOnHover,
+            tabs: tabs,
+            address: address,
+            folders: folders,
+            groups: groups
+        )
+    }
+}
+
+struct DeviceAppearanceChanged: CoreChange, Equatable, Sendable {
+    let appearance: DeviceAppearance
 }
 
 struct DiscardStagedLink: Intent, PageIntent, Equatable, Sendable {
@@ -5528,6 +5789,14 @@ struct FolderAlreadyExists: Equatable, Sendable {
     let folderID: UUID
 }
 
+struct FolderAppearance: Equatable, Sendable {
+    var alwaysVisible: Bool
+    var showsTabCounts: Bool
+    var showsBorders: Bool
+    var iconOnly: Bool
+    var tintsTitle: Bool
+}
+
 struct FolderContextMenu: Query, Equatable, Sendable {
     typealias Answer = MenuAnswer
 
@@ -5737,6 +6006,13 @@ struct GetSiteContentBlocking: Query, Equatable, Sendable {
 struct GoToHistoryEntry: Equatable, Sendable {
     let pageID: UUID
     let entryID: UUID
+}
+
+struct GroupAppearance: Equatable, Sendable {
+    var alwaysVisible: Bool
+    var showsTabCounts: Bool
+    var showsBorders: Bool
+    var tintsTitle: Bool
 }
 
 struct GroupHoldsOnlyTabs: Equatable, Sendable {
@@ -8517,6 +8793,13 @@ struct ResetCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let overwritesCloud: Bool
 }
 
+struct ResetDeviceAppearance: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+}
+
+struct ResetLookAndFeelGroup: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let group: LookAndFeelGroup
+}
+
 struct ResetPageScale: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -9053,6 +9336,21 @@ struct SetAgents: Intent, AgentIntent, Equatable, Sendable {
 struct SetAppPreferences: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let preferences: AppPreferences
+}
+
+struct SetAppearanceColor: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let color: AppearanceColor
+    let value: BrandColor?
+}
+
+struct SetAppearanceNumber: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let number: AppearanceNumber
+    let value: Double
+}
+
+struct SetAppearanceSwitch: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let choice: AppearanceSwitch
+    let isOn: Bool
 }
 
 struct SetBackgroundPageActivity: Intent, DevicePreferenceIntent, Equatable, Sendable {
@@ -10520,6 +10818,22 @@ struct TabAlreadyHasPage: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct TabAppearance: Equatable, Sendable {
+    var borders: TabBorderScope
+    var outlinesSelectedTabs: Bool
+    var selectedTabStyle: SelectedTabStyle
+    var selectedTabOpacity: Double
+    var tintsSelectedPins: Bool
+    var usesWebsitePinColor: Bool
+    var dimsUnloadedTabs: Bool
+    var pinFill: Double
+    var pinGlow: Double
+    var hoverFill: Double
+    var color: BrandColor?
+    var statusStyle: TabStatusStyle
+    var showsAudioVisualizer: Bool
+}
+
 struct TabCannotBeTidied: Equatable, Sendable {
     let tabID: UUID
 }
@@ -11796,6 +12110,124 @@ enum WebNotificationAnswer: Int, CaseIterable, Sendable {
 
 // MARK: - Fixed sets
 
+/// The members of the core's `AddressBarPlacement`. A member's wire tag is its index in `all`.
+struct AddressBarPlacement: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsBarInPageCards: Bool { facts.showsBarInPageCards }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsBarInPageCards: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsBarInPageCards: showsBarInPageCards)
+    }
+
+    static let sidebar = AddressBarPlacement(
+        tag: 0,
+        name: "sidebar",
+        title: LocalizedStringResource("Sidebar"),
+        showsBarInPageCards: false
+    )
+    static let top = AddressBarPlacement(
+        tag: 1,
+        name: "top",
+        title: LocalizedStringResource("Top"),
+        showsBarInPageCards: true
+    )
+
+    static let all: [AddressBarPlacement] = [sidebar, top]
+
+    static func named(_ name: String?) -> AddressBarPlacement? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AddressBarPlacement, rhs: AddressBarPlacement) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsBarInPageCards: Bool
+
+        init(name: String, title: LocalizedStringResource, showsBarInPageCards: Bool) {
+            self.name = name
+            self.title = title
+            self.showsBarInPageCards = showsBarInPageCards
+        }
+    }
+}
+
+/// The members of the core's `AddressDisplay`. A member's wire tag is its index in `all`.
+struct AddressDisplay: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsPath: Bool { facts.showsPath }
+    var stacksPath: Bool { facts.stacksPath }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsPath: Bool, stacksPath: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsPath: showsPath, stacksPath: stacksPath)
+    }
+
+    static let twoLines = AddressDisplay(
+        tag: 0,
+        name: "twoLines",
+        title: LocalizedStringResource("Two lines"),
+        showsPath: true,
+        stacksPath: true
+    )
+    static let oneLine = AddressDisplay(
+        tag: 1,
+        name: "oneLine",
+        title: LocalizedStringResource("One line"),
+        showsPath: true,
+        stacksPath: false
+    )
+    static let siteOnly = AddressDisplay(
+        tag: 2,
+        name: "siteOnly",
+        title: LocalizedStringResource("Site only"),
+        showsPath: false,
+        stacksPath: false
+    )
+
+    static let all: [AddressDisplay] = [twoLines, oneLine, siteOnly]
+
+    static func named(_ name: String?) -> AddressDisplay? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AddressDisplay, rhs: AddressDisplay) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsPath: Bool
+        let stacksPath: Bool
+
+        init(name: String, title: LocalizedStringResource, showsPath: Bool, stacksPath: Bool) {
+            self.name = name
+            self.title = title
+            self.showsPath = showsPath
+            self.stacksPath = stacksPath
+        }
+    }
+}
+
 /// The members of the core's `AdjacentDirection`. A member's wire tag is its index in `all`.
 struct AdjacentDirection: Hashable, Sendable {
     let tag: Int
@@ -12010,6 +12442,387 @@ struct AppMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.keys = keys
+        }
+    }
+}
+
+/// The members of the core's `AppearanceColor`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `read`, `setting`.
+struct AppearanceColor: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let tabColor = AppearanceColor(tag: 0, name: "tabs")
+    static let addressColor = AppearanceColor(tag: 1, name: "address")
+
+    static let all: [AppearanceColor] = [tabColor, addressColor]
+
+    static func named(_ name: String?) -> AppearanceColor? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceColor, rhs: AppearanceColor) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `AppearanceMode`. A member's wire tag is its index in `all`.
+struct AppearanceMode: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var followsSystem: Bool { facts.followsSystem }
+    var drawsDark: Bool { facts.drawsDark }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, followsSystem: Bool, drawsDark: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, followsSystem: followsSystem, drawsDark: drawsDark)
+    }
+
+    static let system = AppearanceMode(
+        tag: 0,
+        name: "system",
+        title: LocalizedStringResource("System"),
+        followsSystem: true,
+        drawsDark: false
+    )
+    static let light = AppearanceMode(
+        tag: 1,
+        name: "light",
+        title: LocalizedStringResource("Light"),
+        followsSystem: false,
+        drawsDark: false
+    )
+    static let dark = AppearanceMode(
+        tag: 2,
+        name: "dark",
+        title: LocalizedStringResource("Dark"),
+        followsSystem: false,
+        drawsDark: true
+    )
+
+    static let all: [AppearanceMode] = [system, light, dark]
+
+    static func named(_ name: String?) -> AppearanceMode? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceMode, rhs: AppearanceMode) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let followsSystem: Bool
+        let drawsDark: Bool
+
+        init(name: String, title: LocalizedStringResource, followsSystem: Bool, drawsDark: Bool) {
+            self.name = name
+            self.title = title
+            self.followsSystem = followsSystem
+            self.drawsDark = drawsDark
+        }
+    }
+}
+
+/// The members of the core's `AppearanceNumber`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `read`, `setting`.
+struct AppearanceNumber: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var minimum: Double { facts.minimum }
+    var maximum: Double { facts.maximum }
+    var step: Double? { facts.step }
+    var standard: Double { facts.standard }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, minimum: Double, maximum: Double, step: Double?, standard: Double) {
+        self.tag = tag
+        facts = Facts(name: name, minimum: minimum, maximum: maximum, step: step, standard: standard)
+    }
+
+    static let cornerRadius = AppearanceNumber(
+        tag: 0,
+        name: "cornerRadius",
+        minimum: 0,
+        maximum: 40,
+        step: nil,
+        standard: 10
+    )
+    static let windowBorderWidth = AppearanceNumber(
+        tag: 1,
+        name: "windowBorderWidth",
+        minimum: 0,
+        maximum: 10,
+        step: nil,
+        standard: 8
+    )
+    static let darkSpaceDimming = AppearanceNumber(
+        tag: 2,
+        name: "darkSpaceDimming",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+    static let sidebarRevealWidth = AppearanceNumber(
+        tag: 3,
+        name: "sidebarRevealWidth",
+        minimum: 1,
+        maximum: 24,
+        step: 1,
+        standard: 14
+    )
+    static let sidebarRevealDelay = AppearanceNumber(
+        tag: 4,
+        name: "sidebarRevealDelay",
+        minimum: 0,
+        maximum: 1000,
+        step: 10,
+        standard: 200
+    )
+    static let sidebarSlideLength = AppearanceNumber(
+        tag: 5,
+        name: "sidebarSlideLength",
+        minimum: 0,
+        maximum: 480,
+        step: 10,
+        standard: 160
+    )
+    static let tabSize = AppearanceNumber(tag: 6, name: "tabSize", minimum: 0.6, maximum: 1.4, step: 0.1, standard: 1)
+    static let spaceIconScale = AppearanceNumber(
+        tag: 7,
+        name: "spaceIconScale",
+        minimum: 0.3,
+        maximum: 1.5,
+        step: 0.05,
+        standard: 1
+    )
+    static let peekSize = AppearanceNumber(tag: 8, name: "peekSize", minimum: 0.8, maximum: 1, step: nil, standard: 1)
+    static let peekOpenLength = AppearanceNumber(
+        tag: 9,
+        name: "peekOpenLength",
+        minimum: 0,
+        maximum: 800,
+        step: 10,
+        standard: 240
+    )
+    static let selectedTabOpacity = AppearanceNumber(
+        tag: 10,
+        name: "selectedTabOpacity",
+        minimum: 0.5,
+        maximum: 1,
+        step: nil,
+        standard: 0.8
+    )
+    static let pinFill = AppearanceNumber(tag: 11, name: "pinFill", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let pinGlow = AppearanceNumber(tag: 12, name: "pinGlow", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let hoverFill = AppearanceNumber(tag: 13, name: "hoverFill", minimum: 0, maximum: 1, step: nil, standard: 0)
+    static let addressFill = AppearanceNumber(
+        tag: 14,
+        name: "addressFill",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+    static let addressBorder = AppearanceNumber(
+        tag: 15,
+        name: "addressBorder",
+        minimum: 0,
+        maximum: 1,
+        step: nil,
+        standard: 0
+    )
+
+    static let all: [AppearanceNumber] = [
+        cornerRadius,
+        windowBorderWidth,
+        darkSpaceDimming,
+        sidebarRevealWidth,
+        sidebarRevealDelay,
+        sidebarSlideLength,
+        tabSize,
+        spaceIconScale,
+        peekSize,
+        peekOpenLength,
+        selectedTabOpacity,
+        pinFill,
+        pinGlow,
+        hoverFill,
+        addressFill,
+        addressBorder
+    ]
+
+    static func named(_ name: String?) -> AppearanceNumber? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceNumber, rhs: AppearanceNumber) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let minimum: Double
+        let maximum: Double
+        let step: Double?
+        let standard: Double
+
+        init(name: String, minimum: Double, maximum: Double, step: Double?, standard: Double) {
+            self.name = name
+            self.minimum = minimum
+            self.maximum = maximum
+            self.step = step
+            self.standard = standard
+        }
+    }
+}
+
+/// The members of the core's `AppearanceSwitch`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOn`, `setting`.
+struct AppearanceSwitch: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var standard: Bool { facts.standard }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, standard: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, standard: standard)
+    }
+
+    static let sidebarOnRight = AppearanceSwitch(tag: 0, name: "sidebarOnRight", standard: false)
+    static let revealsSidebarInFullScreen = AppearanceSwitch(
+        tag: 1,
+        name: "revealsSidebarInFullScreen",
+        standard: false
+    )
+    static let revealsSidebarOnSpaceShortcut = AppearanceSwitch(
+        tag: 2,
+        name: "revealsSidebarOnSpaceShortcut",
+        standard: false
+    )
+    static let animatesSpacePages = AppearanceSwitch(tag: 3, name: "animatesSpacePages", standard: true)
+    static let pinsFillRow = AppearanceSwitch(tag: 4, name: "pinsFillRow", standard: false)
+    static let showsPictureInPictureBorder = AppearanceSwitch(
+        tag: 5,
+        name: "showsPictureInPictureBorder",
+        standard: true
+    )
+    static let usesSquarePictureInPictureCorners = AppearanceSwitch(
+        tag: 6,
+        name: "usesSquarePictureInPictureCorners",
+        standard: false
+    )
+    static let allowsFloatingSidebar = AppearanceSwitch(tag: 7, name: "allowsFloatingSidebar", standard: false)
+    static let previewsTabsOnHover = AppearanceSwitch(tag: 8, name: "previewsTabsOnHover", standard: true)
+    static let previewsFoldersOnHover = AppearanceSwitch(tag: 9, name: "previewsFoldersOnHover", standard: true)
+    static let outlinesSelectedTabs = AppearanceSwitch(tag: 10, name: "outlinesSelectedTabs", standard: false)
+    static let tintsSelectedPins = AppearanceSwitch(tag: 11, name: "tintsSelectedPins", standard: true)
+    static let usesWebsitePinColor = AppearanceSwitch(tag: 12, name: "usesWebsitePinColor", standard: true)
+    static let dimsUnloadedTabs = AppearanceSwitch(tag: 13, name: "dimsUnloadedTabs", standard: true)
+    static let showsAudioVisualizer = AppearanceSwitch(tag: 14, name: "showsAudioVisualizer", standard: true)
+    static let usesAccentWhenEditing = AppearanceSwitch(tag: 15, name: "usesAccentWhenEditing", standard: false)
+    static let animatesIntoCommandPalette = AppearanceSwitch(
+        tag: 16,
+        name: "animatesIntoCommandPalette",
+        standard: true
+    )
+    static let tintsPaletteWithSpaceAccent = AppearanceSwitch(
+        tag: 17,
+        name: "tintsPaletteWithSpaceAccent",
+        standard: false
+    )
+    static let showsCopyURLButton = AppearanceSwitch(tag: 18, name: "showsCopyUrlButton", standard: false)
+    static let foldersAlwaysVisible = AppearanceSwitch(tag: 19, name: "foldersAlwaysVisible", standard: false)
+    static let foldersShowTabCounts = AppearanceSwitch(tag: 20, name: "foldersShowTabCounts", standard: true)
+    static let foldersShowBorders = AppearanceSwitch(tag: 21, name: "foldersShowBorders", standard: true)
+    static let foldersIconOnly = AppearanceSwitch(tag: 22, name: "foldersIconOnly", standard: false)
+    static let foldersTintTitle = AppearanceSwitch(tag: 23, name: "foldersTintTitle", standard: false)
+    static let groupsAlwaysVisible = AppearanceSwitch(tag: 24, name: "groupsAlwaysVisible", standard: false)
+    static let groupsShowTabCounts = AppearanceSwitch(tag: 25, name: "groupsShowTabCounts", standard: false)
+    static let groupsShowBorders = AppearanceSwitch(tag: 26, name: "groupsShowBorders", standard: false)
+    static let groupsTintTitle = AppearanceSwitch(tag: 27, name: "groupsTintTitle", standard: false)
+
+    static let all: [AppearanceSwitch] = [
+        sidebarOnRight,
+        revealsSidebarInFullScreen,
+        revealsSidebarOnSpaceShortcut,
+        animatesSpacePages,
+        pinsFillRow,
+        showsPictureInPictureBorder,
+        usesSquarePictureInPictureCorners,
+        allowsFloatingSidebar,
+        previewsTabsOnHover,
+        previewsFoldersOnHover,
+        outlinesSelectedTabs,
+        tintsSelectedPins,
+        usesWebsitePinColor,
+        dimsUnloadedTabs,
+        showsAudioVisualizer,
+        usesAccentWhenEditing,
+        animatesIntoCommandPalette,
+        tintsPaletteWithSpaceAccent,
+        showsCopyURLButton,
+        foldersAlwaysVisible,
+        foldersShowTabCounts,
+        foldersShowBorders,
+        foldersIconOnly,
+        foldersTintTitle,
+        groupsAlwaysVisible,
+        groupsShowTabCounts,
+        groupsShowBorders,
+        groupsTintTitle
+    ]
+
+    static func named(_ name: String?) -> AppearanceSwitch? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppearanceSwitch, rhs: AppearanceSwitch) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let standard: Bool
+
+        init(name: String, standard: Bool) {
+            self.name = name
+            self.standard = standard
         }
     }
 }
@@ -14437,6 +15250,58 @@ struct ContentBridge: Hashable, Sendable {
             self.name = name
             self.handlerName = handlerName
             self.mainFrameOnly = mainFrameOnly
+        }
+    }
+}
+
+/// The members of the core's `CornerRadiusPreset`. A member's wire tag is its index in `all`.
+struct CornerRadiusPreset: Hashable, Sendable {
+    static let tolerance = 0.5
+
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var radius: Double { facts.radius }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, radius: Double) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, radius: radius)
+    }
+
+    static let square = CornerRadiusPreset(tag: 0, name: "square", title: LocalizedStringResource("Square"), radius: 0)
+    static let soft = CornerRadiusPreset(tag: 1, name: "soft", title: LocalizedStringResource("Soft"), radius: 6)
+    static let round = CornerRadiusPreset(tag: 2, name: "round", title: LocalizedStringResource("Round"), radius: 10)
+    static let capsule = CornerRadiusPreset(
+        tag: 3,
+        name: "capsule",
+        title: LocalizedStringResource("Capsule"),
+        radius: 40
+    )
+
+    static let all: [CornerRadiusPreset] = [square, soft, round, capsule]
+
+    static func named(_ name: String?) -> CornerRadiusPreset? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CornerRadiusPreset, rhs: CornerRadiusPreset) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let radius: Double
+
+        init(name: String, title: LocalizedStringResource, radius: Double) {
+            self.name = name
+            self.title = title
+            self.radius = radius
         }
     }
 }
@@ -21062,6 +21927,61 @@ struct LinkRouteMatch: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `LookAndFeelGroup`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `choices`.
+struct LookAndFeelGroup: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let window = LookAndFeelGroup(tag: 0, name: "window")
+    static let addressBar = LookAndFeelGroup(tag: 1, name: "addressBar")
+    static let spaceIcons = LookAndFeelGroup(tag: 2, name: "spaceIcons")
+    static let tabsAndPins = LookAndFeelGroup(tag: 3, name: "tabsAndPins")
+    static let tabStatus = LookAndFeelGroup(tag: 4, name: "tabStatus")
+    static let addressField = LookAndFeelGroup(tag: 5, name: "addressField")
+    static let folders = LookAndFeelGroup(tag: 6, name: "folders")
+    static let groups = LookAndFeelGroup(tag: 7, name: "groups")
+    static let hoverPreviews = LookAndFeelGroup(tag: 8, name: "hoverPreviews")
+
+    static let all: [LookAndFeelGroup] = [
+        window,
+        addressBar,
+        spaceIcons,
+        tabsAndPins,
+        tabStatus,
+        addressField,
+        folders,
+        groups,
+        hoverPreviews
+    ]
+
+    static func named(_ name: String?) -> LookAndFeelGroup? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LookAndFeelGroup, rhs: LookAndFeelGroup) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
 /// The members of the core's `MemoryPressureLevel`. A member's wire tag is its index in `all`.
 struct MemoryPressureLevel: Hashable, Sendable {
     let tag: Int
@@ -23860,6 +24780,99 @@ struct PasswordStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PinLayout`. A member's wire tag is its index in `all`.
+struct PinLayout: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var namedCount: Int? { facts.namedCount }
+    var preferredColumns: Int { facts.preferredColumns }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, namedCount: Int?, preferredColumns: Int) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, namedCount: namedCount, preferredColumns: preferredColumns)
+    }
+
+    static let balanced = PinLayout(
+        tag: 0,
+        name: "balanced",
+        title: LocalizedStringResource("Balanced rows"),
+        namedCount: nil,
+        preferredColumns: 0
+    )
+    static let onePerRow = PinLayout(
+        tag: 1,
+        name: "onePerRow",
+        title: LocalizedStringResource("One per row"),
+        namedCount: nil,
+        preferredColumns: 1
+    )
+    static let upToTwo = PinLayout(
+        tag: 2,
+        name: "upToTwo",
+        title: LocalizedStringResource("Up to \(2) per row"),
+        namedCount: 2,
+        preferredColumns: 2
+    )
+    static let upToThree = PinLayout(
+        tag: 3,
+        name: "upToThree",
+        title: LocalizedStringResource("Up to \(3) per row"),
+        namedCount: 3,
+        preferredColumns: 3
+    )
+    static let upToFour = PinLayout(
+        tag: 4,
+        name: "upToFour",
+        title: LocalizedStringResource("Up to \(4) per row"),
+        namedCount: 4,
+        preferredColumns: 4
+    )
+    static let upToFive = PinLayout(
+        tag: 5,
+        name: "upToFive",
+        title: LocalizedStringResource("Up to \(5) per row"),
+        namedCount: 5,
+        preferredColumns: 5
+    )
+    static let upToSix = PinLayout(
+        tag: 6,
+        name: "upToSix",
+        title: LocalizedStringResource("Up to \(6) per row"),
+        namedCount: 6,
+        preferredColumns: 6
+    )
+
+    static let all: [PinLayout] = [balanced, onePerRow, upToTwo, upToThree, upToFour, upToFive, upToSix]
+
+    static func named(_ name: String?) -> PinLayout? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PinLayout, rhs: PinLayout) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let namedCount: Int?
+        let preferredColumns: Int
+
+        init(name: String, title: LocalizedStringResource, namedCount: Int?, preferredColumns: Int) {
+            self.name = name
+            self.title = title
+            self.namedCount = namedCount
+            self.preferredColumns = preferredColumns
+        }
+    }
+}
+
 /// The members of the core's `PracticeTab`. A member's wire tag is its index in `all`.
 struct PracticeTab: Hashable, Sendable {
     let tag: Int
@@ -25201,6 +26214,59 @@ struct SearchProviderSpaceTrigger: Hashable, Sendable {
             self.example = example
             self.isEnabled = isEnabled
             self.requiresPrefix = requiresPrefix
+        }
+    }
+}
+
+/// The members of the core's `SelectedTabStyle`. A member's wire tag is its index in `all`.
+struct SelectedTabStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var liesOnPaper: Bool { facts.liesOnPaper }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, liesOnPaper: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, liesOnPaper: liesOnPaper)
+    }
+
+    static let white = SelectedTabStyle(
+        tag: 0,
+        name: "white",
+        title: LocalizedStringResource("White"),
+        liesOnPaper: true
+    )
+    static let material = SelectedTabStyle(
+        tag: 1,
+        name: "material",
+        title: LocalizedStringResource("Material"),
+        liesOnPaper: false
+    )
+
+    static let all: [SelectedTabStyle] = [white, material]
+
+    static func named(_ name: String?) -> SelectedTabStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SelectedTabStyle, rhs: SelectedTabStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let liesOnPaper: Bool
+
+        init(name: String, title: LocalizedStringResource, liesOnPaper: Bool) {
+            self.name = name
+            self.title = title
+            self.liesOnPaper = liesOnPaper
         }
     }
 }
@@ -29911,6 +30977,51 @@ struct SidebarRowKind: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SidebarSpacing`. A member's wire tag is its index in `all`.
+struct SidebarSpacing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var factor: Double { facts.factor }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, factor: Double) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, factor: factor)
+    }
+
+    static let none = SidebarSpacing(tag: 0, name: "none", title: LocalizedStringResource("None"), factor: 0)
+    static let tight = SidebarSpacing(tag: 1, name: "tight", title: LocalizedStringResource("Tight"), factor: 0.5)
+    static let standard = SidebarSpacing(tag: 2, name: "default", title: LocalizedStringResource("Default"), factor: 1)
+    static let relaxed = SidebarSpacing(tag: 3, name: "relaxed", title: LocalizedStringResource("Relaxed"), factor: 1.5)
+
+    static let all: [SidebarSpacing] = [none, tight, standard, relaxed]
+
+    static func named(_ name: String?) -> SidebarSpacing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarSpacing, rhs: SidebarSpacing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let factor: Double
+
+        init(name: String, title: LocalizedStringResource, factor: Double) {
+            self.name = name
+            self.title = title
+            self.factor = factor
+        }
+    }
+}
+
 /// The members of the core's `SiteControlAction`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `supportedOn`, `perform`.
 struct SiteControlAction: Hashable, Sendable {
@@ -32935,6 +34046,94 @@ struct SpaceHouseStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceIconDisplay`. A member's wire tag is its index in `all`.
+struct SpaceIconDisplay: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsDots: Bool { facts.showsDots }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, showsDots: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, showsDots: showsDots)
+    }
+
+    static let icons = SpaceIconDisplay(
+        tag: 0,
+        name: "icons",
+        title: LocalizedStringResource("Icons"),
+        showsDots: false
+    )
+    static let dots = SpaceIconDisplay(tag: 1, name: "dots", title: LocalizedStringResource("Dots"), showsDots: true)
+
+    static let all: [SpaceIconDisplay] = [icons, dots]
+
+    static func named(_ name: String?) -> SpaceIconDisplay? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceIconDisplay, rhs: SpaceIconDisplay) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsDots: Bool
+
+        init(name: String, title: LocalizedStringResource, showsDots: Bool) {
+            self.name = name
+            self.title = title
+            self.showsDots = showsDots
+        }
+    }
+}
+
+/// The members of the core's `SpaceIconSizing`. A member's wire tag is its index in `all`.
+struct SpaceIconSizing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var fitsStrip: Bool { facts.fitsStrip }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, fitsStrip: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, fitsStrip: fitsStrip)
+    }
+
+    static let automatic = SpaceIconSizing(tag: 0, name: "automatic", fitsStrip: true)
+    static let manual = SpaceIconSizing(tag: 1, name: "manual", fitsStrip: false)
+
+    static let all: [SpaceIconSizing] = [automatic, manual]
+
+    static func named(_ name: String?) -> SpaceIconSizing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceIconSizing, rhs: SpaceIconSizing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let fitsStrip: Bool
+
+        init(name: String, fitsStrip: Bool) {
+            self.name = name
+            self.fitsStrip = fitsStrip
+        }
+    }
+}
+
 /// The members of the core's `SpaceIconStyle`. A member's wire tag is its index in `all`.
 struct SpaceIconStyle: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -33713,6 +34912,141 @@ struct SubmitTrigger: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SurfaceMaterial`. A member's wire tag is its index in `all`.
+struct SurfaceMaterial: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let ultraThin = SurfaceMaterial(tag: 0, name: "ultraThin", title: LocalizedStringResource("Ultra Thin"))
+    static let thin = SurfaceMaterial(tag: 1, name: "thin", title: LocalizedStringResource("Thin"))
+    static let regular = SurfaceMaterial(tag: 2, name: "regular", title: LocalizedStringResource("Regular"))
+    static let thick = SurfaceMaterial(tag: 3, name: "thick", title: LocalizedStringResource("Thick"))
+    static let ultraThick = SurfaceMaterial(tag: 4, name: "ultraThick", title: LocalizedStringResource("Ultra Thick"))
+
+    static let all: [SurfaceMaterial] = [ultraThin, thin, regular, thick, ultraThick]
+
+    static func named(_ name: String?) -> SurfaceMaterial? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SurfaceMaterial, rhs: SurfaceMaterial) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `SurfaceMaterial` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SurfaceMaterialVisitor<Result> {
+    associatedtype Result
+    func ultraThin() -> Result
+    func thin() -> Result
+    func regular() -> Result
+    func thick() -> Result
+    func ultraThick() -> Result
+}
+
+extension SurfaceMaterial {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SurfaceMaterialVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.ultraThin.tag: visitor.ultraThin()
+        case Self.thin.tag: visitor.thin()
+        case Self.regular.tag: visitor.regular()
+        case Self.thick.tag: visitor.thick()
+        case Self.ultraThick.tag: visitor.ultraThick()
+        default: preconditionFailure("Unknown SurfaceMaterial tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `SurfaceTone`. A member's wire tag is its index in `all`.
+struct SurfaceTone: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let automatic = SurfaceTone(tag: 0, name: "automatic", title: LocalizedStringResource("Automatic"))
+    static let light = SurfaceTone(tag: 1, name: "light", title: LocalizedStringResource("Light"))
+    static let dark = SurfaceTone(tag: 2, name: "dark", title: LocalizedStringResource("Dark"))
+    static let system = SurfaceTone(tag: 3, name: "system", title: LocalizedStringResource("System"))
+
+    static let all: [SurfaceTone] = [automatic, light, dark, system]
+
+    static func named(_ name: String?) -> SurfaceTone? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SurfaceTone, rhs: SurfaceTone) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `SurfaceTone` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SurfaceToneVisitor<Result> {
+    associatedtype Result
+    func automatic() -> Result
+    func light() -> Result
+    func dark() -> Result
+    func system() -> Result
+}
+
+extension SurfaceTone {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SurfaceToneVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.automatic.tag: visitor.automatic()
+        case Self.light.tag: visitor.light()
+        case Self.dark.tag: visitor.dark()
+        case Self.system.tag: visitor.system()
+        default: preconditionFailure("Unknown SurfaceTone tag \(tag)")
+        }
+    }
+}
+
 /// The members of the core's `SyncDeletionReason`. A member's wire tag is its index in `all`.
 struct SyncDeletionReason: Hashable, Sendable {
     let tag: Int
@@ -34003,6 +35337,71 @@ struct SyncStagingFailure: Hashable, Sendable {
         init(name: String, title: LocalizedStringResource) {
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `TabBorderScope`. A member's wire tag is its index in `all`.
+struct TabBorderScope: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var bordersPins: Bool { facts.bordersPins }
+    var bordersEveryTab: Bool { facts.bordersEveryTab }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, bordersPins: Bool, bordersEveryTab: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, bordersPins: bordersPins, bordersEveryTab: bordersEveryTab)
+    }
+
+    static let selected = TabBorderScope(
+        tag: 0,
+        name: "selected",
+        title: LocalizedStringResource("Selected"),
+        bordersPins: false,
+        bordersEveryTab: false
+    )
+    static let pinned = TabBorderScope(
+        tag: 1,
+        name: "pinned",
+        title: LocalizedStringResource("Pins"),
+        bordersPins: true,
+        bordersEveryTab: false
+    )
+    static let allTabs = TabBorderScope(
+        tag: 2,
+        name: "all",
+        title: LocalizedStringResource("All tabs"),
+        bordersPins: true,
+        bordersEveryTab: true
+    )
+
+    static let all: [TabBorderScope] = [selected, pinned, allTabs]
+
+    static func named(_ name: String?) -> TabBorderScope? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabBorderScope, rhs: TabBorderScope) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let bordersPins: Bool
+        let bordersEveryTab: Bool
+
+        init(name: String, title: LocalizedStringResource, bordersPins: Bool, bordersEveryTab: Bool) {
+            self.name = name
+            self.title = title
+            self.bordersPins = bordersPins
+            self.bordersEveryTab = bordersEveryTab
         }
     }
 }
@@ -34611,6 +36010,59 @@ struct TabPlacement: Hashable, Sendable {
             self.importedSymbol = importedSymbol
             self.isGrid = isGrid
             self.paletteRow = paletteRow
+        }
+    }
+}
+
+/// The members of the core's `TabStatusStyle`. A member's wire tag is its index in `all`.
+struct TabStatusStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var replacesIcon: Bool { facts.replacesIcon }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, replacesIcon: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, replacesIcon: replacesIcon)
+    }
+
+    static let badge = TabStatusStyle(
+        tag: 0,
+        name: "badge",
+        title: LocalizedStringResource("Badge"),
+        replacesIcon: false
+    )
+    static let replaceIcon = TabStatusStyle(
+        tag: 1,
+        name: "icon",
+        title: LocalizedStringResource("Replace Icon"),
+        replacesIcon: true
+    )
+
+    static let all: [TabStatusStyle] = [badge, replaceIcon]
+
+    static func named(_ name: String?) -> TabStatusStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabStatusStyle, rhs: TabStatusStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let replacesIcon: Bool
+
+        init(name: String, title: LocalizedStringResource, replacesIcon: Bool) {
+            self.name = name
+            self.title = title
+            self.replacesIcon = replacesIcon
         }
     }
 }

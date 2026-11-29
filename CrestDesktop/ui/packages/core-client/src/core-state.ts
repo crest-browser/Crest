@@ -4,6 +4,7 @@ import {
     type ArchivedTabState,
     type AuthenticationAsked,
     type Change,
+    type DeviceAppearance,
     type DownloadApprovalAsked,
     type DownloadDestinationAsked,
     type DownloadState,
@@ -100,6 +101,8 @@ export class CoreState {
     public search: SearchCatalogChanged | null = null;
     /** How links open on this device: Peek, Quick Windows, routes and the link behaviours Settings shows. */
     public links: LinkPreferences | null = null;
+    /** How Crest looks on this device, as the core last published it, or null before it has. */
+    public appearance: DeviceAppearance | null = null;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
     public sitePermissionRevision = 0;
     /** The extensions each profile's engine lists, by profile, as the core last published them. */
@@ -371,6 +374,9 @@ const appliers: ChangeAppliers = {
         void state.installedExtensions.set(change.profileId, change.extensions),
     LinkPreferencesChanged: (state, change) => {
         state.links = change.preferences;
+    },
+    DeviceAppearanceChanged: (state, change) => {
+        state.appearance = change.appearance;
     },
     NavigationRecorded: unread,
     OfferedPageAdopted: unread,

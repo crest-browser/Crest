@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x68, 0x55, 0xa3, 0x2a, 0x10, 0xfe, 0xa3, 0xed, 0x6e, 0x02, 0xec, 0x52, 0x09, 0x4d, 0x15, 0x83, 0x0d, 0x95, 0xea, 0xbe, 0xe7, 0xd0, 0xb6, 0xdb, 0xa5, 0x34, 0x88, 0xc5, 0x90, 0x00, 0x9f, 0x0e
+        0xf0, 0x23, 0xb9, 0x32, 0x94, 0xe9, 0xc0, 0xa6, 0x5a, 0xa2, 0xc4, 0x1f, 0x18, 0x9b, 0xf5, 0xf8, 0x8e, 0x46, 0xdd, 0x6f, 0x24, 0xf2, 0x1e, 0xe6, 0x52, 0x1b, 0xb9, 0xa6, 0x6f, 0x97, 0xa3, 0x71
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -23,299 +23,318 @@ enum CoreCodec {
         case 3: return try AddLinkRoute(from: &reader)
         case 4: return try AddSetupSpace(from: &reader)
         case 5: return try AddSubSpace(from: &reader)
-        case 6: return try AdoptDevicePreferences(from: &reader)
-        case 7: return try AdoptLegacySession(from: &reader)
-        case 8: return try AdoptLinkPreferences(from: &reader)
-        case 9: return try AdoptOpenWindows(from: &reader)
-        case 10: return try AdoptSetupCompletion(from: &reader)
-        case 11: return try AdoptSetupDraft(from: &reader)
-        case 12: return try AdoptShiftedDigitShortcuts(from: &reader)
-        case 13: return try AdoptShortcuts(from: &reader)
-        case 14: return try AdoptSitePermissions(from: &reader)
-        case 15: return try AdoptWindowRecords(from: &reader)
-        case 16: return try AllowAgentSpace(from: &reader)
-        case 17: return try AllowAgentWindows(from: &reader)
-        case 18: return try AnswerAuthentication(from: &reader)
-        case 19: return try AnswerDownloadApproval(from: &reader)
-        case 20: return try AnswerDownloadDestination(from: &reader)
-        case 21: return try AnswerExtensionInstall(from: &reader)
-        case 22: return try AnswerPermission(from: &reader)
-        case 23: return try AnswerQuitWithDownloads(from: &reader)
-        case 24: return try AnswerScriptDialog(from: &reader)
-        case 25: return try ApplyManualSetup(from: &reader)
-        case 26: return try ApproveAgent(from: &reader)
-        case 27: return try ArchiveTransientPage(from: &reader)
-        case 28: return try AssessDownloadRisk(from: &reader)
-        case 29: return try AssignShortcut(from: &reader)
-        case 30: return try BeginAgentSession(from: &reader)
-        case 31: return try BeginCloudMerge(from: &reader)
-        case 32: return try BeginDeletingSpace(from: &reader)
-        case 33: return try BeginDownload(from: &reader)
-        case 34: return try BeginImportCommit(from: &reader)
-        case 35: return try BeginReopeningPages(from: &reader)
-        case 36: return try BeginUnlockingSpace(from: &reader)
-        case 37: return try BlockElement(from: &reader)
-        case 38: return try BorrowSpace(from: &reader)
-        case 39: return try CancelDownload(from: &reader)
-        case 40: return try CancelExtensionInstall(from: &reader)
-        case 41: return try CancelImportRead(from: &reader)
-        case 42: return try ChangeExtension(from: &reader)
-        case 43: return try ChooseCloudCopy(from: &reader)
-        case 44: return try ChooseExternalLinkDestination(from: &reader)
-        case 45: return try ChooseImportDestination(from: &reader)
-        case 46: return try ChooseMenuEntry(from: &reader)
-        case 47: return try ChoosePeekModifier(from: &reader)
-        case 48: return try ChooseQuickWindowArchivePolicy(from: &reader)
-        case 49: return try ChooseShortcutPreference(from: &reader)
-        case 50: return try ChooseSiteEngine(from: &reader)
-        case 51: return try ChooseTabIcon(from: &reader)
-        case 52: return try ClaimAgentTab(from: &reader)
-        case 53: return try CleanUpCurrentTabs(from: &reader)
-        case 54: return try ClearCurrentTabs(from: &reader)
-        case 55: return try ClearHistory(from: &reader)
-        case 56: return try ClearPaletteChoices(from: &reader)
-        case 57: return try CloseTab(from: &reader)
-        case 58: return try CloseTabs(from: &reader)
-        case 59: return try CloseWindow(from: &reader)
-        case 60: return try CloseWorkspace(from: &reader)
-        case 61: return try CloudAccountChecked(from: &reader)
-        case 62: return try CloudContentCompared(from: &reader)
-        case 63: return try CloudContentTaken(from: &reader)
-        case 64: return try CloudCopyApplied(from: &reader)
-        case 65: return try CloudEntitlementChecked(from: &reader)
-        case 66: return try CloudSeedReplaced(from: &reader)
-        case 67: return try CloudStepFailed(from: &reader)
-        case 68: return try CloudTransportPulled(from: &reader)
-        case 69: return try CloudTransportReported(from: &reader)
-        case 70: return try CloudTransportStarted(from: &reader)
-        case 71: return try CloudTransportSynced(from: &reader)
-        case 72: return try CollapseAllFolders(from: &reader)
-        case 73: return try CollapseFolder(from: &reader)
-        case 74: return try CollapseSplit(from: &reader)
-        case 75: return try ConfigureCloudSync(from: &reader)
-        case 76: return try ContinueImport(from: &reader)
-        case 77: return try CreateFolder(from: &reader)
-        case 78: return try CreateSpace(from: &reader)
-        case 79: return try CustomizeImportSpace(from: &reader)
-        case 80: return try CustomizeSetupSpace(from: &reader)
-        case 81: return try DecideSitePermission(from: &reader)
-        case 82: return try DeleteBrowsingData(from: &reader)
-        case 83: return try DeleteFolder(from: &reader)
-        case 84: return try DeleteFolderAndContents(from: &reader)
-        case 85: return try DeleteProfileData(from: &reader)
-        case 86: return try DeleteSiteData(from: &reader)
-        case 87: return try DeleteTab(from: &reader)
-        case 88: return try DeleteTabs(from: &reader)
-        case 89: return try DiscardStagedLink(from: &reader)
-        case 90: return try DismissShownTab(from: &reader)
-        case 91: return try DissolveSplit(from: &reader)
-        case 92: return try DropAroundTab(from: &reader)
-        case 93: return try DropIntoList(from: &reader)
-        case 94: return try DropIntoSplit(from: &reader)
-        case 95: return try DropOnSpace(from: &reader)
-        case 96: return try DuplicateTab(from: &reader)
-        case 97: return try DuplicateTabs(from: &reader)
-        case 98: return try EditEngineRule(from: &reader)
-        case 99: return try EditLinkRoute(from: &reader)
-        case 100: return try EndAgentSession(from: &reader)
-        case 101: return try ExpandSavedTabs(from: &reader)
-        case 102: return try FailDownload(from: &reader)
-        case 103: return try FailImport(from: &reader)
-        case 104: return try FileTabs(from: &reader)
-        case 105: return try FilterDownloadFailed(from: &reader)
-        case 106: return try FilterDownloadFetched(from: &reader)
-        case 107: return try FilterDownloadNotModified(from: &reader)
-        case 108: return try FilterDownloadTooLarge(from: &reader)
-        case 109: return try FinishCloudMerge(from: &reader)
-        case 110: return try FinishDeletingSpace(from: &reader)
-        case 111: return try FinishDownload(from: &reader)
-        case 112: return try FinishImportCommit(from: &reader)
-        case 113: return try FinishReopeningPages(from: &reader)
-        case 114: return try FinishSetup(from: &reader)
-        case 115: return try FinishUnlockingSpace(from: &reader)
-        case 116: return try FocusPictureInPictureSource(from: &reader)
-        case 117: return try FolderTabs(from: &reader)
-        case 118: return try FolderTabsAround(from: &reader)
-        case 119: return try ForgetAgent(from: &reader)
-        case 120: return try ForgetCloudZone(from: &reader)
-        case 121: return try ForgetEngineRule(from: &reader)
-        case 122: return try ForgetPaletteChoices(from: &reader)
-        case 123: return try IdentifyAgent(from: &reader)
-        case 124: return try ImportAppPreferences(from: &reader)
-        case 125: return try ImportReviewedSpaces(from: &reader)
-        case 126: return try ImportSpaces(from: &reader)
-        case 127: return try IncludeImportExtension(from: &reader)
-        case 128: return try IncludeImportPasswords(from: &reader)
-        case 129: return try IncludeImportSpace(from: &reader)
-        case 130: return try IncludeImportTabs(from: &reader)
-        case 131: return try InstallExtension(from: &reader)
-        case 132: return try JoinSpace(from: &reader)
-        case 133: return try JoinSplit(from: &reader)
-        case 134: return try KeepPageLoaded(from: &reader)
-        case 135: return try KeepTabsLoaded(from: &reader)
-        case 136: return try LeavePageFailure(from: &reader)
-        case 137: return try LeaveSplit(from: &reader)
-        case 138: return try ListExtensions(from: &reader)
-        case 139: return try LoadAddress(from: &reader)
-        case 140: return try LockAllSpaces(from: &reader)
-        case 141: return try LockSpace(from: &reader)
-        case 142: return try MergeCloudSnapshot(from: &reader)
-        case 143: return try MergeSyncRecords(from: &reader)
-        case 144: return try MoveFolder(from: &reader)
-        case 145: return try MoveFolderToSpace(from: &reader)
-        case 146: return try MoveLinkRoute(from: &reader)
-        case 147: return try MovePage(from: &reader)
-        case 148: return try MovePinnedExtension(from: &reader)
-        case 149: return try MoveSetupSpace(from: &reader)
-        case 150: return try MoveSiteControlTopAction(from: &reader)
-        case 151: return try MoveSplitMember(from: &reader)
-        case 152: return try MoveTab(from: &reader)
-        case 153: return try MoveTabToSpace(from: &reader)
-        case 154: return try MoveTabToWindow(from: &reader)
-        case 155: return try MoveTabsToSpace(from: &reader)
-        case 156: return try NameSplit(from: &reader)
-        case 157: return try Navigate(from: &reader)
-        case 158: return try NavigateTab(from: &reader)
-        case 159: return try NoteAgentActivity(from: &reader)
-        case 160: return try NoteLaunchRelease(from: &reader)
-        case 161: return try NotifyCloudLocalChanges(from: &reader)
-        case 162: return try ObserveCloudAccountAvailability(from: &reader)
-        case 163: return try ObserveCloudAccountChange(from: &reader)
-        case 164: return try OfferImportSources(from: &reader)
-        case 165: return try OpenAddress(from: &reader)
-        case 166: return try OpenCloudTransport(from: &reader)
-        case 167: return try OpenLinkInSplit(from: &reader)
-        case 168: return try OpenPage(from: &reader)
-        case 169: return try OpenTab(from: &reader)
-        case 170: return try OpenWindow(from: &reader)
-        case 171: return try OpenWorkspace(from: &reader)
-        case 172: return try OverwriteCloud(from: &reader)
-        case 173: return try PauseDownload(from: &reader)
-        case 174: return try PerformCommand(from: &reader)
-        case 175: return try PerformDownloadRowAction(from: &reader)
-        case 176: return try PerformSiteControlAction(from: &reader)
-        case 177: return try PlaceImportTab(from: &reader)
-        case 178: return try PlaceSiteControlTopAction(from: &reader)
-        case 179: return try PrepareToClosePages(from: &reader)
-        case 180: return try PrepareToCloseWindows(from: &reader)
-        case 181: return try PrepareToQuit(from: &reader)
-        case 182: return try PromoteTransientPage(from: &reader)
-        case 183: return try PutAwayTabs(from: &reader)
-        case 184: return try ReadWebsiteData(from: &reader)
-        case 185: return try ReassignShortcut(from: &reader)
-        case 186: return try RecordCloudFields(from: &reader)
-        case 187: return try RecordDownloadTransfer(from: &reader)
-        case 188: return try RecordPaletteChoice(from: &reader)
-        case 189: return try RefreshFilterLists(from: &reader)
-        case 190: return try RehostPage(from: &reader)
-        case 191: return try ReleasePage(from: &reader)
-        case 192: return try RememberQuickWindowSpace(from: &reader)
-        case 193: return try RememberWindowsForLaunch(from: &reader)
-        case 194: return try RemoveCustomFilterList(from: &reader)
-        case 195: return try RemoveDownload(from: &reader)
-        case 196: return try RemoveHistoryAddress(from: &reader)
-        case 197: return try RemoveLinkRoute(from: &reader)
-        case 198: return try RemoveProfileDownloads(from: &reader)
-        case 199: return try RemoveSearchProvider(from: &reader)
-        case 200: return try RemoveSetupSpace(from: &reader)
-        case 201: return try RemoveSiteControlTopAction(from: &reader)
-        case 202: return try RenameFolder(from: &reader)
-        case 203: return try RenameTab(from: &reader)
-        case 204: return try ReopenClosedTab(from: &reader)
-        case 205: return try ReorderSpaces(from: &reader)
-        case 206: return try ReplaceSavedAddress(from: &reader)
-        case 207: return try ReplaceSeedWithCloudRecords(from: &reader)
-        case 208: return try ReplaceWithCloudRecords(from: &reader)
-        case 209: return try ReportMemoryPressure(from: &reader)
-        case 210: return try RequestCloudPull(from: &reader)
-        case 211: return try RequestCloudSync(from: &reader)
-        case 212: return try ResetCloudTransport(from: &reader)
-        case 213: return try ResetPrivateBrowsing(from: &reader)
-        case 214: return try ResetSearchProviders(from: &reader)
-        case 215: return try ResetShortcut(from: &reader)
-        case 216: return try ResetShortcuts(from: &reader)
-        case 217: return try ResetSiteControlTopActions(from: &reader)
-        case 218: return try ResetSitePermission(from: &reader)
-        case 219: return try ResetSpacePermissions(from: &reader)
-        case 220: return try ResizeSplitColumns(from: &reader)
-        case 221: return try RestartCloudSyncAfterAccountChange(from: &reader)
-        case 222: return try RestartDownload(from: &reader)
-        case 223: return try RestoreArchivedTab(from: &reader)
-        case 224: return try RestoreClearedTabs(from: &reader)
-        case 225: return try RestoreSearchCatalog(from: &reader)
-        case 226: return try RestoreTabHistory(from: &reader)
-        case 227: return try ResumeDownload(from: &reader)
-        case 228: return try RetryCloudSync(from: &reader)
-        case 229: return try ReturnToSavedAddress(from: &reader)
-        case 230: return try ReviewImport(from: &reader)
-        case 231: return try SaveCloudEngineState(from: &reader)
-        case 232: return try SaveSearchProvider(from: &reader)
-        case 233: return try SelectDefaultEngine(from: &reader)
-        case 234: return try SeparateImportSpace(from: &reader)
-        case 235: return try SeparateSpace(from: &reader)
-        case 236: return try SeparateSplits(from: &reader)
-        case 237: return try SetAgentScripts(from: &reader)
-        case 238: return try SetAgents(from: &reader)
-        case 239: return try SetAppPreferences(from: &reader)
-        case 240: return try SetBackgroundPageActivity(from: &reader)
-        case 241: return try SetBrowsingPreferences(from: &reader)
-        case 242: return try SetCloudSyncEnabled(from: &reader)
-        case 243: return try SetContentBlockingLevel(from: &reader)
-        case 244: return try SetCredentialPreferences(from: &reader)
-        case 245: return try SetCustomFilterList(from: &reader)
-        case 246: return try SetCustomFilters(from: &reader)
-        case 247: return try SetDefaultPageZoom(from: &reader)
-        case 248: return try SetDefaultSearch(from: &reader)
-        case 249: return try SetDefaultSpace(from: &reader)
-        case 250: return try SetDownloadDestination(from: &reader)
-        case 251: return try SetFilterList(from: &reader)
-        case 252: return try SetFolderColor(from: &reader)
-        case 253: return try SetFolderGroup(from: &reader)
-        case 254: return try SetFolderSymbol(from: &reader)
-        case 255: return try SetHighFrameRate(from: &reader)
-        case 256: return try SetLinkBehavior(from: &reader)
-        case 257: return try SetPrivateSearch(from: &reader)
-        case 258: return try SetSearchOption(from: &reader)
-        case 259: return try SetSearchProviderEnabled(from: &reader)
-        case 260: return try SetSearchShortcuts(from: &reader)
-        case 261: return try SetSearchSuggestions(from: &reader)
-        case 262: return try SetSeparatePinnedTabs(from: &reader)
-        case 263: return try SetSiteContentBlocking(from: &reader)
-        case 264: return try SetSiteZoom(from: &reader)
-        case 265: return try SetSpaceAccess(from: &reader)
-        case 266: return try SetSpaceBranding(from: &reader)
-        case 267: return try SetSpaceDownloads(from: &reader)
-        case 268: return try SetSpaceIdentity(from: &reader)
-        case 269: return try SetSpaceSearch(from: &reader)
-        case 270: return try SetSplitIcon(from: &reader)
-        case 271: return try SetTranslationRule(from: &reader)
-        case 272: return try SettleCloudOverwrite(from: &reader)
-        case 273: return try ShowAdjacentSpace(from: &reader)
-        case 274: return try ShowAdjacentTab(from: &reader)
-        case 275: return try ShowHistoryEntry(from: &reader)
-        case 276: return try ShowImportSpace(from: &reader)
-        case 277: return try ShowLeastRecentTab(from: &reader)
-        case 278: return try ShowMostRecentTab(from: &reader)
-        case 279: return try ShowSetupStep(from: &reader)
-        case 280: return try ShowSpace(from: &reader)
-        case 281: return try ShowStartPage(from: &reader)
-        case 282: return try ShowTab(from: &reader)
-        case 283: return try SplitTabs(from: &reader)
-        case 284: return try StageLink(from: &reader)
-        case 285: return try StartCloudSync(from: &reader)
-        case 286: return try StartSetup(from: &reader)
-        case 287: return try StepHistory(from: &reader)
-        case 288: return try StepSplitMember(from: &reader)
-        case 289: return try StopAgentTab(from: &reader)
-        case 290: return try StopAllAgents(from: &reader)
-        case 291: return try SweepExpiredRecords(from: &reader)
-        case 292: return try TakeReleaseNotes(from: &reader)
-        case 293: return try TidyTabs(from: &reader)
-        case 294: return try TintSplit(from: &reader)
-        case 295: return try ToggleImportSource(from: &reader)
-        case 296: return try TogglePin(from: &reader)
-        case 297: return try UnassignShortcut(from: &reader)
-        case 298: return try UnblockElements(from: &reader)
+        case 6: return try AdoptDeviceAppearance(from: &reader)
+        case 7: return try AdoptDevicePreferences(from: &reader)
+        case 8: return try AdoptLegacySession(from: &reader)
+        case 9: return try AdoptLinkPreferences(from: &reader)
+        case 10: return try AdoptOpenWindows(from: &reader)
+        case 11: return try AdoptSetupCompletion(from: &reader)
+        case 12: return try AdoptSetupDraft(from: &reader)
+        case 13: return try AdoptShiftedDigitShortcuts(from: &reader)
+        case 14: return try AdoptShortcuts(from: &reader)
+        case 15: return try AdoptSitePermissions(from: &reader)
+        case 16: return try AdoptWindowRecords(from: &reader)
+        case 17: return try AllowAgentSpace(from: &reader)
+        case 18: return try AllowAgentWindows(from: &reader)
+        case 19: return try AnswerAuthentication(from: &reader)
+        case 20: return try AnswerDownloadApproval(from: &reader)
+        case 21: return try AnswerDownloadDestination(from: &reader)
+        case 22: return try AnswerExtensionInstall(from: &reader)
+        case 23: return try AnswerPermission(from: &reader)
+        case 24: return try AnswerQuitWithDownloads(from: &reader)
+        case 25: return try AnswerScriptDialog(from: &reader)
+        case 26: return try ApplyManualSetup(from: &reader)
+        case 27: return try ApproveAgent(from: &reader)
+        case 28: return try ArchiveTransientPage(from: &reader)
+        case 29: return try AssessDownloadRisk(from: &reader)
+        case 30: return try AssignShortcut(from: &reader)
+        case 31: return try BeginAgentSession(from: &reader)
+        case 32: return try BeginCloudMerge(from: &reader)
+        case 33: return try BeginDeletingSpace(from: &reader)
+        case 34: return try BeginDownload(from: &reader)
+        case 35: return try BeginImportCommit(from: &reader)
+        case 36: return try BeginReopeningPages(from: &reader)
+        case 37: return try BeginUnlockingSpace(from: &reader)
+        case 38: return try BlockElement(from: &reader)
+        case 39: return try BorrowSpace(from: &reader)
+        case 40: return try CancelDownload(from: &reader)
+        case 41: return try CancelExtensionInstall(from: &reader)
+        case 42: return try CancelImportRead(from: &reader)
+        case 43: return try ChangeExtension(from: &reader)
+        case 44: return try ChooseAddressBarPlacement(from: &reader)
+        case 45: return try ChooseAddressDisplay(from: &reader)
+        case 46: return try ChooseAppearanceMode(from: &reader)
+        case 47: return try ChooseCloudCopy(from: &reader)
+        case 48: return try ChooseCornerRadius(from: &reader)
+        case 49: return try ChooseExternalLinkDestination(from: &reader)
+        case 50: return try ChooseImportDestination(from: &reader)
+        case 51: return try ChooseMenuEntry(from: &reader)
+        case 52: return try ChoosePeekModifier(from: &reader)
+        case 53: return try ChoosePinLayout(from: &reader)
+        case 54: return try ChooseQuickWindowArchivePolicy(from: &reader)
+        case 55: return try ChooseSelectedTabStyle(from: &reader)
+        case 56: return try ChooseShortcutPreference(from: &reader)
+        case 57: return try ChooseSidebarSpacing(from: &reader)
+        case 58: return try ChooseSiteEngine(from: &reader)
+        case 59: return try ChooseSpaceIconDisplay(from: &reader)
+        case 60: return try ChooseSpaceIconSizing(from: &reader)
+        case 61: return try ChooseSurfaceMaterial(from: &reader)
+        case 62: return try ChooseSurfaceTone(from: &reader)
+        case 63: return try ChooseTabBorders(from: &reader)
+        case 64: return try ChooseTabIcon(from: &reader)
+        case 65: return try ChooseTabStatusStyle(from: &reader)
+        case 66: return try ClaimAgentTab(from: &reader)
+        case 67: return try CleanUpCurrentTabs(from: &reader)
+        case 68: return try ClearCurrentTabs(from: &reader)
+        case 69: return try ClearHistory(from: &reader)
+        case 70: return try ClearPaletteChoices(from: &reader)
+        case 71: return try CloseTab(from: &reader)
+        case 72: return try CloseTabs(from: &reader)
+        case 73: return try CloseWindow(from: &reader)
+        case 74: return try CloseWorkspace(from: &reader)
+        case 75: return try CloudAccountChecked(from: &reader)
+        case 76: return try CloudContentCompared(from: &reader)
+        case 77: return try CloudContentTaken(from: &reader)
+        case 78: return try CloudCopyApplied(from: &reader)
+        case 79: return try CloudEntitlementChecked(from: &reader)
+        case 80: return try CloudSeedReplaced(from: &reader)
+        case 81: return try CloudStepFailed(from: &reader)
+        case 82: return try CloudTransportPulled(from: &reader)
+        case 83: return try CloudTransportReported(from: &reader)
+        case 84: return try CloudTransportStarted(from: &reader)
+        case 85: return try CloudTransportSynced(from: &reader)
+        case 86: return try CollapseAllFolders(from: &reader)
+        case 87: return try CollapseFolder(from: &reader)
+        case 88: return try CollapseSplit(from: &reader)
+        case 89: return try ConfigureCloudSync(from: &reader)
+        case 90: return try ContinueImport(from: &reader)
+        case 91: return try CreateFolder(from: &reader)
+        case 92: return try CreateSpace(from: &reader)
+        case 93: return try CustomizeImportSpace(from: &reader)
+        case 94: return try CustomizeSetupSpace(from: &reader)
+        case 95: return try DecideSitePermission(from: &reader)
+        case 96: return try DeleteBrowsingData(from: &reader)
+        case 97: return try DeleteFolder(from: &reader)
+        case 98: return try DeleteFolderAndContents(from: &reader)
+        case 99: return try DeleteProfileData(from: &reader)
+        case 100: return try DeleteSiteData(from: &reader)
+        case 101: return try DeleteTab(from: &reader)
+        case 102: return try DeleteTabs(from: &reader)
+        case 103: return try DiscardStagedLink(from: &reader)
+        case 104: return try DismissShownTab(from: &reader)
+        case 105: return try DissolveSplit(from: &reader)
+        case 106: return try DropAroundTab(from: &reader)
+        case 107: return try DropIntoList(from: &reader)
+        case 108: return try DropIntoSplit(from: &reader)
+        case 109: return try DropOnSpace(from: &reader)
+        case 110: return try DuplicateTab(from: &reader)
+        case 111: return try DuplicateTabs(from: &reader)
+        case 112: return try EditEngineRule(from: &reader)
+        case 113: return try EditLinkRoute(from: &reader)
+        case 114: return try EndAgentSession(from: &reader)
+        case 115: return try ExpandSavedTabs(from: &reader)
+        case 116: return try FailDownload(from: &reader)
+        case 117: return try FailImport(from: &reader)
+        case 118: return try FileTabs(from: &reader)
+        case 119: return try FilterDownloadFailed(from: &reader)
+        case 120: return try FilterDownloadFetched(from: &reader)
+        case 121: return try FilterDownloadNotModified(from: &reader)
+        case 122: return try FilterDownloadTooLarge(from: &reader)
+        case 123: return try FinishCloudMerge(from: &reader)
+        case 124: return try FinishDeletingSpace(from: &reader)
+        case 125: return try FinishDownload(from: &reader)
+        case 126: return try FinishImportCommit(from: &reader)
+        case 127: return try FinishReopeningPages(from: &reader)
+        case 128: return try FinishSetup(from: &reader)
+        case 129: return try FinishUnlockingSpace(from: &reader)
+        case 130: return try FocusPictureInPictureSource(from: &reader)
+        case 131: return try FolderTabs(from: &reader)
+        case 132: return try FolderTabsAround(from: &reader)
+        case 133: return try ForgetAgent(from: &reader)
+        case 134: return try ForgetCloudZone(from: &reader)
+        case 135: return try ForgetEngineRule(from: &reader)
+        case 136: return try ForgetPaletteChoices(from: &reader)
+        case 137: return try IdentifyAgent(from: &reader)
+        case 138: return try ImportAppPreferences(from: &reader)
+        case 139: return try ImportReviewedSpaces(from: &reader)
+        case 140: return try ImportSpaces(from: &reader)
+        case 141: return try IncludeImportExtension(from: &reader)
+        case 142: return try IncludeImportPasswords(from: &reader)
+        case 143: return try IncludeImportSpace(from: &reader)
+        case 144: return try IncludeImportTabs(from: &reader)
+        case 145: return try InstallExtension(from: &reader)
+        case 146: return try JoinSpace(from: &reader)
+        case 147: return try JoinSplit(from: &reader)
+        case 148: return try KeepPageLoaded(from: &reader)
+        case 149: return try KeepTabsLoaded(from: &reader)
+        case 150: return try LeavePageFailure(from: &reader)
+        case 151: return try LeaveSplit(from: &reader)
+        case 152: return try ListExtensions(from: &reader)
+        case 153: return try LoadAddress(from: &reader)
+        case 154: return try LockAllSpaces(from: &reader)
+        case 155: return try LockSpace(from: &reader)
+        case 156: return try MergeCloudSnapshot(from: &reader)
+        case 157: return try MergeSyncRecords(from: &reader)
+        case 158: return try MoveFolder(from: &reader)
+        case 159: return try MoveFolderToSpace(from: &reader)
+        case 160: return try MoveLinkRoute(from: &reader)
+        case 161: return try MovePage(from: &reader)
+        case 162: return try MovePinnedExtension(from: &reader)
+        case 163: return try MoveSetupSpace(from: &reader)
+        case 164: return try MoveSiteControlTopAction(from: &reader)
+        case 165: return try MoveSplitMember(from: &reader)
+        case 166: return try MoveTab(from: &reader)
+        case 167: return try MoveTabToSpace(from: &reader)
+        case 168: return try MoveTabToWindow(from: &reader)
+        case 169: return try MoveTabsToSpace(from: &reader)
+        case 170: return try NameSplit(from: &reader)
+        case 171: return try Navigate(from: &reader)
+        case 172: return try NavigateTab(from: &reader)
+        case 173: return try NoteAgentActivity(from: &reader)
+        case 174: return try NoteLaunchRelease(from: &reader)
+        case 175: return try NotifyCloudLocalChanges(from: &reader)
+        case 176: return try ObserveCloudAccountAvailability(from: &reader)
+        case 177: return try ObserveCloudAccountChange(from: &reader)
+        case 178: return try OfferImportSources(from: &reader)
+        case 179: return try OpenAddress(from: &reader)
+        case 180: return try OpenCloudTransport(from: &reader)
+        case 181: return try OpenLinkInSplit(from: &reader)
+        case 182: return try OpenPage(from: &reader)
+        case 183: return try OpenTab(from: &reader)
+        case 184: return try OpenWindow(from: &reader)
+        case 185: return try OpenWorkspace(from: &reader)
+        case 186: return try OverwriteCloud(from: &reader)
+        case 187: return try PauseDownload(from: &reader)
+        case 188: return try PerformCommand(from: &reader)
+        case 189: return try PerformDownloadRowAction(from: &reader)
+        case 190: return try PerformSiteControlAction(from: &reader)
+        case 191: return try PlaceImportTab(from: &reader)
+        case 192: return try PlaceSiteControlTopAction(from: &reader)
+        case 193: return try PrepareToClosePages(from: &reader)
+        case 194: return try PrepareToCloseWindows(from: &reader)
+        case 195: return try PrepareToQuit(from: &reader)
+        case 196: return try PromoteTransientPage(from: &reader)
+        case 197: return try PutAwayTabs(from: &reader)
+        case 198: return try ReadWebsiteData(from: &reader)
+        case 199: return try ReassignShortcut(from: &reader)
+        case 200: return try RecordCloudFields(from: &reader)
+        case 201: return try RecordDownloadTransfer(from: &reader)
+        case 202: return try RecordPaletteChoice(from: &reader)
+        case 203: return try RefreshFilterLists(from: &reader)
+        case 204: return try RehostPage(from: &reader)
+        case 205: return try ReleasePage(from: &reader)
+        case 206: return try RememberQuickWindowSpace(from: &reader)
+        case 207: return try RememberWindowsForLaunch(from: &reader)
+        case 208: return try RemoveCustomFilterList(from: &reader)
+        case 209: return try RemoveDownload(from: &reader)
+        case 210: return try RemoveHistoryAddress(from: &reader)
+        case 211: return try RemoveLinkRoute(from: &reader)
+        case 212: return try RemoveProfileDownloads(from: &reader)
+        case 213: return try RemoveSearchProvider(from: &reader)
+        case 214: return try RemoveSetupSpace(from: &reader)
+        case 215: return try RemoveSiteControlTopAction(from: &reader)
+        case 216: return try RenameFolder(from: &reader)
+        case 217: return try RenameTab(from: &reader)
+        case 218: return try ReopenClosedTab(from: &reader)
+        case 219: return try ReorderSpaces(from: &reader)
+        case 220: return try ReplaceSavedAddress(from: &reader)
+        case 221: return try ReplaceSeedWithCloudRecords(from: &reader)
+        case 222: return try ReplaceWithCloudRecords(from: &reader)
+        case 223: return try ReportMemoryPressure(from: &reader)
+        case 224: return try RequestCloudPull(from: &reader)
+        case 225: return try RequestCloudSync(from: &reader)
+        case 226: return try ResetCloudTransport(from: &reader)
+        case 227: return try ResetDeviceAppearance(from: &reader)
+        case 228: return try ResetLookAndFeelGroup(from: &reader)
+        case 229: return try ResetPrivateBrowsing(from: &reader)
+        case 230: return try ResetSearchProviders(from: &reader)
+        case 231: return try ResetShortcut(from: &reader)
+        case 232: return try ResetShortcuts(from: &reader)
+        case 233: return try ResetSiteControlTopActions(from: &reader)
+        case 234: return try ResetSitePermission(from: &reader)
+        case 235: return try ResetSpacePermissions(from: &reader)
+        case 236: return try ResizeSplitColumns(from: &reader)
+        case 237: return try RestartCloudSyncAfterAccountChange(from: &reader)
+        case 238: return try RestartDownload(from: &reader)
+        case 239: return try RestoreArchivedTab(from: &reader)
+        case 240: return try RestoreClearedTabs(from: &reader)
+        case 241: return try RestoreSearchCatalog(from: &reader)
+        case 242: return try RestoreTabHistory(from: &reader)
+        case 243: return try ResumeDownload(from: &reader)
+        case 244: return try RetryCloudSync(from: &reader)
+        case 245: return try ReturnToSavedAddress(from: &reader)
+        case 246: return try ReviewImport(from: &reader)
+        case 247: return try SaveCloudEngineState(from: &reader)
+        case 248: return try SaveSearchProvider(from: &reader)
+        case 249: return try SelectDefaultEngine(from: &reader)
+        case 250: return try SeparateImportSpace(from: &reader)
+        case 251: return try SeparateSpace(from: &reader)
+        case 252: return try SeparateSplits(from: &reader)
+        case 253: return try SetAgentScripts(from: &reader)
+        case 254: return try SetAgents(from: &reader)
+        case 255: return try SetAppPreferences(from: &reader)
+        case 256: return try SetAppearanceColor(from: &reader)
+        case 257: return try SetAppearanceNumber(from: &reader)
+        case 258: return try SetAppearanceSwitch(from: &reader)
+        case 259: return try SetBackgroundPageActivity(from: &reader)
+        case 260: return try SetBrowsingPreferences(from: &reader)
+        case 261: return try SetCloudSyncEnabled(from: &reader)
+        case 262: return try SetContentBlockingLevel(from: &reader)
+        case 263: return try SetCredentialPreferences(from: &reader)
+        case 264: return try SetCustomFilterList(from: &reader)
+        case 265: return try SetCustomFilters(from: &reader)
+        case 266: return try SetDefaultPageZoom(from: &reader)
+        case 267: return try SetDefaultSearch(from: &reader)
+        case 268: return try SetDefaultSpace(from: &reader)
+        case 269: return try SetDownloadDestination(from: &reader)
+        case 270: return try SetFilterList(from: &reader)
+        case 271: return try SetFolderColor(from: &reader)
+        case 272: return try SetFolderGroup(from: &reader)
+        case 273: return try SetFolderSymbol(from: &reader)
+        case 274: return try SetHighFrameRate(from: &reader)
+        case 275: return try SetLinkBehavior(from: &reader)
+        case 276: return try SetPrivateSearch(from: &reader)
+        case 277: return try SetSearchOption(from: &reader)
+        case 278: return try SetSearchProviderEnabled(from: &reader)
+        case 279: return try SetSearchShortcuts(from: &reader)
+        case 280: return try SetSearchSuggestions(from: &reader)
+        case 281: return try SetSeparatePinnedTabs(from: &reader)
+        case 282: return try SetSiteContentBlocking(from: &reader)
+        case 283: return try SetSiteZoom(from: &reader)
+        case 284: return try SetSpaceAccess(from: &reader)
+        case 285: return try SetSpaceBranding(from: &reader)
+        case 286: return try SetSpaceDownloads(from: &reader)
+        case 287: return try SetSpaceIdentity(from: &reader)
+        case 288: return try SetSpaceSearch(from: &reader)
+        case 289: return try SetSplitIcon(from: &reader)
+        case 290: return try SetTranslationRule(from: &reader)
+        case 291: return try SettleCloudOverwrite(from: &reader)
+        case 292: return try ShowAdjacentSpace(from: &reader)
+        case 293: return try ShowAdjacentTab(from: &reader)
+        case 294: return try ShowHistoryEntry(from: &reader)
+        case 295: return try ShowImportSpace(from: &reader)
+        case 296: return try ShowLeastRecentTab(from: &reader)
+        case 297: return try ShowMostRecentTab(from: &reader)
+        case 298: return try ShowSetupStep(from: &reader)
+        case 299: return try ShowSpace(from: &reader)
+        case 300: return try ShowStartPage(from: &reader)
+        case 301: return try ShowTab(from: &reader)
+        case 302: return try SplitTabs(from: &reader)
+        case 303: return try StageLink(from: &reader)
+        case 304: return try StartCloudSync(from: &reader)
+        case 305: return try StartSetup(from: &reader)
+        case 306: return try StepHistory(from: &reader)
+        case 307: return try StepSplitMember(from: &reader)
+        case 308: return try StopAgentTab(from: &reader)
+        case 309: return try StopAllAgents(from: &reader)
+        case 310: return try SweepExpiredRecords(from: &reader)
+        case 311: return try TakeReleaseNotes(from: &reader)
+        case 312: return try TidyTabs(from: &reader)
+        case 313: return try TintSplit(from: &reader)
+        case 314: return try ToggleImportSource(from: &reader)
+        case 315: return try TogglePin(from: &reader)
+        case 316: return try UnassignShortcut(from: &reader)
+        case 317: return try UnblockElements(from: &reader)
         default: throw WireError.malformed("Unknown Intent tag \(tag)")
         }
     }
@@ -718,9 +737,9 @@ enum CoreCodec {
     static func decodeImportWorkspace(from reader: inout WireReader) throws(WireError) -> any ImportWorkspace {
         let tag = try reader.readTag()
         switch tag {
-        case 25: return try ApplyManualSetup(from: &reader)
-        case 125: return try ImportReviewedSpaces(from: &reader)
-        case 126: return try ImportSpaces(from: &reader)
+        case 26: return try ApplyManualSetup(from: &reader)
+        case 139: return try ImportReviewedSpaces(from: &reader)
+        case 140: return try ImportSpaces(from: &reader)
         default: throw WireError.malformed("Intent tag \(tag) is not a ImportWorkspace")
         }
     }
@@ -729,91 +748,91 @@ enum CoreCodec {
         let tag = try reader.readTag()
         switch tag {
         case 5: return try AddSubSpace(from: &reader)
-        case 25: return try ApplyManualSetup(from: &reader)
-        case 27: return try ArchiveTransientPage(from: &reader)
-        case 32: return try BeginDeletingSpace(from: &reader)
-        case 51: return try ChooseTabIcon(from: &reader)
-        case 53: return try CleanUpCurrentTabs(from: &reader)
-        case 54: return try ClearCurrentTabs(from: &reader)
-        case 55: return try ClearHistory(from: &reader)
-        case 57: return try CloseTab(from: &reader)
-        case 58: return try CloseTabs(from: &reader)
-        case 72: return try CollapseAllFolders(from: &reader)
-        case 73: return try CollapseFolder(from: &reader)
-        case 74: return try CollapseSplit(from: &reader)
-        case 77: return try CreateFolder(from: &reader)
-        case 78: return try CreateSpace(from: &reader)
-        case 83: return try DeleteFolder(from: &reader)
-        case 84: return try DeleteFolderAndContents(from: &reader)
-        case 87: return try DeleteTab(from: &reader)
-        case 88: return try DeleteTabs(from: &reader)
-        case 91: return try DissolveSplit(from: &reader)
-        case 92: return try DropAroundTab(from: &reader)
-        case 93: return try DropIntoList(from: &reader)
-        case 94: return try DropIntoSplit(from: &reader)
-        case 95: return try DropOnSpace(from: &reader)
-        case 96: return try DuplicateTab(from: &reader)
-        case 97: return try DuplicateTabs(from: &reader)
-        case 101: return try ExpandSavedTabs(from: &reader)
-        case 104: return try FileTabs(from: &reader)
-        case 110: return try FinishDeletingSpace(from: &reader)
-        case 117: return try FolderTabs(from: &reader)
-        case 118: return try FolderTabsAround(from: &reader)
-        case 124: return try ImportAppPreferences(from: &reader)
-        case 125: return try ImportReviewedSpaces(from: &reader)
-        case 126: return try ImportSpaces(from: &reader)
-        case 132: return try JoinSpace(from: &reader)
-        case 133: return try JoinSplit(from: &reader)
-        case 134: return try KeepPageLoaded(from: &reader)
-        case 135: return try KeepTabsLoaded(from: &reader)
-        case 137: return try LeaveSplit(from: &reader)
-        case 144: return try MoveFolder(from: &reader)
-        case 145: return try MoveFolderToSpace(from: &reader)
-        case 151: return try MoveSplitMember(from: &reader)
-        case 152: return try MoveTab(from: &reader)
-        case 153: return try MoveTabToSpace(from: &reader)
-        case 154: return try MoveTabToWindow(from: &reader)
-        case 155: return try MoveTabsToSpace(from: &reader)
-        case 156: return try NameSplit(from: &reader)
-        case 158: return try NavigateTab(from: &reader)
-        case 165: return try OpenAddress(from: &reader)
-        case 167: return try OpenLinkInSplit(from: &reader)
-        case 169: return try OpenTab(from: &reader)
-        case 182: return try PromoteTransientPage(from: &reader)
-        case 183: return try PutAwayTabs(from: &reader)
-        case 196: return try RemoveHistoryAddress(from: &reader)
-        case 202: return try RenameFolder(from: &reader)
-        case 203: return try RenameTab(from: &reader)
-        case 204: return try ReopenClosedTab(from: &reader)
-        case 205: return try ReorderSpaces(from: &reader)
-        case 206: return try ReplaceSavedAddress(from: &reader)
-        case 213: return try ResetPrivateBrowsing(from: &reader)
-        case 223: return try RestoreArchivedTab(from: &reader)
-        case 224: return try RestoreClearedTabs(from: &reader)
-        case 229: return try ReturnToSavedAddress(from: &reader)
-        case 235: return try SeparateSpace(from: &reader)
-        case 236: return try SeparateSplits(from: &reader)
-        case 239: return try SetAppPreferences(from: &reader)
-        case 241: return try SetBrowsingPreferences(from: &reader)
-        case 244: return try SetCredentialPreferences(from: &reader)
-        case 249: return try SetDefaultSpace(from: &reader)
-        case 252: return try SetFolderColor(from: &reader)
-        case 253: return try SetFolderGroup(from: &reader)
-        case 254: return try SetFolderSymbol(from: &reader)
-        case 262: return try SetSeparatePinnedTabs(from: &reader)
-        case 265: return try SetSpaceAccess(from: &reader)
-        case 266: return try SetSpaceBranding(from: &reader)
-        case 268: return try SetSpaceIdentity(from: &reader)
-        case 269: return try SetSpaceSearch(from: &reader)
-        case 270: return try SetSplitIcon(from: &reader)
-        case 271: return try SetTranslationRule(from: &reader)
-        case 281: return try ShowStartPage(from: &reader)
-        case 283: return try SplitTabs(from: &reader)
-        case 288: return try StepSplitMember(from: &reader)
-        case 291: return try SweepExpiredRecords(from: &reader)
-        case 293: return try TidyTabs(from: &reader)
-        case 294: return try TintSplit(from: &reader)
-        case 296: return try TogglePin(from: &reader)
+        case 26: return try ApplyManualSetup(from: &reader)
+        case 28: return try ArchiveTransientPage(from: &reader)
+        case 33: return try BeginDeletingSpace(from: &reader)
+        case 64: return try ChooseTabIcon(from: &reader)
+        case 67: return try CleanUpCurrentTabs(from: &reader)
+        case 68: return try ClearCurrentTabs(from: &reader)
+        case 69: return try ClearHistory(from: &reader)
+        case 71: return try CloseTab(from: &reader)
+        case 72: return try CloseTabs(from: &reader)
+        case 86: return try CollapseAllFolders(from: &reader)
+        case 87: return try CollapseFolder(from: &reader)
+        case 88: return try CollapseSplit(from: &reader)
+        case 91: return try CreateFolder(from: &reader)
+        case 92: return try CreateSpace(from: &reader)
+        case 97: return try DeleteFolder(from: &reader)
+        case 98: return try DeleteFolderAndContents(from: &reader)
+        case 101: return try DeleteTab(from: &reader)
+        case 102: return try DeleteTabs(from: &reader)
+        case 105: return try DissolveSplit(from: &reader)
+        case 106: return try DropAroundTab(from: &reader)
+        case 107: return try DropIntoList(from: &reader)
+        case 108: return try DropIntoSplit(from: &reader)
+        case 109: return try DropOnSpace(from: &reader)
+        case 110: return try DuplicateTab(from: &reader)
+        case 111: return try DuplicateTabs(from: &reader)
+        case 115: return try ExpandSavedTabs(from: &reader)
+        case 118: return try FileTabs(from: &reader)
+        case 124: return try FinishDeletingSpace(from: &reader)
+        case 131: return try FolderTabs(from: &reader)
+        case 132: return try FolderTabsAround(from: &reader)
+        case 138: return try ImportAppPreferences(from: &reader)
+        case 139: return try ImportReviewedSpaces(from: &reader)
+        case 140: return try ImportSpaces(from: &reader)
+        case 146: return try JoinSpace(from: &reader)
+        case 147: return try JoinSplit(from: &reader)
+        case 148: return try KeepPageLoaded(from: &reader)
+        case 149: return try KeepTabsLoaded(from: &reader)
+        case 151: return try LeaveSplit(from: &reader)
+        case 158: return try MoveFolder(from: &reader)
+        case 159: return try MoveFolderToSpace(from: &reader)
+        case 165: return try MoveSplitMember(from: &reader)
+        case 166: return try MoveTab(from: &reader)
+        case 167: return try MoveTabToSpace(from: &reader)
+        case 168: return try MoveTabToWindow(from: &reader)
+        case 169: return try MoveTabsToSpace(from: &reader)
+        case 170: return try NameSplit(from: &reader)
+        case 172: return try NavigateTab(from: &reader)
+        case 179: return try OpenAddress(from: &reader)
+        case 181: return try OpenLinkInSplit(from: &reader)
+        case 183: return try OpenTab(from: &reader)
+        case 196: return try PromoteTransientPage(from: &reader)
+        case 197: return try PutAwayTabs(from: &reader)
+        case 210: return try RemoveHistoryAddress(from: &reader)
+        case 216: return try RenameFolder(from: &reader)
+        case 217: return try RenameTab(from: &reader)
+        case 218: return try ReopenClosedTab(from: &reader)
+        case 219: return try ReorderSpaces(from: &reader)
+        case 220: return try ReplaceSavedAddress(from: &reader)
+        case 229: return try ResetPrivateBrowsing(from: &reader)
+        case 239: return try RestoreArchivedTab(from: &reader)
+        case 240: return try RestoreClearedTabs(from: &reader)
+        case 245: return try ReturnToSavedAddress(from: &reader)
+        case 251: return try SeparateSpace(from: &reader)
+        case 252: return try SeparateSplits(from: &reader)
+        case 255: return try SetAppPreferences(from: &reader)
+        case 260: return try SetBrowsingPreferences(from: &reader)
+        case 263: return try SetCredentialPreferences(from: &reader)
+        case 268: return try SetDefaultSpace(from: &reader)
+        case 271: return try SetFolderColor(from: &reader)
+        case 272: return try SetFolderGroup(from: &reader)
+        case 273: return try SetFolderSymbol(from: &reader)
+        case 281: return try SetSeparatePinnedTabs(from: &reader)
+        case 284: return try SetSpaceAccess(from: &reader)
+        case 285: return try SetSpaceBranding(from: &reader)
+        case 287: return try SetSpaceIdentity(from: &reader)
+        case 288: return try SetSpaceSearch(from: &reader)
+        case 289: return try SetSplitIcon(from: &reader)
+        case 290: return try SetTranslationRule(from: &reader)
+        case 300: return try ShowStartPage(from: &reader)
+        case 302: return try SplitTabs(from: &reader)
+        case 307: return try StepSplitMember(from: &reader)
+        case 310: return try SweepExpiredRecords(from: &reader)
+        case 312: return try TidyTabs(from: &reader)
+        case 313: return try TintSplit(from: &reader)
+        case 315: return try TogglePin(from: &reader)
         default: throw WireError.malformed("Intent tag \(tag) is not a SessionIntent")
         }
     }
@@ -834,74 +853,75 @@ extension Change {
         case 8: self = .cloudTransportChanged(try CloudTransportChanged(from: &reader))
         case 9: self = .contentRuleListsChanged(try ContentRuleListsChanged(from: &reader))
         case 10: self = .dataDeleted(try DataDeleted(from: &reader))
-        case 11: self = .downloadApprovalAsked(try DownloadApprovalAsked(from: &reader))
-        case 12: self = .downloadDestinationAsked(try DownloadDestinationAsked(from: &reader))
-        case 13: self = .downloadPreferencesChanged(try DownloadPreferencesChanged(from: &reader))
-        case 14: self = .downloadStarted(try DownloadStarted(from: &reader))
-        case 15: self = .downloadUpdated(try DownloadUpdated(from: &reader))
-        case 16: self = .downloadsRemoved(try DownloadsRemoved(from: &reader))
-        case 17: self = .enginePreferencesChanged(try EnginePreferencesChanged(from: &reader))
-        case 18: self = .enginesChanged(try EnginesChanged(from: &reader))
-        case 19: self = .extensionInstallAsked(try ExtensionInstallAsked(from: &reader))
-        case 20: self = .extensionInstallChanged(try ExtensionInstallChanged(from: &reader))
-        case 21: self = .filterListsChanged(try FilterListsChanged(from: &reader))
-        case 22: self = .foldersChanged(try FoldersChanged(from: &reader))
-        case 23: self = .historyChanged(try HistoryChanged(from: &reader))
-        case 24: self = .installedExtensionsChanged(try InstalledExtensionsChanged(from: &reader))
-        case 25: self = .linkPreferencesChanged(try LinkPreferencesChanged(from: &reader))
-        case 26: self = .navigationRecorded(try NavigationRecorded(from: &reader))
-        case 27: self = .offeredPageAdopted(try OfferedPageAdopted(from: &reader))
-        case 28: self = .offeredWindowAdopted(try OfferedWindowAdopted(from: &reader))
-        case 29: self = .pageChanged(try PageChanged(from: &reader))
-        case 30: self = .pageOpened(try PageOpened(from: &reader))
-        case 31: self = .pagePreferencesChanged(try PagePreferencesChanged(from: &reader))
-        case 32: self = .pageRehosted(try PageRehosted(from: &reader))
-        case 33: self = .pageRemoved(try PageRemoved(from: &reader))
-        case 34: self = .pageUnloaded(try PageUnloaded(from: &reader))
-        case 35: self = .permissionAsked(try PermissionAsked(from: &reader))
-        case 36: self = .platformActionRequested(try PlatformActionRequested(from: &reader))
-        case 37: self = .promptSettled(try PromptSettled(from: &reader))
-        case 38: self = .quitWithDownloadsAsked(try QuitWithDownloadsAsked(from: &reader))
-        case 39: self = .releaseNotesDue(try ReleaseNotesDue(from: &reader))
-        case 40: self = .saved(try Saved(from: &reader))
-        case 41: self = .scriptDialogAsked(try ScriptDialogAsked(from: &reader))
-        case 42: self = .searchCatalogChanged(try SearchCatalogChanged(from: &reader))
-        case 43: self = .sessionAdopted(try SessionAdopted(from: &reader))
-        case 44: self = .setupCompletedChanged(try SetupCompletedChanged(from: &reader))
-        case 45: self = .setupDraftChanged(try SetupDraftChanged(from: &reader))
-        case 46: self = .setupFinished(try SetupFinished(from: &reader))
-        case 47: self = .setupFlowChanged(try SetupFlowChanged(from: &reader))
-        case 48: self = .shortcutsChanged(try ShortcutsChanged(from: &reader))
-        case 49: self = .sidebarChanged(try SidebarChanged(from: &reader))
-        case 50: self = .siteContentBlockingChanged(try SiteContentBlockingChanged(from: &reader))
-        case 51: self = .siteControlTopActionsChanged(try SiteControlTopActionsChanged(from: &reader))
-        case 52: self = .sitePermissionsChanged(try SitePermissionsChanged(from: &reader))
-        case 53: self = .siteZoomChanged(try SiteZoomChanged(from: &reader))
-        case 54: self = .spaceLockChanged(try SpaceLockChanged(from: &reader))
-        case 55: self = .spaceSettingsChanged(try SpaceSettingsChanged(from: &reader))
-        case 56: self = .spacesChanged(try SpacesChanged(from: &reader))
-        case 57: self = .splitGroupsChanged(try SplitGroupsChanged(from: &reader))
-        case 58: self = .storageFailed(try StorageFailed(from: &reader))
-        case 59: self = .syncJournalChanged(try SyncJournalChanged(from: &reader))
-        case 60: self = .syncRecordsSkipped(try SyncRecordsSkipped(from: &reader))
-        case 61: self = .syncStagingFailed(try SyncStagingFailed(from: &reader))
-        case 62: self = .tabCopied(try TabCopied(from: &reader))
-        case 63: self = .tabFaviconAssigned(try TabFaviconAssigned(from: &reader))
-        case 64: self = .tabPagePutAway(try TabPagePutAway(from: &reader))
-        case 65: self = .tabSavedImageChanged(try TabSavedImageChanged(from: &reader))
-        case 66: self = .tabsChanged(try TabsChanged(from: &reader))
-        case 67: self = .tabsImported(try TabsImported(from: &reader))
-        case 68: self = .tabsOpened(try TabsOpened(from: &reader))
-        case 69: self = .transientPageClosed(try TransientPageClosed(from: &reader))
-        case 70: self = .transientPagePromoted(try TransientPagePromoted(from: &reader))
-        case 71: self = .websiteDataRead(try WebsiteDataRead(from: &reader))
-        case 72: self = .windowBroughtForward(try WindowBroughtForward(from: &reader))
-        case 73: self = .windowChanged(try WindowChanged(from: &reader))
-        case 74: self = .windowClosed(try WindowClosed(from: &reader))
-        case 75: self = .windowRecordsAdopted(try WindowRecordsAdopted(from: &reader))
-        case 76: self = .workspaceChanged(try WorkspaceChanged(from: &reader))
-        case 77: self = .workspaceClosed(try WorkspaceClosed(from: &reader))
-        case 78: self = .workspaceOpened(try WorkspaceOpened(from: &reader))
+        case 11: self = .deviceAppearanceChanged(try DeviceAppearanceChanged(from: &reader))
+        case 12: self = .downloadApprovalAsked(try DownloadApprovalAsked(from: &reader))
+        case 13: self = .downloadDestinationAsked(try DownloadDestinationAsked(from: &reader))
+        case 14: self = .downloadPreferencesChanged(try DownloadPreferencesChanged(from: &reader))
+        case 15: self = .downloadStarted(try DownloadStarted(from: &reader))
+        case 16: self = .downloadUpdated(try DownloadUpdated(from: &reader))
+        case 17: self = .downloadsRemoved(try DownloadsRemoved(from: &reader))
+        case 18: self = .enginePreferencesChanged(try EnginePreferencesChanged(from: &reader))
+        case 19: self = .enginesChanged(try EnginesChanged(from: &reader))
+        case 20: self = .extensionInstallAsked(try ExtensionInstallAsked(from: &reader))
+        case 21: self = .extensionInstallChanged(try ExtensionInstallChanged(from: &reader))
+        case 22: self = .filterListsChanged(try FilterListsChanged(from: &reader))
+        case 23: self = .foldersChanged(try FoldersChanged(from: &reader))
+        case 24: self = .historyChanged(try HistoryChanged(from: &reader))
+        case 25: self = .installedExtensionsChanged(try InstalledExtensionsChanged(from: &reader))
+        case 26: self = .linkPreferencesChanged(try LinkPreferencesChanged(from: &reader))
+        case 27: self = .navigationRecorded(try NavigationRecorded(from: &reader))
+        case 28: self = .offeredPageAdopted(try OfferedPageAdopted(from: &reader))
+        case 29: self = .offeredWindowAdopted(try OfferedWindowAdopted(from: &reader))
+        case 30: self = .pageChanged(try PageChanged(from: &reader))
+        case 31: self = .pageOpened(try PageOpened(from: &reader))
+        case 32: self = .pagePreferencesChanged(try PagePreferencesChanged(from: &reader))
+        case 33: self = .pageRehosted(try PageRehosted(from: &reader))
+        case 34: self = .pageRemoved(try PageRemoved(from: &reader))
+        case 35: self = .pageUnloaded(try PageUnloaded(from: &reader))
+        case 36: self = .permissionAsked(try PermissionAsked(from: &reader))
+        case 37: self = .platformActionRequested(try PlatformActionRequested(from: &reader))
+        case 38: self = .promptSettled(try PromptSettled(from: &reader))
+        case 39: self = .quitWithDownloadsAsked(try QuitWithDownloadsAsked(from: &reader))
+        case 40: self = .releaseNotesDue(try ReleaseNotesDue(from: &reader))
+        case 41: self = .saved(try Saved(from: &reader))
+        case 42: self = .scriptDialogAsked(try ScriptDialogAsked(from: &reader))
+        case 43: self = .searchCatalogChanged(try SearchCatalogChanged(from: &reader))
+        case 44: self = .sessionAdopted(try SessionAdopted(from: &reader))
+        case 45: self = .setupCompletedChanged(try SetupCompletedChanged(from: &reader))
+        case 46: self = .setupDraftChanged(try SetupDraftChanged(from: &reader))
+        case 47: self = .setupFinished(try SetupFinished(from: &reader))
+        case 48: self = .setupFlowChanged(try SetupFlowChanged(from: &reader))
+        case 49: self = .shortcutsChanged(try ShortcutsChanged(from: &reader))
+        case 50: self = .sidebarChanged(try SidebarChanged(from: &reader))
+        case 51: self = .siteContentBlockingChanged(try SiteContentBlockingChanged(from: &reader))
+        case 52: self = .siteControlTopActionsChanged(try SiteControlTopActionsChanged(from: &reader))
+        case 53: self = .sitePermissionsChanged(try SitePermissionsChanged(from: &reader))
+        case 54: self = .siteZoomChanged(try SiteZoomChanged(from: &reader))
+        case 55: self = .spaceLockChanged(try SpaceLockChanged(from: &reader))
+        case 56: self = .spaceSettingsChanged(try SpaceSettingsChanged(from: &reader))
+        case 57: self = .spacesChanged(try SpacesChanged(from: &reader))
+        case 58: self = .splitGroupsChanged(try SplitGroupsChanged(from: &reader))
+        case 59: self = .storageFailed(try StorageFailed(from: &reader))
+        case 60: self = .syncJournalChanged(try SyncJournalChanged(from: &reader))
+        case 61: self = .syncRecordsSkipped(try SyncRecordsSkipped(from: &reader))
+        case 62: self = .syncStagingFailed(try SyncStagingFailed(from: &reader))
+        case 63: self = .tabCopied(try TabCopied(from: &reader))
+        case 64: self = .tabFaviconAssigned(try TabFaviconAssigned(from: &reader))
+        case 65: self = .tabPagePutAway(try TabPagePutAway(from: &reader))
+        case 66: self = .tabSavedImageChanged(try TabSavedImageChanged(from: &reader))
+        case 67: self = .tabsChanged(try TabsChanged(from: &reader))
+        case 68: self = .tabsImported(try TabsImported(from: &reader))
+        case 69: self = .tabsOpened(try TabsOpened(from: &reader))
+        case 70: self = .transientPageClosed(try TransientPageClosed(from: &reader))
+        case 71: self = .transientPagePromoted(try TransientPagePromoted(from: &reader))
+        case 72: self = .websiteDataRead(try WebsiteDataRead(from: &reader))
+        case 73: self = .windowBroughtForward(try WindowBroughtForward(from: &reader))
+        case 74: self = .windowChanged(try WindowChanged(from: &reader))
+        case 75: self = .windowClosed(try WindowClosed(from: &reader))
+        case 76: self = .windowRecordsAdopted(try WindowRecordsAdopted(from: &reader))
+        case 77: self = .workspaceChanged(try WorkspaceChanged(from: &reader))
+        case 78: self = .workspaceClosed(try WorkspaceClosed(from: &reader))
+        case 79: self = .workspaceOpened(try WorkspaceOpened(from: &reader))
         default: throw WireError.malformed("Unknown Change tag \(tag)")
         }
     }
@@ -941,209 +961,212 @@ extension Change {
         case .dataDeleted(let value):
             writer.writeTag(10)
             value.encode(into: &writer)
-        case .downloadApprovalAsked(let value):
+        case .deviceAppearanceChanged(let value):
             writer.writeTag(11)
             value.encode(into: &writer)
-        case .downloadDestinationAsked(let value):
+        case .downloadApprovalAsked(let value):
             writer.writeTag(12)
             value.encode(into: &writer)
-        case .downloadPreferencesChanged(let value):
+        case .downloadDestinationAsked(let value):
             writer.writeTag(13)
             value.encode(into: &writer)
-        case .downloadStarted(let value):
+        case .downloadPreferencesChanged(let value):
             writer.writeTag(14)
             value.encode(into: &writer)
-        case .downloadUpdated(let value):
+        case .downloadStarted(let value):
             writer.writeTag(15)
             value.encode(into: &writer)
-        case .downloadsRemoved(let value):
+        case .downloadUpdated(let value):
             writer.writeTag(16)
             value.encode(into: &writer)
-        case .enginePreferencesChanged(let value):
+        case .downloadsRemoved(let value):
             writer.writeTag(17)
             value.encode(into: &writer)
-        case .enginesChanged(let value):
+        case .enginePreferencesChanged(let value):
             writer.writeTag(18)
             value.encode(into: &writer)
-        case .extensionInstallAsked(let value):
+        case .enginesChanged(let value):
             writer.writeTag(19)
             value.encode(into: &writer)
-        case .extensionInstallChanged(let value):
+        case .extensionInstallAsked(let value):
             writer.writeTag(20)
             value.encode(into: &writer)
-        case .filterListsChanged(let value):
+        case .extensionInstallChanged(let value):
             writer.writeTag(21)
             value.encode(into: &writer)
-        case .foldersChanged(let value):
+        case .filterListsChanged(let value):
             writer.writeTag(22)
             value.encode(into: &writer)
-        case .historyChanged(let value):
+        case .foldersChanged(let value):
             writer.writeTag(23)
             value.encode(into: &writer)
-        case .installedExtensionsChanged(let value):
+        case .historyChanged(let value):
             writer.writeTag(24)
             value.encode(into: &writer)
-        case .linkPreferencesChanged(let value):
+        case .installedExtensionsChanged(let value):
             writer.writeTag(25)
             value.encode(into: &writer)
-        case .navigationRecorded(let value):
+        case .linkPreferencesChanged(let value):
             writer.writeTag(26)
             value.encode(into: &writer)
-        case .offeredPageAdopted(let value):
+        case .navigationRecorded(let value):
             writer.writeTag(27)
             value.encode(into: &writer)
-        case .offeredWindowAdopted(let value):
+        case .offeredPageAdopted(let value):
             writer.writeTag(28)
             value.encode(into: &writer)
-        case .pageChanged(let value):
+        case .offeredWindowAdopted(let value):
             writer.writeTag(29)
             value.encode(into: &writer)
-        case .pageOpened(let value):
+        case .pageChanged(let value):
             writer.writeTag(30)
             value.encode(into: &writer)
-        case .pagePreferencesChanged(let value):
+        case .pageOpened(let value):
             writer.writeTag(31)
             value.encode(into: &writer)
-        case .pageRehosted(let value):
+        case .pagePreferencesChanged(let value):
             writer.writeTag(32)
             value.encode(into: &writer)
-        case .pageRemoved(let value):
+        case .pageRehosted(let value):
             writer.writeTag(33)
             value.encode(into: &writer)
-        case .pageUnloaded(let value):
+        case .pageRemoved(let value):
             writer.writeTag(34)
             value.encode(into: &writer)
-        case .permissionAsked(let value):
+        case .pageUnloaded(let value):
             writer.writeTag(35)
             value.encode(into: &writer)
-        case .platformActionRequested(let value):
+        case .permissionAsked(let value):
             writer.writeTag(36)
             value.encode(into: &writer)
-        case .promptSettled(let value):
+        case .platformActionRequested(let value):
             writer.writeTag(37)
             value.encode(into: &writer)
-        case .quitWithDownloadsAsked(let value):
+        case .promptSettled(let value):
             writer.writeTag(38)
             value.encode(into: &writer)
-        case .releaseNotesDue(let value):
+        case .quitWithDownloadsAsked(let value):
             writer.writeTag(39)
             value.encode(into: &writer)
-        case .saved(let value):
+        case .releaseNotesDue(let value):
             writer.writeTag(40)
             value.encode(into: &writer)
-        case .scriptDialogAsked(let value):
+        case .saved(let value):
             writer.writeTag(41)
             value.encode(into: &writer)
-        case .searchCatalogChanged(let value):
+        case .scriptDialogAsked(let value):
             writer.writeTag(42)
             value.encode(into: &writer)
-        case .sessionAdopted(let value):
+        case .searchCatalogChanged(let value):
             writer.writeTag(43)
             value.encode(into: &writer)
-        case .setupCompletedChanged(let value):
+        case .sessionAdopted(let value):
             writer.writeTag(44)
             value.encode(into: &writer)
-        case .setupDraftChanged(let value):
+        case .setupCompletedChanged(let value):
             writer.writeTag(45)
             value.encode(into: &writer)
-        case .setupFinished(let value):
+        case .setupDraftChanged(let value):
             writer.writeTag(46)
             value.encode(into: &writer)
-        case .setupFlowChanged(let value):
+        case .setupFinished(let value):
             writer.writeTag(47)
             value.encode(into: &writer)
-        case .shortcutsChanged(let value):
+        case .setupFlowChanged(let value):
             writer.writeTag(48)
             value.encode(into: &writer)
-        case .sidebarChanged(let value):
+        case .shortcutsChanged(let value):
             writer.writeTag(49)
             value.encode(into: &writer)
-        case .siteContentBlockingChanged(let value):
+        case .sidebarChanged(let value):
             writer.writeTag(50)
             value.encode(into: &writer)
-        case .siteControlTopActionsChanged(let value):
+        case .siteContentBlockingChanged(let value):
             writer.writeTag(51)
             value.encode(into: &writer)
-        case .sitePermissionsChanged(let value):
+        case .siteControlTopActionsChanged(let value):
             writer.writeTag(52)
             value.encode(into: &writer)
-        case .siteZoomChanged(let value):
+        case .sitePermissionsChanged(let value):
             writer.writeTag(53)
             value.encode(into: &writer)
-        case .spaceLockChanged(let value):
+        case .siteZoomChanged(let value):
             writer.writeTag(54)
             value.encode(into: &writer)
-        case .spaceSettingsChanged(let value):
+        case .spaceLockChanged(let value):
             writer.writeTag(55)
             value.encode(into: &writer)
-        case .spacesChanged(let value):
+        case .spaceSettingsChanged(let value):
             writer.writeTag(56)
             value.encode(into: &writer)
-        case .splitGroupsChanged(let value):
+        case .spacesChanged(let value):
             writer.writeTag(57)
             value.encode(into: &writer)
-        case .storageFailed(let value):
+        case .splitGroupsChanged(let value):
             writer.writeTag(58)
             value.encode(into: &writer)
-        case .syncJournalChanged(let value):
+        case .storageFailed(let value):
             writer.writeTag(59)
             value.encode(into: &writer)
-        case .syncRecordsSkipped(let value):
+        case .syncJournalChanged(let value):
             writer.writeTag(60)
             value.encode(into: &writer)
-        case .syncStagingFailed(let value):
+        case .syncRecordsSkipped(let value):
             writer.writeTag(61)
             value.encode(into: &writer)
-        case .tabCopied(let value):
+        case .syncStagingFailed(let value):
             writer.writeTag(62)
             value.encode(into: &writer)
-        case .tabFaviconAssigned(let value):
+        case .tabCopied(let value):
             writer.writeTag(63)
             value.encode(into: &writer)
-        case .tabPagePutAway(let value):
+        case .tabFaviconAssigned(let value):
             writer.writeTag(64)
             value.encode(into: &writer)
-        case .tabSavedImageChanged(let value):
+        case .tabPagePutAway(let value):
             writer.writeTag(65)
             value.encode(into: &writer)
-        case .tabsChanged(let value):
+        case .tabSavedImageChanged(let value):
             writer.writeTag(66)
             value.encode(into: &writer)
-        case .tabsImported(let value):
+        case .tabsChanged(let value):
             writer.writeTag(67)
             value.encode(into: &writer)
-        case .tabsOpened(let value):
+        case .tabsImported(let value):
             writer.writeTag(68)
             value.encode(into: &writer)
-        case .transientPageClosed(let value):
+        case .tabsOpened(let value):
             writer.writeTag(69)
             value.encode(into: &writer)
-        case .transientPagePromoted(let value):
+        case .transientPageClosed(let value):
             writer.writeTag(70)
             value.encode(into: &writer)
-        case .websiteDataRead(let value):
+        case .transientPagePromoted(let value):
             writer.writeTag(71)
             value.encode(into: &writer)
-        case .windowBroughtForward(let value):
+        case .websiteDataRead(let value):
             writer.writeTag(72)
             value.encode(into: &writer)
-        case .windowChanged(let value):
+        case .windowBroughtForward(let value):
             writer.writeTag(73)
             value.encode(into: &writer)
-        case .windowClosed(let value):
+        case .windowChanged(let value):
             writer.writeTag(74)
             value.encode(into: &writer)
-        case .windowRecordsAdopted(let value):
+        case .windowClosed(let value):
             writer.writeTag(75)
             value.encode(into: &writer)
-        case .workspaceChanged(let value):
+        case .windowRecordsAdopted(let value):
             writer.writeTag(76)
             value.encode(into: &writer)
-        case .workspaceClosed(let value):
+        case .workspaceChanged(let value):
             writer.writeTag(77)
             value.encode(into: &writer)
-        case .workspaceOpened(let value):
+        case .workspaceClosed(let value):
             writer.writeTag(78)
+            value.encode(into: &writer)
+        case .workspaceOpened(let value):
+            writer.writeTag(79)
             value.encode(into: &writer)
         }
     }
@@ -3002,6 +3025,42 @@ extension AddTabToSidebarSelection {
     }
 }
 
+extension AddressAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let fill = try reader.readDouble()
+        let border = try reader.readDouble()
+        let usesAccentWhenEditing = try reader.readBool()
+        let animatesIntoCommandPalette = try reader.readBool()
+        let tintsPaletteWithSpaceAccent = try reader.readBool()
+        let showsCopyURLButton = try reader.readBool()
+        let display = try AddressDisplay(from: &reader)
+        let color: BrandColor?
+        if try reader.readPresence() {
+            let colorValue = try BrandColor(from: &reader)
+            color = colorValue
+        } else {
+            color = nil
+        }
+        self.init(fill: fill, border: border, usesAccentWhenEditing: usesAccentWhenEditing, animatesIntoCommandPalette: animatesIntoCommandPalette, tintsPaletteWithSpaceAccent: tintsPaletteWithSpaceAccent, showsCopyURLButton: showsCopyURLButton, display: display, color: color)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeDouble(fill)
+        writer.writeDouble(border)
+        writer.writeBool(usesAccentWhenEditing)
+        writer.writeBool(animatesIntoCommandPalette)
+        writer.writeBool(tintsPaletteWithSpaceAccent)
+        writer.writeBool(showsCopyURLButton)
+        display.encode(into: &writer)
+        if let present0 = color {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
 extension AddressCompletion {
     init(from reader: inout WireReader) throws(WireError) {
         let typed = try reader.readString()
@@ -3095,6 +3154,33 @@ extension AddressRecord {
     }
 }
 
+extension AdoptDeviceAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let legacy: DeviceAppearance.Seed?
+        if try reader.readPresence() {
+            let legacyValue = try DeviceAppearance.Seed(from: &reader)
+            legacy = legacyValue
+        } else {
+            legacy = nil
+        }
+        self.init(legacy: legacy)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        if let present0 = legacy {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(6)
+        encode(into: &writer)
+    }
+}
+
 extension AdoptDevicePreferences {
     init(from reader: inout WireReader) throws(WireError) {
         let defaultPageZoom: Double?
@@ -3167,7 +3253,7 @@ extension AdoptDevicePreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(6)
+        writer.writeTag(7)
         encode(into: &writer)
     }
 }
@@ -3196,7 +3282,7 @@ extension AdoptLegacySession {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(7)
+        writer.writeTag(8)
         encode(into: &writer)
     }
 }
@@ -3223,7 +3309,7 @@ extension AdoptLinkPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(8)
+        writer.writeTag(9)
         encode(into: &writer)
     }
 }
@@ -3267,7 +3353,7 @@ extension AdoptOpenWindows {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(9)
+        writer.writeTag(10)
         encode(into: &writer)
     }
 }
@@ -3283,7 +3369,7 @@ extension AdoptSetupCompletion {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(10)
+        writer.writeTag(11)
         encode(into: &writer)
     }
 }
@@ -3310,7 +3396,7 @@ extension AdoptSetupDraft {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(11)
+        writer.writeTag(12)
         encode(into: &writer)
     }
 }
@@ -3335,7 +3421,7 @@ extension AdoptShiftedDigitShortcuts {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(12)
+        writer.writeTag(13)
         encode(into: &writer)
     }
 }
@@ -3362,7 +3448,7 @@ extension AdoptShortcuts {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(13)
+        writer.writeTag(14)
         encode(into: &writer)
     }
 }
@@ -3389,7 +3475,7 @@ extension AdoptSitePermissions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(14)
+        writer.writeTag(15)
         encode(into: &writer)
     }
 }
@@ -3416,7 +3502,7 @@ extension AdoptWindowRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(15)
+        writer.writeTag(16)
         encode(into: &writer)
     }
 }
@@ -3820,7 +3906,7 @@ extension AllowAgentSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(16)
+        writer.writeTag(17)
         encode(into: &writer)
     }
 }
@@ -3836,7 +3922,7 @@ extension AllowAgentWindows {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(17)
+        writer.writeTag(18)
         encode(into: &writer)
     }
 }
@@ -3887,7 +3973,7 @@ extension AnswerAuthentication {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(18)
+        writer.writeTag(19)
         encode(into: &writer)
     }
 }
@@ -3905,7 +3991,7 @@ extension AnswerDownloadApproval {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(19)
+        writer.writeTag(20)
         encode(into: &writer)
     }
 }
@@ -3934,7 +4020,7 @@ extension AnswerDownloadDestination {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(20)
+        writer.writeTag(21)
         encode(into: &writer)
     }
 }
@@ -3965,7 +4051,7 @@ extension AnswerExtensionInstall {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(21)
+        writer.writeTag(22)
         encode(into: &writer)
     }
 }
@@ -4010,7 +4096,7 @@ extension AnswerPermission {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(22)
+        writer.writeTag(23)
         encode(into: &writer)
     }
 }
@@ -4053,7 +4139,7 @@ extension AnswerQuitWithDownloads {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(23)
+        writer.writeTag(24)
         encode(into: &writer)
     }
 }
@@ -4084,7 +4170,7 @@ extension AnswerScriptDialog {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(24)
+        writer.writeTag(25)
         encode(into: &writer)
     }
 }
@@ -4328,7 +4414,7 @@ extension ApplyManualSetup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(25)
+        writer.writeTag(26)
         encode(into: &writer)
     }
 }
@@ -4359,7 +4445,7 @@ extension ApproveAgent {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(26)
+        writer.writeTag(27)
         encode(into: &writer)
     }
 }
@@ -4482,7 +4568,7 @@ extension ArchiveTransientPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(27)
+        writer.writeTag(28)
         encode(into: &writer)
     }
 }
@@ -4572,7 +4658,7 @@ extension AssessDownloadRisk {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(28)
+        writer.writeTag(29)
         encode(into: &writer)
     }
 }
@@ -4590,7 +4676,7 @@ extension AssignShortcut {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(29)
+        writer.writeTag(30)
         encode(into: &writer)
     }
 }
@@ -5030,7 +5116,7 @@ extension BeginAgentSession {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(30)
+        writer.writeTag(31)
         encode(into: &writer)
     }
 }
@@ -5044,7 +5130,7 @@ extension BeginCloudMerge {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(31)
+        writer.writeTag(32)
         encode(into: &writer)
     }
 }
@@ -5079,7 +5165,7 @@ extension BeginDeletingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(32)
+        writer.writeTag(33)
         encode(into: &writer)
     }
 }
@@ -5103,7 +5189,7 @@ extension BeginDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(33)
+        writer.writeTag(34)
         encode(into: &writer)
     }
 }
@@ -5152,7 +5238,7 @@ extension BeginImportCommit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(34)
+        writer.writeTag(35)
         encode(into: &writer)
     }
 }
@@ -5166,7 +5252,7 @@ extension BeginReopeningPages {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(35)
+        writer.writeTag(36)
         encode(into: &writer)
     }
 }
@@ -5234,7 +5320,7 @@ extension BeginUnlockingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(36)
+        writer.writeTag(37)
         encode(into: &writer)
     }
 }
@@ -5252,7 +5338,7 @@ extension BlockElement {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(37)
+        writer.writeTag(38)
         encode(into: &writer)
     }
 }
@@ -5429,7 +5515,7 @@ extension BorrowSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(38)
+        writer.writeTag(39)
         encode(into: &writer)
     }
 }
@@ -5690,7 +5776,7 @@ extension CancelDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(39)
+        writer.writeTag(40)
         encode(into: &writer)
     }
 }
@@ -5719,7 +5805,7 @@ extension CancelExtensionInstall {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(40)
+        writer.writeTag(41)
         encode(into: &writer)
     }
 }
@@ -5733,7 +5819,7 @@ extension CancelImportRead {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(41)
+        writer.writeTag(42)
         encode(into: &writer)
     }
 }
@@ -6118,7 +6204,7 @@ extension ChangeExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(42)
+        writer.writeTag(43)
         encode(into: &writer)
     }
 }
@@ -6160,6 +6246,54 @@ extension CheckedCredential {
     }
 }
 
+extension ChooseAddressBarPlacement {
+    init(from reader: inout WireReader) throws(WireError) {
+        let placement = try AddressBarPlacement(from: &reader)
+        self.init(placement: placement)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        placement.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(44)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseAddressDisplay {
+    init(from reader: inout WireReader) throws(WireError) {
+        let display = try AddressDisplay(from: &reader)
+        self.init(display: display)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        display.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(45)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseAppearanceMode {
+    init(from reader: inout WireReader) throws(WireError) {
+        let mode = try AppearanceMode(from: &reader)
+        self.init(mode: mode)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        mode.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(46)
+        encode(into: &writer)
+    }
+}
+
 extension ChooseCloudCopy {
     init(from reader: inout WireReader) throws(WireError) {
         let usesCloud = try reader.readBool()
@@ -6171,7 +6305,23 @@ extension ChooseCloudCopy {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(43)
+        writer.writeTag(47)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseCornerRadius {
+    init(from reader: inout WireReader) throws(WireError) {
+        let preset = try CornerRadiusPreset(from: &reader)
+        self.init(preset: preset)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        preset.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(48)
         encode(into: &writer)
     }
 }
@@ -6200,7 +6350,7 @@ extension ChooseExternalLinkDestination {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(44)
+        writer.writeTag(49)
         encode(into: &writer)
     }
 }
@@ -6229,7 +6379,7 @@ extension ChooseImportDestination {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(45)
+        writer.writeTag(50)
         encode(into: &writer)
     }
 }
@@ -6247,7 +6397,7 @@ extension ChooseMenuEntry {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(46)
+        writer.writeTag(51)
         encode(into: &writer)
     }
 }
@@ -6263,7 +6413,23 @@ extension ChoosePeekModifier {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(47)
+        writer.writeTag(52)
+        encode(into: &writer)
+    }
+}
+
+extension ChoosePinLayout {
+    init(from reader: inout WireReader) throws(WireError) {
+        let layout = try PinLayout(from: &reader)
+        self.init(layout: layout)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        layout.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(53)
         encode(into: &writer)
     }
 }
@@ -6279,7 +6445,23 @@ extension ChooseQuickWindowArchivePolicy {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(48)
+        writer.writeTag(54)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSelectedTabStyle {
+    init(from reader: inout WireReader) throws(WireError) {
+        let style = try SelectedTabStyle(from: &reader)
+        self.init(style: style)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        style.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(55)
         encode(into: &writer)
     }
 }
@@ -6337,7 +6519,23 @@ extension ChooseShortcutPreference {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(49)
+        writer.writeTag(56)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSidebarSpacing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spacing = try SidebarSpacing(from: &reader)
+        self.init(spacing: spacing)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        spacing.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(57)
         encode(into: &writer)
     }
 }
@@ -6357,7 +6555,87 @@ extension ChooseSiteEngine {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(50)
+        writer.writeTag(58)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSpaceIconDisplay {
+    init(from reader: inout WireReader) throws(WireError) {
+        let display = try SpaceIconDisplay(from: &reader)
+        self.init(display: display)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        display.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(59)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSpaceIconSizing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let sizing = try SpaceIconSizing(from: &reader)
+        self.init(sizing: sizing)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        sizing.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(60)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSurfaceMaterial {
+    init(from reader: inout WireReader) throws(WireError) {
+        let material = try SurfaceMaterial(from: &reader)
+        self.init(material: material)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        material.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(61)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseSurfaceTone {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tone = try SurfaceTone(from: &reader)
+        self.init(tone: tone)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        tone.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(62)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseTabBorders {
+    init(from reader: inout WireReader) throws(WireError) {
+        let scope = try TabBorderScope(from: &reader)
+        self.init(scope: scope)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        scope.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(63)
         encode(into: &writer)
     }
 }
@@ -6405,7 +6683,23 @@ extension ChooseTabIcon {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(51)
+        writer.writeTag(64)
+        encode(into: &writer)
+    }
+}
+
+extension ChooseTabStatusStyle {
+    init(from reader: inout WireReader) throws(WireError) {
+        let style = try TabStatusStyle(from: &reader)
+        self.init(style: style)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        style.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(65)
         encode(into: &writer)
     }
 }
@@ -6447,7 +6741,7 @@ extension ClaimAgentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(52)
+        writer.writeTag(66)
         encode(into: &writer)
     }
 }
@@ -6476,7 +6770,7 @@ extension CleanUpCurrentTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(53)
+        writer.writeTag(67)
         encode(into: &writer)
     }
 }
@@ -6500,7 +6794,7 @@ extension ClearCurrentTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(54)
+        writer.writeTag(68)
         encode(into: &writer)
     }
 }
@@ -6531,7 +6825,7 @@ extension ClearHistory {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(55)
+        writer.writeTag(69)
         encode(into: &writer)
     }
 }
@@ -6560,7 +6854,7 @@ extension ClearPaletteChoices {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(56)
+        writer.writeTag(70)
         encode(into: &writer)
     }
 }
@@ -6766,7 +7060,7 @@ extension CloseTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(57)
+        writer.writeTag(71)
         encode(into: &writer)
     }
 }
@@ -6788,7 +7082,7 @@ extension CloseTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(58)
+        writer.writeTag(72)
         encode(into: &writer)
     }
 }
@@ -6804,7 +7098,7 @@ extension CloseWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(59)
+        writer.writeTag(73)
         encode(into: &writer)
     }
 }
@@ -6820,7 +7114,7 @@ extension CloseWorkspace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(60)
+        writer.writeTag(74)
         encode(into: &writer)
     }
 }
@@ -6838,7 +7132,7 @@ extension CloudAccountChecked {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(61)
+        writer.writeTag(75)
         encode(into: &writer)
     }
 }
@@ -6888,7 +7182,7 @@ extension CloudContentCompared {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(62)
+        writer.writeTag(76)
         encode(into: &writer)
     }
 }
@@ -6923,7 +7217,7 @@ extension CloudContentTaken {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(63)
+        writer.writeTag(77)
         encode(into: &writer)
     }
 }
@@ -6943,7 +7237,7 @@ extension CloudCopyApplied {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(64)
+        writer.writeTag(78)
         encode(into: &writer)
     }
 }
@@ -6961,7 +7255,7 @@ extension CloudEntitlementChecked {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(65)
+        writer.writeTag(79)
         encode(into: &writer)
     }
 }
@@ -7066,7 +7360,7 @@ extension CloudSeedReplaced {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(66)
+        writer.writeTag(80)
         encode(into: &writer)
     }
 }
@@ -7099,7 +7393,7 @@ extension CloudStepFailed {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(67)
+        writer.writeTag(81)
         encode(into: &writer)
     }
 }
@@ -7289,7 +7583,7 @@ extension CloudTransportPulled {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(68)
+        writer.writeTag(82)
         encode(into: &writer)
     }
 }
@@ -7324,7 +7618,7 @@ extension CloudTransportReported {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(69)
+        writer.writeTag(83)
         encode(into: &writer)
     }
 }
@@ -7340,7 +7634,7 @@ extension CloudTransportStarted {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(70)
+        writer.writeTag(84)
         encode(into: &writer)
     }
 }
@@ -7388,7 +7682,7 @@ extension CloudTransportSynced {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(71)
+        writer.writeTag(85)
         encode(into: &writer)
     }
 }
@@ -7417,7 +7711,7 @@ extension CollapseAllFolders {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(72)
+        writer.writeTag(86)
         encode(into: &writer)
     }
 }
@@ -7439,7 +7733,7 @@ extension CollapseFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(73)
+        writer.writeTag(87)
         encode(into: &writer)
     }
 }
@@ -7461,7 +7755,7 @@ extension CollapseSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(74)
+        writer.writeTag(88)
         encode(into: &writer)
     }
 }
@@ -7604,7 +7898,7 @@ extension ConfigureCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(75)
+        writer.writeTag(89)
         encode(into: &writer)
     }
 }
@@ -7949,7 +8243,7 @@ extension ContinueImport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(76)
+        writer.writeTag(90)
         encode(into: &writer)
     }
 }
@@ -8128,7 +8422,7 @@ extension CreateFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(77)
+        writer.writeTag(91)
         encode(into: &writer)
     }
 }
@@ -8178,7 +8472,7 @@ extension CreateSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(78)
+        writer.writeTag(92)
         encode(into: &writer)
     }
 }
@@ -9386,7 +9680,7 @@ extension CustomizeImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(79)
+        writer.writeTag(93)
         encode(into: &writer)
     }
 }
@@ -9404,7 +9698,7 @@ extension CustomizeSetupSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(80)
+        writer.writeTag(94)
         encode(into: &writer)
     }
 }
@@ -9485,7 +9779,7 @@ extension DecideSitePermission {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(81)
+        writer.writeTag(95)
         encode(into: &writer)
     }
 }
@@ -9529,7 +9823,7 @@ extension DeleteBrowsingData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(82)
+        writer.writeTag(96)
         encode(into: &writer)
     }
 }
@@ -9549,7 +9843,7 @@ extension DeleteFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(83)
+        writer.writeTag(97)
         encode(into: &writer)
     }
 }
@@ -9571,7 +9865,7 @@ extension DeleteFolderAndContents {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(84)
+        writer.writeTag(98)
         encode(into: &writer)
     }
 }
@@ -9591,7 +9885,7 @@ extension DeleteProfileData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(85)
+        writer.writeTag(99)
         encode(into: &writer)
     }
 }
@@ -9633,7 +9927,7 @@ extension DeleteSiteData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(86)
+        writer.writeTag(100)
         encode(into: &writer)
     }
 }
@@ -9655,7 +9949,7 @@ extension DeleteTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(87)
+        writer.writeTag(101)
         encode(into: &writer)
     }
 }
@@ -9677,7 +9971,7 @@ extension DeleteTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(88)
+        writer.writeTag(102)
         encode(into: &writer)
     }
 }
@@ -9714,6 +10008,189 @@ extension DevelopmentAddressVerdict {
     }
 }
 
+extension DeviceAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let mode = try AppearanceMode(from: &reader)
+        let surfaceMaterial = try SurfaceMaterial(from: &reader)
+        let surfaceTone = try SurfaceTone(from: &reader)
+        let darkSpaceDimming = try reader.readDouble()
+        let windowBorderWidth = try reader.readDouble()
+        let sidebarOnRight = try reader.readBool()
+        let addressBarPlacement = try AddressBarPlacement(from: &reader)
+        let sidebarRevealWidth = try reader.readDouble()
+        let sidebarRevealDelay = try reader.readDouble()
+        let sidebarSlideLength = try reader.readDouble()
+        let revealsSidebarInFullScreen = try reader.readBool()
+        let revealsSidebarOnSpaceShortcut = try reader.readBool()
+        let animatesSpacePages = try reader.readBool()
+        let cornerRadius = try reader.readDouble()
+        let tabSize = try reader.readDouble()
+        let sidebarSpacing = try SidebarSpacing(from: &reader)
+        let pinLayout = try PinLayout(from: &reader)
+        let pinsFillRow = try reader.readBool()
+        let spaceIcons: SpaceIconDisplay?
+        if try reader.readPresence() {
+            let spaceIconsValue = try SpaceIconDisplay(from: &reader)
+            spaceIcons = spaceIconsValue
+        } else {
+            spaceIcons = nil
+        }
+        let spaceIconSizing = try SpaceIconSizing(from: &reader)
+        let spaceIconScale = try reader.readDouble()
+        let peekSize = try reader.readDouble()
+        let peekOpenLength = try reader.readDouble()
+        let showsPictureInPictureBorder = try reader.readBool()
+        let usesSquarePictureInPictureCorners = try reader.readBool()
+        let allowsFloatingSidebar = try reader.readBool()
+        let previewsTabsOnHover = try reader.readBool()
+        let previewsFoldersOnHover = try reader.readBool()
+        let tabs = try TabAppearance(from: &reader)
+        let address = try AddressAppearance(from: &reader)
+        let folders = try FolderAppearance(from: &reader)
+        let groups = try GroupAppearance(from: &reader)
+        let isBorderless = try reader.readBool()
+        let shownSpaceIcons = try SpaceIconDisplay(from: &reader)
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        mode.encode(into: &writer)
+        surfaceMaterial.encode(into: &writer)
+        surfaceTone.encode(into: &writer)
+        writer.writeDouble(darkSpaceDimming)
+        writer.writeDouble(windowBorderWidth)
+        writer.writeBool(sidebarOnRight)
+        addressBarPlacement.encode(into: &writer)
+        writer.writeDouble(sidebarRevealWidth)
+        writer.writeDouble(sidebarRevealDelay)
+        writer.writeDouble(sidebarSlideLength)
+        writer.writeBool(revealsSidebarInFullScreen)
+        writer.writeBool(revealsSidebarOnSpaceShortcut)
+        writer.writeBool(animatesSpacePages)
+        writer.writeDouble(cornerRadius)
+        writer.writeDouble(tabSize)
+        sidebarSpacing.encode(into: &writer)
+        pinLayout.encode(into: &writer)
+        writer.writeBool(pinsFillRow)
+        if let present0 = spaceIcons {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        spaceIconSizing.encode(into: &writer)
+        writer.writeDouble(spaceIconScale)
+        writer.writeDouble(peekSize)
+        writer.writeDouble(peekOpenLength)
+        writer.writeBool(showsPictureInPictureBorder)
+        writer.writeBool(usesSquarePictureInPictureCorners)
+        writer.writeBool(allowsFloatingSidebar)
+        writer.writeBool(previewsTabsOnHover)
+        writer.writeBool(previewsFoldersOnHover)
+        tabs.encode(into: &writer)
+        address.encode(into: &writer)
+        folders.encode(into: &writer)
+        groups.encode(into: &writer)
+        writer.writeBool(isBorderless)
+        shownSpaceIcons.encode(into: &writer)
+    }
+}
+
+extension DeviceAppearance.Seed {
+    init(from reader: inout WireReader) throws(WireError) {
+        let mode = try AppearanceMode(from: &reader)
+        let surfaceMaterial = try SurfaceMaterial(from: &reader)
+        let surfaceTone = try SurfaceTone(from: &reader)
+        let darkSpaceDimming = try reader.readDouble()
+        let windowBorderWidth = try reader.readDouble()
+        let sidebarOnRight = try reader.readBool()
+        let addressBarPlacement = try AddressBarPlacement(from: &reader)
+        let sidebarRevealWidth = try reader.readDouble()
+        let sidebarRevealDelay = try reader.readDouble()
+        let sidebarSlideLength = try reader.readDouble()
+        let revealsSidebarInFullScreen = try reader.readBool()
+        let revealsSidebarOnSpaceShortcut = try reader.readBool()
+        let animatesSpacePages = try reader.readBool()
+        let cornerRadius = try reader.readDouble()
+        let tabSize = try reader.readDouble()
+        let sidebarSpacing = try SidebarSpacing(from: &reader)
+        let pinLayout = try PinLayout(from: &reader)
+        let pinsFillRow = try reader.readBool()
+        let spaceIcons: SpaceIconDisplay?
+        if try reader.readPresence() {
+            let spaceIconsValue = try SpaceIconDisplay(from: &reader)
+            spaceIcons = spaceIconsValue
+        } else {
+            spaceIcons = nil
+        }
+        let spaceIconSizing = try SpaceIconSizing(from: &reader)
+        let spaceIconScale = try reader.readDouble()
+        let peekSize = try reader.readDouble()
+        let peekOpenLength = try reader.readDouble()
+        let showsPictureInPictureBorder = try reader.readBool()
+        let usesSquarePictureInPictureCorners = try reader.readBool()
+        let allowsFloatingSidebar = try reader.readBool()
+        let previewsTabsOnHover = try reader.readBool()
+        let previewsFoldersOnHover = try reader.readBool()
+        let tabs = try TabAppearance(from: &reader)
+        let address = try AddressAppearance(from: &reader)
+        let folders = try FolderAppearance(from: &reader)
+        let groups = try GroupAppearance(from: &reader)
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        mode.encode(into: &writer)
+        surfaceMaterial.encode(into: &writer)
+        surfaceTone.encode(into: &writer)
+        writer.writeDouble(darkSpaceDimming)
+        writer.writeDouble(windowBorderWidth)
+        writer.writeBool(sidebarOnRight)
+        addressBarPlacement.encode(into: &writer)
+        writer.writeDouble(sidebarRevealWidth)
+        writer.writeDouble(sidebarRevealDelay)
+        writer.writeDouble(sidebarSlideLength)
+        writer.writeBool(revealsSidebarInFullScreen)
+        writer.writeBool(revealsSidebarOnSpaceShortcut)
+        writer.writeBool(animatesSpacePages)
+        writer.writeDouble(cornerRadius)
+        writer.writeDouble(tabSize)
+        sidebarSpacing.encode(into: &writer)
+        pinLayout.encode(into: &writer)
+        writer.writeBool(pinsFillRow)
+        if let present0 = spaceIcons {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        spaceIconSizing.encode(into: &writer)
+        writer.writeDouble(spaceIconScale)
+        writer.writeDouble(peekSize)
+        writer.writeDouble(peekOpenLength)
+        writer.writeBool(showsPictureInPictureBorder)
+        writer.writeBool(usesSquarePictureInPictureCorners)
+        writer.writeBool(allowsFloatingSidebar)
+        writer.writeBool(previewsTabsOnHover)
+        writer.writeBool(previewsFoldersOnHover)
+        tabs.encode(into: &writer)
+        address.encode(into: &writer)
+        folders.encode(into: &writer)
+        groups.encode(into: &writer)
+    }
+}
+
+extension DeviceAppearanceChanged {
+    init(from reader: inout WireReader) throws(WireError) {
+        let appearance = try DeviceAppearance(from: &reader)
+        self.init(appearance: appearance)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        appearance.encode(into: &writer)
+    }
+}
+
 extension DiscardStagedLink {
     init(from reader: inout WireReader) throws(WireError) {
         let sourcePageID = try reader.readUUID()
@@ -9727,7 +10204,7 @@ extension DiscardStagedLink {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(89)
+        writer.writeTag(103)
         encode(into: &writer)
     }
 }
@@ -9747,7 +10224,7 @@ extension DismissShownTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(90)
+        writer.writeTag(104)
         encode(into: &writer)
     }
 }
@@ -9767,7 +10244,7 @@ extension DissolveSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(91)
+        writer.writeTag(105)
         encode(into: &writer)
     }
 }
@@ -10594,7 +11071,7 @@ extension DropAroundTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(92)
+        writer.writeTag(106)
         encode(into: &writer)
     }
 }
@@ -10657,7 +11134,7 @@ extension DropIntoList {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(93)
+        writer.writeTag(107)
         encode(into: &writer)
     }
 }
@@ -10694,7 +11171,7 @@ extension DropIntoSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(94)
+        writer.writeTag(108)
         encode(into: &writer)
     }
 }
@@ -10718,7 +11195,7 @@ extension DropOnSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(95)
+        writer.writeTag(109)
         encode(into: &writer)
     }
 }
@@ -10944,7 +11421,7 @@ extension DuplicateTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(96)
+        writer.writeTag(110)
         encode(into: &writer)
     }
 }
@@ -10966,7 +11443,7 @@ extension DuplicateTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(97)
+        writer.writeTag(111)
         encode(into: &writer)
     }
 }
@@ -10997,7 +11474,7 @@ extension EditEngineRule {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(98)
+        writer.writeTag(112)
         encode(into: &writer)
     }
 }
@@ -11065,7 +11542,7 @@ extension EditLinkRoute {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(99)
+        writer.writeTag(113)
         encode(into: &writer)
     }
 }
@@ -11103,7 +11580,7 @@ extension EndAgentSession {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(100)
+        writer.writeTag(114)
         encode(into: &writer)
     }
 }
@@ -11815,7 +12292,7 @@ extension ExpandSavedTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(101)
+        writer.writeTag(115)
         encode(into: &writer)
     }
 }
@@ -12549,7 +13026,7 @@ extension FailDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(102)
+        writer.writeTag(116)
         encode(into: &writer)
     }
 }
@@ -12580,7 +13057,7 @@ extension FailImport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(103)
+        writer.writeTag(117)
         encode(into: &writer)
     }
 }
@@ -12697,7 +13174,7 @@ extension FileTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(104)
+        writer.writeTag(118)
         encode(into: &writer)
     }
 }
@@ -12761,7 +13238,7 @@ extension FilterDownloadFailed {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(105)
+        writer.writeTag(119)
         encode(into: &writer)
     }
 }
@@ -12805,7 +13282,7 @@ extension FilterDownloadFetched {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(106)
+        writer.writeTag(120)
         encode(into: &writer)
     }
 }
@@ -12821,7 +13298,7 @@ extension FilterDownloadNotModified {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(107)
+        writer.writeTag(121)
         encode(into: &writer)
     }
 }
@@ -12837,7 +13314,7 @@ extension FilterDownloadTooLarge {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(108)
+        writer.writeTag(122)
         encode(into: &writer)
     }
 }
@@ -13102,7 +13579,7 @@ extension FinishCloudMerge {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(109)
+        writer.writeTag(123)
         encode(into: &writer)
     }
 }
@@ -13124,7 +13601,7 @@ extension FinishDeletingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(110)
+        writer.writeTag(124)
         encode(into: &writer)
     }
 }
@@ -13153,7 +13630,7 @@ extension FinishDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(111)
+        writer.writeTag(125)
         encode(into: &writer)
     }
 }
@@ -13171,7 +13648,7 @@ extension FinishImportCommit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(112)
+        writer.writeTag(126)
         encode(into: &writer)
     }
 }
@@ -13185,7 +13662,7 @@ extension FinishReopeningPages {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(113)
+        writer.writeTag(127)
         encode(into: &writer)
     }
 }
@@ -13201,7 +13678,7 @@ extension FinishSetup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(114)
+        writer.writeTag(128)
         encode(into: &writer)
     }
 }
@@ -13221,7 +13698,7 @@ extension FinishUnlockingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(115)
+        writer.writeTag(129)
         encode(into: &writer)
     }
 }
@@ -13256,7 +13733,7 @@ extension FocusPictureInPictureSource {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(116)
+        writer.writeTag(130)
         encode(into: &writer)
     }
 }
@@ -13269,6 +13746,25 @@ extension FolderAlreadyExists {
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(folderID)
+    }
+}
+
+extension FolderAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let alwaysVisible = try reader.readBool()
+        let showsTabCounts = try reader.readBool()
+        let showsBorders = try reader.readBool()
+        let iconOnly = try reader.readBool()
+        let tintsTitle = try reader.readBool()
+        self.init(alwaysVisible: alwaysVisible, showsTabCounts: showsTabCounts, showsBorders: showsBorders, iconOnly: iconOnly, tintsTitle: tintsTitle)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeBool(alwaysVisible)
+        writer.writeBool(showsTabCounts)
+        writer.writeBool(showsBorders)
+        writer.writeBool(iconOnly)
+        writer.writeBool(tintsTitle)
     }
 }
 
@@ -13584,7 +14080,7 @@ extension FolderTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(117)
+        writer.writeTag(131)
         encode(into: &writer)
     }
 }
@@ -13623,7 +14119,7 @@ extension FolderTabsAround {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(118)
+        writer.writeTag(132)
         encode(into: &writer)
     }
 }
@@ -13730,7 +14226,7 @@ extension ForgetAgent {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(119)
+        writer.writeTag(133)
         encode(into: &writer)
     }
 }
@@ -13746,7 +14242,7 @@ extension ForgetCloudZone {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(120)
+        writer.writeTag(134)
         encode(into: &writer)
     }
 }
@@ -13762,7 +14258,7 @@ extension ForgetEngineRule {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(121)
+        writer.writeTag(135)
         encode(into: &writer)
     }
 }
@@ -13793,7 +14289,7 @@ extension ForgetPaletteChoices {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(122)
+        writer.writeTag(136)
         encode(into: &writer)
     }
 }
@@ -14010,6 +14506,23 @@ extension GoToHistoryEntry {
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(pageID)
         writer.writeUUID(entryID)
+    }
+}
+
+extension GroupAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let alwaysVisible = try reader.readBool()
+        let showsTabCounts = try reader.readBool()
+        let showsBorders = try reader.readBool()
+        let tintsTitle = try reader.readBool()
+        self.init(alwaysVisible: alwaysVisible, showsTabCounts: showsTabCounts, showsBorders: showsBorders, tintsTitle: tintsTitle)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeBool(alwaysVisible)
+        writer.writeBool(showsTabCounts)
+        writer.writeBool(showsBorders)
+        writer.writeBool(tintsTitle)
     }
 }
 
@@ -14506,7 +15019,7 @@ extension IdentifyAgent {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(123)
+        writer.writeTag(137)
         encode(into: &writer)
     }
 }
@@ -14524,7 +15037,7 @@ extension ImportAppPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(124)
+        writer.writeTag(138)
         encode(into: &writer)
     }
 }
@@ -14854,7 +15367,7 @@ extension ImportReviewedSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(125)
+        writer.writeTag(139)
         encode(into: &writer)
     }
 }
@@ -14920,7 +15433,7 @@ extension ImportSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(126)
+        writer.writeTag(140)
         encode(into: &writer)
     }
 }
@@ -15086,7 +15599,7 @@ extension IncludeImportExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(127)
+        writer.writeTag(141)
         encode(into: &writer)
     }
 }
@@ -15104,7 +15617,7 @@ extension IncludeImportPasswords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(128)
+        writer.writeTag(142)
         encode(into: &writer)
     }
 }
@@ -15122,7 +15635,7 @@ extension IncludeImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(129)
+        writer.writeTag(143)
         encode(into: &writer)
     }
 }
@@ -15151,7 +15664,7 @@ extension IncludeImportTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(130)
+        writer.writeTag(144)
         encode(into: &writer)
     }
 }
@@ -15312,7 +15825,7 @@ extension InstallExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(131)
+        writer.writeTag(145)
         encode(into: &writer)
     }
 }
@@ -15850,7 +16363,7 @@ extension JoinSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(132)
+        writer.writeTag(146)
         encode(into: &writer)
     }
 }
@@ -15902,7 +16415,7 @@ extension JoinSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(133)
+        writer.writeTag(147)
         encode(into: &writer)
     }
 }
@@ -15924,7 +16437,7 @@ extension KeepPageLoaded {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(134)
+        writer.writeTag(148)
         encode(into: &writer)
     }
 }
@@ -15948,7 +16461,7 @@ extension KeepTabsLoaded {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(135)
+        writer.writeTag(149)
         encode(into: &writer)
     }
 }
@@ -16279,7 +16792,7 @@ extension LeavePageFailure {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(136)
+        writer.writeTag(150)
         encode(into: &writer)
     }
 }
@@ -16299,7 +16812,7 @@ extension LeaveSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(137)
+        writer.writeTag(151)
         encode(into: &writer)
     }
 }
@@ -16784,7 +17297,7 @@ extension ListExtensions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(138)
+        writer.writeTag(152)
         encode(into: &writer)
     }
 }
@@ -16802,7 +17315,7 @@ extension LoadAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(139)
+        writer.writeTag(153)
         encode(into: &writer)
     }
 }
@@ -16954,7 +17467,7 @@ extension LockAllSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(140)
+        writer.writeTag(154)
         encode(into: &writer)
     }
 }
@@ -16970,7 +17483,7 @@ extension LockSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(141)
+        writer.writeTag(155)
         encode(into: &writer)
     }
 }
@@ -17504,7 +18017,7 @@ extension MergeCloudSnapshot {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(142)
+        writer.writeTag(156)
         encode(into: &writer)
     }
 }
@@ -17529,7 +18042,7 @@ extension MergeSyncRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(143)
+        writer.writeTag(157)
         encode(into: &writer)
     }
 }
@@ -17670,7 +18183,7 @@ extension MoveFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(144)
+        writer.writeTag(158)
         encode(into: &writer)
     }
 }
@@ -17694,7 +18207,7 @@ extension MoveFolderToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(145)
+        writer.writeTag(159)
         encode(into: &writer)
     }
 }
@@ -17712,7 +18225,7 @@ extension MoveLinkRoute {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(146)
+        writer.writeTag(160)
         encode(into: &writer)
     }
 }
@@ -17747,7 +18260,7 @@ extension MovePage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(147)
+        writer.writeTag(161)
         encode(into: &writer)
     }
 }
@@ -17803,7 +18316,7 @@ extension MovePinnedExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(148)
+        writer.writeTag(162)
         encode(into: &writer)
     }
 }
@@ -17821,7 +18334,7 @@ extension MoveSetupSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(149)
+        writer.writeTag(163)
         encode(into: &writer)
     }
 }
@@ -17839,7 +18352,7 @@ extension MoveSiteControlTopAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(150)
+        writer.writeTag(164)
         encode(into: &writer)
     }
 }
@@ -17861,7 +18374,7 @@ extension MoveSplitMember {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(151)
+        writer.writeTag(165)
         encode(into: &writer)
     }
 }
@@ -17911,7 +18424,7 @@ extension MoveTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(152)
+        writer.writeTag(166)
         encode(into: &writer)
     }
 }
@@ -17974,7 +18487,7 @@ extension MoveTabToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(153)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 }
@@ -17998,7 +18511,7 @@ extension MoveTabToWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(154)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 }
@@ -18022,7 +18535,7 @@ extension MoveTabsToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(155)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 }
@@ -18080,7 +18593,7 @@ extension NameSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(156)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 }
@@ -18122,7 +18635,7 @@ extension Navigate {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(157)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 }
@@ -18144,7 +18657,7 @@ extension NavigateTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(158)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 }
@@ -18440,7 +18953,7 @@ extension NoteAgentActivity {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(159)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 }
@@ -18456,7 +18969,7 @@ extension NoteLaunchRelease {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(160)
+        writer.writeTag(174)
         encode(into: &writer)
     }
 }
@@ -18538,7 +19051,7 @@ extension NotifyCloudLocalChanges {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(161)
+        writer.writeTag(175)
         encode(into: &writer)
     }
 }
@@ -18644,7 +19157,7 @@ extension ObserveCloudAccountAvailability {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(162)
+        writer.writeTag(176)
         encode(into: &writer)
     }
 }
@@ -18660,7 +19173,7 @@ extension ObserveCloudAccountChange {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(163)
+        writer.writeTag(177)
         encode(into: &writer)
     }
 }
@@ -18708,7 +19221,7 @@ extension OfferImportSources {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(164)
+        writer.writeTag(178)
         encode(into: &writer)
     }
 }
@@ -18890,7 +19403,7 @@ extension OpenAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(165)
+        writer.writeTag(179)
         encode(into: &writer)
     }
 }
@@ -18941,7 +19454,7 @@ extension OpenCloudTransport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(180)
         encode(into: &writer)
     }
 }
@@ -19047,7 +19560,7 @@ extension OpenLinkInSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(181)
         encode(into: &writer)
     }
 }
@@ -19192,7 +19705,7 @@ extension OpenPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(182)
         encode(into: &writer)
     }
 }
@@ -19314,7 +19827,7 @@ extension OpenTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(169)
+        writer.writeTag(183)
         encode(into: &writer)
     }
 }
@@ -19373,7 +19886,7 @@ extension OpenWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(170)
+        writer.writeTag(184)
         encode(into: &writer)
     }
 }
@@ -19402,7 +19915,7 @@ extension OpenWorkspace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(171)
+        writer.writeTag(185)
         encode(into: &writer)
     }
 }
@@ -19472,7 +19985,7 @@ extension OverwriteCloud {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(172)
+        writer.writeTag(186)
         encode(into: &writer)
     }
 }
@@ -21960,7 +22473,7 @@ extension PauseDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(173)
+        writer.writeTag(187)
         encode(into: &writer)
     }
 }
@@ -22133,7 +22646,7 @@ extension PerformCommand {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(174)
+        writer.writeTag(188)
         encode(into: &writer)
     }
 }
@@ -22151,7 +22664,7 @@ extension PerformDownloadRowAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(175)
+        writer.writeTag(189)
         encode(into: &writer)
     }
 }
@@ -22194,7 +22707,7 @@ extension PerformSiteControlAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(176)
+        writer.writeTag(190)
         encode(into: &writer)
     }
 }
@@ -22415,7 +22928,7 @@ extension PlaceImportTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(177)
+        writer.writeTag(191)
         encode(into: &writer)
     }
 }
@@ -22433,7 +22946,7 @@ extension PlaceSiteControlTopAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(178)
+        writer.writeTag(192)
         encode(into: &writer)
     }
 }
@@ -22497,7 +23010,7 @@ extension PrepareToClosePages {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(179)
+        writer.writeTag(193)
         encode(into: &writer)
     }
 }
@@ -22524,7 +23037,7 @@ extension PrepareToCloseWindows {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(180)
+        writer.writeTag(194)
         encode(into: &writer)
     }
 }
@@ -22540,7 +23053,7 @@ extension PrepareToQuit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(181)
+        writer.writeTag(195)
         encode(into: &writer)
     }
 }
@@ -22813,7 +23326,7 @@ extension PromoteTransientPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(182)
+        writer.writeTag(196)
         encode(into: &writer)
     }
 }
@@ -22900,7 +23413,7 @@ extension PutAwayTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(183)
+        writer.writeTag(197)
         encode(into: &writer)
     }
 }
@@ -23062,7 +23575,7 @@ extension ReadWebsiteData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(184)
+        writer.writeTag(198)
         encode(into: &writer)
     }
 }
@@ -23080,7 +23593,7 @@ extension ReassignShortcut {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(185)
+        writer.writeTag(199)
         encode(into: &writer)
     }
 }
@@ -23181,7 +23694,7 @@ extension RecordCloudFields {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(186)
+        writer.writeTag(200)
         encode(into: &writer)
     }
 }
@@ -23201,7 +23714,7 @@ extension RecordDownloadTransfer {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(187)
+        writer.writeTag(201)
         encode(into: &writer)
     }
 }
@@ -23234,7 +23747,7 @@ extension RecordPaletteChoice {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(188)
+        writer.writeTag(202)
         encode(into: &writer)
     }
 }
@@ -23309,7 +23822,7 @@ extension RefreshFilterLists {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(189)
+        writer.writeTag(203)
         encode(into: &writer)
     }
 }
@@ -23382,7 +23895,7 @@ extension RehostPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(190)
+        writer.writeTag(204)
         encode(into: &writer)
     }
 }
@@ -23422,7 +23935,7 @@ extension ReleasePage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(191)
+        writer.writeTag(205)
         encode(into: &writer)
     }
 }
@@ -23485,7 +23998,7 @@ extension RememberQuickWindowSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(192)
+        writer.writeTag(206)
         encode(into: &writer)
     }
 }
@@ -23510,7 +24023,7 @@ extension RememberWindowsForLaunch {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(193)
+        writer.writeTag(207)
         encode(into: &writer)
     }
 }
@@ -23539,7 +24052,7 @@ extension RemoveCustomFilterList {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(194)
+        writer.writeTag(208)
         encode(into: &writer)
     }
 }
@@ -23555,7 +24068,7 @@ extension RemoveDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(195)
+        writer.writeTag(209)
         encode(into: &writer)
     }
 }
@@ -23588,7 +24101,7 @@ extension RemoveHistoryAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(196)
+        writer.writeTag(210)
         encode(into: &writer)
     }
 }
@@ -23604,7 +24117,7 @@ extension RemoveLinkRoute {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(197)
+        writer.writeTag(211)
         encode(into: &writer)
     }
 }
@@ -23620,7 +24133,7 @@ extension RemoveProfileDownloads {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(198)
+        writer.writeTag(212)
         encode(into: &writer)
     }
 }
@@ -23636,7 +24149,7 @@ extension RemoveSearchProvider {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(199)
+        writer.writeTag(213)
         encode(into: &writer)
     }
 }
@@ -23652,7 +24165,7 @@ extension RemoveSetupSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(200)
+        writer.writeTag(214)
         encode(into: &writer)
     }
 }
@@ -23668,7 +24181,7 @@ extension RemoveSiteControlTopAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(201)
+        writer.writeTag(215)
         encode(into: &writer)
     }
 }
@@ -23710,7 +24223,7 @@ extension RenameFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(202)
+        writer.writeTag(216)
         encode(into: &writer)
     }
 }
@@ -23743,7 +24256,7 @@ extension RenameTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(203)
+        writer.writeTag(217)
         encode(into: &writer)
     }
 }
@@ -23763,7 +24276,7 @@ extension ReopenClosedTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(204)
+        writer.writeTag(218)
         encode(into: &writer)
     }
 }
@@ -23803,7 +24316,7 @@ extension ReorderSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(205)
+        writer.writeTag(219)
         encode(into: &writer)
     }
 }
@@ -23823,7 +24336,7 @@ extension ReplaceSavedAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(206)
+        writer.writeTag(220)
         encode(into: &writer)
     }
 }
@@ -23848,7 +24361,7 @@ extension ReplaceSeedWithCloudRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(207)
+        writer.writeTag(221)
         encode(into: &writer)
     }
 }
@@ -23873,7 +24386,7 @@ extension ReplaceWithCloudRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(208)
+        writer.writeTag(222)
         encode(into: &writer)
     }
 }
@@ -23889,7 +24402,7 @@ extension ReportMemoryPressure {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(209)
+        writer.writeTag(223)
         encode(into: &writer)
     }
 }
@@ -23903,7 +24416,7 @@ extension RequestCloudPull {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(210)
+        writer.writeTag(224)
         encode(into: &writer)
     }
 }
@@ -23917,7 +24430,7 @@ extension RequestCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(211)
+        writer.writeTag(225)
         encode(into: &writer)
     }
 }
@@ -23979,7 +24492,37 @@ extension ResetCloudTransport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(212)
+        writer.writeTag(226)
+        encode(into: &writer)
+    }
+}
+
+extension ResetDeviceAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        self.init()
+    }
+
+    func encode(into writer: inout WireWriter) {
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(227)
+        encode(into: &writer)
+    }
+}
+
+extension ResetLookAndFeelGroup {
+    init(from reader: inout WireReader) throws(WireError) {
+        let group = try LookAndFeelGroup(from: &reader)
+        self.init(group: group)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        group.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(228)
         encode(into: &writer)
     }
 }
@@ -24018,7 +24561,7 @@ extension ResetPrivateBrowsing {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(213)
+        writer.writeTag(229)
         encode(into: &writer)
     }
 }
@@ -24032,7 +24575,7 @@ extension ResetSearchProviders {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(214)
+        writer.writeTag(230)
         encode(into: &writer)
     }
 }
@@ -24048,7 +24591,7 @@ extension ResetShortcut {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(215)
+        writer.writeTag(231)
         encode(into: &writer)
     }
 }
@@ -24062,7 +24605,7 @@ extension ResetShortcuts {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(216)
+        writer.writeTag(232)
         encode(into: &writer)
     }
 }
@@ -24076,7 +24619,7 @@ extension ResetSiteControlTopActions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(217)
+        writer.writeTag(233)
         encode(into: &writer)
     }
 }
@@ -24092,7 +24635,7 @@ extension ResetSitePermission {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(218)
+        writer.writeTag(234)
         encode(into: &writer)
     }
 }
@@ -24108,7 +24651,7 @@ extension ResetSpacePermissions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(219)
+        writer.writeTag(235)
         encode(into: &writer)
     }
 }
@@ -24137,7 +24680,7 @@ extension ResizeSplitColumns {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(220)
+        writer.writeTag(236)
         encode(into: &writer)
     }
 }
@@ -24233,7 +24776,7 @@ extension RestartCloudSyncAfterAccountChange {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(221)
+        writer.writeTag(237)
         encode(into: &writer)
     }
 }
@@ -24249,7 +24792,7 @@ extension RestartDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(222)
+        writer.writeTag(238)
         encode(into: &writer)
     }
 }
@@ -24271,7 +24814,7 @@ extension RestoreArchivedTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(223)
+        writer.writeTag(239)
         encode(into: &writer)
     }
 }
@@ -24293,7 +24836,7 @@ extension RestoreClearedTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(224)
+        writer.writeTag(240)
         encode(into: &writer)
     }
 }
@@ -24358,7 +24901,7 @@ extension RestoreSearchCatalog {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(225)
+        writer.writeTag(241)
         encode(into: &writer)
     }
 }
@@ -24380,7 +24923,7 @@ extension RestoreTabHistory {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(226)
+        writer.writeTag(242)
         encode(into: &writer)
     }
 }
@@ -24396,7 +24939,7 @@ extension ResumeDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(227)
+        writer.writeTag(243)
         encode(into: &writer)
     }
 }
@@ -24423,7 +24966,7 @@ extension RetryCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(228)
+        writer.writeTag(244)
         encode(into: &writer)
     }
 }
@@ -24443,7 +24986,7 @@ extension ReturnToSavedAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(229)
+        writer.writeTag(245)
         encode(into: &writer)
     }
 }
@@ -24549,7 +25092,7 @@ extension ReviewImport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(230)
+        writer.writeTag(246)
         encode(into: &writer)
     }
 }
@@ -24650,7 +25193,7 @@ extension SaveCloudEngineState {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(231)
+        writer.writeTag(247)
         encode(into: &writer)
     }
 }
@@ -24709,7 +25252,7 @@ extension SaveSearchProvider {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(232)
+        writer.writeTag(248)
         encode(into: &writer)
     }
 }
@@ -25427,7 +25970,7 @@ extension SelectDefaultEngine {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(233)
+        writer.writeTag(249)
         encode(into: &writer)
     }
 }
@@ -25771,7 +26314,7 @@ extension SeparateImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(234)
+        writer.writeTag(250)
         encode(into: &writer)
     }
 }
@@ -25789,7 +26332,7 @@ extension SeparateSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(235)
+        writer.writeTag(251)
         encode(into: &writer)
     }
 }
@@ -25811,7 +26354,7 @@ extension SeparateSplits {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(236)
+        writer.writeTag(252)
         encode(into: &writer)
     }
 }
@@ -26032,7 +26575,7 @@ extension SetAgentScripts {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(237)
+        writer.writeTag(253)
         encode(into: &writer)
     }
 }
@@ -26048,7 +26591,7 @@ extension SetAgents {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(238)
+        writer.writeTag(254)
         encode(into: &writer)
     }
 }
@@ -26066,7 +26609,72 @@ extension SetAppPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(239)
+        writer.writeTag(255)
+        encode(into: &writer)
+    }
+}
+
+extension SetAppearanceColor {
+    init(from reader: inout WireReader) throws(WireError) {
+        let color = try AppearanceColor(from: &reader)
+        let value: BrandColor?
+        if try reader.readPresence() {
+            let valueValue = try BrandColor(from: &reader)
+            value = valueValue
+        } else {
+            value = nil
+        }
+        self.init(color: color, value: value)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        color.encode(into: &writer)
+        if let present0 = value {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(256)
+        encode(into: &writer)
+    }
+}
+
+extension SetAppearanceNumber {
+    init(from reader: inout WireReader) throws(WireError) {
+        let number = try AppearanceNumber(from: &reader)
+        let value = try reader.readDouble()
+        self.init(number: number, value: value)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        number.encode(into: &writer)
+        writer.writeDouble(value)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(257)
+        encode(into: &writer)
+    }
+}
+
+extension SetAppearanceSwitch {
+    init(from reader: inout WireReader) throws(WireError) {
+        let choice = try AppearanceSwitch(from: &reader)
+        let isOn = try reader.readBool()
+        self.init(choice: choice, isOn: isOn)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        choice.encode(into: &writer)
+        writer.writeBool(isOn)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(258)
         encode(into: &writer)
     }
 }
@@ -26082,7 +26690,7 @@ extension SetBackgroundPageActivity {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(240)
+        writer.writeTag(259)
         encode(into: &writer)
     }
 }
@@ -26106,7 +26714,7 @@ extension SetBrowsingPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(241)
+        writer.writeTag(260)
         encode(into: &writer)
     }
 }
@@ -26122,7 +26730,7 @@ extension SetCloudSyncEnabled {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(242)
+        writer.writeTag(261)
         encode(into: &writer)
     }
 }
@@ -26138,7 +26746,7 @@ extension SetContentBlockingLevel {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(243)
+        writer.writeTag(262)
         encode(into: &writer)
     }
 }
@@ -26158,7 +26766,7 @@ extension SetCredentialPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(244)
+        writer.writeTag(263)
         encode(into: &writer)
     }
 }
@@ -26176,7 +26784,7 @@ extension SetCustomFilterList {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(245)
+        writer.writeTag(264)
         encode(into: &writer)
     }
 }
@@ -26192,7 +26800,7 @@ extension SetCustomFilters {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(246)
+        writer.writeTag(265)
         encode(into: &writer)
     }
 }
@@ -26208,7 +26816,7 @@ extension SetDefaultPageZoom {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(247)
+        writer.writeTag(266)
         encode(into: &writer)
     }
 }
@@ -26224,7 +26832,7 @@ extension SetDefaultSearch {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(248)
+        writer.writeTag(267)
         encode(into: &writer)
     }
 }
@@ -26242,7 +26850,7 @@ extension SetDefaultSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(249)
+        writer.writeTag(268)
         encode(into: &writer)
     }
 }
@@ -26262,7 +26870,7 @@ extension SetDownloadDestination {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(250)
+        writer.writeTag(269)
         encode(into: &writer)
     }
 }
@@ -26280,7 +26888,7 @@ extension SetFilterList {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(251)
+        writer.writeTag(270)
         encode(into: &writer)
     }
 }
@@ -26302,7 +26910,7 @@ extension SetFolderColor {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(252)
+        writer.writeTag(271)
         encode(into: &writer)
     }
 }
@@ -26324,7 +26932,7 @@ extension SetFolderGroup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(253)
+        writer.writeTag(272)
         encode(into: &writer)
     }
 }
@@ -26346,7 +26954,7 @@ extension SetFolderSymbol {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(254)
+        writer.writeTag(273)
         encode(into: &writer)
     }
 }
@@ -26362,7 +26970,7 @@ extension SetHighFrameRate {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(255)
+        writer.writeTag(274)
         encode(into: &writer)
     }
 }
@@ -26380,7 +26988,7 @@ extension SetLinkBehavior {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(256)
+        writer.writeTag(275)
         encode(into: &writer)
     }
 }
@@ -26396,7 +27004,7 @@ extension SetPrivateSearch {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(257)
+        writer.writeTag(276)
         encode(into: &writer)
     }
 }
@@ -26427,7 +27035,7 @@ extension SetSearchOption {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(258)
+        writer.writeTag(277)
         encode(into: &writer)
     }
 }
@@ -26445,7 +27053,7 @@ extension SetSearchProviderEnabled {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(259)
+        writer.writeTag(278)
         encode(into: &writer)
     }
 }
@@ -26483,7 +27091,7 @@ extension SetSearchShortcuts {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(260)
+        writer.writeTag(279)
         encode(into: &writer)
     }
 }
@@ -26499,7 +27107,7 @@ extension SetSearchSuggestions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(261)
+        writer.writeTag(280)
         encode(into: &writer)
     }
 }
@@ -26519,7 +27127,7 @@ extension SetSeparatePinnedTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(262)
+        writer.writeTag(281)
         encode(into: &writer)
     }
 }
@@ -26539,7 +27147,7 @@ extension SetSiteContentBlocking {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(263)
+        writer.writeTag(282)
         encode(into: &writer)
     }
 }
@@ -26606,7 +27214,7 @@ extension SetSiteZoom {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(264)
+        writer.writeTag(283)
         encode(into: &writer)
     }
 }
@@ -26626,7 +27234,7 @@ extension SetSpaceAccess {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(265)
+        writer.writeTag(284)
         encode(into: &writer)
     }
 }
@@ -26646,7 +27254,7 @@ extension SetSpaceBranding {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(266)
+        writer.writeTag(285)
         encode(into: &writer)
     }
 }
@@ -26662,7 +27270,7 @@ extension SetSpaceDownloads {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(267)
+        writer.writeTag(286)
         encode(into: &writer)
     }
 }
@@ -26686,7 +27294,7 @@ extension SetSpaceIdentity {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(268)
+        writer.writeTag(287)
         encode(into: &writer)
     }
 }
@@ -26730,7 +27338,7 @@ extension SetSpaceSearch {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(269)
+        writer.writeTag(288)
         encode(into: &writer)
     }
 }
@@ -26763,7 +27371,7 @@ extension SetSplitIcon {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(270)
+        writer.writeTag(289)
         encode(into: &writer)
     }
 }
@@ -26785,7 +27393,7 @@ extension SetTranslationRule {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(271)
+        writer.writeTag(290)
         encode(into: &writer)
     }
 }
@@ -26823,7 +27431,7 @@ extension SettleCloudOverwrite {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(272)
+        writer.writeTag(291)
         encode(into: &writer)
     }
 }
@@ -27819,7 +28427,7 @@ extension ShowAdjacentSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(273)
+        writer.writeTag(292)
         encode(into: &writer)
     }
 }
@@ -27837,7 +28445,7 @@ extension ShowAdjacentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(274)
+        writer.writeTag(293)
         encode(into: &writer)
     }
 }
@@ -27896,7 +28504,7 @@ extension ShowHistoryEntry {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(275)
+        writer.writeTag(294)
         encode(into: &writer)
     }
 }
@@ -27912,7 +28520,7 @@ extension ShowImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(276)
+        writer.writeTag(295)
         encode(into: &writer)
     }
 }
@@ -27928,7 +28536,7 @@ extension ShowLeastRecentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(277)
+        writer.writeTag(296)
         encode(into: &writer)
     }
 }
@@ -27944,7 +28552,7 @@ extension ShowMostRecentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(278)
+        writer.writeTag(297)
         encode(into: &writer)
     }
 }
@@ -28016,7 +28624,7 @@ extension ShowSetupStep {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(279)
+        writer.writeTag(298)
         encode(into: &writer)
     }
 }
@@ -28034,7 +28642,7 @@ extension ShowSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(280)
+        writer.writeTag(299)
         encode(into: &writer)
     }
 }
@@ -28060,7 +28668,7 @@ extension ShowStartPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(281)
+        writer.writeTag(300)
         encode(into: &writer)
     }
 }
@@ -28091,7 +28699,7 @@ extension ShowTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(282)
+        writer.writeTag(301)
         encode(into: &writer)
     }
 }
@@ -30493,7 +31101,7 @@ extension SplitTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(283)
+        writer.writeTag(302)
         encode(into: &writer)
     }
 }
@@ -30538,7 +31146,7 @@ extension StageLink {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(284)
+        writer.writeTag(303)
         encode(into: &writer)
     }
 }
@@ -30616,7 +31224,7 @@ extension StartCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(285)
+        writer.writeTag(304)
         encode(into: &writer)
     }
 }
@@ -30656,7 +31264,7 @@ extension StartSetup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(286)
+        writer.writeTag(305)
         encode(into: &writer)
     }
 }
@@ -30674,7 +31282,7 @@ extension StepHistory {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(287)
+        writer.writeTag(306)
         encode(into: &writer)
     }
 }
@@ -30696,7 +31304,7 @@ extension StepSplitMember {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(288)
+        writer.writeTag(307)
         encode(into: &writer)
     }
 }
@@ -30712,7 +31320,7 @@ extension StopAgentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(289)
+        writer.writeTag(308)
         encode(into: &writer)
     }
 }
@@ -30726,7 +31334,7 @@ extension StopAllAgents {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(290)
+        writer.writeTag(309)
         encode(into: &writer)
     }
 }
@@ -31029,7 +31637,7 @@ extension SweepExpiredRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(291)
+        writer.writeTag(310)
         encode(into: &writer)
     }
 }
@@ -31310,6 +31918,52 @@ extension TabAlreadyHasPage {
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(tabID)
         writer.writeUUID(pageID)
+    }
+}
+
+extension TabAppearance {
+    init(from reader: inout WireReader) throws(WireError) {
+        let borders = try TabBorderScope(from: &reader)
+        let outlinesSelectedTabs = try reader.readBool()
+        let selectedTabStyle = try SelectedTabStyle(from: &reader)
+        let selectedTabOpacity = try reader.readDouble()
+        let tintsSelectedPins = try reader.readBool()
+        let usesWebsitePinColor = try reader.readBool()
+        let dimsUnloadedTabs = try reader.readBool()
+        let pinFill = try reader.readDouble()
+        let pinGlow = try reader.readDouble()
+        let hoverFill = try reader.readDouble()
+        let color: BrandColor?
+        if try reader.readPresence() {
+            let colorValue = try BrandColor(from: &reader)
+            color = colorValue
+        } else {
+            color = nil
+        }
+        let statusStyle = try TabStatusStyle(from: &reader)
+        let showsAudioVisualizer = try reader.readBool()
+        self.init(borders: borders, outlinesSelectedTabs: outlinesSelectedTabs, selectedTabStyle: selectedTabStyle, selectedTabOpacity: selectedTabOpacity, tintsSelectedPins: tintsSelectedPins, usesWebsitePinColor: usesWebsitePinColor, dimsUnloadedTabs: dimsUnloadedTabs, pinFill: pinFill, pinGlow: pinGlow, hoverFill: hoverFill, color: color, statusStyle: statusStyle, showsAudioVisualizer: showsAudioVisualizer)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        borders.encode(into: &writer)
+        writer.writeBool(outlinesSelectedTabs)
+        selectedTabStyle.encode(into: &writer)
+        writer.writeDouble(selectedTabOpacity)
+        writer.writeBool(tintsSelectedPins)
+        writer.writeBool(usesWebsitePinColor)
+        writer.writeBool(dimsUnloadedTabs)
+        writer.writeDouble(pinFill)
+        writer.writeDouble(pinGlow)
+        writer.writeDouble(hoverFill)
+        if let present0 = color {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        statusStyle.encode(into: &writer)
+        writer.writeBool(showsAudioVisualizer)
     }
 }
 
@@ -32194,7 +32848,7 @@ extension TakeReleaseNotes {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(292)
+        writer.writeTag(311)
         encode(into: &writer)
     }
 }
@@ -32258,7 +32912,7 @@ extension TidyTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(293)
+        writer.writeTag(312)
         encode(into: &writer)
     }
 }
@@ -32324,7 +32978,7 @@ extension TintSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(294)
+        writer.writeTag(313)
         encode(into: &writer)
     }
 }
@@ -32362,7 +33016,7 @@ extension ToggleImportSource {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(295)
+        writer.writeTag(314)
         encode(into: &writer)
     }
 }
@@ -32393,7 +33047,7 @@ extension TogglePin {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(296)
+        writer.writeTag(315)
         encode(into: &writer)
     }
 }
@@ -32634,7 +33288,7 @@ extension UnassignShortcut {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(297)
+        writer.writeTag(316)
         encode(into: &writer)
     }
 }
@@ -32650,7 +33304,7 @@ extension UnblockElements {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(298)
+        writer.writeTag(317)
         encode(into: &writer)
     }
 }
@@ -34174,6 +34828,34 @@ extension WebNotificationAnswer {
     }
 }
 
+extension AddressBarPlacement {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AddressBarPlacement \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AddressDisplay {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AddressDisplay \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension AdjacentDirection {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34207,6 +34889,62 @@ extension AppMenuAction {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown AppMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AppearanceColor {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AppearanceColor \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AppearanceMode {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AppearanceMode \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AppearanceNumber {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AppearanceNumber \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AppearanceSwitch {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AppearanceSwitch \(tag)")
         }
         self = Self.all[tag]
     }
@@ -34571,6 +35309,20 @@ extension ContentBridge {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown ContentBridge \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension CornerRadiusPreset {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown CornerRadiusPreset \(tag)")
         }
         self = Self.all[tag]
     }
@@ -35406,6 +36158,20 @@ extension LinkRouteMatch {
     }
 }
 
+extension LookAndFeelGroup {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown LookAndFeelGroup \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension MemoryPressureLevel {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -35784,6 +36550,20 @@ extension PasswordStyle {
     }
 }
 
+extension PinLayout {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown PinLayout \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension PracticeTab {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -35901,6 +36681,20 @@ extension SearchProviderSpaceTrigger {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SearchProviderSpaceTrigger \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SelectedTabStyle {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SelectedTabStyle \(tag)")
         }
         self = Self.all[tag]
     }
@@ -36106,6 +36900,20 @@ extension SidebarRowKind {
     }
 }
 
+extension SidebarSpacing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SidebarSpacing \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SiteControlAction {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -36237,6 +37045,34 @@ extension SpaceHouseStyle {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SpaceHouseStyle \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SpaceIconDisplay {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceIconDisplay \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SpaceIconSizing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceIconSizing \(tag)")
         }
         self = Self.all[tag]
     }
@@ -36386,6 +37222,34 @@ extension SubmitTrigger {
     }
 }
 
+extension SurfaceMaterial {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SurfaceMaterial \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SurfaceTone {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SurfaceTone \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SyncDeletionReason {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -36442,6 +37306,20 @@ extension SyncStagingFailure {
     }
 }
 
+extension TabBorderScope {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown TabBorderScope \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension TabGroupColor {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -36489,6 +37367,20 @@ extension TabPlacement {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown TabPlacement \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension TabStatusStyle {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown TabStatusStyle \(tag)")
         }
         self = Self.all[tag]
     }
