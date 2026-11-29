@@ -6,33 +6,28 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.106</title>
-            <pubDate>Sun, 29 Nov 2026 20:47:15 +0000</pubDate>
+            <title>0.11.107</title>
+            <pubDate>Sun, 29 Nov 2026 23:47:30 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1793</sparkle:version>
-            <sparkle:shortVersionString>0.11.106</sparkle:shortVersionString>
+            <sparkle:version>1794</sparkle:version>
+            <sparkle:shortVersionString>0.11.107</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-### New
+### Maintenance
 
-- Choose Custom under App icon to give Crest's banners your own colors. Pick each one on the color wheel, which shows the icon as you go, or shuffle for a new set. The Dock shows the new icon right away and keeps it while Crest is closed. Thanks to Kevin van der Burg (@KevinvdBurg).
-- Keep Crest's app icon light or dark whatever the system's appearance, with the new Appearance choice under App icon. Thanks to Kevin van der Burg (@KevinvdBurg).
-
-### Fixed
-
-- The icon at the top of Settings now changes with the app icon you pick. Thanks to Kevin van der Burg (@KevinvdBurg).
+- Reliability and internal improvements.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.11.106/) · [View all changes](https://github.com/crest-browser/Crest/compare/19320f7b6f64d4c50f1fa74a55bdd073a5b3450d...2eb2f0b284700f0ca53d4fb3283dd3993b0d2d51) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.106-2026-11-29-1793-r793.1/Installer-Crest-0.11.106-development-2026-11-29-2eb2f0b.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.11.107/) · [View all changes](https://github.com/crest-browser/Crest/compare/2eb2f0b284700f0ca53d4fb3283dd3993b0d2d51...443ad9e1be99236ed3e689ed1859bfd12b38274d) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.107-2026-11-29-1794-r794.1/Installer-Crest-0.11.107-development-2026-11-29-443ad9e.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.106-2026-11-29-1793-r793.1/Installer-Crest-0.11.106-development-2026-11-29-2eb2f0b.dmg" length="415844855" type="application/octet-stream" sparkle:edSignature="v5cKNwW176U5zyIYVq0jUDQmHFG5ysZ2NUGzbTwYNLXW3uWUNTkzWUS9fHBpb/0iBfnfoCBZCVQwhP+ifN6wCA=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.107-2026-11-29-1794-r794.1/Installer-Crest-0.11.107-development-2026-11-29-443ad9e.dmg" length="415845366" type="application/octet-stream" sparkle:edSignature="hOrTucSdKsHD6pIwzG1JZF+6nnVqCc/oNjX+ey0mwv2fAqu6BW6/uo8AM4ZhKc5TwjCPlx1O13PZgV+eRMAsDA=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -94,6 +89,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: Ylz+Xe23QrwzhpHfFys0aQxMvHTClBP94iUpX+ZcLtTYzZTY3crmlFpBI6b9LqqEnQ3UOQotiJRDNQZBIWzUBg==
-length: 7308
+edSignature: jkjCEyFZ8IQAfnLRVtxcxEZ0piQtQypmy0T+qGhlAlagrfar7p2s0ImOYRHpuT7wccgOiWMqbhGnDPAM35/cCA==
+length: 6778
 -->
