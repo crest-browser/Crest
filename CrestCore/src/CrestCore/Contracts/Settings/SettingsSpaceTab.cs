@@ -34,7 +34,8 @@ public sealed class SettingsSpaceTab {
         title: "Extensions",
         searchTerms: "extensions add-ons Chrome Web Store install remove",
         destination: SettingsDestination.Extensions,
-        requiredCapability: EngineCapability.Extensions);
+        requiredCapability: EngineCapability.Extensions,
+        page: new SpaceExtensionsSettingsPage());
 
     /// Every per-Space settings tab, in tab-bar order.
     public static IReadOnlyList<SettingsSpaceTab> All { get; } = [Appearance, Browsing, Privacy, Extensions];

@@ -64,6 +64,20 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ExtensionsControlsAreDisabledForPrivateSpaces() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var privateWorkspace = device.Attach(TwoSpaceSession(), WorkspaceKind.Private);
+        var privateSpace = device.Session(privateWorkspace).Current.Spaces[0].Id;
+
+        var regular = SpaceTab(device, SettingsSpaceTab.Extensions, FirstSpace(device));
+        var isolated = device.Query(new SettingsSpaceTabContent(SettingsSpaceTab.Extensions, privateWorkspace,
+            privateSpace, OperatingSystemFeature.All));
+
+        Assert.True(Assert.Single(Assert.Single(regular.Sections).Rows).IsEnabled);
+        Assert.False(Assert.Single(Assert.Single(isolated.Sections).Rows).IsEnabled);
+    }
+
+    [Fact]
     public void TheSeparatePinnedTabsSwitchShowsOnlyInAGroupAndSaysWhatItDoes() {
         using var device = SettingsDevice(DevicePlatform.Windows);
         var primary = FirstSpace(device);

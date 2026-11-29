@@ -126,13 +126,16 @@ public sealed class SettingsSurface {
     /// of their own in Settings.
     public static readonly SettingsSurface ChosenSpacePrivacy = new(name: "chosenSpacePrivacy");
 
+    /// The live extensions registry and its controls for one Space.
+    public static readonly SettingsSurface SpaceExtensions = new(name: "spaceExtensions");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy
+        ChosenSpacePrivacy, SpaceExtensions
     ];
 
     #endregion

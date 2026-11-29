@@ -547,6 +547,9 @@ public sealed class SettingsItem {
     /// The Space whose privacy the page shows, picked on the page.
     public static readonly SettingsItem ChosenSpacePrivacy = new(name: "chosenSpacePrivacy", title: "Space");
 
+    /// The live extensions registry and its controls for one Space.
+    public static readonly SettingsItem SpaceExtensions = new(name: "spaceExtensions", title: "Extensions");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -574,7 +577,7 @@ public sealed class SettingsItem {
         AnimatesIntoCommandPalette, FoldersTintTitle, FoldersAlwaysVisible, FoldersShowBorders, GroupsTintTitle,
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
-        KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy
+        KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions
     ];
 
     #endregion

@@ -129,6 +129,9 @@ public sealed class SettingsSection {
     /// A Space picked on the page itself and its privacy, where Spaces have no pages of their own in Settings.
     public static readonly SettingsSection ChosenSpacePrivacy = new(name: "chosenSpacePrivacy", title: null);
 
+    /// The live extensions registry and its controls for one Space.
+    public static readonly SettingsSection SpaceExtensions = new(name: "spaceExtensions", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
@@ -138,7 +141,7 @@ public sealed class SettingsSection {
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags,
         LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
         HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset, SpaceBrowsing, SpaceAutofill, SpacePinnedTabs,
-        SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy
+        SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy, SpaceExtensions
     ];
 
     #endregion
