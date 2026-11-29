@@ -1,0 +1,97 @@
+import { MediaQuery } from "svelte/reactivity";
+
+import { boot, type Session } from "./boot";
+import { SetupLauncher } from "./setup/SetupLauncher.svelte";
+import { MenuLayer } from "./shell/ContextMenu/MenuLayer.svelte";
+
+/**
+ * The document's window from its start: the session it boots over the core's
+ * bridge, or why it could not, the Setup a held launch shows over it, the
+ * window's one menu layer, and the appearance the document wears, the
+ * session's once it has one and the system's before.
+ */
+export class AppModel {
+    // #region Static Variables
+
+    /** The bridge a development window boots over when its address names none. */
+    private static readonly defaultBridge = "ws://127.0.0.1:8787/core";
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly systemDark: MediaQuery;
+
+    /**
+     * The session once the window has booted. Raw: the session's cells
+     * (`closing`, `setup`) are shared with boot code that writes them directly,
+     * so a deep proxy would hand the window copies that never see those writes.
+     */
+    public session: Session | null;
+
+    /** Why the window could not boot, once it could not. */
+    public failure: string | null;
+
+    /**
+     * Setup over the window: a launch held for first-run Setup shows it until
+     * it finishes, then the window opens beneath it and Setup fades into it;
+     * Settings opens it over the window that is already open.
+     */
+    public readonly launcher: SetupLauncher;
+
+    /** The window's menus, over Setup while it shows as over the browser window, which every part of either opens on. */
+    public readonly menuLayer: MenuLayer;
+
+    /** Whether the browser window shows: always, except under a Setup that holds the launch back and is not handing over. */
+    public readonly showsBrowserWindow: boolean;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Boots the window over the bridge its address names, and keeps the document's appearance. Make it during the app's initialization. */
+    public constructor() {
+        this.systemDark = new MediaQuery("(prefers-color-scheme: dark)");
+        this.session = $state.raw<Session | null>(null);
+        this.failure = $state<string | null>(null);
+        this.launcher = SetupLauncher.shared;
+        this.menuLayer = new MenuLayer();
+        this.showsBrowserWindow = $derived(!(this.launcher.shown?.held && !this.launcher.shown.handingOver));
+        $effect.pre(() => this.wearAppearance());
+        const bridge = new URLSearchParams(location.search).get("bridge") ?? AppModel.defaultBridge;
+        boot(bridge).then(
+            (started) => this.started(started),
+            (error: unknown) => this.failed(error),
+        );
+    }
+
+    // #endregion
+
+    // #region Actions - Booting
+
+    /** Takes the booted session, showing the Setup its launch holds for. */
+    private started(session: Session): void {
+        // Development builds expose the session for inspection from the console.
+        if (import.meta.env.DEV) Object.assign(window, { crest: session });
+        this.launcher.holdLaunch(session.setup.current?.entry ?? null);
+        this.session = session;
+    }
+
+    private failed(error: unknown): void {
+        this.failure = String(error);
+    }
+
+    // #endregion
+
+    // #region Actions - Appearance
+
+    /** Marks the document light or dark, as the session reads its appearance, or the system before it has one. */
+    private wearAppearance(): void {
+        const session = this.session;
+        document.documentElement.dataset.appearance = (session ? session.appearance.readsDark : this.systemDark.current)
+            ? "dark"
+            : "light";
+    }
+
+    // #endregion
+}

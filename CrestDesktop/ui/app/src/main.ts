@@ -7,4 +7,5 @@ import "./styles.css";
 
 for (const [name, value] of Object.entries(cssVariables())) document.documentElement.style.setProperty(name, value);
 
-mount(App, { target: document.getElementById("root")! });
+const root = document.getElementById("root");
+if (root) mount(App, { target: root });
