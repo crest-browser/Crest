@@ -6,31 +6,32 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.103</title>
-            <pubDate>Sun, 29 Nov 2026 16:17:20 +0000</pubDate>
+            <title>0.11.105</title>
+            <pubDate>Sun, 29 Nov 2026 19:47:31 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>development</sparkle:channel>
-            <sparkle:version>1789</sparkle:version>
-            <sparkle:shortVersionString>0.11.103</sparkle:shortVersionString>
+            <sparkle:version>1792</sparkle:version>
+            <sparkle:shortVersionString>0.11.105</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
+### Improved
+
+- Save in Folder in a tab's menu now starts with New Folder, so you can save a tab in a folder that doesn't exist yet without making the folder first. The new folder opens in the saved section with its name ready to type. Thanks to Sunny Tamang (@SunnyTamang).
+
 ### Fixed
 
-- Sites that sign in with NTLM, such as many company intranet sites, now ask for a username and password instead of showing a blank page. This includes sites that also offer Kerberos when you don't have a Kerberos ticket.
-- Chromium pages now also honour controlslist nopictureinpicture, keeping that video out of automatic Picture in Picture, and a muted video the page paused as you switched desktops no longer floats.
-- In Chromium Spaces, a muted tab whose video plays again shows it is playing, a video with sound floats ahead of a muted one when muted videos may float, and pressing the Picture in Picture timeline twice while the video plays lands where you pressed.
-- A request to share your screen from a tab you are not on now appears while a Peek is open, instead of waiting for the Peek to close.
+- Closing a tab, or putting a pinned or saved tab's page away, now goes back through the tabs you used, newest first, and passes over any that isn't loaded instead of loading it. When no loaded tab is left, the window shows no tab.
 
 ---
 
 Development builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/development/0.11.103/) · [View all changes](https://github.com/crest-browser/Crest/compare/30f0e29b5d78c51f5a82d690599831e2fbe93987...359ee9a667f900c4977e59e47e73bb3e5568746a) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.103-2026-11-29-1789-r789.1/Installer-Crest-0.11.103-development-2026-11-29-359ee9a.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/development/0.11.105/) · [View all changes](https://github.com/crest-browser/Crest/compare/359ee9a667f900c4977e59e47e73bb3e5568746a...19320f7b6f64d4c50f1fa74a55bdd073a5b3450d) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/development-0.11.105-2026-11-29-1792-r792.1/Installer-Crest-0.11.105-development-2026-11-29-19320f7.dmg)
 
 [Browse Development releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Development+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.103-2026-11-29-1789-r789.1/Installer-Crest-0.11.103-development-2026-11-29-359ee9a.dmg" length="415658999" type="application/octet-stream" sparkle:edSignature="EXEzW17jGB+HQ2q9MoGq8ceioG+nawqtqur8ZK/a+ATMjSUdz0qOaVHIAO/hBb+kQ4I7YhEe71jkmX122Ii1Dg=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/development-0.11.105-2026-11-29-1792-r792.1/Installer-Crest-0.11.105-development-2026-11-29-19320f7.dmg" length="415704055" type="application/octet-stream" sparkle:edSignature="Xorho7PHyrZD9vZ0QnVfcWVhq57kZDoKDptGIeTHu/Koqj92NkP1oWg6HE/287/T1VywqdWmVUktACh54gLODQ=="/>
         </item>
         <item>
             <title>0.10.138</title>
@@ -92,6 +93,6 @@ Development builds contain the newest changes and may be less reliable than stab
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: 8QWUAQH00PVRx65SrHJ1HUW5XQRJmOKZ7/59jiYWmrS/ZKQKnx5WTv3HdkRCTdNzjBvlO/LVVDoFKmfp/gn1Ag==
-length: 7540
+edSignature: FsmXZspb2J/gVjS6xcSCVm5+gCXYAZ7BGezyG2TURrt+X2AkfmoQKTLZARdmiosY97+Z6wXcRGCwX7z8ggKXAA==
+length: 7239
 -->
