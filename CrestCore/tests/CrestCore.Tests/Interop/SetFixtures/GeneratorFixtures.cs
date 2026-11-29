@@ -107,6 +107,203 @@ public sealed record RunAlpha(int Value) : SampleAction;
 
 public sealed record RunBeta(string Label) : SampleAction;
 
+/// A closed fixed set with both `[HasPerformer]` and `[HasVisitor]`.
+[HasPerformer]
+[HasVisitor]
+public sealed class SampleFixedSlot {
+    #region Static Variables
+
+    public static readonly SampleFixedSlot FirstSlot = new("firstSlot");
+    public static readonly SampleFixedSlot SecondSlot = new("secondSlot");
+
+    public static IReadOnlyList<SampleFixedSlot> All { get; } = [FirstSlot, SecondSlot];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private SampleFixedSlot(string name) {
+        Name = name;
+    }
+
+    #endregion
+}
+
+/// An open fixed set erroneously declaring `[HasVisitor]`, rejected on load.
+[OpenSet]
+[HasVisitor]
+public sealed class OpenVisitorSet {
+    #region Static Variables
+
+    public static readonly OpenVisitorSet BuiltIn = new("builtIn");
+
+    public static IReadOnlyList<OpenVisitorSet> All { get; } = [BuiltIn];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private OpenVisitorSet(string name) {
+        Name = name;
+    }
+
+    #endregion
+}
+
+/// An open fixed set erroneously declaring `[HasPerformer]`, rejected on load.
+[OpenSet]
+[HasPerformer]
+public sealed class OpenPerformerSet {
+    #region Static Variables
+
+    public static readonly OpenPerformerSet BuiltIn = new("builtIn");
+
+    public static IReadOnlyList<OpenPerformerSet> All { get; } = [BuiltIn];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private OpenPerformerSet(string name) {
+        Name = name;
+    }
+
+    #endregion
+}
+
+/// A fixed set exercising all six placeholder formats (`Plain`, `Count`,
+/// `Text`, `TextPair`, `TextAndCount`, `CountAndText`) plus a nullable
+/// localized property without fallback.
+public sealed class RichLabel {
+    #region Static Variables
+
+    public static readonly RichLabel Today = new("today", "Today", "Today", "Heading for today.");
+    public static readonly RichLabel PinTabs = new("pinTabs", "Pin %lld Tabs", "%lld days ago");
+    public static readonly RichLabel UnlistedCount = new("unlistedCount", "%lld widgets", null);
+    public static readonly RichLabel Remaining = new("remaining", "%@ remaining", "Item %@");
+    public static readonly RichLabel BytesOfTotal = new("bytesOfTotal", "%@ of %@", null);
+    public static readonly RichLabel HistoryVisits = new("historyVisits", "%@ · %lld visits", null);
+    public static readonly RichLabel MoveCountTo = new("moveCountTo", "Move %lld to %@", null);
+
+    public static IReadOnlyList<RichLabel> All { get; } = [
+        Today,
+        PinTabs,
+        UnlistedCount,
+        Remaining,
+        BytesOfTotal,
+        HistoryVisits,
+        MoveCountTo
+    ];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    [Localized(AllowsFormat = true)]
+    public string Text { get; }
+
+    public string? TextComment { get; }
+
+    [Localized(AllowsFormat = true)]
+    public string? OptionalText { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private RichLabel(string name, string text, string? optionalText, string? textComment = null) {
+        Name = name;
+        Text = text;
+        OptionalText = optionalText;
+        TextComment = textComment;
+    }
+
+    #endregion
+}
+
+/// A text-resolving union exercising all eleven recognized shapes, including
+/// recursive arguments, nullable sources without fallback, and all five style
+/// fixed sets.
+[ContractUnion(ResolvesToText = true)]
+public abstract record RichText;
+
+public sealed record RichLiteralText(string Text) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichPlainText(RichLabel Label) : RichText;
+
+[LocalizedSource(nameof(RichLabel.OptionalText))]
+public sealed record RichNullablePlainText(RichLabel Label) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichCountText(RichLabel Label, int Count) : RichText;
+
+[LocalizedSource(nameof(RichLabel.OptionalText))]
+public sealed record RichNullableCountText(RichLabel Label, int Count) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichOneText(RichLabel Label, RichText Argument) : RichText;
+
+[LocalizedSource(nameof(RichLabel.OptionalText))]
+public sealed record RichNullableOneText(RichLabel Label, string Argument) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichTwoText(RichLabel Label, RichText First, RichText Second) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichTextAndCountText(RichLabel Label, RichText Argument, int Count) : RichText;
+
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichCountAndTextText(RichLabel Label, int Count, string Argument) : RichText;
+
+public sealed record RichDateText(DateTimeOffset Date, DateTextStyle Style) : RichText;
+
+public sealed record RichByteSizeText(long Bytes, ByteSizeStyle Style) : RichText;
+
+public sealed record RichDurationText(TimeSpan Duration, DurationTextStyle Style) : RichText;
+
+public sealed record RichNumberText(double Value, NumberTextStyle Style) : RichText;
+
+public sealed record RichJoinedText(TextJoinStyle Style, IReadOnlyList<RichText> Parts) : RichText;
+
+public sealed record ReadRichTextReport() : Query<RichText> {
+    #region Actions - Answering
+
+    internal override RichText Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+public sealed record ReadMenuReport() : Query<MenuAnswer> {
+    #region Actions - Answering
+
+    internal override MenuAnswer Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+public sealed record BadPageTextRequest(Guid PageId) : PageRequest<RichText>;
+
 #endregion
 
 #region Rejected format fixtures
@@ -138,11 +335,11 @@ public sealed class DuplicateCountSet {
     #endregion
 }
 
-public sealed class DuplicateTextSet {
+public sealed class TripleTextSet {
     #region Static Variables
 
-    public static readonly DuplicateTextSet Bad = new("bad", "%@ and %@");
-    public static IReadOnlyList<DuplicateTextSet> All { get; } = [Bad];
+    public static readonly TripleTextSet Bad = new("bad", "%@ %@ %@");
+    public static IReadOnlyList<TripleTextSet> All { get; } = [Bad];
 
     #endregion
 
@@ -157,7 +354,7 @@ public sealed class DuplicateTextSet {
 
     #region Constructors
 
-    private DuplicateTextSet(string name, string text) {
+    private TripleTextSet(string name, string text) {
         Name = name;
         Text = text;
     }
@@ -165,11 +362,11 @@ public sealed class DuplicateTextSet {
     #endregion
 }
 
-public sealed class MixedPlaceholderSet {
+public sealed class ThreeSlotMixedSet {
     #region Static Variables
 
-    public static readonly MixedPlaceholderSet Bad = new("bad", "Move %lld to %@");
-    public static IReadOnlyList<MixedPlaceholderSet> All { get; } = [Bad];
+    public static readonly ThreeSlotMixedSet Bad = new("bad", "%@ %@ %lld");
+    public static IReadOnlyList<ThreeSlotMixedSet> All { get; } = [Bad];
 
     #endregion
 
@@ -184,7 +381,61 @@ public sealed class MixedPlaceholderSet {
 
     #region Constructors
 
-    private MixedPlaceholderSet(string name, string text) {
+    private ThreeSlotMixedSet(string name, string text) {
+        Name = name;
+        Text = text;
+    }
+
+    #endregion
+}
+
+public sealed class PositionalPlaceholderSet {
+    #region Static Variables
+
+    public static readonly PositionalPlaceholderSet Bad = new("bad", "%1$@ of %2$@");
+    public static IReadOnlyList<PositionalPlaceholderSet> All { get; } = [Bad];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    [Localized(AllowsFormat = true)]
+    public string Text { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private PositionalPlaceholderSet(string name, string text) {
+        Name = name;
+        Text = text;
+    }
+
+    #endregion
+}
+
+public sealed class UnknownPlaceholderSet {
+    #region Static Variables
+
+    public static readonly UnknownPlaceholderSet Bad = new("bad", "Value %s");
+    public static IReadOnlyList<UnknownPlaceholderSet> All { get; } = [Bad];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    [Localized(AllowsFormat = true)]
+    public string Text { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private UnknownPlaceholderSet(string name, string text) {
         Name = name;
         Text = text;
     }
@@ -382,6 +633,47 @@ public sealed record BadShapeCase(int First, int Second) : UnsupportedShapeTitle
 public abstract record TextAndVisitorTitle;
 
 public sealed record TextAndVisitorCase(string Text) : TextAndVisitorTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record MissingDateStyleTitle;
+
+public sealed record MissingDateStyleCase(DateTimeOffset Date) : MissingDateStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record MissingByteSizeStyleTitle;
+
+public sealed record MissingByteSizeStyleCase(long Bytes) : MissingByteSizeStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record MissingDurationStyleTitle;
+
+public sealed record MissingDurationStyleCase(TimeSpan Duration) : MissingDurationStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record MissingNumberStyleTitle;
+
+public sealed record MissingNumberStyleCase(double Value) : MissingNumberStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record MissingJoinStyleTitle;
+
+public sealed record MissingJoinStyleCase(IReadOnlyList<MissingJoinStyleTitle> Parts) : MissingJoinStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record SourceOnStyleTitle;
+
+[LocalizedSource(nameof(DateTextStyle.Name))]
+public sealed record SourceOnDateCase(DateTimeOffset Date, DateTextStyle Style) : SourceOnStyleTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record CrossUnionTitle;
+
+public sealed record CrossUnionCase(SettingsLabel Label, SettingsHeading Other) : CrossUnionTitle;
+
+[ContractUnion(ResolvesToText = true)]
+public abstract record TwoTextOnSingleSlotTitle;
+
+public sealed record BadTwoTextCase(SettingsLabel Label, string First, string Second) : TwoTextOnSingleSlotTitle;
 
 public sealed record SentTextIntent(SettingsHeading Heading) : Intent {
     #region Actions - Routing

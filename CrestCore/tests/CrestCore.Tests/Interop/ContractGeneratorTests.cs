@@ -33,8 +33,10 @@ public sealed class ContractGeneratorTests {
 
     [Theory]
     [InlineData(typeof(DuplicateCountSet))]
-    [InlineData(typeof(DuplicateTextSet))]
-    [InlineData(typeof(MixedPlaceholderSet))]
+    [InlineData(typeof(TripleTextSet))]
+    [InlineData(typeof(ThreeSlotMixedSet))]
+    [InlineData(typeof(PositionalPlaceholderSet))]
+    [InlineData(typeof(UnknownPlaceholderSet))]
     [InlineData(typeof(PlainWithCountPlaceholderSet))]
     [InlineData(typeof(IsFormatMissingPlaceholderSet))]
     [InlineData(typeof(IsFormatWithTextPlaceholderSet))]
@@ -43,14 +45,74 @@ public sealed class ContractGeneratorTests {
         Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([invalidSet]));
     }
 
+    [Fact]
+    public void PlaceholderGrammarAcceptsTwoSlotAndMixedFormats() {
+        var schema = ContractSchema.Load([typeof(RichLabel)]);
+        var set = Assert.Single(schema.Sets, candidate => candidate.Type == typeof(RichLabel));
+        int textIndex = set.Properties.ToList().FindIndex(property => property.Name == nameof(RichLabel.Text));
+        var formats = set.Members.ToDictionary(
+            member => member.Name,
+            member => ((LocalizedText)member.Values[textIndex]!).Format);
+
+        Assert.Equal(LocalizedFormat.Plain, formats[nameof(RichLabel.Today)]);
+        Assert.Equal(LocalizedFormat.Count, formats[nameof(RichLabel.PinTabs)]);
+        Assert.Equal(LocalizedFormat.Text, formats[nameof(RichLabel.Remaining)]);
+        Assert.Equal(LocalizedFormat.TextPair, formats[nameof(RichLabel.BytesOfTotal)]);
+        Assert.Equal(LocalizedFormat.TextAndCount, formats[nameof(RichLabel.HistoryVisits)]);
+        Assert.Equal(LocalizedFormat.CountAndText, formats[nameof(RichLabel.MoveCountTo)]);
+    }
+
     [Theory]
     [InlineData(typeof(PlainOnCountOnlyTitle), typeof(BadPlainCase))]
     [InlineData(typeof(CountOnPlainOnlyTitle), typeof(BadCountCase))]
     [InlineData(typeof(NamedOnPlainOnlyTitle), typeof(BadNamedCase))]
     [InlineData(typeof(UnsupportedShapeTitle), typeof(BadShapeCase))]
     [InlineData(typeof(TextAndVisitorTitle), typeof(TextAndVisitorCase))]
+    [InlineData(typeof(MissingDateStyleTitle), typeof(MissingDateStyleCase))]
+    [InlineData(typeof(MissingByteSizeStyleTitle), typeof(MissingByteSizeStyleCase))]
+    [InlineData(typeof(MissingDurationStyleTitle), typeof(MissingDurationStyleCase))]
+    [InlineData(typeof(MissingNumberStyleTitle), typeof(MissingNumberStyleCase))]
+    [InlineData(typeof(MissingJoinStyleTitle), typeof(MissingJoinStyleCase))]
+    [InlineData(typeof(SourceOnStyleTitle), typeof(SourceOnDateCase))]
+    [InlineData(typeof(CrossUnionTitle), typeof(CrossUnionCase))]
+    [InlineData(typeof(TwoTextOnSingleSlotTitle), typeof(BadTwoTextCase))]
     public void TextUnionSchemaValidationRejectsMismatchedCaseShapes(Type root, Type member) {
-        Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([root, member]));
+        var types = root == typeof(CrossUnionTitle)
+            ? new[] { root, member, typeof(SettingsHeading), typeof(SettingsLiteralHeading) }
+            : new[] { root, member };
+        Assert.Throws<ContractSchemaException>(() => ContractSchema.Load(types));
+    }
+
+    [Fact]
+    public void ShapeRecognitionRejectsUnmatchedAndAmbiguousCases() {
+        var unmatched = Assert.Throws<ContractSchemaException>(() =>
+            ContractSchema.Load([typeof(UnsupportedShapeTitle), typeof(BadShapeCase)]));
+        Assert.Contains("UnsupportedShapeTitle.BadShapeCase", unmatched.Message, StringComparison.Ordinal);
+        foreach (var shape in ContractSchema.TextShapes) {
+            Assert.Contains(shape.Name, unmatched.Message, StringComparison.Ordinal);
+        }
+
+        // Overlapping shape rules must fail with the case name and every conflicting shape.
+        var schema = ContractSchema.Load([typeof(SettingsHeading), typeof(SettingsLiteralHeading)]);
+        var root = schema.Roots.Single(candidate => candidate.Type == typeof(SettingsHeading));
+        var member = Assert.Single(schema.Members(root));
+        var overlapping = new List<TextCaseShape> {
+            new("first-literal", "(string)", (fields, _) => fields.Count == 1, (_, _, _, _, _) => new LiteralTextCase(member)),
+            new("second-literal", "(string)", (fields, _) => fields.Count == 1, (_, _, _, _, _) => new LiteralTextCase(member))
+        };
+        var ambiguous = Assert.Throws<ContractSchemaException>(() =>
+            ContractSchema.SelectTextShape(overlapping, root, member, "SettingsHeading.SettingsLiteralHeading"));
+        Assert.Contains("SettingsHeading.SettingsLiteralHeading", ambiguous.Message, StringComparison.Ordinal);
+        Assert.Contains("first-literal", ambiguous.Message, StringComparison.Ordinal);
+        Assert.Contains("second-literal", ambiguous.Message, StringComparison.Ordinal);
+
+        // Every case of the full eleven-shape fixture matches exactly one production shape.
+        var fullSchema = LoadRichTextSchema();
+        var richRoot = fullSchema.Roots.Single(candidate => candidate.Type == typeof(RichText));
+        foreach (var richMember in fullSchema.Members(richRoot)) {
+            int matchCount = ContractSchema.TextShapes.Count(shape => shape.Matches(richMember.Record.Fields, richRoot));
+            Assert.Equal(1, matchCount);
+        }
     }
 
     [Fact]
@@ -60,6 +122,16 @@ public sealed class ContractGeneratorTests {
             typeof(SettingsPlainHeading),
             typeof(SentTextIntent)
         ]));
+    }
+
+    [Fact]
+    public void PageRequestAnswerCannotHoldATextResolvingUnion() {
+        var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
+            typeof(RichText),
+            typeof(RichLiteralText),
+            typeof(BadPageTextRequest)
+        ]));
+        Assert.Contains("PageRequest answer", error.Message, StringComparison.Ordinal);
     }
 
     #endregion
@@ -121,6 +193,41 @@ public sealed class ContractGeneratorTests {
         Assert.Contains("throw new Error(`Unknown SettingsNode kind:", ts, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void ClosedFixedSetPerformerAndVisitorEmitExhaustiveDispatchAndRejectOpenSets() {
+        var schema = ContractSchema.Load([typeof(SampleFixedSlot)]);
+        string swift = SwiftEmitter.EmitContracts(schema);
+        string ts = TypeScriptEmitter.Emit(schema);
+
+        // Swift performer: @MainActor protocol + exhaustive switch over every member tag.
+        Assert.Contains("@MainActor\nprotocol SampleFixedSlotPerformer {\n    func firstSlot()\n    func secondSlot()\n}", swift, StringComparison.Ordinal);
+        string swiftPerform = Slice(swift, "@MainActor func perform(on performer: any SampleFixedSlotPerformer)", "\n}\n");
+        Assert.Contains("case Self.firstSlot.tag: performer.firstSlot()", swiftPerform, StringComparison.Ordinal);
+        Assert.Contains("case Self.secondSlot.tag: performer.secondSlot()", swiftPerform, StringComparison.Ordinal);
+        Assert.Contains("default: preconditionFailure(\"Unknown SampleFixedSlot tag \\(tag)\")", swiftPerform, StringComparison.Ordinal);
+
+        // Swift visitor: generic @MainActor protocol + exhaustive switch over every member tag.
+        Assert.Contains("@MainActor\nprotocol SampleFixedSlotVisitor<Result> {\n    associatedtype Result\n    func firstSlot() -> Result\n    func secondSlot() -> Result\n}", swift, StringComparison.Ordinal);
+        string swiftVisit = Slice(swift, "@MainActor func visit<V: SampleFixedSlotVisitor>(with visitor: V) -> V.Result", "\n}\n");
+        Assert.Contains("case Self.firstSlot.tag: visitor.firstSlot()", swiftVisit, StringComparison.Ordinal);
+        Assert.Contains("case Self.secondSlot.tag: visitor.secondSlot()", swiftVisit, StringComparison.Ordinal);
+        Assert.Contains("default: preconditionFailure(\"Unknown SampleFixedSlot tag \\(tag)\")", swiftVisit, StringComparison.Ordinal);
+
+        // TypeScript performer and visitor: interfaces + frozen tables + throwing forwarders.
+        Assert.Contains("export interface SampleFixedSlotPerformer {\n    firstSlot(): void;\n    secondSlot(): void;\n}", ts, StringComparison.Ordinal);
+        Assert.Contains("const sampleFixedSlotPerformers: readonly ((performer: SampleFixedSlotPerformer) => void)[] = Object.freeze([", ts, StringComparison.Ordinal);
+        Assert.Contains("export function performSampleFixedSlot(value: SampleFixedSlot, performer: SampleFixedSlotPerformer): void", ts, StringComparison.Ordinal);
+        Assert.Contains("throw new Error(`Unknown SampleFixedSlot tag: ${value.tag}.`);", ts, StringComparison.Ordinal);
+
+        Assert.Contains("export interface SampleFixedSlotVisitor<T> {\n    firstSlot(): T;\n    secondSlot(): T;\n}", ts, StringComparison.Ordinal);
+        Assert.Contains("const sampleFixedSlotVisitors: readonly (<T>(visitor: SampleFixedSlotVisitor<T>) => T)[] = Object.freeze([", ts, StringComparison.Ordinal);
+        Assert.Contains("export function visitSampleFixedSlot<T>(value: SampleFixedSlot, visitor: SampleFixedSlotVisitor<T>): T", ts, StringComparison.Ordinal);
+
+        // Open sets cannot declare [HasVisitor] or [HasPerformer].
+        Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([typeof(OpenVisitorSet)]));
+        Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([typeof(OpenPerformerSet)]));
+    }
+
     #endregion
 
     #region Actions - Text Resolution
@@ -178,11 +285,192 @@ public sealed class ContractGeneratorTests {
         string tsDecoder = Slice(ts, "export function readSettingsHeading(reader: WireReader): string", "\n}\n");
         Assert.Contains("return value.shortHeading ?? value.fullHeading;", tsDecoder, StringComparison.Ordinal);
         Assert.Contains("throw new Error(`SettingsLabel ${value.name} does not take a count.`);", tsDecoder, StringComparison.Ordinal);
-        Assert.Contains("return value.heading.replace(\"%lld\", () => count.toLocaleString());", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("return textFormat.plural(forms, count, [count]);", tsDecoder, StringComparison.Ordinal);
         Assert.Contains("throw new Error(`SettingsLabel ${value.name} does not take a text argument.`);", tsDecoder, StringComparison.Ordinal);
-        Assert.Contains("return value.heading.replace(\"%@\", () => argument);", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("return textFormat.format(template, [argument]);", tsDecoder, StringComparison.Ordinal);
         Assert.Contains("throw new Error(`SettingsLabel ${value.name} has no plain heading.`);", tsDecoder, StringComparison.Ordinal);
         Assert.Contains("throw new Error(`Unknown SettingsHeading tag ${tag}.`);", tsDecoder, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void RichTextUnionEmitsAllElevenCasesWithDepthGuardNullableChecksAndPlurals() {
+        var schema = LoadRichTextSchema();
+        var catalog = StringCatalog.Parse("""
+            {
+              "sourceLanguage": "en",
+              "strings": {
+                "Pin %lld Tabs": {
+                  "localizations": {
+                    "en": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "translated", "value": "Pin Tab" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "Pin %lld Tabs" } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "%lld days ago": {
+                  "localizations": {
+                    "en": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "translated", "value": "%lld day ago" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "%lld days ago" } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "%@ · %lld visits": {
+                  "localizations": {
+                    "en": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "translated", "value": "%1$@ · %2$lld visit" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "%1$@ · %2$lld visits" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        string swiftCodec = SwiftEmitter.EmitCodec(schema);
+        string ts = TypeScriptEmitter.Emit(schema, catalog);
+
+        // Swift decoder has depth guard and all eleven shapes.
+        string swiftDecoder = Slice(swiftCodec, "static func decodeRichText(from reader: inout WireReader, depth: Int = 0)", "\n    }\n");
+        Assert.Contains("guard depth <= 8 else {", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("try decodeRichText(from: &reader, depth: depth + 1)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return bytes.formatted(.byteCount(style: style.isBinary ? .binary : .file))", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return style.format(date)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return style.format(duration)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return style.format(value)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try style.join(parts)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try value.localizedText(first: first, second: second)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try value.localizedText(argument: argument, count: count)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try value.localizedText(count: count, argument: argument)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try RichLabel(from: &reader).localizedPlainOptionalText()", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try value.localizedOptionalText(count: count)", swiftDecoder, StringComparison.Ordinal);
+        Assert.Contains("return try value.localizedOptionalText(argument: argument)", swiftDecoder, StringComparison.Ordinal);
+
+        // Swift accessors keep String(localized:) literals with comments and throwing defaults.
+        Assert.Contains("String(localized: \"Today\", comment: \"Heading for today.\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("String(localized: \"\\(first) of \\(second)\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("String(localized: \"\\(argument) · \\(count) visits\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("String(localized: \"Move \\(count) to \\(argument)\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("String(localized: \"\\(first), \\(second)\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("String(localized: \"\\(first) · \\(second)\")", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("extension DateTextStyle {", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("extension DurationTextStyle {", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("extension NumberTextStyle {", swiftCodec, StringComparison.Ordinal);
+        Assert.Contains("extension TextJoinStyle {", swiftCodec, StringComparison.Ordinal);
+
+        // TypeScript decoder has depth guard, plural tables, nullable checks, and receive-only writeQueryAnswer throw.
+        Assert.Contains("import { type PluralForms, TextFormat } from \"./TextFormat\";", ts, StringComparison.Ordinal);
+        Assert.Contains("1: Object.freeze({ one: \"Pin Tab\", other: \"Pin %lld Tabs\" }),", ts, StringComparison.Ordinal);
+        Assert.Contains("2: Object.freeze({ other: \"%lld widgets\" }),", ts, StringComparison.Ordinal);
+        Assert.Contains("5: Object.freeze({ one: \"%1$@ · %2$lld visit\", other: \"%1$@ · %2$lld visits\" }),", ts, StringComparison.Ordinal);
+        Assert.Contains("1: Object.freeze({ one: \"%lld day ago\", other: \"%lld days ago\" }),", ts, StringComparison.Ordinal);
+
+        string tsDecoder = Slice(ts, "export function readRichText(reader: WireReader, depth = 0): string", "\n}\n");
+        Assert.Contains("if (depth > 8)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("readRichText(reader, depth + 1)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.date(date, style)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.byteSize(bytes, style)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.duration(duration, style)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.number(value, style)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.join(style, parts)", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.format(template, [first, second])", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.plural(forms, count, [argument, count])", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("textFormat.plural(forms, count, [count, argument])", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("if (text === null || text.includes(\"%lld\") || text.includes(\"%@\"))", tsDecoder, StringComparison.Ordinal);
+        Assert.Contains("if (template === null || template.split(\"%@\").length - 1 !== 1 || template.includes(\"%lld\"))", tsDecoder, StringComparison.Ordinal);
+
+        string tsWriteQueryAnswer = Slice(ts, "export function writeQueryAnswer", "\n}\n");
+        Assert.Contains("throw new Error(\"ReadRichTextReport answer is receive-only and cannot be written.\");", tsWriteQueryAnswer, StringComparison.Ordinal);
+        Assert.Contains("throw new Error(\"ReadMenuReport answer is receive-only and cannot be written.\");", tsWriteQueryAnswer, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void StringCatalogParsesDirectAndSubstitutionPluralsWithoutChangingFingerprints() {
+        var originalCatalog = StringCatalog.Parse("""
+            {
+              "sourceLanguage": "en",
+              "strings": {
+                "Pin %lld Tabs": {
+                  "localizations": {
+                    "en": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "translated", "value": "Pin Tab" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "Pin %lld Tabs" } }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Delete “%@” and its %lld Sub-Spaces?": {
+                  "localizations": {
+                    "en": {
+                      "stringUnit": { "state": "translated", "value": "Delete “%1$@” and its %2$#@subSpaces@?" },
+                      "substitutions": {
+                        "subSpaces": {
+                          "argNum": 2,
+                          "formatSpecifier": "lld",
+                          "variations": {
+                            "plural": {
+                              "one": { "stringUnit": { "state": "translated", "value": "Sub-Space" } },
+                              "other": { "stringUnit": { "state": "translated", "value": "%arg Sub-Spaces" } }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Duplicate %lld Tabs": {}
+              }
+            }
+            """);
+        var mutatedCatalog = StringCatalog.Parse("""
+            {
+              "sourceLanguage": "en",
+              "strings": {
+                "Pin %lld Tabs": {
+                  "localizations": {
+                    "en": {
+                      "variations": {
+                        "plural": {
+                          "one": { "stringUnit": { "state": "translated", "value": "Pin Single Tab" } },
+                          "other": { "stringUnit": { "state": "translated", "value": "Pin %lld Tabs" } }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+            """);
+
+        var subPlurals = originalCatalog.EnglishPlurals("Delete “%@” and its %lld Sub-Spaces?");
+        Assert.NotNull(subPlurals);
+        Assert.Equal("Delete “%1$@” and its Sub-Space?", subPlurals["one"]);
+        Assert.Equal("Delete “%1$@” and its %2$lld Sub-Spaces?", subPlurals["other"]);
+        Assert.Null(originalCatalog.EnglishPlurals("Duplicate %lld Tabs"));
+
+        // Schema canonical form and engine canonical form are independent of the catalog,
+        // while TypeScript output reflects catalog edits so `--check` fails on drift.
+        var schema = ContractSchema.Load(typeof(Intent).Assembly);
+        string tsOriginal = TypeScriptEmitter.Emit(schema, originalCatalog);
+        string tsMutated = TypeScriptEmitter.Emit(schema, mutatedCatalog);
+        Assert.NotEqual(tsOriginal, tsMutated);
+        Assert.Contains("one: \"Pin Tab\"", tsOriginal, StringComparison.Ordinal);
+        Assert.Contains("one: \"Pin Single Tab\"", tsMutated, StringComparison.Ordinal);
     }
 
     #endregion
@@ -225,6 +513,31 @@ public sealed class ContractGeneratorTests {
     #endregion
 
     #region Actions - Extraction
+
+    private static ContractSchema LoadRichTextSchema() => ContractSchema.Load([
+        typeof(RichText),
+        typeof(RichLiteralText),
+        typeof(RichPlainText),
+        typeof(RichNullablePlainText),
+        typeof(RichCountText),
+        typeof(RichNullableCountText),
+        typeof(RichOneText),
+        typeof(RichNullableOneText),
+        typeof(RichTwoText),
+        typeof(RichTextAndCountText),
+        typeof(RichCountAndTextText),
+        typeof(RichDateText),
+        typeof(RichByteSizeText),
+        typeof(RichDurationText),
+        typeof(RichNumberText),
+        typeof(RichJoinedText),
+        typeof(ReadRichTextReport),
+        typeof(ReadMenuReport),
+        typeof(MenuTitle),
+        typeof(MenuLiteralTitle),
+        typeof(MenuRow),
+        typeof(MenuSectionHeaderRow)
+    ]);
 
     private static string Slice(string source, string startMarker, string endMarker) {
         int start = source.IndexOf(startMarker, StringComparison.Ordinal);
