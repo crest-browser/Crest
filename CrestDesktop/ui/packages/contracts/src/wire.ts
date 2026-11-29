@@ -133,6 +133,7 @@ export class WireReader {
         let shift = 0;
         for (;;) {
             const byte = this.#bytes[this.#take(1)];
+            if (byte === undefined) throw new WireFormatError(`Unexpected end of message while reading ${what}.`);
             value += (byte & 0x7f) * 2 ** shift;
             if ((byte & 0x80) === 0) break;
             shift += 7;
