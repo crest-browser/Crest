@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xd8, 0xe3, 0xd6, 0x8f, 0x73, 0x5e, 0x9e, 0xfd, 0xfc, 0xf6, 0x2f, 0xa7, 0xc6, 0x43, 0xbd, 0xe5, 0x98, 0x2c, 0xdd, 0xee, 0x86, 0x11, 0xf1, 0x96, 0xaa, 0x09, 0xbb, 0x8a, 0x58, 0xb3, 0xa2, 0x3a);
+export const fingerprint = Uint8Array.of(0xe6, 0x00, 0xca, 0xb8, 0x88, 0x70, 0x59, 0xf5, 0x8d, 0xb8, 0x31, 0x76, 0xe4, 0x13, 0xd3, 0xed, 0x05, 0x44, 0x17, 0x07, 0x34, 0x70, 0x3e, 0xd7, 0xa6, 0x41, 0xda, 0x8b, 0xc0, 0xf7, 0xdf, 0xf0);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -20369,6 +20369,8 @@ export interface SiteControlDocument {
     readonly origin: SiteOrigin | null;
     readonly withoutCertificate: SiteConnectionReading;
     readonly withCertificate: SiteConnectionReading;
+    readonly isErrorPage: boolean;
+    readonly listingExtensionId: string | null;
 }
 
 export interface SiteControlInspectButton {
@@ -46523,7 +46525,9 @@ export function readSiteControlDocument(reader: WireReader): SiteControlDocument
     const origin = (reader.readPresence() ? readSiteOrigin(reader) : null);
     const withoutCertificate = readSiteConnectionReading(reader);
     const withCertificate = readSiteConnectionReading(reader);
-    return { windowId, revision, origin, withoutCertificate, withCertificate };
+    const isErrorPage = reader.readBool();
+    const listingExtensionId = (reader.readPresence() ? reader.readString() : null);
+    return { windowId, revision, origin, withoutCertificate, withCertificate, isErrorPage, listingExtensionId };
 }
 
 export function readSiteControlInspectButton(reader: WireReader): SiteControlInspectButton {

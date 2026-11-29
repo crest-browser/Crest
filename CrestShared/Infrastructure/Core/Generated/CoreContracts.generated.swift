@@ -11207,6 +11207,8 @@ struct SiteControlDocument: Equatable, Sendable {
     let origin: SiteOrigin?
     let withoutCertificate: SiteConnectionReading
     let withCertificate: SiteConnectionReading
+    let isErrorPage: Bool
+    let listingExtensionID: String?
 }
 
 struct SiteControlInspectButton: Sendable {

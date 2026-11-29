@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xd8, 0xe3, 0xd6, 0x8f, 0x73, 0x5e, 0x9e, 0xfd, 0xfc, 0xf6, 0x2f, 0xa7, 0xc6, 0x43, 0xbd, 0xe5, 0x98, 0x2c, 0xdd, 0xee, 0x86, 0x11, 0xf1, 0x96, 0xaa, 0x09, 0xbb, 0x8a, 0x58, 0xb3, 0xa2, 0x3a
+        0xe6, 0x00, 0xca, 0xb8, 0x88, 0x70, 0x59, 0xf5, 0x8d, 0xb8, 0x31, 0x76, 0xe4, 0x13, 0xd3, 0xed, 0x05, 0x44, 0x17, 0x07, 0x34, 0x70, 0x3e, 0xd7, 0xa6, 0x41, 0xda, 0x8b, 0xc0, 0xf7, 0xdf, 0xf0
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -28847,7 +28847,9 @@ public static class ContractCodec {
             reader.ReadInt64(),
             reader.ReadPresence() ? (SiteOrigin?)ReadSiteOrigin(reader) : null,
             ReadSiteConnectionReading(reader),
-            ReadSiteConnectionReading(reader));
+            ReadSiteConnectionReading(reader),
+            reader.ReadBool(),
+            reader.ReadPresence() ? (string?)reader.ReadString() : null);
     }
 
     public static void WriteSiteControlDocument(WireWriter writer, SiteControlDocument value) {
@@ -28863,6 +28865,13 @@ public static class ContractCodec {
         }
         WriteSiteConnectionReading(writer, value.WithoutCertificate);
         WriteSiteConnectionReading(writer, value.WithCertificate);
+        writer.WriteBool(value.IsErrorPage);
+        if (value.ListingExtensionId is { } presentListingExtensionId) {
+            writer.WritePresence(true);
+            writer.WriteString(presentListingExtensionId);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static SiteControlInspectButton ReadSiteControlInspectButton(WireReader reader) {
