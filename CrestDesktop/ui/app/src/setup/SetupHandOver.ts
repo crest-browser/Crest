@@ -1,0 +1,50 @@
+import { FinishSetup, type SetupFinishMove, ShowSpace } from "@crest/contracts";
+
+import { openHeldLaunch, type Session } from "../boot";
+import { openGettingStarted } from "../guide/guide";
+import type { SetupLauncher } from "./SetupLauncher.svelte";
+
+/** The move from Setup into the browser window, as the Mac's BrowserSetupFinish opens Crest. */
+export class SetupHandOver {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly launcher: SetupLauncher;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Finishes the setup showing in this window. */
+    public constructor(session: Session, launcher: SetupLauncher) {
+        this.session = session;
+        this.launcher = launcher;
+    }
+
+    // #endregion
+
+    // #region Actions - Finishing
+
+    /** Opens or reveals the browser window, with Getting Started in the Space the core names. */
+    public finish(move: SetupFinishMove): Promise<void> {
+        if (move.importsFirst) throw new Error("The core offered a SetupFinishMove that imports first on Windows.");
+        return this.openBrowser();
+    }
+
+    private async openBrowser(): Promise<void> {
+        const { core, windowId } = this.session;
+        const previous = core.state.setupFinished;
+        await core.send(FinishSetup({ windowId }));
+        const finished = core.state.setupFinished;
+        const guideSpaceId =
+            finished !== previous && finished?.workspaceId === this.session.workspaceId ? finished.guideSpaceId : null;
+        const held = this.launcher.shown?.held;
+        if (held) await openHeldLaunch(this.session, guideSpaceId);
+        if (!held && guideSpaceId)
+            await core.send(ShowSpace({ windowId, spaceId: guideSpaceId })).catch(() => undefined);
+        if (guideSpaceId) await openGettingStarted(this.session, guideSpaceId);
+        this.launcher.handOver();
+    }
+
+    // #endregion
+}

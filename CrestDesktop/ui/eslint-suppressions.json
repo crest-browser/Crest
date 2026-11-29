@@ -615,31 +615,6 @@
       "count": 9
     }
   },
-  "app/src/setup/SetupWindow.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 8
-    },
-    "crest/no-string-comparison": {
-      "count": 13
-    },
-    "crest/thin-component": {
-      "count": 23
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    }
-  },
-  "app/src/setup/StepChips.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
   "app/src/setup/pages/HomePage.svelte": {
     "crest/thin-component": {
       "count": 1
@@ -669,17 +644,6 @@
       "count": 4
     },
     "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/setup/setup-walk.ts": {
-    "crest/no-module-functions": {
-      "count": 6
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/no-string-union": {
       "count": 1
     }
   },

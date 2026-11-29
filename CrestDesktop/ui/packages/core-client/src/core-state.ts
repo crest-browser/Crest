@@ -22,6 +22,7 @@ import {
     type SearchCatalogChanged,
     type SessionState,
     type SetupDraft,
+    type SetupFinished,
     type SetupFlowState,
     type ShortcutsChanged,
     type SidebarList,
@@ -118,6 +119,8 @@ export class CoreState {
     public filterLists: FilterLists | null = null;
     /** The sites where ad blocking blocks nothing, with the Space that turned each off. */
     public blockingSites: readonly SiteContentBlocking[] = [];
+    /** The last finish and the Space it names for Getting Started. */
+    public setupFinished: SetupFinished | null = null;
     /** Setup under way: its entry, step and phase, as the core last published it, or null with none open. */
     public setupFlow: SetupFlowState | null = null;
     /** The Spaces Setup is shaping, which take effect when it finishes, or null with no draft. */
@@ -409,8 +412,9 @@ const appliers: ChangeAppliers = {
     SetupDraftChanged: (state, change) => {
         state.setupDraft = change.draft;
     },
-    // Setup reads the Space it finished on from FinishSetup's own changes.
-    SetupFinished: unread,
+    SetupFinished: (state, change) => {
+        state.setupFinished = change;
+    },
     SetupFlowChanged: (state, change) => {
         state.setupFlow = change.flow;
     },

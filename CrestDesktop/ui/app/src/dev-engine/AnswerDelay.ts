@@ -17,9 +17,8 @@ interface AnswerDelayHost {
  * runs the development bridge, so the flag has no effect there.
  *
  * A delayed session shows its delay on `globalThis.crestAnswerDelay`, where
- * the snapshot harness can also hold the core's answers to queries until it
- * releases them, so a capture taken while they are in flight is the same in
- * every run.
+ * the snapshot harness can hold query replies and opt in to holding intent
+ * replies, so it can capture a surface while a move is in flight.
  */
 export class AnswerDelay {
     // #region Static Variables
@@ -40,6 +39,7 @@ export class AnswerDelay {
     /** The answers held until the harness releases them, in the order they came. */
     private readonly holding: (() => void)[] = [];
     private held = false;
+    private holdsIntents = false;
 
     /** How many answers wait to be released. */
     public get heldAnswers(): number {
@@ -76,11 +76,16 @@ export class AnswerDelay {
         return new Promise((resolve) => setTimeout(() => resolve(value), this.milliseconds));
     }
 
-    /** `answer`, the core's answer to a query, arriving the delay after the core gave it, or later while held. */
+    /** A query or intent reply, arriving the delay after the core gave it, or later while held. */
     public async answer<T>(answer: Promise<T>): Promise<T> {
         const value = await this.after(answer);
         if (this.held) await new Promise<void>((resume) => this.holding.push(resume));
         return value;
+    }
+
+    /** An intent reply, held only when the snapshot asks to hold intents. */
+    public intent<T>(reply: Promise<T>): Promise<T> {
+        return this.holdsIntents ? this.answer(reply) : this.after(reply);
     }
 
     /** Runs `deliver`, which hands on something the core pushed, the delay after it came. */
@@ -96,14 +101,16 @@ export class AnswerDelay {
 
     // #region Actions - Holding
 
-    /** Holds the core's answers to queries until `release`, as the snapshot harness does to capture mid-wait. */
-    public hold(): void {
+    /** Holds query replies and, if requested, intent replies until `release`. */
+    public hold(includesIntents = false): void {
         this.held = true;
+        this.holdsIntents = includesIntents;
     }
 
     /** Lets the answers held go, in the order they came. */
     public release(): void {
         this.held = false;
+        this.holdsIntents = false;
         for (const resume of this.holding.splice(0)) resume();
     }
 

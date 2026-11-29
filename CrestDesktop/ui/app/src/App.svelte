@@ -51,15 +51,7 @@
         <BrowserWindow {session} {menuLayer} />
     {/if}
     {#if setup}
-        <SetupWindow
-            {session}
-            entry={setup.entry}
-            holdsLaunch={setup.held}
-            onOpened={() => launcher.handOver()}
-            onHandedOver={() => launcher.close()}
-            onCancel={setup.held ? null : () => launcher.close()}
-            {menuLayer}
-        />
+        <SetupWindow {session} entry={setup.entry} {launcher} {menuLayer} />
     {/if}
     <ContextMenuLayer layer={menuLayer} />
 {/if}

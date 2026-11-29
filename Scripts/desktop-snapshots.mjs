@@ -2104,6 +2104,7 @@ class SceneCatalog {
         list.push(...this.bridgeFidelityScenes());
         list.push(...this.wholeSurfaceScenes());
         list.push(...this.searchSettingsWaitingScenes());
+        list.push(...this.setupWaitingScenes());
         list.push(...this.aboutAndAdvancedScenes());
         list.push(...this.spaceEditingScenes());
         return list;
@@ -3473,6 +3474,25 @@ class SceneCatalog {
         const pinnedTabs = new Map();
         const spaceRow = (name) =>
             `[...document.querySelectorAll('.setup-page button[aria-label]')].find((el) => el.getAttribute("aria-label") === ${JSON.stringify(name)})`;
+        /** Adds the second Space and waits for its name to settle in Setup. */
+        const addStudio = async (page) => {
+            // Adding a Space opens its own page, where it is named.
+            const name = '.setup-page [data-testid="setup-space-name"]';
+            await page.waitUntilIdle();
+            await page.clickSelector('.setup-page [data-testid="setup-add-space"]');
+            await page.waitForSelector(name, 10_000);
+            await page.waitUntilIdle();
+            await page.clickSelector(name);
+            await page.evaluate(`document.querySelector(${JSON.stringify(name)}).select()`);
+            await page.type("Studio");
+            await page.waitForCondition(
+                `document.querySelector(${JSON.stringify(name)})?.value === "Studio"` +
+                    ` && document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim() === "Studio"`,
+                10_000,
+                "the new Space named in Setup",
+            );
+            await page.focusWindow();
+        };
         return [
             new Scene("bridge-tabs-preferences-changed", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, []);
@@ -3691,47 +3711,10 @@ class SceneCatalog {
             }),
 
             new Scene("bridge-setup-space-editing", ColorScheme.light, async (page) => {
-                // Adding a Space opens its own page, where it is named.
-                const name = '.setup-page [data-testid="setup-space-name"]';
-                await page.waitUntilIdle();
-                await page.clickSelector('.setup-page [data-testid="setup-add-space"]');
-                await page.waitForSelector(name, 10_000);
-                await page.waitUntilIdle();
-                await page.clickSelector(name);
-                await page.evaluate(`document.querySelector(${JSON.stringify(name)}).select()`);
-                await page.type("Studio");
-                await page.waitForCondition(
-                    `document.querySelector(${JSON.stringify(name)})?.value === "Studio"` +
-                        ` && document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim() === "Studio"`,
-                    10_000,
-                    "the new Space named in Setup",
-                );
-                await page.focusWindow();
-            }),
-
-            new Scene("bridge-setup-back-after-studio", ColorScheme.light, async (page) => {
-                await page.waitUntilIdle();
-                await page.clickSelector('[data-testid="setup-done"]');
-                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
-                await page.waitForCondition(`Boolean(${spaceRow("Studio")})`, 10_000, "the new Space listed");
-                await page.waitUntilIdle();
-                await page.clickSelector('[data-testid="setup-back"]');
-                await page.waitForCondition(
-                    `${setupPage} === "Your Space"` +
-                        ` && document.querySelector('.setup-page [data-testid="setup-space-name"]')?.value === "Personal"` +
-                        ` && Boolean(document.querySelector('.setup-preview .space-header-title .space-name'))`,
-                    10_000,
-                    "Your Space editing Personal beside its live preview",
-                );
-                await page.waitUntilIdle();
+                await addStudio(page);
             }),
 
             new Scene("bridge-setup-spaces-menu", ColorScheme.light, async (page) => {
-                await page.clickSelector('[data-testid="setup-continue"]');
-                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
-                await page.waitUntilIdle();
-                await page.clickElement(spaceRow("Studio"), "the Studio Space in Setup");
-                await page.waitForSelector('[data-testid="setup-done"]', 10_000);
                 await page.waitUntilIdle();
                 await page.clickSelector('[data-testid="setup-done"]');
                 await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Done returned to Spaces");
@@ -3782,6 +3765,29 @@ class SceneCatalog {
                     10_000,
                     "the practice tab renamed",
                 );
+            }),
+
+            new Scene("bridge-setup-back-after-studio", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["setup"]);
+                await page.waitForSelector('[data-testid="setup-continue"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-landing [data-testid="setup-step-spaces"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+                await addStudio(page);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-done"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+                await page.waitForCondition(`Boolean(${spaceRow("Studio")})`, 10_000, "the new Space listed");
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-back"]');
+                await page.waitForCondition(
+                    `${setupPage} === "Your Space"` +
+                        ` && document.querySelector('.setup-page [data-testid="setup-space-name"]')?.value === "Personal"` +
+                        ` && document.querySelector('.setup-preview .space-header-title .space-name')?.textContent?.trim() === "Personal"`,
+                    10_000,
+                    "Your Space showing Personal in its editor and preview",
+                );
+                await page.waitUntilIdle();
             }),
         ];
     }
@@ -4592,6 +4598,58 @@ class SceneCatalog {
                     `${heading} === "Search" && Boolean(${row("Default search")}) && Boolean(${row("Layout")})`,
                     10_000,
                     "Search shown whole",
+                );
+                await page.waitUntilIdle();
+            }),
+        ];
+    }
+
+    /** Setup keeps the welcome whole until the core replies to its move. */
+    setupWaitingScenes() {
+        const landing = '.setup-landing:not([inert])';
+        const proceed = `${landing} [data-testid="setup-continue"]`;
+        const steps = '.setup-steps:not([inert])';
+        const visible = (selector) => `Boolean(document.querySelector(${JSON.stringify(selector)}))`;
+        return [
+            new Scene("bridge-setup-walk-waiting", ColorScheme.light, async (page) => {
+                const address = new URL(await page.evaluate("location.href"));
+                const next = new URL(address.origin);
+                next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("setup", "");
+                next.searchParams.set("answerDelay", "150");
+                await page.navigate(next.href);
+                await page.waitForSelector(proceed, 30_000);
+                await page.waitUntilIdle();
+                await page.waitForCondition(`(window.crestRefreshCheck?.pending ?? 0) === 0`, 5000, "refresh checks done");
+                await page.evaluate(`(() => {
+                    window.crestRefreshCheck.enabled = false;
+                    window.crestAnswerDelay.hold(true);
+                    const button = document.querySelector(${JSON.stringify(proceed)});
+                    button.click();
+                    button.click();
+                })()`);
+                await page.waitForCondition(`window.crestAnswerDelay.heldAnswers > 0`, 10_000, "Setup's reply held");
+                await page.waitUntilIdle();
+                const whole = await page.evaluate(
+                    `${visible(proceed)} && ${visible(`${landing} .setup-welcome-title`)}` +
+                        ` && !${visible(steps)} && document.querySelectorAll('${landing} .setup-chip.colored').length === 3` +
+                        ` && window.crestAnswerDelay.heldAnswers === 1`,
+                );
+                if (!whole) throw new Error("Setup did not keep one whole welcome while its move waited");
+            }),
+
+            new Scene("bridge-setup-walk-released", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => {
+                    window.crestAnswerDelay.release();
+                    window.crestRefreshCheck.enabled = true;
+                })()`);
+                await page.waitForCondition(
+                    `${visible(`${steps} [data-testid="setup-continue"]`)}` +
+                        ` && ${visible(`${steps} [data-testid="setup-back"]`)}` +
+                        ` && ${visible(`${steps} [data-testid="setup-step-yourSpace"][aria-current="step"]`)}` +
+                        ` && document.querySelector('${steps} .setup-page-heading')?.textContent?.trim() === "Your Space"`,
+                    10_000,
+                    "Your Space shown whole after the reply",
                 );
                 await page.waitUntilIdle();
             }),

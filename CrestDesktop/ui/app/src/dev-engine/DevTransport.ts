@@ -58,7 +58,7 @@ export class DevTransport implements CoreTransport {
     }
 
     public dispatch(intent: Uint8Array): Promise<CoreReply> {
-        return this.delay.after(this.bridge.dispatch(intent));
+        return this.delay.intent(this.bridge.dispatch(intent));
     }
 
     public query(query: Uint8Array): Promise<CoreReply> {

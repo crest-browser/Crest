@@ -6,6 +6,7 @@
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { useCoreVersion } from "../../use-core";
+    import type { SetupWindowModel } from "../SetupWindowModel.svelte";
     import { explanation } from "../use-setup-space.svelte";
 
     /**
@@ -14,11 +15,7 @@
      * page; its menu, the core's (`SetupSpaceMenu`), moves a Space up or
      * down, or removes one Setup added.
      */
-    let {
-        session,
-        menus,
-        onOpenSpace,
-    }: { session: Session; menus: CoreMenuPresenter; onOpenSpace: (spaceId: string) => void } = $props();
+    let { session, menus, walk }: { session: Session; menus: CoreMenuPresenter; walk: SetupWindowModel } = $props();
 
     let error = $state<string | null>(null);
     const draft = $derived.by(() => (useCoreVersion(session), session.core.state.setupDraft));
@@ -43,7 +40,7 @@
             const before = new Set(draft?.spaces.map((space) => space.spaceId));
             if (!(await run(AddSetupSpace({ fromSpaceId })))) return;
             const added = session.core.state.setupDraft?.spaces.find((space) => !before.has(space.spaceId));
-            if (added) onOpenSpace(added.spaceId);
+            if (added) walk.openSpace(added.spaceId);
         } finally {
             adding = false;
         }
@@ -55,7 +52,7 @@
         type="button"
         class={["setup-row setup-space-row", sub && "sub"]}
         aria-label={sub ? `${space.shownName}, Sub-Space` : space.shownName}
-        onclick={() => onOpenSpace(space.spaceId)}
+        onclick={() => walk.openSpace(space.spaceId)}
         oncontextmenu={(event) =>
             menus.openAt(event, SetupSpaceMenu({ workspaceId: session.workspaceId, spaceId: space.spaceId }))}
     >
