@@ -1,6 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// What a crest's custom figure is drawn from.
+/// What a crest's custom figure is drawn from. Each kind renders a different primitive on platforms through
+/// the generated visitor, sharing the scale proportions declared here.
+[HasVisitor]
 public sealed class CrestChargeKind {
     #region Types
 
@@ -11,38 +13,65 @@ public sealed class CrestChargeKind {
 
     #region Static Variables
 
+    /// The drawn box of a bundled heraldic drawing relative to its point size.
+    public const double HeraldicArtworkScale = 1.25;
+
+    /// An emoji figure's font size relative to its point size.
+    public const double EmojiFontScale = 1.05;
+
+    /// A single-letter monogram's font size relative to its point size.
+    public const double SingleLetterScale = 1.15;
+
+    /// A multi-letter monogram's font size relative to its point size.
+    public const double MultiLetterScale = 0.92;
+
     /// The most letters a monogram figure shows.
     private const int MaximumMonogramLength = 2;
 
-    /// A heraldic figure, stored as its symbol's name; one this build cannot
-    /// name reads as the fallback figure.
-    public static readonly CrestChargeKind Heraldic = new(Kinds.Heraldic, "heraldic", "Heraldry", true, true, normalize: charge => charge,
+    /// A heraldic figure, stored as its symbol's name; one this build cannot name reads as the fallback figure.
+    public static readonly CrestChargeKind Heraldic = new(kind: Kinds.Heraldic, name: "heraldic", title: "Heraldry",
+        isTinted: true, takesWeight: true, normalize: charge => charge,
         read: (kind, text, _) => new(kind, CrestSymbol.Named(text) ?? CrestSymbol.Fallback),
         write: charge => (charge.Symbol?.Name, null));
-    public static readonly CrestChargeKind System = new(Kinds.System, "system", "SF Symbol", true, true, normalize: charge =>
-        Trimmed(charge) is { Length: > 0 } text ? charge with { Text = text } : Undrawn(),
+
+    /// A platform symbol identified by its SF Symbol name.
+    public static readonly CrestChargeKind System = new(kind: Kinds.System, name: "system", title: "SF Symbol",
+        isTinted: true, takesWeight: true,
+        normalize: charge => Trimmed(charge) is { Length: > 0 } text ? charge with { Text = text } : Undrawn(),
         read: (kind, text, _) => new(kind, Text: text), write: charge => (charge.Text ?? "", null));
-    public static readonly CrestChargeKind Emoji = new(Kinds.Emoji, "emoji", "Emoji", false, false, normalize: charge =>
-        string.IsNullOrEmpty(charge.Text) ? Undrawn()
+
+    /// A single emoji grapheme keeping its own colors.
+    public static readonly CrestChargeKind Emoji = new(kind: Kinds.Emoji, name: "emoji", title: "Emoji",
+        isTinted: false, takesWeight: false,
+        normalize: charge => string.IsNullOrEmpty(charge.Text) ? Undrawn()
             : charge with { Text = new global::System.Globalization.StringInfo(charge.Text).SubstringByTextElements(0, 1) },
         read: (kind, text, _) => new(kind, Text: text), write: charge => (charge.Text ?? "", null));
+
     /// A monogram, stored with its letters and its style, serif unless it says.
-    public static readonly CrestChargeKind Monogram = new(Kinds.Monogram, "monogram", "Monogram", true, true, normalize: charge =>
-        Trimmed(charge) is { Length: > 0 } text
+    public static readonly CrestChargeKind Monogram = new(kind: Kinds.Monogram, name: "monogram", title: "Monogram",
+        isTinted: true, takesWeight: true,
+        normalize: charge => Trimmed(charge) is { Length: > 0 } text
             ? charge with { Text = FirstTextElements(text.ToUpperInvariant(), MaximumMonogramLength).ToUpperInvariant() }
             : Undrawn(),
         read: (kind, text, style) => new(kind, Text: text, Style: CrestMonogramStyle.Named(style) ?? CrestMonogramStyle.Serif),
         write: charge => (charge.Text ?? "", (charge.Style ?? CrestMonogramStyle.Serif).Name));
-    public static readonly CrestChargeKind None = new(Kinds.None, "none", "None", false, false, normalize: charge => charge,
+
+    /// No figure drawn on the crest.
+    public static readonly CrestChargeKind None = new(kind: Kinds.None, name: "none", title: "None",
+        isTinted: false, takesWeight: false, normalize: charge => charge,
         read: (kind, _, _) => new(kind), write: _ => (null, null));
 
+    /// Every charge kind, in wire tag order.
     public static IReadOnlyList<CrestChargeKind> All { get; } = [Heraldic, System, Emoji, Monogram, None];
 
     #endregion
 
     #region Variables
 
+    /// The member case tag for this charge kind.
     public Kinds Kind { get; }
+
+    /// The stored and wire name of this charge kind.
     public string Name { get; }
 
     /// The choice's name where a person picks it.
@@ -61,8 +90,7 @@ public sealed class CrestChargeKind {
     /// A figure of this kind as stored, from its stored value and style.
     private readonly Func<CrestChargeKind, string, string?, CrestCharge> read;
 
-    /// What a figure of this kind stores: its value and its style, each
-    /// left out when null.
+    /// What a figure of this kind stores: its value and its style, each left out when null.
     private readonly Func<CrestCharge, (string? Value, string? Style)> write;
 
     #endregion
@@ -86,15 +114,15 @@ public sealed class CrestChargeKind {
 
     #region Actions - Lookup
 
+    /// The charge kind with stored name `name`, or null if none matches.
     public static CrestChargeKind? Named(string? name) => All.FirstOrDefault(kind => kind.Name == name);
 
     #endregion
 
     #region Actions - Figures
 
-    /// `charge`, a figure of this kind, as the renderer draws it: names and
-    /// letters trimmed, one emoji, a monogram of at most two capitals, and
-    /// nothing drawn in place of an empty one.
+    /// `charge`, a figure of this kind, as the renderer draws it: names and letters trimmed, one emoji,
+    /// a monogram of at most two capitals, and nothing drawn in place of an empty one.
     public CrestCharge Normalized(CrestCharge charge) => normalize(charge);
 
     /// The figure of this kind a stored `value` and `style` hold.

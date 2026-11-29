@@ -6,19 +6,61 @@ namespace CrestCore.Contracts;
 public sealed class CrestMeasure {
     #region Static Variables
 
-    public static readonly CrestMeasure PlateScale = new("plateScale", 0.7, 1.15, 1, crest => crest.PlateScale);
-    public static readonly CrestMeasure EdgeWidth = new("edgeWidth", 0, 1, 0, crest => crest.EdgeWidth);
-    public static readonly CrestMeasure DivisionCount = new("divisionCount", 2, 8, SpaceCrest.DefaultDivisionCount, crest => crest.DivisionCount,
-        crest => crest.FieldDivision.IsCounted, isCount: true);
-    public static readonly CrestMeasure OrdinaryWidth = new("ordinaryWidth", 0.5, 1.6, 1, crest => crest.OrdinaryWidth);
-    public static readonly CrestMeasure TrimWeight = new("trimWeight", 0.5, 2, 1, crest => crest.TrimWeight);
-    public static readonly CrestMeasure TrimDetail = new("trimDetail", 6, 24, SpaceCrest.DefaultTrimDetail, crest => crest.TrimDetail,
-        crest => crest.Trim.IsCounted, isCount: true);
-    public static readonly CrestMeasure ChargeScale = new("chargeScale", 0.6, 1.5, 1, crest => crest.ChargeScale);
-    public static readonly CrestMeasure ChargeOffset = new("chargeOffset", -0.2, 0.2, 0, crest => crest.ChargeOffset);
-    public static readonly CrestMeasure SheenAngle = new("sheenAngle", 0, 360, 45, crest => crest.SheenAngle);
-    public static readonly CrestMeasure SealTeeth = new("sealTeeth", 6, 24, 12, crest => crest.SealTeeth,
-        crest => crest.Backplate.HasTeeth, isCount: true);
+    /// The plate's diameter as a fraction of the icon, before the crest's own plate scale.
+    public const double PlateFraction = 0.78;
+
+    /// The inner edge's stroke width as a fraction of the plate side per unit edge width.
+    public const double EdgeWidthFraction = 0.06;
+
+    /// The narrowest inner edge stroke, in points.
+    public const double MinimumEdgeWidth = 0.75;
+
+    /// The outer outline's stroke width as a fraction of the icon size.
+    public const double OutlineWidthFraction = 0.012;
+
+    /// The narrowest outer outline stroke, in points.
+    public const double MinimumOutlineWidth = 0.6;
+
+    /// The plate's scale factor relative to its default diameter.
+    public static readonly CrestMeasure PlateScale = new(name: "plateScale", minimum: 0.7, maximum: 1.15, defaultValue: 1,
+        value: crest => crest.PlateScale);
+
+    /// The inner edge's stroke weight.
+    public static readonly CrestMeasure EdgeWidth = new(name: "edgeWidth", minimum: 0, maximum: 1, defaultValue: 0,
+        value: crest => crest.EdgeWidth);
+
+    /// The number of repeated pieces in a counted field division.
+    public static readonly CrestMeasure DivisionCount = new(name: "divisionCount", minimum: 2, maximum: 8,
+        defaultValue: SpaceCrest.DefaultDivisionCount, value: crest => crest.DivisionCount, shapes: crest => crest.FieldDivision.IsCounted,
+        isCount: true);
+
+    /// The band's width multiplier.
+    public static readonly CrestMeasure OrdinaryWidth = new(name: "ordinaryWidth", minimum: 0.5, maximum: 1.6, defaultValue: 1,
+        value: crest => crest.OrdinaryWidth);
+
+    /// The border's stroke weight multiplier.
+    public static readonly CrestMeasure TrimWeight = new(name: "trimWeight", minimum: 0.5, maximum: 2, defaultValue: 1,
+        value: crest => crest.TrimWeight);
+
+    /// The number of repeated elements in a counted border.
+    public static readonly CrestMeasure TrimDetail = new(name: "trimDetail", minimum: 6, maximum: 24,
+        defaultValue: SpaceCrest.DefaultTrimDetail, value: crest => crest.TrimDetail, shapes: crest => crest.Trim.IsCounted, isCount: true);
+
+    /// The figure's size multiplier.
+    public static readonly CrestMeasure ChargeScale = new(name: "chargeScale", minimum: 0.6, maximum: 1.5, defaultValue: 1,
+        value: crest => crest.ChargeScale);
+
+    /// The figure's vertical offset as a fraction of the icon size.
+    public static readonly CrestMeasure ChargeOffset = new(name: "chargeOffset", minimum: -0.2, maximum: 0.2, defaultValue: 0,
+        value: crest => crest.ChargeOffset);
+
+    /// The angle of a sheen finish, in degrees.
+    public static readonly CrestMeasure SheenAngle = new(name: "sheenAngle", minimum: 0, maximum: 360, defaultValue: 45,
+        value: crest => crest.SheenAngle);
+
+    /// The number of scallops around a seal backplate.
+    public static readonly CrestMeasure SealTeeth = new(name: "sealTeeth", minimum: 6, maximum: 24, defaultValue: 12,
+        value: crest => crest.SealTeeth, shapes: crest => crest.Backplate.HasTeeth, isCount: true);
 
     public static IReadOnlyList<CrestMeasure> All { get; } =
         [PlateScale, EdgeWidth, DivisionCount, OrdinaryWidth, TrimWeight, TrimDetail, ChargeScale, ChargeOffset, SheenAngle, SealTeeth];
