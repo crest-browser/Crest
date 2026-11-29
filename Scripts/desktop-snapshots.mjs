@@ -3069,6 +3069,9 @@ class SceneCatalog {
                 await page.waitForSelector('[data-testid="settings"]');
                 await page.waitUntilIdle();
                 await this.selectSettingsNav(page, "Privacy");
+                // The Privacy page leads to each Space's own Privacy, as the Mac's does, where its saved choices are.
+                const spacePrivacy = `document.querySelector('[data-testid="settings"] [data-testid^="settings-space-privacy-"]')`;
+                if (await page.evaluate(`Boolean(${spacePrivacy})`)) await page.clickElement(spacePrivacy, "the Space's Privacy");
                 await page.waitForSelector(".settings-permission-row .settings-menu-button");
                 await page.waitUntilIdle();
                 await page.clickSelector(".settings-permission-row .settings-menu-button");
