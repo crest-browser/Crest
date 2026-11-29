@@ -40,7 +40,7 @@
     import {
         type LookChoices,
         SetSpaceIdentity,
-        type SettingsSpaceTab,
+        SettingsSpaceTab,
         SpaceGroupCrestMenu,
         SpaceMenuAction,
         SpaceMenuChoice,
@@ -54,10 +54,12 @@
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
-    import BrowsingTab from "./BrowsingTab.svelte";
     import { Group, keptScroll, Segmented } from "./controls";
     import ExtensionsTab from "./ExtensionsTab.svelte";
     import SpacePrivacySections from "./privacy.svelte";
+    import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
+    import SettingsPage from "./SettingsPage.svelte";
+    import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
     import { SpaceAppearance } from "./SpaceAppearance";
     import { WindowSettings } from "./WindowSettings";
 
@@ -66,8 +68,11 @@
      * Space's icon and name, which edits in place, and its actions menu, the
      * core's (`SpacePageMenu`), over its tabs: Appearance, its look (Edit
      * Space… opens it); Browsing, how it searches, archives and shares pinned
-     * tabs; Privacy, what it keeps and clearing what it holds; and Extensions.
-     * What the menu's rows ask first, the window asks (`SpaceQuestions`).
+     * tabs, and Privacy, its lock and what it keeps, both as the core
+     * describes them (`SettingsSpaceTabContent`), Privacy followed by the
+     * site permissions, website data and clearing still drawn here; and
+     * Extensions. What the menu's rows ask first, the window asks
+     * (`SpaceQuestions`).
      */
     let {
         session,
@@ -76,6 +81,8 @@
         spaces,
         tab,
         preparedLook,
+        preparedTab,
+        navigation,
         onTab,
         onOpenSpace,
         scrolls,
@@ -89,6 +96,10 @@
         tab: SpacePageTab;
         /** What the core answered for the Appearance tab's look before the tab showed, if it did. */
         preparedLook: PreparedAnswer<LookChoices> | null;
+        /** What the core answered for the Browsing or Privacy tab before the tab showed, if it did. */
+        preparedTab: PreparedAnswer<SettingsPageQuestion> | null;
+        /** The Settings tab's navigation, which a row of a described tab opens another page on. */
+        navigation: SettingsPageNavigator;
         onTab: (tab: SpacePageTab) => void;
         /** Shows another Space's page in this Settings tab, as a crest of the group row does. */
         onOpenSpace: (spaceId: string) => void;
@@ -308,8 +319,23 @@
                         <SpaceAppearance {session} {space} prepared={preparedLook} />
                     {/key}
                 {:else if tab === "browsing"}
-                    <BrowsingTab {session} {space} {spaces} />
+                    <SettingsPage
+                        {session}
+                        {menus}
+                        {navigation}
+                        {space}
+                        question={SettingsPageModel.spaceTabQuestion(session, SettingsSpaceTab.browsing, space.id)}
+                        prepared={preparedTab}
+                    />
                 {:else if tab === "privacy"}
+                    <SettingsPage
+                        {session}
+                        {menus}
+                        {navigation}
+                        {space}
+                        question={SettingsPageModel.spaceTabQuestion(session, SettingsSpaceTab.privacy, space.id)}
+                        prepared={preparedTab}
+                    />
                     <SpacePrivacySections {session} {menus} {space} {spaces} />
                 {:else}
                     <ExtensionsTab {session} {space} {spaces} />

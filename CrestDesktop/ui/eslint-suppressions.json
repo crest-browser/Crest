@@ -306,17 +306,6 @@
       "count": 7
     }
   },
-  "app/src/settings/BrowsingTab.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
   "app/src/settings/ColorSlider.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -472,11 +461,6 @@
     },
     "crest/no-string-comparison": {
       "count": 4
-    }
-  },
-  "app/src/settings/panes.svelte": {
-    "crest/file-names": {
-      "count": 1
     }
   },
   "app/src/settings/preferences.svelte.ts": {

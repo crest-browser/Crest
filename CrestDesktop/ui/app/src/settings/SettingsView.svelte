@@ -86,7 +86,6 @@
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { keptScroll } from "./controls";
-    import SettingsPane from "./panes.svelte";
     import { send } from "./preferences.svelte";
     import { SettingsGlyphTint } from "./SettingsGlyphTint";
     import { SettingsNavigation } from "./SettingsNavigation.svelte";
@@ -312,24 +311,14 @@
                 {#key selection.destination}
                     <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
                         <div class="settings-column">
-                            {#if SettingsPageModel.describes(selection.destination)}
-                                <SettingsPage
-                                    {session}
-                                    {menus}
-                                    {navigation}
-                                    {shownSpace}
-                                    destination={selection.destination}
-                                    prepared={navigation.preparedPage}
-                                />
-                            {:else}
-                                <SettingsPane
-                                    destination={selection.destination}
-                                    {session}
-                                    {menus}
-                                    {spaces}
-                                    {shownSpace}
-                                />
-                            {/if}
+                            <SettingsPage
+                                {session}
+                                {menus}
+                                {navigation}
+                                space={shownSpace}
+                                question={SettingsPageModel.destinationQuestion(session, selection.destination)}
+                                prepared={navigation.preparedPage}
+                            />
                         </div>
                     </div>
                 {/key}
@@ -343,6 +332,8 @@
                     tabs={destinations.spaceTabs}
                     tab={navigation.spaceTab}
                     preparedLook={navigation.preparedLook}
+                    preparedTab={navigation.preparedPage}
+                    {navigation}
                     onOpenSpace={(spaceId) => navigation.show({ kind: "space", spaceId })}
                     onTab={(next) => navigation.showSpaceTab(next)}
                 />

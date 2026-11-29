@@ -7954,7 +7954,7 @@ class SceneCatalog {
             scene("settings-privacy-other-space", ColorScheme.light, async (page) => {
                 await privacy.scheme(page, ColorScheme.light);
                 // The page drawn by hand picks a Space above its sections; the Mac's opens that Space's own Privacy.
-                const link = `document.querySelector(${JSON.stringify(`${live} [data-testid="settings-space-privacy-${spaces.second.id}"]`)})`;
+                const link = `document.querySelector(${JSON.stringify(`${live} [data-testid="settings-space-privacy-${spaces.second.id.toUpperCase()}"]`)})`;
                 if (await page.evaluate(`Boolean(${link})`)) {
                     await page.clickElement(link, `Privacy of "${spaces.second.name}"`);
                     await page.waitForCondition(

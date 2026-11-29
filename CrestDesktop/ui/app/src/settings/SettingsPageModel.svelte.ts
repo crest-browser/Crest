@@ -4,6 +4,8 @@ import {
     SettingsDestination,
     SettingsPageContent,
     type SettingsPageContentAnswer,
+    SettingsSpaceTab,
+    SettingsSpaceTabContent,
     type SpaceState,
 } from "@crest/contracts";
 
@@ -18,14 +20,22 @@ import { SettingsControlViews } from "./SettingsControlViews";
 import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
 import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 
+// #region Types
+
+/** What the core is asked for a page: a destination's (`SettingsPageContent`) or a tab of a Space's page (`SettingsSpaceTabContent`). */
+export type SettingsPageQuestion = SettingsPageContent | SettingsSpaceTabContent;
+
+// #endregion
+
 /**
  * One Settings page the core describes, as its `SettingsPageContent` answers
- * it for this window's workspace: its groups and rows as this device offers
- * them now, which it asks again whenever the core publishes a change the
- * query declares, and what changing a row commits. Settings asks the core
- * for the page before it shows it (`prepare`), so the page is whole from its
- * first frame. It never decides which row shows or what it says; the core
- * does.
+ * it for this window's workspace, or a tab of a Space's page as its
+ * `SettingsSpaceTabContent` answers it for that Space: its groups and rows as
+ * this device offers them now, which it asks again whenever the core
+ * publishes a change the query declares, and what changing a row commits.
+ * Settings asks the core for the page before it shows it (`prepare`), so the
+ * page is whole from its first frame. It never decides which row shows or
+ * what it says; the core does.
  */
 export class SettingsPageModel {
     // #region Static Variables
@@ -43,6 +53,13 @@ export class SettingsPageModel {
         SettingsDestination.about,
         SettingsDestination.lookAndFeel,
         SettingsDestination.moreCustomization,
+        SettingsDestination.privacy,
+    ];
+
+    /** The tabs of a Space's page the core describes; Appearance and Extensions are still drawn by hand. */
+    private static readonly describedTabs: readonly SettingsSpaceTab[] = [
+        SettingsSpaceTab.browsing,
+        SettingsSpaceTab.privacy,
     ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
@@ -52,7 +69,7 @@ export class SettingsPageModel {
 
     // #region Variables
 
-    private readonly answer: CoreAnswer<SettingsPageContent>;
+    private readonly answer: CoreAnswer<SettingsPageQuestion>;
     private readonly links: LinkPreferencesAdoption;
     private readonly navigation: SettingsPageNavigator;
 
@@ -78,16 +95,17 @@ export class SettingsPageModel {
     // #region Constructors
 
     /**
-     * `destination`'s page, starting from `prepared`, the answer Settings
-     * asked for before showing it, whose menus open on the window's `menus`.
+     * The page `question` asks for, starting from `prepared`, the answer
+     * Settings asked for before showing it, whose menus open on the window's
+     * `menus` and whose surfaces draw for the Space `spaceOf` answers.
      */
     public constructor(
         session: Session,
-        destination: SettingsDestination,
+        question: SettingsPageQuestion,
         menus: CoreMenuPresenter,
         navigation: SettingsPageNavigator,
         spaceOf: () => SpaceState,
-        prepared: PreparedAnswer<SettingsPageContent> | null,
+        prepared: PreparedAnswer<SettingsPageQuestion> | null,
     ) {
         this.links = new LinkPreferencesAdoption(session);
         this.navigation = navigation;
@@ -95,11 +113,7 @@ export class SettingsPageModel {
         this.menus = menus.layer;
         this.surfaces = new SettingsSurfaceViews(this, session, menus, this.commits, spaceOf);
         this.controls = new SettingsControlViews(this);
-        this.answer = new CoreAnswer(
-            session,
-            () => (this.links.isAdopted ? SettingsPageModel.question(session, destination) : null),
-            prepared,
-        );
+        this.answer = new CoreAnswer(session, () => (this.links.isAdopted ? question : null), prepared);
     }
 
     // #endregion
@@ -111,17 +125,29 @@ export class SettingsPageModel {
         return SettingsPageModel.described.includes(destination);
     }
 
-    /** Asks the core for `destination`'s page, as Settings does before it shows it; the link preferences are adopted. */
-    public static prepare(
-        session: Session,
-        destination: SettingsDestination,
-    ): Promise<PreparedAnswer<SettingsPageContent>> {
-        return PreparedAnswer.ask(session.core, SettingsPageModel.question(session, destination));
+    /** Whether the core describes `tab` of a Space's page, which this object then holds. */
+    public static describesTab(tab: SettingsSpaceTab): boolean {
+        return SettingsPageModel.describedTabs.includes(tab);
     }
 
-    private static question(session: Session, destination: SettingsDestination): SettingsPageContent {
+    /** Asks the core what `question` asks, as Settings does before it shows the page; the link preferences are adopted. */
+    public static prepare(
+        session: Session,
+        question: SettingsPageQuestion,
+    ): Promise<PreparedAnswer<SettingsPageQuestion>> {
+        return PreparedAnswer.ask(session.core, question);
+    }
+
+    /** What the core is asked for `destination`'s page in this window's workspace. */
+    public static destinationQuestion(session: Session, destination: SettingsDestination): SettingsPageContent {
         const systemFeatures = SettingsPageModel.systemFeatures;
         return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures });
+    }
+
+    /** What the core is asked for `tab` of the page of the Space `spaceId` in this window's workspace. */
+    public static spaceTabQuestion(session: Session, tab: SettingsSpaceTab, spaceId: string): SettingsSpaceTabContent {
+        const systemFeatures = SettingsPageModel.systemFeatures;
+        return SettingsSpaceTabContent({ tab, workspaceId: session.workspaceId, spaceId, systemFeatures });
     }
 
     /** Does what changing a row commits. */
@@ -132,6 +158,11 @@ export class SettingsPageModel {
     /** Opens another page of Settings, as a navigation row leads to one. */
     public open(destination: SettingsDestination): void {
         this.navigation.showPage(destination);
+    }
+
+    /** Opens `tab` of the page of the Space `spaceId`, as a row of a Space leads to it. */
+    public openSpace(spaceId: string, tab: SettingsSpaceTab): void {
+        this.navigation.showSpace(spaceId, tab);
     }
 
     // #endregion

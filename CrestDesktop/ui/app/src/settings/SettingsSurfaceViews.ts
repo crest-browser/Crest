@@ -34,6 +34,8 @@ import ShortcutsSurface from "./ShortcutsSurface.svelte";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
+import SpaceLockSurface from "./SpaceLockSurface.svelte";
+import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
 
 /**
  * Chooses the component that draws each row the core leaves to the platform
@@ -42,7 +44,7 @@ import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
  * browser check, the link routes, the palette's sections, built-in filter
- * lists, and Appearance's cards and accent.
+ * lists, Appearance's cards and accent, and a Space's lock.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
@@ -59,6 +61,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly addressBarCards: AddressBarPlacementCards;
     private readonly spaceIconCards: SpaceIconDisplayCards;
     private readonly accent: AppearanceAccent;
+    private readonly lock: SpaceLockSwitch;
 
     // #endregion
 
@@ -84,6 +87,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.addressBarCards = new AddressBarPlacementCards(session);
         this.spaceIconCards = new SpaceIconDisplayCards(session);
         this.accent = new AppearanceAccent(session, spaceOf);
+        this.lock = new SpaceLockSwitch(session, menus, spaceOf);
     }
 
     // #endregion
@@ -214,6 +218,22 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public appIcon(): SettingsControlView {
         return this.neverOffered(SettingsSurface.appIcon);
+    }
+
+    public downloadLocation(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.downloadLocation);
+    }
+
+    public spaceLock(): SettingsControlView {
+        return SettingsControlView.row(SpaceLockSurface, { lock: this.lock });
+    }
+
+    public systemPermissions(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.systemPermissions);
+    }
+
+    public chosenSpacePrivacy(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.chosenSpacePrivacy);
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

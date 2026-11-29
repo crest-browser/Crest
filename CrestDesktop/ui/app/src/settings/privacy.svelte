@@ -24,15 +24,15 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import ClearBrowsingDataSection from "./ClearBrowsingDataSection.svelte";
     import { Group, Row } from "./controls";
-    import RetentionSection from "./RetentionSection.svelte";
     import SitePermissionsSection from "./SitePermissionsSection.svelte";
     import { send, useWebsiteData } from "./space-privacy.svelte";
     import WebsiteDataSection from "./WebsiteDataSection.svelte";
 
     /**
-     * The Mac's BrowserPrivacySettingsPane for one Space: what it keeps, the
-     * choices it saved for sites, the sites that keep data in it, and clearing
-     * what it browsed, then a note when its group shares all of that.
+     * The rest of the Mac's BrowserPrivacySettingsPane for one Space, after the
+     * lock and what it keeps, which the core describes: the choices it saved
+     * for sites, the sites that keep data in it, and clearing what it browsed,
+     * then a note when its group shares all of that.
      */
     let {
         session,
@@ -65,7 +65,6 @@
         <Row>{#snippet title()}<SymbolIcon name="lock.fill" size={12} /> {space.settings.name} is locked{/snippet}</Row>
     </Group>
 {:else}
-    <RetentionSection {session} {space} />
     <SitePermissionsSection {session} {menus} {space} {shared} />
     <WebsiteDataSection {session} {menus} {space} {sites} {shared} />
     <ClearBrowsingDataSection {session} {space} {sites} />
