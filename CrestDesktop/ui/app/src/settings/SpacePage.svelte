@@ -55,7 +55,6 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
     import { Group, keptScroll, Segmented } from "./controls";
-    import ExtensionsTab from "./ExtensionsTab.svelte";
     import SpacePrivacySections from "./privacy.svelte";
     import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
     import SettingsPage from "./SettingsPage.svelte";
@@ -338,7 +337,14 @@
                     />
                     <SpacePrivacySections {session} {menus} {space} {spaces} />
                 {:else}
-                    <ExtensionsTab {session} {space} {spaces} />
+                    <SettingsPage
+                        {session}
+                        {menus}
+                        {navigation}
+                        {space}
+                        question={SettingsPageModel.spaceTabQuestion(session, SettingsSpaceTab.extensions, space.id)}
+                        prepared={preparedTab}
+                    />
                 {/if}
             </div>
         </div>

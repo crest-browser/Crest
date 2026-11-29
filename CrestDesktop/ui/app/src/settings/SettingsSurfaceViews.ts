@@ -20,6 +20,7 @@ import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
 import EngineFeatureFlagsSurface from "./EngineFeatureFlagsSurface.svelte";
+import ExtensionsTab from "./ExtensionsTab.svelte";
 import FilterListGroupSurface from "./FilterListGroupSurface.svelte";
 import { FilterListsModel } from "./FilterListsModel";
 import FilterListUpdatesSurface from "./FilterListUpdatesSurface.svelte";
@@ -234,6 +235,11 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public chosenSpacePrivacy(): SettingsControlView {
         return this.neverOffered(SettingsSurface.chosenSpacePrivacy);
+    }
+
+    /** The live registry for the Space whose Extensions tab was prepared. */
+    public spaceExtensions(): SettingsControlView {
+        return SettingsControlView.unframed(ExtensionsTab, { session: this.session, space: this.spaceOf() });
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

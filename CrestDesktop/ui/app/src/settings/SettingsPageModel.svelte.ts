@@ -14,6 +14,7 @@ import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { ExtensionRegistry } from "./ExtensionRegistry";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlViews } from "./SettingsControlViews";
@@ -56,10 +57,11 @@ export class SettingsPageModel {
         SettingsDestination.privacy,
     ];
 
-    /** The tabs of a Space's page the core describes; Appearance and Extensions are still drawn by hand. */
+    /** The tabs of a Space's page the core describes; Appearance is still drawn by hand. */
     private static readonly describedTabs: readonly SettingsSpaceTab[] = [
         SettingsSpaceTab.browsing,
         SettingsSpaceTab.privacy,
+        SettingsSpaceTab.extensions,
     ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
@@ -131,11 +133,19 @@ export class SettingsPageModel {
     }
 
     /** Asks the core what `question` asks, as Settings does before it shows the page; the link preferences are adopted. */
-    public static prepare(
+    public static async prepare(
         session: Session,
         question: SettingsPageQuestion,
     ): Promise<PreparedAnswer<SettingsPageQuestion>> {
-        return PreparedAnswer.ask(session.core, question);
+        const answer = PreparedAnswer.ask(session.core, question);
+        if ("tab" in question && question.tab === SettingsSpaceTab.extensions) {
+            const space = session.core.state.space(session.workspaceId, question.spaceId);
+            if (space) {
+                const [prepared] = await Promise.all([answer, ExtensionRegistry.of(session).prepare(space)]);
+                return prepared;
+            }
+        }
+        return answer;
     }
 
     /** What the core is asked for `destination`'s page in this window's workspace. */
