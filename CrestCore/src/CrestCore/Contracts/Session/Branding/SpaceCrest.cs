@@ -66,4 +66,16 @@ public sealed record SpaceCrest(
     }
 
     #endregion
+
+    #region Actions - Colors
+
+    /// How many colors this crest's layer indices point into, as the Mac's `layerColors(spaceColors:)`
+    /// counts them: its own palette's when it keeps one with a color, else the Space's, and never fewer
+    /// than one.
+    internal int LayerColorCount(ColorPalette spaceColors) {
+        ArgumentNullException.ThrowIfNull(spaceColors);
+        return Palette is { Colors.Count: > 0 } palette ? palette.Colors.Count : Math.Max(spaceColors.Colors.Count, 1);
+    }
+
+    #endregion
 }

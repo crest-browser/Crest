@@ -40,6 +40,11 @@ public sealed record SpaceSettings(
     [Resolved]
     public SpaceBranding Look => Branding?.InTodaysUnits() ?? SpaceBranding.Legacy(Accent, Symbol);
 
+    /// <summary>Everything a drawing of the Space needs, worked out from <see cref="Look"/>: its wells,
+    /// slots and crest entries as every platform draws them, and the tones its text reads in.</summary>
+    [Resolved]
+    public SpacePaint Paint => Look.Paint();
+
     /// <summary>The Space shows only while this process holds the grant for its
     /// profile. A policy this build cannot name reads as guarded (see
     /// `StoredSessionCodec`), so only an open Space skips authentication.</summary>

@@ -59,6 +59,10 @@ public sealed record FolderState(
     [Resolved]
     public BrandColor DisplayColor => Color ?? DefaultColor;
 
+    /// The tone the folder's glyph reads in over its own color.
+    [Resolved]
+    public SpaceTextTone InkTone => DisplayColor.TextTone;
+
     /// The folder as a menu that lists folders by their place draws it: its
     /// own symbol in its color, as the Mac's `BrowserFolderArtwork`.
     internal MenuIcon MenuArtwork => new TintedSymbolMenuIcon(DisplaySymbol, DisplayColor);
