@@ -23,10 +23,11 @@ public sealed partial class BrowserContractsTests {
         /// The engine the device's pages open on, once one opened.
         private Engine? engine;
 
-        /// A device with a workspace of `kind`, persistent unless named, opened
-        /// from `session`, a document in the stored format.
-        public TestDevice(JsonNode session, WorkspaceKind? kind = null) {
-            app = new(new AppConfiguration(null, DevicePlatform.Desktop), Clock, Ids);
+        /// A device of `platform`, the Mac unless named, with a workspace of
+        /// `kind`, persistent unless named, opened from `session`, a document in
+        /// the stored format.
+        public TestDevice(JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null) {
+            app = new(new AppConfiguration(null, platform ?? DevicePlatform.Desktop), Clock, Ids);
             Workspace = TestWorkspaces.Open(app, session, kind);
         }
 

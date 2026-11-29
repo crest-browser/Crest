@@ -1,0 +1,396 @@
+using System.Text.Json.Nodes;
+
+using CrestCore.Contracts;
+
+using Xunit;
+
+namespace CrestCore.Tests;
+
+/// The authorization and ownership contracts of the menus the core answers
+/// and the choices `ChooseMenuEntry` runs: a locked Space or a private
+/// workspace is never offered what it may not do and ignores it when sent; a
+/// row the core marks enabled runs, and one it dims changes nothing or says
+/// why; only the rows that announce a refusal do; a row acting on a sidebar
+/// selection asks the window to select exactly what it leaves; and a row a
+/// platform capability gates is absent where the platform lacks it.
+public sealed partial class BrowserContractsTests {
+    #region Types
+
+    /// A device showing a Space with open, pinned and saved tabs, a split, a
+    /// folder and a group of the open tabs, a saved folder, a loaded page, a
+    /// saved site permission, a second Space and a manual setup, in one window.
+    private sealed class MenuFixture : IDisposable {
+        public required TestDevice Device { get; init; }
+        public required Guid Window { get; init; }
+        public required Guid Space { get; init; }
+        public required Guid OtherSpace { get; init; }
+        public required Guid Profile { get; init; }
+        public required Guid Shown { get; init; }
+        public required Guid Second { get; init; }
+        public required Guid Third { get; init; }
+        public required Guid Filed { get; init; }
+        public required Guid Grouped { get; init; }
+        public required Guid Pinned { get; init; }
+        public required Guid Saved { get; init; }
+        public required Guid Folder { get; init; }
+        public required Guid Group { get; init; }
+        public required Guid SavedFolder { get; init; }
+        public required Guid Split { get; init; }
+        public required Guid Page { get; init; }
+        public required Guid PermissionRecord { get; init; }
+        public required Guid SetupSpace { get; init; }
+
+        public Guid Workspace => Device.Workspace;
+
+        public static SiteOrigin Origin { get; } = new("https", "example.com", 443);
+
+        /// The fixture on `platform`, the Mac unless named.
+        public static MenuFixture Build(DevicePlatform? platform = null) {
+            var session = TwoSpaceSession();
+            var device = new TestDevice(session, platform: platform);
+            var space = SpaceId(session["spaces"]![0]!);
+            var saved = TabId(session["spaces"]![0]!, 0);
+            var window = device.Open(space, (space, saved));
+            Guid Open(TabPlacement placement, bool shows, string address) {
+                var tabId = Guid.NewGuid();
+                device.Send(new OpenTab(device.Workspace, window, space, tabId, new TabContent(address, null, address), placement,
+                    AfterTabId: null, Shows: shows, PlacesAsNewTab: false, SavesInSavedFolder: false));
+                return tabId;
+            }
+            var shown = Open(TabPlacement.Current, shows: true, "https://shown.example/");
+            var second = Open(TabPlacement.Current, shows: false, "https://second.example/");
+            var third = Open(TabPlacement.Current, shows: false, "https://third.example/");
+            var filed = Open(TabPlacement.Current, shows: false, "https://filed.example/");
+            var grouped = Open(TabPlacement.Current, shows: false, "https://grouped.example/");
+            var pinned = Open(TabPlacement.Pinned, shows: false, "https://pinned.example/");
+            device.Send(new JoinSplit(device.Workspace, window, space, third, second, Index: null));
+            var folder = Guid.NewGuid();
+            var group = Guid.NewGuid();
+            device.Send(new CreateFolder(device.Workspace, space, folder, TabPlacement.Current, ParentId: null, "Work", Color: null,
+                Symbol: null, [filed], LeavesSplits: false));
+            device.Send(new CreateFolder(device.Workspace, space, group, TabPlacement.Current, ParentId: null, "Reading", Color: null,
+                Symbol: null, [grouped], LeavesSplits: false, IsGroup: true));
+            var page = device.ShowPage(window, space, shown, PageSnapshot.Blank with { Url = "https://shown.example/", Title = "Shown" });
+            var decided = device.Send(new DecideSitePermission(space, Origin, SitePermission.Camera, Detail: null,
+                SitePermissionDecision.DenyPersistently));
+            device.Send(new StartSetup(device.Workspace, SetupEntry.ManualSetup));
+            var added = device.Send(new AddSetupSpace());
+            var current = device.Authority.Current.Space(space)!;
+            return new() {
+                Device = device,
+                Window = window,
+                Space = space,
+                OtherSpace = SpaceId(session["spaces"]![1]!),
+                Profile = current.ProfileId,
+                Shown = shown,
+                Second = second,
+                Third = third,
+                Filed = filed,
+                Grouped = grouped,
+                Pinned = pinned,
+                Saved = saved,
+                Folder = folder,
+                Group = group,
+                SavedFolder = current.Folders.Single(candidate => candidate.Location == TabPlacement.Saved).Id,
+                Split = current.Tabs.Single(tab => tab.Id == second).SplitGroupId!.Value,
+                Page = page,
+                PermissionRecord = decided.OfType<SitePermissionsChanged>().First().Records.Single().Id,
+                SetupSpace = added.OfType<SetupDraftChanged>().Last().Draft!.Spaces.Single(candidate => candidate.IsNew).SpaceId
+            };
+        }
+
+        /// The window's context, naming `revision` as its selection's.
+        public CommandContext Context(int? revision = null) =>
+            new(Window, PageId: null, InterfaceLayoutDirection.LeftToRight, PageFacts: null, revision);
+
+        public MenuAnswer Answer(Query<MenuAnswer> question) => Device.Query(question);
+
+        public IReadOnlyList<Change> Choose(MenuChoice choice, int? revision = null) =>
+            Device.Send(new ChooseMenuEntry(choice, Context(revision)));
+
+        public void Dispose() => Device.Dispose();
+    }
+
+    #endregion
+
+    #region Static Variables
+
+    /// The fixture's tabs, each named for a menu's test.
+    private static IReadOnlyList<(string Name, Func<MenuFixture, Guid> Tab)> MenuTabs { get; } = [
+        ("shown", fixture => fixture.Shown), ("second", fixture => fixture.Second), ("third", fixture => fixture.Third),
+        ("filed", fixture => fixture.Filed), ("grouped", fixture => fixture.Grouped), ("pinned", fixture => fixture.Pinned),
+        ("saved", fixture => fixture.Saved)
+    ];
+
+    /// Every menu the core answers, asked of the fixture.
+    private static IReadOnlyList<(string Name, Func<MenuFixture, Query<MenuAnswer>> Question)> MenuQuestions { get; } = [
+        .. MenuTabs.Select(tab => ($"tab {tab.Name}", (Func<MenuFixture, Query<MenuAnswer>>)(fixture => new TabContextMenu(
+            fixture.Workspace, fixture.Window, fixture.Space, tab.Tab(fixture), InterfaceLayoutDirection.LeftToRight, IsShared: true)))),
+        ("folder", fixture => new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder)),
+        ("group", fixture => new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Group)),
+        ("saved folder", fixture => new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.SavedFolder)),
+        ("selected split", fixture => new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
+            [fixture.Second, fixture.Third], [])),
+        ("selected tabs", fixture => new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
+            [fixture.Shown, fixture.Pinned, fixture.Saved], [])),
+        ("selected folder", fixture => new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown],
+            [fixture.Folder])),
+        ("split", fixture => new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split)),
+        ("header", fixture => new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("background", fixture => new SidebarBackgroundMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("settings", fixture => new SpaceSettingsMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("settings other", fixture => new SpaceSettingsMenu(fixture.Workspace, fixture.Window, fixture.OtherSpace)),
+        ("page", fixture => new SpacePageMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("crest", fixture => new SpaceGroupCrestMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("shortcut", _ => new ShortcutRowMenu(ShortcutCommand.ToggleSelectedTabPinned)),
+        ("reserved shortcut", _ => new ShortcutRowMenu(ShortcutCommand.NewTab)),
+        ("site permission", fixture => new SitePermissionMenu(fixture.Space, MenuFixture.Origin, SitePermission.Popups)),
+        ("permission record", fixture => new SitePermissionRecordMenu(fixture.Space, fixture.PermissionRecord)),
+        ("website data", fixture => new WebsiteDataMenu(fixture.Profile, Ephemeral: false, "example.com")),
+        ("setup space", fixture => new SetupSpaceMenu(fixture.Workspace, fixture.SetupSpace)),
+        ("peek", fixture => new PeekDestinationMenu(fixture.Workspace)),
+        ("locked space", fixture => new LockedSpaceMenu(fixture.Workspace, fixture.Window, fixture.Space)),
+        ("back", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Back)),
+        ("forward", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Forward)),
+        ("extension", fixture => new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader")),
+        ("menu bar", fixture => new MainMenuBar(fixture.Window, fixture.Page))
+    ];
+
+    #endregion
+
+    #region Actions - Tests
+
+    /// Every row of every menu the core marks enabled runs in the state it
+    /// was answered for without a refusal, and every row it dims changes
+    /// nothing when chosen anyway, or only says why the core refuses it.
+    [Fact]
+    public void EveryEnabledMenuRowRunsWithoutARefusalAndEveryDimmedRowChangesNothing() {
+        foreach (var (name, question) in MenuQuestions) {
+            var fixture = MenuFixture.Build();
+            try {
+                var rows = Choosable(fixture.Answer(question(fixture)).Rows);
+                Assert.True(rows.Count > 0, $"{name} answers rows to choose");
+                for (int index = 0; index < rows.Count; index++) {
+                    var (choice, isEnabled) = Choosable(fixture.Answer(question(fixture)).Rows)[index];
+                    var changes = fixture.Choose(choice);
+                    if (isEnabled) {
+                        Assert.False(changes.Any(Announces), $"{name} row {index} ({choice}) is refused");
+                    } else {
+                        Assert.True(changes.All(Announces), $"{name} row {index} ({choice}) changes something while dimmed");
+                    }
+                    // A row that changed what the core holds is answered again in a state of its own.
+                    if (changes.Any(change => change is not PlatformActionRequested)) {
+                        fixture.Dispose();
+                        fixture = MenuFixture.Build();
+                    }
+                }
+            } finally {
+                fixture.Dispose();
+            }
+        }
+    }
+
+    /// A locked Space's sidebar menus answer nothing, its Settings rows leave
+    /// out what needs it unlocked, and every choice it was offered unlocked
+    /// changes nothing once it locks. A private workspace is offered no lock,
+    /// no Sub-Space, no group to join and no extension change, and ignores
+    /// each when sent anyway.
+    [Fact]
+    public void ALockedSpaceOrPrivateWorkspaceIsOfferedNothingItMayNotChooseAndIgnoresItWhenSent() {
+        using var fixture = MenuFixture.Build();
+        IReadOnlyList<Query<MenuAnswer>> sidebar = [
+            new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Second, InterfaceLayoutDirection.LeftToRight),
+            new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder),
+            new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown, fixture.Filed], []),
+            new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split),
+            new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space),
+            new SidebarBackgroundMenu(fixture.Workspace, fixture.Window, fixture.Space),
+            new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader")
+        ];
+        // A command's row runs as the command does, by the command's own rules, so
+        // only the menus' own rows are the Space's to refuse.
+        var unlockedChoices = sidebar.SelectMany(question => Choosable(fixture.Answer(question).Rows)).Select(row => row.Choice)
+            .Where(choice => choice is not MenuCommandChoice)
+            .Concat(Choosable(fixture.Answer(new SpaceSettingsMenu(fixture.Workspace, fixture.Window, fixture.Space)).Rows)
+                .Select(row => row.Choice).OfType<SpaceMenuChoice>()
+                .Where(choice => choice.Action == SpaceMenuAction.Rename || choice.Action == SpaceMenuAction.EditCrest))
+            .ToList();
+        Assert.NotEmpty(unlockedChoices);
+
+        fixture.Device.Send(new SetSpaceAccess(fixture.Workspace, fixture.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.All(sidebar, question => Assert.Empty(fixture.Answer(question).Rows));
+        var lockedSettings = Actions<SpaceMenuChoice, SpaceMenuAction>(
+            fixture.Answer(new SpacePageMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
+        Assert.DoesNotContain(SpaceMenuAction.Rename, lockedSettings);
+        Assert.DoesNotContain(SpaceMenuAction.EditCrest, lockedSettings);
+        Assert.DoesNotContain(SpaceMenuAction.ResetAppearance, lockedSettings);
+        Assert.Contains(SpaceMenuAction.TurnLockOff, lockedSettings);
+        foreach (var choice in unlockedChoices) Assert.Empty(fixture.Choose(choice));
+
+        var privateSession = SavedSession().Document["session"]!;
+        var privateWorkspace = fixture.Device.Attach(privateSession, WorkspaceKind.Private);
+        var privateSpace = fixture.Device.Session(privateWorkspace).Current.Spaces[0].Id;
+        var privateWindow = fixture.Device.OpenIn(privateWorkspace, privateSpace);
+        var privateRows = fixture.Answer(new SpaceSettingsMenu(privateWorkspace, privateWindow, privateSpace)).Rows
+            .Concat(fixture.Answer(new SidebarBackgroundMenu(privateWorkspace, privateWindow, privateSpace)).Rows).ToList();
+        var privateActions = Actions<SpaceMenuChoice, SpaceMenuAction>(new MenuAnswer(privateRows), choice => choice.Action);
+        Assert.DoesNotContain(SpaceMenuAction.TurnLockOn, privateActions);
+        Assert.DoesNotContain(SpaceMenuAction.NewSubSpace, privateActions);
+        Assert.DoesNotContain(SpaceMenuAction.NewSubSpaceHere, privateActions);
+        Assert.Empty(Choosable(privateRows).Select(row => row.Choice).OfType<JoinSpaceGroupChoice>());
+        var privateExtension = Actions<ExtensionMenuChoice, ExtensionMenuAction>(
+            fixture.Answer(new ExtensionActionMenu(privateWindow, privateSpace, EngineKind.Chromium, "reader")), choice => choice.Action);
+        Assert.DoesNotContain(ExtensionMenuAction.PinToToolbar, privateExtension);
+        Assert.DoesNotContain(ExtensionMenuAction.RemoveExtension, privateExtension);
+        var context = new CommandContext(privateWindow, PageId: null, InterfaceLayoutDirection.LeftToRight);
+        IReadOnlyList<MenuChoice> forbidden = [
+            new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.TurnLockOn),
+            new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.NewSubSpace),
+            new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.NewSubSpaceHere),
+            new JoinSpaceGroupChoice(privateWorkspace, privateSpace, privateSpace),
+            new ExtensionMenuChoice(privateSpace, EngineKind.Chromium, "reader", ExtensionMenuAction.PinToToolbar)
+        ];
+        foreach (var choice in forbidden) Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, context)));
+    }
+
+    /// Choosing a dimmed row of a selection's menu says why the core refuses
+    /// it, as the Mac shows it in the selection's message; a tab's dimmed rows
+    /// say nothing, as the Mac's sidebar leaves a refusal unsaid.
+    [Fact]
+    public void ARefusalIsAnnouncedOnlyForTheRowsThatAnnounceOne() {
+        using var fixture = MenuFixture.Build();
+        var splitSelection = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
+            [fixture.Second, fixture.Third], []));
+        var pin = Choosable(splitSelection.Rows).Single(row => row.Choice is SelectionMenuChoice { Action: var action }
+            && action == SelectionMenuAction.Pin);
+        Assert.False(pin.IsEnabled);
+        var announced = Assert.Single(fixture.Choose(pin.Choice));
+        Assert.IsType<CannotPinSplit>(Assert.IsType<ShowRejectionNotice>(Assert.IsType<PlatformActionRequested>(announced).Action)
+            .Rejection);
+
+        var dimmed = Choosable(fixture.Answer(new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Second,
+            InterfaceLayoutDirection.LeftToRight)).Rows).Where(row => !row.IsEnabled).ToList();
+        Assert.NotEmpty(dimmed);
+        foreach (var row in dimmed) Assert.Empty(fixture.Choose(row.Choice));
+    }
+
+    /// Duplicating picks selects the copies; filing them into a folder or
+    /// pinning them keeps the same picks, folders too; deleting them clears
+    /// the selection. Each names the revision the choice came from.
+    [Fact]
+    public void ActingOnASelectionAsksTheWindowToSelectExactlyWhatTheRowLeaves() {
+        const int revision = 7;
+        using (var fixture = MenuFixture.Build()) {
+            var duplicate = SelectionRow(fixture, [fixture.Shown, fixture.Filed], [], SelectionMenuAction.Duplicate);
+            var changes = fixture.Choose(duplicate, revision);
+            IReadOnlyList<Guid> copies = [.. changes.OfType<TabCopied>().Select(copy => copy.CopyTabId)];
+            Assert.Equal(2, copies.Count);
+            var selected = Assert.IsType<ReselectSidebarItems>(Assert.Single(PlatformActionsIn(changes)));
+            Assert.Equal(fixture.Space, selected.SpaceId);
+            Assert.Equal(copies, selected.TabIds);
+            Assert.Empty(selected.FolderIds);
+            Assert.Equal(revision, selected.ExpectedRevision);
+            Assert.All(copies, copy => Assert.Contains(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs, tab => tab.Id == copy));
+        }
+        using (var fixture = MenuFixture.Build()) {
+            var answer = fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, [fixture.Shown],
+                [fixture.Folder]));
+            var filing = Choosable(answer.Rows).Select(row => row.Choice).OfType<SelectionToFolderChoice>()
+                .Single(choice => choice.FolderId == fixture.SavedFolder);
+            var selected = Assert.IsType<ReselectSidebarItems>(Assert.Single(PlatformActionsIn(fixture.Choose(filing, revision))));
+            Assert.Equal(fixture.Space, selected.SpaceId);
+            Assert.Equal(revision, selected.ExpectedRevision);
+            Assert.Equal([fixture.Shown], selected.TabIds);
+            Assert.Equal([fixture.Folder], selected.FolderIds);
+            Assert.Equal(fixture.SavedFolder,
+                fixture.Device.Authority.Current.Space(fixture.Space)!.Folders.Single(folder => folder.Id == fixture.Folder).ParentId);
+        }
+        using (var fixture = MenuFixture.Build()) {
+            var pin = SelectionRow(fixture, [fixture.Filed], [], SelectionMenuAction.Pin);
+            var selected = Assert.IsType<ReselectSidebarItems>(Assert.Single(PlatformActionsIn(fixture.Choose(pin, revision))));
+            Assert.Equal([fixture.Filed], selected.TabIds);
+            Assert.Empty(selected.FolderIds);
+            Assert.Equal(TabPlacement.Pinned,
+                fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs.Single(tab => tab.Id == fixture.Filed).Placement);
+        }
+        using (var fixture = MenuFixture.Build()) {
+            var delete = SelectionRow(fixture, [fixture.Shown, fixture.Pinned], [], SelectionMenuAction.Delete);
+            Assert.Equal([new ClearSidebarSelection(fixture.Space, revision)], PlatformActionsIn(fixture.Choose(delete, revision)));
+            Assert.DoesNotContain(fixture.Device.Authority.Current.Space(fixture.Space)!.Tabs,
+                tab => tab.Id == fixture.Shown || tab.Id == fixture.Pinned);
+        }
+    }
+
+    /// The sidebar's own selection rows show only where the platform's menus
+    /// select, Stop Sharing only where it shares tabs, splitting only where
+    /// it splits, a compact header's settings only on a compact shell, and
+    /// the menu bar only where there is one; a gated row sent anyway changes
+    /// nothing.
+    [Fact]
+    public void RowsACapabilityGatesAreAbsentOnAPlatformWithoutIt() {
+        IReadOnlyList<TabMenuAction> TabActions(MenuFixture fixture) => Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(
+            new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight,
+                IsShared: true)), choice => choice.Action);
+        IReadOnlyList<FolderMenuAction> FolderActions(MenuFixture fixture) => Actions<FolderMenuChoice, FolderMenuAction>(
+            fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder)), choice => choice.Action);
+        IReadOnlyList<SpaceMenuAction> HeaderActions(MenuFixture fixture) => Actions<SpaceMenuChoice, SpaceMenuAction>(
+            fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
+
+        using (var mac = MenuFixture.Build()) {
+            var tab = TabActions(mac);
+            Assert.DoesNotContain(TabMenuAction.AddToSelection, tab);
+            Assert.DoesNotContain(TabMenuAction.SelectAllTabs, tab);
+            Assert.Contains(TabMenuAction.StopSharing, tab);
+            Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
+            Assert.DoesNotContain(FolderMenuAction.AddToSelection, FolderActions(mac));
+            Assert.DoesNotContain(SpaceMenuAction.OpenSettings, HeaderActions(mac));
+            Assert.NotEmpty(mac.Answer(new MainMenuBar(mac.Window, mac.Page)).Rows);
+            Assert.Empty(mac.Choose(new TabMenuChoice(mac.Workspace, mac.Space, mac.Shown, TabMenuAction.AddToSelection)));
+        }
+        using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
+            var tab = TabActions(windows);
+            Assert.Contains(TabMenuAction.AddToSelection, tab);
+            Assert.Contains(TabMenuAction.SelectAllTabs, tab);
+            Assert.DoesNotContain(TabMenuAction.StopSharing, tab);
+            Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
+            Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
+            Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
+            Assert.Empty(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)));
+        }
+        using (var mobile = MenuFixture.Build(DevicePlatform.Mobile)) {
+            Assert.DoesNotContain(TabMenuAction.SplitWithCurrentTab, TabActions(mobile));
+            Assert.Contains(SpaceMenuAction.OpenSettings, HeaderActions(mobile));
+        }
+    }
+
+    #endregion
+
+    #region Actions - Reading menus
+
+    /// Every row of `rows` a person can choose, submenus' too, in the order
+    /// the menu shows them, with whether it is enabled.
+    private static IReadOnlyList<(MenuChoice Choice, bool IsEnabled)> Choosable(IReadOnlyList<MenuRow> rows) => [
+        .. rows.SelectMany(row => new[] { row }.OfType<MenuActionRow>().Select(action => (action.Choice, action.IsEnabled))
+            .Concat(new[] { row }.OfType<MenuToggleRow>().Select(toggle => (toggle.Choice, toggle.IsEnabled)))
+            .Concat(new[] { row }.OfType<MenuSubmenuRow>().SelectMany(submenu => Choosable(submenu.Items))))
+    ];
+
+    /// The members of the rows of `answer` whose choices are `TChoice`.
+    private static IReadOnlyList<TAction> Actions<TChoice, TAction>(MenuAnswer answer, Func<TChoice, TAction> action) =>
+        [.. Choosable(answer.Rows).Select(row => row.Choice).OfType<TChoice>().Select(action)];
+
+    /// Whether `change` only asks a window to say why the core refused a row.
+    private static bool Announces(Change change) => change is PlatformActionRequested { Action: ShowRejectionNotice };
+
+    /// The choice of the row `action` of the menu of the picks `tabIds` and
+    /// `folderIds`, which is enabled.
+    private static MenuChoice SelectionRow(MenuFixture fixture, IReadOnlyList<Guid> tabIds, IReadOnlyList<Guid> folderIds,
+        SelectionMenuAction action) {
+        var row = Choosable(fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space, tabIds, folderIds))
+            .Rows).Single(candidate => candidate.Choice is SelectionMenuChoice choice && choice.Action == action);
+        Assert.True(row.IsEnabled);
+        return row.Choice;
+    }
+
+    #endregion
+}
