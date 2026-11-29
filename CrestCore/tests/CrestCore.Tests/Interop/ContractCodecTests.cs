@@ -19,6 +19,10 @@ public sealed unsafe class ContractCodecTests {
     /// The contract types the core exports, beside its domain and application.
     private static readonly IReadOnlyList<Type> Contracts = ContractSchema.ContractTypes(typeof(Intent).Assembly);
     private static readonly Type[] Roots = [typeof(Intent), typeof(Change), typeof(Rejection), typeof(EngineCommand), typeof(EngineEvent)];
+    private static readonly Type[] UnionRoots = [.. Contracts
+        .Where(type => type is { IsClass: true, IsAbstract: true } && type.IsDefined(typeof(ContractUnionAttribute), false) &&
+            RootMembers(type).Any())
+        .OrderBy(type => type.Name, StringComparer.Ordinal)];
     private static readonly NullabilityInfoContext Nullability = new();
 
     private static bool IsQuery(Type type) {
@@ -47,7 +51,13 @@ public sealed unsafe class ContractCodecTests {
         foreach (var query in RootMembers(typeof(Query<>))) pending.Enqueue(Answer(query));
         foreach (var set in Contracts.Where(type => type.IsSealed && SetMembers(type) is not null)) pending.Enqueue(set);
         while (pending.TryDequeue(out var type)) {
-            if (!type.IsClass || !ContractSchema.IsContract(type) || type.IsAbstract || !found.Add(type)) continue;
+            if (!type.IsClass || !ContractSchema.IsContract(type)) continue;
+            if (type.IsAbstract) {
+                if (UnionRoots.Contains(type) && found.Add(type))
+                    foreach (var member in RootMembers(type)) pending.Enqueue(member);
+                continue;
+            }
+            if (!found.Add(type)) continue;
             var held = SetMembers(type) is not null
                 ? type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(property => property.PropertyType)
                 : type.GetConstructors().Single().GetParameters().Select(parameter => parameter.ParameterType);
@@ -57,9 +67,11 @@ public sealed unsafe class ContractCodecTests {
         return found;
     }
 
-    private static IEnumerable<Type> Records() => Reachable().Where(type => SetMembers(type) is null);
+    private static IEnumerable<Type> Records() => Reachable().Where(type => !type.IsAbstract && SetMembers(type) is null);
 
-    private static IEnumerable<Type> Sets() => Reachable().Where(type => SetMembers(type) is not null);
+    private static IEnumerable<Type> Sets() => Reachable().Where(type => !type.IsAbstract && SetMembers(type) is not null);
+
+    private static IEnumerable<Type> ReachableUnions() => Reachable().Where(type => type.IsAbstract && UnionRoots.Contains(type));
 
     private static Type Answer(Type query) {
         for (var current = query.BaseType; ; current = current!.BaseType)
@@ -83,8 +95,8 @@ public sealed unsafe class ContractCodecTests {
         if (type == typeof(byte[])) return new byte[] { 0, 0x7f, 0x80, 0xff };
         if (type.IsEnum) return Enum.GetValues(type).Cast<object>().Last();
         if (SetMembers(type) is { } members) return members[^1];
-        if (Roots.Contains(type)) return Sample(RootMembers(type).First(), null, optionals);
-        if (type.IsAbstract && Roots.Any(root => root.IsAssignableFrom(type)))
+        if (Roots.Contains(type) || UnionRoots.Contains(type)) return Sample(RootMembers(type).First(), null, optionals);
+        if (type.IsAbstract && Roots.Concat(UnionRoots).Any(root => root.IsAssignableFrom(type)))
             return Sample(Contracts.Where(member => member is { IsAbstract: false } && type.IsAssignableFrom(member))
                 .OrderBy(member => member.Name, StringComparer.Ordinal).First(), null, optionals);
         if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(IReadOnlyList<>)) {
@@ -151,7 +163,7 @@ public sealed unsafe class ContractCodecTests {
 
     [Fact]
     public void EachRootTagsItsTypesUniquelyInNameOrder() {
-        foreach (var root in Roots.Append(typeof(Query<>))) {
+        foreach (var root in Roots.Append(typeof(Query<>)).Concat(ReachableUnions())) {
             string name = root == typeof(Query<>) ? "Query" : root.Name;
             var write = typeof(ContractCodec).GetMethod($"Write{name}")!;
             var read = typeof(ContractCodec).GetMethod($"Read{name}")!;
