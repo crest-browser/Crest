@@ -3266,10 +3266,10 @@ class SceneCatalog {
             await settled(page, `${columns}.length === ${count} && Boolean(${handle})`, `${count} split columns shown`);
             return members;
         };
-        const dragBetween = async (page, from, to, held = false) => {
+        const dragBetween = async (page, from, to, held = false, inset = 3) => {
             const source = await page.centerOf(from, "lift source");
             const target = await page.boundsOf(to, "lift destination");
-            const point = { x: target.left + target.width / 4, y: target.top + 3 };
+            const point = { x: target.left + target.width / 4, y: target.top + inset };
             if (held) await page.holdDragPoints(source.x, source.y, point.x, point.y);
             else await page.dragPoints(source.x, source.y, point.x, point.y);
             return point;
@@ -3377,7 +3377,9 @@ class SceneCatalog {
                 );
                 await page.evaluate("globalThis.crestAnswerDelay.hold()");
                 try {
-                    await dragBetween(page, tabRow(second), tabRow(first));
+                    // The disappearing source can also pull the Current list
+                    // up by its seam spacing. Stay above the anchor's centre.
+                    await dragBetween(page, tabRow(second), tabRow(first), false, -4);
                     await settled(
                         page,
                         `Boolean(document.querySelector(".lift-preview")) && globalThis.crestAnswerDelay.heldAnswers > 0`,
