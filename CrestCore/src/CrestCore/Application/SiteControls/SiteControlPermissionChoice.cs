@@ -12,6 +12,9 @@ public sealed record SiteControlPermissionChoice(SiteControlTarget Target, SiteP
             || Choice.Detail is not null || !Choice.Permission.Platforms.Contains(turn.App.Device.Platform))
             throw new Rejected(new UnknownPage(Target.PageId));
         Target.Require(turn.App);
+        var menu = new SitePermissionMenu(SpaceId: Choice.SpaceId, Origin: Choice.Origin, Permission: Choice.Permission).Answer(turn.App);
+        if (!menu.Rows.OfType<MenuActionRow>().Any(row => row.IsEnabled && row.Choice == Choice))
+            throw new Rejected(new UnknownPage(Target.PageId));
         Choice.Perform(turn);
     }
 

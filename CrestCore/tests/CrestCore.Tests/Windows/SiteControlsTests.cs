@@ -59,6 +59,42 @@ public sealed partial class BrowserContractsTests {
             Detail: null)).Decision.Grants);
     }
 
+    /// An otherwise current target cannot apply a permission decision absent from its menu.
+    [Fact]
+    public void ATargetRefusesPermissionChoicesItsMenuDidNotOffer() {
+        using var host = new SiteControlsHost(platform: DevicePlatform.Desktop);
+        var answer = host.Read();
+        var screenSharing = answer.Permissions.Single(row => row.Permission == SitePermission.ScreenSharing);
+        var choices = host.App.Query(screenSharing.Menu).Rows.OfType<MenuActionRow>().Select(row => row.Choice)
+            .OfType<SiteControlPermissionChoice>().ToArray();
+        Assert.DoesNotContain(choices, row => row.Choice.Action == SitePermissionMenuAction.Allow);
+        var offered = choices.First();
+        var forged = offered with { Choice = offered.Choice with { Action = SitePermissionMenuAction.Allow } };
+        var issued = host.Binding.Commands.Count;
+
+        Assert.IsType<UnknownPage>(Refusal(host.App, new ChooseMenuEntry(Choice: forged, Context: host.Context)));
+        Assert.Equal(issued, host.Binding.Commands.Count);
+        Assert.Empty(host.App.Drain());
+        Assert.False(host.App.Query(new SiteDecision(SpaceId: host.Space, Origin: answer.Target.Origin!,
+            Permission: SitePermission.ScreenSharing, Detail: null)).Decision.Grants);
+    }
+
+    /// The current panel clears only its page's host and profile.
+    [Fact]
+    public void ClearingPageSiteDataUsesThePagesProfileAndHost() {
+        using var host = new SiteControlsHost();
+        var profile = host.App.Workspace(host.Workspace).Current.Spaces.Single(space => space.Id == host.Space).ProfileId;
+        var request = host.Read().DataActions.First().Request with { RequestId = Guid.NewGuid() };
+
+        host.App.Send(request);
+
+        var erase = Assert.Single(host.Binding.Commands.OfType<EraseSiteData>());
+        Assert.Equal(profile, erase.ProfileId);
+        Assert.Equal("news.example", Assert.Single(erase.Hosts));
+        Assert.Equal(request.Category, Assert.Single(erase.Categories));
+        Assert.False(erase.Ephemeral);
+    }
+
     /// A replacement page, a locked Space, and a deleting Space cannot use the old panel.
     [Fact]
     public void UnavailablePagesCannotBeReadOrChanged() {
@@ -86,6 +122,18 @@ public sealed partial class BrowserContractsTests {
     #endregion
 
     #region Actions - Readings and refreshes
+
+    /// Apple surfaces receive their existing page state without a Site Controls document.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ApplePlatformsPublishNoSiteControlsDocument(bool mobile) {
+        using var host = new SiteControlsHost(platform: mobile ? DevicePlatform.Mobile : DevicePlatform.Desktop);
+        var changes = host.Navigate("https://other.example/");
+
+        Assert.NotEmpty(changes.OfType<PageChanged>());
+        Assert.All(changes.OfType<PageChanged>(), change => Assert.Null(change.Page.SiteControlDocument));
+    }
 
     /// The first panel answer is complete and tracks real ledger and document changes.
     [Fact]
@@ -307,7 +355,7 @@ public sealed partial class BrowserContractsTests {
 
     #endregion
 
-    /// A Windows workspace hosting one open page.
+    /// A workspace hosting one open page, on Windows by default.
     private sealed class SiteControlsHost : IDisposable {
         #region Variables
 
@@ -325,8 +373,8 @@ public sealed partial class BrowserContractsTests {
 
         #region Constructors
 
-        internal SiteControlsHost() {
-            App = new CrestApp(new AppConfiguration(StorageDirectory: null, Platform: DevicePlatform.Windows));
+        internal SiteControlsHost(DevicePlatform? platform = null) {
+            App = new CrestApp(new AppConfiguration(StorageDirectory: null, Platform: platform ?? DevicePlatform.Windows));
             Binding = new RecordingEngine();
             Engine = App.RegisterEngine(new EngineRegistration(Kind: EngineKind.Chromium,
                 Capabilities: [.. EngineCapability.Required, EngineCapability.Popups, EngineCapability.ContentBlocking, EngineCapability.Extensions],
