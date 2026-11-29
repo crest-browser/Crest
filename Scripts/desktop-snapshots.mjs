@@ -4513,6 +4513,113 @@ class SceneCatalog {
                 );
             }),
             new Scene("prompt-permission-camera-withdrawn", ColorScheme.light, withdrawPermission),
+            ...this.promptMarkerScenes(raise, url),
+            ...this.promptDownloadScenes(url),
+        ];
+    }
+
+    /**
+     * Types marker answers into the script and sign-in sheets and answers or cancels each, so a capture
+     * can show the typed values reach the engine once and nowhere else.
+     */
+    promptMarkerScenes(raise, url) {
+        const sheet = ".sheet-backdrop .sheet";
+        const input = `${sheet} .sheet-field`;
+        const focus = (selector) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+        const value = (selector, text) =>
+            `document.querySelector(${JSON.stringify(selector)})?.value === ${JSON.stringify(text)}`;
+        const fixture = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
+        const answered = async (page, expression, description) => {
+            await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "the sheet closed");
+            await page.waitForCondition(expression, 5000, description);
+            await page.waitUntilIdle();
+            if (!(await page.evaluate(expression))) throw new Error(`The engine received more than ${description}.`);
+        };
+        const typeAnswer = async (page) => {
+            const id = await raise(page, "text", url);
+            await this.waitForPromptSurface(page, sheet);
+            await page.waitForCondition(focus(input), 5000, "text answer focused");
+            await page.type("crest-marker-answer");
+            await page.waitForCondition(value(input, "crest-marker-answer"), 5000, "the marker answer");
+            return id;
+        };
+        const typeSignIn = async (page) => {
+            const id = await raise(page, "signIn", url);
+            await this.waitForPromptSurface(page, sheet);
+            await page.waitForCondition(focus(`${sheet} input:not([type="password"])`), 5000, "username focused");
+            await page.type("crest-marker-user");
+            await page.press(KeySpec.tab);
+            await page.waitForCondition(focus(`${sheet} input[type="password"]`), 5000, "password focused");
+            await page.type("crest-marker-secret");
+            return id;
+        };
+        return [
+            new Scene("prompt-text-marker-submitted", ColorScheme.light, async (page) => {
+                const id = await typeAnswer(page);
+                // Return presses the default only once the sheet has been up long enough to have been read.
+                await delay(600);
+                await page.press(KeySpec.enter, "\r");
+                await answered(page, fixture(`answered(${JSON.stringify(id)}, true)`), "one accepted script reply");
+            }),
+            new Scene("prompt-text-marker-cancelled", ColorScheme.light, async (page) => {
+                const id = await typeAnswer(page);
+                await page.press(KeySpec.escape);
+                await answered(page, fixture(`answered(${JSON.stringify(id)}, false)`), "one declined script reply");
+            }),
+            new Scene("prompt-sign-in-marker-cancelled", ColorScheme.light, async (page) => {
+                const id = await typeSignIn(page);
+                await page.press(KeySpec.escape);
+                await answered(page, fixture(`signInDeclined(${JSON.stringify(id)})`), "one sign-in reply without a credential");
+            }),
+        ];
+    }
+
+    /**
+     * Raises a download's questions from the fixture page: going on with a file the core judged dangerous,
+     * keeping one its engine warned about, and where a file goes, which the shell's chooser answers and a
+     * development session, which has no shell, leaves waiting. The fixture ends each download after its scene.
+     */
+    promptDownloadScenes(url) {
+        const sheet = ".sheet-backdrop .sheet";
+        let downloadId = null;
+        const raise = (page, method, ...args) =>
+            page.callInSession(`({ core, workspaceId }) => {
+                const fixture = globalThis.crestPromptSnapshotFixture;
+                const page = [...core.state.pages.values()].find((page) =>
+                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                if (!page) throw new Error("The download's page is missing.");
+                const space = core.state.workspaces.get(workspaceId)?.spaces.get(page.spaceId);
+                if (!space) throw new Error("The download's Space is missing.");
+                return fixture.${method}(page.id, space.profileId, ...${JSON.stringify(args)});
+            }`);
+        const end = async (page) => {
+            if (downloadId) await page.evaluate(`globalThis.crestPromptSnapshotFixture.downloadEnded(${JSON.stringify(downloadId)})`);
+            downloadId = null;
+            await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "no download question");
+            await page.waitUntilIdle();
+        };
+        const shown = async (page) => {
+            await page.waitUntilIdle();
+            await delay(800);
+            if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(sheet)}))`))
+                await this.waitForPromptSurface(page, sheet);
+        };
+        return [
+            new Scene("prompt-download-risky", ColorScheme.light, async (page) => {
+                downloadId = await raise(page, "downloadAsked", true);
+                await shown(page);
+            }),
+            new Scene("prompt-download-keep", ColorScheme.light, async (page) => {
+                await end(page);
+                downloadId = await raise(page, "downloadWarned");
+                await shown(page);
+            }),
+            new Scene("prompt-download-destination", ColorScheme.light, async (page) => {
+                await end(page);
+                downloadId = await raise(page, "downloadAsked", false);
+                await shown(page);
+            }),
+            new Scene("prompt-download-ended", ColorScheme.light, end),
         ];
     }
 

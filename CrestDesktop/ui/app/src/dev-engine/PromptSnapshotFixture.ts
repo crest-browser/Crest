@@ -1,12 +1,21 @@
 import {
+    type ApproveEngineDownload,
     AuthenticationChallenged,
     AuthenticationScheme,
+    type CancelEngineDownload,
     type EngineCommand,
+    type EngineDownload,
+    EngineDownloadChanged,
+    EngineDownloadDestinationRequested,
+    EngineDownloadState,
+    EngineDownloadWarning,
     JavaScriptDialogKind,
     PermissionRequested,
     PromptWithdrawn,
     ScriptDialogOpened,
     type SettleAuthentication,
+    type SettleDownloadDestination,
+    type SettlePermission,
     type SettleScriptDialog,
     SitePermission,
 } from "@crest/contracts";
@@ -30,6 +39,19 @@ interface ScriptSettlement {
     accepted: boolean;
 }
 
+interface PermissionSettlement {
+    count: number;
+    grants: boolean;
+    remembers: boolean;
+}
+
+/** A download the fixture reported, which its later reports and the engine's replies name. */
+interface FixtureDownload {
+    readonly report: EngineDownload;
+    approvals: number;
+    cancellations: number;
+}
+
 // #endregion
 
 /** Emits offline engine events and observes settlements for the desktop snapshot harness. */
@@ -40,6 +62,10 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     private engine: RegisteredEngine | undefined;
     private readonly authentication: Map<string, AuthenticationSettlement>;
     private readonly scripts: Map<string, ScriptSettlement>;
+    private readonly permissions: Map<string, PermissionSettlement>;
+    /** How many destination replies each destination question had, keeping no path. */
+    private readonly destinations: Map<string, number>;
+    private readonly downloads: Map<string, FixtureDownload>;
 
     private get registered(): RegisteredEngine {
         if (!this.engine) throw new Error("The development engine has received no commands.");
@@ -55,6 +81,9 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         this.engine = undefined;
         this.authentication = new Map();
         this.scripts = new Map();
+        this.permissions = new Map();
+        this.destinations = new Map();
+        this.downloads = new Map();
     }
 
     // #endregion
@@ -70,8 +99,17 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     /** Runs the usual development command and observes the prompt settlements. */
     public run(command: EngineCommand, engine: RegisteredEngine): void {
         this.engine = engine;
-        const observer = this[command.$kind as keyof Pick<this, "SettleAuthentication" | "SettleScriptDialog">] as
-            ((answer: EngineCommand) => void) | undefined;
+        const observer = this[
+            command.$kind as keyof Pick<
+                this,
+                | "SettleAuthentication"
+                | "SettleScriptDialog"
+                | "SettlePermission"
+                | "SettleDownloadDestination"
+                | "ApproveEngineDownload"
+                | "CancelEngineDownload"
+            >
+        ] as ((answer: EngineCommand) => void) | undefined;
         observer?.call(this, command);
         this.development.run(command, engine);
     }
@@ -88,10 +126,56 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         this.scripts.set(command.promptId, { count, accepted: command.accepted });
     }
 
+    /** Counts the engine's permission replies and records what each granted and remembered. */
+    public SettlePermission(command: SettlePermission): void {
+        const count = (this.permissions.get(command.promptId)?.count ?? 0) + 1;
+        this.permissions.set(command.promptId, { count, grants: command.grants, remembers: command.remembers });
+    }
+
+    /** Counts the engine's destination replies without retaining the path. */
+    public SettleDownloadDestination(command: SettleDownloadDestination): void {
+        this.destinations.set(command.promptId, (this.destinations.get(command.promptId) ?? 0) + 1);
+    }
+
+    /** Counts the core's approvals of a download the engine warned about. */
+    public ApproveEngineDownload(command: ApproveEngineDownload): void {
+        const download = this.downloads.get(command.downloadId);
+        if (download) download.approvals += 1;
+    }
+
+    /** Counts the core's cancellations of a fixture download. */
+    public CancelEngineDownload(command: CancelEngineDownload): void {
+        const download = this.downloads.get(command.downloadId);
+        if (download) download.cancellations += 1;
+    }
+
+    /** Reports whether the core settled a permission request exactly once as expected. */
+    public permitted(promptId: string, grants: boolean, remembers: boolean): boolean {
+        const answer = this.permissions.get(promptId);
+        return answer?.count === 1 && answer.grants === grants && answer.remembers === remembers;
+    }
+
+    /** Reports how many destination replies a destination question had. */
+    public destinationReplies(promptId: string): number {
+        return this.destinations.get(promptId) ?? 0;
+    }
+
+    /** Reports how many approvals and cancellations the core sent for a fixture download. */
+    public downloadReplies(downloadId: string): { readonly approvals: number; readonly cancellations: number } {
+        const download = this.downloads.get(downloadId);
+        return { approvals: download?.approvals ?? 0, cancellations: download?.cancellations ?? 0 };
+    }
+
     /** Reports whether the core settled a sign-in exactly once with a credential. */
     public signedIn(promptId: string): boolean {
         const answer = this.authentication.get(promptId);
         return answer?.count === 1 && answer.submitted;
+    }
+
+    /** Reports whether the core settled a sign-in exactly once with no credential. */
+    public signInDeclined(promptId: string): boolean {
+        const answer = this.authentication.get(promptId);
+        return answer?.count === 1 && !answer.submitted;
     }
 
     /** Reports whether the core settled a script dialog exactly once with the expected answer. */
@@ -163,9 +247,93 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         return promptId;
     }
 
+    /**
+     * Asks where a download from the page goes, as the engine asks before a file
+     * begins: a file that runs code, which the person did not start, so the core
+     * asks first whether to go on with it; otherwise a document, whose place the
+     * core asks for at once. Answers the download's identity.
+     */
+    public async downloadAsked(pageId: string, profileId: string, risky: boolean): Promise<string> {
+        const filename = risky ? "setup.exe" : "notes.pdf";
+        const download = this.download(pageId, profileId, filename, EngineDownloadState.Preparing, null);
+        await this.registered.report(
+            EngineDownloadDestinationRequested({
+                promptId: crypto.randomUUID(),
+                download,
+                suggestedFilename: filename,
+                forcesPrompt: false,
+                facts: {
+                    suggestedFilename: filename,
+                    sanitizedFilename: filename,
+                    mimeType: null,
+                    extensionRunsCode: risky,
+                    mimeTypeRunsCode: false,
+                    typesRelated: null,
+                },
+                userInitiated: !risky,
+                sourceHost: "files.example",
+            }),
+        );
+        return download.downloadId;
+    }
+
+    /** Reports a download from the page the engine warns about and holds until the person keeps it. */
+    public async downloadWarned(pageId: string, profileId: string): Promise<string> {
+        const download = this.download(
+            pageId,
+            profileId,
+            "archive.zip",
+            EngineDownloadState.AwaitingApproval,
+            EngineDownloadWarning.UncommonContent,
+        );
+        await this.registered.report(EngineDownloadChanged({ download }));
+        return download.downloadId;
+    }
+
+    /** Reports that the engine stopped a fixture download, as a scene ends one it no longer needs. */
+    public async downloadEnded(downloadId: string): Promise<void> {
+        const known = this.downloads.get(downloadId);
+        if (!known) throw new Error("The fixture reported no such download.");
+        await this.registered.report(
+            EngineDownloadChanged({
+                download: { ...known.report, state: EngineDownloadState.Canceled, warning: null },
+            }),
+        );
+    }
+
     /** Withdraws a permission request the fixture no longer needs. */
     public withdrawPermission(promptId: string): Promise<void> {
         return this.registered.report(PromptWithdrawn({ promptId }));
+    }
+
+    private download(
+        pageId: string,
+        profileId: string,
+        filename: string,
+        state: EngineDownloadState,
+        warning: EngineDownloadWarning | null,
+    ): EngineDownload {
+        const report: EngineDownload = {
+            downloadId: crypto.randomUUID(),
+            profileId,
+            sourcePageId: pageId,
+            filename,
+            path: null,
+            received: 0n,
+            total: 4096n,
+            startedAt: new Date(Date.UTC(2026, 10, 29)),
+            restored: false,
+            paused: false,
+            state,
+            warning,
+            interruption: null,
+            failureDetail: null,
+            approvalToken: warning === null ? "" : "fixture-warning",
+            canPause: false,
+            canResume: false,
+        };
+        this.downloads.set(report.downloadId, { report, approvals: 0, cancellations: 0 });
+        return report;
     }
 
     private async script(
