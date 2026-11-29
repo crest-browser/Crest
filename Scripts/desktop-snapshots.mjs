@@ -3707,11 +3707,32 @@ class SceneCatalog {
                 await page.focusWindow();
             }),
 
-            new Scene("bridge-setup-spaces-menu", ColorScheme.light, async (page) => {
+            new Scene("bridge-setup-back-after-studio", ColorScheme.light, async (page) => {
                 await page.waitUntilIdle();
                 await page.clickSelector('[data-testid="setup-done"]');
                 await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
                 await page.waitForCondition(`Boolean(${spaceRow("Studio")})`, 10_000, "the new Space listed");
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-back"]');
+                await page.waitForCondition(
+                    `${setupPage} === "Your Space"` +
+                        ` && document.querySelector('.setup-page [data-testid="setup-space-name"]')?.value === "Personal"` +
+                        ` && Boolean(document.querySelector('.setup-preview .space-header-title .space-name'))`,
+                    10_000,
+                    "Your Space editing Personal beside its live preview",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-spaces-menu", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="setup-continue"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceRow("Studio"), "the Studio Space in Setup");
+                await page.waitForSelector('[data-testid="setup-done"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-done"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Done returned to Spaces");
                 await page.waitUntilIdle();
                 await page.rightClickElement(spaceRow("Personal"), "the Personal Space in Setup");
                 await page.waitForMenu(1, 10_000);
