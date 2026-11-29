@@ -921,6 +921,31 @@ class DomNormalizer {
     // `url(#crest-plate-c86)`), which count components in the order they happened to be made.
     static componentIdPattern = /(?<=[-"#])c\d+(?=[-")])/g;
 
+    // Matches an inline style attribute, whose declarations a page may have set in either order.
+    static inlineStylePattern = /style="([^"]*)"/g;
+
+    // Matches one declaration of an inline style: up to a semicolon that is neither the end of a
+    // character entity (`&quot;`) nor inside parentheses (`url(data:image/png;base64,…)`).
+    static declarationPattern = /(?:&[a-z0-9#]+;|\([^)]*\)|[^;])+/gi;
+
+    // #endregion
+
+    // #region Static Actions - Comparing
+
+    /**
+     * `html` with each inline style's declarations in one order, for comparing two captures: two
+     * renders of one state can set the same declarations in a different order, and draw the same.
+     */
+    static withOrderedStyles(html) {
+        return html.replace(DomNormalizer.inlineStylePattern, (_, style) => {
+            const declarations = (style.match(DomNormalizer.declarationPattern) ?? [])
+                .map((declaration) => declaration.trim())
+                .filter((declaration) => declaration.length > 0)
+                .sort();
+            return `style="${declarations.join("; ")}"`;
+        });
+    }
+
     // #endregion
 
     // #region Actions - Normalization
@@ -4368,7 +4393,7 @@ class SnapshotComparison {
             readFile(pngA),
             readFile(pngB),
         ]);
-        const domSame = textA === textB;
+        const domSame = DomNormalizer.withOrderedStyles(textA) === DomNormalizer.withOrderedStyles(textB);
         const pixels = bytesA.equals(bytesB) ? null : new PixelDifference(new PngImage(bytesA), new PngImage(bytesB));
         const pixelsSame = pixels === null || pixels.isNoise;
         if (domSame && pixelsSame) {
