@@ -3829,6 +3829,10 @@ struct ChooseCornerRadius: Intent, DeviceAppearanceIntent, Equatable, Sendable {
     let preset: CornerRadiusPreset
 }
 
+struct ChooseDefaultSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
+    let providerName: String
+}
+
 struct ChooseExternalLinkDestination: Intent, LinkIntent, Equatable, Sendable {
     let destination: ExternalLinkDestination
     let spaceID: UUID?
@@ -3865,6 +3869,10 @@ struct ChoosePinLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
 struct ChoosePinnedTabClose: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let policy: SavedTabClosePolicy
+}
+
+struct ChoosePrivateSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
+    let providerName: String
 }
 
 struct ChooseProviderSpaceTrigger: Intent, SessionIntent, Equatable, Sendable {
