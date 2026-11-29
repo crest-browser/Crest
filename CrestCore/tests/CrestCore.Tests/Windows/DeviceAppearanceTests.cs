@@ -155,4 +155,19 @@ public sealed partial class BrowserContractsTests {
             AllowsFloatingSidebar = changed.AllowsFloatingSidebar
         }, Appearance(app.Send(new ResetDeviceAppearance())));
     }
+
+    [Fact]
+    public void ResolvedTabContentScaleAndPinSpacingFollowTabSizeAndSidebarSpacing() {
+        var standard = DeviceAppearance.Default;
+        Assert.Equal(1, standard.TabContentScale);
+        Assert.Equal(8, standard.PinSpacing);
+
+        var large = standard with { TabSize = 1.4, SidebarSpacing = SidebarSpacing.Relaxed };
+        Assert.Equal(1.2, large.TabContentScale, precision: 9);
+        Assert.Equal(16.8, large.PinSpacing, precision: 9);
+
+        var dense = standard with { TabSize = 0.6, SidebarSpacing = SidebarSpacing.None };
+        Assert.Equal(0.8, dense.TabContentScale, precision: 9);
+        Assert.Equal(2, dense.PinSpacing, precision: 9);
+    }
 }

@@ -21,6 +21,10 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     FolderAppearance Folders, GroupAppearance Groups) {
     #region Static Variables
 
+    private const double ContentScaleResponse = 0.5;
+    private const double BasePinSpacing = 8;
+    private const double MinimumPinSpacing = 2;
+
     /// The appearance of a device whose person never chose one.
     public static DeviceAppearance Default { get; } = new(AppearanceMode.System, SurfaceMaterial.Regular, SurfaceTone.Automatic,
         AppearanceNumber.DarkSpaceDimming.Standard, AppearanceNumber.WindowBorderWidth.Standard, AppearanceSwitch.SidebarOnRight.Standard,
@@ -59,6 +63,16 @@ public sealed record DeviceAppearance(AppearanceMode Mode, SurfaceMaterial Surfa
     /// until they choose.
     [Resolved]
     public SpaceIconDisplay ShownSpaceIcons => SpaceIcons ?? SpaceIconDisplay.Icons;
+
+    /// The factor tab titles and icons take, moving half as far from 1 as
+    /// `TabSize`, as the Mac's `BrowserSidebarDensity.contentScale`.
+    [Resolved]
+    public double TabContentScale => 1 + ((TabSize - 1) * ContentScaleResponse);
+
+    /// The gap between pinned tiles, in points, never so narrow that two tiles
+    /// touch, as the Mac's `BrowserSidebarDensity.pinSpacing`.
+    [Resolved]
+    public double PinSpacing => Math.Max(MinimumPinSpacing, BasePinSpacing * TabSize * SidebarSpacing.Factor);
 
     #endregion
 
