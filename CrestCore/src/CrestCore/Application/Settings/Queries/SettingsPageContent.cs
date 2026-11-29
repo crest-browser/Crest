@@ -16,6 +16,7 @@ namespace CrestCore.Contracts;
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
     typeof(WorkspaceChanged),
+    typeof(WorkspaceClosed),
     typeof(WorkspaceOpened))]
 public sealed record SettingsPageContent(SettingsDestination Destination, Guid WorkspaceId,
     IReadOnlyList<OperatingSystemFeature> SystemFeatures) : Query<SettingsPageContentAnswer> {
