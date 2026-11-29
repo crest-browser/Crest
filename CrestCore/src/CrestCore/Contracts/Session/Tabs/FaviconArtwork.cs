@@ -28,9 +28,12 @@ internal sealed class FaviconArtwork {
 
         /// The color of `red`, `green` and `blue`, each held within 0 through 1.
         internal static ArtworkColor Of(double red, double green, double blue) {
-            double l = Math.Cbrt((0.4122214708 * Linear(red)) + (0.5363325363 * Linear(green)) + (0.0514459929 * Linear(blue)));
-            double m = Math.Cbrt((0.2119034982 * Linear(red)) + (0.6806995451 * Linear(green)) + (0.1073969566 * Linear(blue)));
-            double s = Math.Cbrt((0.0883024619 * Linear(red)) + (0.2817188376 * Linear(green)) + (0.6299787005 * Linear(blue)));
+            double linearRed = Linear(red);
+            double linearGreen = Linear(green);
+            double linearBlue = Linear(blue);
+            double l = Math.Cbrt((0.4122214708 * linearRed) + (0.5363325363 * linearGreen) + (0.0514459929 * linearBlue));
+            double m = Math.Cbrt((0.2119034982 * linearRed) + (0.6806995451 * linearGreen) + (0.1073969566 * linearBlue));
+            double s = Math.Cbrt((0.0883024619 * linearRed) + (0.2817188376 * linearGreen) + (0.6299787005 * linearBlue));
             return new((0.2104542553 * l) + (0.7936177850 * m) - (0.0040720468 * s),
                 (1.9779984951 * l) - (2.4285922050 * m) + (0.4505937099 * s), (0.0259040371 * l) + (0.7827717662 * m) - (0.8086757660 * s));
         }
@@ -211,16 +214,20 @@ internal sealed class FaviconArtwork {
 
     /// <summary>Up to `count` first centers: the sample covering most of the icon, its edge counted
     /// thrice, then each time the sample farthest from every center so far, weighted by the square
-    /// root of how much it covers, until one lies on a center already.</summary>
+    /// root of how much it covers, until one lies on a center already. Each sample keeps its distance
+    /// to the nearest center so far, so a new center is measured against each sample once.</summary>
     private static List<ArtworkColor> FirstCenters(List<Cluster> samples, int count) {
         int first = FirstLargest(Enumerable.Range(0, samples.Count), index => samples[index].Weight + (2 * samples[index].EdgeWeight)) ?? 0;
         List<ArtworkColor> centers = [samples[first].Color];
+        double[] nearest = [.. samples.Select(sample => sample.Color.DistanceSquared(centers[0]))];
+        double[] roots = [.. samples.Select(sample => Math.Sqrt(sample.Weight))];
         while (centers.Count < count) {
-            int chosen = FirstLargest(Enumerable.Range(0, samples.Count),
-                index => centers.Min(center => samples[index].Color.DistanceSquared(center)) * Math.Sqrt(samples[index].Weight)) ?? first;
+            int chosen = FirstLargest(Enumerable.Range(0, samples.Count), index => nearest[index] * roots[index]) ?? first;
             var candidate = samples[chosen].Color;
             if (!centers.All(center => center.DistanceSquared(candidate) > DistinctCenters)) break;
             centers.Add(candidate);
+            for (int index = 0; index < samples.Count; index++)
+                nearest[index] = Math.Min(nearest[index], samples[index].Color.DistanceSquared(candidate));
         }
         return centers;
     }
@@ -228,8 +235,12 @@ internal sealed class FaviconArtwork {
     /// The index of the center nearest `color`, the first of any that tie.
     private static int Nearest(ArtworkColor color, List<ArtworkColor> centers) {
         int nearest = 0;
+        double least = color.DistanceSquared(centers[0]);
         for (int index = 1; index < centers.Count; index++) {
-            if (color.DistanceSquared(centers[index]) < color.DistanceSquared(centers[nearest])) nearest = index;
+            double distance = color.DistanceSquared(centers[index]);
+            if (!(distance < least)) continue;
+            nearest = index;
+            least = distance;
         }
         return nearest;
     }
