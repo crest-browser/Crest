@@ -7,6 +7,8 @@ import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
 import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
+import { PaletteSections } from "./PaletteSections";
+import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
 import { SettingsControlView } from "./SettingsControlView";
 import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
 import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
@@ -17,13 +19,14 @@ import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
  * Windows draws for it, or, for a surface the core never offers Windows, a
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
- * browser check and the link routes.
+ * browser check, the link routes and the palette's sections.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
 
     private readonly defaultBrowserCheck: DefaultBrowserCheck;
     private readonly routes: LinkRoutes;
+    private readonly paletteSectionList: PaletteSections;
 
     // #endregion
 
@@ -32,6 +35,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     public constructor(session: Session) {
         this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell);
         this.routes = new LinkRoutes(session);
+        this.paletteSectionList = new PaletteSections(session);
     }
 
     // #endregion
@@ -82,6 +86,14 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public dataPortability(): SettingsControlView {
         return this.neverOffered(SettingsSurface.dataPortability);
+    }
+
+    public paletteSections(): SettingsControlView {
+        return SettingsControlView.row(PaletteSectionsSurface, { sections: this.paletteSectionList });
+    }
+
+    public searchProviders(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.searchProviders);
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

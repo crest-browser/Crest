@@ -33,6 +33,7 @@ export class SettingsPageModel {
         SettingsDestination.general,
         SettingsDestination.tabs,
         SettingsDestination.links,
+        SettingsDestination.search,
         SettingsDestination.advanced,
         SettingsDestination.about,
     ];

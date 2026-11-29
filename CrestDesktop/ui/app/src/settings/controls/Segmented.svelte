@@ -8,12 +8,14 @@
         onChange,
         label,
         same = Object.is,
+        disabled = false,
     }: {
         value: T;
         choices: readonly Choice<T>[];
         onChange: (value: T) => void;
         label: string;
         same?: (left: T, right: T) => boolean;
+        disabled?: boolean;
     } = $props();
 
     const chosenIndex = $derived(choices.findIndex((choice) => same(choice.value, value)));
@@ -28,6 +30,7 @@
             aria-checked={chosen}
             class={chosen ? "chosen" : undefined}
             tabindex={chosen || (chosenIndex < 0 && index === 0) ? 0 : -1}
+            {disabled}
             onclick={() => onChange(choice.value)}
             onkeydown={radioKeys(choices, index, onChange)}
         >

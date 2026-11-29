@@ -572,14 +572,6 @@
       "count": 3
     }
   },
-  "app/src/settings/SearchPane.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "crest/thin-component": {
-      "count": 6
-    }
-  },
   "app/src/settings/SettingsView.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -720,10 +712,10 @@
   },
   "app/src/settings/preferences.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
+      "count": 1
     },
     "crest/no-module-functions": {
-      "count": 4
+      "count": 2
     }
   },
   "app/src/settings/privacy.svelte": {
