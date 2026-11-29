@@ -512,6 +512,50 @@ public sealed class ContractGeneratorTests {
 
     #endregion
 
+    #region Actions - Query Refresh
+
+    [Theory]
+    [InlineData(typeof(RefreshedByIntent), "concrete Query")]
+    [InlineData(typeof(RefreshedByNonChangeQuery), "concrete Change")]
+    [InlineData(typeof(RefreshedByAbstractChangeQuery), "concrete Change")]
+    [InlineData(typeof(RefreshedByDuplicateQuery), "more than once")]
+    [InlineData(typeof(RefreshedByEmptyQuery), "at least one Change")]
+    public void RefreshedByValidationRejectsMisuses(Type invalidType, string expectedFragment) {
+        var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
+            invalidType,
+            typeof(SampleRefreshChangeA),
+            typeof(SampleRefreshChangeB)
+        ]));
+        Assert.Contains(invalidType.Name, error.Message, StringComparison.Ordinal);
+        Assert.Contains(expectedFragment, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TypeScriptEmitsFrozenQueryRefreshedByTableForDeclaredAndUndeclaredQueries() {
+        var schema = ContractSchema.Load([
+            typeof(SampleRefreshChangeA),
+            typeof(SampleRefreshChangeB),
+            typeof(SampleDeclaredQuery),
+            typeof(SampleUndeclaredQuery)
+        ]);
+
+        string ts = TypeScriptEmitter.Emit(schema);
+        string swift = SwiftEmitter.EmitContracts(schema);
+
+        string table = Slice(ts, "const queryRefreshedBy:", "});\n");
+        Assert.Contains("Object.freeze({", table, StringComparison.Ordinal);
+        Assert.Contains("SampleDeclaredQuery: Object.freeze({ SampleRefreshChangeA: true, SampleRefreshChangeB: true }),",
+            table, StringComparison.Ordinal);
+        Assert.Contains("SampleUndeclaredQuery: null,", table, StringComparison.Ordinal);
+
+        string lookup = Slice(ts, "export function isQueryRefreshedBy(query: Query, change: Change): boolean", "\n}\n");
+        Assert.Contains("return changes === null || Object.hasOwn(changes, change.$kind);", lookup, StringComparison.Ordinal);
+
+        Assert.DoesNotContain("refreshedBy", swift, StringComparison.OrdinalIgnoreCase);
+    }
+
+    #endregion
+
     #region Actions - Extraction
 
     private static ContractSchema LoadRichTextSchema() => ContractSchema.Load([

@@ -78,6 +78,7 @@ internal static class TypeScriptEmitter {
         code.Append("\n// Roots\n");
         foreach (var root in schema.Roots.Where(root => !root.ResolvesToText)) {
             EmitRoot(code, schema, root);
+            if (root == ContractRoot.Query) EmitQueryRefreshedBy(code, schema);
             if (root.HasPerformer) EmitPerformer(code, schema, root);
             if (root.HasVisitor) EmitVisitor(code, schema, root);
         }
@@ -238,6 +239,33 @@ internal static class TypeScriptEmitter {
             code.Append($"    {member.Name}: {TypeName(member.Answer!, null)};\n");
         code.Append("}\n");
         code.Append($"export type AnswerOf{root.Name}<Q extends {root.Name}> = {root.Name}Answers[Q[\"$kind\"]];\n");
+    }
+
+    /// Emits a frozen table mapping each query to the changes declared by its
+    /// `[RefreshedBy]` attribute (or null when undeclared) and a function
+    /// answering whether a given change refreshes a given query.
+    private static void EmitQueryRefreshedBy(StringBuilder code, ContractSchema schema) {
+        var queries = schema.Members(ContractRoot.Query);
+        if (queries.Count == 0) {
+            code.Append("\n/** Whether `change` can alter the answer to `query`; true for every change when `query` declares nothing. */\n");
+            code.Append("export function isQueryRefreshedBy(_query: Query, _change: Change): boolean {\n");
+            code.Append("    return true;\n}\n");
+            return;
+        }
+        code.Append("\nconst queryRefreshedBy: Readonly<Record<Query[\"$kind\"], Readonly<Partial<Record<Change[\"$kind\"], true>>> | null>> = Object.freeze({\n");
+        foreach (var query in queries) {
+            if (schema.RefreshedBy(query) is { } changes) {
+                string entries = string.Join(", ", changes.Select(change => $"{change.Name}: true"));
+                code.Append($"    {query.Name}: Object.freeze({{ {entries} }}),\n");
+            } else {
+                code.Append($"    {query.Name}: null,\n");
+            }
+        }
+        code.Append("});\n");
+        code.Append("/** Whether `change` can alter the answer to `query`; true for every change when `query` declares nothing. */\n");
+        code.Append("export function isQueryRefreshedBy(query: Query, change: Change): boolean {\n");
+        code.Append("    const changes = Object.hasOwn(queryRefreshedBy, query.$kind) ? queryRefreshedBy[query.$kind] : null;\n");
+        code.Append("    return changes === null || Object.hasOwn(changes, change.$kind);\n}\n");
     }
 
     /// Each text some members of a root the interface receives carry is read

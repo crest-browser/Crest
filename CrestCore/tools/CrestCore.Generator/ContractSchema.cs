@@ -496,6 +496,7 @@ internal sealed class ContractSchema {
     private readonly Dictionary<Type, ContractSet> sets = [];
     private readonly Dictionary<ContractRoot, List<ContractMember>> roots = [];
     private readonly Dictionary<ContractRoot, IReadOnlyList<TextCase>> textCases = [];
+    private readonly Dictionary<Type, IReadOnlyList<ContractMember>> refreshedBy = [];
     private readonly HashSet<Type> textCaseRecordTypes = [];
     private readonly HashSet<Type> receiveOnlyRecords = [];
     private readonly HashSet<ContractRoot> receiveOnlyRoots = [];
@@ -598,6 +599,9 @@ internal sealed class ContractSchema {
     public static ContractSchema Load(IEnumerable<Type> types) {
         ArgumentNullException.ThrowIfNull(types);
         var given = types.ToList();
+        if (given.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false)
+            && (type.IsAbstract || !ContractRoot.Query.Contains(type))) is { } badRefreshed)
+            throw new ContractSchemaException($"{badRefreshed.Name}: [RefreshedBy] applies only to concrete Query records.");
         var candidates = given.Where(type => type is { IsClass: true, IsAbstract: false }).ToList();
         var allRoots = AllRoots(given);
         var schema = Describing(ApplicationContract, candidates, allRoots, allRoots,
@@ -1162,7 +1166,43 @@ internal sealed class ContractSchema {
             if (Members(narrowed).Count == 0)
                 throw new ContractSchemaException($"{narrowed.Base!.Name}: a union base needs at least one concrete member of {narrowed.Root}.");
         ValidateTextUnions();
+        ValidateRefreshedBy();
         FindReceiveOnly();
+    }
+
+    /// Validates `[RefreshedBy]` on every type in the schema: only concrete
+    /// `Query` records may declare it, and each must list one or more distinct
+    /// concrete `Change` records from this schema.
+    private void ValidateRefreshedBy() {
+        var queryTypes = roots[ContractRoot.Query].Select(member => member.Record.Type).ToHashSet();
+        if (records.Keys.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false) && !queryTypes.Contains(type))
+            is { } nonQueryRecord)
+            throw new ContractSchemaException($"{nonQueryRecord.Name}: [RefreshedBy] applies only to concrete Query records.");
+        if (sets.Keys.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false)) is { } nonQuerySet)
+            throw new ContractSchemaException($"{nonQuerySet.Name}: [RefreshedBy] applies only to concrete Query records.");
+        if (declaredRoots.Select(root => root.Type).FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false))
+            is { } nonQueryRoot)
+            throw new ContractSchemaException($"{nonQueryRoot.Name}: [RefreshedBy] applies only to concrete Query records.");
+
+        var changesByType = roots[ContractRoot.Change].ToDictionary(member => member.Record.Type);
+        foreach (var query in roots[ContractRoot.Query]) {
+            if (query.Record.Type.GetCustomAttribute<RefreshedByAttribute>(inherit: false) is not { } attribute) continue;
+            if (attribute.Changes.Count == 0)
+                throw new ContractSchemaException($"{query.Name}: [RefreshedBy] must list at least one Change type.");
+            var seen = new HashSet<Type>();
+            var listed = new List<ContractMember>(attribute.Changes.Count);
+            foreach (var changeType in attribute.Changes) {
+                if (changeType is null || !changesByType.TryGetValue(changeType, out var changeMember)) {
+                    string name = changeType?.Name ?? "null";
+                    throw new ContractSchemaException($"{query.Name}: [RefreshedBy] type {name} is not a concrete Change in this schema.");
+                }
+                if (!seen.Add(changeType))
+                    throw new ContractSchemaException($"{query.Name}: [RefreshedBy] lists {changeMember.Name} more than once.");
+                listed.Add(changeMember);
+            }
+            listed.Sort((left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
+            refreshedBy[query.Record.Type] = listed;
+        }
     }
 
     /// Resolves and validates every `[ContractUnion(ResolvesToText = true)]`
@@ -1461,6 +1501,14 @@ internal sealed class ContractSchema {
 
     /// The resolved cases of a text-resolving union root, in wire tag order.
     public IReadOnlyList<TextCase> TextCases(ContractRoot root) => textCases[root];
+
+    /// The concrete `Change` members that can alter `query`'s answer, in ordinal
+    /// name order, or null when `query` declares no `[RefreshedBy]` (meaning
+    /// every change refreshes it).
+    public IReadOnlyList<ContractMember>? RefreshedBy(ContractMember query) {
+        ArgumentNullException.ThrowIfNull(query);
+        return refreshedBy.GetValueOrDefault(query.Record.Type);
+    }
 
     /// Whether `type` is a concrete case record of a text-resolving union,
     /// which platforms decode directly into text rather than a struct.

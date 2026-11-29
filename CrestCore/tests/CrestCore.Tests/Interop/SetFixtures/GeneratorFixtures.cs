@@ -684,3 +684,73 @@ public sealed record SentTextIntent(SettingsHeading Heading) : Intent {
 }
 
 #endregion
+
+#region Query refresh fixtures
+
+public sealed record SampleRefreshChangeA() : Change;
+
+public sealed record SampleRefreshChangeB() : Change;
+
+[RefreshedBy(typeof(SampleRefreshChangeB), typeof(SampleRefreshChangeA))]
+public sealed record SampleDeclaredQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+public sealed record SampleUndeclaredQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy(typeof(SampleRefreshChangeA))]
+public sealed record RefreshedByIntent() : Intent {
+    #region Actions - Routing
+
+    internal override IReadOnlyList<Change> Route(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy(typeof(string))]
+public sealed record RefreshedByNonChangeQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy(typeof(Change))]
+public sealed record RefreshedByAbstractChangeQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy(typeof(SampleRefreshChangeA), typeof(SampleRefreshChangeA))]
+public sealed record RefreshedByDuplicateQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy]
+public sealed record RefreshedByEmptyQuery() : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+#endregion

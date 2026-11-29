@@ -8,6 +8,17 @@ namespace CrestCore.Contracts;
 /// and grouped by time section. History includes the Space group's shared
 /// history. A locked Space or one pending deletion yields an empty answer.
 /// Refused with `UnknownSpace` for a Space the workspace does not hold.
+[RefreshedBy(
+    typeof(ArchiveChanged),
+    typeof(DownloadUpdated),
+    typeof(DownloadsRemoved),
+    typeof(HistoryChanged),
+    typeof(SpaceLockChanged),
+    typeof(SpaceSettingsChanged),
+    typeof(SpacesChanged),
+    typeof(WorkspaceChanged),
+    typeof(WorkspaceClosed),
+    typeof(WorkspaceOpened))]
 public sealed record UtilityList(
     Guid WorkspaceId,
     Guid SpaceId,

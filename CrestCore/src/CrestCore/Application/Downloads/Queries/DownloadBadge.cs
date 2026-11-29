@@ -5,6 +5,7 @@ namespace CrestCore.Contracts;
 /// What a Space's downloads badge and Common Lists button show for the profile
 /// `ProfileId`: unseen count, aggregate transferring progress, tint, and the
 /// Downloads destination symbol.
+[RefreshedBy(typeof(DownloadUpdated), typeof(DownloadsRemoved))]
 public sealed record DownloadBadge(Guid ProfileId) : Query<DownloadBadgeState> {
     #region Actions - Answering
 
