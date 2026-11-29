@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xe9, 0xc6, 0x10, 0x6a, 0xf1, 0xb8, 0x54, 0x82, 0x91, 0xb1, 0x40, 0xaf, 0xfc, 0x89, 0x58, 0x43, 0x61, 0xbe, 0xc3, 0x52, 0x34, 0xe2, 0xa8, 0x92, 0xd2, 0xa2, 0x3a, 0xc9, 0xf2, 0x86, 0xe7, 0x4b);
+export const fingerprint = Uint8Array.of(0xac, 0xd1, 0xd4, 0x70, 0xed, 0x0d, 0xee, 0x52, 0xeb, 0x3c, 0x90, 0x04, 0x14, 0x43, 0x79, 0x89, 0x00, 0x39, 0x82, 0xc0, 0xed, 0xed, 0xda, 0x03, 0x17, 0xf6, 0x67, 0x0a, 0xec, 0xe2, 0x95, 0x56);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e);
 
@@ -9987,6 +9987,8 @@ export interface DeviceAppearance {
     readonly groups: GroupAppearance;
     readonly isBorderless: boolean;
     readonly shownSpaceIcons: SpaceIconDisplay;
+    readonly tabContentScale: number;
+    readonly pinSpacing: number;
 }
 /** What the interface sends of a `DeviceAppearance`: its fields, without the values the core resolves. */
 export interface DeviceAppearanceSeed {
@@ -10024,7 +10026,7 @@ export interface DeviceAppearanceSeed {
     readonly groups: GroupAppearance;
 }
 export const DeviceAppearanceStatics = Object.freeze({
-    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons }),
+    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons, tabContentScale: 1, pinSpacing: 8 }),
 });
 
 export interface DeviceAppearanceChanged {
@@ -29399,7 +29401,9 @@ export function readDeviceAppearance(reader: WireReader): DeviceAppearance {
     const groups = readGroupAppearance(reader);
     const isBorderless = reader.readBool();
     const shownSpaceIcons = readSpaceIconDisplay(reader);
-    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons };
+    const tabContentScale = reader.readDouble();
+    const pinSpacing = reader.readDouble();
+    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing };
 }
 export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearanceSeed): void {
     writeAppearanceMode(writer, value.mode);

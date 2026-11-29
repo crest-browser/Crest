@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xe9, 0xc6, 0x10, 0x6a, 0xf1, 0xb8, 0x54, 0x82, 0x91, 0xb1, 0x40, 0xaf, 0xfc, 0x89, 0x58, 0x43, 0x61, 0xbe, 0xc3, 0x52, 0x34, 0xe2, 0xa8, 0x92, 0xd2, 0xa2, 0x3a, 0xc9, 0xf2, 0x86, 0xe7, 0x4b
+        0xac, 0xd1, 0xd4, 0x70, 0xed, 0x0d, 0xee, 0x52, 0xeb, 0x3c, 0x90, 0x04, 0x14, 0x43, 0x79, 0x89, 0x00, 0x39, 0x82, 0xc0, 0xed, 0xed, 0xda, 0x03, 0x17, 0xf6, 0x67, 0x0a, 0xec, 0xe2, 0x95, 0x56
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -11116,6 +11116,8 @@ public static class ContractCodec {
             ReadGroupAppearance(reader));
         _ = reader.ReadBool();
         _ = ReadSpaceIconDisplay(reader);
+        _ = reader.ReadDouble();
+        _ = reader.ReadDouble();
         return value;
     }
 
@@ -11161,6 +11163,8 @@ public static class ContractCodec {
         WriteGroupAppearance(writer, value.Groups);
         writer.WriteBool(value.IsBorderless);
         WriteSpaceIconDisplay(writer, value.ShownSpaceIcons);
+        writer.WriteDouble(value.TabContentScale);
+        writer.WriteDouble(value.PinSpacing);
     }
 
     public static DeviceAppearance ReadDeviceAppearanceSeed(WireReader reader) {

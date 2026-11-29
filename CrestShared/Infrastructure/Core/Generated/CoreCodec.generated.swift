@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xe9, 0xc6, 0x10, 0x6a, 0xf1, 0xb8, 0x54, 0x82, 0x91, 0xb1, 0x40, 0xaf, 0xfc, 0x89, 0x58, 0x43, 0x61, 0xbe, 0xc3, 0x52, 0x34, 0xe2, 0xa8, 0x92, 0xd2, 0xa2, 0x3a, 0xc9, 0xf2, 0x86, 0xe7, 0x4b
+        0xac, 0xd1, 0xd4, 0x70, 0xed, 0x0d, 0xee, 0x52, 0xeb, 0x3c, 0x90, 0x04, 0x14, 0x43, 0x79, 0x89, 0x00, 0x39, 0x82, 0xc0, 0xed, 0xed, 0xda, 0x03, 0x17, 0xf6, 0x67, 0x0a, 0xec, 0xe2, 0x95, 0x56
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -10051,7 +10051,9 @@ extension DeviceAppearance {
         let groups = try GroupAppearance(from: &reader)
         let isBorderless = try reader.readBool()
         let shownSpaceIcons = try SpaceIconDisplay(from: &reader)
-        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons)
+        let tabContentScale = try reader.readDouble()
+        let pinSpacing = try reader.readDouble()
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons, tabContentScale: tabContentScale, pinSpacing: pinSpacing)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -10094,6 +10096,8 @@ extension DeviceAppearance {
         groups.encode(into: &writer)
         writer.writeBool(isBorderless)
         shownSpaceIcons.encode(into: &writer)
+        writer.writeDouble(tabContentScale)
+        writer.writeDouble(pinSpacing)
     }
 }
 

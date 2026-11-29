@@ -4712,7 +4712,9 @@ struct DeviceAppearance: Equatable, Sendable {
         ),
         groups: GroupAppearance(alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false),
         isBorderless: false,
-        shownSpaceIcons: SpaceIconDisplay.icons
+        shownSpaceIcons: SpaceIconDisplay.icons,
+        tabContentScale: 1,
+        pinSpacing: 8
     )
 
     let mode: AppearanceMode
@@ -4749,6 +4751,8 @@ struct DeviceAppearance: Equatable, Sendable {
     let groups: GroupAppearance
     let isBorderless: Bool
     let shownSpaceIcons: SpaceIconDisplay
+    let tabContentScale: Double
+    let pinSpacing: Double
 
     /// The fields of a `DeviceAppearance` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
