@@ -2132,6 +2132,7 @@ enum PlatformAction: Sendable {
     case openQuickWindow(OpenQuickWindow)
     case openSettings(OpenSettings)
     case openSpaceAppearance(OpenSpaceAppearance)
+    case openWebLink(OpenWebLink)
     case pickFolderColor(PickFolderColor)
     case pickFolderIcon(PickFolderIcon)
     case pickSplitGroupColor(PickSplitGroupColor)
@@ -2139,6 +2140,7 @@ enum PlatformAction: Sendable {
     case pickTabIcon(PickTabIcon)
     case presentFindInPage(PresentFindInPage)
     case presentSamplePeek(PresentSamplePeek)
+    case presentSetup(PresentSetup)
     case printHostPage(PrintHostPage)
     case promotePeekToSpace(PromotePeekToSpace)
     case refreshExtensionActions(RefreshExtensionActions)
@@ -2221,6 +2223,7 @@ protocol PlatformActionPerformer {
     func openQuickWindow(_ value: OpenQuickWindow)
     func openSettings(_ value: OpenSettings)
     func openSpaceAppearance(_ value: OpenSpaceAppearance)
+    func openWebLink(_ value: OpenWebLink)
     func pickFolderColor(_ value: PickFolderColor)
     func pickFolderIcon(_ value: PickFolderIcon)
     func pickSplitGroupColor(_ value: PickSplitGroupColor)
@@ -2228,6 +2231,7 @@ protocol PlatformActionPerformer {
     func pickTabIcon(_ value: PickTabIcon)
     func presentFindInPage(_ value: PresentFindInPage)
     func presentSamplePeek(_ value: PresentSamplePeek)
+    func presentSetup(_ value: PresentSetup)
     func printHostPage(_ value: PrintHostPage)
     func promotePeekToSpace(_ value: PromotePeekToSpace)
     func refreshExtensionActions(_ value: RefreshExtensionActions)
@@ -2310,6 +2314,7 @@ extension PlatformAction {
         case .openQuickWindow(let value): performer.openQuickWindow(value)
         case .openSettings(let value): performer.openSettings(value)
         case .openSpaceAppearance(let value): performer.openSpaceAppearance(value)
+        case .openWebLink(let value): performer.openWebLink(value)
         case .pickFolderColor(let value): performer.pickFolderColor(value)
         case .pickFolderIcon(let value): performer.pickFolderIcon(value)
         case .pickSplitGroupColor(let value): performer.pickSplitGroupColor(value)
@@ -2317,6 +2322,7 @@ extension PlatformAction {
         case .pickTabIcon(let value): performer.pickTabIcon(value)
         case .presentFindInPage(let value): performer.presentFindInPage(value)
         case .presentSamplePeek(let value): performer.presentSamplePeek(value)
+        case .presentSetup(let value): performer.presentSetup(value)
         case .printHostPage(let value): performer.printHostPage(value)
         case .promotePeekToSpace(let value): performer.promotePeekToSpace(value)
         case .refreshExtensionActions(let value): performer.refreshExtensionActions(value)
@@ -2379,6 +2385,7 @@ extension SettingsCommit {
 /// A `SettingsControl` value carried by the core.
 enum SettingsControl: Sendable {
     case settingsActionControl(SettingsActionControl)
+    case settingsDestinationControl(SettingsDestinationControl)
     case settingsMenuControl(SettingsMenuControl)
     case settingsNumberControl(SettingsNumberControl)
     case settingsSurfaceControl(SettingsSurfaceControl)
@@ -2391,6 +2398,7 @@ enum SettingsControl: Sendable {
 protocol SettingsControlVisitor<Result> {
     associatedtype Result
     func settingsActionControl(_ value: SettingsActionControl) -> Result
+    func settingsDestinationControl(_ value: SettingsDestinationControl) -> Result
     func settingsMenuControl(_ value: SettingsMenuControl) -> Result
     func settingsNumberControl(_ value: SettingsNumberControl) -> Result
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
@@ -2402,6 +2410,7 @@ extension SettingsControl {
     @MainActor func visit<V: SettingsControlVisitor>(with visitor: V) -> V.Result {
         switch self {
         case .settingsActionControl(let value): visitor.settingsActionControl(value)
+        case .settingsDestinationControl(let value): visitor.settingsDestinationControl(value)
         case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
         case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
         case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
@@ -7760,8 +7769,16 @@ struct OpenQuickWindow: Equatable, Sendable {
 struct OpenSettings: Equatable, Sendable {
 }
 
+struct OpenSetup: Intent, Equatable, Sendable {
+    let entry: SetupEntry
+}
+
 struct OpenSpaceAppearance: Equatable, Sendable {
     let spaceID: UUID
+}
+
+struct OpenSupportLink: Intent, Equatable, Sendable {
+    let link: SupportLink
 }
 
 struct OpenTab: Intent, SessionIntent, Equatable, Sendable {
@@ -7775,6 +7792,10 @@ struct OpenTab: Intent, SessionIntent, Equatable, Sendable {
     let shows: Bool
     let placesAsNewTab: Bool
     let savesInSavedFolder: Bool
+}
+
+struct OpenWebLink: Equatable, Sendable {
+    let url: String
 }
 
 struct OpenWindow: Intent, WindowIntent, Equatable, Sendable {
@@ -8701,6 +8722,10 @@ struct PresentPage: Query, Equatable, Sendable {
 }
 
 struct PresentSamplePeek: Equatable, Sendable {
+}
+
+struct PresentSetup: Equatable, Sendable {
+    let entry: SetupEntry
 }
 
 struct PressKeyInPage: PageRequest, Equatable, Sendable {
@@ -9892,6 +9917,10 @@ struct SettingsConfirmedCommit: Sendable {
     let confirmTitle: String
     let isDestructive: Bool
     let intent: any Intent
+}
+
+struct SettingsDestinationControl: Equatable, Sendable {
+    let destination: SettingsDestination
 }
 
 struct SettingsImmediateCommit: Sendable {
@@ -28031,6 +28060,16 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "linkRoutes",
         text: LocalizedStringResource("Routes apply to links from other apps. The first matching route wins.")
     )
+    static let redditIsPublic = SettingsFootnote(
+        tag: 8,
+        name: "redditIsPublic",
+        text: LocalizedStringResource("Reddit is public. Leave out private details.")
+    )
+    static let dataPortabilityExclusions = SettingsFootnote(
+        tag: 9,
+        name: "dataPortabilityExclusions",
+        text: LocalizedStringResource("Exports never include passwords, cookies, website data or extensions.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
@@ -28040,7 +28079,9 @@ struct SettingsFootnote: Hashable, Sendable {
         peekClicksAndDrags,
         peekClicks,
         peekClicksWithCtrl,
-        linkRoutes
+        linkRoutes,
+        redditIsPublic,
+        dataPortabilityExclusions
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -28387,6 +28428,83 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let appIdentity = SettingsItem(
+        tag: 43,
+        name: "appIdentity",
+        title: LocalizedStringResource("Crest Browser"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let softwareUpdates = SettingsItem(
+        tag: 44,
+        name: "softwareUpdates",
+        title: LocalizedStringResource("Software updates"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let releaseNotes = SettingsItem(
+        tag: 45,
+        name: "releaseNotes",
+        title: LocalizedStringResource("What's New"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-whats-new-link"
+    )
+    static let shareFeedback = SettingsItem(
+        tag: 46,
+        name: "shareFeedback",
+        title: LocalizedStringResource("Share Feedback on r/CrestBrowser"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-feedback-link"
+    )
+    static let reportIssue = SettingsItem(
+        tag: 47,
+        name: "reportIssue",
+        title: LocalizedStringResource("Report an Issue"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-issues-link"
+    )
+    static let viewRoadmap = SettingsItem(
+        tag: 48,
+        name: "viewRoadmap",
+        title: LocalizedStringResource("View the Roadmap"),
+        subtitle: nil,
+        accessibilityIdentifier: "about-roadmap-link"
+    )
+    static let rerunOnboarding = SettingsItem(
+        tag: 49,
+        name: "rerunOnboarding",
+        title: LocalizedStringResource("Rerun onboarding"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let reviewAndCustomizeSetup = SettingsItem(
+        tag: 50,
+        name: "reviewAndCustomizeSetup",
+        title: LocalizedStringResource("Review & Customize Setup…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let importFromAnotherBrowser = SettingsItem(
+        tag: 51,
+        name: "importFromAnotherBrowser",
+        title: LocalizedStringResource("Import from Another Browser…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let featureFlags = SettingsItem(
+        tag: 52,
+        name: "featureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        subtitle: nil,
+        accessibilityIdentifier: "settings-featureFlags"
+    )
+    static let dataPortability = SettingsItem(
+        tag: 53,
+        name: "dataPortability",
+        title: LocalizedStringResource("Import and export"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -28431,7 +28549,18 @@ struct SettingsItem: Hashable, Sendable {
         peekSize,
         peekOpenLength,
         testPeek,
-        linkRoutes
+        linkRoutes,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        shareFeedback,
+        reportIssue,
+        viewRoadmap,
+        rerunOnboarding,
+        reviewAndCustomizeSetup,
+        importFromAnotherBrowser,
+        featureFlags,
+        dataPortability
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -28561,6 +28690,25 @@ struct SettingsSection: Hashable, Sendable {
     )
     static let peek = SettingsSection(tag: 17, name: "peek", title: LocalizedStringResource("Peek"))
     static let routing = SettingsSection(tag: 18, name: "routing", title: LocalizedStringResource("Routing"))
+    static let appIdentity = SettingsSection(tag: 19, name: "appIdentity", title: nil)
+    static let softwareUpdates = SettingsSection(
+        tag: 20,
+        name: "softwareUpdates",
+        title: LocalizedStringResource("Software updates")
+    )
+    static let releaseNotes = SettingsSection(tag: 21, name: "releaseNotes", title: nil)
+    static let communityAndSupport = SettingsSection(
+        tag: 22,
+        name: "communityAndSupport",
+        title: LocalizedStringResource("Community and support")
+    )
+    static let setup = SettingsSection(tag: 23, name: "setup", title: LocalizedStringResource("Setup"))
+    static let featureFlags = SettingsSection(tag: 24, name: "featureFlags", title: nil)
+    static let importAndExport = SettingsSection(
+        tag: 25,
+        name: "importAndExport",
+        title: LocalizedStringResource("Import and export")
+    )
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -28581,7 +28729,14 @@ struct SettingsSection: Hashable, Sendable {
         externalLinks,
         quickWindow,
         peek,
-        routing
+        routing,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        communityAndSupport,
+        setup,
+        featureFlags,
+        importAndExport
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -28763,6 +28918,10 @@ struct SettingsSurface: Hashable, Sendable {
     static let tabTidying = SettingsSurface(tag: 3, name: "tabTidying")
     static let sidebarWidgets = SettingsSurface(tag: 4, name: "sidebarWidgets")
     static let linkRoutes = SettingsSurface(tag: 5, name: "linkRoutes")
+    static let appIdentity = SettingsSurface(tag: 6, name: "appIdentity")
+    static let softwareUpdates = SettingsSurface(tag: 7, name: "softwareUpdates")
+    static let releaseNotes = SettingsSurface(tag: 8, name: "releaseNotes")
+    static let dataPortability = SettingsSurface(tag: 9, name: "dataPortability")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -28770,7 +28929,11 @@ struct SettingsSurface: Hashable, Sendable {
         pictureInPicturePreview,
         tabTidying,
         sidebarWidgets,
-        linkRoutes
+        linkRoutes,
+        appIdentity,
+        softwareUpdates,
+        releaseNotes,
+        dataPortability
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -28805,6 +28968,10 @@ protocol SettingsSurfaceVisitor<Result> {
     func tabTidying() -> Result
     func sidebarWidgets() -> Result
     func linkRoutes() -> Result
+    func appIdentity() -> Result
+    func softwareUpdates() -> Result
+    func releaseNotes() -> Result
+    func dataPortability() -> Result
 }
 
 extension SettingsSurface {
@@ -28817,6 +28984,10 @@ extension SettingsSurface {
         case Self.tabTidying.tag: visitor.tabTidying()
         case Self.sidebarWidgets.tag: visitor.sidebarWidgets()
         case Self.linkRoutes.tag: visitor.linkRoutes()
+        case Self.appIdentity.tag: visitor.appIdentity()
+        case Self.softwareUpdates.tag: visitor.softwareUpdates()
+        case Self.releaseNotes.tag: visitor.releaseNotes()
+        case Self.dataPortability.tag: visitor.dataPortability()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
@@ -37944,6 +38115,51 @@ struct SubmitTrigger: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `SupportLink`. A member's wire tag is its index in `all`.
+struct SupportLink: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var url: String { facts.url }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, url: String) {
+        self.tag = tag
+        facts = Facts(name: name, url: url)
+    }
+
+    static let feedback = SupportLink(tag: 0, name: "feedback", url: "https://www.reddit.com/r/CrestBrowser")
+    static let issues = SupportLink(
+        tag: 1,
+        name: "issues",
+        url: "https://github.com/crest-browser/Crest/issues/new/choose"
+    )
+    static let roadmap = SupportLink(tag: 2, name: "roadmap", url: "https://github.com/orgs/crest-browser/projects/1")
+
+    static let all: [SupportLink] = [feedback, issues, roadmap]
+
+    static func named(_ name: String?) -> SupportLink? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SupportLink, rhs: SupportLink) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let url: String
+
+        init(name: String, url: String) {
+            self.name = name
+            self.url = url
         }
     }
 }
