@@ -265,6 +265,7 @@
             title={page.url}
             data-hidden={page.id === pageId ? undefined : ""}
             style:visibility={page.id === pageId ? "visible" : "hidden"}
+            style:zoom={page.frameZoom}
         ></iframe>
     {/each}
 {/snippet}

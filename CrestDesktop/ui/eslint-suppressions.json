@@ -96,23 +96,6 @@
       "count": 1
     }
   },
-  "app/src/dev-engine.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 4
-    },
-    "crest/class-regions": {
-      "count": 9
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
   "app/src/extensions.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 11

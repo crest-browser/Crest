@@ -91,7 +91,8 @@ export function rowStyle(depth: number, inSplit: boolean): string {
 
 /**
  * The image a tab's icon shows: one bundled for it, as the practice's tabs
- * wear; inside Crest, its page's engine's; in development, the site's.
+ * wear; inside Crest, its page's engine's; in development, the development
+ * engine's, or until it has one, the site's own.
  * Call during a component's initialization; read `.current`.
  */
 export function useTabIconSource(
@@ -110,7 +111,9 @@ export function useTabIconSource(
             const shown = tab();
             const bundled = bundledTabIcons.get(shown.id);
             if (bundled) return bundled;
-            return insideCrest ? engineIcon.current : (shown.faviconUrl ?? (shown.url ? faviconFor(shown.url) : null));
+            return insideCrest
+                ? engineIcon.current
+                : (engineIcon.current ?? (shown.url ? faviconFor(shown.url) : null));
         },
     };
 }

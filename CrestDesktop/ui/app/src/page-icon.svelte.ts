@@ -87,7 +87,8 @@ export function useTabIcon(source: () => TabIconSource): { readonly current: str
         const { session, tabId, pageId, iconAddress } = source();
         void settled;
         const key = pageId && iconAddress ? `${pageId}|${iconAddress}` : null;
-        if (!session.shell || !key || !pageId || !iconAddress) return;
+        // The page's engine answers: Chromium's binding inside Crest, or the development engine outside it.
+        if (!(session.shell || session.engine) || !key || !pageId || !iconAddress) return;
         if (byTab.get(tabId)?.key === key) return;
         let current = true;
         session.core

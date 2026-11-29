@@ -33,7 +33,7 @@ import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@c
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison-guests";
-import { DevEngine } from "./dev-engine";
+import { DevEngine } from "./dev-engine/DevEngine";
 import { startFilterListUpdates } from "./filter-lists";
 import { registerPracticeTabs } from "./guide/practice";
 import { softwareUpdates } from "./software-update";
@@ -140,12 +140,15 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     } else {
         windowId = crypto.randomUUID();
         bridge = new DevSocketTransport(bridgeUrl);
-        core = await CrestCore.start(bridge, configuration);
         const binding = guests ?? (engine = new DevEngine());
+        // The development engine answers what the interface asks its pages
+        // directly; the comparison's guests do not.
+        core = await CrestCore.start(engine?.carrying(bridge) ?? bridge, configuration);
         await core.registerEngine(
             {
                 kind: EngineKind.chromium,
                 capabilities: [
+                    ...(engine?.capabilities ?? []),
                     EngineCapability.pages,
                     EngineCapability.navigation,
                     EngineCapability.workspaceProfiles,
