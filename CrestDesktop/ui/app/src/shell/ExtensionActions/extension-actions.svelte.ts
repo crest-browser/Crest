@@ -57,15 +57,17 @@ export function useExtensionActions(
     profileId: () => string,
     pageId: () => string | null,
     pageKey: () => string,
+    preparedPage?: readonly ExtensionAction[],
 ): {
     readonly current: { readonly pinned: readonly ActionPresentation[]; readonly page: readonly ActionPresentation[] };
 } {
     const revision = $derived((extensionsVersion(), extensions.revision));
     let pinned = $state.raw<readonly ExtensionAction[]>([]);
-    let page = $state.raw<readonly ExtensionAction[]>([]);
+    let page = $state.raw<readonly ExtensionAction[]>(preparedPage ?? []);
     // Another profile's or page's actions go at once rather than standing for
     // the new one's until its answer comes; a refresh of the same keeps them.
-    let asked: { readonly profile: string; readonly page: string | null } | null = null;
+    let asked: { readonly profile: string; readonly page: string | null } | null =
+        preparedPage === undefined ? null : untrack(() => ({ profile: profileId(), page: pageId() }));
     $effect(() => {
         const profile = profileId();
         const shownPage = pageId();

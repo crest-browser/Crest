@@ -6,19 +6,18 @@
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
     import { isLocked } from "../../spaces/space-access";
-    import { coreState, useCoreVersion } from "../../use-core";
-    import { blockedPopups, useBlockedPopups } from "../blocked-popups";
+    import { useCoreVersion } from "../../use-core";
+    import { blockedPopups } from "../blocked-popups";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
-    import { useCertificates } from "../site-control.svelte";
     import { SiteControlPanel } from "../SiteControl";
+    import { SiteControlsPopover } from "../SiteControl/SiteControlsPopover.svelte";
     import { WindowCommands } from "../WindowCommands";
     import AddressField from "./AddressField.svelte";
 
     let {
         session,
         menus,
-        browsing,
         space,
         page,
         tab,
@@ -39,45 +38,30 @@
     } = $props();
 
     const shownLocked = $derived((useCoreVersion(session), isLocked(session.core, space)));
-    // Site Controls act for the shown page while it has an address, and go
-    // with the Space or the page they opened for, as the Mac's popover does.
     const siteControlPage = $derived(!shownLocked && page?.live.url ? page : null);
-    const certificates = useCertificates(() => ({ session, page: siteControlPage }));
-    const popupNotice = $derived.by(() => {
-        const popups = useBlockedPopups();
-        return siteControlPage ? popups.notice(siteControlPage.id) : null;
-    });
-    let siteControlsOpen = $state(false);
-    const closeSiteControls = () => {
-        siteControlsOpen = false;
-    };
-    // Site Controls go with the Space or the page they opened for, by their ids
-    // alone, so a change the core makes to either leaves them open.
-    const spaceId = $derived(space.id);
-    const siteControlPageId = $derived(siteControlPage?.id ?? null);
-    $effect(() => {
-        void spaceId;
-        void siteControlPageId;
-        untrack(closeSiteControls);
-    });
-
-    $effect(() => {
-        if (!focused) untrack(closeSiteControls);
-    });
+    const canOpenSiteControls = $derived(focused && !permission && !!siteControlPage);
+    const popover = untrack(
+        () =>
+            new SiteControlsPopover(session, {
+                get page() {
+                    return siteControlPage;
+                },
+                get canOpen() {
+                    return canOpenSiteControls;
+                },
+            }),
+    );
+    const popupNotice = $derived(siteControlPage ? blockedPopups.notice(session.core, siteControlPage.id) : null);
     const live = $derived(shownLocked ? undefined : page?.live);
     const tabUrl = $derived(tab?.url ?? "");
-    // A live site's controls: its lock, which opens its certificate, and Site Controls.
     const addressSite = $derived(
         siteControlPage
             ? {
-                  secure: siteControlPage.live.security.isSecure,
-                  certificate: certificates.current.length > 0,
-                  reviewCertificate: () => void session.shell?.certificate(certificates.current),
-                  open: siteControlsOpen,
-                  notice: popupNotice,
-                  toggle: () => {
-                      siteControlsOpen = !siteControlsOpen;
-                  },
+                  connection: popover.reading,
+                  reviewCertificate: () => popover.certificate.review(),
+                  open: !!popover.prepared,
+                  notice: popupNotice?.presentation ?? null,
+                  toggle: () => popover.toggle(),
               }
             : null,
     );
@@ -96,22 +80,6 @@
     accent="var(--chrome-accent)"
 />
 <PermissionPrompt {session} asked={shownLocked ? null : permission} spaceName={space.settings.name} />
-{#if siteControlPage && siteControlsOpen && !permission}
-    <SiteControlPanel
-        {session}
-        {menus}
-        {browsing}
-        page={siteControlPage}
-        {space}
-        isPrivate={coreState(session).workspaces.get(session.workspaceId)?.kind.isPrivate ?? false}
-        certificates={certificates.current}
-        notice={popupNotice}
-        onAllowPopups={() =>
-            void blockedPopups.allow(session.core, {
-                pageId: siteControlPage.id,
-                spaceId: siteControlPage.spaceId,
-                url: siteControlPage.live.url,
-            })}
-        onClose={closeSiteControls}
-    />
+{#if siteControlPage && popover.prepared && !permission}
+    <SiteControlPanel {session} {menus} {space} {popover} page={siteControlPage} notice={popupNotice} />
 {/if}

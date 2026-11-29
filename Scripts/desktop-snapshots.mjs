@@ -2229,6 +2229,7 @@ class SceneCatalog {
         list.push(...this.privateExtensionScenes());
         list.push(...this.crestGeometryScenes());
         list.push(...this.siteControlsDocumentScenes());
+        list.push(...this.siteControlsPreparationScenes());
         return list;
     }
 
@@ -4067,6 +4068,105 @@ class SceneCatalog {
                     5000,
                     "internal page has no web origin",
                 );
+            }),
+        ];
+    }
+
+    /** Checks the prepared first frame and the native-effects fence with the bridge delayed. */
+    siteControlsPreparationScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const next = OfflineFixtures.pages[1];
+        const panel = ".site-control-panel";
+        const trigger = ".site-control-trigger";
+        const camera = `${panel} [aria-label="Camera: Allow"]`;
+        const popup = `${panel} .site-popup-allow`;
+        const pageId = (page) => page.callInSession(`({ core, workspaceId }) =>
+            [...core.state.pages.values()].find((page) =>
+                page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)})?.id`);
+        const popupRequests = (page, id) => page.callInSession(`({ engine }) =>
+            engine.siteControlsSnapshot.popupRequests(${JSON.stringify(id)})`);
+
+        return [
+            new Scene("site-controls-prepared-first-frame", ColorScheme.light, async (page) => {
+                const delayed = new URL(await page.evaluate("location.href"));
+                delayed.search = new URLSearchParams({
+                    bridge: delayed.searchParams.get("bridge") ?? "",
+                    siteControlsSnapshotFixture: "",
+                    answerDelay: "150",
+                }).toString();
+                await page.navigate(delayed.href);
+                await page.waitForSelector(".browser-window");
+                await this.openFixtureTab(page, url, host);
+                await page.clickSelector(trigger);
+                await page.waitForSelector(`${panel} [aria-label="Camera: Ask"]`);
+                await page.clickSelector(`${panel} [aria-label="Camera: Ask"]`);
+                await page.waitForMenu();
+                await page.clickMenuItem("Allow");
+                await page.waitForSelector(camera);
+                await page.clickSelector(trigger);
+                await page.waitForCondition(`!document.querySelector("${panel}")`, 5000, "Site Controls closed");
+                await page.waitUntilIdle();
+
+                const frames = await page.evaluate(`new Promise((resolve) => {
+                    const started = performance.now();
+                    let total = 0;
+                    let incomplete = 0;
+                    let complete = 0;
+                    let settled = 0;
+                    document.querySelector(${JSON.stringify(trigger)}).click();
+                    const sample = () => {
+                        total++;
+                        const panel = document.querySelector(${JSON.stringify(panel)});
+                        if (panel?.getClientRects().length) {
+                            if (document.querySelector(${JSON.stringify(camera)}) &&
+                                panel.querySelector('.site-security-label') &&
+                                panel.querySelector('.site-control-header') &&
+                                panel.querySelector('.site-blocking-switch') &&
+                                panel.querySelector('.site-control-actions button') &&
+                                panel.querySelector('.site-control-actions button.labelled')) {
+                                complete++;
+                                if (getComputedStyle(panel).opacity === "1") settled++;
+                            } else incomplete++;
+                        }
+                        if (settled >= 2 || performance.now() - started >= 4000) resolve({ total, incomplete, complete, settled });
+                        else requestAnimationFrame(sample);
+                    };
+                    requestAnimationFrame(sample);
+                })`);
+                console.log(`Site Controls first frame: ${JSON.stringify(frames)}`);
+                if (frames.incomplete !== 0 || frames.settled < 2) throw new Error("Site Controls drew an incomplete frame.");
+                await this.waitForPromptSurface(page, panel);
+            }),
+            new Scene("site-controls-popup-navigation-before-native", ColorScheme.light, async (page) => {
+                const id = await pageId(page);
+                const spaceId = await page.callInSession(`({ core }) => core.state.pages.get(${JSON.stringify(id)})?.spaceId`);
+                await page.callInSession(`(session) => session.engine.siteControlsSnapshot.blockPopup(session, ${JSON.stringify(id)})`);
+                await page.waitForSelector(popup);
+                await page.waitUntilIdle();
+                const before = await popupRequests(page, id);
+                await page.evaluate("window.crestAnswerDelay.hold(true)");
+                try {
+                    await page.clickSelector(popup);
+                    await page.waitForCondition("window.crestAnswerDelay.heldAnswers > 0", 5000, "the accepted Allow reply held");
+                    await page.callInSession(`(session) =>
+                        session.engine.siteControlsSnapshot.navigate(${JSON.stringify(id)}, ${JSON.stringify(next.url)})`);
+                    await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
+                    await page.waitForCondition(`!document.querySelector(${JSON.stringify(popup)})`, 5000, "the published document changed");
+                } finally {
+                    await page.evaluate("window.crestAnswerDelay.release()");
+                }
+                const after = await popupRequests(page, id);
+                await page.waitUntilIdle();
+                const settled = await popupRequests(page, id);
+                const saved = await page.callInSession(`({ core }) =>
+                    core.state.sitePermissions.get(${JSON.stringify(spaceId)})?.some((record) =>
+                        record.origin.host === ${JSON.stringify(host)} && record.permission.name === "popups" && record.decision.grants)`);
+                console.log(`Site Controls native popup calls after navigation: ${JSON.stringify(settled)}`);
+                if (!saved) throw new Error("The core did not save the original site's popup permission.");
+                if (before.permissions !== after.permissions || before.opens !== after.opens ||
+                    before.permissions !== settled.permissions || before.opens !== settled.opens) {
+                    throw new Error("A popup request reached the engine after its document changed.");
+                }
             }),
         ];
     }

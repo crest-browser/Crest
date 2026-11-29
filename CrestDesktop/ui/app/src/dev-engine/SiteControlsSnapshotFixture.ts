@@ -13,6 +13,8 @@ export class SiteControlsSnapshotFixture {
     private registered: RegisteredEngine | null;
     private certifiedAddress: string | null;
     private readonly reloadCounts: Map<string, number>;
+    private readonly popupPermissionCounts: Map<string, number>;
+    private readonly popupOpenCounts: Map<string, number>;
 
     // #endregion
 
@@ -24,6 +26,8 @@ export class SiteControlsSnapshotFixture {
         this.registered = null;
         this.certifiedAddress = null;
         this.reloadCounts = new Map();
+        this.popupPermissionCounts = new Map();
+        this.popupOpenCounts = new Map();
     }
 
     // #endregion
@@ -66,16 +70,29 @@ export class SiteControlsSnapshotFixture {
         return this.reloadCounts.get(pageId) ?? 0;
     }
 
+    /** Records the popup permission requests that actually reach the engine. */
+    public wrotePopupPermission(pageId: string): void {
+        this.popupPermissionCounts.set(pageId, (this.popupPermissionCounts.get(pageId) ?? 0) + 1);
+    }
+
+    /** Records attempts to open the engine's held pop-ups. */
+    public triedOpeningPopups(pageId: string): void {
+        this.popupOpenCounts.set(pageId, (this.popupOpenCounts.get(pageId) ?? 0) + 1);
+    }
+
+    /** Answers the observed request counts without attempting a popup. */
+    public popupRequests(pageId: string): { readonly permissions: number; readonly opens: number } {
+        return {
+            permissions: this.popupPermissionCounts.get(pageId) ?? 0,
+            opens: this.popupOpenCounts.get(pageId) ?? 0,
+        };
+    }
+
     /** Reports a site-indicator event through the window's blocked-pop-up presentation path. */
     public async blockPopup(session: Session, pageId: string): Promise<void> {
         const pageUrl = this.development.pages.get(pageId)?.url;
         if (!pageUrl) return;
-        await blockedPopups.presented(session.core, PopupBlocked({ pageId, pageUrl }), (id) => {
-            const page = session.core.state.pages.get(id);
-            return page?.workspaceId === session.workspaceId
-                ? { pageId: id, spaceId: page.spaceId, url: page.live.url }
-                : null;
-        });
+        await blockedPopups.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
     }
 
     // #endregion

@@ -279,6 +279,7 @@ export const symbols: Readonly<Record<string, LucideIcon>> = {
     // The core's commands, as the palette lists them.
     "macwindow.badge.plus": AppWindow,
     "plus.square": SquarePlus,
+    "plus.app": SquarePlus,
     "xmark.square": SquareX,
     "xmark.circle": CircleX,
     "arrow.uturn.backward": Undo2,
@@ -305,6 +306,7 @@ export const symbols: Readonly<Record<string, LucideIcon>> = {
     "puzzlepiece.extension": Puzzle,
     "puzzlepiece.extension.fill": Puzzle,
     "checkmark.seal.fill": BadgeCheck,
+    "checkmark.seal": BadgeCheck,
     "hand.raised.fill": Hand,
     "macbook.and.iphone": MonitorSmartphone,
     "square.and.arrow.down": Download,

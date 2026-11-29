@@ -1,47 +1,48 @@
 import {
+    AllowPagePopups,
     type BlockedPopupEvent,
     BlockedPopupEvent as Events,
+    type BlockedPopupNotice,
     type BlockedPopupPageState,
     BlockedPopupPageStateStatics,
-    type BlockedPopupStatus,
     BlockedPopupTransition,
-    DecideSitePermission,
     type EnginePresentation,
+    type PageState,
+    PopupPresentation,
     SetSitePermission,
     ShowBlockedPopups,
+    type SiteControlTarget,
     SiteDecision,
     type SiteOrigin,
     SitePermission,
-    SitePermissionDecision,
+    type SitePermissionDecision,
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import { reader } from "../reactive";
-import { siteOriginOf } from "./site-control.svelte";
+import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 
-/** The one blocked pop-up indication a page may show, as the Mac's BrowserBlockedPopupNotice. */
-export interface BlockedPopupNotice {
-    readonly origin: SiteOrigin;
-    readonly status: BlockedPopupStatus;
+// #region Types
+
+/** Presentation and captured document for the one held indication a page may show. */
+export interface PagePopupNotice {
+    readonly target: SiteControlTarget;
+    readonly presentation: BlockedPopupNotice;
 }
 
-/** The notice's heading, as the Mac's presentation words it. */
-export function noticeTitle(notice: BlockedPopupNotice): string {
-    return notice.status.offersAllow
-        ? `Pop-up blocked for ${notice.origin.host}`
-        : `Pop-ups allowed for ${notice.origin.host}`;
+/** The transition state and prepared presentation for a document. */
+interface PopupDocument {
+    readonly state: BlockedPopupPageState;
+    readonly notice: PagePopupNotice | null;
 }
 
-const sameOrigin = (left: SiteOrigin | null, right: SiteOrigin | null) =>
-    !!left && !!right && left.scheme === right.scheme && left.host === right.host && left.port === right.port;
-
-/** What a page needs of the window to keep its pop-up state. */
-interface PopupPage {
-    readonly pageId: string;
-    readonly spaceId: string;
-    /** The address the page's document has, for a page whose commit this window did not hear. */
-    readonly url: string | null;
+/** The last document and ledger revision queued for a page. */
+interface PopupSynchronization {
+    readonly target: SiteControlTarget;
+    readonly revision: number;
 }
+
+// #endregion
 
 /**
  * The pop-ups each page's engine blocked, and Crest's pop-up choice applied
@@ -52,163 +53,204 @@ interface PopupPage {
  * (`SiteDecision`) is what each page's engine enforces (`SetSitePermission`).
  */
 class BlockedPopups {
-    #states = new Map<string, BlockedPopupPageState>();
-    #documents = new Map<string, number>();
-    /** Whether each page's engine was last told to allow automatic pop-ups. */
-    #applied = new Map<string, boolean>();
-    /** Each page's work, in order, so an answer never lands on a newer state. */
-    #queues = new Map<string, Promise<void>>();
-    #listeners = new Set<() => void>();
-    version = 0;
+    // #region Variables
 
-    subscribe = (listener: () => void) => {
-        this.#listeners.add(listener);
-        return () => this.#listeners.delete(listener);
-    };
+    private readonly states: Map<string, PopupDocument>;
+    private readonly applied: Map<string, boolean>;
+    private readonly scheduled: Map<string, PopupSynchronization>;
+    private readonly queues: Map<string, Promise<void>>;
+    private readonly listeners: Set<() => void>;
+    private readonly readVersion: () => number;
+    private version: number;
 
-    /** The notice the page shows, or null. */
-    notice(pageId: string): BlockedPopupNotice | null {
-        const state = this.#states.get(pageId);
-        return state?.status && state.origin ? { origin: state.origin, status: state.status } : null;
+    // #endregion
+
+    // #region Constructors
+
+    public constructor() {
+        this.states = new Map();
+        this.applied = new Map();
+        this.scheduled = new Map();
+        this.queues = new Map();
+        this.listeners = new Set();
+        this.version = 0;
+        this.readVersion = reader(
+            (listener) => this.subscribe(listener),
+            () => this.version,
+        );
+    }
+
+    // #endregion
+
+    // #region Actions - Presentation
+
+    /** Follows changes to the notices the window shows. */
+    private subscribe(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => this.listeners.delete(listener);
+    }
+
+    /** The prepared notice, if it still belongs to the published document. */
+    public notice(core: CrestCore, pageId: string): PagePopupNotice | null {
+        void this.readVersion();
+        const notice = this.states.get(pageId)?.notice;
+        return notice && new AcceptedSiteAction(core, notice.target).isCurrent ? notice : null;
     }
 
     /** What the page's engine presented, for the pages this window shows. */
-    presented(core: CrestCore, presentation: EnginePresentation, page: (pageId: string) => PopupPage | null) {
+    public presented(
+        core: CrestCore,
+        presentation: EnginePresentation,
+        workspaceId: string,
+    ): Promise<void> | undefined {
         switch (presentation.$kind) {
             case "PageNavigationStarted":
-                return this.#enqueue(presentation.pageId, () =>
-                    this.#apply(core, presentation.pageId, Events.navigation),
-                );
-            case "PageNavigationCommitted": {
-                const known = page(presentation.pageId);
-                this.#documents.set(presentation.pageId, (this.#documents.get(presentation.pageId) ?? 0) + 1);
-                if (!known) return;
-                return this.#enqueue(presentation.pageId, () => this.#synchronize(core, known, presentation.url, true));
-            }
+                return this.enqueue(presentation.pageId, () => this.clear(presentation.pageId));
             case "PopupBlocked": {
-                const known = page(presentation.pageId);
-                const origin = siteOriginOf(presentation.pageUrl);
-                if (!known || !origin) return;
-                return this.#enqueue(presentation.pageId, async () => {
-                    if ((await this.#decision(core, known.spaceId, origin)).grants) return;
-                    await this.#apply(
-                        core,
-                        known.pageId,
-                        Events.blocked,
-                        String(this.#documents.get(known.pageId) ?? 0),
-                        origin,
-                    );
+                const known = core.state.pages.get(presentation.pageId);
+                if (known?.workspaceId !== workspaceId) return;
+                const target = AcceptedSiteAction.targetFor(known);
+                if (!target?.origin || known.live.url !== presentation.pageUrl) return;
+                const origin = target.origin;
+                return this.enqueue(presentation.pageId, async () => {
+                    if ((await this.decision(core, target.spaceId, origin)).grants) return;
+                    await this.apply(core, target, Events.blocked, String(target.documents), origin);
                 });
             }
             default:
         }
     }
 
-    /** A Space's choices changed: each page this window shows takes its site's pop-up choice again. */
-    permissionsChanged(core: CrestCore, pages: readonly PopupPage[]) {
+    // #endregion
+
+    // #region Actions - Permission synchronization
+
+    /** Reapplies the ledger when a page's document or the saved decisions change. */
+    public synchronizePages(core: CrestCore, pages: readonly PageState[], revision: number): void {
         for (const page of pages) {
-            this.#enqueue(page.pageId, () => this.#synchronize(core, page, page.url, false));
+            const target = AcceptedSiteAction.targetFor(page);
+            if (!target) continue;
+            const previous = this.scheduled.get(page.id);
+            const sameDocument =
+                previous?.target.documents === target.documents &&
+                previous.target.spaceId === target.spaceId &&
+                previous.target.windowId === target.windowId &&
+                AcceptedSiteAction.sameOrigin(previous.target.origin, target.origin);
+            if (sameDocument && previous?.revision === revision) continue;
+            this.scheduled.set(page.id, { target, revision });
+            void this.enqueue(page.id, async () => {
+                await this.synchronize(core, target, !sameDocument);
+            });
+        }
+        for (const pageId of this.scheduled.keys()) {
+            if (core.state.pages.has(pageId)) continue;
+            this.scheduled.delete(pageId);
+            this.applied.delete(pageId);
+            this.clear(pageId);
         }
     }
 
-    /**
-     * Allows automatic pop-ups for the site whose pop-up the page blocked, in
-     * the page's Space, and opens what the engine held, as the Mac's Allow
-     * Automatic Pop-ups does.
-     */
-    allow(core: CrestCore, page: PopupPage) {
-        return this.#enqueue(page.pageId, async () => {
-            const notice = this.notice(page.pageId);
-            if (!notice?.status.offersAllow || !sameOrigin(siteOriginOf(page.url), notice.origin)) return;
-            await core
-                .send(
-                    DecideSitePermission({
-                        spaceId: page.spaceId,
-                        origin: notice.origin,
-                        permission: SitePermission.popups,
-                        detail: null,
-                        decision: SitePermissionDecision.grantPersistently,
-                    }),
-                )
-                .catch(() => undefined);
-            await this.#synchronize(core, page, page.url, true);
-            // The engine kept the pop-ups it blocked and opens them now.
-            const opened = await core.request(ShowBlockedPopups({ pageId: page.pageId })).catch(() => false);
-            if (opened) await this.#apply(core, page.pageId, Events.popupAllowed);
+    /** Saves the allowance before asking the engine to show the held pop-ups. */
+    public allow(core: CrestCore, notice: PagePopupNotice): Promise<void> {
+        const { target } = notice;
+        return this.enqueue(target.pageId, async () => {
+            if (this.notice(core, target.pageId) !== notice || !notice.presentation.allowTitle) return;
+            if (!(await core.sendQuietly(AllowPagePopups({ target })))) return;
+            const action = new AcceptedSiteAction(core, target);
+            if (!(await this.applyPermission(action, target.pageId, true))) return;
+            const opened = await action.request(ShowBlockedPopups({ pageId: target.pageId }));
+            await this.apply(core, target, Events.permissionAllowed);
+            if (opened) await this.apply(core, target, Events.popupAllowed);
         });
     }
 
-    /** Applies Crest's pop-up choice for the page's site to its engine, and lets the notice follow it. */
-    async #synchronize(core: CrestCore, page: PopupPage, url: string | null, always: boolean) {
-        const origin = siteOriginOf(url);
-        const allows = origin ? (await this.#decision(core, page.spaceId, origin)).grants : false;
-        if (always || this.#applied.get(page.pageId) !== allows) {
-            // An engine's own blocker takes the site's own allowance, and otherwise
-            // its default of blocking. Only what it took is remembered, so a choice
-            // it refused is applied again next time.
-            const applied = await core
-                .request(
-                    SetSitePermission({
-                        pageId: page.pageId,
-                        permission: SitePermission.popups,
-                        allowed: allows ? true : null,
-                    }),
-                )
-                .catch(() => false);
-            if (applied) this.#applied.set(page.pageId, allows);
-            else this.#applied.delete(page.pageId);
-        }
-        const notice = this.notice(page.pageId);
-        if (!origin || !notice || !sameOrigin(notice.origin, origin)) return;
-        await this.#apply(core, page.pageId, allows ? Events.permissionAllowed : Events.permissionBlockedAgain);
+    /** Applies the ledger's choice to the engine and follows it in the waiting notice. */
+    private async synchronize(core: CrestCore, target: SiteControlTarget, always: boolean): Promise<void> {
+        const action = new AcceptedSiteAction(core, target);
+        if (!action.isCurrent) return;
+        const { origin, pageId, spaceId } = target;
+        const allows = origin ? (await this.decision(core, spaceId, origin)).grants : false;
+        if (always || this.applied.get(pageId) !== allows) await this.applyPermission(action, pageId, allows);
+        const notice = this.notice(core, pageId);
+        if (origin && notice && action.isCurrent)
+            await this.apply(core, target, allows ? Events.permissionAllowed : Events.permissionBlockedAgain);
     }
 
-    #decision(core: CrestCore, spaceId: string, origin: SiteOrigin) {
-        return core.query(SiteDecision({ spaceId, origin, permission: SitePermission.popups, detail: null })).then(
-            (answer) => answer.decision,
-            () => SitePermissionDecision.ask,
+    /** Applies a remembered choice only to the document that it was read for. */
+    private async applyPermission(action: AcceptedSiteAction, pageId: string, allows: boolean): Promise<boolean> {
+        const applied = await action.request(
+            SetSitePermission({
+                pageId,
+                permission: SitePermission.popups,
+                allowed: allows ? true : null,
+            }),
         );
+        if (!applied || !action.isCurrent) {
+            this.applied.delete(pageId);
+            return false;
+        }
+        this.applied.set(pageId, allows);
+        return true;
     }
 
-    /** The page's state after `event`, as the core's notice rules answer it; nothing changes where they say so. */
-    async #apply(
+    private async decision(core: CrestCore, spaceId: string, origin: SiteOrigin): Promise<SitePermissionDecision> {
+        const answer = await core.query(
+            SiteDecision({ spaceId, origin, permission: SitePermission.popups, detail: null }),
+        );
+        return answer.decision;
+    }
+
+    // #endregion
+
+    // #region Actions - State
+
+    /** Drops the old document's notice when its engine begins a navigation. */
+    private clear(pageId: string): void {
+        if (!this.states.delete(pageId)) return;
+        this.changed();
+    }
+
+    /** Prepares the core's next notice and publishes only while the document is current. */
+    private async apply(
         core: CrestCore,
-        pageId: string,
+        target: SiteControlTarget,
         event: BlockedPopupEvent,
         documentIdentifier: string | null = null,
         origin: SiteOrigin | null = null,
-    ) {
-        const state = this.#states.get(pageId) ?? BlockedPopupPageStateStatics.empty;
-        const answer = await core
-            .query(BlockedPopupTransition({ state, event, documentIdentifier, origin }))
-            .catch(() => null);
-        if (!answer?.state) return;
-        this.#states.set(pageId, answer.state);
-        this.version++;
-        for (const listener of this.#listeners) listener();
+    ): Promise<void> {
+        const action = new AcceptedSiteAction(core, target);
+        if (!action.isCurrent) return;
+        const { pageId } = target;
+        const current = this.states.get(pageId)?.state ?? BlockedPopupPageStateStatics.empty;
+        const answer = await core.query(BlockedPopupTransition({ state: current, event, documentIdentifier, origin }));
+        if (!answer.state || !action.isCurrent) return;
+        const state = answer.state;
+        const presentation =
+            state.status && state.origin
+                ? await core.query(PopupPresentation({ status: state.status, origin: state.origin }))
+                : null;
+        if (!action.isCurrent) return;
+        this.states.set(pageId, { state, notice: presentation ? { target, presentation } : null });
+        this.changed();
     }
 
-    #enqueue(pageId: string, work: () => Promise<void>): Promise<void> {
-        const next = (this.#queues.get(pageId) ?? Promise.resolve()).then(work, work);
-        this.#queues.set(
+    /** Tells the window when a notice has changed. */
+    private changed(): void {
+        this.version++;
+        for (const listener of this.listeners) listener();
+    }
+
+    /** Serializes engine work for one page. */
+    private enqueue(pageId: string, work: () => void | Promise<void>): Promise<void> {
+        const next = (this.queues.get(pageId) ?? Promise.resolve()).then(work, work);
+        this.queues.set(
             pageId,
             next.catch(() => undefined),
         );
         return next;
     }
+    // #endregion
 }
 
 /** This window's blocked pop-ups. */
 export const blockedPopups = new BlockedPopups();
-
-/** Redraws with the window's blocked pop-ups. */
-const readBlockedPopups = reader(blockedPopups.subscribe, () => blockedPopups.version);
-
-/**
- * The window's blocked pop-ups, followed by the expression that reads them:
- * call it inside the `$derived` or template expression that reads from it.
- */
-export function useBlockedPopups(): BlockedPopups {
-    readBlockedPopups();
-    return blockedPopups;
-}

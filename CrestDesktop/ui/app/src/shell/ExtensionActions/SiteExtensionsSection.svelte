@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { ExtensionChange, type SpaceState } from "@crest/contracts";
+    import { type ExtensionAction, ExtensionChange, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import { change, extensions } from "../../extensions";
@@ -22,6 +22,8 @@
         space,
         pageId,
         pageKey,
+        prepared,
+        hasInstall,
         onRun,
         onManage,
     }: {
@@ -31,6 +33,8 @@
         space: SpaceState;
         pageId: string;
         pageKey: string;
+        prepared: readonly ExtensionAction[];
+        hasInstall: boolean;
         /** Puts Site Controls away before an action runs, so its popup opens over the page. */
         onRun: (run: () => void) => void;
         onManage: () => void;
@@ -47,30 +51,35 @@
         () => space.profileId,
         () => pageId,
         () => pageKey,
+        untrack(() => prepared),
     );
     const page = $derived(actions.current.page);
 </script>
 
 <div class="site-extensions">
     <div class="site-extensions-header">
-        <span>Extensions</span>
+        <span>{SiteControlLabel.extensions.text}</span>
         <button
             type="button"
             class="site-extensions-manage"
-            aria-label="Manage Extensions"
-            title="Manage Extensions"
+            aria-label={SiteControlLabel.manageExtensions.text}
+            title={SiteControlLabel.manageExtensions.text}
             onclick={onManage}
         >
             <SymbolIcon name="plus" size={11} strokeWidth={2.5} />
         </button>
     </div>
     {#if page.length === 0}
-        <span class="site-extensions-empty">
-            <SymbolIcon name="puzzlepiece.extension" size={12} /> No extension actions for this page
-        </span>
+        {#if !hasInstall}
+            <span class="site-extensions-empty">
+                <SymbolIcon name="puzzlepiece.extension" size={12} />
+                {SiteControlLabel.noExtensionActions.text}
+            </span>
+        {/if}
     {:else}
         <div class="site-extensions-grid">
             {#each page as action (action.id)}
+                {@const pin = action.pinned ? SiteControlLabel.unpinExtension : SiteControlLabel.pinExtension}
                 <div class="site-extension">
                     <button
                         type="button"
@@ -95,8 +104,8 @@
                     <button
                         type="button"
                         class={["site-extension-pin", action.pinned && "pinned"]}
-                        aria-label={action.pinned ? `Unpin ${action.name}` : `Pin ${action.name}`}
-                        title={action.pinned ? "Unpin" : "Pin to Sidebar"}
+                        aria-label={pin.text}
+                        title={pin.text}
                         onclick={() =>
                             void change(
                                 session,

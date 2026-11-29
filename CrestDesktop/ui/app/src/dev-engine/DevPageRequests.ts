@@ -21,6 +21,7 @@ import {
     type SetSitePermission,
     type ShowBlockedPopups,
     SidePanelScope,
+    SitePermission,
     type StopMediaCapture,
     WireReader,
     WireWriter,
@@ -125,6 +126,8 @@ export class DevPageRequests implements PageRequestAnswers {
 
     /** A sandboxed frame may ask for no permission, so the site's setting has nothing to change. */
     public SetSitePermission(request: SetSitePermission): boolean {
+        if (request.permission === SitePermission.popups)
+            this.engine.siteControlsSnapshot?.wrotePopupPermission(request.pageId);
         return this.engine.pages.has(request.pageId);
     }
 
@@ -180,7 +183,8 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Actions - Pop-ups
 
     /** A sandboxed frame opens no pop-ups, so the engine blocked none. */
-    public ShowBlockedPopups(_request: ShowBlockedPopups): boolean {
+    public ShowBlockedPopups(request: ShowBlockedPopups): boolean {
+        this.engine.siteControlsSnapshot?.triedOpeningPopups(request.pageId);
         return false;
     }
 

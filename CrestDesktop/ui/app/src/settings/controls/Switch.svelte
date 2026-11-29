@@ -9,12 +9,18 @@
         onChange,
         disabled,
         label,
+        title,
+        classes = "settings-switch",
+        knobClass = "settings-switch-knob",
     }: {
         id?: string;
         checked: boolean;
         onChange: (checked: boolean) => void;
         disabled?: boolean;
         label?: string;
+        title?: string;
+        classes?: string;
+        knobClass?: string;
     } = $props();
 
     let knob: HTMLSpanElement | undefined;
@@ -28,8 +34,9 @@
     aria-checked={checked}
     aria-label={label}
     {disabled}
-    class={["settings-switch", checked && "on"]}
+    {title}
+    class={[classes, checked && "on"]}
     onclick={() => onChange(!checked)}
 >
-    <span bind:this={knob} class="settings-switch-knob"></span>
+    <span bind:this={knob} class={knobClass}></span>
 </button>

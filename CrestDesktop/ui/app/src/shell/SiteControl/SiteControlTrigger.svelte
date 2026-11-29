@@ -1,6 +1,7 @@
 <script lang="ts">
+    import { type BlockedPopupNotice, SiteControlLabel } from "@crest/contracts";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { type BlockedPopupNotice, noticeTitle } from "../blocked-popups";
 
     /**
      * The Site Controls trigger at the address field's trailing end, as the
@@ -17,7 +18,7 @@
         onToggle: () => void;
     } = $props();
 
-    const label = $derived(notice ? `${noticeTitle(notice)}. Site Controls` : "Site Controls");
+    const label = $derived(notice?.triggerTitle ?? SiteControlLabel.controls.text);
 </script>
 
 <button

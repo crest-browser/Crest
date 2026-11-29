@@ -1,9 +1,13 @@
 <script lang="ts">
-    import { type AddressLines, SidebarLabel } from "@crest/contracts";
+    import {
+        type AddressLines,
+        type BlockedPopupNotice,
+        SidebarLabel,
+        type SiteConnectionReading,
+    } from "@crest/contracts";
 
     import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { BlockedPopupNotice } from "../blocked-popups";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
     import AddressSwap from "./AddressSwap.svelte";
 
@@ -34,8 +38,7 @@
         address: string;
         displayAddress: AddressLines | null;
         site: {
-            readonly secure: boolean;
-            readonly certificate: boolean;
+            readonly connection: SiteConnectionReading | null;
             readonly reviewCertificate: () => void;
             readonly open: boolean;
             readonly notice: BlockedPopupNotice | null;
@@ -62,12 +65,8 @@
 >
     <span class="address-progress" aria-hidden="true"></span>
     <AddressSwap {swap} shows={!!site || (resident && !!address)}>
-        {#if site}
-            <AddressSecurityButton
-                secure={site.secure}
-                certificate={site.certificate}
-                onReview={site.reviewCertificate}
-            />
+        {#if site?.connection}
+            <AddressSecurityButton connection={site.connection} onReview={site.reviewCertificate} />
         {:else}
             <span class="address-glyph" aria-hidden="true">
                 <SymbolIcon name={secure ? "lock.fill" : "magnifyingglass"} size={10} strokeWidth={2.5} />

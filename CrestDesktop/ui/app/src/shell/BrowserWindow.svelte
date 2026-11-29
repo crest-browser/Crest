@@ -382,28 +382,21 @@
                 pageStills.received(presentation);
             }
             extensions.presented(session, presentation);
-            blockedPopups.presented(session.core, presentation, (pageId) => {
-                const known = session.core.state.pages.get(pageId);
-                return known && known.workspaceId === session.workspaceId
-                    ? { pageId, spaceId: known.spaceId, url: known.live.url }
-                    : null;
-            });
+            void blockedPopups.presented(session.core, presentation, session.workspaceId);
         };
         return () => {
             shell.onPresentation = undefined;
         };
     });
-    // A change to the Space's choices reaches every page's engine at once, as
-    // the Mac's pages take a changed pop-up choice.
-    const sitePermissionRevision = $derived(coreState(session).sitePermissionRevision);
+    // The engine takes each current document's saved pop-up decision.
     $effect(() => {
-        void sitePermissionRevision;
+        const model = coreState(session);
         untrack(() => {
             if (!session.shell) return;
-            const pages = [...session.core.state.pages.values()]
-                .filter((candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage)
-                .map((candidate) => ({ pageId: candidate.id, spaceId: candidate.spaceId, url: candidate.live.url }));
-            blockedPopups.permissionsChanged(session.core, pages);
+            const pages = [...model.pages.values()].filter(
+                (candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage,
+            );
+            blockedPopups.synchronizePages(session.core, pages, model.sitePermissionRevision);
         });
     });
 

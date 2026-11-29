@@ -1,33 +1,25 @@
 <script lang="ts">
+    import type { SiteConnectionReading } from "@crest/contracts";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
 
-    /**
-     * The lock a live site puts in the address field's leading slot, as the
-     * Mac's BrowserAddressSecurityButton: it shows whether the connection is
-     * secure and, where the page has a certificate, opens it.
-     */
+    /** The leading address control reads the same connection as Site Controls. */
     let {
-        secure,
-        certificate,
+        connection,
         onReview,
     }: {
-        secure: boolean;
-        certificate: boolean;
+        connection: SiteConnectionReading;
         onReview: () => void;
     } = $props();
-
-    const description = $derived(
-        !secure ? "Connection Not Secure" : certificate ? "Review Certificate" : "Connection Secure",
-    );
 </script>
 
 <button
     type="button"
-    class={["address-security", !secure && "insecure"]}
-    disabled={!certificate}
-    aria-label={description}
-    title={description}
+    class={["address-security", connection.isHazardous && "insecure"]}
+    disabled={!connection.reviewTitle}
+    aria-label={connection.addressTitle}
+    title={connection.addressTitle}
     onclick={onReview}
 >
-    <SymbolIcon name={secure ? "lock.fill" : "lock.open.fill"} size={12} />
+    <SymbolIcon name={connection.addressSymbol} size={12} />
 </button>

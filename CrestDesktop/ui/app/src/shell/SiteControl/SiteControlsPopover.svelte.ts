@@ -1,0 +1,162 @@
+import { untrack } from "svelte";
+
+import {
+    type ExtensionAction,
+    PageExtensions,
+    type SiteConnectionReading,
+    SiteControls,
+    type SiteControlsContent,
+} from "@crest/contracts";
+import { CoreFailure, CoreRejection } from "@crest/core-client";
+
+import type { Session } from "../../boot";
+import { PreparedAnswer } from "../../core/PreparedAnswer";
+import { useCoreVersion } from "../../use-core";
+import { AcceptedSiteAction } from "./AcceptedSiteAction";
+import { SiteCertificate, type SiteCertificateSource } from "./SiteCertificate.svelte";
+
+// #region Types
+
+/** The page and focus the address field currently presents. */
+export interface SiteControlsPopoverSource extends SiteCertificateSource {
+    readonly canOpen: boolean;
+}
+
+// #endregion
+
+/** Prepares Site Controls before showing it and keeps the address lock on the same classifier. */
+export class SiteControlsPopover {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly source: SiteControlsPopoverSource;
+    private readonly pageId: string | null;
+    private generation: number;
+    private opening: boolean;
+
+    /** The shared native certificate handle. */
+    public readonly certificate: SiteCertificate;
+
+    /** The platform's page-action slot for the prepared first frame. */
+    public preparedExtensions: readonly ExtensionAction[];
+
+    /** The prepared first frame, only present while the popover is open. */
+    public prepared: PreparedAnswer<SiteControls> | null;
+
+    /** Uses the published reading for the platform's current certificate fact. */
+    public get reading(): SiteConnectionReading | null {
+        const document = this.source.page?.siteControlDocument;
+        if (!document) return null;
+        return this.certificate.hasCertificate ? document.withCertificate : document.withoutCertificate;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Follows the address field's current page. */
+    public constructor(session: Session, source: SiteControlsPopoverSource) {
+        this.session = session;
+        this.source = source;
+        this.generation = 0;
+        this.opening = false;
+        this.pageId = $derived(this.source.page?.id ?? null);
+        this.preparedExtensions = [];
+        this.prepared = $state.raw(null);
+        this.certificate = new SiteCertificate(session, source);
+        $effect(() => {
+            void this.pageId;
+            void this.source.canOpen;
+            untrack(() => this.close());
+        });
+    }
+
+    // #endregion
+
+    // #region Actions - Presenting
+
+    /** Opens only after one coherent core answer for the current document has arrived. */
+    public toggle(): void {
+        if (this.prepared || this.opening) {
+            this.close();
+            return;
+        }
+        if (!this.source.canOpen) return;
+        void this.prepare(++this.generation);
+    }
+
+    /** Discards the pending or displayed answer. */
+    public close(): void {
+        this.generation++;
+        this.opening = false;
+        this.prepared = null;
+        this.preparedExtensions = [];
+    }
+
+    /** The query the open surface keeps current while it is mounted. */
+    public question(): SiteControls | null {
+        return this.pageId
+            ? SiteControls({
+                  windowId: this.session.windowId,
+                  pageId: this.pageId,
+                  hasCertificate: this.certificate.hasCertificate,
+              })
+            : null;
+    }
+
+    /** Confirms a held answer is still for a page this window shows. */
+    public canShow(content: SiteControlsContent): boolean {
+        void useCoreVersion(this.session);
+        return (
+            this.source.canOpen &&
+            content.target.pageId === this.pageId &&
+            new AcceptedSiteAction(this.session.core, content.target).isCurrent
+        );
+    }
+
+    /** Retries an invalidated preparation while the same open is still pending. */
+    private async prepare(generation: number): Promise<void> {
+        this.opening = true;
+        try {
+            while (this.generation === generation) {
+                const question = this.question();
+                if (!question) return;
+                const prepared = await PreparedAnswer.ask(this.session.core, question);
+                if (this.generation !== generation) return;
+                if (prepared.isStale || question.hasCertificate !== this.certificate.hasCertificate) continue;
+                if (!this.canShow(prepared.answer)) return;
+                const version = this.session.core.state.version;
+                const extensions = await this.extensionActions(prepared.answer);
+                if (this.generation !== generation) return;
+                if (
+                    this.session.core.state.version !== version ||
+                    question.hasCertificate !== this.certificate.hasCertificate
+                )
+                    continue;
+                if (this.canShow(prepared.answer)) {
+                    this.preparedExtensions = extensions;
+                    this.prepared = prepared;
+                }
+                return;
+            }
+        } catch (error) {
+            if (!(error instanceof CoreRejection)) throw error;
+        } finally {
+            if (this.generation === generation) this.opening = false;
+        }
+    }
+
+    /** Prepares the platform's page-action slot where the answer offers it. */
+    private async extensionActions(content: SiteControlsContent): Promise<readonly ExtensionAction[]> {
+        if (!this.session.shell || !content.showsExtensions) return [];
+        try {
+            const answer = await this.session.core.request(PageExtensions({ pageId: content.target.pageId }));
+            return answer.actions;
+        } catch (error) {
+            if (!(error instanceof CoreFailure)) throw error;
+            return [];
+        }
+    }
+
+    // #endregion
+}

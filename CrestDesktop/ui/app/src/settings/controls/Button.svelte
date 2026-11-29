@@ -7,14 +7,27 @@
         onClick,
         destructive,
         disabled,
+        label,
+        title,
+        classes = "settings-button",
     }: {
         children?: Snippet;
         onClick: () => void;
         destructive?: boolean;
         disabled?: boolean;
+        label?: string;
+        title?: string;
+        classes?: string;
     } = $props();
 </script>
 
-<button type="button" class={["settings-button", destructive && "destructive"]} {disabled} onclick={onClick}>
+<button
+    type="button"
+    class={[classes, destructive && "destructive"]}
+    {disabled}
+    aria-label={label}
+    {title}
+    onclick={onClick}
+>
     {@render children?.()}
 </button>
