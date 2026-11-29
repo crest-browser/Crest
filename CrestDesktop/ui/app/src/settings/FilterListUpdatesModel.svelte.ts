@@ -2,7 +2,7 @@ import { type FilterLists, RefreshFilterLists, SettingsLabel } from "@crest/cont
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { filterListUpdater } from "../filter-lists";
+import { FilterListUpdater } from "../FilterListUpdater";
 import { coreState } from "../use-core";
 
 // #region Types
@@ -96,7 +96,7 @@ export class FilterListUpdatesModel {
         }
         this.isUpdating = true;
         try {
-            await filterListUpdater?.check();
+            await FilterListUpdater.current?.check();
         } finally {
             this.isUpdating = false;
         }

@@ -46,7 +46,7 @@ import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
 import type { ExtensionSnapshotFixture } from "./dev-engine/ExtensionSnapshotFixture";
-import { startFilterListUpdates } from "./filter-lists";
+import { FilterListUpdater } from "./FilterListUpdater";
 import { PracticeSession } from "./guide/PracticeSession.svelte";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
@@ -300,7 +300,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     if (shell) {
         closesThroughCore(core, shell, windowId, closing, setup);
         // Crest's Chromium downloads the filter lists, as the Mac app does.
-        startFilterListUpdates(core, shell);
+        FilterListUpdater.start(core, shell);
         // An installed Crest updates itself; the launch's window checks on schedule.
         void softwareUpdates.start(shell, core, launches);
     }

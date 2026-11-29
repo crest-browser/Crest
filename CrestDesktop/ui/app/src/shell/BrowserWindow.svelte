@@ -44,7 +44,7 @@
     import { Browsing } from "../browsing";
     import { Downloads } from "../Downloads.svelte";
     import { extensions } from "../extensions";
-    import { opensExternal } from "../external-opening";
+    import { ExternalOpening } from "../ExternalOpening";
     import { presentationPickup } from "../motion";
     import { CommandPalette } from "../palette/CommandPalette";
     import { WindowSettings } from "../settings/WindowSettings";
@@ -199,7 +199,7 @@
     );
     // Links and documents other apps hand Crest open where the core places
     // them, once the window shows the browser rather than first-run Setup.
-    $effect(() => untrack(() => opensExternal(session)));
+    $effect(() => untrack(() => ExternalOpening.hear(session)));
 
     // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
     const spaceIds = $derived(spaces.map((candidate) => candidate.id).join());
