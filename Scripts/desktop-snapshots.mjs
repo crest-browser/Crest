@@ -1856,6 +1856,7 @@ class SceneCatalog {
         list.push(...this.appearanceScenes());
         list.push(...this.colourScenes());
         list.push(...this.windowMenuScenes());
+        list.push(...this.spaceQuestionScenes());
         return list;
     }
 
@@ -3128,6 +3129,72 @@ class SceneCatalog {
             `${popoverLabel} popover dismissed`,
         );
         await page.waitUntilIdle();
+    }
+
+    /**
+     * Scenes exercising Space group confirmations produced by the core: confirming a join
+     * (leaving the Space as a Sub-Space in the sidebar and Settings), asking to separate
+     * that Sub-Space, and asking to delete the primary that now leads it.
+     */
+    spaceQuestionScenes() {
+        const menuGone = `!document.querySelector('[role="menu"]')`;
+        const sheetShown = `Boolean(document.querySelector('.sheet-backdrop')) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
+        const sheetGone = `!document.querySelector('.sheet-backdrop')`;
+        const spaceMenuButton = `document.querySelector('[data-testid="space-settings-menu"]')`;
+
+        return [
+            new Scene("space-join-confirmed", ColorScheme.light, async (page) => {
+                await page.clickMenuItem("Space 2");
+                await page.waitForCondition(menuGone, 5000, "locked space switcher closed");
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector('[data-testid="settings"]');
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Space 3");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Make Sub-Space of");
+                await page.waitForMenu(2);
+                await page.clickMenuItem("Space 2");
+                await page.waitForCondition(sheetShown, 5000, "join question");
+                await page.waitUntilIdle();
+                const confirm = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Make Sub-Space")`;
+                await page.clickElement(confirm, "Make Sub-Space");
+                await page.waitForCondition(sheetGone, 5000, "join question closed");
+                await page.waitForCondition(
+                    `document.querySelectorAll('[data-testid^="space-group-crest-"]').length === 2`,
+                    10_000,
+                    "Space 3 joined Space 2's group",
+                );
+                await page.waitForCondition(`!document.querySelector(".notices .notice")`, 10_000, "notices gone");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-separate-space-question", ColorScheme.light, async (page) => {
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Separate from “Space 2”…");
+                await page.waitForCondition(sheetShown, 5000, "separation question");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-delete-primary-with-subspace-question", ColorScheme.light, async (page) => {
+                const cancel = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Cancel")`;
+                await page.clickElement(cancel, "Cancel");
+                await page.waitForCondition(sheetGone, 5000, "separation question closed");
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Space 2");
+                await page.waitUntilIdle();
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Delete “Space 2”…");
+                await page.waitForSelector('[data-testid="space-deletion-successor"]');
+                await page.waitForCondition(sheetShown, 5000, "primary deletion question");
+                await page.waitUntilIdle();
+            }),
+        ];
     }
 
     // #endregion
