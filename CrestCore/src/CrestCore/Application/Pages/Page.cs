@@ -69,7 +69,7 @@ internal sealed class Page {
                 WindowId: WindowId, Revision: SiteControlRevision, Origin: SiteControlOrigin,
                 WithoutCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: false),
                 WithCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: true),
-                IsErrorPage: SiteControlShowsError)
+                IsErrorPage: SiteControlShowsError, ListingExtensionId: SiteControlListingExtensionId)
                 : null;
             return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl);
         }
@@ -119,6 +119,9 @@ internal sealed class Page {
     private string? documentUrl;
     private SiteOrigin? documentOrigin;
 
+    /// The extension named by the last committed address, including same-document moves.
+    private string? siteControlListingExtensionId;
+
     /// The Windows panel's identity includes failures that replaced the document.
     private long siteControlRevision;
 
@@ -130,6 +133,11 @@ internal sealed class Page {
 
     /// An error document never inherits the previous site's address or authority.
     internal string? SiteControlAddress => SiteControlShowsError ? null : DocumentAddress;
+
+    /// The current listing ID both the offer and the platform's pre-dispatch check read.
+    internal string? SiteControlListingExtensionId => SiteControlAddress is { } address
+        ? PublishesSiteControlDocument ? siteControlListingExtensionId : new StoreListingExtension(Address: address).Recognize()
+        : null;
 
     /// The origin of the document the panel can act on.
     internal SiteOrigin? SiteControlOrigin => SiteControlAddress is { } address
@@ -149,8 +157,10 @@ internal sealed class Page {
         private set {
             if (documentUrl == value) return;
             documentUrl = value;
-            if (PublishesSiteControlDocument)
+            if (PublishesSiteControlDocument) {
                 documentOrigin = value is null ? null : new WebAddress(value).Origin;
+                siteControlListingExtensionId = value is null ? null : new StoreListingExtension(Address: value).Recognize();
+            }
         }
     }
 

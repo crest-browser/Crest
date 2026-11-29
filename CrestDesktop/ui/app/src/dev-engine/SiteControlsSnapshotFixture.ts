@@ -1,8 +1,10 @@
-import { type CertificateChain, PopupBlocked } from "@crest/contracts";
+import { type CertificateChain, NavigationCommitted, PopupBlocked } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
 import type { Session } from "../boot";
+import { extensions } from "../extensions";
 import { blockedPopups } from "../shell/blocked-popups";
+import { AcceptedSiteAction } from "../shell/SiteControl/AcceptedSiteAction";
 import type { DevEngine } from "./DevEngine";
 
 /** Supplies page readings and reports that a sandboxed frame cannot produce. */
@@ -93,6 +95,26 @@ export class SiteControlsSnapshotFixture {
         const pageUrl = this.development.pages.get(pageId)?.url;
         if (!pageUrl) return;
         await blockedPopups.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
+    }
+
+    /** Captures a listing, moves within its document, and invokes the same guard as a tile click. */
+    public async skipsMovedListing(session: Session, pageId: string, first: string, next: string): Promise<boolean> {
+        if (!this.registered) throw new Error("The snapshot engine is not registered.");
+        await this.registered.report(NavigationCommitted({ pageId, url: first, sameDocument: false }));
+        const page = session.core.state.pages.get(pageId);
+        const target = page && AcceptedSiteAction.targetFor(page);
+        const id = page?.siteControlDocument?.listingExtensionId;
+        if (!target || !id) return false;
+        const action = new AcceptedSiteAction(session.core, target);
+        if (!action.namesListing(id)) return false;
+
+        await this.registered.report(NavigationCommitted({ pageId, url: next, sameDocument: true }));
+        const nextId = session.core.state.pages.get(pageId)?.siteControlDocument?.listingExtensionId;
+        if (!action.isCurrent || !nextId || nextId === id) return false;
+
+        const revision = extensions.version;
+        action.installListing(session, id);
+        return extensions.version === revision;
     }
 
     // #endregion

@@ -142,6 +142,25 @@ public sealed partial class BrowserContractsTests {
         host.RefusesReading();
     }
 
+    /// A same-document move changes the listing without changing the page's action target.
+    [Fact]
+    public void ASameDocumentListingMoveMakesTheOldOfferMismatch() {
+        using var host = new SiteControlsHost();
+        const string firstAddress = "https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const string nextAddress = "https://chromewebstore.google.com/detail/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+
+        host.Navigate(firstAddress);
+        var first = Assert.IsType<StoreListingInstall>(host.Read().Install);
+        host.App.Report(host.Engine, new NavigationCommitted(PageId: host.Page, Url: nextAddress, SameDocument: true));
+        var published = Assert.Single(host.App.Drain().OfType<PageChanged>()).Page.SiteControlDocument;
+        var next = Assert.IsType<StoreListingInstall>(host.Read().Install);
+
+        Assert.Equal(first.Target, next.Target);
+        Assert.NotEqual(first.ExtensionId, next.ExtensionId);
+        Assert.Equal(next.ExtensionId, published!.ListingExtensionId);
+        Assert.NotEqual(first.ExtensionId, published.ListingExtensionId);
+    }
+
     /// A single classifier serves the lock and the panel from the same reading.
     [Fact]
     public void ConnectionReadingsAgreeAndOnlyOfferAReportedCertificate() {

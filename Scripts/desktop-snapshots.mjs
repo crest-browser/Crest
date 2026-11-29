@@ -2230,6 +2230,7 @@ class SceneCatalog {
         list.push(...this.crestGeometryScenes());
         list.push(...this.siteControlsDocumentScenes());
         list.push(...this.siteControlsPreparationScenes());
+        list.push(...this.siteControlsListingScenes());
         return list;
     }
 
@@ -4167,6 +4168,25 @@ class SceneCatalog {
                     before.permissions !== settled.permissions || before.opens !== settled.opens) {
                     throw new Error("A popup request reached the engine after its document changed.");
                 }
+            }),
+        ];
+    }
+
+    /** Verifies that a retained offer cannot start an install after an in-document listing move. */
+    siteControlsListingScenes() {
+        const { url } = OfflineFixtures.pages[1];
+        const first = "https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+        const next = "https://chromewebstore.google.com/detail/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+        return [
+            new Scene("site-controls-stale-listing-install", ColorScheme.light, async (page) => {
+                const skipped = await page.callInSession(`(session) => {
+                    const page = [...session.core.state.pages.values()].find((candidate) =>
+                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
+                    if (!page) throw new Error("The preceding navigation's page was not found.");
+                    return session.engine.siteControlsSnapshot.skipsMovedListing(
+                        session, page.id, ${JSON.stringify(first)}, ${JSON.stringify(next)});
+                }`);
+                if (!skipped) throw new Error("A stale listing offer was not fenced from installation.");
             }),
         ];
     }

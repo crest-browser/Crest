@@ -94,7 +94,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
 
     /// The existing extensions authority decides whether this Space may install.
     private static StoreListingInstall? Listing(CrestApp app, Page page, SiteControlTarget target) =>
-        page.DocumentAddress is { } address && new StoreListingExtension(Address: address).Recognize() is { } id
+        page.SiteControlListingExtensionId is { } id
             && app.Extensions.Refusal(page.SpaceId, page.Engine.Kind) is null
             ? new(Title: new SiteControlLabelText(Label: SiteControlLabel.InstallExtension), Target: target, ExtensionId: id)
             : null;

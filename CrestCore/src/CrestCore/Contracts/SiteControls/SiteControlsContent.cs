@@ -11,7 +11,8 @@ public sealed record StoreListingMatch(string? ExtensionId);
 
 /// A document revision published alongside the Windows page's live state.
 public sealed record SiteControlDocument(Guid WindowId, long Revision, SiteOrigin? Origin,
-    SiteConnectionReading WithoutCertificate, SiteConnectionReading WithCertificate, bool IsErrorPage = false);
+    SiteConnectionReading WithoutCertificate, SiteConnectionReading WithCertificate, bool IsErrorPage = false,
+    string? ListingExtensionId = null);
 
 /// The site's blocking switch and its label.
 public sealed record SiteBlockingReading(SettingsText Title, SettingsText AccessibilityTitle, SettingsSwitchControl Switch);

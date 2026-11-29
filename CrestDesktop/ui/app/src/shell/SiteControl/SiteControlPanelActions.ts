@@ -10,7 +10,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
-import { extensions } from "../../extensions";
 import { notices } from "../../notices";
 import { WindowSettings } from "../../settings/WindowSettings";
 import { blockedPopups, type PagePopupNotice } from "../blocked-popups";
@@ -102,10 +101,9 @@ export class SiteControlPanelActions {
     public install(offer: StoreListingInstall): void {
         this.popover.close();
         const { target, extensionId } = offer;
-        requestAnimationFrame(() => {
-            if (new AcceptedSiteAction(this.session.core, target).isCurrent)
-                void extensions.install(this.session, extensionId, target.spaceId, [], target.pageId);
-        });
+        requestAnimationFrame(() =>
+            new AcceptedSiteAction(this.session.core, target).installListing(this.session, extensionId),
+        );
     }
 
     // #endregion

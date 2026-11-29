@@ -9,6 +9,9 @@ import type {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
+import type { Session } from "../../boot";
+import { extensions } from "../../extensions";
+
 // #region Types
 
 /** Direct page work a Site Controls action may perform after the core accepts it. */
@@ -78,6 +81,20 @@ export class AcceptedSiteAction {
     public request(request: SitePageRequest): Promise<boolean> {
         if (request.pageId !== this.target.pageId || !this.isCurrent) return Promise.resolve(false);
         return this.core.request(request).catch(() => false);
+    }
+
+    /** Whether the current address still names the extension this offer named. */
+    public namesListing(extensionId: string): boolean {
+        return (
+            this.isCurrent &&
+            this.core.state.pages.get(this.target.pageId)?.siteControlDocument?.listingExtensionId === extensionId
+        );
+    }
+
+    /** Checks the listing and starts the existing install in the same task. */
+    public installListing(session: Session, extensionId: string): void {
+        if (!this.namesListing(extensionId)) return;
+        void extensions.install(session, extensionId, this.target.spaceId, [], this.target.pageId);
     }
 
     // #endregion
