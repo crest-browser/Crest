@@ -11,9 +11,9 @@ public sealed class CrestChargeLayout {
 
     #region Static Variables
 
-    public static readonly CrestChargeLayout Single = new(Kinds.Single, "single", "One", CrestVocabulary.Baseline);
-    public static readonly CrestChargeLayout Paired = new(Kinds.Paired, "paired", "Two", CrestVocabulary.Baseline);
-    public static readonly CrestChargeLayout Trio = new(Kinds.Trio, "trio", "Three", CrestVocabulary.Baseline);
+    public static readonly CrestChargeLayout Single = new(Kinds.Single, "single", "One", CrestVocabulary.Baseline, isOffered: true);
+    public static readonly CrestChargeLayout Paired = new(Kinds.Paired, "paired", "Two", CrestVocabulary.Baseline, isOffered: true);
+    public static readonly CrestChargeLayout Trio = new(Kinds.Trio, "trio", "Three", CrestVocabulary.Baseline, isOffered: true);
     public static readonly CrestChargeLayout Quad = new(Kinds.Quad, "quad", "Four", CrestVocabulary.Studio);
     public static readonly CrestChargeLayout Ring = new(Kinds.Ring, "ring", "Ring", CrestVocabulary.Studio);
 
@@ -33,15 +33,19 @@ public sealed class CrestChargeLayout {
     /// The first vocabulary that draws it.
     public CrestVocabulary DrawnSince { get; }
 
+    /// Whether More Customization offers this arrangement in the gallery, as the Mac's `CrestChargeLayout.offered`.
+    public bool IsOffered { get; }
+
     #endregion
 
     #region Constructors
 
-    private CrestChargeLayout(Kinds kind, string name, string title, CrestVocabulary drawnSince) {
+    private CrestChargeLayout(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isOffered = false) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
+        IsOffered = isOffered;
     }
 
     #endregion

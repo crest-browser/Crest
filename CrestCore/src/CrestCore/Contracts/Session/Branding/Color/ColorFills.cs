@@ -45,9 +45,29 @@ public sealed record SpacePaint(IReadOnlyList<DrawnFill> Wells, IReadOnlyList<Dr
     IReadOnlyList<DrawnFill> CrestEntries, BrandColor Primary, SpaceTextTone ToneOverPrimary,
     SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow);
 
+/// <summary>One color layer of a crest as the Studio's stage shows it: its drawn fill, whether the
+/// look draws it, the step that enables it, its caption and its hint.</summary>
+public sealed record CrestLayerPaint(CrestLayer Layer, DrawnFill Fill, bool IsDrawn, CrestStudioStep EnablingStep,
+    StudioText Title, StudioText EnablingHint);
+
+/// A house's tile in the template gallery: the house and its look's paint.
+public sealed record HouseTilePaint(SpaceHouse House, SpacePaint Paint);
+
+/// A palette's tile in the palette picker: the palette and its drawn Background and Accent fills.
+public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background, DrawnFill Accent);
+
 #endregion
 
 #region Answers
+
+/// <summary>What the appearance editor and Crest Studio show for a Space's look: which house, palette
+/// and finish it wears, the starting look it resets to, whether its crest follows the Space's colors,
+/// whether its sidebar draws a pattern, and each crest layer's swatch and captions.</summary>
+public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? WornPalette, CrestFinishChoice? WornFinish,
+    SpaceBranding? StartingLook, bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers);
+
+/// What every house and palette tile draws, in picker order.
+public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);
 
 /// One Space of a workspace as a dark window that dims Space colors draws it.
 public sealed record DimmedSpace(Guid SpaceId, SpacePaint Paint);

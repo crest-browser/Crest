@@ -178,6 +178,19 @@ public sealed class SpaceHouse {
 
     #region Actions - Starting
 
+    /// Whether `branding` still wears this house's look unchanged, as the Mac's `SpaceHouse.isWorn(by:)`.
+    internal bool IsWorn(SpaceBranding branding) {
+        ArgumentNullException.ThrowIfNull(branding);
+        var crest = branding.Crest with { StartingPresetId = null };
+        return branding.HasCustomAppearance != true
+            && branding.IconStyle == SpaceIconStyle.LayeredCrest
+            && branding.Colors == Look.Colors
+            && Equals(branding.ColorGradients, Look.ColorGradients)
+            && branding.ThemeMode == Look.ThemeMode
+            && (Look.ThemeMode == SpaceThemeMode.Gradient || branding.BannerPattern == Look.BannerPattern)
+            && crest == Look.Crest;
+    }
+
     /// <summary>`branding` starting over from the house as a template, a full
     /// set: its colors and the gradients they run on into, its texture and
     /// sidebar, and its arms as the Space's icon, keeping the Space's own

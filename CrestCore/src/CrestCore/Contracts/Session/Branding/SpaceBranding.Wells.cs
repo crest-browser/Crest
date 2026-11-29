@@ -33,6 +33,15 @@ public sealed partial record SpaceBranding {
     /// Whether the sidebar draws a pattern, which shows the Pattern color.
     internal bool ShowsPattern => ThemeMode == SpaceThemeMode.Banner && BannerPattern != SpaceBannerPattern.Solid;
 
+    /// Whether the crest wears the Space's colors, each layer its role's, as the Mac's `crestFollowsSpace`.
+    internal bool CrestFollowsSpace =>
+        Crest.Palette is null && CrestLayer.All.All(layer => layer.ColorIndex(Crest) == layer.Role.Slot);
+
+    /// Whether every crest layer already has a palette entry of its own, as the Mac's `hasLayeredCrestPalette`.
+    private bool HasLayeredCrestPalette =>
+        Crest.Palette?.Colors.Count == CrestLayer.All.Count
+        && CrestLayer.All.All(layer => layer.ColorIndex(Crest) == layer.Slot);
+
     #endregion
 
     #region Actions - Fills
@@ -83,6 +92,55 @@ public sealed partial record SpaceBranding {
         while (colors.Count <= slot) colors.Add(colors.LastOrDefault() ?? first);
         colors[slot] = first;
         return this with { Colors = new(colors), ColorGradients = Gradients(ColorGradients, fill, slot), HasCustomAppearance = true };
+    }
+
+    /// This look drawing `pattern` on the sidebar, in the Space's wells, as the Mac's `wearPattern(_:)`.
+    /// The solid sidebar takes its Pattern back as a shade of its Background.
+    internal SpaceBranding WearingPattern(SpaceBannerPattern pattern) {
+        ArgumentNullException.ThrowIfNull(pattern);
+        var look = ThemeMode == SpaceThemeMode.Gradient ? WithBackgroundFill(BackgroundFill) : this;
+        look = look with { BannerPattern = pattern };
+        if (pattern == SpaceBannerPattern.Solid) look = look.WithSlotFill(look.BackgroundFill.Shaded, SpaceWell.Pattern.Slot);
+        return look with { HasCustomAppearance = true };
+    }
+
+    /// This look with the crest wearing the Space's colors again, each layer its role's, as the Mac's
+    /// `followSpaceColors()`.
+    internal SpaceBranding FollowingSpaceColors() {
+        var crest = CrestLayer.All.Aggregate(Crest with { Palette = null, PaletteGradients = null },
+            (current, layer) => layer.WithColorIndex(current, layer.Role.Slot));
+        return this with { Crest = crest, HasCustomAppearance = true };
+    }
+
+    /// This look with `layer` painted `fill`, as the Mac's `setForgeFill(_:of:)`. An icon's figure
+    /// paints the Accent. The first time a crest layer is painted, the crest takes a palette of its own
+    /// with an entry for each layer, copied from what each layer wears, gradients too.
+    internal SpaceBranding WithCrestLayerFill(CrestLayer layer, ColorFill fill) {
+        ArgumentNullException.ThrowIfNull(layer);
+        ArgumentNullException.ThrowIfNull(fill);
+        if (IconStyle == SpaceIconStyle.SimpleSymbol && layer.IsIconFigure) return WithAccentFill(fill);
+        var wornGradients = HasLayeredCrestPalette
+            ? Crest.PaletteGradients
+            : new PaletteGradients([.. CrestLayer.All.Select(each => CrestEntryFill(each.ColorIndex(Crest)).GradientAfterFirst)]);
+        var crest = Crest;
+        if (!HasLayeredCrestPalette) {
+            var source = Crest.LayerColors(Colors);
+            BrandColor[] wornColors = [.. CrestLayer.All.Select(each => {
+                int index = each.ColorIndex(crest);
+                return index >= 0 && index < source.Count ? source[index] : source[0];
+            })];
+            crest = CrestLayer.All.Aggregate(crest with { Palette = new(wornColors) },
+                (current, each) => each.WithColorIndex(current, each.Slot));
+        }
+        List<BrandColor> palette = [.. crest.Palette!.Colors];
+        palette[layer.Slot] = fill.Colors[0];
+        return this with {
+            Crest = crest with {
+                Palette = new(palette),
+                PaletteGradients = Gradients(wornGradients, fill, layer.Slot)
+            },
+            HasCustomAppearance = true
+        };
     }
 
     /// `gradients` with the gradient `fill` makes at `slot`, or null when every slot is plain.

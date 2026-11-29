@@ -8,6 +8,9 @@ namespace CrestCore.Contracts;
 public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKind Kind, double Degrees) {
     #region Static Variables
 
+    /// The fewest colors a fill holds.
+    public const int MinimumColors = 1;
+
     /// The most colors a gradient holds.
     public const int MaximumColors = 3;
 
@@ -32,16 +35,7 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     } = Kept(Colors);
 
     /// Whether the fill is a gradient rather than one color.
-    [Resolved]
-    public bool IsGradient => Colors.Count > 1;
-
-    /// Whether a color well can add a color to the fill.
-    [Resolved]
-    public bool CanAddColor => Colors.Count < MaximumColors;
-
-    /// Whether a color well can take a color out of the fill.
-    [Resolved]
-    public bool CanRemoveColor => Colors.Count > 1;
+    internal bool IsGradient => Colors.Count > MinimumColors;
 
     /// The fill a step off itself, each color shaded as the harmony shades it, running the same way.
     internal ColorFill Shaded => this with { Colors = [.. Colors.Select(ColorHarmony.Shade)] };
@@ -80,7 +74,7 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// moved it since; or else a third that carries on the person's two. A fill that holds
     /// <see cref="MaximumColors"/> stays as it is.</summary>
     internal ColorFill Harmonized(bool crestPlacedSecond) {
-        if (!CanAddColor) return this;
+        if (Colors.Count >= MaximumColors) return this;
         if (!IsGradient) return this with { Colors = [Colors[0], ColorHarmony.Run(Colors[0])[0]] };
         return crestPlacedSecond
             ? this with { Colors = [Colors[0], .. ColorHarmony.Run(Colors[0])] }

@@ -49,6 +49,14 @@ public sealed record SpaceCrest(
 
     #endregion
 
+    #region Variables
+
+    /// The figure this crest draws: a custom charge when one was chosen, else the heraldic symbol, as the
+    /// Mac's `SpaceCrest.resolvedCharge`.
+    internal CrestCharge ResolvedCharge => Charge ?? new(CrestChargeKind.Heraldic, Symbol);
+
+    #endregion
+
     #region Actions - Compositions
 
     /// <summary>A plain-field crest with no ordinary, charged with <paramref name="figure"/>.
@@ -69,13 +77,17 @@ public sealed record SpaceCrest(
 
     #region Actions - Colors
 
+    /// The colors this crest's layer indices point into, as the Mac's `layerColors(spaceColors:)`.
+    internal IReadOnlyList<BrandColor> LayerColors(ColorPalette spaceColors) {
+        ArgumentNullException.ThrowIfNull(spaceColors);
+        if (Palette is { Colors.Count: > 0 } palette) return palette.Colors;
+        return spaceColors.Colors.Count > 0 ? spaceColors.Colors : [SpaceBranding.DefaultColor];
+    }
+
     /// How many colors this crest's layer indices point into, as the Mac's `layerColors(spaceColors:)`
     /// counts them: its own palette's when it keeps one with a color, else the Space's, and never fewer
     /// than one.
-    internal int LayerColorCount(ColorPalette spaceColors) {
-        ArgumentNullException.ThrowIfNull(spaceColors);
-        return Palette is { Colors.Count: > 0 } palette ? palette.Colors.Count : Math.Max(spaceColors.Colors.Count, 1);
-    }
+    internal int LayerColorCount(ColorPalette spaceColors) => LayerColors(spaceColors).Count;
 
     #endregion
 }

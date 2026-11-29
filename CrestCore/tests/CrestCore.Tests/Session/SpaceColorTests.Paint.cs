@@ -182,9 +182,11 @@ public sealed partial class SpaceColorTests {
 
     /// The sum of every number a look holds, as the generator sums the looks it hands the Mac.
     private static double Sum(SpaceBranding look) => Sum(look.Colors.Colors) + Sum(look.ColorGradients) + look.GradientAngle
-        + look.BannerStrength + look.ReadabilityFade + (look.SymbolColor is { } symbol ? Sum([symbol]) : 0)
+        + look.BannerStrength + look.ReadabilityFade + look.TextureStrength + (look.SymbolColor is { } symbol ? Sum([symbol]) : 0)
         + (look.SymbolGradient is { } gradient ? Sum(gradient) : 0) + Sum(look.Crest.Palette?.Colors ?? [])
-        + Sum(look.Crest.PaletteGradients);
+        + Sum(look.Crest.PaletteGradients) + look.Crest.BackplateColorIndex + look.Crest.SecondaryFieldColorIndex
+        + look.Crest.OrdinaryColorIndex + look.Crest.TrimColorIndex + look.Crest.SymbolColorIndex + look.Crest.EdgeColorIndex
+        + look.Crest.EdgeWidth + look.Crest.DivisionCount + look.Crest.TrimWeight + look.Crest.ChargeScale;
 
     private static double Sum(IEnumerable<BrandColor> colors) => colors.Sum(color => color.Red + color.Green + color.Blue + color.Alpha);
 

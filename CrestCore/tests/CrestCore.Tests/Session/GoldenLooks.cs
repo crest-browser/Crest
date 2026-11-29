@@ -52,6 +52,51 @@ internal sealed class GoldenLooks {
         if (variant["symbolColor"] is { } symbol) {
             look = look with { SymbolColor = Color(symbol), SymbolGradient = Gradient(variant["symbolGradient"], house) };
         }
+        if (variant["iconStyle"] is { } iconStyle)
+            look = look with { IconStyle = SpaceIconStyle.Named(iconStyle.GetValue<string>())! };
+        if (variant["startingPresetIds"] is { } presets) {
+            var listed = presets.AsArray();
+            look = look with { Crest = look.Crest with { StartingPresetId = listed[house % listed.Count]?.GetValue<string>() } };
+        }
+        if (variant["backplates"] is { } backplates) {
+            var listed = backplates.AsArray();
+            look = look with { Crest = look.Crest with { Backplate = CrestBackplate.Named(listed[house % listed.Count]!.GetValue<string>())! } };
+        }
+        if (variant["fieldDivisions"] is { } divisions) {
+            var listed = divisions.AsArray();
+            look = look with {
+                Crest = look.Crest with { FieldDivision = CrestFieldDivision.Named(listed[house % listed.Count]!.GetValue<string>())! }
+            };
+        }
+        if (variant["ordinaries"] is { } ordinaries) {
+            var listed = ordinaries.AsArray();
+            look = look with { Crest = look.Crest with { Ordinary = CrestOrdinary.Named(listed[house % listed.Count]!.GetValue<string>())! } };
+        }
+        if (variant["trims"] is { } trims) {
+            var listed = trims.AsArray();
+            look = look with { Crest = look.Crest with { Trim = CrestTrim.Named(listed[house % listed.Count]!.GetValue<string>())! } };
+        }
+        if (variant["edgeWidths"] is { } edgeWidths) {
+            var listed = edgeWidths.AsArray();
+            look = look with { Crest = look.Crest with { EdgeWidth = listed[house % listed.Count]!.GetValue<double>() } };
+        }
+        if (variant["showsOutlines"] is { } outlines) {
+            var listed = outlines.AsArray();
+            look = look with { Crest = look.Crest with { ShowsOutline = listed[house % listed.Count]!.GetValue<bool>() } };
+        }
+        if (variant["chargeKinds"] is { } charges) {
+            var listed = charges.AsArray();
+            var kind = listed[house % listed.Count] is { } name ? CrestChargeKind.Named(name.GetValue<string>()) : null;
+            look = look with { Crest = look.Crest with { Charge = kind is null ? null : new CrestCharge(kind) } };
+        }
+        if (variant["finishes"] is { } finishes) {
+            var listed = finishes.AsArray();
+            look = look with { Crest = look.Crest with { Finish = CrestFinish.Named(listed[house % listed.Count]!.GetValue<string>())! } };
+        }
+        if (variant["depths"] is { } depths) {
+            var listed = depths.AsArray();
+            look = look with { Crest = look.Crest with { Depth = CrestDepth.Named(listed[house % listed.Count]!.GetValue<string>())! } };
+        }
         if (variant["crestPalette"] is { } palette) {
             int[] layers = [.. variant["crestLayers"]!.AsArray().Select(layer => layer!.GetValue<int>())];
             look = look with {

@@ -28,6 +28,10 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     internal double WcagLuminance =>
         0.2126 * PerceptualColor.Linear(Red) + 0.7152 * PerceptualColor.Linear(Green) + 0.0722 * PerceptualColor.Linear(Blue);
 
+    /// How light the color looks over its encoded channels, from 0 for black to 1 for white, as the Mac's
+    /// `BrandColor.luminance`, which Shuffle sorts tinctures by.
+    internal double EncodedLuminance => 0.2126 * Red + 0.7152 * Green + 0.0722 * Blue;
+
     /// The tone that reads best over this one solid color.
     internal SpaceTextTone TextTone => new ColorPalette([this]).TextTone(strength: 1, readabilityFade: 0, window: SpaceTextTone.Light);
 
