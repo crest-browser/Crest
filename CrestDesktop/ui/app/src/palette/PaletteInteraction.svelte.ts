@@ -50,6 +50,8 @@ export interface PaletteHost {
     readonly session: Session;
     /** The exact projected mask for the modifiers held at this instant. */
     readonly held: ShortcutModifiers;
+    /** Whether the model still has the source its answer speaks for. */
+    hasOrigin(model: PaletteInteraction): boolean;
     /** Whether the given model may act now. */
     canAct(model: PaletteInteraction): boolean;
     /** Puts the model away when it is the window overlay. */
@@ -110,6 +112,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private requested: PaletteMatches | null;
     private heldKey: PaletteKeyPress | null;
     private rankInFlight: boolean;
+    private refreshPending: boolean;
     private pendingRank: PaletteRank | null;
     private keyTimer: ReturnType<typeof setTimeout> | undefined;
     private closed: boolean;
@@ -197,6 +200,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.requested = null;
         this.heldKey = null;
         this.rankInFlight = false;
+        this.refreshPending = false;
         this.pendingRank = null;
         this.keyTimer = undefined;
         this.closed = false;
@@ -209,10 +213,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
             if (asked && changes.some((change) => isQueryRefreshedBy(asked, change))) {
                 const belongs = this.revision;
                 queueMicrotask(() => {
-                    if (!this.isCurrent(belongs) || this.committing) return;
-                    this.editor.offer(null);
-                    this.edit += 1;
-                    this.ask();
+                    if (!this.isCurrent(belongs) || this.committing || this.pendingRank) return;
+                    this.refreshPending = true;
+                    this.rankNext();
                 });
             }
         });
@@ -285,7 +288,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Whether the answer belongs to the open interaction and its exact edit revision. */
     public isCurrent(revision: number): boolean {
-        return !this.closed && this.revision === revision;
+        return !this.closed && this.revision === revision && this.host.hasOrigin(this);
     }
 
     /** Releases pending work when the palette is discarded. */
@@ -294,6 +297,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.stop();
         this.dropKey();
         this.pendingRank = null;
+        this.refreshPending = false;
         this.revision += 1;
     }
 
@@ -321,20 +325,31 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     private ask(): void {
         if (this.closed) return;
-        const revision = ++this.revision;
+        this.refreshPending = false;
         this.dropKey();
         this.frame = null;
         this.ranked = [];
         this.chosen = null;
-        const question = this.question();
-        this.requested = question;
-        this.pendingRank = { revision, question };
+        this.queueRank();
         this.rankNext();
     }
 
+    private queueRank(): void {
+        const question = this.question();
+        this.requested = question;
+        this.pendingRank = { revision: ++this.revision, question };
+    }
+
     private rankNext(): void {
+        if (this.closed || this.rankInFlight) return;
+        // History and page updates can refresh the same edit. Give it its first
+        // frame before sending the refresh so opening takes only one answer.
+        if (!this.pendingRank && this.refreshPending) {
+            this.refreshPending = false;
+            this.queueRank();
+        }
         const rank = this.pendingRank;
-        if (this.rankInFlight || !rank || !this.isCurrent(rank.revision)) return;
+        if (!rank) return;
         this.pendingRank = null;
         this.rankInFlight = true;
         void this.answer(rank).finally(() => {
@@ -349,15 +364,22 @@ export class PaletteInteraction implements PaletteMovePerformer {
             const frame = await this.host.session.core.query(question);
             if (!this.isCurrent(revision)) return;
             this.install(frame, revision);
-            if (frame.suggestionAddress && this.interactive && this.isCurrent(revision)) {
+            if (frame.suggestionAddress && this.interactive && !this.refreshPending && this.isCurrent(revision)) {
                 const effective = this.requested ?? question;
                 void this.merge(effective, frame.suggestionAddress, revision);
             }
         } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
-            if (!this.isCurrent(revision) || !this.enteredProvider) return;
+            if (!this.isCurrent(revision)) return;
+            this.frame = null;
+            this.ranked = [];
+            this.chosen = null;
+            this.editor.offer(null);
+            this.edit += 1;
+            const providerName = this.enteredProvider?.name;
             const enabled = this.host.session.core.state.search?.enabled;
-            if (enabled && !enabled.some((provider) => provider.name === this.enteredProvider?.name)) this.leaveScope();
+            if (providerName && enabled && !enabled.some((provider) => provider.name === providerName))
+                this.leaveScope();
         }
     }
 
@@ -377,9 +399,10 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     private install(frame: PaletteFrame, revision: number): void {
+        const selected = this.chosen;
         this.frame = frame;
         this.ranked = frame.groups.flatMap((group) => group.rows);
-        this.chosen = this.ranked[0]?.id ?? null;
+        this.chosen = this.ranked.some((row) => row.id === selected) ? selected : (this.ranked[0]?.id ?? null);
         this.fieldText = frame.field;
         this.editor.offer(frame.continuation);
         this.edit += 1;

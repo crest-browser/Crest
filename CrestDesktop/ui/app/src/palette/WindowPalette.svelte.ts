@@ -188,15 +188,34 @@ export class WindowPalette implements PaletteHost {
         if (this.model === model) this.dismiss();
     }
 
+    /** Checks the source of a reply against the window and its prepared cards. */
+    public hasOrigin(model: PaletteInteraction): boolean {
+        const origin = model.origin;
+        const state = this.session.core.state;
+        if (origin.surface === PaletteSurface.preview) {
+            const window = state.windows.get(origin.windowId);
+            return window?.shownTabs.find((tab) => tab.spaceId === origin.spaceId)?.tabId === origin.tabId;
+        }
+        if (origin.surface === PaletteSurface.embedded) {
+            const space = state.workspaces.get(this.session.workspaceId)?.spaces.get(origin.spaceId);
+            return space?.tabs.some((tab) => tab.id === origin.tabId && tab.surface === TabSurface.startPage) ?? false;
+        }
+        return this.model === model && this.showsOrigin(origin);
+    }
+
     /** Checks the window still shows the origin that will perform a move. */
     public canAct(model: PaletteInteraction): boolean {
-        if (model.origin.surface === PaletteSurface.preview) return false;
-        if (model.origin.surface === PaletteSurface.embedded && this.model) return false;
+        if (model.origin.surface === PaletteSurface.embedded) {
+            return !this.model && this.showsOrigin(model.origin) && this.hasOrigin(model);
+        }
+        return this.model === model && this.showsOrigin(model.origin);
+    }
+
+    private showsOrigin(origin: PaletteOrigin): boolean {
         return (
-            model.origin.spaceId === this.contents.space?.id &&
-            model.origin.tabId === this.contents.tabId &&
-            (!model.origin.pageId || model.origin.pageId === this.contents.page?.id) &&
-            (model.origin.surface === PaletteSurface.embedded || this.model === model)
+            origin.spaceId === this.contents.space?.id &&
+            origin.tabId === this.contents.tabId &&
+            (!origin.pageId || origin.pageId === this.contents.page?.id)
         );
     }
 
