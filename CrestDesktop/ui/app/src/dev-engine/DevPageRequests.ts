@@ -1,5 +1,6 @@
 import {
     type AnswerOfPageRequest,
+    type CertificateChain,
     type ExtensionActionList,
     type ExtensionIconList,
     type ExtensionIcons,
@@ -7,6 +8,7 @@ import {
     type HasSidePanel,
     type MovePageToWindow,
     type ObserveAudioSpectrum,
+    type PageCertificates,
     type PageExtensions,
     type PageIcon,
     type PageIconImage,
@@ -14,6 +16,7 @@ import {
     type PinnedExtensions,
     readPageRequest,
     type RefreshStoreListing,
+    type ReloadPage,
     type ResetPageScale,
     type SetSitePermission,
     type ShowBlockedPopups,
@@ -89,6 +92,16 @@ export class DevPageRequests implements PageRequestAnswers {
     // #endregion
 
     // #region Actions - Pages
+
+    /** Gives the snapshot session its simulated chain for the current document. */
+    public PageCertificates(request: PageCertificates): CertificateChain {
+        return this.engine.siteControlsSnapshot?.certificates(request.pageId) ?? { certificates: [] };
+    }
+
+    /** Reloads only in the snapshot session that observes native reloads. */
+    public ReloadPage(request: ReloadPage): boolean {
+        return this.engine.siteControlsSnapshot?.reload(request.pageId) ?? false;
+    }
 
     /** The engine cannot read a sandboxed frame's text, so it cannot search the page. */
     public FindInPage(request: FindInPage): boolean {

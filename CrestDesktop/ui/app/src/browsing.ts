@@ -19,7 +19,8 @@ export class Browsing {
     }
 
     reload(pageId: string, bypassesCache = false) {
-        return this.direct(ReloadPage({ pageId, bypassesCache }));
+        const request = ReloadPage({ pageId, bypassesCache });
+        return this.session.engine?.siteControlsSnapshot ? this.session.core.request(request) : this.direct(request);
     }
 
     stop(pageId: string) {

@@ -333,7 +333,7 @@ class OfflineFixtures {
 
     static responseFor(url) {
         const page = [...OfflineFixtures.pages, ...OfflineFixtures.iconSites, OfflineFixtures.paletteSite].find(
-            (entry) => entry.url === url,
+            (entry) => entry.url === url || (entry === OfflineFixtures.pages[0] && url === `http://${entry.host}/`),
         );
         if (page) {
             const html =
@@ -1128,7 +1128,9 @@ class Page {
         });
         await this.setColorScheme(ColorScheme.light);
         await this.client.send("Page.addScriptToEvaluateOnNewDocument", { source: Page.caretStyleSource });
-        await this.client.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
+        await this.client.send("Fetch.enable", {
+            patterns: [{ urlPattern: "https://*" }, { urlPattern: `http://${OfflineFixtures.pages[0].host}/*` }],
+        });
         this.attachListeners();
     }
 
@@ -2226,6 +2228,7 @@ class SceneCatalog {
         list.push(...this.siteControlsAndNoticeScenes());
         list.push(...this.privateExtensionScenes());
         list.push(...this.crestGeometryScenes());
+        list.push(...this.siteControlsDocumentScenes());
         return list;
     }
 
@@ -3957,6 +3960,113 @@ class SceneCatalog {
                 if (await page.evaluate('"snapshotClipboard" in document.documentElement.dataset')) {
                     throw new Error("Copy Page Link wrote to the clipboard from the Start Page.");
                 }
+            }),
+        ];
+    }
+
+    /** Pins Site Controls while changing documents, permissions, and native page effects. */
+    siteControlsDocumentScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const certified = OfflineFixtures.pages[1];
+        const insecure = new URL(url);
+        insecure.protocol = "http:";
+        const panel = ".site-control-panel";
+        const trigger = ".site-control-trigger";
+        const toggle = `${panel} .site-blocking-switch`;
+        const camera = `${panel} .site-permission-choice[aria-label^="Camera:"]`;
+        const popup = `${panel} .site-popup-notice`;
+        const open = async (page) => {
+            await page.clickSelector(trigger);
+            await this.waitForPromptSurface(page, panel);
+        };
+        const close = async (page) => {
+            await page.clickSelector(trigger);
+            await page.waitForCondition(`!document.querySelector("${panel}")`, 5000, "Site Controls closed");
+        };
+        const reloadCount = (page) =>
+            page.callInSession(`({ core, engine, workspaceId }) => {
+                const page = [...core.state.pages.values()].find((candidate) =>
+                    candidate.workspaceId === workspaceId && candidate.live.url === ${JSON.stringify(url)});
+                return page ? engine.siteControlsSnapshot.reloadCount(page.id) : 0;
+            }`);
+        const changedBlocking = async (page, blocks, reloads) => {
+            await page.clickSelector(toggle);
+            await page.waitForSelector(`${toggle}[aria-checked="${blocks}"]`);
+            if ((await reloadCount(page)) !== reloads) {
+                throw new Error(`Expected ${reloads} reloads after changing blocking.`);
+            }
+        };
+
+        return [
+            ...this.promptScenePair("site-controls-unsaved-and-quick-actions", panel, async (page) => {
+                await this.restartInterface(page, ["siteControlsSnapshotFixture"]);
+                await this.openFixtureTab(page, url, host);
+                await open(page);
+                await page.waitForSelector(`${camera}[aria-label="Camera: Ask"]`);
+                await page.waitForSelector(`${panel} .site-control-actions button[aria-label="Reload"]`);
+            }),
+            ...this.promptScenePair("site-controls-camera-menu", '[role="menu"]', async (page) => {
+                await page.clickSelector(camera);
+                await page.waitForMenu();
+            }),
+            ...this.promptScenePair("site-controls-camera-changed", panel, async (page) => {
+                await page.clickMenuItem("Allow");
+                await page.waitForSelector(`${camera}[aria-label="Camera: Allow"]`);
+                await close(page);
+                await open(page);
+                await page.waitForSelector(`${camera}[aria-label="Camera: Allow"]`);
+            }),
+            ...this.promptScenePair("site-controls-blocking-reloaded-off", panel, async (page) => {
+                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+                await changedBlocking(page, false, 1);
+            }),
+            ...this.promptScenePair("site-controls-blocking-reloaded-on", panel, async (page) => {
+                await changedBlocking(page, true, 2);
+            }),
+            ...this.promptScenePair("site-controls-popup-waiting", popup, async (page) => {
+                await page.callInSession(`(session) => {
+                    const page = [...session.core.state.pages.values()].find((candidate) =>
+                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
+                    return session.engine.siteControlsSnapshot.blockPopup(session, page.id);
+                }`);
+                await page.waitForSelector(`${popup} .site-popup-allow`);
+            }),
+            ...this.promptScenePair("site-controls-popup-allowed", popup, async (page) => {
+                await page.clickSelector(`${popup} .site-popup-allow`);
+                await page.waitForCondition(`!document.querySelector("${popup} .site-popup-allow")`, 5000, "Allow saved");
+            }),
+            ...this.promptScenePair("site-controls-certificate-present", panel, async (page) => {
+                await close(page);
+                await page.callInSession(`({ engine }) => engine.siteControlsSnapshot.certify(${JSON.stringify(certified.url)})`);
+                await this.openFixtureTab(page, certified.url, certified.host);
+                await page.waitForSelector(".address-security:not([disabled])");
+                await open(page);
+                await page.waitForSelector(`${panel} .site-security-review`);
+            }),
+            ...this.promptScenePair("site-controls-insecure", panel, async (page) => {
+                await close(page);
+                await this.openFixtureTab(page, insecure.href, host);
+                await open(page);
+                await page.waitForCondition(
+                    `document.querySelector("${panel} .site-security-label")?.textContent.trim() === "Not Secure"`,
+                    5000,
+                    "insecure HTTP connection",
+                );
+            }),
+            ...this.promptScenePair("site-controls-internal", panel, async (page) => {
+                await close(page);
+                await page.callInSession(`(session) => {
+                    const page = [...session.core.state.pages.values()].find((candidate) =>
+                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(insecure.href)});
+                    return session.engine.siteControlsSnapshot.navigate(page.id, "about:blank");
+                }`);
+                await page.waitForSelector('.page-frame[src="about:blank"]');
+                await open(page);
+                await page.waitForCondition(
+                    `!document.querySelector("${panel} .site-security")`,
+                    5000,
+                    "internal page has no web origin",
+                );
             }),
         ];
     }

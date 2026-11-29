@@ -221,7 +221,7 @@ export function useCertificates(source: () => { readonly session: Session; reado
             const { session, page } = source();
             const askedDocument = shownDocument;
             const https = page?.live.url?.toLowerCase().startsWith("https:") ?? false;
-            if (!page || !https || !session.shell) {
+            if (!page || !https || (!session.shell && !session.engine?.siteControlsSnapshot)) {
                 chain = null;
                 return;
             }

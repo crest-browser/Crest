@@ -179,6 +179,10 @@ export async function boot(bridgeUrl: string): Promise<Session> {
                 workspaceKind = WorkspaceKind.private;
             }
         }
+        if (engine && address.has("siteControlsSnapshotFixture")) {
+            const { SiteControlsSnapshotFixture } = await import("./dev-engine/SiteControlsSnapshotFixture");
+            engine.siteControlsSnapshot = new SiteControlsSnapshotFixture(engine);
+        }
         // The development engine answers what the interface asks its pages
         // directly, opens the workspace the address asks for, and holds back
         // what the core sends by the delay the address asks for; the

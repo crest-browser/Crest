@@ -18,6 +18,7 @@ import { DevPage } from "./DevPage.svelte";
 import { DevPageRequests } from "./DevPageRequests";
 import { DevTransport } from "./DevTransport";
 import { FindSnapshotFixture } from "./FindSnapshotFixture";
+import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
 
 /**
@@ -68,6 +69,9 @@ export class DevEngine implements EngineBindingHandler {
     /** Controlled searches, present only in an isolated snapshot run. */
     public readonly findFixture: FindSnapshotFixture | null;
 
+    /** Extra engine readings requested by the Site Controls snapshot session. */
+    public siteControlsSnapshot?: SiteControlsSnapshotFixture;
+
     /** The pages the engine holds, by identity, which page cards show as frames. */
     public get pages(): ReadonlyMap<string, DevPage> {
         return this.held;
@@ -101,6 +105,7 @@ export class DevEngine implements EngineBindingHandler {
 
     /** Does what the core asks, as it was issued. */
     public run(command: EngineCommand, engine: RegisteredEngine): void {
+        this.siteControlsSnapshot?.bind(engine);
         this.commands.perform(command, engine);
     }
 
