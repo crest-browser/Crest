@@ -71,11 +71,6 @@ public sealed record SpaceState(
     [Resolved]
     public Guid? PinOwnerId => Membership?.PrimaryId is { } primary && !Settings.SeparatesPinnedTabs ? primary : null;
 
-    /// <summary>The primary of the Space's group: the Space whose session it joined,
-    /// or the Space itself when it leads a group or stands on its own.</summary>
-    [Resolved]
-    public Guid GroupPrimaryId => Membership?.PrimaryId ?? Id;
-
     /// The primary whose session the Space joined, or null for a primary or a
     /// Space on its own.
     internal Guid? PrimaryId => Membership?.PrimaryId;

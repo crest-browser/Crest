@@ -162,7 +162,6 @@ public sealed partial class BrowserContractsTests {
         var joined = device.Authority.Current.Space(personal)!;
         Assert.Equal(work, joined.PrimaryId);
         Assert.Equal(workProfile, joined.ProfileId);
-        Assert.Equal(work, joined.GroupPrimaryId);
         Assert.Contains(joined.Tabs, tab => tab.Id == personalTab);
 
         var separate = Assert.IsType<ConfirmSeparateSpace>(
@@ -179,7 +178,6 @@ public sealed partial class BrowserContractsTests {
         var separated = device.Authority.Current.Space(personal)!;
         Assert.Null(separated.PrimaryId);
         Assert.Equal(personalProfile, separated.ProfileId);
-        Assert.Equal(personal, separated.GroupPrimaryId);
         Assert.Contains(separated.Tabs, tab => tab.Id == personalTab);
     }
 

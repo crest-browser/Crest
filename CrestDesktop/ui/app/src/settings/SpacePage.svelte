@@ -110,7 +110,10 @@
     const locked = $derived.by(() => (useCoreVersion(session), isLocked(session.core, space)));
     const authenticating = $derived.by(() => (useCoreVersion(session), isAuthenticating(session.core, space.id)));
     const anyAuthenticating = $derived.by(() => (useCoreVersion(session), isAuthenticating(session.core)));
-    const members = $derived(spaces.filter((candidate) => candidate.groupPrimaryId === space.groupPrimaryId));
+    const primaryId = $derived(space.membership?.primaryId ?? space.id);
+    const members = $derived(
+        spaces.filter((candidate) => candidate.id === primaryId || candidate.membership?.primaryId === primaryId),
+    );
     const last = $derived(members.at(-1) ?? space);
     const offersAnother = $derived.by(
         () => (
