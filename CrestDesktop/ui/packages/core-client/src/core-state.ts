@@ -56,6 +56,9 @@ export interface WorkspaceModel {
 /** A question about a page that waits on the person until the core settles it. */
 export type PagePrompt = ScriptDialogAsked | AuthenticationAsked | PermissionAsked;
 
+/** Receives each non-empty batch the core applied to the read model. */
+export type CoreStateListener = (changes: readonly Change[]) => void;
+
 type ChangeOf<K extends Change["$kind"]> = Extract<Change, { $kind: K }>;
 
 /**
@@ -135,7 +138,7 @@ export class CoreState {
     public readonly platformActions = new PlatformActionDelivery();
     public version = 0;
 
-    #listeners = new Set<() => void>();
+    #listeners = new Set<CoreStateListener>();
 
     // #endregion
 
@@ -143,18 +146,19 @@ export class CoreState {
 
     /**
      * Applies a batch the core published, in order, then tells the listeners
-     * once, and then has the window perform what the batch asked of it.
+     * once with that batch, and then has the window perform what the batch
+     * asked of it.
      */
     public apply(changes: readonly Change[]): void {
         if (changes.length === 0) return;
         for (const change of changes)
             (appliers[change.$kind] as (state: CoreState, change: Change) => void)(this, change);
         this.version++;
-        for (const listener of this.#listeners) listener();
+        for (const listener of this.#listeners) listener(changes);
         this.platformActions.deliver();
     }
 
-    public subscribe(listener: () => void): () => void {
+    public subscribe(listener: CoreStateListener): () => void {
         this.#listeners.add(listener);
         return () => this.#listeners.delete(listener);
     }

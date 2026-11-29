@@ -1,14 +1,23 @@
 import { untrack } from "svelte";
 
-import type { AnswerOfQuery, Query, Rejection } from "@crest/contracts";
+import {
+    type AnswerOfQuery,
+    type Change,
+    isQueryRefreshedBy,
+    type Query,
+    type Rejection,
+    WireWriter,
+    writeQuery,
+} from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { useCoreVersion } from "../use-core";
+import { AnswerRefreshCheck } from "./AnswerRefreshCheck";
 
 /**
  * Holds the core's latest reactive answer to a query built from reactive
- * inputs. Re-asks whenever the inputs or the core's read model change, ignores
+ * inputs. Re-asks only when the question differs, `refresh()` is called, or a
+ * core batch carries a change the query declares refreshes it; ignores
  * out-of-order responses so an older answer never overwrites a newer one, and
  * surfaces pending state and core refusals.
  */
@@ -17,10 +26,14 @@ export class CoreAnswer<Q extends Query> {
 
     private readonly session: Session;
     private readonly buildQuestion: () => Q | null;
+    private readonly refreshCheck: AnswerRefreshCheck;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
     private pending = $state(false);
     private refused = $state.raw<Rejection | null>(null);
     private revision = $state(0);
+    private askedQuestion: Q | null = null;
+    private askedBytes: Uint8Array | null = null;
+    private askedRevision = -1;
     private generation = 0;
 
     /** The latest accepted answer, or null before the first answer or when no question is active. */
@@ -45,6 +58,8 @@ export class CoreAnswer<Q extends Query> {
     public constructor(session: Session, buildQuestion: () => Q | null) {
         this.session = session;
         this.buildQuestion = buildQuestion;
+        this.refreshCheck = new AnswerRefreshCheck(session);
+        $effect(() => this.observe());
         $effect(() => this.sync());
     }
 
@@ -57,14 +72,41 @@ export class CoreAnswer<Q extends Query> {
         this.revision += 1;
     }
 
-    private sync(): () => void {
-        useCoreVersion(this.session);
-        void this.revision;
-        const question = this.buildQuestion();
-        untrack(() => this.ask(question));
+    private observe(): () => void {
+        const unsubscribe = this.session.core.state.subscribe((changes) => this.onBatch(changes));
         return () => {
+            unsubscribe();
             this.generation += 1;
+            this.refreshCheck.invalidate();
         };
+    }
+
+    private sync(): void {
+        const revision = this.revision;
+        const question = this.buildQuestion();
+        untrack(() => this.reconcile(question, revision));
+    }
+
+    private reconcile(question: Q | null, revision: number): void {
+        const encoded = question === null ? null : this.encode(question);
+        if (revision === this.askedRevision && this.sameBytes(encoded, this.askedBytes)) return;
+        this.askedQuestion = question;
+        this.askedBytes = encoded;
+        this.askedRevision = revision;
+        this.refreshCheck.invalidate();
+        this.ask(question);
+    }
+
+    private onBatch(changes: readonly Change[]): void {
+        const question = this.askedQuestion;
+        if (question === null) return;
+        if (changes.some((change) => isQueryRefreshedBy(question, change))) {
+            this.refreshCheck.invalidate();
+            this.refresh();
+            return;
+        }
+        if (this.pending || (this.latest === null && this.refused === null)) return;
+        this.refreshCheck.verify(question, this.latest, this.refused, changes);
     }
 
     private ask(question: Q | null): void {
@@ -97,6 +139,21 @@ export class CoreAnswer<Q extends Query> {
             return;
         }
         throw error;
+    }
+
+    private encode(question: Q): Uint8Array {
+        const writer = new WireWriter();
+        writeQuery(writer, question);
+        return writer.toBytes();
+    }
+
+    private sameBytes(left: Uint8Array | null, right: Uint8Array | null): boolean {
+        if (left === right) return true;
+        if (left === null || right === null || left.byteLength !== right.byteLength) return false;
+        for (let index = 0; index < left.byteLength; index += 1) {
+            if (left[index] !== right[index]) return false;
+        }
+        return true;
     }
 
     // #endregion

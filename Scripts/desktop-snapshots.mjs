@@ -875,6 +875,7 @@ class DiagnosticsLog {
     consoleErrors;
     exceptions;
     failedRequests;
+    refreshMismatches;
     currentScene;
 
     get pendingCount() {
@@ -882,7 +883,7 @@ class DiagnosticsLog {
     }
 
     get hasFatalErrors() {
-        return this.consoleErrors.length > 0 || this.exceptions.length > 0;
+        return this.consoleErrors.length > 0 || this.exceptions.length > 0 || this.refreshMismatches.length > 0;
     }
 
     // #endregion
@@ -894,6 +895,7 @@ class DiagnosticsLog {
         this.consoleErrors = [];
         this.exceptions = [];
         this.failedRequests = [];
+        this.refreshMismatches = [];
         this.currentScene = "boot";
     }
 
@@ -923,11 +925,16 @@ class DiagnosticsLog {
         this.exceptions.push({ scene: this.currentScene, text });
     }
 
+    recordRefreshMismatch(scene, count) {
+        this.refreshMismatches.push({ scene, count });
+    }
+
     toJson() {
         return {
             consoleErrors: this.consoleErrors,
             exceptions: this.exceptions,
             failedRequests: this.failedRequests,
+            refreshMismatches: this.refreshMismatches,
         };
     }
 
@@ -2041,11 +2048,22 @@ class SnapshotRun {
             if (bootFailure) throw new Error(`Interface failed to boot: ${bootFailure}`);
 
             const captured = [];
+            let seenRefreshMismatches = 0;
             for (const scene of plan.scenes) {
                 diagnostics.setScene(scene.name);
                 await page.setColorScheme(scene.colorScheme);
                 await scene.arrange(page);
                 await page.waitUntilIdle();
+                await page.waitForCondition(
+                    `(window.crestRefreshCheck?.pending ?? 0) === 0`,
+                    5000,
+                    `refresh declaration checks for ${scene.name}`,
+                );
+                const refreshMismatches = await page.evaluate(`window.crestRefreshCheck?.mismatches ?? 0`);
+                if (refreshMismatches > seenRefreshMismatches) {
+                    diagnostics.recordRefreshMismatch(scene.name, refreshMismatches - seenRefreshMismatches);
+                    seenRefreshMismatches = refreshMismatches;
+                }
                 if (!plan.captureSet.has(scene.name)) continue;
                 const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
                 await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
@@ -2062,8 +2080,15 @@ class SnapshotRun {
             const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(2);
             console.log(`Captured ${captured.length} scenes in ${elapsedSeconds}s -> ${this.outputDirectory}`);
 
+            if (diagnostics.refreshMismatches.length > 0) {
+                for (const entry of diagnostics.refreshMismatches) {
+                    console.error(
+                        `Refresh declaration check failed in scene "${entry.scene}": ${entry.count} mismatch(es).`,
+                    );
+                }
+            }
             if (diagnostics.hasFatalErrors) {
-                console.error("Console errors or uncaught exceptions recorded:");
+                console.error("Console errors, uncaught exceptions, or refresh declaration mismatches recorded:");
                 console.error(JSON.stringify(diagnostics.toJson(), null, 2));
                 return 1;
             }
