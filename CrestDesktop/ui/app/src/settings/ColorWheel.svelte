@@ -1,7 +1,8 @@
 <script lang="ts" module>
-    import type { Spring } from "@crest/design";
     import { untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
+
+    import type { Spring } from "@crest/design";
 
     import { wheelColor, wheelPointAt } from "../spaces/color-harmony";
     import { metrics } from "./color-popover";

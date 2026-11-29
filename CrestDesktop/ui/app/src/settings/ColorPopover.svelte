@@ -33,8 +33,9 @@
 </script>
 
 <script lang="ts">
-    import { entranceScale, motion as tokens } from "@crest/design";
     import { untrack } from "svelte";
+
+    import { entranceScale, motion as tokens } from "@crest/design";
 
     import { css } from "../branding";
     import { presence, reducesMotion } from "../motion";

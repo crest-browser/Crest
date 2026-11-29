@@ -23,9 +23,10 @@
 </script>
 
 <script lang="ts">
+    import { type Snippet, untrack } from "svelte";
+
     import type { BrandColor } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
-    import { type Snippet, untrack } from "svelte";
 
     import { css } from "../branding";
     import { presence } from "../motion";
@@ -36,13 +37,13 @@
     import {
         CardIdentities,
         sameMembers,
-        type SpaceCards,
         sharesAfterResize,
         sharesDiffer,
         sharesInserting,
+        type SpaceCards,
     } from "./shown-cards";
-    import SplitDivider from "./SplitDivider.svelte";
     import { useSplitDropIndex } from "./split-drop";
+    import SplitDivider from "./SplitDivider.svelte";
 
     /**
      * The Mac's BrowserSplitColumnsView: the cards a window shows for a Space in

@@ -44,10 +44,11 @@
 </script>
 
 <script lang="ts">
-    import type { BrandColor } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
     import { untrack } from "svelte";
     import { Tween } from "svelte/motion";
+
+    import type { BrandColor } from "@crest/contracts";
+    import { motion as tokens } from "@crest/design";
 
     import { css, emojiOf, toneOver } from "../branding";
     import { reducesMotion, timed } from "../motion";

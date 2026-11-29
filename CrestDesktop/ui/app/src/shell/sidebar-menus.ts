@@ -19,11 +19,11 @@ import {
     type FolderState,
     FolderTabs,
     type Intent,
-    type SessionIntent,
     JoinSplit,
     KeepPageLoaded,
     KeepTabsLoaded,
     LeaveSplit,
+    messageOfRejection,
     MoveFolder,
     MoveFolderToSpace,
     MoveTab,
@@ -36,6 +36,7 @@ import {
     type SelectedTabs,
     SelectionPreview,
     SeparateSplits,
+    type SessionIntent,
     SetFolderGroup,
     type SpaceState,
     SplitTabs,
@@ -45,7 +46,6 @@ import {
     type TabSelection,
     type TabState,
     TabSurface,
-    messageOfRejection,
     WebPagesOnly,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";

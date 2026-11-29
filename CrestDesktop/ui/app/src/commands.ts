@@ -8,13 +8,14 @@ import {
     type Intent,
     JoinSplit,
     LeaveSplit,
-    MoveTab,
     messageOfRejection,
+    MoveTab,
     NumberedSelections,
     NumberedSelectionTarget,
     OpenInspector,
     type PageState,
     ReopenClosedTab,
+    type SetupEntry,
     ShowAdjacentTab,
     ShowLeastRecentTab,
     ShowMostRecentTab,
@@ -26,7 +27,6 @@ import {
     type TabState,
     TabSurface,
     TogglePin,
-    type SetupEntry,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 

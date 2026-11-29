@@ -20,20 +20,20 @@
         sidebarRevealWidth,
         sidebarSlide,
         sidebarSpacing,
+        spaceIconDisplay,
+        spaceIconScale,
+        spaceIconSizing,
         spacingChoices,
         stretchPins,
         tabSize,
-        spaceIconDisplay,
-        spaceIconSizing,
-        spaceIconScale,
         tintSelectedPins,
         websitePinColors,
         windowBorder,
     } from "../appearance.svelte";
-    import { Group, Picker, Row, Segmented, Switch, Toggle } from "./controls";
-    import AppearanceSlider from "./controls/AppearanceSlider.svelte";
     import { primaryColor } from "../branding";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { Group, Picker, Row, Segmented, Switch, Toggle } from "./controls";
+    import AppearanceSlider from "./controls/AppearanceSlider.svelte";
     import LayoutChoice from "./controls/LayoutChoice.svelte";
     import type { PaneProps } from "./panes.svelte";
     import { useLinkPreferences } from "./preferences.svelte";

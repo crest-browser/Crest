@@ -1,11 +1,12 @@
 <script lang="ts" module>
-    import { motion as tokens, springCurve } from "@crest/design";
     import type { TransitionConfig } from "svelte/transition";
 
+    import { motion as tokens, springCurve } from "@crest/design";
+
     import { peekSize, peekTime } from "../appearance.svelte";
-    import { useLinkPreferences } from "../settings/preferences.svelte";
     import type { Session } from "../boot";
     import { presence, reducesMotion, timed } from "../motion";
+    import { useLinkPreferences } from "../settings/preferences.svelte";
 
     /** A Peek the window shows: a page the core opened for a link, over the page that followed it. */
     export interface Peek {

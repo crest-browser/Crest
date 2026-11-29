@@ -1,6 +1,7 @@
 <script lang="ts">
-    import type { PaletteScope, SearchProvider } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import type { PaletteScope, SearchProvider } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { type PaletteModel, providerActionTitle } from "../palette-model";

@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { RenameTab, type TabState } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { RenameTab, type TabState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { Sheet } from "./prompts/PromptSheet";

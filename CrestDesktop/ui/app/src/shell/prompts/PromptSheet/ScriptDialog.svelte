@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { JavaScriptDialogKind, type ScriptDialogAsked } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { JavaScriptDialogKind, type ScriptDialogAsked } from "@crest/contracts";
 
     import { sourceLabel } from "../prompt-text";
     import Sheet from "./Sheet.svelte";

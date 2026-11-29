@@ -1,10 +1,10 @@
 import {
     type BlockedPopupEvent,
+    BlockedPopupEvent as Events,
     type BlockedPopupPageState,
     BlockedPopupPageStateStatics,
     type BlockedPopupStatus,
     BlockedPopupTransition,
-    BlockedPopupEvent as Events,
     DecideSitePermission,
     type EnginePresentation,
     SetSitePermission,
@@ -15,8 +15,8 @@ import {
     SitePermissionDecision,
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
-import { reader } from "../reactive";
 
+import { reader } from "../reactive";
 import { siteOriginOf } from "./site-control.svelte";
 
 /** The one blocked pop-up indication a page may show, as the Mac's BrowserBlockedPopupNotice. */

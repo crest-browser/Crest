@@ -1,5 +1,5 @@
-import type { CoreState, PagePrompt } from "@crest/core-client";
 import type { AuthenticationQuestion, DownloadApprovalAsked, PermissionAsked, SiteOrigin } from "@crest/contracts";
+import type { CoreState, PagePrompt } from "@crest/core-client";
 
 const defaultPorts: Readonly<Record<string, number>> = { http: 80, https: 443 };
 

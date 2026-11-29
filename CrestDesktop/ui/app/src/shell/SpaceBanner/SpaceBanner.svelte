@@ -61,12 +61,13 @@
 </script>
 
 <script lang="ts">
-    import type { SpaceState } from "@crest/contracts";
-    import type { Attachment } from "svelte/attachments";
     import { untrack } from "svelte";
+    import type { Attachment } from "svelte/attachments";
 
-    import { useSpacePager } from "../../spaces/space-pager";
+    import type { SpaceState } from "@crest/contracts";
+
     import { displayedBranding } from "../../branding";
+    import { useSpacePager } from "../../spaces/space-pager";
     import BannerLayers from "./BannerLayers.svelte";
 
     /**

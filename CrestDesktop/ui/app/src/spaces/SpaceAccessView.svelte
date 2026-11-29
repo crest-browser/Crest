@@ -1,6 +1,7 @@
 <script lang="ts">
-    import type { SpaceState } from "@crest/contracts";
     import type { Snippet } from "svelte";
+
+    import type { SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { css, primaryColor } from "../branding";
@@ -8,8 +9,8 @@
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
-    import { failureMessages, isAuthenticating, unlockSpace, useAccessFailure } from "./space-access";
     import { showSpace } from "./show-space";
+    import { failureMessages, isAuthenticating, unlockSpace, useAccessFailure } from "./space-access";
     import { SpaceIdentityIcon } from "./SpaceIdentity";
 
     /**

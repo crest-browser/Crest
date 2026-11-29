@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { BrowsingDataRange, ClearHistory } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { BrowsingDataRange, ClearHistory } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { coreState } from "../use-core";

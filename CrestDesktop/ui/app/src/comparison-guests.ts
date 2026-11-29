@@ -1,3 +1,5 @@
+import { SvelteSet } from "svelte/reactivity";
+
 import {
     DataErased,
     type EngineCommand,
@@ -13,7 +15,6 @@ import {
     PageStateChanged,
 } from "@crest/contracts";
 import type { EngineBindingHandler, RegisteredEngine } from "@crest/core-client";
-import { SvelteSet } from "svelte/reactivity";
 
 interface ComparisonWindow extends Window {
     chrome: { send(name: string, args: string[]): void };

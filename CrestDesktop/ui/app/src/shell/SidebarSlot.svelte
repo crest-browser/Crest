@@ -104,29 +104,30 @@
 </script>
 
 <script lang="ts">
-    import type { SpaceState } from "@crest/contracts";
-    import type { ShellTransport } from "@crest/core-client";
-    import { springCurve } from "@crest/design";
     import { flushSync, type Snippet, untrack } from "svelte";
     import { MediaQuery } from "svelte/reactivity";
 
-    import { portal } from "../attachments";
-    import { isMenuOpen } from "../menus";
-    import { presentationPickup, reducesMotion } from "../motion";
+    import type { SpaceState } from "@crest/contracts";
+    import type { ShellTransport } from "@crest/core-client";
+    import { springCurve } from "@crest/design";
+
     import {
-        sidebarOnRight,
         fullscreenSidebarReveal,
         sidebarMotionFactor,
+        sidebarOnRight,
         sidebarRevealDelay,
         sidebarRevealWidth,
         sidebarSlide,
     } from "../appearance.svelte";
-    import { tabPreview } from "./preview-state.svelte";
-    import { useShellFrame } from "./WindowControls.svelte";
+    import { portal } from "../attachments";
+    import { isMenuOpen } from "../menus";
+    import { presentationPickup, reducesMotion } from "../motion";
     import { holdCards } from "./cards-snap";
     import { holdLiveResize } from "./PageCard.svelte";
+    import { tabPreview } from "./preview-state.svelte";
     import SidebarResizeHandle from "./SidebarResizeHandle.svelte";
     import { SpaceBanner } from "./SpaceBanner";
+    import { useShellFrame } from "./WindowControls.svelte";
 
     /**
      * Holds the sidebar where its presentation puts it. While collapsed, a strip

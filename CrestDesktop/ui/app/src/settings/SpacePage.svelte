@@ -3,6 +3,7 @@
 
     import type { Session } from "../boot";
     import { type MenuEntry, spaceMenuIcon } from "../menus";
+    import { setSpaceLock } from "../spaces/space-access";
     import { groupMembers, isDeleting, isSubSpace, type SpaceDeletionRequest } from "../spaces/space-deletion";
     import {
         addSubSpace,
@@ -14,7 +15,6 @@
         separating,
         type SpaceGroupChange,
     } from "../spaces/space-groups";
-    import { setSpaceLock } from "../spaces/space-access";
     import { startingLook } from "../spaces/space-look";
 
     /** The tabs of a Space's page, which a Settings tab keeps as its selection moves between Spaces. */
@@ -219,9 +219,9 @@
     import { showContextMenu } from "../menus";
     import { presence } from "../motion";
     import { Sheet } from "../shell/prompts/PromptSheet";
+    import { failureMessages, isAuthenticating, isLocked, unlockSpace, useAccessFailure } from "../spaces/space-access";
     import { deletionPlan, runDeletion } from "../spaces/space-deletion";
     import { applyGroupChange } from "../spaces/space-groups";
-    import { failureMessages, isAuthenticating, isLocked, unlockSpace, useAccessFailure } from "../spaces/space-access";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";

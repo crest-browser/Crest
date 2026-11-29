@@ -28,8 +28,8 @@
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
-    import type { Chapter } from "./guide";
     import Fits from "./Fits.svelte";
+    import type { Chapter } from "./guide";
     import type { Practice } from "./practice";
 
     /**

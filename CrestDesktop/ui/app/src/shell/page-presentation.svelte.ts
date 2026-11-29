@@ -1,6 +1,7 @@
+import { untrack } from "svelte";
+
 import { type PagePresentation, PresentPage } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
-import { untrack } from "svelte";
 
 type Question = Omit<PresentPage, "$kind">;
 

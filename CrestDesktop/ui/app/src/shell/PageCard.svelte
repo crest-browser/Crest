@@ -71,13 +71,14 @@
 </script>
 
 <script lang="ts">
-    import { motion as tokens } from "@crest/design";
     import { getContext, type Snippet, untrack } from "svelte";
+
+    import { motion as tokens } from "@crest/design";
 
     import type { Timing } from "../motion";
     import type { PageStill } from "../spaces/page-stills";
-    import { StripPlace } from "../spaces/SpaceContentStrip";
     import { useSpacePager } from "../spaces/space-pager";
+    import { StripPlace } from "../spaces/SpaceContentStrip";
     import { coreState, useEngineVersion } from "../use-core";
     import { useCardsSnap } from "./cards-snap";
     import EmbeddedPage from "./EmbeddedPage.svelte";

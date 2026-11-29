@@ -1,6 +1,7 @@
 <script lang="ts" module>
-    import { ExtensionIcons } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { ExtensionIcons } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { extensions } from "../extensions";

@@ -1,6 +1,7 @@
-import { springCurve, springEasing, type Spring } from "@crest/design";
 import { prefersReducedMotion } from "svelte/motion";
 import type { TransitionConfig } from "svelte/transition";
+
+import { type Spring, springCurve, springEasing } from "@crest/design";
 
 // Time from a settled input to the first native presentation transaction, in milliseconds.
 // The web compositor starts its own spring after this handoff; commands keep taking input.

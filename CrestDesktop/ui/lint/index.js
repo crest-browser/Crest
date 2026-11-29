@@ -1,0 +1,21 @@
+import classRegions from "./rules/class-regions.js";
+import fileNames from "./rules/file-names.js";
+import noModuleFunctions from "./rules/no-module-functions.js";
+import noStringComparison from "./rules/no-string-comparison.js";
+import noStringUnion from "./rules/no-string-union.js";
+import thinComponent from "./rules/thin-component.js";
+
+/** @type {import("eslint").ESLint.Plugin} */
+export default {
+    meta: {
+        name: "crest",
+    },
+    rules: {
+        "class-regions": classRegions,
+        "no-module-functions": noModuleFunctions,
+        "thin-component": thinComponent,
+        "no-string-union": noStringUnion,
+        "no-string-comparison": noStringComparison,
+        "file-names": fileNames,
+    },
+};

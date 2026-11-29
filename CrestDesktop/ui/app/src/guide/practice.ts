@@ -20,8 +20,8 @@ import {
 
 import type { Session } from "../boot";
 import { bundledTabIcons } from "../page-icon.svelte";
-import { send } from "../shell/sidebar-menus";
 import { type SpaceCards, spaceCards } from "../shell/shown-cards";
+import { send } from "../shell/sidebar-menus";
 
 /** The marks the practice's tabs wear, shared with the Mac, by asset name. */
 const artwork: Record<string, string> = Object.fromEntries(

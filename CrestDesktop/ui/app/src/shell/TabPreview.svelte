@@ -1,18 +1,19 @@
 <script lang="ts">
+    import { type Snippet, untrack } from "svelte";
+
     import type { SpaceState, TabState } from "@crest/contracts";
-    import { untrack, type Snippet } from "svelte";
 
     import { previewFolders, previewTabs } from "../appearance.svelte";
+    import { sidebarOnRight } from "../appearance.svelte";
     import { portal } from "../attachments";
     import type { Session } from "../boot";
     import { type TabPictures, useTabPictures } from "../switcher/tab-pictures";
     import { useCoreVersion } from "../use-core";
     import FolderPreviewCard from "./FolderPreviewCard.svelte";
+    import { PreviewState, tabPreview } from "./preview-state.svelte";
     import PreviewSurface from "./PreviewSurface.svelte";
     import { folderTabIds } from "./Sidebar/sidebar-parts.svelte";
     import TabPreviewCard from "./TabPreviewCard.svelte";
-    import { sidebarOnRight } from "../appearance.svelte";
-    import { PreviewState, tabPreview } from "./preview-state.svelte";
 
     let {
         session,

@@ -66,9 +66,10 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import { type RecentTabItem, RecentTabs, ShowTab, type SpaceState, type TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
-    import { untrack } from "svelte";
 
     import type { Session } from "../boot";
     import { transitionStyle } from "../motion";

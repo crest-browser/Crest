@@ -1,6 +1,7 @@
 <script lang="ts">
-    import type { ShellTransport } from "@crest/core-client";
     import type { Snippet } from "svelte";
+
+    import type { ShellTransport } from "@crest/core-client";
 
     import WindowControls from "./WindowControls.svelte";
 

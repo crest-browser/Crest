@@ -27,7 +27,7 @@
     import { motion as tokens } from "@crest/design";
 
     import { reducesMotion } from "../motion";
-    import { setupSteps, type SetupStepName } from "./setup-walk";
+    import { type SetupStepName, setupSteps } from "./setup-walk";
 
     /**
      * BrowserSetupStepChips: a numbered paper chip for each step. On the welcome

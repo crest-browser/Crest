@@ -7,11 +7,11 @@ import {
     SpaceAccessPolicy,
     type SpaceState,
 } from "@crest/contracts";
-import { type CrestCore, CoreRejection } from "@crest/core-client";
-import { reader } from "../reactive";
+import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import type { Session } from "../boot";
 import { failureNotice, notices } from "../notices";
+import { reader } from "../reactive";
 
 /**
  * Why the last unlock didn't happen, which the locked Space's view says

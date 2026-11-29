@@ -90,22 +90,23 @@
 </script>
 
 <script lang="ts">
-    import { CreateSpace, EngineCapability, ReorderSpaces, type SpaceState } from "@crest/contracts";
     import { untrack } from "svelte";
-    import { useReadsDark } from "../appearance.svelte";
 
-    import { coreState } from "../use-core";
-    import { spaceEditing } from "../commands";
-    import { send } from "./preferences.svelte";
-    import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
-    import AppIcon from "../shell/AppIcon.svelte";
+    import { CreateSpace, EngineCapability, ReorderSpaces, type SpaceState } from "@crest/contracts";
+
+    import { useReadsDark } from "../appearance.svelte";
     import type { Session } from "../boot";
+    import { spaceEditing } from "../commands";
     import { residentNativeTabs } from "../native-tabs";
+    import AppIcon from "../shell/AppIcon.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { coreState } from "../use-core";
     import { destinations, leadingRows, matches, sidebarTint, trailingRows } from "./catalog";
     import { keptScroll } from "./controls";
+    import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
     import SettingsPane from "./panes.svelte";
+    import { send } from "./preferences.svelte";
     import SpacePage, { movedOrder } from "./SpacePage.svelte";
     import "./settings.css";
 

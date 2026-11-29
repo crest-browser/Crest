@@ -31,8 +31,8 @@ import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@c
 
 import { ComparisonGuests } from "./comparison-guests";
 import { DevEngine } from "./dev-engine";
-import { registerPracticeTabs } from "./guide/practice";
 import { startFilterListUpdates } from "./filter-lists";
+import { registerPracticeTabs } from "./guide/practice";
 import { softwareUpdates } from "./software-update";
 import { touchpadPhases } from "./spaces/space-pager";
 

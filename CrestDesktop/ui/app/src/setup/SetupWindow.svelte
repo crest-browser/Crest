@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import type { TransitionConfig } from "svelte/transition";
 
-    import { timed, transitionStyle, type Timing } from "../motion";
+    import { timed, type Timing, transitionStyle } from "../motion";
 
     /** BrowserSetupWindowMetrics: the narrowest window that keeps the steps beside the preview, and the preview's inset in the room. */
     const sideBySideWidth = 1120;
@@ -23,6 +23,8 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
         DevicePlatform,
         FinishSetup,
@@ -34,7 +36,6 @@
         StartSetup,
     } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
-    import { untrack } from "svelte";
 
     import { openHeldLaunch, type Session } from "../boot";
     import { openGettingStarted } from "../guide/guide";
@@ -49,8 +50,8 @@
     import { Paper, PaperRoom, SheetEdge } from "./paper";
     import {
         type SetupPage,
-        setupWalk,
         type SetupStepName,
+        setupWalk,
         stepAfter,
         stepBefore,
         stepOf,

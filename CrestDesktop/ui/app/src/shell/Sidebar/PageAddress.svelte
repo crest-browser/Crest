@@ -1,13 +1,14 @@
 <script lang="ts">
-    import type { PageState, PermissionAsked, SpaceState } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import type { PageState, PermissionAsked, SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
     import { isLocked } from "../../spaces/space-access";
     import { coreState, useCoreVersion } from "../../use-core";
-    import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
     import { blockedPopups, useBlockedPopups } from "../blocked-popups";
+    import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
     import { useCertificates } from "../site-control.svelte";
     import { SiteControlPanel } from "../SiteControl";
     import AddressField from "./AddressField.svelte";

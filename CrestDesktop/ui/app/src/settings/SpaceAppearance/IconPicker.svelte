@@ -3,8 +3,9 @@
 </script>
 
 <script lang="ts">
-    import { type SpaceBranding, SpaceHouse, SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { type SpaceBranding, SpaceHouse, SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
 
     import { emojiOf } from "../../branding";
     import { EmojiPicker, Popover } from "../../shell/pickers";

@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { FolderState } from "@crest/contracts";
 
-    import { previewHandlers } from "../preview-state.svelte";
     import FolderArtwork from "../FolderArtwork.svelte";
+    import { previewHandlers } from "../preview-state.svelte";
     import { folderItem } from "../sidebar-selection";
     import RenameField from "./RenameField.svelte";
     import { rowStyle } from "./sidebar-parts.svelte";

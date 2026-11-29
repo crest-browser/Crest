@@ -34,9 +34,10 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import { BrowsingDataCategory, InspectorPanel, OpenInspector } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
-    import { untrack } from "svelte";
 
     import { CopiedLink } from "../../copied-link";
     import { extensions } from "../../extensions";

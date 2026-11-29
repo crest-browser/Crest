@@ -1,5 +1,6 @@
-import type { SpaceState } from "@crest/contracts";
 import { untrack } from "svelte";
+
+import type { SpaceState } from "@crest/contracts";
 
 import { readsLight } from "../branding";
 import { interpolate, type PagerFrame, spacePager } from "./space-pager";

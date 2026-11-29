@@ -1,4 +1,5 @@
 import { createContext } from "svelte";
+
 import markup from "../../../../../CrestMac/Features/TransientBrowsing/Models/PeekSample.html?raw";
 
 /** Opens the native Settings sample in the Peek belonging to this window. */

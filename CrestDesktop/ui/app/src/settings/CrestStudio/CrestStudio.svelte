@@ -43,8 +43,8 @@
     import { SpaceCrestIcon } from "../../spaces/SpaceIdentity";
     import { Segmented } from "../controls";
     import ChoiceTile from "./ChoiceTile.svelte";
-    import CrestEmblem from "./CrestEmblem.svelte";
     import { rememberCrestStep, tileCrest } from "./crest-studio";
+    import CrestEmblem from "./CrestEmblem.svelte";
 
     /**
      * The Crest section under More Customization, for a crest icon: the

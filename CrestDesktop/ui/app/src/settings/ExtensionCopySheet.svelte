@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { EngineKind, ExtensionCopyDestinations, type InstalledExtension, type SpaceState } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { EngineKind, ExtensionCopyDestinations, type InstalledExtension, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { extensions } from "../extensions";

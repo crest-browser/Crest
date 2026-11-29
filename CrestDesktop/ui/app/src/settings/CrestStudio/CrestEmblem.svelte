@@ -13,6 +13,8 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
         CrestChargeKind,
         type CrestMonogramStyle,
@@ -21,7 +23,6 @@
         type SpaceCrest,
         SpaceIconStyle,
     } from "@crest/contracts";
-    import { untrack } from "svelte";
 
     import { EmojiPicker, Popover } from "../../shell/pickers";
     import { resolvedCharge, selectableSymbols } from "../../spaces/space-look";

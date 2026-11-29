@@ -1,6 +1,7 @@
 <script lang="ts" module>
-    import { ApplyManualSetup, ImportPreview, type SpaceState } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { ApplyManualSetup, ImportPreview, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { useCoreVersion } from "../use-core";

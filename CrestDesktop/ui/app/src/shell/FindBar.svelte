@@ -2,8 +2,8 @@
     import type { CrestCore } from "@crest/core-client";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { focusShownPage } from "./PageCard.svelte";
     import { type FindSession, pageTools, usePageTools } from "./page-tools";
+    import { focusShownPage } from "./PageCard.svelte";
 
     /**
      * Find in page, as the Mac's BrowserFindBar floats it over the page's top

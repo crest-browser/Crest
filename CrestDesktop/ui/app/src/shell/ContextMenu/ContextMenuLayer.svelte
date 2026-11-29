@@ -1,8 +1,9 @@
 <script lang="ts">
-    import { ShortcutModifiers } from "@crest/contracts";
-    import { entranceScale, motion as tokens } from "@crest/design";
     import { untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
+
+    import { ShortcutModifiers } from "@crest/contracts";
+    import { entranceScale, motion as tokens } from "@crest/design";
 
     import { portal } from "../../attachments";
     import { type MenuAction, type MenuIcon, type MenuRequest, presentMenusWith, type ShownEntry } from "../../menus";

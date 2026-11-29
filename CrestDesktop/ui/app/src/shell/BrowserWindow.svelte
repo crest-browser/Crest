@@ -67,15 +67,16 @@
 </script>
 
 <script lang="ts">
-    import { presentationPickup } from "../motion";
+    import { tick, untrack } from "svelte";
+
     import {
         AddContentScript,
         DiscardStagedLink,
+        LoadAddress,
         MovePage,
         NativeView,
-        LoadAddress,
-        OpenTab,
         OpenPage,
+        OpenTab,
         PagePresentation,
         type PeekRequested,
         PromoteTransientPage,
@@ -91,55 +92,7 @@
         WireReader,
     } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
-    import { tick, untrack } from "svelte";
 
-    import type { Session } from "../boot";
-    import { css, primaryColor, readsLight } from "../branding";
-    import { Browsing } from "../browsing";
-    import { openPalette, openPaletteEvent, spaceEditing, windowCommands } from "../commands";
-    import { useDownloads } from "../downloads.svelte";
-    import { opensExternal } from "../external-opening";
-    import { copiedNotice, notices } from "../notices";
-    import { CommandPalette } from "../palette/CommandPalette";
-    import { PaletteModel, type PaletteMode } from "../palette/palette-model";
-    import { commandForKey, keyCode, WindowShortcuts } from "../shortcuts";
-    import { setSpaceStepper, spacePager } from "../spaces/space-pager";
-    import { useChromeLook } from "../spaces/look-blend.svelte";
-    import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
-    import RecentTabSwitcher, {
-        releasesHold,
-        type SwitcherControls,
-        type SwitcherHold,
-        type SwitcherStart,
-    } from "../switcher/RecentTabSwitcher.svelte";
-    import { pageStills } from "../spaces/page-stills";
-    import { showAdjacentSpace } from "../spaces/show-space";
-    import { TabPictures } from "../switcher/tab-pictures";
-    import type { SettingsPageName } from "../settings/catalog";
-    import { extensions } from "../extensions";
-    import { suggestionFetcher } from "../palette/suggestions";
-    import { resumeSpaceDeletions } from "../spaces/space-deletion";
-    import { isLocked, lockWhenCrestInactive } from "../spaces/space-access";
-    import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
-    import { requestSettings } from "../settings/SettingsView.svelte";
-    import { coreState, useCoreVersion } from "../use-core";
-    import ChromeButton from "./ChromeButton.svelte";
-    import PageAddress from "./Sidebar/PageAddress.svelte";
-    import NavigationButtons from "./NavigationButtons.svelte";
-    import Notices from "./Notices.svelte";
-    import { blockedPopups } from "./blocked-popups";
-    import { focusShownPage } from "./PageCard.svelte";
-    import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
-    import { usePagePresentation } from "./page-presentation.svelte";
-    import { pageTools, usePageTools } from "./page-tools";
-    import { firstPaintHandler, firstPaintScript } from "./peek-paint";
-    import { sampleAddress, setSamplePeek } from "./peek-sample";
-    import PeekLayer, { type Peek, type PeekExit } from "./PeekLayer.svelte";
-    import DownloadFlights from "./DownloadFlights.svelte";
-    import DownloadApproval from "./prompts/DownloadApproval.svelte";
-    import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
-    import { downloadApproval, permissionPrompt } from "./prompts/prompt-text";
-    import { Sidebar } from "./Sidebar";
     import {
         addressPlacement,
         customChromeAccent,
@@ -155,13 +108,61 @@
         tintSelectedPins,
         windowBorder,
     } from "../appearance.svelte";
+    import type { Session } from "../boot";
+    import { css, primaryColor, readsLight } from "../branding";
+    import { Browsing } from "../browsing";
+    import { openPalette, openPaletteEvent, spaceEditing, windowCommands } from "../commands";
+    import { useDownloads } from "../downloads.svelte";
+    import { extensions } from "../extensions";
+    import { opensExternal } from "../external-opening";
+    import { presentationPickup } from "../motion";
+    import { copiedNotice, notices } from "../notices";
+    import { CommandPalette } from "../palette/CommandPalette";
+    import { type PaletteMode, PaletteModel } from "../palette/palette-model";
+    import { suggestionFetcher } from "../palette/suggestions";
+    import type { SettingsPageName } from "../settings/catalog";
+    import { requestSettings } from "../settings/SettingsView.svelte";
+    import { commandForKey, keyCode, WindowShortcuts } from "../shortcuts";
+    import { useChromeLook } from "../spaces/look-blend.svelte";
+    import { pageStills } from "../spaces/page-stills";
+    import { showAdjacentSpace } from "../spaces/show-space";
+    import { isLocked, lockWhenCrestInactive } from "../spaces/space-access";
+    import { resumeSpaceDeletions } from "../spaces/space-deletion";
+    import { setSpaceStepper, spacePager } from "../spaces/space-pager";
+    import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
+    import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
+    import RecentTabSwitcher, {
+        releasesHold,
+        type SwitcherControls,
+        type SwitcherHold,
+        type SwitcherStart,
+    } from "../switcher/RecentTabSwitcher.svelte";
+    import { TabPictures } from "../switcher/tab-pictures";
+    import { coreState, useCoreVersion } from "../use-core";
+    import { blockedPopups } from "./blocked-popups";
+    import ChromeButton from "./ChromeButton.svelte";
+    import DownloadFlights from "./DownloadFlights.svelte";
+    import NavigationButtons from "./NavigationButtons.svelte";
+    import Notices from "./Notices.svelte";
+    import { usePagePresentation } from "./page-presentation.svelte";
+    import { pageTools, usePageTools } from "./page-tools";
+    import { focusShownPage } from "./PageCard.svelte";
+    import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
+    import { firstPaintHandler, firstPaintScript } from "./peek-paint";
+    import { sampleAddress, setSamplePeek } from "./peek-sample";
+    import PeekLayer, { type Peek, type PeekExit } from "./PeekLayer.svelte";
+    import DownloadApproval from "./prompts/DownloadApproval.svelte";
+    import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
+    import { downloadApproval, permissionPrompt } from "./prompts/prompt-text";
+    import { spaceCards } from "./shown-cards";
+    import { Sidebar } from "./Sidebar";
+    import PageAddress from "./Sidebar/PageAddress.svelte";
     import { captureSidebar, initialSidebarIsPresented, initialSidebarWidth } from "./sidebar-layout";
     import { type SelectionKey, selectionTakes } from "./sidebar-selection";
     import SidebarDialogLayer, { type SidebarDialog } from "./SidebarDialogs.svelte";
     import SidebarSlot, { type SidebarMorph, type SidebarPresentation } from "./SidebarSlot.svelte";
-    import SpaceCard, { type CardHost, paletteCommands, type StartPageFocus } from "./SpaceCard.svelte";
-    import { spaceCards } from "./shown-cards";
     import { SpaceBanner } from "./SpaceBanner";
+    import SpaceCard, { type CardHost, paletteCommands, type StartPageFocus } from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
     import { useWindowIsCornerless } from "./WindowControls.svelte";
 

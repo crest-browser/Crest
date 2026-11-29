@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { motion as tokens } from "@crest/design";
     import type { Snippet } from "svelte";
+
+    import { motion as tokens } from "@crest/design";
 
     import { presence, reducesMotion } from "../../motion";
 

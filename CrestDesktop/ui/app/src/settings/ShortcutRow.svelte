@@ -1,4 +1,6 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
         ChooseShortcutPreference,
         type KeyCombination,
@@ -7,7 +9,6 @@
         ShortcutModifiers,
         ShortcutPreference,
     } from "@crest/contracts";
-    import { untrack } from "svelte";
 
     import type { Session } from "../boot";
     import { showContextMenu } from "../menus";

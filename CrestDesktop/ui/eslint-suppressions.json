@@ -1,0 +1,2375 @@
+{
+  "app/src/App.svelte": {
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/SymbolIcon.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    }
+  },
+  "app/src/appearance.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "crest/no-module-functions": {
+      "count": 9
+    },
+    "crest/no-string-comparison": {
+      "count": 9
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/attachments.ts": {
+    "crest/no-module-functions": {
+      "count": 1
+    }
+  },
+  "app/src/boot.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 5
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 6
+    }
+  },
+  "app/src/branding.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-module-functions": {
+      "count": 14
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/browsing.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 6
+    },
+    "crest/class-regions": {
+      "count": 7
+    },
+    "crest/file-names": {
+      "count": 1
+    }
+  },
+  "app/src/commands.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/no-string-union": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/comparison-guests.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 6
+    },
+    "crest/class-regions": {
+      "count": 11
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/copied-link.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 3
+    },
+    "crest/class-regions": {
+      "count": 3
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    }
+  },
+  "app/src/default-browser.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 8
+    },
+    "crest/class-regions": {
+      "count": 17
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/dev-engine.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 4
+    },
+    "crest/class-regions": {
+      "count": 9
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/downloads.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 12
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 12
+    },
+    "crest/class-regions": {
+      "count": 13
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    }
+  },
+  "app/src/extensions.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 14
+    },
+    "crest/class-regions": {
+      "count": 16
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/external-opening.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    }
+  },
+  "app/src/favicon-palette.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 11
+    }
+  },
+  "app/src/filter-lists.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 4
+    },
+    "crest/class-regions": {
+      "count": 10
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/guide/Fits.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/guide/GettingStartedView.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/guide/PracticeWindow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 9
+    }
+  },
+  "app/src/guide/guide.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 10
+    },
+    "crest/class-regions": {
+      "count": 15
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 2
+    }
+  },
+  "app/src/guide/practice.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 16
+    },
+    "crest/class-regions": {
+      "count": 18
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    }
+  },
+  "app/src/layout-motion.svelte.ts": {
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    }
+  },
+  "app/src/main.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    }
+  },
+  "app/src/menus.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    }
+  },
+  "app/src/motion.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    }
+  },
+  "app/src/notices.ts": {
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "app/src/page-icon.svelte.ts": {
+    "crest/no-module-functions": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/palette/CommandPalette/CommandPalette.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 10
+    }
+  },
+  "app/src/palette/CommandPalette/ProviderIcon.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/palette/CommandPalette/ResultList.svelte": {
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/palette/CommandPalette/Row.svelte": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    }
+  },
+  "app/src/palette/CommandPalette/SearchField.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 22
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/palette/CommandPalette/palette-view.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/palette/completion.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 5
+    },
+    "crest/class-regions": {
+      "count": 10
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    }
+  },
+  "app/src/palette/palette-model.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 23
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 39
+    },
+    "crest/class-regions": {
+      "count": 57
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 13
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/palette/palette-morph.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "crest/no-module-functions": {
+      "count": 19
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    }
+  },
+  "app/src/palette/suggestions.ts": {
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/reactive.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 3
+    },
+    "crest/class-regions": {
+      "count": 4
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AboutPane.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AdBlockingPane/BlockingSitesSection.svelte": {
+    "crest/thin-component": {
+      "count": 4
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AdBlockingPane/CustomFiltersSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 5
+    },
+    "svelte/no-useless-mustaches": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AdBlockingPane/CustomListsSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/settings/AdBlockingPane/FilterListsSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 7
+    }
+  },
+  "app/src/settings/AdBlockingPane/LevelSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AdBlockingPane/ad-blocking.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    }
+  },
+  "app/src/settings/AngleKnob.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 7
+    }
+  },
+  "app/src/settings/AppearancePane.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/settings/BrowsingTab.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/settings/ClearBrowsingDataSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 3
+    },
+    "svelte/no-useless-children-snippet": {
+      "count": 1
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/settings/ColorPopover.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 18
+    }
+  },
+  "app/src/settings/ColorSlider.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 8
+    }
+  },
+  "app/src/settings/ColorWheel.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    },
+    "crest/thin-component": {
+      "count": 27
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/settings/Confirmation.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/settings/CrestStudio/CrestEmblem.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 12
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "svelte/valid-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/settings/CrestStudio/CrestStudio.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 6
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/settings/CrestStudio/crest-studio.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/settings/ExtensionCopySheet.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/settings/ExtensionRow.svelte": {
+    "svelte/require-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/settings/ExtensionsTab.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 14
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/settings/FeatureFlagsPane.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 7
+    }
+  },
+  "app/src/settings/LinkRoutingSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/settings/LinksPane.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/settings/RetentionSection.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/settings/SearchPane.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/settings/SettingsView.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "crest/no-string-comparison": {
+      "count": 12
+    },
+    "crest/thin-component": {
+      "count": 26
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/settings/ShortcutRow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/settings/ShortcutsPane.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 10
+    }
+  },
+  "app/src/settings/SitePermissionRow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/settings/SitePermissionsSection.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    },
+    "svelte/no-useless-children-snippet": {
+      "count": 1
+    }
+  },
+  "app/src/settings/SoftwareUpdateGroup.svelte": {
+    "crest/no-string-comparison": {
+      "count": 6
+    }
+  },
+  "app/src/settings/SpaceAppearance/IconPicker.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 9
+    },
+    "crest/no-string-union": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 6
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    },
+    "svelte/valid-each-key": {
+      "count": 2
+    }
+  },
+  "app/src/settings/SpaceAppearance/SpaceAppearance.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 9
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 12
+    }
+  },
+  "app/src/settings/SpaceAppearance/Stage.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/settings/SpaceAppearance/space-appearance.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    }
+  },
+  "app/src/settings/SpacePage.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 6
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 22
+    },
+    "svelte/valid-each-key": {
+      "count": 2
+    }
+  },
+  "app/src/settings/WebsiteDataSection.svelte": {
+    "crest/thin-component": {
+      "count": 3
+    },
+    "svelte/no-useless-children-snippet": {
+      "count": 1
+    }
+  },
+  "app/src/settings/catalog.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/settings/color-popover.ts": {
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/settings/controls/LayoutChoice.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "svelte/require-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/settings/controls/Picker.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    },
+    "svelte/require-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/settings/controls/index.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    }
+  },
+  "app/src/settings/panes.svelte": {
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 10
+    }
+  },
+  "app/src/settings/preferences.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    }
+  },
+  "app/src/settings/privacy.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/settings/space-privacy.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    }
+  },
+  "app/src/setup/SetupPreview.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 9
+    }
+  },
+  "app/src/setup/SetupWindow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 13
+    },
+    "crest/thin-component": {
+      "count": 23
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    }
+  },
+  "app/src/setup/StepChips.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/setup/pages/HomePage.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/setup/pages/SpacePage.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/setup/pages/SpacesPage.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/setup/paper/PaperRoom.svelte": {
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/setup/paper/TiledGrain.svelte": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 4
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/setup/setup-walk.ts": {
+    "crest/no-module-functions": {
+      "count": 6
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/setup/use-setup-space.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "app/src/shell/BrowserWindow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 25
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 19
+    },
+    "crest/no-string-union": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 72
+    },
+    "no-restricted-syntax": {
+      "count": 3
+    },
+    "svelte/no-unused-svelte-ignore": {
+      "count": 2
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 3
+    }
+  },
+  "app/src/shell/ChromeButton.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/shell/ClearSpaceHistory.svelte": {
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/shell/ContextMenu/ContextMenuLayer.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 23
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/CrestMark.svelte": {
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/shell/DeckCard.svelte": {
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/shell/DeleteFolder.svelte": {
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/shell/DownloadFlights.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 10
+    }
+  },
+  "app/src/shell/DownloadsPanel/DownloadRow.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 8
+    },
+    "crest/thin-component": {
+      "count": 13
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "app/src/shell/EmbeddedPage.svelte": {
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 6
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/ExtensionActions/PinnedExtensionStrip.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/ExtensionActions/SiteExtensionsSection.svelte": {
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/shell/ExtensionActions/extension-actions.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    }
+  },
+  "app/src/shell/FindBar.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    },
+    "crest/thin-component": {
+      "count": 4
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/FlyingFile.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/shell/FolderArtwork.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 15
+    }
+  },
+  "app/src/shell/FolderPreviewCard.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/shell/Notices.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 9
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/PageCard.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 30
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/shell/PageColumns.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 6
+    },
+    "crest/thin-component": {
+      "count": 14
+    }
+  },
+  "app/src/shell/PeekLayer.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 34
+    },
+    "svelte/no-unused-svelte-ignore": {
+      "count": 2
+    }
+  },
+  "app/src/shell/PreviewSurface.svelte": {
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/shell/RenamePinnedTab.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/Sidebar/FolderRow.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/Sidebar/LiftPreview.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    }
+  },
+  "app/src/shell/Sidebar/PageAddress.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/shell/Sidebar/RenameField.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/Sidebar/Sidebar.svelte": {
+    "@typescript-eslint/consistent-type-imports": {
+      "count": 1
+    },
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 37
+    },
+    "crest/no-string-comparison": {
+      "count": 31
+    },
+    "crest/no-string-union": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 63
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 2
+    },
+    "svelte/prefer-writable-derived": {
+      "count": 1
+    }
+  },
+  "app/src/shell/Sidebar/TabIconFace.svelte": {
+    "crest/no-string-comparison": {
+      "count": 1
+    }
+  },
+  "app/src/shell/Sidebar/TabRow.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 2
+    }
+  },
+  "app/src/shell/Sidebar/sidebar-parts.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-module-functions": {
+      "count": 10
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SidebarDialogs.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 1
+    },
+    "svelte/valid-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SidebarResizeHandle.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 10
+    }
+  },
+  "app/src/shell/SidebarScrollAffordance.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "crest/thin-component": {
+      "count": 11
+    }
+  },
+  "app/src/shell/SidebarSlot.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 29
+    },
+    "crest/no-string-comparison": {
+      "count": 29
+    },
+    "crest/no-string-union": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 54
+    }
+  },
+  "app/src/shell/SiteControl/Permissions.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SiteControl/SiteControlPanel.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    },
+    "crest/thin-component": {
+      "count": 15
+    }
+  },
+  "app/src/shell/SpaceBanner/BannerLayers.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 7
+    },
+    "crest/thin-component": {
+      "count": 9
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    },
+    "svelte/require-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SpaceBanner/Grain.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/shell/SpaceBanner/SpaceBanner.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 13
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SpaceCard.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 14
+    }
+  },
+  "app/src/shell/SplitDivider.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 7
+    }
+  },
+  "app/src/shell/SplitGroupHeader.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "crest/no-string-comparison": {
+      "count": 7
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 12
+    },
+    "svelte/valid-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/shell/SplitNameField.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/shell/TabPreview.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 6
+    },
+    "crest/thin-component": {
+      "count": 14
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/shell/TabPreviewCard.svelte": {
+    "crest/thin-component": {
+      "count": 4
+    }
+  },
+  "app/src/shell/WindowControls.svelte": {
+    "crest/thin-component": {
+      "count": 6
+    }
+  },
+  "app/src/shell/blocked-popups.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 6
+    },
+    "crest/class-regions": {
+      "count": 15
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/cards-snap.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 6
+    }
+  },
+  "app/src/shell/motion-defaults.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "app/src/shell/page-presentation.svelte.ts": {
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "app/src/shell/page-tools.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 9
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 11
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/class-regions": {
+      "count": 20
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 8
+    },
+    "crest/no-string-union": {
+      "count": 3
+    }
+  },
+  "app/src/shell/pickers/ColorPicker.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 9
+    }
+  },
+  "app/src/shell/pickers/EmojiPicker.svelte": {
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/shell/pickers/Popover.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/no-string-union": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 16
+    },
+    "no-restricted-syntax": {
+      "count": 5
+    }
+  },
+  "app/src/shell/pointer-hold.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    }
+  },
+  "app/src/shell/preview-state.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 11
+    },
+    "crest/class-regions": {
+      "count": 20
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/shell/prompts/DownloadApproval.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/prompts/ExtensionReview.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 7
+    },
+    "svelte/valid-each-key": {
+      "count": 1
+    }
+  },
+  "app/src/shell/prompts/InstallReview.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 10
+    }
+  },
+  "app/src/shell/prompts/PermissionPrompt.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 3
+    }
+  },
+  "app/src/shell/prompts/PromptSheet/PromptSheet.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/shell/prompts/PromptSheet/ScriptDialog.svelte": {
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/prompts/PromptSheet/Sheet.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/thin-component": {
+      "count": 8
+    }
+  },
+  "app/src/shell/prompts/prompt-text.ts": {
+    "crest/no-module-functions": {
+      "count": 6
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    }
+  },
+  "app/src/shell/row-motion.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 2
+    },
+    "crest/class-regions": {
+      "count": 5
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/shell/shown-cards.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 2
+    },
+    "crest/class-regions": {
+      "count": 5
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    }
+  },
+  "app/src/shell/sidebar-drag.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 25
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 9
+    },
+    "crest/no-module-functions": {
+      "count": 11
+    },
+    "crest/no-string-comparison": {
+      "count": 15
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "app/src/shell/sidebar-layout.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    }
+  },
+  "app/src/shell/sidebar-menus.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 9
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 7
+    },
+    "crest/no-module-functions": {
+      "count": 16
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/no-string-union": {
+      "count": 2
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/shell/sidebar-selection.ts": {
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 15
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/shell/site-control.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-module-functions": {
+      "count": 14
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    }
+  },
+  "app/src/shell/split-drop.ts": {
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/shortcuts.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 3
+    },
+    "crest/class-regions": {
+      "count": 9
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 8
+    },
+    "no-restricted-syntax": {
+      "count": 7
+    }
+  },
+  "app/src/software-update.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 12
+    },
+    "crest/class-regions": {
+      "count": 23
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 6
+    },
+    "crest/no-string-comparison": {
+      "count": 13
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/FillDefinition.svelte": {
+    "crest/no-string-comparison": {
+      "count": 2
+    }
+  },
+  "app/src/spaces/SpaceAccessView.svelte": {
+    "crest/thin-component": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/SpaceContentStrip/SpaceContentStrip.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 7
+    },
+    "crest/class-regions": {
+      "count": 9
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    },
+    "crest/thin-component": {
+      "count": 27
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 4
+    }
+  },
+  "app/src/spaces/SpaceIdentity/SpaceCrestIcon.svelte": {
+    "crest/no-string-comparison": {
+      "count": 4
+    }
+  },
+  "app/src/spaces/SpaceIdentity/crest-drawing.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 15
+    },
+    "crest/no-module-functions": {
+      "count": 17
+    },
+    "crest/no-string-comparison": {
+      "count": 2
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "app/src/spaces/SpacePageStrip.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    },
+    "crest/thin-component": {
+      "count": 14
+    },
+    "svelte/prefer-svelte-reactivity": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/SpaceSwitcher.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 12
+    },
+    "crest/no-string-comparison": {
+      "count": 7
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "crest/thin-component": {
+      "count": 46
+    }
+  },
+  "app/src/spaces/color-harmony.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 11
+    },
+    "crest/class-regions": {
+      "count": 19
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 13
+    },
+    "max-classes-per-file": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "app/src/spaces/look-blend.svelte.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 4
+    }
+  },
+  "app/src/spaces/page-stills.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 6
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 9
+    },
+    "crest/class-regions": {
+      "count": 14
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/show-space.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 4
+    }
+  },
+  "app/src/spaces/space-access.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 9
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/space-deletion.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 5
+    },
+    "crest/no-module-functions": {
+      "count": 9
+    }
+  },
+  "app/src/spaces/space-fills.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-module-functions": {
+      "count": 31
+    },
+    "crest/no-string-comparison": {
+      "count": 5
+    },
+    "crest/no-string-union": {
+      "count": 1
+    }
+  },
+  "app/src/spaces/space-groups.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-module-functions": {
+      "count": 11
+    }
+  },
+  "app/src/spaces/space-look.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 7
+    },
+    "crest/no-module-functions": {
+      "count": 34
+    },
+    "crest/no-string-comparison": {
+      "count": 1
+    },
+    "crest/no-string-union": {
+      "count": 2
+    }
+  },
+  "app/src/spaces/space-pager.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 37
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 34
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 3
+    },
+    "crest/class-regions": {
+      "count": 91
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 15
+    },
+    "crest/no-string-comparison": {
+      "count": 11
+    },
+    "crest/no-string-union": {
+      "count": 3
+    },
+    "max-classes-per-file": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 4
+    }
+  },
+  "app/src/switcher/RecentTabSwitcher.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 8
+    },
+    "crest/no-string-comparison": {
+      "count": 14
+    },
+    "crest/thin-component": {
+      "count": 27
+    },
+    "no-restricted-syntax": {
+      "count": 6
+    }
+  },
+  "app/src/switcher/tab-pictures.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 6
+    },
+    "crest/class-regions": {
+      "count": 10
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    }
+  },
+  "app/src/tab-icon-store.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 7
+    }
+  },
+  "app/src/use-core.ts": {
+    "crest/no-module-functions": {
+      "count": 3
+    }
+  },
+  "app/src/utilities/CommonLists/CommonListsButton.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 7
+    }
+  },
+  "app/src/utilities/CommonLists/NotificationBadge.svelte": {
+    "crest/no-string-comparison": {
+      "count": 3
+    }
+  },
+  "app/src/utilities/CommonLists/UtilityFan.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 4
+    },
+    "crest/no-string-comparison": {
+      "count": 3
+    },
+    "crest/thin-component": {
+      "count": 5
+    }
+  },
+  "app/src/utilities/CommonLists/badges.ts": {
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "app/src/utilities/UtilityList.svelte": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 5
+    },
+    "crest/no-string-comparison": {
+      "count": 7
+    },
+    "crest/thin-component": {
+      "count": 13
+    }
+  },
+  "app/src/utilities/utility-list.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 3
+    },
+    "crest/no-module-functions": {
+      "count": 11
+    },
+    "crest/no-string-comparison": {
+      "count": 8
+    },
+    "crest/no-string-union": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 2
+    }
+  },
+  "packages/contracts/src/wire.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 35
+    },
+    "crest/class-regions": {
+      "count": 46
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "max-classes-per-file": {
+      "count": 1
+    }
+  },
+  "packages/core-client/src/core-state.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 2
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 30
+    },
+    "crest/class-regions": {
+      "count": 31
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    }
+  },
+  "packages/core-client/src/crest-core.ts": {
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 16
+    },
+    "crest/class-regions": {
+      "count": 16
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "max-classes-per-file": {
+      "count": 1
+    }
+  },
+  "packages/core-client/src/shell-transport.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 11
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 45
+    },
+    "@typescript-eslint/no-non-null-assertion": {
+      "count": 2
+    },
+    "crest/class-regions": {
+      "count": 51
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 2
+    },
+    "crest/no-string-comparison": {
+      "count": 12
+    },
+    "crest/no-string-union": {
+      "count": 6
+    }
+  },
+  "packages/core-client/src/transport.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 10
+    },
+    "@typescript-eslint/explicit-member-accessibility": {
+      "count": 12
+    },
+    "crest/class-regions": {
+      "count": 20
+    },
+    "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 1
+    },
+    "no-restricted-syntax": {
+      "count": 1
+    }
+  },
+  "packages/design/src/index.ts": {
+    "@typescript-eslint/explicit-function-return-type": {
+      "count": 1
+    },
+    "crest/no-module-functions": {
+      "count": 6
+    }
+  }
+}

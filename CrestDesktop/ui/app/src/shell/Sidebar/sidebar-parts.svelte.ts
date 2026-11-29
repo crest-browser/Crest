@@ -1,12 +1,13 @@
-import { NativeView, type SpaceState, TabSurface, type TabState } from "@crest/contracts";
-import { motion as tokens } from "@crest/design";
 import { untrack } from "svelte";
 
+import { NativeView, type SpaceState, type TabState, TabSurface } from "@crest/contracts";
+import { motion as tokens } from "@crest/design";
+
 import type { Session } from "../../boot";
-import { reducesMotion, timed } from "../../motion";
-import { layoutOf } from "../sidebar-drag.svelte";
 import { insideCrest } from "../../environment";
+import { reducesMotion, timed } from "../../motion";
 import { bundledTabIcons, useTabIcon } from "../../page-icon.svelte";
+import { layoutOf } from "../sidebar-drag.svelte";
 import { rowPlacement } from "../sidebar-layout";
 
 /**

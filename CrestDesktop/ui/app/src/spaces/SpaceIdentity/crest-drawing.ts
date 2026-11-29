@@ -22,7 +22,7 @@ import {
 } from "@crest/contracts";
 
 import { css } from "../../branding";
-import { crestLayerFill, type FillDefinition, fillColorAt, fillPaint } from "../space-fills";
+import { crestLayerFill, fillColorAt, type FillDefinition, fillPaint } from "../space-fills";
 
 /**
  * What `SpaceCrestIcon` draws, worked out from the crest: each layer's paint

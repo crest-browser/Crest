@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     type ExtensionAction,
     ExtensionChange,
@@ -5,7 +7,6 @@ import {
     PinnedExtensions,
     type SpaceState,
 } from "@crest/contracts";
-import { untrack } from "svelte";
 
 import type { Session } from "../../boot";
 import { change, extensionPages, extensions, openExtensionPage } from "../../extensions";

@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     AcknowledgeDownloads,
     AnswerDownloadApproval,
@@ -9,7 +11,6 @@ import {
     RestartDownload,
     ResumeDownload,
 } from "@crest/contracts";
-import { untrack } from "svelte";
 
 import type { Session } from "./boot";
 import { useCoreVersion } from "./use-core";

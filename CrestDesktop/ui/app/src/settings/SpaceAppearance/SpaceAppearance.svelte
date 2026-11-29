@@ -1,16 +1,17 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
-        type SpaceBannerPattern,
-        SpaceBannerPattern as BannerPatterns,
-        type SpaceBranding,
         SetSpaceBranding,
         SetSpaceIdentity,
+        SpaceBannerPattern as BannerPatterns,
+        type SpaceBannerPattern,
+        type SpaceBranding,
         SpaceIconStyle,
         type SpaceState,
         SpaceTextColorMode,
         SpaceThemeModeKinds,
     } from "@crest/contracts";
-    import { untrack } from "svelte";
 
     import type { Session } from "../../boot";
     import { Popover } from "../../shell/pickers";

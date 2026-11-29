@@ -55,8 +55,9 @@
 </script>
 
 <script lang="ts">
-    import { Navigate, NativeView, OpenPage, type PageState, PagePresentation, TabSurface } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { NativeView, Navigate, OpenPage, PagePresentation, type PageState, TabSurface } from "@crest/contracts";
 
     import GettingStartedView from "../guide/GettingStartedView.svelte";
     import { PaletteModel } from "../palette/palette-model";
@@ -65,9 +66,9 @@
     import { useSpacePager } from "../spaces/space-pager";
     import { coreState } from "../use-core";
     import FindBar from "./FindBar.svelte";
+    import { usePagePresentation } from "./page-presentation.svelte";
     import PageCard, { focusShownPage } from "./PageCard.svelte";
     import type { ColumnCard } from "./PageColumns.svelte";
-    import { usePagePresentation } from "./page-presentation.svelte";
     import { sheetPrompt } from "./prompts/prompt-text";
     import { PromptSheet } from "./prompts/PromptSheet";
     import StartPage from "./StartPage.svelte";

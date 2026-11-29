@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     AdoptLinkPreferences,
     type AppPreferences,
@@ -8,7 +10,6 @@ import {
     SetAppPreferences,
     SetLinkBehavior,
 } from "@crest/contracts";
-import { untrack } from "svelte";
 
 import type { Session } from "../boot";
 import { coreState } from "../use-core";

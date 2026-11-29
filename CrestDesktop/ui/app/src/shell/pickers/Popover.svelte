@@ -41,8 +41,9 @@
 </script>
 
 <script lang="ts">
-    import { motion as tokens } from "@crest/design";
     import { type Snippet, untrack } from "svelte";
+
+    import { motion as tokens } from "@crest/design";
 
     import { portal } from "../../attachments";
     import { presence } from "../../motion";

@@ -30,8 +30,9 @@
 </script>
 
 <script lang="ts">
-    import type { DownloadState } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import type { DownloadState } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import FlyingFile from "./FlyingFile.svelte";

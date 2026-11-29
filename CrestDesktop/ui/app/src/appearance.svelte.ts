@@ -1,5 +1,6 @@
-import { sidebarSlideDefault } from "@crest/design";
 import { MediaQuery } from "svelte/reactivity";
+
+import { sidebarSlideDefault } from "@crest/design";
 
 /** Per-device presentation values, shared by the open windows on this device. */
 const refreshers = new Map<string, () => void>();

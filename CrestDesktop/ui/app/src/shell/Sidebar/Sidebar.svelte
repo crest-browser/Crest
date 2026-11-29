@@ -58,6 +58,8 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
         ChooseTabIcon,
         ClearCurrentTabs,
@@ -77,28 +79,29 @@
         TabPlacement,
         type TabState,
     } from "@crest/contracts";
-    import { untrack } from "svelte";
 
+    import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
     import { emojiOf, indigo } from "../../branding";
     import { openPalette, toggleUtilityEvent } from "../../commands";
     import { type MenuEntry, showContextMenu } from "../../menus";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
-    import SymbolIcon from "../../SymbolIcon.svelte";
+    import { isLocked } from "../../spaces/space-access";
     import { spacePager } from "../../spaces/space-pager";
+    import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
+    import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
+    import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
+    import SymbolIcon from "../../SymbolIcon.svelte";
+    import { coreState, useCoreVersion } from "../../use-core";
     import { CommonListsButton, UtilityFan } from "../../utilities/CommonLists";
     import { chooseSurface, chosenSurface, type UtilitySurfaceName } from "../../utilities/utility-list";
     import UtilityList from "../../utilities/UtilityList.svelte";
-    import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
-    import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
-    import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
-    import PageAddress from "./PageAddress.svelte";
-    import { isLocked } from "../../spaces/space-access";
-    import { coreState, useCoreVersion } from "../../use-core";
     import ChromeButton from "../ChromeButton.svelte";
-    import NavigationButtons from "../NavigationButtons.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
+    import NavigationButtons from "../NavigationButtons.svelte";
+    import { ColorPicker, EmojiPicker, Popover } from "../pickers";
+    import { previewHandlers, tabPreview } from "../preview-state.svelte";
     import { droppedJustNow, type LiftItem, useSidebarLift } from "../sidebar-drag.svelte";
     import {
         backgroundMenu,
@@ -125,22 +128,20 @@
         reconciled,
         registerSelectionTaker,
         rootItems,
+        selectionHasKeyboard,
         type SelectionItem,
         type SelectionKey,
-        selectionHasKeyboard,
         type SidebarSelection,
         tabItem,
         unitsShown,
     } from "../sidebar-selection";
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
-    import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
-    import { previewHandlers, tabPreview } from "../preview-state.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
-    import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import CurrentTabsDivider from "./CurrentTabsDivider.svelte";
     import FolderRow from "./FolderRow.svelte";
     import LiftPreview from "./LiftPreview.svelte";
+    import PageAddress from "./PageAddress.svelte";
     import PinnedGrid from "./PinnedGrid.svelte";
     import PinnedTileFace from "./PinnedTileFace.svelte";
     import { folderTabCounts, useRowMotion } from "./sidebar-parts.svelte";

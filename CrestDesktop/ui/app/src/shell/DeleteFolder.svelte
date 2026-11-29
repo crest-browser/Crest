@@ -11,8 +11,9 @@
 </script>
 
 <script lang="ts">
-    import { DeleteFolderAndContents, type FolderState, SelectionPreview } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { DeleteFolderAndContents, type FolderState, SelectionPreview } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { Sheet } from "./prompts/PromptSheet";

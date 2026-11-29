@@ -1,9 +1,10 @@
 <script lang="ts">
-    import { sidebarOnRight } from "../appearance.svelte";
-    import { entranceScale, motion } from "@crest/design";
     import type { Snippet } from "svelte";
     import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
+    import { entranceScale, motion } from "@crest/design";
+
+    import { sidebarOnRight } from "../appearance.svelte";
     import { presence, presentationPickup, reducesMotion } from "../motion";
     import type { PreviewState } from "./preview-state.svelte";
 

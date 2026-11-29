@@ -21,13 +21,14 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import {
         type ArchivedTabState,
         type HistoryEntryState,
         RestoreArchivedTab,
         type SpaceState,
     } from "@crest/contracts";
-    import { untrack } from "svelte";
 
     import type { Session } from "../boot";
     import type { Downloads } from "../downloads.svelte";
@@ -39,9 +40,9 @@
     import {
         filterNamed,
         type UtilityItem,
-        type UtilitySurfaceName,
         utilityItems,
         utilitySections,
+        type UtilitySurfaceName,
         utilitySurfaces,
     } from "./utility-list";
 

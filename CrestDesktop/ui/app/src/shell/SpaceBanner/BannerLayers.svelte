@@ -202,8 +202,9 @@
 </script>
 
 <script lang="ts">
-    import type { SpaceBranding } from "@crest/contracts";
     import { MediaQuery } from "svelte/reactivity";
+
+    import type { SpaceBranding } from "@crest/contracts";
 
     import FillDefinition from "../../spaces/FillDefinition.svelte";
     import { sidebarFill, slotFill } from "../../spaces/space-fills";

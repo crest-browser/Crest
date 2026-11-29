@@ -1,5 +1,6 @@
-import { PageIcon } from "@crest/contracts";
 import { untrack } from "svelte";
+
+import { PageIcon } from "@crest/contracts";
 
 import type { Session } from "./boot";
 import { storedTabIcon, storeTabIcon } from "./tab-icon-store";

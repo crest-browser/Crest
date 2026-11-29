@@ -1,6 +1,6 @@
 <script lang="ts">
-    import lightIcon from "../../../../../CrestShared/Resources/AppIconPreviews.xcassets/CrestDockLight.imageset/icon.png";
     import darkIcon from "../../../../../CrestShared/Resources/AppIconPreviews.xcassets/CrestDockDark.imageset/icon.png";
+    import lightIcon from "../../../../../CrestShared/Resources/AppIconPreviews.xcassets/CrestDockLight.imageset/icon.png";
 
     let { size }: { size: number } = $props();
 </script>

@@ -1,12 +1,13 @@
 <script lang="ts">
+    import { onMount, type Snippet } from "svelte";
+
     import type { TabState } from "@crest/contracts";
     import { motion } from "@crest/design";
-    import { onMount, type Snippet } from "svelte";
 
     import { reducesMotion, timed } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { type PreviewState, tabPreview } from "./preview-state.svelte";
     import { addressPresentation } from "./Sidebar/sidebar-parts.svelte";
-    import { tabPreview, type PreviewState } from "./preview-state.svelte";
 
     let {
         tabs,

@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     BrowsingDataCategory,
     BrowsingDataRange,
@@ -9,7 +11,6 @@ import {
     type StoredSite,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
-import { untrack } from "svelte";
 
 import type { Session } from "../boot";
 import { deletion, websiteData } from "../shell/site-control.svelte";

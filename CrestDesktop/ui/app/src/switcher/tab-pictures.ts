@@ -1,5 +1,6 @@
 import { CapturePage, type PageCaptured } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
+
 import { reader } from "../reactive";
 
 /** A page the window shows that a picture may be taken of. */

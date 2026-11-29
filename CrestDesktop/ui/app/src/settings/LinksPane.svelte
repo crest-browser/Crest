@@ -14,10 +14,10 @@
 
     import { peekSize, peekTime } from "../appearance.svelte";
     import { getSamplePeek } from "../shell/peek-sample";
-    import AppearanceSlider from "./controls/AppearanceSlider.svelte";
-    import LinkRoutingSection from "./LinkRoutingSection.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Group, Picker, Toggle } from "./controls";
+    import AppearanceSlider from "./controls/AppearanceSlider.svelte";
+    import LinkRoutingSection from "./LinkRoutingSection.svelte";
     import type { PaneProps } from "./panes.svelte";
     import { send, useLinkPreferences } from "./preferences.svelte";
 

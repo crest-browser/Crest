@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import {
     CustomizeSetupSpace,
     messageOfRejection,
@@ -5,7 +7,6 @@ import {
     type SpaceCustomization,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
-import { untrack } from "svelte";
 
 import type { Session } from "../boot";
 import { useCoreVersion } from "../use-core";

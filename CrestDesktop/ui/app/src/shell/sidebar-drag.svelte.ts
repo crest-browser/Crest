@@ -1,4 +1,5 @@
-import { sidebarSpacing } from "../appearance.svelte";
+import { tick, untrack } from "svelte";
+
 import {
     CanSend,
     DropAroundTab,
@@ -7,16 +8,16 @@ import {
     DropOnSpace,
     type DropTargetList,
     DropTargets,
-    type SessionIntent,
     messageOfRejection,
     type SelectedTabs,
     SelectionPreview,
+    type SessionIntent,
     TabPlacement,
     type TabSelection,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
-import { tick, untrack } from "svelte";
 
+import { sidebarSpacing } from "../appearance.svelte";
 import type { Session } from "../boot";
 import { reducesMotion } from "../motion";
 import { failureNotice, notices } from "../notices";

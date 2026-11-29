@@ -9,13 +9,13 @@
 </script>
 
 <script lang="ts">
-    import { SpaceHouse, type SpaceBranding } from "@crest/contracts";
+    import { type SpaceBranding, SpaceHouse } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
+    import { useReadsDark } from "../../appearance.svelte";
     import { css } from "../../branding";
     import { presence } from "../../motion";
     import { backgroundFill, fillColorAt, mixOklab } from "../../spaces/space-fills";
-    import { useReadsDark } from "../../appearance.svelte";
     import TiledGrain from "./TiledGrain.svelte";
 
     /**

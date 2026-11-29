@@ -1,6 +1,7 @@
 <script lang="ts">
-    import { EngineCapability, LoadAddress, OpenPage, ReleasePage, TransientPresentation } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { EngineCapability, LoadAddress, OpenPage, ReleasePage, TransientPresentation } from "@crest/contracts";
 
     import { pageContentId } from "../shell/PageCard.svelte";
     import { isLocked } from "../spaces/space-access";

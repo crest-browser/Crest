@@ -26,7 +26,7 @@ import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import { settingsPages } from "../settings/catalog";
 import { showSpace } from "../spaces/show-space";
-import { CompletionEditing, completedText, continued } from "./completion";
+import { completedText, CompletionEditing, continued } from "./completion";
 
 /**
  * What the palette opens with: an empty field for a new tab, or the address

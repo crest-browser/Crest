@@ -15,8 +15,9 @@
 </script>
 
 <script lang="ts">
-    import { AdoptSitePermissions } from "@crest/contracts";
     import { untrack } from "svelte";
+
+    import { AdoptSitePermissions } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import SymbolIcon from "../SymbolIcon.svelte";

@@ -2,7 +2,7 @@
     import { untrack } from "svelte";
 
     import type { PaletteGroupView } from "../palette-model";
-    import { type PaletteProps, paletteOptionId, usePaletteVersion } from "./palette-view";
+    import { paletteOptionId, type PaletteProps, usePaletteVersion } from "./palette-view";
     import Row from "./Row.svelte";
 
     /** The results: the overlay's keep one height, and the Start Page's grow with them up to the most. */

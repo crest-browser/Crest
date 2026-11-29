@@ -3,7 +3,7 @@
 
     import { BannerLayers } from "../../shell/SpaceBanner";
     import type { SpaceFill } from "../../spaces/space-fills";
-    import { type CrestLayer, type CrestStep, crestLayers, layerFill, showsPattern } from "../../spaces/space-look";
+    import { type CrestLayer, crestLayers, type CrestStep, layerFill, showsPattern } from "../../spaces/space-look";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import FillDot from "./FillDot.svelte";

@@ -1,5 +1,6 @@
-import { FindInPage, type FindFinished, ZoomPage } from "@crest/contracts";
+import { type FindFinished, FindInPage, ZoomPage } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
+
 import { reader } from "../reactive";
 
 /** What a search has turned up so far, as the Mac's BrowserFindMatchState names it. */

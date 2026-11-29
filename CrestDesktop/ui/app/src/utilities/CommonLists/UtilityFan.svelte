@@ -4,9 +4,10 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import type { BrandColor, DownloadState } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
-    import { untrack } from "svelte";
 
     import { css } from "../../branding";
     import { presence, reducesMotion, transitionStyle } from "../../motion";

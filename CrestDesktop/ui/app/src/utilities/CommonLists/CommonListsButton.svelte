@@ -1,9 +1,10 @@
 <script lang="ts">
-    import type { BrandColor, DownloadState } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
     import { untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
     import { Tween } from "svelte/motion";
+
+    import type { BrandColor, DownloadState } from "@crest/contracts";
+    import { motion as tokens } from "@crest/design";
 
     import type { Session } from "../../boot";
     import { showContextMenu } from "../../menus";

@@ -1,5 +1,6 @@
-import type { Spring } from "@crest/design";
 import type { TransitionConfig } from "svelte/transition";
+
+import type { Spring } from "@crest/design";
 
 import { type Pose, reducesMotion, type Timed, timed, type Timing } from "../motion";
 

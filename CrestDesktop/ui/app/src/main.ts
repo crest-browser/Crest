@@ -1,5 +1,6 @@
-import { cssVariables } from "@crest/design";
 import { mount } from "svelte";
+
+import { cssVariables } from "@crest/design";
 
 import App from "./App.svelte";
 import "./styles.css";

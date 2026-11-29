@@ -2,9 +2,8 @@
     import type { TabState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
-    import type { SelectionItem } from "../sidebar-selection";
-
     import type { PreviewState } from "../preview-state.svelte";
+    import type { SelectionItem } from "../sidebar-selection";
 
     interface TabRowProps {
         readonly preview?: PreviewState;
@@ -46,8 +45,8 @@
     import { tabContentScale } from "../../appearance.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { coreState } from "../../use-core";
-    import { rowIconSize } from "../sidebar-layout";
     import { previewHandlers } from "../preview-state.svelte";
+    import { rowIconSize } from "../sidebar-layout";
     import RenameField from "./RenameField.svelte";
     import { rowStyle } from "./sidebar-parts.svelte";
     import TabIcon from "./TabIcon.svelte";
