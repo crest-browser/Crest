@@ -29607,6 +29607,52 @@ struct SetupFailureReason: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SetupLabel`. A member's wire tag is its index in `all`.
+struct SetupLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let welcomeTitle = SetupLabel(
+        tag: 0,
+        name: "welcomeTitle",
+        text: LocalizedStringResource("Welcome to Crest")
+    )
+    static let windowTitle = SetupLabel(tag: 1, name: "windowTitle", text: LocalizedStringResource("Crest Setup"))
+    static let steps = SetupLabel(tag: 2, name: "steps", text: LocalizedStringResource("Setup steps"))
+    static let starting = SetupLabel(tag: 3, name: "starting", text: LocalizedStringResource("Starting Crest"))
+
+    static let all: [SetupLabel] = [welcomeTitle, windowTitle, steps, starting]
+
+    static func named(_ name: String?) -> SetupLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupLabel, rhs: SetupLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SetupLook`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `newSpaceLook`.
 struct SetupLook: Hashable, Sendable {

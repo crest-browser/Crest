@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xf4, 0x63, 0x4e, 0x3b, 0x94, 0x46, 0x75, 0xcc, 0x29, 0x35, 0xfd, 0x6b, 0xbf, 0x43, 0x94, 0xa3, 0xe4, 0x6c, 0xb4, 0xf4, 0xf4, 0x9a, 0xa0, 0x57, 0xde, 0x35, 0x1f, 0x84, 0x86, 0x46, 0xad, 0xe1);
+export const fingerprint = Uint8Array.of(0xc2, 0x62, 0xf6, 0x23, 0xbf, 0x51, 0x2d, 0xcd, 0x93, 0xf3, 0x38, 0x24, 0xe8, 0x33, 0xb0, 0x2e, 0x98, 0xab, 0x77, 0x9b, 0xd7, 0xfa, 0xdf, 0x94, 0x4d, 0x4a, 0x57, 0x24, 0xaf, 0x8c, 0xfe, 0x16);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -6112,6 +6112,28 @@ export const SetupFailureReason = Object.freeze({
     all: [SetupFailureReason_SourceUnavailable, SetupFailureReason_DataFolder, SetupFailureReason_Read, SetupFailureReason_Import] as readonly SetupFailureReason[],
     named(name: string | null | undefined): SetupFailureReason | undefined {
         return SetupFailureReason.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SetupLabel`. Its wire tag is its index in `all`. */
+export interface SetupLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SetupLabel_WelcomeTitle: SetupLabel = Object.freeze({ tag: 0, name: "welcomeTitle", text: "Welcome to Crest" });
+const SetupLabel_WindowTitle: SetupLabel = Object.freeze({ tag: 1, name: "windowTitle", text: "Crest Setup" });
+const SetupLabel_Steps: SetupLabel = Object.freeze({ tag: 2, name: "steps", text: "Setup steps" });
+const SetupLabel_Starting: SetupLabel = Object.freeze({ tag: 3, name: "starting", text: "Starting Crest" });
+export const SetupLabel = Object.freeze({
+    welcomeTitle: SetupLabel_WelcomeTitle,
+    windowTitle: SetupLabel_WindowTitle,
+    steps: SetupLabel_Steps,
+    starting: SetupLabel_Starting,
+    all: [SetupLabel_WelcomeTitle, SetupLabel_WindowTitle, SetupLabel_Steps, SetupLabel_Starting] as readonly SetupLabel[],
+    named(name: string | null | undefined): SetupLabel | undefined {
+        return SetupLabel.all.find(member => member.name === name);
     },
 });
 
@@ -47223,6 +47245,13 @@ export function readSetupFailureReason(reader: WireReader): SetupFailureReason {
     return SetupFailureReason.all[reader.readEnum(SetupFailureReason.all.length)]!;
 }
 export function writeSetupFailureReason(writer: WireWriter, value: SetupFailureReason): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSetupLabel(reader: WireReader): SetupLabel {
+    return SetupLabel.all[reader.readEnum(SetupLabel.all.length)]!;
+}
+export function writeSetupLabel(writer: WireWriter, value: SetupLabel): void {
     writer.writeEnum(value.tag);
 }
 

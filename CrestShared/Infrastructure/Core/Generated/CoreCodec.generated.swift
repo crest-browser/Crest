@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xf4, 0x63, 0x4e, 0x3b, 0x94, 0x46, 0x75, 0xcc, 0x29, 0x35, 0xfd, 0x6b, 0xbf, 0x43, 0x94, 0xa3, 0xe4, 0x6c, 0xb4, 0xf4, 0xf4, 0x9a, 0xa0, 0x57, 0xde, 0x35, 0x1f, 0x84, 0x86, 0x46, 0xad, 0xe1
+        0xc2, 0x62, 0xf6, 0x23, 0xbf, 0x51, 0x2d, 0xcd, 0x93, 0xf3, 0x38, 0x24, 0xe8, 0x33, 0xb0, 0x2e, 0x98, 0xab, 0x77, 0x9b, 0xd7, 0xfa, 0xdf, 0x94, 0x4d, 0x4a, 0x57, 0x24, 0xaf, 0x8c, 0xfe, 0x16
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -38289,6 +38289,20 @@ extension SetupFailureReason {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SetupFailureReason \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SetupLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SetupLabel \(tag)")
         }
         self = Self.all[tag]
     }
