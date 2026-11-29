@@ -150,6 +150,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
                     EngineCapability.navigation,
                     EngineCapability.workspaceProfiles,
                     EngineCapability.profileDeletion,
+                    EngineCapability.contentBlocking,
                 ],
                 isDefault: true,
             },
