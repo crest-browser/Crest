@@ -917,6 +917,10 @@ class DomNormalizer {
     // without changing rendered markup does not mark every scene as differing in <head>.
     static viteBundleHashPattern = /\/assets\/([A-Za-z0-9._-]+)-[A-Za-z0-9_-]{8}\.(js|css)\b/g;
 
+    // Matches the ids Svelte hands components (`$props.id()`: "c86" in `id="crest-plate-c86"` and
+    // `url(#crest-plate-c86)`), which count components in the order they happened to be made.
+    static componentIdPattern = /(?<=[-"#])c\d+(?=[-")])/g;
+
     // #endregion
 
     // #region Actions - Normalization
@@ -932,7 +936,12 @@ class DomNormalizer {
             if (!seenUuids.has(canonical)) seenUuids.set(canonical, `uuid-${seenUuids.size + 1}`);
             return seenUuids.get(canonical);
         });
-        return `${stableUuids}\n`;
+        const seenComponentIds = new Map();
+        const stableComponentIds = stableUuids.replace(DomNormalizer.componentIdPattern, (match) => {
+            if (!seenComponentIds.has(match)) seenComponentIds.set(match, `c${seenComponentIds.size + 1}`);
+            return seenComponentIds.get(match);
+        });
+        return `${stableComponentIds}\n`;
     }
 
     // #endregion
