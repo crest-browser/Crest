@@ -349,3 +349,11 @@ public sealed record RefreshExtensionActions() : PlatformAction;
 public sealed record OpenExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
 
 #endregion
+
+#region Settings
+
+/// Floats a sample Peek over the Settings tab the window shows, so a person
+/// can try the Peek they chose.
+public sealed record PresentSamplePeek() : PlatformAction;
+
+#endregion

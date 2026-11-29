@@ -108,13 +108,52 @@ public sealed class SettingsItem {
     /// The sidebar widgets a person turns on or off.
     public static readonly SettingsItem SidebarWidgets = new(name: "sidebarWidgets", title: "Sidebar widgets");
 
+    // Links
+
+    /// Where a link from another app opens when no route takes it.
+    public static readonly SettingsItem ExternalLinkDestination = new(name: "externalLinkDestination", title: "Open in",
+        accessibilityIdentifier: "external-link-destination");
+
+    /// The Space a link from another app opens in, for a destination that asks for one.
+    public static readonly SettingsItem ExternalLinkSpace = new(name: "externalLinkSpace", title: "Space");
+
+    public static readonly SettingsItem QuickWindowArchivePolicy = new(name: "quickWindowArchivePolicy", title: "Auto-archive");
+
+    public static readonly SettingsItem RemembersSpaceBySite = new(name: "remembersSpaceBySite",
+        title: "Remember the chosen Space for each site");
+
+    public static readonly SettingsItem OpensPeekAutomatically = new(name: "opensPeekAutomatically",
+        title: "Open cross-site links from pinned and saved tabs in Peek", accessibilityIdentifier: "automatic-peek");
+
+    public static readonly SettingsItem PeekModifier = new(name: "peekModifier", title: "Open Peek with",
+        accessibilityIdentifier: "peek-click-modifier");
+
+    public static readonly SettingsItem DragsLinksToPeek = new(name: "dragsLinksToPeek", title: "Drag links to Peek",
+        accessibilityIdentifier: "drag-links-to-peek-toggle");
+
+    public static readonly SettingsItem DimsPageBehindPeek = new(name: "dimsPageBehindPeek", title: "Dim the page behind Peek",
+        accessibilityIdentifier: "dim-page-behind-peek-toggle");
+
+    public static readonly SettingsItem PeekSize = new(name: "peekSize", title: "Peek size", accessibilityIdentifier: "peek-size");
+
+    public static readonly SettingsItem PeekOpenLength = new(name: "peekOpenLength", title: "Peek animation time",
+        accessibilityIdentifier: "peek-animation-time");
+
+    /// A sample Peek floated over Settings, so a person can try the Peek they chose.
+    public static readonly SettingsItem TestPeek = new(name: "testPeek", title: "Test Peek", accessibilityIdentifier: "test-peek");
+
+    /// The routes that send matching links from other apps to a Space, in the order they are tried.
+    public static readonly SettingsItem LinkRoutes = new(name: "linkRoutes", title: "Routing");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
         UsesSquarePictureInPictureCorners, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
         FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit, FocusesNewTabs, FollowsMovedTabs,
         NewTabPosition, NewTabsJoinFolder, PinnedTabClose, SavedTabClose, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl,
-        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets
+        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets, ExternalLinkDestination, ExternalLinkSpace,
+        QuickWindowArchivePolicy, RemembersSpaceBySite, OpensPeekAutomatically, PeekModifier, DragsLinksToPeek, DimsPageBehindPeek,
+        PeekSize, PeekOpenLength, TestPeek, LinkRoutes
     ];
 
     #endregion

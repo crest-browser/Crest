@@ -20,8 +20,28 @@ public sealed class SettingsFootnote {
     public static readonly SettingsFootnote TranslationLanguagesInTranslateApp = new(name: "translationLanguagesInTranslateApp",
         text: "Download languages in the Translate app.", platforms: [DevicePlatform.Mobile]);
 
-    public static IReadOnlyList<SettingsFootnote> All { get; } =
-        [SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp];
+    /// What the keys do to a clicked link on the Mac, where a link can also be
+    /// dragged into Peek.
+    public static readonly SettingsFootnote PeekClicksAndDrags = new(name: "peekClicksAndDrags",
+        text: "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself.",
+        platforms: [DevicePlatform.Desktop]);
+
+    /// What the keys do to a clicked link on iPhone and iPad.
+    public static readonly SettingsFootnote PeekClicks = new(name: "peekClicks",
+        text: "Command-click opens a new tab, or Option-click when Command opens Peek.", platforms: [DevicePlatform.Mobile]);
+
+    /// What the keys do to a clicked link on Windows, whose engine reads Ctrl
+    /// where the Mac reads Command and Alt where it reads Option.
+    public static readonly SettingsFootnote PeekClicksWithCtrl = new(name: "peekClicksWithCtrl",
+        text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek.", platforms: [DevicePlatform.Windows]);
+
+    public static readonly SettingsFootnote LinkRoutes = new(name: "linkRoutes",
+        text: "Routes apply to links from other apps. The first matching route wins.", platforms: DevicePlatform.All);
+
+    public static IReadOnlyList<SettingsFootnote> All { get; } = [
+        SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp,
+        PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes
+    ];
 
     #endregion
 

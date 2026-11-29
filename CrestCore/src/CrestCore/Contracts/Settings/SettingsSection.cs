@@ -29,9 +29,16 @@ public sealed class SettingsSection {
     public static readonly SettingsSection Tidy = new(name: "tidy", title: "Tidy");
     public static readonly SettingsSection SidebarWidgets = new(name: "sidebarWidgets", title: "Sidebar widgets");
 
+    // Links
+
+    public static readonly SettingsSection ExternalLinks = new(name: "externalLinks", title: "Links from other apps");
+    public static readonly SettingsSection QuickWindow = new(name: "quickWindow", title: "Quick Window");
+    public static readonly SettingsSection Peek = new(name: "peek", title: "Peek");
+    public static readonly SettingsSection Routing = new(name: "routing", title: "Routing");
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
-        NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets
+        NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing
     ];
 
     #endregion

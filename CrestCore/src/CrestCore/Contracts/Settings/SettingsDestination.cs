@@ -68,7 +68,8 @@ public sealed class SettingsDestination {
         searchTerms: "external apps Quick Window Peek pinned saved routing open",
         symbol: "link",
         color: Sage,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new LinksSettingsPage());
 
     public static readonly SettingsDestination Engines = new(
         name: "engines",

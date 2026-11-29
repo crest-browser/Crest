@@ -47,6 +47,24 @@ public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) 
 /// A row the platform draws by hand.
 public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsControl;
 
+/// A number chosen with a slider: its value now, between `Minimum` and
+/// `Maximum`, moving in `Step` from `Minimum` or freely where `Step` is null,
+/// the `Standard` a reset puts back, and the `Readout` for the value now.
+/// `Readouts` holds the readout of every value from `Minimum` to `Maximum` in
+/// increments of `ReadoutInterval`, so a platform shows the readout of a value
+/// the person is still dragging by the entry nearest it, half an interval
+/// rounding up, without asking the core or writing text. Picking a value sends
+/// `SetSettingsNumber` with `Target` as it came and the number picked, which
+/// the core holds to the range and step.
+public sealed record SettingsNumberControl(double Value, double Minimum, double Maximum, double? Step, double Standard,
+    SettingsText Readout, double ReadoutInterval, IReadOnlyList<SettingsText> Readouts, SettingsNumberTarget Target) : SettingsControl;
+
+/// A button that does something: its `Title`, the SF Symbol drawn beside it
+/// where it has one, whether it is drawn as destructive, and what pressing it
+/// commits.
+public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action)
+    : SettingsControl;
+
 /// One option of a menu: its title, the icon drawn beside it where it has
 /// one, whether it is the one chosen now, and what choosing it commits.
 public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);
