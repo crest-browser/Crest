@@ -60,10 +60,10 @@ public sealed partial class CrestApp {
     internal void PublishEngines(Action<Change> publish) {
         var current = RegisteredEngines();
         if (current.SameAs(publishedEngines)) return;
-        var before = Engines.OfferedCommands(publishedEngines);
+        var before = Engines.OfferedCommands(publishedEngines, device.Platform);
         publishedEngines = current;
         publish(new EnginesChanged(current));
-        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current)) is { } changed) publish(changed);
+        if (device.ShortcutsAfter(before, Engines.OfferedCommands(current, device.Platform)) is { } changed) publish(changed);
     }
 
     /// Applies what an engine saw happen to one of its pages. A report is

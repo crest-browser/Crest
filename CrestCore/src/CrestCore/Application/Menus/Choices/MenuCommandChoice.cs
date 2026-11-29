@@ -18,7 +18,7 @@ public sealed record MenuCommandChoice(ShortcutCommand Command) : MenuChoice {
     internal static MenuRow? Row(CrestApp app, CommandContext context, ShortcutCommand command, MenuTitle title) {
         var engines = app.RegisteredEngines();
         if (!command.IsOffered(app.Device.Platform, engines.Offered.Contains)) return null;
-        var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines))?.Keys;
+        var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines, app.Device.Platform))?.Keys;
         var run = CommandExecution.Create(app, context, new ChangeFeed());
         return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), new MenuCommandChoice(command), run.Allows(command),
             IsDestructive: false, keys, command.IsOptionAlternate);

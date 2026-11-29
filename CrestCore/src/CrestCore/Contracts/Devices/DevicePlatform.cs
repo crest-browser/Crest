@@ -30,15 +30,26 @@ public sealed class DevicePlatform {
         supportsTabTidying: true,
         supportsMultipleWindows: true,
         supportsSplitView: true,
+        offersSplitInSiteControls: true,
         supportsMenuBar: true,
         supportsMenuSelectionActions: false,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
+        supportsDeveloperToolbar: true,
         supportsPageCapture: true,
         supportsHardReload: true,
         supportsMultipleEngines: true,
         supportsHomeScreenShortcuts: false,
-        supportsCollapsibleToolbar: false);
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -63,16 +74,27 @@ public sealed class DevicePlatform {
         supportsTabSharing: false,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
-        supportsSplitView: false,
+        supportsSplitView: true,
+        offersSplitInSiteControls: false,
         supportsMenuBar: false,
         supportsMenuSelectionActions: false,
         supportsCompactHeaderActions: true,
         supportsDeveloperTools: false,
+        supportsDeveloperToolbar: false,
         supportsPageCapture: false,
         supportsHardReload: false,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: true,
-        supportsCollapsibleToolbar: true);
+        supportsCollapsibleToolbar: true,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -96,15 +118,26 @@ public sealed class DevicePlatform {
         supportsTabTidying: false,
         supportsMultipleWindows: true,
         supportsSplitView: true,
+        offersSplitInSiteControls: true,
         supportsMenuBar: false,
         supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
-        supportsPageCapture: true,
+        supportsDeveloperToolbar: false,
+        supportsPageCapture: false,
         supportsHardReload: true,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
-        supportsCollapsibleToolbar: false);
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: false,
+        supportsLocalFiles: false,
+        supportsElementBlocking: false,
+        supportsPdfExport: false,
+        supportsWebArchiveExport: false,
+        supportsPrinting: false,
+        supportsPageQrCode: false,
+        supportsExtensionPopupCycling: false,
+        supportsExtensionSidePanels: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -188,6 +221,9 @@ public sealed class DevicePlatform {
     /// Whether the platform offers side-by-side Split View controls.
     public bool SupportsSplitView { get; }
 
+    /// Whether Site Controls offer Split With Next Tab.
+    public bool OffersSplitInSiteControls { get; }
+
     /// Whether the platform has an application menu bar.
     public bool SupportsMenuBar { get; }
 
@@ -198,8 +234,11 @@ public sealed class DevicePlatform {
     /// Window, Close Private Tabs, and Settings.
     public bool SupportsCompactHeaderActions { get; }
 
-    /// Whether the platform offers developer toolbar and inspector controls.
+    /// Whether the platform offers web inspector and developer-mode controls.
     public bool SupportsDeveloperTools { get; }
+
+    /// Whether the platform offers the responsive-viewport developer toolbar.
+    public bool SupportsDeveloperToolbar { get; }
 
     /// Whether the platform offers viewport region capture controls.
     public bool SupportsPageCapture { get; }
@@ -215,6 +254,33 @@ public sealed class DevicePlatform {
 
     /// Whether the platform offers a collapsible compact page toolbar.
     public bool SupportsCollapsibleToolbar { get; }
+
+    /// Whether the platform opens private browsing windows.
+    public bool SupportsPrivateWindows { get; }
+
+    /// Whether the platform opens local files in tabs through a file picker.
+    public bool SupportsLocalFiles { get; }
+
+    /// Whether the platform offers an interactive element-blocking picker on pages.
+    public bool SupportsElementBlocking { get; }
+
+    /// Whether the platform exports pages as PDF documents.
+    public bool SupportsPdfExport { get; }
+
+    /// Whether the platform saves pages as Web Archives.
+    public bool SupportsWebArchiveExport { get; }
+
+    /// Whether the platform opens a print sheet for pages.
+    public bool SupportsPrinting { get; }
+
+    /// Whether the platform shows a QR code for the active page's address.
+    public bool SupportsPageQrCode { get; }
+
+    /// Whether the platform cycles through toolbar extension popups.
+    public bool SupportsExtensionPopupCycling { get; }
+
+    /// Whether the platform hosts extension side panels in a window.
+    public bool SupportsExtensionSidePanels { get; }
 
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
@@ -235,10 +301,12 @@ public sealed class DevicePlatform {
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
         ByteSizeStyle byteSizeStyle,
         bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
-        bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool supportsMenuBar,
-        bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
-        bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
-        bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar) {
+        bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
+        bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
+        bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
+        bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
+        bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
+        bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -259,15 +327,26 @@ public sealed class DevicePlatform {
         SupportsTabTidying = supportsTabTidying;
         SupportsMultipleWindows = supportsMultipleWindows;
         SupportsSplitView = supportsSplitView;
+        OffersSplitInSiteControls = offersSplitInSiteControls;
         SupportsMenuBar = supportsMenuBar;
         SupportsMenuSelectionActions = supportsMenuSelectionActions;
         SupportsCompactHeaderActions = supportsCompactHeaderActions;
         SupportsDeveloperTools = supportsDeveloperTools;
+        SupportsDeveloperToolbar = supportsDeveloperToolbar;
         SupportsPageCapture = supportsPageCapture;
         SupportsHardReload = supportsHardReload;
         SupportsMultipleEngines = supportsMultipleEngines;
         SupportsHomeScreenShortcuts = supportsHomeScreenShortcuts;
         SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
+        SupportsPrivateWindows = supportsPrivateWindows;
+        SupportsLocalFiles = supportsLocalFiles;
+        SupportsElementBlocking = supportsElementBlocking;
+        SupportsPdfExport = supportsPdfExport;
+        SupportsWebArchiveExport = supportsWebArchiveExport;
+        SupportsPrinting = supportsPrinting;
+        SupportsPageQrCode = supportsPageQrCode;
+        SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
+        SupportsExtensionSidePanels = supportsExtensionSidePanels;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,

@@ -17390,15 +17390,26 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsTabTidying: Bool { facts.supportsTabTidying }
     var supportsMultipleWindows: Bool { facts.supportsMultipleWindows }
     var supportsSplitView: Bool { facts.supportsSplitView }
+    var offersSplitInSiteControls: Bool { facts.offersSplitInSiteControls }
     var supportsMenuBar: Bool { facts.supportsMenuBar }
     var supportsMenuSelectionActions: Bool { facts.supportsMenuSelectionActions }
     var supportsCompactHeaderActions: Bool { facts.supportsCompactHeaderActions }
     var supportsDeveloperTools: Bool { facts.supportsDeveloperTools }
+    var supportsDeveloperToolbar: Bool { facts.supportsDeveloperToolbar }
     var supportsPageCapture: Bool { facts.supportsPageCapture }
     var supportsHardReload: Bool { facts.supportsHardReload }
     var supportsMultipleEngines: Bool { facts.supportsMultipleEngines }
     var supportsHomeScreenShortcuts: Bool { facts.supportsHomeScreenShortcuts }
     var supportsCollapsibleToolbar: Bool { facts.supportsCollapsibleToolbar }
+    var supportsPrivateWindows: Bool { facts.supportsPrivateWindows }
+    var supportsLocalFiles: Bool { facts.supportsLocalFiles }
+    var supportsElementBlocking: Bool { facts.supportsElementBlocking }
+    var supportsPdfExport: Bool { facts.supportsPdfExport }
+    var supportsWebArchiveExport: Bool { facts.supportsWebArchiveExport }
+    var supportsPrinting: Bool { facts.supportsPrinting }
+    var supportsPageQrCode: Bool { facts.supportsPageQrCode }
+    var supportsExtensionPopupCycling: Bool { facts.supportsExtensionPopupCycling }
+    var supportsExtensionSidePanels: Bool { facts.supportsExtensionSidePanels }
     private let facts: Facts
 
     private init(
@@ -17415,15 +17426,26 @@ struct DevicePlatform: Hashable, Sendable {
         supportsTabTidying: Bool,
         supportsMultipleWindows: Bool,
         supportsSplitView: Bool,
+        offersSplitInSiteControls: Bool,
         supportsMenuBar: Bool,
         supportsMenuSelectionActions: Bool,
         supportsCompactHeaderActions: Bool,
         supportsDeveloperTools: Bool,
+        supportsDeveloperToolbar: Bool,
         supportsPageCapture: Bool,
         supportsHardReload: Bool,
         supportsMultipleEngines: Bool,
         supportsHomeScreenShortcuts: Bool,
-        supportsCollapsibleToolbar: Bool
+        supportsCollapsibleToolbar: Bool,
+        supportsPrivateWindows: Bool,
+        supportsLocalFiles: Bool,
+        supportsElementBlocking: Bool,
+        supportsPdfExport: Bool,
+        supportsWebArchiveExport: Bool,
+        supportsPrinting: Bool,
+        supportsPageQrCode: Bool,
+        supportsExtensionPopupCycling: Bool,
+        supportsExtensionSidePanels: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -17439,15 +17461,26 @@ struct DevicePlatform: Hashable, Sendable {
             supportsTabTidying: supportsTabTidying,
             supportsMultipleWindows: supportsMultipleWindows,
             supportsSplitView: supportsSplitView,
+            offersSplitInSiteControls: offersSplitInSiteControls,
             supportsMenuBar: supportsMenuBar,
             supportsMenuSelectionActions: supportsMenuSelectionActions,
             supportsCompactHeaderActions: supportsCompactHeaderActions,
             supportsDeveloperTools: supportsDeveloperTools,
+            supportsDeveloperToolbar: supportsDeveloperToolbar,
             supportsPageCapture: supportsPageCapture,
             supportsHardReload: supportsHardReload,
             supportsMultipleEngines: supportsMultipleEngines,
             supportsHomeScreenShortcuts: supportsHomeScreenShortcuts,
-            supportsCollapsibleToolbar: supportsCollapsibleToolbar
+            supportsCollapsibleToolbar: supportsCollapsibleToolbar,
+            supportsPrivateWindows: supportsPrivateWindows,
+            supportsLocalFiles: supportsLocalFiles,
+            supportsElementBlocking: supportsElementBlocking,
+            supportsPdfExport: supportsPdfExport,
+            supportsWebArchiveExport: supportsWebArchiveExport,
+            supportsPrinting: supportsPrinting,
+            supportsPageQrCode: supportsPageQrCode,
+            supportsExtensionPopupCycling: supportsExtensionPopupCycling,
+            supportsExtensionSidePanels: supportsExtensionSidePanels
         )
     }
 
@@ -17465,15 +17498,26 @@ struct DevicePlatform: Hashable, Sendable {
         supportsTabTidying: true,
         supportsMultipleWindows: true,
         supportsSplitView: true,
+        offersSplitInSiteControls: true,
         supportsMenuBar: true,
         supportsMenuSelectionActions: false,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
+        supportsDeveloperToolbar: true,
         supportsPageCapture: true,
         supportsHardReload: true,
         supportsMultipleEngines: true,
         supportsHomeScreenShortcuts: false,
-        supportsCollapsibleToolbar: false
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true
     )
     static let mobile = DevicePlatform(
         tag: 1,
@@ -17488,16 +17532,27 @@ struct DevicePlatform: Hashable, Sendable {
         supportsTabSharing: false,
         supportsTabTidying: false,
         supportsMultipleWindows: true,
-        supportsSplitView: false,
+        supportsSplitView: true,
+        offersSplitInSiteControls: false,
         supportsMenuBar: false,
         supportsMenuSelectionActions: false,
         supportsCompactHeaderActions: true,
         supportsDeveloperTools: false,
+        supportsDeveloperToolbar: false,
         supportsPageCapture: false,
         supportsHardReload: false,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: true,
-        supportsCollapsibleToolbar: true
+        supportsCollapsibleToolbar: true,
+        supportsPrivateWindows: true,
+        supportsLocalFiles: true,
+        supportsElementBlocking: true,
+        supportsPdfExport: true,
+        supportsWebArchiveExport: true,
+        supportsPrinting: true,
+        supportsPageQrCode: true,
+        supportsExtensionPopupCycling: true,
+        supportsExtensionSidePanels: true
     )
     static let windows = DevicePlatform(
         tag: 2,
@@ -17513,15 +17568,26 @@ struct DevicePlatform: Hashable, Sendable {
         supportsTabTidying: false,
         supportsMultipleWindows: true,
         supportsSplitView: true,
+        offersSplitInSiteControls: true,
         supportsMenuBar: false,
         supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
-        supportsPageCapture: true,
+        supportsDeveloperToolbar: false,
+        supportsPageCapture: false,
         supportsHardReload: true,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
-        supportsCollapsibleToolbar: false
+        supportsCollapsibleToolbar: false,
+        supportsPrivateWindows: false,
+        supportsLocalFiles: false,
+        supportsElementBlocking: false,
+        supportsPdfExport: false,
+        supportsWebArchiveExport: false,
+        supportsPrinting: false,
+        supportsPageQrCode: false,
+        supportsExtensionPopupCycling: false,
+        supportsExtensionSidePanels: false
     )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
@@ -17551,15 +17617,26 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsTabTidying: Bool
         let supportsMultipleWindows: Bool
         let supportsSplitView: Bool
+        let offersSplitInSiteControls: Bool
         let supportsMenuBar: Bool
         let supportsMenuSelectionActions: Bool
         let supportsCompactHeaderActions: Bool
         let supportsDeveloperTools: Bool
+        let supportsDeveloperToolbar: Bool
         let supportsPageCapture: Bool
         let supportsHardReload: Bool
         let supportsMultipleEngines: Bool
         let supportsHomeScreenShortcuts: Bool
         let supportsCollapsibleToolbar: Bool
+        let supportsPrivateWindows: Bool
+        let supportsLocalFiles: Bool
+        let supportsElementBlocking: Bool
+        let supportsPdfExport: Bool
+        let supportsWebArchiveExport: Bool
+        let supportsPrinting: Bool
+        let supportsPageQrCode: Bool
+        let supportsExtensionPopupCycling: Bool
+        let supportsExtensionSidePanels: Bool
 
         init(
             name: String,
@@ -17574,15 +17651,26 @@ struct DevicePlatform: Hashable, Sendable {
             supportsTabTidying: Bool,
             supportsMultipleWindows: Bool,
             supportsSplitView: Bool,
+            offersSplitInSiteControls: Bool,
             supportsMenuBar: Bool,
             supportsMenuSelectionActions: Bool,
             supportsCompactHeaderActions: Bool,
             supportsDeveloperTools: Bool,
+            supportsDeveloperToolbar: Bool,
             supportsPageCapture: Bool,
             supportsHardReload: Bool,
             supportsMultipleEngines: Bool,
             supportsHomeScreenShortcuts: Bool,
-            supportsCollapsibleToolbar: Bool
+            supportsCollapsibleToolbar: Bool,
+            supportsPrivateWindows: Bool,
+            supportsLocalFiles: Bool,
+            supportsElementBlocking: Bool,
+            supportsPdfExport: Bool,
+            supportsWebArchiveExport: Bool,
+            supportsPrinting: Bool,
+            supportsPageQrCode: Bool,
+            supportsExtensionPopupCycling: Bool,
+            supportsExtensionSidePanels: Bool
         ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
@@ -17596,15 +17684,26 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsTabTidying = supportsTabTidying
             self.supportsMultipleWindows = supportsMultipleWindows
             self.supportsSplitView = supportsSplitView
+            self.offersSplitInSiteControls = offersSplitInSiteControls
             self.supportsMenuBar = supportsMenuBar
             self.supportsMenuSelectionActions = supportsMenuSelectionActions
             self.supportsCompactHeaderActions = supportsCompactHeaderActions
             self.supportsDeveloperTools = supportsDeveloperTools
+            self.supportsDeveloperToolbar = supportsDeveloperToolbar
             self.supportsPageCapture = supportsPageCapture
             self.supportsHardReload = supportsHardReload
             self.supportsMultipleEngines = supportsMultipleEngines
             self.supportsHomeScreenShortcuts = supportsHomeScreenShortcuts
             self.supportsCollapsibleToolbar = supportsCollapsibleToolbar
+            self.supportsPrivateWindows = supportsPrivateWindows
+            self.supportsLocalFiles = supportsLocalFiles
+            self.supportsElementBlocking = supportsElementBlocking
+            self.supportsPdfExport = supportsPdfExport
+            self.supportsWebArchiveExport = supportsWebArchiveExport
+            self.supportsPrinting = supportsPrinting
+            self.supportsPageQrCode = supportsPageQrCode
+            self.supportsExtensionPopupCycling = supportsExtensionPopupCycling
+            self.supportsExtensionSidePanels = supportsExtensionSidePanels
         }
     }
 }
@@ -29932,7 +30031,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showPageQRCode,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -29966,7 +30065,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.capturePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -29983,7 +30082,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.printPage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -30000,7 +30099,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.exportPDF,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -30017,7 +30116,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.saveWebArchive,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -30102,7 +30201,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.openPageInPrivateWindow,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -30255,7 +30354,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.blockElement,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -30323,7 +30422,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.toggleDeveloperToolbar,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )

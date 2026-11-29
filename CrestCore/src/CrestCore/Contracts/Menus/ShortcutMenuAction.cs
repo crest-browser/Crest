@@ -63,7 +63,7 @@ public sealed class ShortcutMenuAction {
     /// The keys and preference `command` answers to on this device, which
     /// its row's menu reads, or null when the device does not offer it.
     internal static ShortcutBinding? Binding(CrestApp app, ShortcutCommand command) =>
-        app.Device.ShortcutBinding(command, Engines.OfferedCommands(app.RegisteredEngines()));
+        app.Device.ShortcutBinding(command, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform));
 
     #endregion
 

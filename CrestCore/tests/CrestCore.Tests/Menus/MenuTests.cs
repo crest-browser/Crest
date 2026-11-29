@@ -359,19 +359,26 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// The sidebar's own selection rows show only where the platform's menus
-    /// select, Stop Sharing only where it shares tabs, splitting only where
-    /// it splits, a compact header's settings only on a compact shell, the
-    /// menu bar only where there is one, and a finished file goes only where
-    /// the platform takes files; a gated row sent anyway changes nothing.
+    /// select, Stop Sharing only where it shares tabs, splitting where the
+    /// platform splits, extension side panels only where the platform hosts
+    /// them, a compact header's settings only on a compact shell, the menu bar
+    /// only where there is one, and a finished file goes only where the
+    /// platform takes files; a gated row sent anyway changes nothing.
     [Fact]
     public void RowsACapabilityGatesAreAbsentOnAPlatformWithoutIt() {
         IReadOnlyList<TabMenuAction> TabActions(MenuFixture fixture) => Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(
             new TabContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Shown, InterfaceLayoutDirection.LeftToRight,
                 IsShared: true)), choice => choice.Action);
+        IReadOnlyList<SelectionMenuAction> SelectionActions(MenuFixture fixture) => Actions<SelectionMenuChoice, SelectionMenuAction>(
+            fixture.Answer(new SelectionContextMenu(fixture.Workspace, fixture.Window, fixture.Space,
+                [fixture.Shown, fixture.Second], [])), choice => choice.Action);
         IReadOnlyList<FolderMenuAction> FolderActions(MenuFixture fixture) => Actions<FolderMenuChoice, FolderMenuAction>(
             fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder)), choice => choice.Action);
         IReadOnlyList<SpaceMenuAction> HeaderActions(MenuFixture fixture) => Actions<SpaceMenuChoice, SpaceMenuAction>(
             fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
+        IReadOnlyList<ExtensionMenuAction> ExtensionActions(MenuFixture fixture) => Actions<ExtensionMenuChoice, ExtensionMenuAction>(
+            fixture.Answer(new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader",
+                OffersSidePanel: true)), choice => choice.Action);
         IReadOnlyList<DownloadDestination> Destinations(MenuFixture fixture) => [
             .. Actions<DownloadDestinationChoice, DownloadDestination>(fixture.Answer(new DownloadRowMenu(fixture.Workspace,
                 fixture.Window, fixture.Space, fixture.Finished)), choice => choice.Destination),
@@ -387,6 +394,8 @@ public sealed partial class BrowserContractsTests {
             Assert.DoesNotContain(TabMenuAction.SelectAllTabs, tab);
             Assert.Contains(TabMenuAction.StopSharing, tab);
             Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
+            Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(mac));
+            Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(mac));
             Assert.DoesNotContain(FolderMenuAction.AddToSelection, FolderActions(mac));
             Assert.DoesNotContain(SpaceMenuAction.OpenSettings, HeaderActions(mac));
             Assert.NotEmpty(mac.Answer(new MainMenuBar(mac.Window, mac.Page)).Rows);
@@ -401,6 +410,11 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(TabMenuAction.AddToSelection, tab);
             Assert.Contains(TabMenuAction.SelectAllTabs, tab);
             Assert.DoesNotContain(TabMenuAction.StopSharing, tab);
+            Assert.Contains(TabMenuAction.SplitWithCurrentTab, tab);
+            Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(windows));
+            Assert.DoesNotContain(ExtensionMenuAction.OpenSidePanel, ExtensionActions(windows));
+            Assert.Empty(windows.Choose(new ExtensionMenuChoice(windows.Space, EngineKind.Chromium, "reader",
+                ExtensionMenuAction.OpenSidePanel)));
             Assert.Contains(FolderMenuAction.AddToSelection, FolderActions(windows));
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
@@ -410,7 +424,9 @@ public sealed partial class BrowserContractsTests {
             Assert.Empty(windows.Choose(Destination(windows, DownloadDestination.RevealInFinder)));
         }
         using (var mobile = MenuFixture.Build(DevicePlatform.Mobile)) {
-            Assert.DoesNotContain(TabMenuAction.SplitWithCurrentTab, TabActions(mobile));
+            Assert.Contains(TabMenuAction.SplitWithCurrentTab, TabActions(mobile));
+            Assert.Contains(SelectionMenuAction.CombineInSplitView, SelectionActions(mobile));
+            Assert.Contains(ExtensionMenuAction.OpenSidePanel, ExtensionActions(mobile));
             Assert.Contains(SpaceMenuAction.OpenSettings, HeaderActions(mobile));
             Assert.Contains(DownloadDestination.QuickLook, Destinations(mobile));
             Assert.Contains(DownloadDestination.Share, Destinations(mobile));

@@ -44,6 +44,7 @@ public sealed partial class ShortcutCommand {
     public static readonly ShortcutCommand NewPrivateWindow = new(Kinds.NewPrivateWindow, name: "newPrivateWindow",
         ShortcutSection.Everyday, title: "New Private Window", symbol: "eyeglasses",
         shortcuts: Everywhere(Character("n", Command | Shift)), searchTerms: "incognito private browsing",
+        supportedOn: platform => platform.SupportsPrivateWindows,
         reservedFromPages: true, runsWithoutWindow: true,
         perform: run => run.Request(new OpenPrivateWindow(InitialUrl: null)));
 
@@ -101,7 +102,7 @@ public sealed partial class ShortcutCommand {
 
     public static readonly ShortcutCommand OpenFile = new(Kinds.OpenFile, name: "openFile", ShortcutSection.Everyday,
         title: "Open File", symbol: "folder", searchTerms: "open local file document html pdf archive webarchive mhtml",
-        menuTitle: "Open File…", availableWhen: ShowingSpace,
+        menuTitle: "Open File…", supportedOn: platform => platform.SupportsLocalFiles, availableWhen: ShowingSpace,
         perform: run => {
             if (run.ShownSpace is not null && run.SupportsEngineCapability(EngineCapability.LocalFiles))
                 run.Request(new OpenLocalFile());

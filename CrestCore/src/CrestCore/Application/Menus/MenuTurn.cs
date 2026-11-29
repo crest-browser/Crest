@@ -88,7 +88,7 @@ internal sealed class MenuTurn {
     /// Commits a shortcut intent in this turn, over the commands this device
     /// offers.
     internal void Commit(ShortcutIntent intent) =>
-        App.Device.Handle(intent, new ShortcutTurn(Changes, Engines.OfferedCommands(App.RegisteredEngines())));
+        App.Device.Handle(intent, new ShortcutTurn(Changes, Engines.OfferedCommands(App.RegisteredEngines(), App.Device.Platform)));
 
     /// Commits an intent about the manual setup in this turn.
     internal void Commit(SetupDraftIntent intent) => App.Device.Handle(intent, App.DeviceTurn(Changes));

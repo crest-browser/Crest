@@ -14,7 +14,8 @@ public sealed class ExtensionMenuAction {
 
     /// Opens the extension's side panel, where the window can show one.
     public static readonly ExtensionMenuAction OpenSidePanel = Requesting(name: "openSidePanel", MenuLabel.OpenSidePanel,
-        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId), offers: _ => true);
+        symbol: "sidebar.right", subject => new OpenExtensionSidePanel(subject.SpaceId, subject.ExtensionId),
+        offers: subject => subject.Scope.Platform.SupportsExtensionSidePanels);
 
     /// Opens the extension's own settings page, while it is on.
     public static readonly ExtensionMenuAction ExtensionSettings = Opening(name: "extensionSettings", MenuLabel.ExtensionSettings,

@@ -20,7 +20,7 @@ public abstract record ShortcutIntent : Intent {
 
     /// The bindings are read over the commands the registered engines offer.
     internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes =>
-        app.Device.Handle(this, new ShortcutTurn(changes, Engines.OfferedCommands(app.RegisteredEngines()))));
+        app.Device.Handle(this, new ShortcutTurn(changes, Engines.OfferedCommands(app.RegisteredEngines(), app.Device.Platform))));
 
     #endregion
 }

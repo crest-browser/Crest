@@ -291,40 +291,117 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A command or Site Controls action whose platform capability is absent on
-    /// the device does nothing when performed.
+    /// the device does nothing when performed, while a platform with the
+    /// capability performs it.
     [Fact]
     public void CommandsAndSiteActionsNotOfferedOnAPlatformDoNothing() {
         var session = SavedSession().Document["session"]!;
-        using var windowsApp = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
-        var binding = new RecordingEngine();
-        var engine = windowsApp.RegisterEngine(
-            new EngineRegistration(EngineKind.Chromium, [.. EngineCapability.Required, EngineCapability.Zoom], IsDefault: true),
-            binding.Run);
-        var workspace = TestWorkspaces.Open(windowsApp, session);
-        var spaceId = SpaceId(session["spaces"]![0]!);
-        var tabId = TabId(session["spaces"]![0]!, 0);
-        var window = Guid.NewGuid();
-        windowsApp.Send(new OpenWindow(window, workspace, Saved: false, null, spaceId, [new ShownTab(spaceId, tabId)], RestoresTabs: true));
-        var pageId = Guid.NewGuid();
-        windowsApp.Send(new OpenPage(pageId, workspace, spaceId, tabId, window));
-        windowsApp.Report(engine, new PageCreated(pageId));
-        windowsApp.Report(engine, new PageStateChanged(pageId, new PageSnapshot(
-            "https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
-        windowsApp.Drain();
+        (CrestApp App, Guid Window, Guid Page) OpenPageOn(DevicePlatform platform) {
+            var app = new CrestApp(new AppConfiguration(null, platform));
+            var binding = new RecordingEngine();
+            var engine = app.RegisterEngine(
+                new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true),
+                binding.Run);
+            var workspace = TestWorkspaces.Open(app, session);
+            var spaceId = SpaceId(session["spaces"]![0]!);
+            var tabId = TabId(session["spaces"]![0]!, 0);
+            var windowId = Guid.NewGuid();
+            app.Send(new OpenWindow(windowId, workspace, Saved: false, null, spaceId, [new ShownTab(spaceId, tabId)],
+                RestoresTabs: true));
+            var pageId = Guid.NewGuid();
+            app.Send(new OpenPage(pageId, workspace, spaceId, tabId, windowId));
+            app.Report(engine, new PageCreated(pageId));
+            app.Report(engine, new PageStateChanged(pageId, new PageSnapshot(
+                "https://example.com/", null, "Example", false, PageSecurityFacts.Unknown, PageMediaActivity.None)));
+            app.Drain();
+            return (app, windowId, pageId);
+        }
 
-        // Windows does not offer Blank Windows, Quick Windows, or System Share.
-        Assert.Empty(windowsApp.Send(new PerformCommand(ShortcutCommand.NewBlankWindow, ContextFor(window, pageId))));
-        Assert.Empty(windowsApp.Send(new PerformCommand(ShortcutCommand.NewQuickWindow, ContextFor(window, pageId))));
-        Assert.Empty(windowsApp.Send(new PerformCommand(ShortcutCommand.SharePage, ContextFor(window, pageId))));
-        Assert.Empty(windowsApp.Send(new PerformSiteControlAction(SiteControlAction.Share, ContextFor(window, pageId))));
-        Assert.Empty(windowsApp.Send(new PerformSiteControlAction(SiteControlAction.AddToHomeScreen, ContextFor(window, pageId))));
-        Assert.Empty(windowsApp.Send(new PerformSiteControlAction(SiteControlAction.OpenInOtherEngine, ContextFor(window, pageId))));
+        IReadOnlyList<ShortcutCommand> windowsUngatedOnMac = [
+            ShortcutCommand.NewPrivateWindow, ShortcutCommand.OpenPageInPrivateWindow, ShortcutCommand.OpenFile,
+            ShortcutCommand.BlockElement, ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.ExportPDF,
+            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.CapturePage,
+            ShortcutCommand.ShowPageQRCode, ShortcutCommand.OpenNextExtension
+        ];
+        IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
+            SiteControlAction.Share, SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
+            SiteControlAction.OpenInPrivateWindow, SiteControlAction.BlockElement, SiteControlAction.ShowDeveloperToolbar,
+            SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive, SiteControlAction.Print,
+            SiteControlAction.CapturePage, SiteControlAction.ShowQRCode
+        ];
 
-        // Offered commands still run on Windows: ZoomIn steps from 1.0 to 1.1 and persists site zoom.
-        var zoomChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ZoomIn, ContextFor(window, pageId)));
-        var zoomAction = Assert.IsType<ApplyPageZoom>(Assert.Single(PlatformActionsIn(zoomChanges)));
-        Assert.Equal(new ApplyPageZoom(pageId, 1.1, 110), zoomAction);
-        Assert.Contains(zoomChanges.OfType<SiteZoomChanged>(), changed => changed.Host == "example.com" && changed.Factor == 1.1);
+        var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
+        using (windowsApp) {
+            // Windows does not offer Blank Windows, Quick Windows, System Share, or the eleven unbuilt desktop features.
+            foreach (var command in new[] { ShortcutCommand.NewBlankWindow, ShortcutCommand.NewQuickWindow, ShortcutCommand.SharePage }
+                .Concat(windowsUngatedOnMac)) {
+                Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
+                Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));
+            }
+            foreach (var action in windowsSiteActionsGated) {
+                Assert.False(action.IsOffered(DevicePlatform.Windows));
+                Assert.Empty(windowsApp.Send(new PerformSiteControlAction(action, ContextFor(window, pageId))));
+            }
+
+            // Offered commands still run on Windows: ZoomIn steps from 1.0 to 1.1 and ShowWebInspector opens DevTools.
+            var zoomChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ZoomIn, ContextFor(window, pageId)));
+            var zoomAction = Assert.IsType<ApplyPageZoom>(Assert.Single(PlatformActionsIn(zoomChanges)));
+            Assert.Equal(new ApplyPageZoom(pageId, 1.1, 110), zoomAction);
+            Assert.Contains(zoomChanges.OfType<SiteZoomChanged>(), changed => changed.Host == "example.com" && changed.Factor == 1.1);
+            var inspectChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ShowWebInspector, ContextFor(window, pageId)));
+            Assert.Equal([new ShowWebInspector(pageId)], PlatformActionsIn(inspectChanges));
+        }
+
+        // The Mac offers every one of the commands and Site Controls actions gated off on Windows.
+        var (macApp, macWindow, macPageId) = OpenPageOn(DevicePlatform.Desktop);
+        using (macApp) {
+            foreach (var command in windowsUngatedOnMac) {
+                Assert.True(command.SupportsPlatform(DevicePlatform.Desktop));
+                Assert.NotEmpty(PlatformActionsIn(macApp.Send(new PerformCommand(command, ContextFor(macWindow, macPageId)))));
+            }
+            foreach (var action in windowsSiteActionsGated.Where(candidate => candidate != SiteControlAction.AddToHomeScreen
+                && candidate != SiteControlAction.OpenInOtherEngine)) {
+                Assert.True(action.IsOffered(DevicePlatform.Desktop));
+                Assert.NotEmpty(PlatformActionsIn(macApp.Send(new PerformSiteControlAction(action, ContextFor(macWindow, macPageId)))));
+            }
+        }
+    }
+
+    /// Published shortcut bindings include only commands the device's platform
+    /// supports: Mobile keeps all seven Split View commands while dropping the
+    /// four desktop-only commands, and Windows omits every unsupported command;
+    /// Site Controls' Split With Next Tab stays Mac and Windows only.
+    [Fact]
+    public void PublishedShortcutBindingsFollowEachPlatformsCapabilities() {
+        IReadOnlyList<ShortcutCommand> BindingsOn(DevicePlatform platform) {
+            using var app = new CrestApp(new AppConfiguration(null, platform));
+            var binding = new RecordingEngine();
+            app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.All, IsDefault: true), binding.Run);
+            var shortcuts = app.Query(new CatchUp()).Changes.OfType<ShortcutsChanged>().Single();
+            return [.. shortcuts.Bindings.Select(entry => entry.Command)];
+        }
+
+        foreach (var platform in DevicePlatform.All) {
+            var bound = BindingsOn(platform);
+            Assert.Equal([.. ShortcutCommand.All.Where(command => command.SupportsPlatform(platform))], bound);
+            Assert.All(bound, command => Assert.True(command.SupportsPlatform(platform)));
+        }
+
+        var mobile = BindingsOn(DevicePlatform.Mobile);
+        IReadOnlyList<ShortcutCommand> splitCommands = [
+            ShortcutCommand.SplitWithNextTab, ShortcutCommand.FocusNextSplitCard, ShortcutCommand.FocusPreviousSplitCard,
+            ShortcutCommand.RemoveTabFromSplit, ShortcutCommand.SeparateSplitTabs, ShortcutCommand.MoveSplitCardLeft,
+            ShortcutCommand.MoveSplitCardRight
+        ];
+        foreach (var split in splitCommands) Assert.Contains(split, mobile);
+        Assert.DoesNotContain(ShortcutCommand.CapturePage, mobile);
+        Assert.DoesNotContain(ShortcutCommand.NewBlankWindow, mobile);
+        Assert.DoesNotContain(ShortcutCommand.ShowWebInspector, mobile);
+        Assert.DoesNotContain(ShortcutCommand.ToggleDeveloperToolbar, mobile);
+
+        Assert.True(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Desktop));
+        Assert.True(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Windows));
+        Assert.False(SiteControlAction.SplitWithNextTab.IsOffered(DevicePlatform.Mobile));
     }
 
     /// Pinning past the pinned limit announces `ShowRejectionNotice` instead of

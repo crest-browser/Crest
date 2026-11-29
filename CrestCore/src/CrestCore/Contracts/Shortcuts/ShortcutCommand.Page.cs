@@ -25,6 +25,7 @@ public sealed partial class ShortcutCommand {
     public static readonly ShortcutCommand BlockElement = new(Kinds.BlockElement, name: "blockElement",
         ShortcutSection.Page, title: "Block Element", symbol: "eye.slash",
         searchTerms: "hide remove ads annoyance picker filter", requiredCapability: EngineCapability.ContentBlocking,
+        supportedOn: platform => platform.SupportsElementBlocking,
         availableWhen: ShowingWebPage, actsOnPage: true,
         perform: run => {
             if (run.CommandPage is { ShowsSite: true } page && run.App.Device.ContentBlockingLevel.BlocksContent
@@ -97,7 +98,8 @@ public sealed partial class ShortcutCommand {
         });
 
     public static readonly ShortcutCommand ExportPDF = new(Kinds.ExportPDF, name: "exportPDF", ShortcutSection.Page,
-        title: "Export as PDF", symbol: "square.and.arrow.down", menuTitle: "Export as PDF…", actsOnPage: true,
+        title: "Export as PDF", symbol: "square.and.arrow.down", menuTitle: "Export as PDF…",
+        supportedOn: platform => platform.SupportsPdfExport, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
         perform: run => {
             if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.Pdf))
@@ -106,7 +108,8 @@ public sealed partial class ShortcutCommand {
 
     public static readonly ShortcutCommand SaveWebArchive = new(Kinds.SaveWebArchive, name: "saveWebArchive",
         ShortcutSection.Page, title: "Save Web Archive", symbol: "square.and.arrow.down", menuTitle: "Save Web Archive…",
-        actsOnPage: true, availableWhen: (_, page) => page?.HasDocument ?? true,
+        supportedOn: platform => platform.SupportsWebArchiveExport, actsOnPage: true,
+        availableWhen: (_, page) => page?.HasDocument ?? true,
         perform: run => {
             if (run.CommandPage is { HasDocument: true } page && page.Supports(EngineCapability.WebArchive))
                 run.Request(new SavePageAsWebArchive(page.Id));
@@ -114,6 +117,7 @@ public sealed partial class ShortcutCommand {
 
     public static readonly ShortcutCommand PrintPage = new(Kinds.PrintPage, name: "printPage", ShortcutSection.Page,
         title: "Print Page", symbol: "printer", shortcuts: Everywhere(Character("p", Command)), menuTitle: "Print…",
+        supportedOn: platform => platform.SupportsPrinting,
         whenPageUsesKeys: ShortcutPreference.UseBoth, actsOnPage: true,
         availableWhen: (_, page) => page?.HasDocument ?? true,
         perform: run => {
@@ -194,6 +198,7 @@ public sealed partial class ShortcutCommand {
             new(DevicePlatform.Windows, Character("e", Command), YieldsToOverrides: false)
         ],
         searchTerms: "extensions popup menu cycle pinned toolbar", requiredCapability: EngineCapability.Extensions,
+        supportedOn: platform => platform.SupportsExtensionPopupCycling,
         availableWhen: (facts, page) => ShowingSpace(facts, page) && (page?.CanOpenNextExtension ?? true),
         actsOnPage: true, runsWithoutWindow: true,
         perform: run => {
@@ -213,6 +218,7 @@ public sealed partial class ShortcutCommand {
     // Site Controls.
     public static readonly ShortcutCommand ShowPageQRCode = new(Kinds.ShowPageQRCode, name: "showPageQRCode", ShortcutSection.Page,
         title: "Show QR Code", symbol: "qrcode", searchTerms: "qr code scan camera phone send link address",
+        supportedOn: platform => platform.SupportsPageQrCode,
         availableWhen: ShowingWebPage, actsOnPage: true,
         perform: run => {
             if (run.CommandPage is { } page && page.CopiedLink(run) is { } link) run.Request(new ShowPageQrCode(page.Id, link));
@@ -223,6 +229,7 @@ public sealed partial class ShortcutCommand {
     public static readonly ShortcutCommand OpenPageInPrivateWindow = new(Kinds.OpenPageInPrivateWindow,
         name: "openPageInPrivateWindow", ShortcutSection.Page, title: "Open Page in Private Window", symbol: "eyeglasses",
         searchTerms: "incognito private browsing open again",
+        supportedOn: platform => platform.SupportsPrivateWindows,
         availableWhen: (facts, page) => ShowingWebPage(facts, page) && !facts.IsPrivate, actsOnPage: true,
         perform: run => {
             if (!run.IsPrivate && run.CommandPage is { HasDocument: true, DocumentAddress: { } url })

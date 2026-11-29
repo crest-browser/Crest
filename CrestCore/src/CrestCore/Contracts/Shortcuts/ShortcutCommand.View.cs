@@ -48,7 +48,7 @@ public sealed partial class ShortcutCommand {
         symbol: "macbook.and.iphone", shortcuts: ElseOnWindows(Character("i", Command | Shift), Character("m", Command | Shift)),
         searchTerms: "developer toolbar viewport preview responsive custom size", menuTitle: "Show Developer Toolbar",
         whenPageUsesKeys: ShortcutPreference.UseBoth,
-        supportedOn: platform => platform.SupportsDeveloperTools,
+        supportedOn: platform => platform.SupportsDeveloperToolbar,
         perform: run => {
             if (run.ShownPage is not null) run.Request(new ToggleDeveloperToolbar());
         });

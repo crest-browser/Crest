@@ -46,7 +46,7 @@ public sealed class SiteControlAction {
         title: "Duplicate Tab", shortTitle: "Duplicate", symbol: "plus.square.on.square", command: ShortcutCommand.DuplicateTab);
     public static readonly SiteControlAction SplitWithNextTab = new(name: "splitWithNextTab", SiteControlActionGroup.Tab,
         title: "Split With Next Tab", shortTitle: "Split", symbol: "rectangle.split.2x1",
-        command: ShortcutCommand.SplitWithNextTab, supportedOn: platform => platform.SupportsSplitView);
+        command: ShortcutCommand.SplitWithNextTab, supportedOn: platform => platform.OffersSplitInSiteControls);
     public static readonly SiteControlAction OpenInPrivateWindow = new(name: "openInPrivateWindow", SiteControlActionGroup.Tab,
         title: "Open in Private Window", shortTitle: "Private", symbol: "eyeglasses",
         command: ShortcutCommand.OpenPageInPrivateWindow);
@@ -87,7 +87,7 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction ShowDeveloperToolbar = new(name: "showDeveloperToolbar",
         SiteControlActionGroup.Developer, title: "Show Developer Toolbar", shortTitle: "Dev Toolbar",
         symbol: "macbook.and.iphone", command: ShortcutCommand.ToggleDeveloperToolbar, onTitle: "Hide Developer Toolbar",
-        supportedOn: platform => platform.SupportsDeveloperTools, keepsSiteControlsOpen: true);
+        supportedOn: platform => platform.SupportsDeveloperToolbar, keepsSiteControlsOpen: true);
     public static readonly SiteControlAction InspectElement = new(name: "inspectElement", SiteControlActionGroup.Developer,
         title: "Inspect Element", shortTitle: "Inspect", symbol: "scope", requiredCapability: EngineCapability.Inspector,
         supportedOn: platform => platform.SupportsDeveloperTools,

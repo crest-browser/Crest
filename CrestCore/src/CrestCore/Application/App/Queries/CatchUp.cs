@@ -19,7 +19,7 @@ public sealed record CatchUp : Query<CaughtUp> {
         ShortcutsChanged shortcuts;
         SearchCatalog catalog;
         lock (app.Device.Gate) {
-            shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines));
+            shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines, app.Device.Platform));
             catalog = app.Device.SearchCatalog;
         }
         Change[] pages;
