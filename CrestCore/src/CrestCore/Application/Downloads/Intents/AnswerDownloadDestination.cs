@@ -3,7 +3,8 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// Where the file of a download goes, as the platform resolved it or the person
-/// chose it, or none to cancel the download.
+/// chose it, or none to cancel the download. It describes itself without the
+/// path.
 public sealed record AnswerDownloadDestination(Guid PromptId, string? Path) : PromptIntent(PromptId) {
     #region Actions - Downloads
 
@@ -12,6 +13,12 @@ public sealed record AnswerDownloadDestination(Guid PromptId, string? Path) : Pr
         var prompt = app.EngineDownloads.Prompt(PromptId);
         prompt.Question.Answer(app, this, prompt, changes);
     }
+
+    #endregion
+
+    #region Actions - Description
+
+    public override string ToString() => $"AnswerDownloadDestination {{ PromptId = {PromptId}, Path = <redacted> }}";
 
     #endregion
 }
