@@ -1557,6 +1557,23 @@ class Page {
         return Buffer.from(data, "base64");
     }
 
+    /** Gives the settled palette a fresh paint instead of reusing the previous scene's raster tiles. */
+    async repaintPalette() {
+        await this.evaluate(`(async () => {
+            const nextFrame = () => new Promise((done) => requestAnimationFrame(done));
+            const root = document.documentElement;
+            const previous = root.getAttribute("style");
+            root.style.transform = "translateZ(0px)";
+            await nextFrame();
+            await nextFrame();
+            if (previous === null) root.removeAttribute("style");
+            else root.setAttribute("style", previous);
+            await nextFrame();
+            await nextFrame();
+        })()`);
+        await this.waitUntilIdle();
+    }
+
     async serializedDom() {
         const raw = await this.evaluate("document.documentElement.outerHTML");
         return this.normalizer.normalize(raw);
@@ -1581,6 +1598,24 @@ class Scene {
         this.name = name;
         this.colorScheme = colorScheme;
         this.arrange = arrange;
+    }
+
+    // #endregion
+
+    // #region Actions - Capture
+
+    /** Gives the scene an opportunity to wait for a surface-specific visual state. */
+    async settleForCapture(_page) {}
+
+    // #endregion
+}
+
+/** A palette editing scene, whose overlay and shell share raster tiles with the preceding scene. */
+class PaletteScene extends Scene {
+    // #region Actions - Capture
+
+    async settleForCapture(page) {
+        await page.repaintPalette();
     }
 
     // #endregion
@@ -2744,6 +2779,18 @@ class SceneCatalog {
                 5000,
                 `completion suffix "${text}"`,
             );
+        const settledHint = (page, title) =>
+            page.waitForCondition(`(() => {
+                const hint = document.querySelector('${selected} .palette-row-opening');
+                return hint?.textContent.trim() === ${JSON.stringify(title)}
+                    && getComputedStyle(hint).filter === "none" && hint.getAnimations().length === 0;
+            })()`, 5000, `the ${title} hint at rest`);
+        const narrowedAnswer = (page) => page.waitForCondition(
+            `document.querySelector('${input}')?.placeholder === "Search YouTube…"
+                && document.querySelectorAll('${palette} [role="option"]').length === 0`,
+            5000,
+            "empty narrowed provider answer",
+        );
         const createStartPage = async (page) => {
             await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
                 $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
@@ -2751,7 +2798,7 @@ class SceneCatalog {
             await page.waitForSelector('.space-content-page.live .start-page input[role="combobox"]');
         };
         return [
-            new Scene("palette-opening-before-answer", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-opening-before-answer", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, ["paletteSnapshotFixture"]);
                 const delayed = new URL(await page.evaluate("location.href"));
                 delayed.searchParams.set("answerDelay", "150");
@@ -2775,7 +2822,7 @@ class SceneCatalog {
                 await page.waitForSelector(input);
                 await waiting(page);
             }),
-            new Scene("palette-continuation-matching", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-continuation-matching", ColorScheme.light, async (page) => {
                 await release(page);
                 await open(page);
                 await type(page, "youtube.");
@@ -2785,16 +2832,16 @@ class SceneCatalog {
                 await suffix(page, "rest.test");
                 await waiting(page);
             }),
-            new Scene("palette-continuation-past-end", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-continuation-past-end", ColorScheme.light, async (page) => {
                 await page.type("rest.tests");
                 await suffix(page, "");
             }),
-            new Scene("palette-continuation-deleted", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-continuation-deleted", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.backspace);
                 await page.press(KeySpec.backspace);
                 await suffix(page, "");
             }),
-            new Scene("palette-continuation-case", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-continuation-case", ColorScheme.light, async (page) => {
                 await release(page);
                 await open(page);
                 await type(page, "youtube.");
@@ -2804,19 +2851,19 @@ class SceneCatalog {
                 await suffix(page, "rest.test");
                 await waiting(page);
             }),
-            new Scene("palette-tab-provider-over-completion", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-tab-provider-over-completion", ColorScheme.light, async (page) => {
                 await release(page);
                 await open(page);
                 await type(page, "youtube");
                 await suffix(page, ".crest.test");
                 await page.waitForSelector(`${palette} .palette-offer[title^="Press Tab to"]`);
             }),
-            new Scene("palette-provider-narrowed", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-provider-narrowed", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.tab);
-                await page.waitForSelector(`${input}[placeholder="Search YouTube…"]`);
+                await narrowedAnswer(page);
                 await page.waitForSelector(`${palette} [aria-label="Stop searching YouTube"]`);
             }),
-            new Scene("palette-provider-suggestions-resting-pointer", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-provider-suggestions-resting-pointer", ColorScheme.light, async (page) => {
                 await type(page, "crest fixture");
                 await page.waitForSelector(selected);
                 const point = await page.centerOf(`document.querySelector('${selected}')`, "local provider result");
@@ -2829,7 +2876,7 @@ class SceneCatalog {
                     "remote suggestions merged",
                 );
             }),
-            new Scene("palette-tab-completion-over-provider-prefix", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-tab-completion-over-provider-prefix", ColorScheme.light, async (page) => {
                 await dismiss(page);
                 await open(page);
                 await type(page, "you");
@@ -2838,7 +2885,7 @@ class SceneCatalog {
                 await page.press(KeySpec.tab);
                 await page.waitForCondition(`document.querySelector('${input}')?.value.endsWith("${known.host}")`);
             }),
-            new Scene("palette-tab-scope", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-tab-scope", ColorScheme.light, async (page) => {
                 await open(page);
                 await type(page, "@history");
                 await page.waitForSelector(`${palette} .palette-offer[aria-label="Search History"]`);
@@ -2853,7 +2900,7 @@ class SceneCatalog {
                     "the scoped history answer",
                 );
             }),
-            new Scene("palette-forget-history-row", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-forget-history-row", ColorScheme.light, async (page) => {
                 const previous = await page.evaluate(`document.querySelector('${selected} .palette-row-title')?.textContent`);
                 await page.press(KeySpec.arrowDown);
                 await page.waitForCondition(
@@ -2870,7 +2917,7 @@ class SceneCatalog {
                 );
                 await modifiers(page, false, false);
             }),
-            new Scene("palette-hold-control-opening", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-hold-control-opening", ColorScheme.light, async (page) => {
                 await dismiss(page);
                 await open(page);
                 await type(page, beta.url);
@@ -2880,17 +2927,13 @@ class SceneCatalog {
                     "address row selected",
                 );
                 await modifiers(page, true, false);
-                await page.waitForSelector(`${selected} .palette-row-opening`);
+                await settledHint(page, "Open in Background");
             }),
-            new Scene("palette-hold-shift-opening", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-hold-shift-opening", ColorScheme.light, async (page) => {
                 await modifiers(page, false, true);
-                await page.waitForCondition(
-                    `document.querySelector('${selected} .palette-row-opening')?.textContent.trim() === "Open in Split View"`,
-                    5000,
-                    "split opening hint",
-                );
+                await settledHint(page, "Open in Split View");
             }),
-            new Scene("palette-return-while-answer-held", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-return-while-answer-held", ColorScheme.light, async (page) => {
                 await modifiers(page, false, false);
                 await open(page);
                 await type(page, known.host);
@@ -2907,7 +2950,7 @@ class SceneCatalog {
                 // Let the queued key's 300 ms deadline pass while the answer is still held.
                 await delay(550);
             }),
-            new Scene("palette-tab-provider-preference-off", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-tab-provider-preference-off", ColorScheme.light, async (page) => {
                 await release(page);
                 await dismiss(page);
                 await page.focusWindow();
@@ -2925,19 +2968,29 @@ class SceneCatalog {
                 await type(page, "youtube");
                 await page.waitForSelector(`${palette} .palette-provider-chips`);
                 await page.press(KeySpec.tab);
+                await page.waitForCondition(
+                    `(() => {
+                        const field = document.querySelector('${input}');
+                        const rows = document.querySelectorAll('${palette} [role="option"]');
+                        return field?.placeholder === "Search YouTube…" ? rows.length === 0
+                            : field?.value.endsWith("${known.host}") && rows.length > 0;
+                    })()`,
+                    5000,
+                    "the settled result of Tab with provider shortcuts disabled",
+                );
             }),
-            new Scene("palette-embedded-resting", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-embedded-resting", ColorScheme.light, async (page) => {
                 await dismiss(page);
                 await createStartPage(page);
                 await page.waitForCondition(`!document.querySelector(".space-content.moving, .space-pages.moving")`);
             }),
-            new Scene("palette-embedded-typed", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-embedded-typed", ColorScheme.light, async (page) => {
                 const field = '.space-content-page.live .start-page input[role="combobox"]';
                 await page.clickSelector(field);
                 await page.type("shortcuts");
                 await page.waitForSelector('.space-content-page.live .start-page [role="option"]');
             }),
-            new Scene("palette-embedded-swipe-preview", ColorScheme.light, async (page) => {
+            new PaletteScene("palette-embedded-swipe-preview", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, ["paletteSnapshotFixture"]);
                 await this.openFixtureTab(page, known.url, known.host);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
@@ -5563,6 +5616,7 @@ class SnapshotRun {
                     seenRefreshMismatches = refreshMismatches;
                 }
                 if (!plan.captureSet.has(scene.name)) continue;
+                await scene.settleForCapture(page);
                 const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
                 await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
                 await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
