@@ -1,0 +1,20 @@
+{
+  "entries": [
+    {
+      "id": "custom-app-icon-colors",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Choose Custom under App icon to give Crest's banners your own colors. Pick them on the color wheel, where you see the icon as you go, arrange them in a matching harmony, or shuffle for a new combination. The Dock shows the new icon right away."
+    },
+    {
+      "id": "app-icon-appearance",
+      "category": "new",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Keep Crest's app icon light or dark whatever the system's appearance, with the new Appearance choice under App icon."
+    }
+  ]
+}

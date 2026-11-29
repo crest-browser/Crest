@@ -37,11 +37,9 @@ final class BrowserMacDockTile {
     private var appearanceObserver: BrowserMacAppIconAppearanceObserver?
     /// The face as last drawn.
     private var face: Face?
-
-    /// Whether the person picked a palette icon rather than Crest's own.
-    private var hasPaletteIcon: Bool {
-        !(defaults.string(forKey: BrowserMacAppIconAssets.preferenceKey) ?? "").isEmpty
-    }
+    /// Whether Crest draws its own icon, a palette's or its own kept light or
+    /// dark, rather than leaving it to Icon Services.
+    private var drawsOwnIcon = false
 
     // MARK: - Initializers
 
@@ -65,8 +63,41 @@ final class BrowserMacDockTile {
     /// and tells the Dock tile plug-in. False when there is no such icon.
     @discardableResult
     func select(_ name: String) -> Bool {
-        guard name.isEmpty || BrowserMacAppIconAssets.image(named: name, in: .main) != nil else { return false }
+        guard name.isEmpty || BrowserMacAppIconAssets.image(named: name, in: .main, defaults: defaults) != nil else {
+            return false
+        }
         defaults.set(name, forKey: BrowserMacAppIconAssets.preferenceKey)
+        announce()
+        return true
+    }
+
+    /// Picks Crest's own icon again and forgets the custom icon's colors, so
+    /// a later custom icon starts from Crest's own banners. The choice goes
+    /// first, so a reset cut short never leaves the custom icon picked
+    /// without its colors.
+    func resetIcon() {
+        select("")
+        BrowserMacCustomAppIcon.forget(in: defaults)
+    }
+
+    /// Keeps every icon to `appearance`, or lets it follow the system's, and
+    /// tells the Dock tile plug-in.
+    func keep(_ appearance: BrowserAppearanceMode) {
+        defaults.set(appearance.name, forKey: BrowserMacAppIconAssets.appearancePreferenceKey)
+        announce()
+    }
+
+    /// Keeps `icon`'s colors and picks the custom icon, which the Dock and
+    /// the Dock tile plug-in draw from them. False when it can't be drawn.
+    @discardableResult
+    func wear(_ icon: BrowserMacCustomAppIcon) -> Bool {
+        icon.store(in: defaults)
+        return select(BrowserMacCustomAppIcon.name)
+    }
+
+    /// Redraws the icon from the choice just kept, and tells the Dock tile
+    /// plug-in, which reads it from the same defaults.
+    private func announce() {
         defaults.synchronize()
         refreshIcon()
         let domain =
@@ -74,15 +105,17 @@ final class BrowserMacDockTile {
             ?? Bundle.main.bundleIdentifier
         DistributedNotificationCenter.default().postNotificationName(
             BrowserMacAppIconAssets.changedNotification, object: domain, userInfo: nil, deliverImmediately: true)
-        return true
     }
 
     /// Makes the picked icon the application's, which the About panel and
     /// notifications show too, and redraws the tile.
     private func refreshIcon() {
         let name = defaults.string(forKey: BrowserMacAppIconAssets.preferenceKey) ?? ""
-        NSApp.applicationIconImage =
-            BrowserMacAppIconAssets.usesSystemAppearance ? nil : BrowserMacAppIconAssets.image(named: name, in: .main)
+        let image =
+            BrowserMacAppIconAssets.usesSystemAppearance
+            ? nil : BrowserMacAppIconAssets.image(named: name, in: .main, defaults: defaults)
+        drawsOwnIcon = image != nil
+        NSApp.applicationIconImage = image
         view.image = NSApp.applicationIconImage
         face = nil
         redraw()
@@ -101,14 +134,14 @@ final class BrowserMacDockTile {
 
     /// Draws the downloads in progress: their count as the badge, and a bar
     /// for how far along they are once every one knows its size. The tile
-    /// draws the icon itself only when it has a palette icon or a bar to show,
+    /// draws the icon itself only when it draws its own icon or a bar to show,
     /// and takes the tile back if anything else drew there.
     private func redraw() {
         let live = state?.downloads.filter(\.phase.isLive) ?? []
         let systemRendered = BrowserMacAppIconAssets.usesSystemAppearance
         let progress = systemRendered ? nil : live.notificationProgress
         let next = Face(
-            drawsIcon: !systemRendered && (hasPaletteIcon || progress != nil),
+            drawsIcon: !systemRendered && (drawsOwnIcon || progress != nil),
             badge: live.isEmpty ? nil : live.count.formatted(), progress: progress)
         let tile = NSApp.dockTile
         let ownsTile = next.drawsIcon ? tile.contentView === view : tile.contentView == nil
