@@ -39,7 +39,7 @@ import {
 
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
-import { ComparisonGuests } from "./comparison-guests";
+import { ComparisonGuests } from "./comparison/ComparisonGuests";
 import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
 import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { AnswerDelay } from "./dev-engine/AnswerDelay";
