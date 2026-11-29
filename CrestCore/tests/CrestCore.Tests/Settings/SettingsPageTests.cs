@@ -98,7 +98,8 @@ public sealed partial class BrowserContractsTests {
                 SettingsItem.FocusesNewTabs, SettingsItem.FollowsMovedTabs, SettingsItem.NewTabPosition, SettingsItem.NewTabsJoinFolder
             ]),
             (SettingsSection.PinnedAndSavedTabs, [
-                SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay, SettingsItem.SavedTabFaviconReturnsToSavedUrl
+                SettingsItem.PinnedTabClose, SettingsItem.SavedTabClose, SettingsItem.UnloadedSavedTabsStay,
+                SettingsItem.SavedTabFaviconReturnsToSavedUrl
             ]),
             (SettingsSection.SplitView, [SettingsItem.SplitFocusFollowsMouse]),
             (SettingsSection.Switching, [SettingsItem.ShowsRecentTabs])

@@ -181,7 +181,7 @@ public sealed class DevicePlatform {
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
-        supportsSeparatePinnedTabClose: false,
+        supportsSeparatePinnedTabClose: true,
         supportsFaviconReturnToSavedUrl: true,
         supportsSplitFocusFollowingPointer: true,
         supportsRecentTabSwitcher: true,
