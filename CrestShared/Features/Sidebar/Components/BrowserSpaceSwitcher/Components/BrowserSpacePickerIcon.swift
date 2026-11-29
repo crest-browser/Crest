@@ -6,11 +6,16 @@ import SwiftUI
 /// The shared artwork preserves the crest's original colors and layered badge
 /// in both the compact desktop track and the expanded touch segments.
 struct BrowserSpacePickerIcon: View {
+    // MARK: - Variables
+
     let space: BrowserSpaceIdentity
     let metrics: BrowserSpacePickerMetrics
     /// The Spaces the switcher shades its dots among, or nil to draw the
     /// Space's crest.
     var dots: BrowserSpaceDot.Field? = nil
+    var symbolColor: BrandColor? = nil
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         if let dots {
@@ -23,13 +28,18 @@ struct BrowserSpacePickerIcon: View {
             .contentShape(.rect)
             .transition(.opacity)
         } else {
-            BrowserSpaceSymbolArtwork(
-                identity: space,
-                size: metrics.iconSize,
-                lockSize: metrics.lockSize
-            )
-            .padding(metrics.iconPadding)
-            .transition(.opacity)
+            BrowserSpaceSymbolArtwork(identity: readableArtwork, size: metrics.iconSize, lockSize: metrics.lockSize)
+                .padding(metrics.iconPadding)
+                .transition(.opacity)
         }
     }
+
+    private var readableArtwork: BrowserSpaceIdentity {
+        guard let symbolColor else { return space }
+        var branding = space.branding
+        branding.symbolColor = symbolColor
+        branding.symbolGradient = nil
+        return space.wearing(branding, symbol: space.symbol, name: space.name)
+    }
+
 }

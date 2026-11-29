@@ -373,6 +373,9 @@
     "%@ Keeps the Group" : {
 
     },
+    "%@ of %@" : {
+
+    },
     "%@ of %@ · %@" : {
       "localizations" : {
         "en" : {
@@ -6905,6 +6908,9 @@
     "Flight tickets" : {
 
     },
+    "Float muted videos" : {
+
+    },
     "Flower" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7493,6 +7499,9 @@
 
     },
     "HTTP Digest" : {
+
+    },
+    "HTTP NTLM" : {
 
     },
     "https://example.com" : {
@@ -8291,6 +8300,9 @@
           }
         }
       }
+    },
+    "Live" : {
+
     },
     "Loaded" : {
       "extractionState" : "stale",
@@ -10604,6 +10616,9 @@
 
     },
     "Play" : {
+
+    },
+    "Playback Position" : {
 
     },
     "Playing Audio" : {
@@ -13475,6 +13490,12 @@
 
     },
     "Skip" : {
+
+    },
+    "Skip Back 10 Seconds" : {
+
+    },
+    "Skip Forward 10 Seconds" : {
 
     },
     "Skip the AI Answer" : {

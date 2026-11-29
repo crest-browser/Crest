@@ -262,17 +262,17 @@ final class BrowserCredentialPageState<FillTarget> {
         dismissFillRequest()
     }
 
-    /// Forgets the login chosen on a username step, so the password step
-    /// after it is offered again rather than filled by itself.
-    func forgetChosenAccount() {
-        chosenAccount = nil
-    }
-
     /// Whether a login chosen on a username step waits for `origin`'s
     /// password step.
     func awaitsPasswordStep(at origin: CredentialOrigin, now: Date) -> Bool {
         guard let chosenAccount, chosenAccount.origin == origin else { return false }
         return now.timeIntervalSince(chosenAccount.chosenAt) < BrowserCredentialChosenAccount.lifetime
+    }
+
+    /// Lets go of the login chosen on a username step, so no password step
+    /// after it fills by itself.
+    func forgetChosenAccount() {
+        chosenAccount = nil
     }
 
     func dismissFillRequest() {

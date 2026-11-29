@@ -3,8 +3,9 @@ namespace CrestCore.Application;
 /// What a session command chose for the window that issued it to show next:
 /// the Space to move to, the tab to show in each Space whose shown tab it
 /// changed (null to show none), the tabs it dismissed, which that window's
-/// history forgets, the tabs it opened behind the one it shows, and the tabs
-/// other windows gave up to it. The device applies it when the command
+/// history forgets, the tabs it opened behind the one it shows, the tabs
+/// whose opener it closed, which it hands to the tab it returns to, and the
+/// tabs other windows gave up to it. The device applies it when the command
 /// commits; other windows are only repaired.
 internal sealed class WindowFollowUp(Window? window) {
     #region Variables
@@ -12,6 +13,7 @@ internal sealed class WindowFollowUp(Window? window) {
     private readonly Dictionary<Guid, Guid?> tabs = [];
     private readonly List<(Guid SpaceId, Guid TabId)> dismissed = [];
     private readonly List<(Guid SpaceId, Guid TabId)> behind = [];
+    private readonly List<(Guid SpaceId, Guid From, Guid? To)> handedOver = [];
     private readonly List<(Guid WindowId, Guid SpaceId, Guid TabId)> departed = [];
 
     /// The window that issued the command, as the command read it; null for a
@@ -24,6 +26,11 @@ internal sealed class WindowFollowUp(Window? window) {
     /// The tabs the command opened behind the tab the window shows in their
     /// Space, which remember it as their opener; see `Window.OpenBehind`.
     public IReadOnlyList<(Guid SpaceId, Guid TabId)> Behind => behind;
+
+    /// The tabs the command closed that the window had opened tabs behind,
+    /// each with the tab those now count as opened behind, or none; see
+    /// `Window.HandOver`.
+    public IReadOnlyList<(Guid SpaceId, Guid From, Guid? To)> HandedOver => handedOver;
 
     /// The tabs another window gave up to the window that issued the command,
     /// which that window's recent tabs forget.
@@ -51,6 +58,14 @@ internal sealed class WindowFollowUp(Window? window) {
         return this;
     }
 
+    /// Records that the tabs the window opened behind `from` count as opened
+    /// behind `to`, or behind none, once the command commits; see
+    /// `Window.HandOver`.
+    public WindowFollowUp HandOver(Guid spaceId, Guid from, Guid? to) {
+        handedOver.Add((spaceId, from, to));
+        return this;
+    }
+
     public WindowFollowUp Dismiss(Guid spaceId, Guid tabId) {
         dismissed.Add((spaceId, tabId));
         return this;
@@ -71,6 +86,11 @@ internal sealed class WindowFollowUp(Window? window) {
         Dismiss(spaceId, tabId);
         return shown.DismissalFallback(spaceId, tabId, available);
     }
+
+    /// The tabs the window opened behind `tabId` and has not shown since: see
+    /// `Window.UnvisitedBehind`. None for a command issued without a window.
+    public IReadOnlySet<Guid> UnvisitedBehind(Guid spaceId, Guid tabId, IReadOnlySet<Guid> available) =>
+        Window?.UnvisitedBehind(spaceId, tabId, available) ?? new HashSet<Guid>();
 
     /// The tabs the window opened behind the same tab as `tabId` and has not
     /// shown since, when it would go back to that tab, `returnsTo`: see

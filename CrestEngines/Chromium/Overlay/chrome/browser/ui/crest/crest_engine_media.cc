@@ -20,6 +20,7 @@
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "content/public/browser/audio_service.h"
 #include "content/public/browser/media_session.h"
+#include "content/public/browser/video_picture_in_picture_window_controller.h"
 #include "content/public/browser/web_contents.h"
 #include "media/audio/audio_input_device.h"
 #include "media/audio/audio_input_ipc.h"
@@ -56,6 +57,9 @@ constexpr int kArtworkMinimumPixels = 0;
 // How long what a page names waits for the player it belongs to. A preview's
 // muted player loads its media well within it.
 constexpr base::TimeDelta kHold = base::Seconds(2);
+// How long after its page hides a video that still played then may float,
+// for the entry that follows the page leaving the screen.
+constexpr base::TimeDelta kHiddenDepartureWindow = base::Seconds(1);
 
 std::optional<std::string> Text(const std::u16string& value) {
   return value.empty() ? std::nullopt : std::optional<std::string>(base::UTF16ToUTF8(value));
@@ -339,6 +343,7 @@ engine::PageMediaActivity PageMedia::Activity() const {
 void PageMedia::PlayerStarted(const content::MediaPlayerId& id, bool has_video, bool has_audio) {
   if (has_video) {
     playing_videos_.insert(id);
+    last_started_video_ = id;
   }
   playing_players_.insert(id);
   PlayerChanged(id, has_video, has_audio);
@@ -348,7 +353,15 @@ void PageMedia::PlayerStopped(const content::MediaPlayerId& id) {
   playing_videos_.erase(id);
   playing_players_.erase(id);
   sounding_.erase(id);
-  if (previews_.erase(id)) {
+  const bool was_preview = previews_.erase(id) > 0;
+  // Once no player plays, nothing is playing, also in a muted tab, whose
+  // session the engine leaves inactive and whose playback stood till now.
+  const bool stopped_playing = playing_players_.empty() && (last_playing_ || shown_playing_);
+  if (stopped_playing) {
+    last_playing_ = false;
+    shown_playing_ = false;
+  }
+  if (was_preview || stopped_playing) {
     Publish();
   }
 }
@@ -381,8 +394,17 @@ void PageMedia::PlayerChanged(const content::MediaPlayerId& id, bool has_video, 
   Publish();
 }
 
+void PageMedia::PlayerMuted(const content::MediaPlayerId& id, bool muted) {
+  if (muted) {
+    muted_.insert(id);
+  } else {
+    muted_.erase(id);
+  }
+}
+
 void PageMedia::PlayerDestroyed(const content::MediaPlayerId& id) {
   sounded_.erase(id);
+  muted_.erase(id);
   if (previewed_ == id) {
     previewed_.reset();
   }
@@ -398,12 +420,15 @@ void PageMedia::DocumentChanged() {
   last_playing_ = false;
   playing_videos_.clear();
   played_before_hidden_ = false;
+  last_started_video_.reset();
+  video_before_hidden_.reset();
   hold_.Stop();
   previewed_.reset();
   playing_players_.clear();
   sounding_.clear();
   previews_.clear();
   sounded_.clear();
+  muted_.clear();
 }
 
 // Opening the video a preview showed names nothing new, so what the page named
@@ -416,6 +441,21 @@ void PageMedia::AddressChanged() {
 
 void PageMedia::VisibilityChanged(bool visible) {
   played_before_hidden_ = !visible && !playing_videos_.empty();
+  video_before_hidden_.reset();
+  if (!visible) {
+    video_before_hidden_ = PlayingVideo();
+    hidden_at_ = base::TimeTicks::Now();
+  }
+}
+
+std::optional<content::MediaPlayerId> PageMedia::PlayingVideo() const {
+  if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
+    return last_started_video_;
+  }
+  if (!playing_videos_.empty()) {
+    return *playing_videos_.begin();
+  }
+  return std::nullopt;
 }
 
 void PageMedia::PictureInPictureChanged(bool active) {
@@ -453,20 +493,52 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
   return leaving_picture_in_picture_ || contents_->HasPictureInPictureDocument();
 }
 
-// The browser's Media Session chooses the active video player and asks its
-// renderer to enter Picture in Picture; no page gesture is synthesized.
-bool PageMedia::EnterPictureInPicture() {
-  if ((!played_before_hidden_ && playing_videos_.empty() && !last_playing_ &&
-       contents_->GetCurrentlyPlayingVideoCount() == 0) ||
-      contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
+// Floats the video the person watches, never a paused one; no page gesture is
+// synthesized. The browser's Media Session floats its one player with sound,
+// and keeps that player while it is paused or the page mutes it, so it floats
+// only while the session plays and offers to float that player, which it does
+// only when the site allows it, and, unless muted video may float, while the
+// page has not muted it. A page that floats its own picture, as a call floats
+// its document, handles the session's action itself and decides. A video that
+// plays without sound, or in a muted tab, never joins the session; when muted
+// video may float, the video playing now floats instead (the one that started
+// last, or another still playing), or the one that played as the page left
+// the screen, and only when its page allows it.
+bool PageMedia::EnterPictureInPicture(bool includes_muted) {
+  if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
   }
   auto* session = content::MediaSession::GetIfExists(contents_);
-  if (!session) {
+  if (session && SessionFloats(includes_muted)) {
+    session->EnterPictureInPicture();
+    return true;
+  }
+  if (!includes_muted) {
     return false;
   }
-  session->EnterPictureInPicture();
-  return true;
+  // The engine pauses a muted video as its page hides and resumes it as it
+  // enters Picture in Picture, so the video that still played as the page
+  // left the screen floats for an entry that follows that departure; one
+  // paused since stays.
+  std::optional<content::MediaPlayerId> video = PlayingVideo();
+  if (!video && video_before_hidden_ && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
+    video = video_before_hidden_;
+  }
+  return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
+}
+
+bool PageMedia::SessionFloats(bool includes_muted) const {
+  using Action = media_session::mojom::MediaSessionAction;
+  using SessionState = media_session::mojom::MediaSessionInfo::SessionState;
+  const auto offers = [this](Action action) { return std::ranges::find(actions_, action) != actions_.end(); };
+  // The session offers automatic entry only when the page handles it.
+  if (offers(Action::kEnterAutoPictureInPicture)) {
+    return true;
+  }
+  const bool sounds = std::ranges::any_of(sounding_, [this](const auto& id) { return !muted_.contains(id); });
+  return info_ && info_->state != SessionState::kInactive &&
+         info_->playback_state == media_session::mojom::MediaPlaybackState::kPlaying &&
+         offers(Action::kEnterPictureInPicture) && (includes_muted || sounds);
 }
 
 // The engine's window manager closes the Picture in Picture window, and the
@@ -631,6 +703,8 @@ void PageMedia::Publish() {
   if (engine_active) {
     seen_active_ = true;
     last_playing_ = info_->playback_state == media_session::mojom::MediaPlaybackState::kPlaying;
+  } else if (!contents_->IsAudioMuted()) {
+    last_playing_ = false;
   }
   const bool active = engine_active || (info_ && seen_active_ && contents_->IsAudioMuted());
   // A page declares a preview playing too.

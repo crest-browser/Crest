@@ -191,7 +191,9 @@ private struct BrowserSidebarScrollViewportObserver: View {
 /// AppKit owns the scroll mechanics while SwiftUI owns the list and drag. This
 /// observer bridges only the live scroll offset: it advances the
 /// enclosing `NSScrollView` at an edge and tells the reorder registry the exact
-/// uniform translation applied to its otherwise-frozen row geometry.
+/// uniform translation applied to its otherwise-frozen row geometry. It also
+/// hands the scroll view to `BrowserSidebarWheelScroll`, which eases a mouse
+/// wheel's ticks over the list.
 private struct BrowserSidebarDragAutoscrollObserver: View {
     let regionID: UUID
     let viewport: BrowserSidebarScrollViewport
@@ -260,6 +262,7 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
     private lazy var autoscrollClock = BrowserDragAutoscrollClock { [weak self] scale in
         self?.advanceScroll(scale: scale)
     }
+    private let wheelScroll = BrowserSidebarWheelScroll()
     private var regionID = UUID()
     private var viewport = CGRect.zero
     private var pointer = CGPoint.zero
@@ -354,6 +357,7 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
         }
         let clipView = scrollView.contentView
         scrollViewport?.scrollView = scrollView
+        wheelScroll.attach(to: scrollView)
         guard observedClipView !== clipView else { return }
 
         stopObservingBounds()
@@ -429,6 +433,7 @@ private final class BrowserSidebarDragAutoscrollObserverView: NSView {
 
     func disconnect() {
         autoscrollClock.stop()
+        wheelScroll.detach()
         stopObservingBounds()
     }
 

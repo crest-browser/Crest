@@ -537,13 +537,16 @@ enum BrowserMediaSessionContentBridge {
 enum BrowserMediaPlayerPolicyScript {
     static let source = #"""
           const parentOf = element => element.parentElement || element.getRootNode()?.host;
-          const isDecorative = video => {
+          // A player whose own overlay takes the pointer sets pointer-events:
+          // none on the video; a caller that knows the video plays with sound
+          // passes `passesPointer` so that still counts.
+          const isDecorative = (video, passesPointer = false) => {
             for (let element = video; element; element = parentOf(element)) {
               const style = getComputedStyle(element);
               if (element.hidden || element.inert || element.getAttribute('aria-hidden') === 'true'
                   || ['presentation', 'none'].includes(element.getAttribute('role'))
                   || style.display === 'none' || style.visibility !== 'visible'
-                  || Number(style.opacity) === 0 || style.pointerEvents === 'none') return true;
+                  || Number(style.opacity) === 0 || (!passesPointer && style.pointerEvents === 'none')) return true;
             }
             return false;
           };

@@ -47,6 +47,7 @@
         var reporter: EnginePageReporter? { nil }
         /// Fills go through the engine's content scripting.
         var credentialEvaluator: BrowserCredentialSession.Evaluate? { nil }
+        var credentialMainFrameEvaluator: BrowserCredentialSession.EvaluateInMainFrame? { nil }
         /// Translation runs through the engine's content scripting, in the
         /// page's main document.
         var translationDocument: BrowserTranslationDocument? { BrowserTranslationDocument(mainFrameOf: native) }
@@ -110,6 +111,8 @@
     /// Chromium's browser Media Session can ask the active video player to enter
     /// PiP without page JavaScript or a synthetic click. The floating surface is
     /// still Chromium-owned; this controller only follows Crest's tab lifecycle.
+    /// The engine decides which video floats: never a paused one, nor one the
+    /// site keeps out of Picture in Picture.
     @MainActor
     private final class ChromiumPictureInPicturePageController:
         BrowserPagePictureInPictureController, BrowserAutomaticPictureInPictureClient
@@ -130,7 +133,7 @@
 
         var isPictureInPictureActive: Bool { page.mediaActivity.contains(.pictureInPicture) }
         var protectsPageResidency: Bool { isPictureInPictureActive || completion != nil }
-        var canAutomaticallyEnterPictureInPicture: Bool {
+        func canAutomaticallyEnterPictureInPicture(includesMuted: Bool) -> Bool {
             let activity = page.mediaActivity
             return activity.contains(.playing) && !activity.contains(.pictureInPicture)
         }
@@ -153,8 +156,8 @@
             if completion != nil { self.reconcileLateEntry = reconcileLateEntry }
         }
 
-        func beginAutomaticPictureInPicture(completion: @escaping @MainActor (Bool) -> Void) {
-            guard page.enterPictureInPicture() else {
+        func beginAutomaticPictureInPicture(includesMuted: Bool, completion: @escaping @MainActor (Bool) -> Void) {
+            guard page.enterPictureInPicture(includesMuted: includesMuted) else {
                 DiagnosticLog.pages.notice("Chromium page \(page.id) plays no video to float in Picture in Picture")
                 completion(false)
                 return

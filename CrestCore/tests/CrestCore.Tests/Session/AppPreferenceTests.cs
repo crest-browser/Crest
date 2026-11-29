@@ -89,12 +89,14 @@ public sealed partial class BrowserContractsTests {
             Assert.False(preferences.FloatsVideoOnAppSwitch);
             Assert.False(preferences.FloatsVideoOnDesktopSwitch);
             Assert.True(preferences.RedocksVideoOnFocus);
+            Assert.False(preferences.FloatsMutedVideo);
 
             var appSwitch = preferences with { FloatsVideoOnAppSwitch = true };
             device.Send(new SetAppPreferences(device.Workspace, appSwitch));
             Assert.Equal(appSwitch, device.Authority.Current.AppPreferences);
 
             var desktopSwitch = appSwitch with { FloatsVideoOnDesktopSwitch = true, RedocksVideoOnFocus = false };
+            desktopSwitch = desktopSwitch with { FloatsMutedVideo = true };
             device.Send(new SetAppPreferences(device.Workspace, desktopSwitch));
             Assert.Equal(desktopSwitch, device.Authority.Current.AppPreferences);
             saved = device.Authority.Checkpoint().Read("core");
@@ -106,6 +108,7 @@ public sealed partial class BrowserContractsTests {
         Assert.True(restored.FloatsVideoOnAppSwitch);
         Assert.True(restored.FloatsVideoOnDesktopSwitch);
         Assert.False(restored.RedocksVideoOnFocus);
+        Assert.True(restored.FloatsMutedVideo);
     }
 
     [Fact]

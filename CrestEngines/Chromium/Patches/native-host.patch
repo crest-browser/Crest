@@ -3774,11 +3774,12 @@
            password_manager::features::kPasswordBlockOpaqueOrigins)) {
 --- a/content/public/browser/video_picture_in_picture_window_controller.h
 +++ b/content/public/browser/video_picture_in_picture_window_controller.h
-@@ -15,11 +15,17 @@
+@@ -15,11 +15,27 @@
  #include "ui/gfx/geometry/rect.h"
  
  namespace content {
 +class RenderFrameHost;
++struct MediaPlayerId;
  class VideoOverlayWindow;
 +class WebContents;
  
@@ -3788,6 +3789,15 @@
 +  // Returns the frame containing the active Video Picture-in-Picture session.
 +  static CONTENT_EXPORT RenderFrameHost* GetSourceFrame(
 +      WebContents* web_contents);
++
++  // Asks the player `player_id` to enter Video Picture-in-Picture, as the
++  // media session asks its own player, when its page allows that player
++  // Picture-in-Picture. A player paused because its page is hidden resumes as
++  // it enters. Returns false when the page does not allow it, or the player is
++  // gone.
++  static CONTENT_EXPORT bool RequestPlayerPictureInPicture(
++      WebContents* web_contents,
++      const MediaPlayerId& player_id);
 +
    virtual VideoOverlayWindow* GetWindowForTesting() = 0;
    virtual void UpdateLayerBounds() = 0;
@@ -3804,44 +3814,57 @@
    void MediaSessionInfoChanged(
 --- a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
 +++ b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
-@@ -32,6 +32,14 @@
-     WebContents* web_contents) {
-   return VideoPictureInPictureWindowControllerImpl::GetOrCreateForWebContents(
+@@ -34,6 +34,29 @@
        web_contents);
-+}
-+
+ }
+ 
 +// static
 +RenderFrameHost* VideoPictureInPictureWindowController::GetSourceFrame(
 +    WebContents* web_contents) {
 +  auto* controller =
 +      VideoPictureInPictureWindowControllerImpl::FromWebContents(web_contents);
 +  return controller ? controller->GetSourceFrame() : nullptr;
- }
- 
++}
++
++// static
++bool VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(
++    WebContents* web_contents,
++    const MediaPlayerId& player_id) {
++  MediaWebContentsObserver* observer =
++      static_cast<WebContentsImpl*>(web_contents)->media_web_contents_observer();
++  if (!observer->IsMediaPlayerRemoteAvailable(player_id) ||
++      !observer->IsPictureInPictureAvailable(player_id)) {
++    return false;
++  }
++  observer->GetMediaPlayerRemote(player_id)->RequestEnterPictureInPicture(
++      std::nullopt);
++  return true;
++}
++
  VideoPictureInPictureWindowControllerImpl::
-@@ -184,15 +192,19 @@
+     ~VideoPictureInPictureWindowControllerImpl() = default;
+ 
+@@ -184,15 +207,19 @@
  
  std::optional<url::Origin>
  VideoPictureInPictureWindowControllerImpl::GetOrigin() {
+-  if (!active_session_ || !active_session_->player_id().has_value()) {
 +  auto* frame = GetSourceFrame();
 +  if (!frame) {
-+    return std::nullopt;
-+  }
-+  return frame->GetLastCommittedOrigin();
-+}
-+
-+RenderFrameHost* VideoPictureInPictureWindowControllerImpl::GetSourceFrame() {
-   if (!active_session_ || !active_session_->player_id().has_value()) {
--    return std::nullopt;
--  }
+     return std::nullopt;
+   }
 -  RenderFrameHost* rfh =
 -      RenderFrameHost::FromID(active_session_->player_id()->frame_routing_id);
 -  if (!rfh) {
 -    return std::nullopt;
--  }
--  return rfh->GetLastCommittedOrigin();
++  return frame->GetLastCommittedOrigin();
++}
++
++RenderFrameHost* VideoPictureInPictureWindowControllerImpl::GetSourceFrame() {
++  if (!active_session_ || !active_session_->player_id().has_value()) {
 +    return nullptr;
-+  }
+   }
+-  return rfh->GetLastCommittedOrigin();
 +  return RenderFrameHost::FromID(
 +      active_session_->player_id()->frame_routing_id);
  }
@@ -3872,3 +3895,63 @@
  
    const GURL rp_embedder_url = relying_party_embedder.GetURL();
  
+--- a/content/browser/media/session/media_session_controllers_manager.h
++++ b/content/browser/media/session/media_session_controllers_manager.h
+@@ -83,6 +83,10 @@
+   void OnPictureInPictureAvailabilityChanged(const MediaPlayerId& id,
+                                              bool available);
+ 
++  // Whether the page allows the player `id` Picture-in-Picture, as it last
++  // reported.
++  bool IsPictureInPictureAvailable(const MediaPlayerId& id) const;
++
+   // Called when the audio output device for the player |id| has changed.
+   void OnAudioOutputSinkChanged(const MediaPlayerId& id,
+                                 const std::string& raw_device_id);
+--- a/content/browser/media/session/media_session_controllers_manager.cc
++++ b/content/browser/media/session/media_session_controllers_manager.cc
+@@ -135,6 +135,13 @@
+   controller->OnPictureInPictureAvailabilityChanged(available);
+ }
+ 
++bool MediaSessionControllersManager::IsPictureInPictureAvailable(
++    const MediaPlayerId& id) const {
++  auto it = controllers_map_.find(id);
++  return it != controllers_map_.end() &&
++         it->second->picture_in_picture_available();
++}
++
+ void MediaSessionControllersManager::OnAudioOutputSinkChanged(
+     const MediaPlayerId& id,
+     const std::string& raw_device_id) {
+--- a/content/browser/media/session/media_session_controller.h
++++ b/content/browser/media/session/media_session_controller.h
+@@ -96,6 +96,12 @@
+   // Test helpers.
+   int get_player_id_for_testing() const { return player_id_; }
+ 
++  // Whether the page allows this player Picture-in-Picture, as it last
++  // reported.
++  bool picture_in_picture_available() const {
++    return is_picture_in_picture_available_;
++  }
++
+   // Called when entering/leaving Picture-in-Picture for the given media
+   // player.
+   void PictureInPictureStateChanged(bool is_picture_in_picture);
+--- a/content/browser/media/media_web_contents_observer.h
++++ b/content/browser/media/media_web_contents_observer.h
+@@ -158,6 +158,13 @@
+   // Returns whether or not the given player id is active.
+   bool IsPlayerActive(const MediaPlayerId& player_id) const;
+ 
++  // Returns whether the page allows the given player Picture-in-Picture, as
++  // it last reported.
++  bool IsPictureInPictureAvailable(const MediaPlayerId& player_id) {
++    return session_controllers_manager()->IsPictureInPictureAvailable(
++        player_id);
++  }
++
+   bool has_audio_wake_lock_for_testing() const {
+     return has_audio_wake_lock_for_testing_;
+   }

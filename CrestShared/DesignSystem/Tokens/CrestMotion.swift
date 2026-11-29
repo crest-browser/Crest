@@ -84,6 +84,9 @@ enum CrestMotion {
     static let dragSourceTransition: TimeInterval = 0.15
     /// Aligning a programmatically selected item within a scrolling picker.
     static let scrollAlignmentTransition: TimeInterval = 0.2
+    /// A mouse wheel's tick easing a list to where it scrolls. Ticks that come
+    /// sooner run on together as one scroll.
+    static let wheelScrollTransition: TimeInterval = 0.18
     /// Handing visible content from the start page to a destination page.
     static let contentNavigationTransition: TimeInterval = 0.3
     /// Settling an interactive horizontal Space swipe.

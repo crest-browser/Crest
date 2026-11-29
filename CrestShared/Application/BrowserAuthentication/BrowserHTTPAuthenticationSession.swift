@@ -194,4 +194,10 @@ extension BrowserHTTPAuthenticationSession: AuthenticationResponder {
             await passwordResponse(to: challenge, prompt: prompt)
         }
     }
+
+    /// A question about a page's load never asks for a scheme only the system
+    /// answers, so one that does is cancelled rather than prompted for.
+    func tryNextScheme() -> Response {
+        cancelChallenge()
+    }
 }

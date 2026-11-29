@@ -287,6 +287,7 @@ class EnginePage final : public content::WebContentsObserver,
                            const content::MediaPlayerId& id,
                            content::WebContentsObserver::MediaStoppedReason reason) override;
   void MediaMetadataChanged(const MediaPlayerInfo& info, const content::MediaPlayerId& id) override;
+  void MediaMutedStatusChanged(const content::MediaPlayerId& id, bool muted) override;
   void MediaDestroyed(const content::MediaPlayerId& id) override;
   void MediaPictureInPictureChanged(bool is_picture_in_picture) override;
   void WebContentsDestroyed() override;

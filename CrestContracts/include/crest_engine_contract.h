@@ -29,7 +29,7 @@ namespace crest::engine {
 // SHA-256 of the engine contract alone. A binding registers with it, so the
 // core refuses an engine built against any other contract.
 inline constexpr std::array<uint8_t, 32> kFingerprint = {
-    0x1f, 0x42, 0x4c, 0x3b, 0xa2, 0x3e, 0xb4, 0x5b, 0xa0, 0xb5, 0x85, 0x15, 0xe4, 0xeb, 0xee, 0x92, 0x0d, 0x94, 0x09, 0x7e, 0x96, 0xd1, 0x8c, 0x4c, 0x4b, 0xc7, 0x7f, 0x14, 0xbd, 0x98, 0x80, 0x47};
+    0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0};
 
 // A GUID in RFC 4122 byte order, as the wire carries it.
 using Guid = std::array<uint8_t, 16>;
@@ -287,10 +287,11 @@ bool Read(WireReader& reader, std::vector<T>& value) {
 enum class AuthenticationScheme : uint32_t {
   kBasic = 0,
   kDigest = 1,
+  kNtlm = 2,
 };
 inline void Write(WireWriter& writer, AuthenticationScheme value) { writer.WriteVarint(static_cast<uint32_t>(value)); }
 inline bool Read(WireReader& reader, AuthenticationScheme& value) {
-  value = static_cast<AuthenticationScheme>(reader.ReadEnum(2));
+  value = static_cast<AuthenticationScheme>(reader.ReadEnum(3));
   return reader.ok();
 }
 
@@ -1530,14 +1531,17 @@ inline bool Read(WireReader& reader, EngineRegistration& value) {
 
 struct EnterPictureInPicture {
   Guid page_id = {};
+  bool includes_muted = false;
 
   friend bool operator==(const EnterPictureInPicture&, const EnterPictureInPicture&) = default;
 };
 inline void Write(WireWriter& writer, const EnterPictureInPicture& value) {
   Write(writer, value.page_id);
+  Write(writer, value.includes_muted);
 }
 inline bool Read(WireReader& reader, EnterPictureInPicture& value) {
-  return Read(reader, value.page_id);
+  return Read(reader, value.page_id)
+      && Read(reader, value.includes_muted);
 }
 
 struct EraseBrowsingData {

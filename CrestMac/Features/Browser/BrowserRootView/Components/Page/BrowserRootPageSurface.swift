@@ -95,6 +95,13 @@ struct BrowserRootPageSurface: View, @MainActor Equatable {
                     docked: model.sidebarPresentation.reservesSidebarWidth
                 )
             }
+            // A page of the window whose tab is not on screen asks to share
+            // over the page the window shows, or here when it shows none.
+            .overlay {
+                if isInteractive, !model.spaceAccess.isLocked(space), model.pages.commandPage == nil {
+                    BrowserOffScreenShareRequest(pages: model.pages, spaceAccess: model.spaceAccess)
+                }
+            }
             .environment(\.browserPagePresentationWindowID, model.windowState?.id)
             .environment(\.spaceContentIsInteractive, isInteractive)
             .environment(\.browserPagePresentation, pagePresentation)

@@ -14,6 +14,8 @@ extension BrowserHTTPAuthenticationProtectionSpace {
             credentialScope = .httpBasic(realm: protectionSpace.realm)
         case NSURLAuthenticationMethodHTTPDigest:
             credentialScope = .httpDigest(realm: protectionSpace.realm)
+        case NSURLAuthenticationMethodNTLM:
+            credentialScope = .httpNTLM
         default:
             return nil
         }

@@ -413,7 +413,7 @@
   },
   "content/public/browser/video_picture_in_picture_window_controller.h": {
     "before": "413b259a9199e766cadacb3b4eb82ce154ebc9b6c96c3300b8d50c7eb0d5de47",
-    "after": "b54b1b8baef371de2b56d12a41adac11d39c82230e3a2f530d6f384e9b312547"
+    "after": "20f8636a17439957133281a5f217dc5244f41d3becae9b9abff15fbf0b19c7b7"
   },
   "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.h": {
     "before": "3cfa1c44c957f2de3d2f75295650b9a4226895b57b0d66ed21a3d23474752505",
@@ -421,7 +421,7 @@
   },
   "content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc": {
     "before": "1901fac89378723459239b047613f7969922da26235f085ca6152c069d664ab9",
-    "after": "837d6f91b28897fbe9696ef5c0553c4fe925b6d526c60f03af9feb2154820c7c"
+    "after": "79a2e090f6469d64f21983b173f8a8e0f759934313cbbc3e9eba86efe64cde19"
   },
   "services/network/BUILD.gn": {
     "before": "1e38a27be4dc0ddd09617493b68d2a6d31f8073a5e73e014739d60eed56561e9",
@@ -554,5 +554,21 @@
   "chrome/browser/webid/federated_identity_api_permission_context.cc": {
     "before": "66f01f7beb77e116332208a03e3ff9cc64da443f4dc5d73412a1934bbcd8fe28",
     "after": "7ae16ab281cc46fb3cfd071e24c9b28bdedb6839c8f60d3cf844ae88440a12c4"
+  },
+  "content/browser/media/session/media_session_controllers_manager.h": {
+    "before": "4b028ac0f7d356c75516f091fe172d32f465336aff766f378cd4a91902a23122",
+    "after": "86bbbc1df6887dea2f5e4c0746ede4a1a73980a679d96c11a361da6890604148"
+  },
+  "content/browser/media/session/media_session_controllers_manager.cc": {
+    "before": "986a1be3f5f21b618582f3020b36102e0cb05978bf7f63733194cf0888f9020a",
+    "after": "4cdc7f99afb8ac2bf71a3968bc8c6b7a86e231d46be6a42bb2e33b5059780bd7"
+  },
+  "content/browser/media/session/media_session_controller.h": {
+    "before": "fcdd51d1cbe8e0def0cd637b8353b04e0337513a923e6913d14ef5da6de52182",
+    "after": "07ab03a8ee0ac8208d0efb4fd23fdfe079e264c9d613e2191652cad112575a75"
+  },
+  "content/browser/media/media_web_contents_observer.h": {
+    "before": "f183d143c155e0393324fc2e616b88fb3aec96da52e834c159292749ab12dc6a",
+    "after": "cd71cfbd7e8c04669ab8d95dd9992e3a6794a6093a438502e9cd9ecffbc06ee7"
   }
 }

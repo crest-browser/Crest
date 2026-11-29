@@ -342,10 +342,10 @@ final class WebKitDownloads: NSObject {
         _ challenge: URLAuthenticationChallenge, for download: WKDownload,
         completionHandler: @escaping @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
     ) {
-        BrowserAuthenticationChallenge(challenge).handling.respond(
-            on: WebKitSignInResponder(
-                challenge: challenge, page: byDownload[ObjectIdentifier(download)]?.page, session: nil,
-                completionHandler: completionHandler))
+        WebKitSignInResponder(
+            challenge: challenge, page: byDownload[ObjectIdentifier(download)]?.page, session: nil,
+            completionHandler: completionHandler
+        ).answer()
     }
 
     // MARK: - Actions - Reports
