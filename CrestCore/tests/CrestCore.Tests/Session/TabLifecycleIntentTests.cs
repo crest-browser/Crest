@@ -90,23 +90,54 @@ public sealed partial class BrowserContractsTests {
 
         // Of the tabs a page opened behind it, closing it shows the nearest
         // whose page is loaded, and closing that goes back past the rest.
-        var opener = Guid.NewGuid();
-        device.Send(new OpenTab(device.Workspace, window, fixture.Space, opener, new TabContent("https://links.example/",
-            View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: true));
-        Load(device, window, fixture.Space, opener);
-        Guid Behind(bool loads) {
+        Guid Opened() {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://links.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: true));
+            return id;
+        }
+        Guid Behind(Guid opener, bool loads = true) {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
                 View: null, Title: null), TabPlacement.Current, AfterTabId: opener, Shows: false, PlacesAsNewTab: true));
             if (loads) Load(device, window, fixture.Space, id);
             return id;
         }
-        Behind(loads: false);
-        var read = Behind(loads: true);
-        Close(opener);
+        var links = Opened();
+        Load(device, window, fixture.Space, links);
+        Behind(links, loads: false);
+        var read = Behind(links);
+        Close(links);
         Assert.Equal(read, Shown());
         Close(read);
         Assert.Equal(fixture.Pinned, Shown());
+
+        // One of them read after their opener's page went still walks the
+        // others before going back past the opener.
+        var source = Opened();
+        var sourcePage = device.ShowPage(window, fixture.Space, source, PageSnapshot.Blank);
+        Guid first = Behind(source), second = Behind(source);
+        Show(first);
+        device.Send(new ReleasePage(sourcePage, KeepsState: false));
+        Close(first);
+        Assert.Equal(second, Shown());
+        Close(second);
+        Assert.Equal(fixture.Pinned, Shown());
+
+        // Where windows keep their own pages, a tab loaded only in another
+        // window would load in this one, so it is passed over too.
+        var separate = new BatchSpace();
+        using var own = new TestDevice(separate.Session, WorkspaceKind.Private);
+        Guid here = own.Open(separate.Space, (separate.Space, separate.Open)),
+            there = own.Open(separate.Space, (separate.Space, separate.Open));
+        own.Send(new ShowTab(here, separate.Space, separate.Pinned));
+        Load(own, here, separate.Space, separate.Pinned);
+        own.Send(new ShowTab(here, separate.Space, separate.Saved));
+        Load(own, there, separate.Space, separate.Saved);
+        own.Send(new ShowTab(here, separate.Space, separate.Last));
+        Load(own, here, separate.Space, separate.Last);
+        own.Send(new CloseTab(own.Workspace, here, separate.Space, separate.Last));
+        Assert.Equal(separate.Pinned, own.Tab(here, separate.Space));
     }
 
     [Fact]

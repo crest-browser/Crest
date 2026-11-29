@@ -290,6 +290,12 @@ internal sealed class Window {
         return UnvisitedBehind(spaceId, opener, available).Where(tabId => tabId != dismissed).ToHashSet();
     }
 
+    /// The tabs the window showed in `spaceId` before the one it shows there,
+    /// the latest first; none while it shows no tab there.
+    public IReadOnlyList<Guid> ShownBefore(Guid spaceId) =>
+        Tab(spaceId) is { } shown && recent.TryGetValue(spaceId, out var history)
+            ? [.. Enumerable.Reverse(history).Where(tabId => tabId != shown)] : [];
+
     /// Counts the tabs the window opened behind `from` in `spaceId` as opened
     /// behind `to` instead, the tab it goes back to once `from` has left and
     /// they have been shown, or none when it has no tab to go back to.

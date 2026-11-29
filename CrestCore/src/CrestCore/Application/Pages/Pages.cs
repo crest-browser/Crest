@@ -364,6 +364,14 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage).Select(page => page.TabId)
             .OfType<Guid>().ToHashSet();
 
+    /// The tabs of `workspaceId` whose page the window `windowId` shows
+    /// without loading one: a loaded page it hosts, or one another of the
+    /// workspace's windows hosts where they share their pages.
+    internal IReadOnlySet<Guid> LoadedTabs(Guid workspaceId, Guid windowId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage
+                && (page.WindowId == windowId || !GoesWithItsWindow(page)))
+            .Select(page => page.TabId).OfType<Guid>().ToHashSet();
+
     /// The tabs of `workspaceId` whose pages run media, which stay open and
     /// loaded however long nobody looks at them.
     internal IReadOnlySet<Guid> TabsRunningMedia(Guid workspaceId) =>

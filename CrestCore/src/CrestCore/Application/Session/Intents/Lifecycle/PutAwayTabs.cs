@@ -24,7 +24,7 @@ public sealed record PutAwayTabs(Guid WorkspaceId, Guid WindowId, Guid SpaceId, 
         var shown = followUp.Window?.Tab(space.Id);
         var ids = closing.Select(tab => tab.Id).ToHashSet();
         var splits = closing.Select(tab => tab.SplitGroupId).OfType<Guid>().ToHashSet();
-        var ready = space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId));
+        var ready = space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId, WindowId));
         var fallback = followUp.FallbackAfterDismissing(space.Id, ids, space.Tabs
             .Where(candidate => !ids.Contains(candidate.Id) && ready.Contains(candidate.Id)
                 && (candidate.SplitGroupId is not { } split || !splits.Contains(split)))

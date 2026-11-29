@@ -10,11 +10,11 @@ namespace CrestCore.Contracts;
 /// It shows `ReturnTabId`, as a tab going back past its first page returns
 /// to the tab that opened it; else the nearest tab it opened behind the
 /// closed one and has not shown yet, and those then count as opened behind
-/// the tab it returns to; else, for a tab it opened behind the tab it
-/// returns to, the nearest tab opened behind that one too that it has not
-/// shown yet; else the tabs it showed before, newest first. Each counts only
-/// while its Space holds it and it shows without loading a page, and the
-/// window passes over any that does not; with none left it shows no tab,
+/// the tab it showed before; else, for a tab it opened behind the tab it
+/// showed before it, the nearest tab opened behind that one too that it has
+/// not shown yet; else the tabs it showed before, newest first. Each tab it
+/// shows must be one its Space holds and it shows without loading a page,
+/// and the window passes over any other; with none left it shows no tab,
 /// but for a closed card of a split, which turns to another card. Putting a
 /// page away passes over the tab's split, whose other members would present
 /// it again. Refused with `LastStartPage` for the Start Page when it is its
@@ -39,7 +39,7 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);
         var group = tab.SplitGroupId;
-        var loaded = space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId));
+        var loaded = space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId, WindowId));
         var cards = space.Tabs.Where(candidate => group is not null && candidate.SplitGroupId == group && candidate.Id != tab.Id)
             .Select(candidate => candidate.Id).Where(loaded.Contains).ToHashSet();
         var ready = loaded.Where(id => id != tab.Id && !(action.KeepsTab && cards.Contains(id))).ToHashSet();
@@ -67,25 +67,29 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
     /// the tabs it shows without loading a page: `ReturnTabId` when it is
     /// one; else, when `walksOpened`, the nearest tab in the sidebar the
     /// window opened behind the closed one and has not shown yet, handing the
-    /// tabs opened behind it to the one it returns to, or to none, so closing
-    /// them walks the rest before going back; else, when `walksOpened` and
-    /// the window returns to the tab it opened the closed one behind, the
-    /// nearest tab it opened behind that tab too and has not shown yet; else
-    /// the latest tab it showed before, past any `ready` does not hold; else
-    /// the nearest of `cards`, the other cards of the closed card's split.
-    /// None otherwise, and for a window that did not show it.
+    /// tabs opened behind it to the tab it showed before, or to none, so
+    /// closing them walks the rest before going back; else, when
+    /// `walksOpened` and the tab it showed before is the one it opened the
+    /// closed one behind, loaded or not, the nearest tab it opened behind
+    /// that tab too and has not shown yet; else the latest tab it showed
+    /// before among `ready`, past any that is not; else the nearest of
+    /// `cards`, the other cards of the closed card's split. None otherwise,
+    /// and for a window that did not show it.
     private Guid? Fallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> ready, IReadOnlySet<Guid> cards,
         bool walksOpened) {
-        var before = followUp.FallbackAfterDismissing(space.Id, new HashSet<Guid> { TabId }, ready);
+        var history = followUp.ShownBeforeDismissing(space.Id, TabId);
         if (followUp.Window?.Tab(space.Id) != TabId) return null;
+        var held = space.Tabs.Select(tab => tab.Id).ToHashSet();
+        var previous = history.Where(held.Contains).Cast<Guid?>().FirstOrDefault();
+        var before = history.Where(ready.Contains).Cast<Guid?>().FirstOrDefault();
         if (ReturnTabId is { } returning && ready.Contains(returning)) return returning;
         if (!walksOpened) return before ?? space.Neighbor(TabId, cards);
         if (followUp.UnvisitedBehind(space.Id, TabId, ready) is { Count: > 0 } opened
             && space.Neighbor(TabId, opened) is { } nearest) {
-            followUp.HandOver(space.Id, TabId, before);
+            followUp.HandOver(space.Id, TabId, previous);
             return nearest;
         }
-        if (followUp.UnvisitedSiblings(space.Id, TabId, before, ready) is { Count: > 0 } siblings
+        if (followUp.UnvisitedSiblings(space.Id, TabId, previous, ready) is { Count: > 0 } siblings
             && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
         return before;
     }
