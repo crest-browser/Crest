@@ -28,9 +28,9 @@ public sealed class LocalizedAttribute : Attribute {
     /// to the core, so the catalog key keeps its `%lld`.
     public bool IsFormat { get; set; }
 
-    /// Each member's text may be plain English, a whole-number format spelling
-    /// `%lld` once, or a text format spelling `%@` once. No member may spell
-    /// more than one placeholder or repeat one.
+    /// Each non-null member's text may be plain English, `%lld`, `%@`,
+    /// `%@` + `%@`, `%@` + `%lld`, or `%lld` + `%@`. More than two placeholders,
+    /// repeated `%lld`, positional specifiers, or unknown `%` tokens are rejected.
     public bool AllowsFormat { get; set; }
 
     #endregion
@@ -125,6 +125,20 @@ public sealed class ObservedAttribute : Attribute;
 /// names are.
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class OpenSetAttribute : Attribute;
+
+/// Marks a closed fixed set so the generator emits an exhaustive performer
+/// protocol/interface with one method per member and a forwarding method or
+/// function, so a new member fails to compile on every platform until handled.
+/// Rejected on an `[OpenSet]`, whose runtime members have no fixed tag.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class HasPerformerAttribute : Attribute;
+
+/// Marks a closed fixed set so the generator emits a generic exhaustive
+/// visitor protocol/interface with one method per member and a forwarding
+/// method or function returning the visitor's result. Rejected on an
+/// `[OpenSet]`, whose runtime members have no fixed tag.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class HasVisitorAttribute : Attribute;
 
 /// Marks a record's computed property as a value the core resolves from the
 /// record's fields and publishes with it, so no platform works out the rule
