@@ -2232,6 +2232,7 @@ class SceneCatalog {
         list.push(...this.siteControlsPreparationScenes());
         list.push(...this.siteControlsListingScenes());
         list.push(...this.peekSwitcherAndPreviewScenes());
+        list.push(...this.spacePrivacySettingsScenes());
         return list;
     }
 
@@ -7749,6 +7750,435 @@ class SceneCatalog {
             }),
         );
         return scenes;
+    }
+
+    // #endregion
+
+    // #region Actions - Space Privacy Scenes
+
+    /**
+     * A Space's Browsing and Privacy tabs and the Privacy page, on a fresh interface whose workspace
+     * holds a second Space beside the Practice Space: the Privacy page in light and dark and with the
+     * other Space's privacy shown; each Browsing row in some scene, its menus opened and changed, and
+     * Archive Now; Separate Pinned Tabs in a group of two; the Privacy tab scrolled through, a
+     * retention choice shortened (asked, cancelled, then confirmed) and lengthened with no question; a
+     * site permission the core saves and its reset; Clear browsing data asked and cancelled; and
+     * moving between the two Spaces' pages and between tabs. The development engine lists no website
+     * data, so the Privacy tab shows its empty state. Each scene puts back what it changed, but for the
+     * second Space's lock, which the development bridge cannot open again, so it comes last.
+     */
+    spacePrivacySettingsScenes() {
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const scroller = `document.querySelector(${JSON.stringify(`${live} .settings-scroll`)})`;
+        const row = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const navRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.querySelector(".settings-nav-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const spaceTab = (label) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} [role="radiogroup"][aria-label="Space settings"] [role="radio"]`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(label)})`;
+        const button = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const switchOf = (title) => `(${row(title)})?.querySelector('button[role="switch"]')`;
+        // What a row's menu shows as chosen, whether the core's menu or a hand-drawn select draws it.
+        const chosen = (title) =>
+            `(() => { const found = ${row(title)}; return found?.querySelector(".settings-select-title")?.textContent?.trim() ?? found?.querySelector("select")?.selectedOptions[0]?.textContent?.trim() ?? null; })()`;
+        const menuShown = `Boolean(document.querySelector('.context-menu-layer [role="menu"]'))`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `(Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1")`;
+        const sheetGone = `!document.querySelector('.sheet-backdrop')`;
+        const spaceMenuButton = `document.querySelector(${JSON.stringify(`${live} [data-testid="space-settings-menu"]`)})`;
+        const crests = `document.querySelectorAll(${JSON.stringify(`${live} [data-testid^="space-group-crest-"]`)}).length`;
+        // The Spaces of the window's workspace, in order, as the core holds them.
+        const readSpaces = `({ core, workspaceId }) => core.state.workspaces.get(workspaceId).order
+            .map((spaceId) => core.state.space(workspaceId, spaceId))
+            .map((space) => ({ id: space.id, name: space.settings.name, profileId: space.profileId }))`;
+        const spaces = { practice: null, second: null };
+        // Waits until the page is idle and the overlay scroll bar a scroll showed has faded.
+        const rest = async (page) => {
+            await page.waitUntilIdle();
+            await delay(1500);
+        };
+        const scene = (name, scheme, act) =>
+            new Scene(name, scheme, async (page) => {
+                await act(page);
+                await rest(page);
+            });
+
+        const privacy = {
+            async showNav(page, title) {
+                await page.clickElement(navRow(title), `settings nav "${title}"`);
+                await page.waitForCondition(
+                    `(${navRow(title)})?.getAttribute("aria-current") === "true"`,
+                    10_000,
+                    `settings page "${title}" selected`,
+                );
+                await page.waitUntilIdle();
+            },
+            async showTab(page, label, shown) {
+                await page.clickElement(spaceTab(label), `Space settings tab "${label}"`);
+                await page.waitForCondition(
+                    `(${spaceTab(label)})?.getAttribute("aria-checked") === "true" && Boolean(${row(shown)})`,
+                    10_000,
+                    `Space settings tab "${label}" shown`,
+                );
+                await privacy.scrollTo(page, 0);
+            },
+            async scrollTo(page, pages) {
+                await page.evaluate(`(() => {
+                    const scroll = ${scroller};
+                    if (scroll) scroll.scrollTop = Math.round(scroll.clientHeight * 0.85 * ${pages});
+                    return true;
+                })()`);
+                await page.waitUntilIdle();
+            },
+            async scrollToEnd(page) {
+                await page.evaluate(`(() => {
+                    const scroll = ${scroller};
+                    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+                    return true;
+                })()`);
+                await page.waitUntilIdle();
+            },
+            async scheme(page, scheme) {
+                await page.setColorScheme(scheme);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === ${JSON.stringify(scheme === ColorScheme.dark ? "dark" : "light")}`,
+                    10_000,
+                    "colour scheme applied",
+                );
+                await page.waitUntilIdle();
+            },
+            /** Opens a row's menu where the window's menu layer draws it; a hand-drawn select opens outside any capture. */
+            async openMenu(page, title) {
+                await page.evaluate(`(${row(title)})?.scrollIntoView({ block: "center" }) ?? true`);
+                const trigger = `(${row(title)})?.querySelector(".settings-select-trigger")`;
+                if (await page.evaluate(`Boolean(${trigger})`)) {
+                    await page.clickElement(trigger, `menu "${title}"`);
+                    await page.waitForMenu(1);
+                }
+                await page.waitUntilIdle();
+            },
+            /** Chooses the first of a row's options whose words `match`, a function's source, accepts. */
+            async choose(page, title, match) {
+                await page.evaluate(`(${row(title)})?.scrollIntoView({ block: "center" }) ?? true`);
+                const trigger = `(${row(title)})?.querySelector(".settings-select-trigger")`;
+                if (await page.evaluate(`Boolean(${trigger})`)) {
+                    if (!(await page.evaluate(menuShown))) {
+                        await page.clickElement(trigger, `menu "${title}"`);
+                        await page.waitForMenu(1);
+                    }
+                    const option = `[...document.querySelectorAll('.context-menu-layer [role="menuitemradio"]')].find((candidate) => (${match})(candidate.textContent?.trim() ?? ""))`;
+                    await page.clickElement(option, `"${title}" option`);
+                    await page.waitForCondition(`!${menuShown}`, 5000, "menu closed");
+                } else {
+                    await page.evaluate(`(() => {
+                        const select = (${row(title)})?.querySelector("select");
+                        const option = [...(select?.options ?? [])].find((candidate) => (${match})(candidate.textContent?.trim() ?? ""));
+                        if (!select || !option) return false;
+                        select.value = option.value;
+                        select.dispatchEvent(new Event("change", { bubbles: true }));
+                        return true;
+                    })()`);
+                }
+                await page.waitUntilIdle();
+            },
+            async chooseNamed(page, title, option) {
+                await privacy.choose(page, title, `(text) => text === ${JSON.stringify(option)}`);
+                await page.waitForCondition(
+                    `${chosen(title)} === ${JSON.stringify(option)}`,
+                    10_000,
+                    `"${title}" shows "${option}"`,
+                );
+            },
+            async toggle(page, title) {
+                const was = await page.evaluate(`${switchOf(title)}?.getAttribute("aria-checked")`);
+                await page.clickElement(switchOf(title), `switch "${title}"`);
+                await page.waitForCondition(
+                    `${switchOf(title)}?.getAttribute("aria-checked") !== ${JSON.stringify(was)}`,
+                    5000,
+                    `switch "${title}" turned`,
+                );
+                await page.waitUntilIdle();
+            },
+            async press(page, title) {
+                await page.evaluate(`(${button(title)})?.scrollIntoView({ block: "center" }) ?? true`);
+                await page.waitUntilIdle();
+                await page.clickElement(button(title), `button "${title}"`);
+            },
+            async asked(page) {
+                await page.waitForCondition(sheetShown, 5000, "question asked");
+                await page.waitUntilIdle();
+            },
+            async answer(page, answer) {
+                await page.clickElement(`${sheet}?.querySelector('[data-answer="${answer}"]')`, `question "${answer}"`);
+                await page.waitForCondition(sheetGone, 10_000, "question closed");
+                await page.waitUntilIdle();
+            },
+        };
+
+        return [
+            scene("settings-privacy-spaces", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                // A second Space, made as Add Space makes one, after which the window goes back to the Practice Space.
+                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
+                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                })`);
+                await page.waitForCondition(
+                    `document.querySelectorAll('.space-strip .space-segment').length === 2`,
+                    10_000,
+                    "second Space made",
+                );
+                await page.waitUntilIdle();
+                [spaces.practice, spaces.second] = await page.callInSession(readSpaces);
+                await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "Practice Space");
+                await page.waitForCondition(
+                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === ${JSON.stringify(spaces.practice.name)}`,
+                    10_000,
+                    "Practice Space shown",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(live, 10_000);
+                await page.waitUntilIdle();
+                await privacy.showNav(page, "Privacy");
+                await privacy.scrollTo(page, 0);
+            }),
+
+            scene("settings-privacy-spaces-dark", ColorScheme.dark, async (page) => {
+                await privacy.scheme(page, ColorScheme.dark);
+            }),
+
+            scene("settings-privacy-other-space", ColorScheme.light, async (page) => {
+                await privacy.scheme(page, ColorScheme.light);
+                // The page drawn by hand picks a Space above its sections; the Mac's opens that Space's own Privacy.
+                const link = `document.querySelector(${JSON.stringify(`${live} [data-testid="settings-space-privacy-${spaces.second.id}"]`)})`;
+                if (await page.evaluate(`Boolean(${link})`)) {
+                    await page.clickElement(link, `Privacy of "${spaces.second.name}"`);
+                    await page.waitForCondition(
+                        `(${spaceTab("Privacy")})?.getAttribute("aria-checked") === "true" && Boolean(${row("History")})`,
+                        10_000,
+                        "the other Space's Privacy shown",
+                    );
+                } else {
+                    await privacy.chooseNamed(page, "Space", spaces.second.name);
+                }
+                await privacy.scrollTo(page, 0);
+            }),
+
+            scene("settings-space-browsing", ColorScheme.light, async (page) => {
+                await privacy.showNav(page, spaces.practice.name);
+                await privacy.showTab(page, "Browsing", "Search with");
+            }),
+
+            scene("settings-space-browsing-dark", ColorScheme.dark, async (page) => {
+                await privacy.scheme(page, ColorScheme.dark);
+            }),
+
+            scene("settings-space-browsing-scrolled", ColorScheme.light, async (page) => {
+                await privacy.scheme(page, ColorScheme.light);
+                await privacy.scrollToEnd(page);
+            }),
+
+            scene("settings-space-browsing-search-menu", ColorScheme.light, async (page) => {
+                await privacy.scrollTo(page, 0);
+                await privacy.openMenu(page, "Search with");
+            }),
+
+            scene("settings-space-browsing-search-changed", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "Search with", "DuckDuckGo");
+            }),
+
+            scene("settings-space-browsing-suggestions-menu", ColorScheme.light, async (page) => {
+                await privacy.openMenu(page, "Search suggestions");
+            }),
+
+            scene("settings-space-browsing-suggestions-changed", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "Search suggestions", "On");
+            }),
+
+            scene("settings-space-browsing-cleanup-menu", ColorScheme.light, async (page) => {
+                await privacy.openMenu(page, "Archive current tabs");
+            }),
+
+            scene("settings-space-browsing-archive-now", ColorScheme.light, async (page) => {
+                if (await page.evaluate(menuShown)) {
+                    await page.press(KeySpec.escape);
+                    await page.waitForCondition(`!${menuShown}`, 5000, "menu closed");
+                }
+                await privacy.press(page, "Archive Now");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-browsing-cleanup-changed", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "Archive current tabs", "Never");
+            }),
+
+            scene("settings-space-browsing-restored", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "Archive current tabs", "After 12 Hours");
+                await privacy.choose(page, "Search suggestions", `(text) => text.startsWith("Default (")`);
+                await page.waitForCondition(
+                    `(${chosen("Search suggestions")})?.startsWith("Default (") === true`,
+                    10_000,
+                    "suggestions follow the default again",
+                );
+                await privacy.choose(page, "Search with", `(text) => text.startsWith("Default (")`);
+                await page.waitForCondition(
+                    `(${chosen("Search with")})?.startsWith("Default (") === true`,
+                    10_000,
+                    "search follows the default again",
+                );
+                await privacy.scrollTo(page, 0);
+            }),
+
+            scene("settings-space-browsing-group", ColorScheme.light, async (page) => {
+                await page.clickSelector(`${live} [data-testid="space-group-add-sub-space"]`);
+                await page.waitForCondition(`${crests} === 2`, 10_000, "a Sub-Space joined the group");
+                await page.waitUntilIdle();
+                await page.evaluate(`(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur(); return true; })()`);
+                await privacy.showTab(page, "Browsing", "Separate Pinned Tabs");
+                await privacy.scrollToEnd(page);
+            }),
+
+            scene("settings-space-browsing-separate-pins", ColorScheme.light, async (page) => {
+                await privacy.toggle(page, "Separate Pinned Tabs");
+            }),
+
+            scene("settings-space-browsing-sub-space-deleted", ColorScheme.light, async (page) => {
+                await privacy.toggle(page, "Separate Pinned Tabs");
+                const subSpace = (await page.callInSession(readSpaces)).find(
+                    (candidate) => candidate.id !== spaces.practice.id && candidate.id !== spaces.second.id,
+                );
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem(`Delete “${subSpace.name}”…`);
+                await privacy.asked(page);
+                await privacy.answer(page, "confirm");
+                for (let waited = 0; (await page.callInSession(readSpaces)).length > 2; waited += 100) {
+                    if (waited > 10_000) throw new Error("The Sub-Space was not deleted.");
+                    await delay(100);
+                }
+                await page.waitForCondition(`!document.querySelector(".notices .notice")`, 10_000, "notices gone");
+                await privacy.showNav(page, spaces.practice.name);
+                await privacy.showTab(page, "Browsing", "Search with");
+            }),
+
+            scene("settings-space-privacy", ColorScheme.light, async (page) => {
+                await privacy.showTab(page, "Privacy", "History");
+            }),
+
+            scene("settings-space-privacy-dark", ColorScheme.dark, async (page) => {
+                await privacy.scheme(page, ColorScheme.dark);
+            }),
+
+            scene("settings-space-privacy-scrolled", ColorScheme.light, async (page) => {
+                await privacy.scheme(page, ColorScheme.light);
+                await privacy.scrollTo(page, 1);
+            }),
+
+            scene("settings-space-privacy-end", ColorScheme.light, async (page) => {
+                await privacy.scrollToEnd(page);
+            }),
+
+            scene("settings-space-privacy-retention-menu", ColorScheme.light, async (page) => {
+                await privacy.scrollTo(page, 0);
+                await privacy.openMenu(page, "History");
+            }),
+
+            scene("settings-space-privacy-retention-asked", ColorScheme.light, async (page) => {
+                await privacy.choose(page, "History", `(text) => text === "1 Day"`);
+                await privacy.asked(page);
+            }),
+
+            scene("settings-space-privacy-retention-cancelled", ColorScheme.light, async (page) => {
+                await privacy.answer(page, "cancel");
+                await page.waitForCondition(`${chosen("History")} === "Forever"`, 10_000, "History still kept forever");
+            }),
+
+            scene("settings-space-privacy-retention-confirmed", ColorScheme.light, async (page) => {
+                await privacy.choose(page, "History", `(text) => text === "1 Day"`);
+                await privacy.asked(page);
+                await privacy.answer(page, "confirm");
+                await page.waitForCondition(`${chosen("History")} === "1 Day"`, 10_000, "History kept for a day");
+            }),
+
+            scene("settings-space-privacy-retention-lengthened", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "History", "Forever");
+                await page.waitForCondition(sheetGone, 5000, "no question for a longer time");
+            }),
+
+            scene("settings-space-privacy-permission-saved", ColorScheme.light, async (page) => {
+                await page.callInSession(`({ core }) => core.send({
+                    $kind: "DecideSitePermission",
+                    spaceId: ${JSON.stringify(spaces.practice.id)},
+                    origin: { scheme: "https", host: "example.com", port: 443 },
+                    permission: { tag: 0 },
+                    detail: null,
+                    decision: { tag: 4 },
+                })`);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row-title`)})].some((title) => title.textContent?.trim() === "https://example.com")`,
+                    10_000,
+                    "the saved permission listed",
+                );
+                await page.evaluate(`[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row-title`)})].find((title) => title.textContent?.trim() === "https://example.com")?.scrollIntoView({ block: "center" }) ?? true`);
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-permission-reset-asked", ColorScheme.light, async (page) => {
+                await privacy.press(page, "Reset All…");
+                await privacy.asked(page);
+            }),
+
+            scene("settings-space-privacy-permission-reset", ColorScheme.light, async (page) => {
+                await privacy.answer(page, "confirm");
+                await page.waitForCondition(
+                    `![...document.querySelectorAll(${JSON.stringify(`${live} .settings-row-title`)})].some((title) => title.textContent?.trim() === "https://example.com")`,
+                    10_000,
+                    "the saved permission forgotten",
+                );
+            }),
+
+            scene("settings-space-privacy-clear-asked", ColorScheme.light, async (page) => {
+                await privacy.press(page, "Clear…");
+                await privacy.asked(page);
+            }),
+
+            scene("settings-space-privacy-clear-cancelled", ColorScheme.light, async (page) => {
+                await privacy.answer(page, "cancel");
+                await privacy.scrollTo(page, 0);
+            }),
+
+            scene("settings-space-privacy-other-space", ColorScheme.light, async (page) => {
+                await privacy.showNav(page, spaces.second.name);
+                await page.waitForCondition(
+                    `(${spaceTab("Privacy")})?.getAttribute("aria-checked") === "true" && Boolean(${row("History")})`,
+                    10_000,
+                    "the other Space's Privacy shown",
+                );
+                await privacy.scrollTo(page, 0);
+            }),
+
+            scene("settings-space-browsing-other-space", ColorScheme.light, async (page) => {
+                await privacy.showTab(page, "Browsing", "Search with");
+            }),
+
+            scene("settings-space-privacy-back", ColorScheme.light, async (page) => {
+                await privacy.showNav(page, spaces.practice.name);
+                await privacy.showTab(page, "Privacy", "History");
+            }),
+
+            scene("settings-space-locked", ColorScheme.light, async (page) => {
+                await privacy.showNav(page, spaces.second.name);
+                await page.clickElement(spaceMenuButton, "Space actions");
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Lock Space");
+                await page.waitForSelector(`${live} [data-testid="settings-private-space-lock"]`, 10_000);
+                await page.waitForCondition(`!document.querySelector(".notices .notice")`, 10_000, "notices gone");
+            }),
+        ];
     }
 
     // #endregion
