@@ -74,7 +74,9 @@ public sealed class DevicePlatform {
         supportsSoftwareUpdates: true,
         supportsReleaseNotes: true,
         supportsManualSetupEntry: true,
-        supportsDataPortability: true);
+        supportsDataPortability: true,
+        supportsPasteAndGo: true,
+        supportsEditingSearchProviders: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -144,7 +146,9 @@ public sealed class DevicePlatform {
         supportsSoftwareUpdates: false,
         supportsReleaseNotes: true,
         supportsManualSetupEntry: false,
-        supportsDataPortability: true);
+        supportsDataPortability: true,
+        supportsPasteAndGo: false,
+        supportsEditingSearchProviders: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -212,7 +216,9 @@ public sealed class DevicePlatform {
         supportsSoftwareUpdates: true,
         supportsReleaseNotes: false,
         supportsManualSetupEntry: true,
-        supportsDataPortability: false);
+        supportsDataPortability: false,
+        supportsPasteAndGo: false,
+        supportsEditingSearchProviders: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -470,6 +476,17 @@ public sealed class DevicePlatform {
     /// and bookmarks files. The core's own rule, which no platform reads.
     internal bool SupportsDataPortability { get; }
 
+    /// Whether the palette offers the address a person copied when it opens,
+    /// which a person turns on or off, where the platform reads its
+    /// pasteboard as the palette opens. The core's own rule, which no
+    /// platform reads.
+    internal bool SupportsPasteAndGo { get; }
+
+    /// Whether Settings lists every search provider, each opened to its
+    /// shortcuts and options and edited, with the ways to add one and to
+    /// restore the built-ins. The core's own rule, which no platform reads.
+    internal bool SupportsEditingSearchProviders { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -502,7 +519,7 @@ public sealed class DevicePlatform {
         bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
-        bool supportsDataPortability) {
+        bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -568,6 +585,8 @@ public sealed class DevicePlatform {
         SupportsReleaseNotes = supportsReleaseNotes;
         SupportsManualSetupEntry = supportsManualSetupEntry;
         SupportsDataPortability = supportsDataPortability;
+        SupportsPasteAndGo = supportsPasteAndGo;
+        SupportsEditingSearchProviders = supportsEditingSearchProviders;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
