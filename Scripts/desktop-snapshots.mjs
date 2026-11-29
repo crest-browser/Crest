@@ -1714,14 +1714,15 @@ class SceneCatalog {
                 new Scene("settings-tabs-changed", ColorScheme.light, async (page) => {
                     await settingsPage.closeMenu(page);
                     await settingsPage.toggle(page, "Follow tabs moved to another Space");
-                    // The practice workspace keeps no app preferences, so the core refuses the choice and
-                    // the menu shows the position it still has.
-                    const kept = await settingsPage.shown(page, "Open new tabs at");
-                    await settingsPage.chooseOther(page, "Open new tabs at");
-                    await settingsPage.shows(page, "Open new tabs at", kept);
+                    // The development workspace keeps the app's preferences, so the choice holds.
+                    const chosen = await settingsPage.chooseOther(page, "Open new tabs at");
+                    await settingsPage.shows(page, "Open new tabs at", chosen);
                 }),
 
                 new Scene("settings-search-terms", ColorScheme.light, async (page) => {
+                    // New tabs open where they did again, as the scenes after this one expect.
+                    const restored = await settingsPage.chooseOther(page, "Open new tabs at");
+                    await settingsPage.shows(page, "Open new tabs at", restored);
                     await settingsPage.search(page, "localhost");
                     await page.waitForCondition(
                         `document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button.settings-nav-row`)}).length === 1`,
@@ -1816,7 +1817,7 @@ class SceneCatalog {
                 );
                 await page.focusWindow();
                 // The core presents Find only for a page whose engine finds; the development
-                // engine registers no Find, so the scene waits for the press to settle either way.
+                // engine cannot search a frame, so the scene waits for the press to settle either way.
                 await page.press(KeySpec.ctrlF);
                 await page.waitUntilIdle();
             }),
@@ -2287,7 +2288,7 @@ class SceneCatalog {
      * row in Settings, a Space's page and crest there with the questions their rows ask, a site's
      * permission in Site Controls and the choice it saved in Settings, Peek's destinations, and a
      * locked Space's Switch Space. Locking comes last, since only Windows Hello unlocks a Space again.
-     * Setup, and with it Getting Started's practice, refuses the practice workspace the harness opens.
+     * Setup and Getting Started's practice have scenes of their own, each from a fresh interface.
      */
     windowMenuScenes() {
         const alpha = OfflineFixtures.pages[0];
@@ -3334,7 +3335,7 @@ class SceneCatalog {
                 await this.selectSettingsNav(page, "Tabs");
                 await page.waitForCondition(
                     `${this.settingsSwitchLocator("Switch to tabs opened from links")}?.getAttribute("aria-checked") === "true"` +
-                        ` && ${this.settingsSelectLocator("Open new tabs at")}?.selectedOptions[0]?.textContent?.trim() === "Bottom"`,
+                        ` && ${this.settingsChoiceLocator("Open new tabs at")} === "Bottom"`,
                     10_000,
                     "both Tabs preferences kept",
                 );
@@ -3550,42 +3551,26 @@ class SceneCatalog {
         return `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector('button[role="switch"]')`;
     }
 
-    settingsSelectLocator(title) {
-        return `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector("select")`;
+    /** The title a Settings row's menu shows as chosen, on a page the core describes. */
+    settingsChoiceLocator(title) {
+        return `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector(".settings-select-title")?.textContent?.trim()`;
     }
 
-    /**
-     * Chooses `option` in a Settings row's menu from the keyboard, as a person types its first letter
-     * into the focused field, which changes it without opening the system's list.
-     */
+    /** Chooses `option` in a Settings row's menu, as a person opens the menu and clicks the option. */
     async chooseSettingsOption(page, title, option) {
-        const select = this.settingsSelectLocator(title);
-        await page.evaluate(`(() => {
-            const field = ${select};
-            field.scrollIntoView({ block: "nearest" });
-            field.focus();
-        })()`);
-        const letter = option[0].toLowerCase();
-        const code = `Key${option[0].toUpperCase()}`;
-        const virtualKeyCode = option[0].toUpperCase().charCodeAt(0);
-        await page.client.send("Input.dispatchKeyEvent", {
-            type: "keyDown",
-            key: letter,
-            code,
-            text: letter,
-            unmodifiedText: letter,
-            windowsVirtualKeyCode: virtualKeyCode,
-            nativeVirtualKeyCode: virtualKeyCode,
-        });
-        await page.client.send("Input.dispatchKeyEvent", {
-            type: "keyUp",
-            key: letter,
-            code,
-            windowsVirtualKeyCode: virtualKeyCode,
-            nativeVirtualKeyCode: virtualKeyCode,
-        });
+        const trigger = `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector(".settings-select-trigger")`;
+        const menu = `document.querySelector('.settings-select-menu[role="listbox"]')`;
+        await page.clickElement(trigger, `menu "${title}"`);
         await page.waitForCondition(
-            `${select}?.selectedOptions[0]?.textContent?.trim() === ${JSON.stringify(option)}`,
+            `Boolean(${menu}) && ${menu}.getAnimations({ subtree: true }).every((a) => a.playState !== "running")`,
+            10_000,
+            `menu "${title}" open`,
+        );
+        const choice = `[...document.querySelectorAll('.settings-select-menu [role="option"]')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(option)})`;
+        await page.clickElement(choice, `option "${option}"`);
+        await page.waitForCondition(`!${menu}`, 10_000, "menu closed");
+        await page.waitForCondition(
+            `${this.settingsChoiceLocator(title)} === ${JSON.stringify(option)}`,
             10_000,
             `"${title}" set to ${option}`,
         );
