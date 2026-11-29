@@ -8,7 +8,7 @@ import {
 
 import type { Session } from "../boot";
 import { deletion as erasure } from "../shell/site-control.svelte";
-import { forgetTabIcons } from "../tab-icon-store";
+import { TabIconStore } from "../TabIconStore";
 
 /**
  * Finishes Space deletions the core has recorded in `SessionState.SpaceDeletions`,
@@ -81,7 +81,7 @@ export class SpaceErasure {
         const workspace = core.state.workspaces.get(workspaceId);
         const tabIds = workspace?.spaces.get(entry.spaceId)?.tabs.map((tab) => tab.id) ?? [];
         await this.releasePages(entry);
-        void forgetTabIcons(tabIds);
+        void TabIconStore.shared.forget(tabIds);
         const ephemeral = workspace?.kind.isPrivate ?? false;
         for (const profileId of entry.erasing) {
             const requestId = crypto.randomUUID();

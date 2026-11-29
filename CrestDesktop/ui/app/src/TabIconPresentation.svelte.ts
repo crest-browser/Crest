@@ -2,7 +2,8 @@ import { NativeView, type TabState, TabSurface } from "@crest/contracts";
 
 import type { Session } from "./boot";
 import { insideCrest } from "./environment";
-import { bundledTabIcons, useTabIcon } from "./page-icon.svelte";
+import { TabIconImage } from "./TabIconImage.svelte";
+import { TabIconImages } from "./TabIconImages";
 
 // #region Types
 
@@ -20,7 +21,7 @@ export class TabIconPresentation {
     // #region Variables
 
     private readonly input: TabIconInput;
-    private readonly image: ReturnType<typeof useTabIcon>;
+    private readonly image: TabIconImage;
 
     /** Whether the tab wears the app's icon for its guide. */
     public get isGuide(): boolean {
@@ -31,7 +32,7 @@ export class TabIconPresentation {
     /** The bundled or engine image, with an offline development fallback. */
     public get current(): string | null {
         const { tab } = this.input;
-        const bundled = bundledTabIcons.get(tab.id);
+        const bundled = TabIconImages.shared.bundled.get(tab.id);
         if (bundled) return bundled;
         if (insideCrest || this.image.current) return this.image.current;
         return this.developmentIcon(tab.url);
@@ -44,12 +45,7 @@ export class TabIconPresentation {
     /** Reads the icon from the tab and page the view presents. */
     public constructor(input: TabIconInput) {
         this.input = input;
-        this.image = useTabIcon(() => ({
-            session: input.session,
-            tabId: input.tab.id,
-            pageId: input.pageId,
-            iconAddress: input.tab.faviconUrl,
-        }));
+        this.image = new TabIconImage(input);
     }
 
     // #endregion
