@@ -33,7 +33,8 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
         Palette palette;
         PaletteSuggestions inputs;
         lock (app.Gate) {
-            var (window, workspace, space) = device.PaletteSource(Origin, app.Pages, followsWindow: true, allowsLocked: true);
+            var (window, workspace, space) = device.PaletteSource(Origin, app.Pages, followsWindow: true, allowsLocked: true,
+                allowsStandIn: true);
             palette = device.CapturePalette(workspace, space.Id, Origin.TabId, app.Pages.OpensInternalPages, app.Clock.Now,
                 searchesCommandTerms: true);
             var surface = Origin.Surface;

@@ -67,6 +67,49 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<PaletteNextMove>(frame.Tab.WithoutCompletion);
     }
 
+    /// A preview ranks the Space's remembered card, and cannot activate or learn a result.
+    [Fact]
+    public void PalettePreviewRanksTheRememberedSpaceWithoutChangingIt() {
+        var shown = Guid.NewGuid();
+        var remembered = Guid.NewGuid();
+        var otherTab = Guid.NewGuid();
+        var (session, from) = PaletteSession([
+            OpenTab(shown, "Shown", "https://shown.example/"),
+            OpenTab(Guid.NewGuid(), "First Space result", "https://first.example/")]);
+        var (neighbor, to) = PaletteSession([
+            OpenTab(remembered, "Remembered", "https://remembered.example/"),
+            OpenTab(otherTab, "Neighbor result", "https://neighbor.example/")]);
+        session["spaces"]!.AsArray().Add(neighbor["spaces"]![0]!.DeepClone());
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        var window = device.Open(from, (from, shown), (to, remembered));
+        var origin = new PaletteOrigin(window, to, remembered, null, PaletteSurface.Preview);
+        var question = Matching(origin, "") with { AllowsCompletion = false };
+
+        var rows = Ranked(device.Query(question));
+
+        Assert.DoesNotContain(rows, row => row.Row.Title == "First Space result");
+        var result = Assert.Single(rows, row => row.Row.Title == "Neighbor result");
+        var move = Assert.IsType<PaletteCommitMove>(result.Primary.Move);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() =>
+            device.Query(question with { Origin = origin with { Surface = PaletteSurface.Embedded } })).Rejection);
+
+        var before = device.Authority.Current;
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit)).Rejection);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(move.Commit.Remember!)).Rejection);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() =>
+            device.Send(new ForgetPalettePick(origin, move.Commit.Remember!.Destination, null))).Rejection);
+        Assert.Same(before, device.Authority.Current);
+        Assert.Equal(from, device.Space(window));
+        Assert.Equal(remembered, device.Tab(window, to));
+
+        device.Send(new ShowSpace(window, to));
+        Assert.Contains(device.Send(new ShowTab(window, to, otherTab)), change => change is WindowChanged);
+        device.Send(new ShowSpace(window, from));
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Query(question)).Rejection);
+        Assert.Contains(Ranked(device.Query(question with { Origin = origin with { TabId = otherTab } })),
+            row => row.Row.Title == "Remembered");
+    }
+
     /// A move to another Space learns in the Space that ranked the row.
     [Fact]
     public void PaletteSpaceCommitLearnsWhereItStarted() {

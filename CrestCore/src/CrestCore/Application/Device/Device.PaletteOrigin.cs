@@ -19,12 +19,16 @@ internal sealed partial class Device {
 
     /// Resolves a source with the window that owns it and checks the named tab and page.
     internal (Window Window, NativeSessionAuthority Workspace, SpaceState Space) PaletteSource(PaletteOrigin origin, Pages pages,
-        bool followsWindow, bool allowsLocked) {
+        bool followsWindow, bool allowsLocked, bool allowsStandIn = false) {
+        bool standIn = origin.Surface.UsesRememberedTabAsStandIn;
+        if (standIn && !allowsStandIn) throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         var window = Opened(origin.WindowId);
         var workspace = Workspace(window.WorkspaceId);
         var state = workspace.Current;
         var space = Available(state, origin.SpaceId) ?? throw new Rejected(new UnknownSpace(origin.SpaceId));
-        if (!allowsLocked && workspace.IsLocked(space)) throw new Rejected(new SpaceLocked(space.Id));
+        if ((!allowsLocked || standIn) && workspace.IsLocked(space)) throw new Rejected(new SpaceLocked(space.Id));
+        if (standIn && (workspace.Kind.IsPrivate || origin.TabId is null || window.Tab(space.Id) != origin.TabId))
+            throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         if (followsWindow && origin.Surface.FollowsWindow && (window.ShownSpaceId != space.Id
             || (origin.TabId is { } shown ? !window.OnScreen(state).Contains(shown) : window.Tab(space.Id) is not null)))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
