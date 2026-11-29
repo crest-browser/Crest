@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xb8, 0x1e, 0x72, 0xd1, 0x27, 0x4c, 0xb4, 0x5a, 0x61, 0x05, 0x41, 0x37, 0x84, 0xd2, 0xc4, 0xf5, 0x39, 0x2f, 0x12, 0x40, 0x9b, 0xad, 0x9f, 0x05, 0x36, 0xd8, 0x02, 0xc0, 0x24, 0xde, 0x72, 0xf4);
+export const fingerprint = Uint8Array.of(0x96, 0x7d, 0x2b, 0xc9, 0x5c, 0xac, 0xe2, 0x18, 0x67, 0xcf, 0x90, 0x4d, 0xa9, 0xae, 0x09, 0x5b, 0xce, 0xdc, 0x12, 0x46, 0x5a, 0xf6, 0x8f, 0x93, 0x52, 0x5e, 0x95, 0xa2, 0x45, 0x0b, 0x32, 0x8f);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e);
 
@@ -3798,6 +3798,24 @@ export const ExternalSchemeDisposition = Object.freeze({
     },
 });
 
+/** A member of the core's `FillLabel`. Its wire tag is its index in `all`. */
+export interface FillLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+}
+
+const FillLabel_Color: FillLabel = Object.freeze({ tag: 0, name: "color", title: "Color" });
+const FillLabel_Gradient: FillLabel = Object.freeze({ tag: 1, name: "gradient", title: "Gradient" });
+export const FillLabel = Object.freeze({
+    color: FillLabel_Color,
+    gradient: FillLabel_Gradient,
+    all: [FillLabel_Color, FillLabel_Gradient] as readonly FillLabel[],
+    named(name: string | null | undefined): FillLabel | undefined {
+        return FillLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `FilterListGroup`. Its wire tag is its index in `all`. */
 export interface FilterListGroup {
     readonly tag: number;
@@ -6239,11 +6257,12 @@ export interface SpaceGradientKind {
     readonly kind: SpaceGradientKindKinds;
     readonly name: string;
     readonly title: string;
+    readonly takesDirection: boolean;
 }
 
-const SpaceGradientKind_Linear: SpaceGradientKind = Object.freeze({ tag: 0, kind: SpaceGradientKindKinds.Linear, name: "linear", title: "Linear" });
-const SpaceGradientKind_Radial: SpaceGradientKind = Object.freeze({ tag: 1, kind: SpaceGradientKindKinds.Radial, name: "radial", title: "Radial" });
-const SpaceGradientKind_Angular: SpaceGradientKind = Object.freeze({ tag: 2, kind: SpaceGradientKindKinds.Angular, name: "angular", title: "Angular" });
+const SpaceGradientKind_Linear: SpaceGradientKind = Object.freeze({ tag: 0, kind: SpaceGradientKindKinds.Linear, name: "linear", title: "Linear", takesDirection: true });
+const SpaceGradientKind_Radial: SpaceGradientKind = Object.freeze({ tag: 1, kind: SpaceGradientKindKinds.Radial, name: "radial", title: "Radial", takesDirection: false });
+const SpaceGradientKind_Angular: SpaceGradientKind = Object.freeze({ tag: 2, kind: SpaceGradientKindKinds.Angular, name: "angular", title: "Angular", takesDirection: true });
 export const SpaceGradientKind = Object.freeze({
     linear: SpaceGradientKind_Linear,
     radial: SpaceGradientKind_Radial,
@@ -6430,6 +6449,48 @@ export const SpaceScheme = Object.freeze({
     all: [SpaceScheme_Neutral] as readonly SpaceScheme[],
     named(name: string | null | undefined): SpaceScheme | undefined {
         return SpaceScheme.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SpaceTextTone`. Its wire tag is its index in `all`. */
+export interface SpaceTextTone {
+    readonly tag: number;
+    readonly name: string;
+    readonly readsLight: boolean;
+}
+
+const SpaceTextTone_Light: SpaceTextTone = Object.freeze({ tag: 0, name: "light", readsLight: true });
+const SpaceTextTone_Dark: SpaceTextTone = Object.freeze({ tag: 1, name: "dark", readsLight: false });
+export const SpaceTextTone = Object.freeze({
+    light: SpaceTextTone_Light,
+    dark: SpaceTextTone_Dark,
+    all: [SpaceTextTone_Light, SpaceTextTone_Dark] as readonly SpaceTextTone[],
+    named(name: string | null | undefined): SpaceTextTone | undefined {
+        return SpaceTextTone.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SpaceWell`. Its wire tag is its index in `all`. */
+export interface SpaceWell {
+    readonly tag: number;
+    readonly slot: number;
+    readonly name: string;
+    readonly title: string;
+    readonly caption: string;
+    readonly addTitle: string;
+    readonly removeTitle: string;
+}
+
+const SpaceWell_Background: SpaceWell = Object.freeze({ tag: 0, slot: 0, name: "background", title: "Background", caption: "The sidebar behind your tabs", addTitle: "Add Background Color", removeTitle: "Remove Background Color" });
+const SpaceWell_Accent: SpaceWell = Object.freeze({ tag: 1, slot: 1, name: "accent", title: "Accent", caption: "Selected tabs, pins, the address field and the Space picker", addTitle: "Add Accent Color", removeTitle: "Remove Accent Color" });
+const SpaceWell_Pattern: SpaceWell = Object.freeze({ tag: 2, slot: 2, name: "pattern", title: "Pattern", caption: "The pattern’s last band and the gradient’s end", addTitle: "Add Pattern Color", removeTitle: "Remove Pattern Color" });
+export const SpaceWell = Object.freeze({
+    background: SpaceWell_Background,
+    accent: SpaceWell_Accent,
+    pattern: SpaceWell_Pattern,
+    all: [SpaceWell_Background, SpaceWell_Accent, SpaceWell_Pattern] as readonly SpaceWell[],
+    named(name: string | null | undefined): SpaceWell | undefined {
+        return SpaceWell.all.find(member => member.name === name);
     },
 });
 
@@ -7837,6 +7898,19 @@ export interface AlreadyInSplit {
 }
 export function AlreadyInSplit(fields: Omit<AlreadyInSplit, "$kind">): AlreadyInSplit {
     return { $kind: "AlreadyInSplit", ...fields };
+}
+
+export interface AngularDrawnFill {
+    readonly $kind: "AngularDrawnFill";
+    readonly picked: ColorFill;
+    readonly middle: BrandColor;
+    readonly textTone: SpaceTextTone;
+    readonly label: FillLabel;
+    readonly sweep: readonly BrandColor[];
+    readonly degrees: number;
+}
+export function AngularDrawnFill(fields: Omit<AngularDrawnFill, "$kind">): AngularDrawnFill {
+    return { $kind: "AngularDrawnFill", ...fields };
 }
 
 export interface AnswerAuthentication {
@@ -9471,6 +9545,19 @@ export function CollapseSplit(fields: Omit<CollapseSplit, "$kind">): CollapseSpl
     return { $kind: "CollapseSplit", ...fields };
 }
 
+export interface ColorFill {
+    readonly colors: readonly BrandColor[];
+    readonly kind: SpaceGradientKind;
+    readonly degrees: number;
+    readonly isGradient: boolean;
+    readonly canAddColor: boolean;
+    readonly canRemoveColor: boolean;
+}
+export const ColorFillStatics = Object.freeze({
+    maximumColors: 3,
+    sweepSamples: 96,
+});
+
 export interface ColorPalette {
     readonly colors: readonly BrandColor[];
 }
@@ -10273,6 +10360,7 @@ export interface DeviceAppearance {
     readonly shownSpaceIcons: SpaceIconDisplay;
     readonly tabContentScale: number;
     readonly pinSpacing: number;
+    readonly dimsSpaceColorsInDark: boolean;
 }
 /** What the interface sends of a `DeviceAppearance`: its fields, without the values the core resolves. */
 export interface DeviceAppearanceSeed {
@@ -10310,7 +10398,7 @@ export interface DeviceAppearanceSeed {
     readonly groups: GroupAppearance;
 }
 export const DeviceAppearanceStatics = Object.freeze({
-    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons, tabContentScale: 1, pinSpacing: 8 }),
+    default: Object.freeze({ mode: AppearanceMode_System, surfaceMaterial: SurfaceMaterial_Regular, surfaceTone: SurfaceTone_Automatic, darkSpaceDimming: 0, windowBorderWidth: 8, sidebarOnRight: false, addressBarPlacement: AddressBarPlacement_Sidebar, sidebarRevealWidth: 14, sidebarRevealDelay: 200, sidebarSlideLength: 160, revealsSidebarInFullScreen: false, revealsSidebarOnSpaceShortcut: false, animatesSpacePages: true, cornerRadius: 10, tabSize: 1, sidebarSpacing: SidebarSpacing_Standard, pinLayout: PinLayout_Balanced, pinsFillRow: false, spaceIcons: null, spaceIconSizing: SpaceIconSizing_Automatic, spaceIconScale: 1, peekSize: 1, peekOpenLength: 240, showsPictureInPictureBorder: true, usesSquarePictureInPictureCorners: false, allowsFloatingSidebar: false, previewsTabsOnHover: true, previewsFoldersOnHover: true, tabs: Object.freeze({ borders: TabBorderScope_Selected, outlinesSelectedTabs: false, selectedTabStyle: SelectedTabStyle_White, selectedTabOpacity: 0.8, tintsSelectedPins: true, usesWebsitePinColor: true, dimsUnloadedTabs: true, pinFill: 0, pinGlow: 0, hoverFill: 0, color: null, statusStyle: TabStatusStyle_Badge, showsAudioVisualizer: true }), address: Object.freeze({ fill: 0, border: 0, usesAccentWhenEditing: false, animatesIntoCommandPalette: true, tintsPaletteWithSpaceAccent: false, showsCopyUrlButton: false, display: AddressDisplay_TwoLines, color: null }), folders: Object.freeze({ alwaysVisible: false, showsTabCounts: true, showsBorders: true, iconOnly: false, tintsTitle: false }), groups: Object.freeze({ alwaysVisible: false, showsTabCounts: false, showsBorders: false, tintsTitle: false }), isBorderless: false, shownSpaceIcons: SpaceIconDisplay_Icons, tabContentScale: 1, pinSpacing: 8, dimsSpaceColorsInDark: false }),
 });
 
 export interface DeviceAppearanceChanged {
@@ -10630,6 +10718,11 @@ export interface DownloadsRemoved {
 }
 export function DownloadsRemoved(fields: Omit<DownloadsRemoved, "$kind">): DownloadsRemoved {
     return { $kind: "DownloadsRemoved", ...fields };
+}
+
+export interface DrawnStop {
+    readonly color: BrandColor;
+    readonly location: number;
 }
 
 export interface DropAroundTab {
@@ -11694,6 +11787,7 @@ export interface FolderState {
     readonly madeByTidy: boolean;
     readonly displaySymbol: string;
     readonly displayColor: BrandColor;
+    readonly inkTone: SpaceTextTone;
 }
 /** What the interface sends of a `FolderState`: its fields, without the values the core resolves. */
 export interface FolderStateSeed {
@@ -12905,6 +12999,19 @@ export interface LegacySession {
     readonly wholeGraph: Uint8Array | null;
     readonly history: readonly LegacyHistory[];
     readonly journal: Uint8Array | null;
+}
+
+export interface LinearDrawnFill {
+    readonly $kind: "LinearDrawnFill";
+    readonly picked: ColorFill;
+    readonly middle: BrandColor;
+    readonly textTone: SpaceTextTone;
+    readonly label: FillLabel;
+    readonly stops: readonly DrawnStop[];
+    readonly degrees: number;
+}
+export function LinearDrawnFill(fields: Omit<LinearDrawnFill, "$kind">): LinearDrawnFill {
+    return { $kind: "LinearDrawnFill", ...fields };
 }
 
 export interface LinkActivation {
@@ -15404,6 +15511,18 @@ export function QuitWithDownloadsAsked(fields: Omit<QuitWithDownloadsAsked, "$ki
     return { $kind: "QuitWithDownloadsAsked", ...fields };
 }
 
+export interface RadialDrawnFill {
+    readonly $kind: "RadialDrawnFill";
+    readonly picked: ColorFill;
+    readonly middle: BrandColor;
+    readonly textTone: SpaceTextTone;
+    readonly label: FillLabel;
+    readonly stops: readonly DrawnStop[];
+}
+export function RadialDrawnFill(fields: Omit<RadialDrawnFill, "$kind">): RadialDrawnFill {
+    return { $kind: "RadialDrawnFill", ...fields };
+}
+
 export interface ReadArchive {
     readonly $kind: "ReadArchive";
     readonly path: string;
@@ -17761,6 +17880,17 @@ export interface SiteZoomPreference {
     readonly factor: number | null;
 }
 
+export interface SolidDrawnFill {
+    readonly $kind: "SolidDrawnFill";
+    readonly picked: ColorFill;
+    readonly middle: BrandColor;
+    readonly textTone: SpaceTextTone;
+    readonly label: FillLabel;
+}
+export function SolidDrawnFill(fields: Omit<SolidDrawnFill, "$kind">): SolidDrawnFill {
+    return { $kind: "SolidDrawnFill", ...fields };
+}
+
 export interface SpaceAlreadyExists {
     readonly $kind: "SpaceAlreadyExists";
     readonly spaceId: string;
@@ -18006,6 +18136,16 @@ export function SpacePageMenu(fields: Omit<SpacePageMenu, "$kind">): SpacePageMe
     return { $kind: "SpacePageMenu", ...fields };
 }
 
+export interface SpacePaint {
+    readonly wells: readonly DrawnFill[];
+    readonly slots: readonly DrawnFill[];
+    readonly crestEntries: readonly DrawnFill[];
+    readonly primary: BrandColor;
+    readonly toneOverPrimary: SpaceTextTone;
+    readonly toneInLightWindow: SpaceTextTone;
+    readonly toneInDarkWindow: SpaceTextTone;
+}
+
 export interface SpaceProfileChanged {
     readonly $kind: "SpaceProfileChanged";
     readonly spaceId: string;
@@ -18048,6 +18188,7 @@ export interface SpaceSettings {
     readonly separatesPinnedTabsModifiedAt: Date | null;
     readonly protectionModifiedAt: Date | null;
     readonly look: SpaceBranding;
+    readonly paint: SpacePaint;
     readonly requiresAuthentication: boolean;
 }
 /** What the interface sends of a `SpaceSettings`: its fields, without the values the core resolves. */
@@ -20986,6 +21127,34 @@ export interface EngineQuestionAnswers {
     PageInjectedScript: string;
 }
 export type AnswerOfEngineQuestion<Q extends EngineQuestion> = EngineQuestionAnswers[Q["$kind"]];
+
+export type DrawnFill =
+    | AngularDrawnFill
+    | LinearDrawnFill
+    | RadialDrawnFill
+    | SolidDrawnFill;
+
+/** Visits each member of `DrawnFill` and returns a value, one method per case. */
+export interface DrawnFillVisitor<T> {
+    angularDrawnFill(value: AngularDrawnFill): T;
+    linearDrawnFill(value: LinearDrawnFill): T;
+    radialDrawnFill(value: RadialDrawnFill): T;
+    solidDrawnFill(value: SolidDrawnFill): T;
+}
+const drawnFillVisitors: Readonly<{
+    [K in DrawnFill["$kind"]]: <T>(visitor: DrawnFillVisitor<T>, value: Extract<DrawnFill, { $kind: K }>) => T;
+}> = Object.freeze({
+    AngularDrawnFill: (visitor, value) => visitor.angularDrawnFill(value),
+    LinearDrawnFill: (visitor, value) => visitor.linearDrawnFill(value),
+    RadialDrawnFill: (visitor, value) => visitor.radialDrawnFill(value),
+    SolidDrawnFill: (visitor, value) => visitor.solidDrawnFill(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitDrawnFill<T>(value: DrawnFill, visitor: DrawnFillVisitor<T>): T {
+    if (!Object.hasOwn(drawnFillVisitors, value.$kind))
+        throw new Error(`Unknown DrawnFill kind: ${(value as { $kind: string }).$kind}.`);
+    return (drawnFillVisitors[value.$kind] as (visitor: DrawnFillVisitor<T>, value: DrawnFill) => T)(visitor, value);
+}
 
 export type MenuChoice =
     | AppMenuChoice
@@ -25013,6 +25182,27 @@ export function writeEngineQuestionAnswer<Q extends EngineQuestion>(question: Q,
     }
 }
 
+export function readDrawnFill(reader: WireReader): DrawnFill {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readAngularDrawnFill(reader);
+        case 1: return readLinearDrawnFill(reader);
+        case 2: return readRadialDrawnFill(reader);
+        case 3: return readSolidDrawnFill(reader);
+        default: throw new Error(`Unknown DrawnFill tag ${tag}.`);
+    }
+}
+
+export function writeDrawnFill(writer: WireWriter, value: DrawnFill): void {
+    switch (value.$kind) {
+        case "AngularDrawnFill": writer.writeTag(0); writeAngularDrawnFill(writer, value); break;
+        case "LinearDrawnFill": writer.writeTag(1); writeLinearDrawnFill(writer, value); break;
+        case "RadialDrawnFill": writer.writeTag(2); writeRadialDrawnFill(writer, value); break;
+        case "SolidDrawnFill": writer.writeTag(3); writeSolidDrawnFill(writer, value); break;
+        default: throw new Error(`Not a contract DrawnFill: ${(value as { $kind: string }).$kind}.`);
+    }
+}
+
 export function readMenuChoice(reader: WireReader): MenuChoice {
     const tag = reader.readTag();
     switch (tag) {
@@ -26306,6 +26496,27 @@ export function readAlreadyInSplit(reader: WireReader): AlreadyInSplit {
 }
 export function writeAlreadyInSplit(writer: WireWriter, value: AlreadyInSplit): void {
     writer.writeGuid(value.tabId);
+}
+
+export function readAngularDrawnFill(reader: WireReader): AngularDrawnFill {
+    const picked = readColorFill(reader);
+    const middle = readBrandColor(reader);
+    const textTone = readSpaceTextTone(reader);
+    const label = readFillLabel(reader);
+    const sweep = reader.readList(() => readBrandColor(reader));
+    const degrees = reader.readDouble();
+    return { $kind: "AngularDrawnFill", picked, middle, textTone, label, sweep, degrees };
+}
+export function writeAngularDrawnFill(writer: WireWriter, value: AngularDrawnFill): void {
+    writeColorFill(writer, value.picked);
+    writeBrandColor(writer, value.middle);
+    writeSpaceTextTone(writer, value.textTone);
+    writeFillLabel(writer, value.label);
+    writer.writeCount(value.sweep.length);
+    for (const sweepItem of value.sweep) {
+        writeBrandColor(writer, sweepItem);
+    }
+    writer.writeDouble(value.degrees);
 }
 
 export function readAnswerAuthentication(reader: WireReader): AnswerAuthentication {
@@ -28565,6 +28776,24 @@ export function writeCollapseSplit(writer: WireWriter, value: CollapseSplit): vo
     writer.writeBool(value.isCollapsed);
 }
 
+export function readColorFill(reader: WireReader): ColorFill {
+    const colors = reader.readList(() => readBrandColor(reader));
+    const kind = readSpaceGradientKind(reader);
+    const degrees = reader.readDouble();
+    const isGradient = reader.readBool();
+    const canAddColor = reader.readBool();
+    const canRemoveColor = reader.readBool();
+    return { colors, kind, degrees, isGradient, canAddColor, canRemoveColor };
+}
+export function writeColorFill(writer: WireWriter, value: ColorFill): void {
+    writer.writeCount(value.colors.length);
+    for (const colorsItem of value.colors) {
+        writeBrandColor(writer, colorsItem);
+    }
+    writeSpaceGradientKind(writer, value.kind);
+    writer.writeDouble(value.degrees);
+}
+
 export function readColorPalette(reader: WireReader): ColorPalette {
     const colors = reader.readList(() => readBrandColor(reader));
     return { colors };
@@ -29947,7 +30176,8 @@ export function readDeviceAppearance(reader: WireReader): DeviceAppearance {
     const shownSpaceIcons = readSpaceIconDisplay(reader);
     const tabContentScale = reader.readDouble();
     const pinSpacing = reader.readDouble();
-    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing };
+    const dimsSpaceColorsInDark = reader.readBool();
+    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing, dimsSpaceColorsInDark };
 }
 export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearanceSeed): void {
     writeAppearanceMode(writer, value.mode);
@@ -30496,6 +30726,16 @@ export function writeDownloadsRemoved(writer: WireWriter, value: DownloadsRemove
     for (const downloadIdsItem of value.downloadIds) {
         writer.writeGuid(downloadIdsItem);
     }
+}
+
+export function readDrawnStop(reader: WireReader): DrawnStop {
+    const color = readBrandColor(reader);
+    const location = reader.readDouble();
+    return { color, location };
+}
+export function writeDrawnStop(writer: WireWriter, value: DrawnStop): void {
+    writeBrandColor(writer, value.color);
+    writer.writeDouble(value.location);
 }
 
 export function readDropAroundTab(reader: WireReader): DropAroundTab {
@@ -32158,7 +32398,8 @@ export function readFolderState(reader: WireReader): FolderState {
     const madeByTidy = reader.readBool();
     const displaySymbol = reader.readString();
     const displayColor = readBrandColor(reader);
-    return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy, displaySymbol, displayColor };
+    const inkTone = readSpaceTextTone(reader);
+    return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy, displaySymbol, displayColor, inkTone };
 }
 export function writeFolderState(writer: WireWriter, value: FolderStateSeed): void {
     writer.writeGuid(value.id);
@@ -34003,6 +34244,27 @@ export function writeLegacySession(writer: WireWriter, value: LegacySession): vo
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readLinearDrawnFill(reader: WireReader): LinearDrawnFill {
+    const picked = readColorFill(reader);
+    const middle = readBrandColor(reader);
+    const textTone = readSpaceTextTone(reader);
+    const label = readFillLabel(reader);
+    const stops = reader.readList(() => readDrawnStop(reader));
+    const degrees = reader.readDouble();
+    return { $kind: "LinearDrawnFill", picked, middle, textTone, label, stops, degrees };
+}
+export function writeLinearDrawnFill(writer: WireWriter, value: LinearDrawnFill): void {
+    writeColorFill(writer, value.picked);
+    writeBrandColor(writer, value.middle);
+    writeSpaceTextTone(writer, value.textTone);
+    writeFillLabel(writer, value.label);
+    writer.writeCount(value.stops.length);
+    for (const stopsItem of value.stops) {
+        writeDrawnStop(writer, stopsItem);
+    }
+    writer.writeDouble(value.degrees);
 }
 
 export function readLinkActivation(reader: WireReader): LinkActivation {
@@ -37722,6 +37984,25 @@ export function writeQuitWithDownloadsAsked(writer: WireWriter, value: QuitWithD
     writer.writeInt32(value.liveDownloads);
 }
 
+export function readRadialDrawnFill(reader: WireReader): RadialDrawnFill {
+    const picked = readColorFill(reader);
+    const middle = readBrandColor(reader);
+    const textTone = readSpaceTextTone(reader);
+    const label = readFillLabel(reader);
+    const stops = reader.readList(() => readDrawnStop(reader));
+    return { $kind: "RadialDrawnFill", picked, middle, textTone, label, stops };
+}
+export function writeRadialDrawnFill(writer: WireWriter, value: RadialDrawnFill): void {
+    writeColorFill(writer, value.picked);
+    writeBrandColor(writer, value.middle);
+    writeSpaceTextTone(writer, value.textTone);
+    writeFillLabel(writer, value.label);
+    writer.writeCount(value.stops.length);
+    for (const stopsItem of value.stops) {
+        writeDrawnStop(writer, stopsItem);
+    }
+}
+
 export function readReadArchive(reader: WireReader): ReadArchive {
     const path = reader.readString();
     return { $kind: "ReadArchive", path };
@@ -41147,6 +41428,20 @@ export function writeSiteZoomPreference(writer: WireWriter, value: SiteZoomPrefe
     }
 }
 
+export function readSolidDrawnFill(reader: WireReader): SolidDrawnFill {
+    const picked = readColorFill(reader);
+    const middle = readBrandColor(reader);
+    const textTone = readSpaceTextTone(reader);
+    const label = readFillLabel(reader);
+    return { $kind: "SolidDrawnFill", picked, middle, textTone, label };
+}
+export function writeSolidDrawnFill(writer: WireWriter, value: SolidDrawnFill): void {
+    writeColorFill(writer, value.picked);
+    writeBrandColor(writer, value.middle);
+    writeSpaceTextTone(writer, value.textTone);
+    writeFillLabel(writer, value.label);
+}
+
 export function readSpaceAlreadyExists(reader: WireReader): SpaceAlreadyExists {
     const spaceId = reader.readGuid();
     return { $kind: "SpaceAlreadyExists", spaceId };
@@ -41529,6 +41824,35 @@ export function writeSpacePageMenu(writer: WireWriter, value: SpacePageMenu): vo
     writer.writeGuid(value.spaceId);
 }
 
+export function readSpacePaint(reader: WireReader): SpacePaint {
+    const wells = reader.readList(() => readDrawnFill(reader));
+    const slots = reader.readList(() => readDrawnFill(reader));
+    const crestEntries = reader.readList(() => readDrawnFill(reader));
+    const primary = readBrandColor(reader);
+    const toneOverPrimary = readSpaceTextTone(reader);
+    const toneInLightWindow = readSpaceTextTone(reader);
+    const toneInDarkWindow = readSpaceTextTone(reader);
+    return { wells, slots, crestEntries, primary, toneOverPrimary, toneInLightWindow, toneInDarkWindow };
+}
+export function writeSpacePaint(writer: WireWriter, value: SpacePaint): void {
+    writer.writeCount(value.wells.length);
+    for (const wellsItem of value.wells) {
+        writeDrawnFill(writer, wellsItem);
+    }
+    writer.writeCount(value.slots.length);
+    for (const slotsItem of value.slots) {
+        writeDrawnFill(writer, slotsItem);
+    }
+    writer.writeCount(value.crestEntries.length);
+    for (const crestEntriesItem of value.crestEntries) {
+        writeDrawnFill(writer, crestEntriesItem);
+    }
+    writeBrandColor(writer, value.primary);
+    writeSpaceTextTone(writer, value.toneOverPrimary);
+    writeSpaceTextTone(writer, value.toneInLightWindow);
+    writeSpaceTextTone(writer, value.toneInDarkWindow);
+}
+
 export function readSpaceProfileChanged(reader: WireReader): SpaceProfileChanged {
     const spaceId = reader.readGuid();
     return { $kind: "SpaceProfileChanged", spaceId };
@@ -41573,8 +41897,9 @@ export function readSpaceSettings(reader: WireReader): SpaceSettings {
     const separatesPinnedTabsModifiedAt = (reader.readPresence() ? reader.readDate() : null);
     const protectionModifiedAt = (reader.readPresence() ? reader.readDate() : null);
     const look = readSpaceBranding(reader);
+    const paint = readSpacePaint(reader);
     const requiresAuthentication = reader.readBool();
-    return { name, symbol, accent, branding, browsingPreferences, credentialPreferences, accessPolicy, isSavedTabsExpanded, savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt, accessPolicyModifiedAt, separatesPinnedTabs, separatesPinnedTabsModifiedAt, protectionModifiedAt, look, requiresAuthentication };
+    return { name, symbol, accent, branding, browsingPreferences, credentialPreferences, accessPolicy, isSavedTabsExpanded, savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt, accessPolicyModifiedAt, separatesPinnedTabs, separatesPinnedTabsModifiedAt, protectionModifiedAt, look, paint, requiresAuthentication };
 }
 export function writeSpaceSettings(writer: WireWriter, value: SpaceSettingsSeed): void {
     writer.writeString(value.name);
@@ -44623,6 +44948,13 @@ export function writeExternalSchemeDisposition(writer: WireWriter, value: Extern
     writer.writeEnum(value.tag);
 }
 
+export function readFillLabel(reader: WireReader): FillLabel {
+    return FillLabel.all[reader.readEnum(FillLabel.all.length)]!;
+}
+export function writeFillLabel(writer: WireWriter, value: FillLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readFilterList(reader: WireReader): FilterList {
     return FilterList.all[reader.readEnum(FilterList.all.length)]!;
 }
@@ -45267,10 +45599,24 @@ export function writeSpaceTextColorMode(writer: WireWriter, value: SpaceTextColo
     writer.writeEnum(value.tag);
 }
 
+export function readSpaceTextTone(reader: WireReader): SpaceTextTone {
+    return SpaceTextTone.all[reader.readEnum(SpaceTextTone.all.length)]!;
+}
+export function writeSpaceTextTone(writer: WireWriter, value: SpaceTextTone): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readSpaceThemeMode(reader: WireReader): SpaceThemeMode {
     return SpaceThemeMode.all[reader.readEnum(SpaceThemeMode.all.length)]!;
 }
 export function writeSpaceThemeMode(writer: WireWriter, value: SpaceThemeMode): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSpaceWell(reader: WireReader): SpaceWell {
+    return SpaceWell.all[reader.readEnum(SpaceWell.all.length)]!;
+}
+export function writeSpaceWell(writer: WireWriter, value: SpaceWell): void {
     writer.writeEnum(value.tag);
 }
 

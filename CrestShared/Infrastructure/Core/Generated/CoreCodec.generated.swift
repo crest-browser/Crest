@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xb8, 0x1e, 0x72, 0xd1, 0x27, 0x4c, 0xb4, 0x5a, 0x61, 0x05, 0x41, 0x37, 0x84, 0xd2, 0xc4, 0xf5, 0x39, 0x2f, 0x12, 0x40, 0x9b, 0xad, 0x9f, 0x05, 0x36, 0xd8, 0x02, 0xc0, 0x24, 0xde, 0x72, 0xf4
+        0x96, 0x7d, 0x2b, 0xc9, 0x5c, 0xac, 0xe2, 0x18, 0x67, 0xcf, 0x90, 0x4d, 0xa9, 0xae, 0x09, 0x5b, 0xce, 0xdc, 0x12, 0x46, 0x5a, 0xf6, 0x8f, 0x93, 0x52, 0x5e, 0x95, 0xa2, 0x45, 0x0b, 0x32, 0x8f
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2312,6 +2312,36 @@ extension EnginePresentation {
     }
 }
 
+extension DrawnFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readTag()
+        switch tag {
+        case 0: self = .angularDrawnFill(try AngularDrawnFill(from: &reader))
+        case 1: self = .linearDrawnFill(try LinearDrawnFill(from: &reader))
+        case 2: self = .radialDrawnFill(try RadialDrawnFill(from: &reader))
+        case 3: self = .solidDrawnFill(try SolidDrawnFill(from: &reader))
+        default: throw WireError.malformed("Unknown DrawnFill tag \(tag)")
+        }
+    }
+
+    func encode(into writer: inout WireWriter) {
+        switch self {
+        case .angularDrawnFill(let value):
+            writer.writeTag(0)
+            value.encode(into: &writer)
+        case .linearDrawnFill(let value):
+            writer.writeTag(1)
+            value.encode(into: &writer)
+        case .radialDrawnFill(let value):
+            writer.writeTag(2)
+            value.encode(into: &writer)
+        case .solidDrawnFill(let value):
+            writer.writeTag(3)
+            value.encode(into: &writer)
+        }
+    }
+}
+
 extension MenuChoice {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readTag()
@@ -4007,6 +4037,36 @@ extension AlreadyInSplit {
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(tabID)
+    }
+}
+
+extension AngularDrawnFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let picked = try ColorFill(from: &reader)
+        let middle = try BrandColor(from: &reader)
+        let textTone = try SpaceTextTone(from: &reader)
+        let label = try FillLabel(from: &reader)
+        let sweepCount = try reader.readCount()
+        var sweep: [BrandColor] = []
+        sweep.reserveCapacity(sweepCount)
+        for _ in 0..<sweepCount {
+            let sweepElement = try BrandColor(from: &reader)
+            sweep.append(sweepElement)
+        }
+        let degrees = try reader.readDouble()
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, sweep: sweep, degrees: degrees)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        picked.encode(into: &writer)
+        middle.encode(into: &writer)
+        textTone.encode(into: &writer)
+        label.encode(into: &writer)
+        writer.writeCount(sweep.count)
+        for element0 in sweep {
+            element0.encode(into: &writer)
+        }
+        writer.writeDouble(degrees)
     }
 }
 
@@ -7893,6 +7953,36 @@ extension CollapseSplit {
     }
 }
 
+extension ColorFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let colorsCount = try reader.readCount()
+        var colors: [BrandColor] = []
+        colors.reserveCapacity(colorsCount)
+        for _ in 0..<colorsCount {
+            let colorsElement = try BrandColor(from: &reader)
+            colors.append(colorsElement)
+        }
+        let kind = try SpaceGradientKind(from: &reader)
+        let degrees = try reader.readDouble()
+        let isGradient = try reader.readBool()
+        let canAddColor = try reader.readBool()
+        let canRemoveColor = try reader.readBool()
+        self.init(colors: colors, kind: kind, degrees: degrees, isGradient: isGradient, canAddColor: canAddColor, canRemoveColor: canRemoveColor)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(colors.count)
+        for element0 in colors {
+            element0.encode(into: &writer)
+        }
+        kind.encode(into: &writer)
+        writer.writeDouble(degrees)
+        writer.writeBool(isGradient)
+        writer.writeBool(canAddColor)
+        writer.writeBool(canRemoveColor)
+    }
+}
+
 extension ColorPalette {
     init(from reader: inout WireReader) throws(WireError) {
         let colorsCount = try reader.readCount()
@@ -10185,7 +10275,8 @@ extension DeviceAppearance {
         let shownSpaceIcons = try SpaceIconDisplay(from: &reader)
         let tabContentScale = try reader.readDouble()
         let pinSpacing = try reader.readDouble()
-        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons, tabContentScale: tabContentScale, pinSpacing: pinSpacing)
+        let dimsSpaceColorsInDark = try reader.readBool()
+        self.init(mode: mode, surfaceMaterial: surfaceMaterial, surfaceTone: surfaceTone, darkSpaceDimming: darkSpaceDimming, windowBorderWidth: windowBorderWidth, sidebarOnRight: sidebarOnRight, addressBarPlacement: addressBarPlacement, sidebarRevealWidth: sidebarRevealWidth, sidebarRevealDelay: sidebarRevealDelay, sidebarSlideLength: sidebarSlideLength, revealsSidebarInFullScreen: revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut: revealsSidebarOnSpaceShortcut, animatesSpacePages: animatesSpacePages, cornerRadius: cornerRadius, tabSize: tabSize, sidebarSpacing: sidebarSpacing, pinLayout: pinLayout, pinsFillRow: pinsFillRow, spaceIcons: spaceIcons, spaceIconSizing: spaceIconSizing, spaceIconScale: spaceIconScale, peekSize: peekSize, peekOpenLength: peekOpenLength, showsPictureInPictureBorder: showsPictureInPictureBorder, usesSquarePictureInPictureCorners: usesSquarePictureInPictureCorners, allowsFloatingSidebar: allowsFloatingSidebar, previewsTabsOnHover: previewsTabsOnHover, previewsFoldersOnHover: previewsFoldersOnHover, tabs: tabs, address: address, folders: folders, groups: groups, isBorderless: isBorderless, shownSpaceIcons: shownSpaceIcons, tabContentScale: tabContentScale, pinSpacing: pinSpacing, dimsSpaceColorsInDark: dimsSpaceColorsInDark)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -10230,6 +10321,7 @@ extension DeviceAppearance {
         shownSpaceIcons.encode(into: &writer)
         writer.writeDouble(tabContentScale)
         writer.writeDouble(pinSpacing)
+        writer.writeBool(dimsSpaceColorsInDark)
     }
 }
 
@@ -11173,6 +11265,19 @@ extension DownloadsRemoved {
         for element0 in downloadIDs {
             writer.writeUUID(element0)
         }
+    }
+}
+
+extension DrawnStop {
+    init(from reader: inout WireReader) throws(WireError) {
+        let color = try BrandColor(from: &reader)
+        let location = try reader.readDouble()
+        self.init(color: color, location: location)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        color.encode(into: &writer)
+        writer.writeDouble(location)
     }
 }
 
@@ -14052,7 +14157,8 @@ extension FolderState {
         let madeByTidy = try reader.readBool()
         let displaySymbol = try reader.readString()
         let displayColor = try BrandColor(from: &reader)
-        self.init(id: id, location: location, title: title, symbol: symbol, color: color, parentID: parentID, isCollapsed: isCollapsed, collapseModifiedAt: collapseModifiedAt, orderAnchorTabID: orderAnchorTabID, isGroup: isGroup, madeByTidy: madeByTidy, displaySymbol: displaySymbol, displayColor: displayColor)
+        let inkTone = try SpaceTextTone(from: &reader)
+        self.init(id: id, location: location, title: title, symbol: symbol, color: color, parentID: parentID, isCollapsed: isCollapsed, collapseModifiedAt: collapseModifiedAt, orderAnchorTabID: orderAnchorTabID, isGroup: isGroup, madeByTidy: madeByTidy, displaySymbol: displaySymbol, displayColor: displayColor, inkTone: inkTone)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -14094,6 +14200,7 @@ extension FolderState {
         writer.writeBool(madeByTidy)
         writer.writeString(displaySymbol)
         displayColor.encode(into: &writer)
+        inkTone.encode(into: &writer)
     }
 }
 
@@ -17158,6 +17265,36 @@ extension LegacySession {
         } else {
             writer.writePresence(false)
         }
+    }
+}
+
+extension LinearDrawnFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let picked = try ColorFill(from: &reader)
+        let middle = try BrandColor(from: &reader)
+        let textTone = try SpaceTextTone(from: &reader)
+        let label = try FillLabel(from: &reader)
+        let stopsCount = try reader.readCount()
+        var stops: [DrawnStop] = []
+        stops.reserveCapacity(stopsCount)
+        for _ in 0..<stopsCount {
+            let stopsElement = try DrawnStop(from: &reader)
+            stops.append(stopsElement)
+        }
+        let degrees = try reader.readDouble()
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops, degrees: degrees)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        picked.encode(into: &writer)
+        middle.encode(into: &writer)
+        textTone.encode(into: &writer)
+        label.encode(into: &writer)
+        writer.writeCount(stops.count)
+        for element0 in stops {
+            element0.encode(into: &writer)
+        }
+        writer.writeDouble(degrees)
     }
 }
 
@@ -23570,6 +23707,34 @@ extension QuitWithDownloadsAsked {
     }
 }
 
+extension RadialDrawnFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let picked = try ColorFill(from: &reader)
+        let middle = try BrandColor(from: &reader)
+        let textTone = try SpaceTextTone(from: &reader)
+        let label = try FillLabel(from: &reader)
+        let stopsCount = try reader.readCount()
+        var stops: [DrawnStop] = []
+        stops.reserveCapacity(stopsCount)
+        for _ in 0..<stopsCount {
+            let stopsElement = try DrawnStop(from: &reader)
+            stops.append(stopsElement)
+        }
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        picked.encode(into: &writer)
+        middle.encode(into: &writer)
+        textTone.encode(into: &writer)
+        label.encode(into: &writer)
+        writer.writeCount(stops.count)
+        for element0 in stops {
+            element0.encode(into: &writer)
+        }
+    }
+}
+
 extension ReadArchive {
     init(from reader: inout WireReader) throws(WireError) {
         let path = try reader.readString()
@@ -29846,6 +30011,23 @@ extension SiteZoomPreference {
     }
 }
 
+extension SolidDrawnFill {
+    init(from reader: inout WireReader) throws(WireError) {
+        let picked = try ColorFill(from: &reader)
+        let middle = try BrandColor(from: &reader)
+        let textTone = try SpaceTextTone(from: &reader)
+        let label = try FillLabel(from: &reader)
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        picked.encode(into: &writer)
+        middle.encode(into: &writer)
+        textTone.encode(into: &writer)
+        label.encode(into: &writer)
+    }
+}
+
 extension SpaceAlreadyExists {
     init(from reader: inout WireReader) throws(WireError) {
         let spaceID = try reader.readUUID()
@@ -30482,6 +30664,56 @@ extension SpacePageMenu {
     }
 }
 
+extension SpacePaint {
+    init(from reader: inout WireReader) throws(WireError) {
+        let wellsCount = try reader.readCount()
+        var wells: [DrawnFill] = []
+        wells.reserveCapacity(wellsCount)
+        for _ in 0..<wellsCount {
+            let wellsElement = try DrawnFill(from: &reader)
+            wells.append(wellsElement)
+        }
+        let slotsCount = try reader.readCount()
+        var slots: [DrawnFill] = []
+        slots.reserveCapacity(slotsCount)
+        for _ in 0..<slotsCount {
+            let slotsElement = try DrawnFill(from: &reader)
+            slots.append(slotsElement)
+        }
+        let crestEntriesCount = try reader.readCount()
+        var crestEntries: [DrawnFill] = []
+        crestEntries.reserveCapacity(crestEntriesCount)
+        for _ in 0..<crestEntriesCount {
+            let crestEntriesElement = try DrawnFill(from: &reader)
+            crestEntries.append(crestEntriesElement)
+        }
+        let primary = try BrandColor(from: &reader)
+        let toneOverPrimary = try SpaceTextTone(from: &reader)
+        let toneInLightWindow = try SpaceTextTone(from: &reader)
+        let toneInDarkWindow = try SpaceTextTone(from: &reader)
+        self.init(wells: wells, slots: slots, crestEntries: crestEntries, primary: primary, toneOverPrimary: toneOverPrimary, toneInLightWindow: toneInLightWindow, toneInDarkWindow: toneInDarkWindow)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(wells.count)
+        for element0 in wells {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(slots.count)
+        for element0 in slots {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(crestEntries.count)
+        for element0 in crestEntries {
+            element0.encode(into: &writer)
+        }
+        primary.encode(into: &writer)
+        toneOverPrimary.encode(into: &writer)
+        toneInLightWindow.encode(into: &writer)
+        toneInDarkWindow.encode(into: &writer)
+    }
+}
+
 extension SpaceProfileChanged {
     init(from reader: inout WireReader) throws(WireError) {
         let spaceID = try reader.readUUID()
@@ -30582,8 +30814,9 @@ extension SpaceSettings {
             protectionModifiedAt = nil
         }
         let look = try SpaceBranding(from: &reader)
+        let paint = try SpacePaint(from: &reader)
         let requiresAuthentication = try reader.readBool()
-        self.init(name: name, symbol: symbol, accent: accent, branding: branding, browsingPreferences: browsingPreferences, credentialPreferences: credentialPreferences, accessPolicy: accessPolicy, isSavedTabsExpanded: isSavedTabsExpanded, savedTabsExpansionModifiedAt: savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt: credentialsEnabledModifiedAt, accessPolicyModifiedAt: accessPolicyModifiedAt, separatesPinnedTabs: separatesPinnedTabs, separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt, protectionModifiedAt: protectionModifiedAt, look: look, requiresAuthentication: requiresAuthentication)
+        self.init(name: name, symbol: symbol, accent: accent, branding: branding, browsingPreferences: browsingPreferences, credentialPreferences: credentialPreferences, accessPolicy: accessPolicy, isSavedTabsExpanded: isSavedTabsExpanded, savedTabsExpansionModifiedAt: savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt: credentialsEnabledModifiedAt, accessPolicyModifiedAt: accessPolicyModifiedAt, separatesPinnedTabs: separatesPinnedTabs, separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt, protectionModifiedAt: protectionModifiedAt, look: look, paint: paint, requiresAuthentication: requiresAuthentication)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -30632,6 +30865,7 @@ extension SpaceSettings {
             writer.writePresence(false)
         }
         look.encode(into: &writer)
+        paint.encode(into: &writer)
         writer.writeBool(requiresAuthentication)
     }
 }
@@ -36368,6 +36602,20 @@ extension ExternalSchemeDisposition {
     }
 }
 
+extension FillLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown FillLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension FilterList {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -37656,11 +37904,39 @@ extension SpaceTextColorMode {
     }
 }
 
+extension SpaceTextTone {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceTextTone \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SpaceThemeMode {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SpaceThemeMode \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SpaceWell {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceWell \(tag)")
         }
         self = Self.all[tag]
     }

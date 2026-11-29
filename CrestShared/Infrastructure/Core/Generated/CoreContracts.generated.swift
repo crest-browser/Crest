@@ -1955,6 +1955,37 @@ enum EnginePresentation: Equatable, Sendable {
     }
 }
 
+/// A `DrawnFill` value carried by the core.
+enum DrawnFill: Equatable, Sendable {
+    case angularDrawnFill(AngularDrawnFill)
+    case linearDrawnFill(LinearDrawnFill)
+    case radialDrawnFill(RadialDrawnFill)
+    case solidDrawnFill(SolidDrawnFill)
+}
+
+/// Visits each case of `DrawnFill` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DrawnFillVisitor<Result> {
+    associatedtype Result
+    func angularDrawnFill(_ value: AngularDrawnFill) -> Result
+    func linearDrawnFill(_ value: LinearDrawnFill) -> Result
+    func radialDrawnFill(_ value: RadialDrawnFill) -> Result
+    func solidDrawnFill(_ value: SolidDrawnFill) -> Result
+}
+
+extension DrawnFill {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: DrawnFillVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .angularDrawnFill(let value): visitor.angularDrawnFill(value)
+        case .linearDrawnFill(let value): visitor.linearDrawnFill(value)
+        case .radialDrawnFill(let value): visitor.radialDrawnFill(value)
+        case .solidDrawnFill(let value): visitor.solidDrawnFill(value)
+        }
+    }
+}
+
 /// A `MenuChoice` value carried by the core.
 enum MenuChoice: Equatable, Sendable {
     case appMenuChoice(AppMenuChoice)
@@ -2991,6 +3022,15 @@ struct AlreadyInSpace: Equatable, Sendable {
 
 struct AlreadyInSplit: Equatable, Sendable {
     let tabID: UUID
+}
+
+struct AngularDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let sweep: [BrandColor]
+    let degrees: Double
 }
 
 struct AnswerAuthentication: Intent, PromptIntent, Equatable, Sendable {
@@ -4131,6 +4171,18 @@ struct CollapseSplit: Intent, SessionIntent, Equatable, Sendable {
     let isCollapsed: Bool
 }
 
+struct ColorFill: Equatable, Sendable {
+    static let maximumColors: Int = 3
+    static let sweepSamples: Int = 96
+
+    let colors: [BrandColor]
+    let kind: SpaceGradientKind
+    let degrees: Double
+    let isGradient: Bool
+    let canAddColor: Bool
+    let canRemoveColor: Bool
+}
+
 struct ColorPalette: Equatable, Sendable {
     var colors: [BrandColor]
 }
@@ -4786,7 +4838,8 @@ struct DeviceAppearance: Equatable, Sendable {
         isBorderless: false,
         shownSpaceIcons: SpaceIconDisplay.icons,
         tabContentScale: 1,
-        pinSpacing: 8
+        pinSpacing: 8,
+        dimsSpaceColorsInDark: false
     )
 
     let mode: AppearanceMode
@@ -4825,6 +4878,7 @@ struct DeviceAppearance: Equatable, Sendable {
     let shownSpaceIcons: SpaceIconDisplay
     let tabContentScale: Double
     let pinSpacing: Double
+    let dimsSpaceColorsInDark: Bool
 
     /// The fields of a `DeviceAppearance` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -5150,6 +5204,11 @@ struct DownloadUtilityRow: Equatable, Sendable, Identifiable {
 
 struct DownloadsRemoved: CoreChange, Equatable, Sendable {
     let downloadIDs: [UUID]
+}
+
+struct DrawnStop: Equatable, Sendable {
+    let color: BrandColor
+    let location: Double
 }
 
 struct DropAroundTab: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
@@ -5929,6 +5988,7 @@ struct FolderState: Equatable, Sendable, Identifiable {
     let madeByTidy: Bool
     let displaySymbol: String
     let displayColor: BrandColor
+    let inkTone: SpaceTextTone
 
     /// The fields of a `FolderState` alone, as a platform builds one to send. The
     /// core resolves the rest when it reads it.
@@ -6792,6 +6852,15 @@ struct LegacySession: Equatable, Sendable {
     var wholeGraph: Data?
     var history: [LegacyHistory]
     var journal: Data?
+}
+
+struct LinearDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let stops: [DrawnStop]
+    let degrees: Double
 }
 
 struct LinkActivation: EngineQuestion, Equatable, Sendable {
@@ -8598,6 +8667,14 @@ struct QuitWithDownloadsAsked: CoreChange, Equatable, Sendable {
     let liveDownloads: Int
 }
 
+struct RadialDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+    let stops: [DrawnStop]
+}
+
 struct ReadArchive: Query, Equatable, Sendable {
     typealias Answer = ImportedSpaces
 
@@ -10202,6 +10279,13 @@ struct SiteZoomPreference: Equatable, Sendable {
     let factor: Double?
 }
 
+struct SolidDrawnFill: Equatable, Sendable {
+    let picked: ColorFill
+    let middle: BrandColor
+    let textTone: SpaceTextTone
+    let label: FillLabel
+}
+
 struct SpaceAlreadyExists: Equatable, Sendable {
     let spaceID: UUID
 
@@ -10461,6 +10545,16 @@ struct SpacePageMenu: Query, Equatable, Sendable {
     let spaceID: UUID
 }
 
+struct SpacePaint: Equatable, Sendable {
+    let wells: [DrawnFill]
+    let slots: [DrawnFill]
+    let crestEntries: [DrawnFill]
+    let primary: BrandColor
+    let toneOverPrimary: SpaceTextTone
+    let toneInLightWindow: SpaceTextTone
+    let toneInDarkWindow: SpaceTextTone
+}
+
 struct SpaceProfileChanged: Equatable, Sendable {
     let spaceID: UUID
 
@@ -10497,6 +10591,7 @@ struct SpaceSettings: Equatable, Sendable {
     let separatesPinnedTabsModifiedAt: Date?
     let protectionModifiedAt: Date?
     let look: SpaceBranding
+    let paint: SpacePaint
     let requiresAuthentication: Bool
 
     /// The fields of a `SpaceSettings` alone, as a platform builds one to send. The
@@ -20537,6 +20632,46 @@ struct ExternalSchemeDisposition: Hashable, Sendable {
         init(kind: Kinds, name: String) {
             self.kind = kind
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `FillLabel`. A member's wire tag is its index in `all`.
+struct FillLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let color = FillLabel(tag: 0, name: "color", title: LocalizedStringResource("Color"))
+    static let gradient = FillLabel(tag: 1, name: "gradient", title: LocalizedStringResource("Gradient"))
+
+    static let all: [FillLabel] = [color, gradient]
+
+    static func named(_ name: String?) -> FillLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FillLabel, rhs: FillLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
         }
     }
 }
@@ -34130,6 +34265,7 @@ struct SpaceBannerPattern: Hashable, Sendable {
 }
 
 /// The members of the core's `SpaceGradientKind`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `drawing`.
 struct SpaceGradientKind: Hashable, Sendable {
     enum Kinds: Sendable {
         case linear
@@ -34141,30 +34277,34 @@ struct SpaceGradientKind: Hashable, Sendable {
     var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var takesDirection: Bool { facts.takesDirection }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource) {
+    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, takesDirection: Bool) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title)
+        facts = Facts(kind: kind, name: name, title: title, takesDirection: takesDirection)
     }
 
     static let linear = SpaceGradientKind(
         tag: 0,
         kind: .linear,
         name: "linear",
-        title: LocalizedStringResource("Linear")
+        title: LocalizedStringResource("Linear"),
+        takesDirection: true
     )
     static let radial = SpaceGradientKind(
         tag: 1,
         kind: .radial,
         name: "radial",
-        title: LocalizedStringResource("Radial")
+        title: LocalizedStringResource("Radial"),
+        takesDirection: false
     )
     static let angular = SpaceGradientKind(
         tag: 2,
         kind: .angular,
         name: "angular",
-        title: LocalizedStringResource("Angular")
+        title: LocalizedStringResource("Angular"),
+        takesDirection: true
     )
 
     static let all: [SpaceGradientKind] = [linear, radial, angular]
@@ -34185,11 +34325,13 @@ struct SpaceGradientKind: Hashable, Sendable {
         let kind: Kinds
         let name: String
         let title: LocalizedStringResource
+        let takesDirection: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource) {
+        init(kind: Kinds, name: String, title: LocalizedStringResource, takesDirection: Bool) {
             self.kind = kind
             self.name = name
             self.title = title
+            self.takesDirection = takesDirection
         }
     }
 }
@@ -35865,6 +36007,7 @@ struct SpaceScheme: Hashable, Sendable {
 }
 
 /// The members of the core's `SpaceTextColorMode`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `forcing`.
 struct SpaceTextColorMode: Hashable, Sendable {
     enum Kinds: Sendable {
         case automatic
@@ -35926,6 +36069,46 @@ struct SpaceTextColorMode: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceTextTone`. A member's wire tag is its index in `all`.
+struct SpaceTextTone: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var readsLight: Bool { facts.readsLight }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, readsLight: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, readsLight: readsLight)
+    }
+
+    static let light = SpaceTextTone(tag: 0, name: "light", readsLight: true)
+    static let dark = SpaceTextTone(tag: 1, name: "dark", readsLight: false)
+
+    static let all: [SpaceTextTone] = [light, dark]
+
+    static func named(_ name: String?) -> SpaceTextTone? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceTextTone, rhs: SpaceTextTone) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let readsLight: Bool
+
+        init(name: String, readsLight: Bool) {
+            self.name = name
+            self.readsLight = readsLight
+        }
+    }
+}
+
 /// The members of the core's `SpaceThemeMode`. A member's wire tag is its index in `all`.
 struct SpaceThemeMode: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -35975,6 +36158,106 @@ struct SpaceThemeMode: Hashable, Sendable {
             self.kind = kind
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SpaceWell`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `reading`, `setting`.
+struct SpaceWell: Hashable, Sendable {
+    let tag: Int
+    var slot: Int { facts.slot }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var caption: LocalizedStringResource { facts.caption }
+    var addTitle: LocalizedStringResource { facts.addTitle }
+    var removeTitle: LocalizedStringResource { facts.removeTitle }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        slot: Int,
+        name: String,
+        title: LocalizedStringResource,
+        caption: LocalizedStringResource,
+        addTitle: LocalizedStringResource,
+        removeTitle: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            slot: slot,
+            name: name,
+            title: title,
+            caption: caption,
+            addTitle: addTitle,
+            removeTitle: removeTitle
+        )
+    }
+
+    static let background = SpaceWell(
+        tag: 0,
+        slot: 0,
+        name: "background",
+        title: LocalizedStringResource("Background"),
+        caption: LocalizedStringResource("The sidebar behind your tabs"),
+        addTitle: LocalizedStringResource("Add Background Color"),
+        removeTitle: LocalizedStringResource("Remove Background Color")
+    )
+    static let accent = SpaceWell(
+        tag: 1,
+        slot: 1,
+        name: "accent",
+        title: LocalizedStringResource("Accent"),
+        caption: LocalizedStringResource("Selected tabs, pins, the address field and the Space picker"),
+        addTitle: LocalizedStringResource("Add Accent Color"),
+        removeTitle: LocalizedStringResource("Remove Accent Color")
+    )
+    static let pattern = SpaceWell(
+        tag: 2,
+        slot: 2,
+        name: "pattern",
+        title: LocalizedStringResource("Pattern"),
+        caption: LocalizedStringResource("The pattern’s last band and the gradient’s end"),
+        addTitle: LocalizedStringResource("Add Pattern Color"),
+        removeTitle: LocalizedStringResource("Remove Pattern Color")
+    )
+
+    static let all: [SpaceWell] = [background, accent, pattern]
+
+    static func named(_ name: String?) -> SpaceWell? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceWell, rhs: SpaceWell) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let slot: Int
+        let name: String
+        let title: LocalizedStringResource
+        let caption: LocalizedStringResource
+        let addTitle: LocalizedStringResource
+        let removeTitle: LocalizedStringResource
+
+        init(
+            slot: Int,
+            name: String,
+            title: LocalizedStringResource,
+            caption: LocalizedStringResource,
+            addTitle: LocalizedStringResource,
+            removeTitle: LocalizedStringResource
+        ) {
+            self.slot = slot
+            self.name = name
+            self.title = title
+            self.caption = caption
+            self.addTitle = addTitle
+            self.removeTitle = removeTitle
         }
     }
 }
@@ -38998,6 +39281,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         access(keyPath: \.displayColor)
         return displayColorStorage
     }
+    var inkTone: SpaceTextTone {
+        access(keyPath: \.inkTone)
+        return inkToneStorage
+    }
 
     @ObservationIgnored private var locationStorage: TabPlacement
     @ObservationIgnored private var titleStorage: String
@@ -39011,6 +39298,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var madeByTidyStorage: Bool
     @ObservationIgnored private var displaySymbolStorage: String
     @ObservationIgnored private var displayColorStorage: BrandColor
+    @ObservationIgnored private var inkToneStorage: SpaceTextTone
 
     var value: FolderState {
         FolderState(
@@ -39026,7 +39314,8 @@ final class FolderStateModel: ObservedModel, Identifiable {
             isGroup: isGroup,
             madeByTidy: madeByTidy,
             displaySymbol: displaySymbol,
-            displayColor: displayColor
+            displayColor: displayColor,
+            inkTone: inkTone
         )
     }
 
@@ -39044,6 +39333,7 @@ final class FolderStateModel: ObservedModel, Identifiable {
         madeByTidyStorage = value.madeByTidy
         displaySymbolStorage = value.displaySymbol
         displayColorStorage = value.displayColor
+        inkToneStorage = value.inkTone
     }
 
     func update(_ value: FolderState) {
@@ -39095,6 +39385,10 @@ final class FolderStateModel: ObservedModel, Identifiable {
         if displayColorStorage != value.displayColor {
             displayColorStorage = value.displayColor
             withMutation(keyPath: \.displayColor) {}
+        }
+        if inkToneStorage != value.inkTone {
+            inkToneStorage = value.inkTone
+            withMutation(keyPath: \.inkTone) {}
         }
     }
 }
@@ -39255,6 +39549,10 @@ final class SpaceSettingsModel: ObservedModel {
         access(keyPath: \.look)
         return lookStorage
     }
+    var paint: SpacePaint {
+        access(keyPath: \.paint)
+        return paintStorage
+    }
     var requiresAuthentication: Bool {
         access(keyPath: \.requiresAuthentication)
         return requiresAuthenticationStorage
@@ -39275,6 +39573,7 @@ final class SpaceSettingsModel: ObservedModel {
     @ObservationIgnored private var separatesPinnedTabsModifiedAtStorage: Date?
     @ObservationIgnored private var protectionModifiedAtStorage: Date?
     @ObservationIgnored private var lookStorage: SpaceBranding
+    @ObservationIgnored private var paintStorage: SpacePaint
     @ObservationIgnored private var requiresAuthenticationStorage: Bool
 
     var value: SpaceSettings {
@@ -39294,6 +39593,7 @@ final class SpaceSettingsModel: ObservedModel {
             separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt,
             protectionModifiedAt: protectionModifiedAt,
             look: look,
+            paint: paint,
             requiresAuthentication: requiresAuthentication
         )
     }
@@ -39314,6 +39614,7 @@ final class SpaceSettingsModel: ObservedModel {
         separatesPinnedTabsModifiedAtStorage = value.separatesPinnedTabsModifiedAt
         protectionModifiedAtStorage = value.protectionModifiedAt
         lookStorage = value.look
+        paintStorage = value.paint
         requiresAuthenticationStorage = value.requiresAuthentication
     }
 
@@ -39377,6 +39678,10 @@ final class SpaceSettingsModel: ObservedModel {
         if lookStorage != value.look {
             lookStorage = value.look
             withMutation(keyPath: \.look) {}
+        }
+        if paintStorage != value.paint {
+            paintStorage = value.paint
+            withMutation(keyPath: \.paint) {}
         }
         if requiresAuthenticationStorage != value.requiresAuthentication {
             requiresAuthenticationStorage = value.requiresAuthentication
