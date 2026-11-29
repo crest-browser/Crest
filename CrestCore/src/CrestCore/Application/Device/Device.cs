@@ -126,6 +126,7 @@ internal sealed partial class Device {
         searchCatalog = records.SearchCatalog;
         RestoreContentBlocking(records);
         pages = records.Pages;
+        appearance = records.Appearance;
         downloads.AddRange(records.Downloads);
         syncsWithICloud = records.SyncsWithICloud;
         chosenSiteControlTopActions = RestoredSiteControlTopActions(records.SiteControlTopActions, platform);
@@ -372,7 +373,8 @@ internal sealed partial class Device {
         Downloads = [.. downloads],
         SyncsWithICloud = syncsWithICloud,
         SiteControlTopActions = chosenSiteControlTopActions?.Actions ?? [],
-        SiteZoom = [.. keptSiteZoom.Choices]
+        SiteZoom = [.. keptSiteZoom.Choices],
+        Appearance = appearance
     };
 
     #endregion

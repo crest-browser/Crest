@@ -200,10 +200,16 @@ internal sealed class DevicePart {
         (records, other) => records.SiteZoom.SequenceEqual(other.SiteZoom),
         (store, records, _) => store.WriteSiteZoom(records.SiteZoom));
 
+    /// How Crest looks on this device, as one document.
+    public static readonly DevicePart Appearance = new(
+        ["CREATE TABLE IF NOT EXISTS device_appearance (id INTEGER PRIMARY KEY CHECK (id = 0), document TEXT NOT NULL)"],
+        (records, other) => records.Appearance.Equals(other.Appearance),
+        (store, records, _) => store.WriteAppearance(records.Appearance));
+
     public static IReadOnlyList<DevicePart> All { get; } = [
         Windows, Reopening, SitePermissions, SiteEngines, DefaultEngine, Shortcuts, Links, SetupDraft, SetupCompleted, Adoptions,
         TabGroups, PaletteMemories, SearchCatalog, Agents, ReopeningPages, LaunchedRelease, ContentBlockingLevel, FilterListChoices,
-        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions, SiteZoom
+        BlockingSites, CustomFilterLists, CustomFilters, Pages, Downloads, SyncsWithICloud, SiteControlTopActions, SiteZoom, Appearance
     ];
 
     #endregion

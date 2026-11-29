@@ -153,8 +153,20 @@ internal sealed class SqliteConnection : IDisposable {
         Downloads = ReadDownloads(),
         SyncsWithICloud = ReadSyncsWithICloud(),
         SiteControlTopActions = ReadSiteControlTopActions(),
-        SiteZoom = ReadSiteZoom()
+        SiteZoom = ReadSiteZoom(),
+        Appearance = ReadAppearance()
     };
+
+    /// How Crest looks on this device, or as a device starts until the store
+    /// keeps it.
+    private DeviceAppearance ReadAppearance() => DeviceAppearanceDocument.Read(KeptAppearance());
+
+    /// The appearance document the store holds, or null before it holds one.
+    private string? KeptAppearance() {
+        string? document = null;
+        Rows("SELECT document FROM device_appearance", statement => document = Sqlite.ColumnText(statement, 0));
+        return document;
+    }
 
     /// How this device shows pages, or the defaults until the store keeps
     /// them. A background activity this build does not know keeps its
@@ -658,6 +670,14 @@ internal sealed class SqliteConnection : IDisposable {
                 Bind(statement, 4, choice.Engine.Name);
                 Checked(Sqlite.sqlite3_bind_int64(statement, 5, index));
             });
+    }
+
+    /// How Crest looks on this device, over the document the store holds, so
+    /// what a later build added to it stays.
+    internal void WriteAppearance(DeviceAppearance appearance) {
+        string document = DeviceAppearanceDocument.Write(appearance, KeptAppearance());
+        Execute("DELETE FROM device_appearance");
+        Insert("INSERT INTO device_appearance(id, document) VALUES(0,?)", statement => Bind(statement, 1, document));
     }
 
     /// The zoom each profile keeps for its hosts, least recent first.
