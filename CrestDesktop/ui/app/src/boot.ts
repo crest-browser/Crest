@@ -33,6 +33,7 @@ import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@c
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison-guests";
+import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
 import { startFilterListUpdates } from "./filter-lists";
 import { registerPracticeTabs } from "./guide/practice";
@@ -116,6 +117,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     let core: CrestCore;
     let bridge: DevSocketTransport | null = null;
     let engine: DevEngine | null = null;
+    let development: DevelopmentWorkspace | null = null;
     let windowId: string;
     let workspaceKind = WorkspaceKind.practice;
     let launches = false;
@@ -142,8 +144,10 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         bridge = new DevSocketTransport(bridgeUrl);
         const binding = guests ?? (engine = new DevEngine());
         // The development engine answers what the interface asks its pages
-        // directly; the comparison's guests do not.
+        // directly, and opens the workspace the address asks for; the
+        // comparison's guests do neither.
         core = await CrestCore.start(engine?.carrying(bridge) ?? bridge, configuration);
+        development = engine && DevelopmentWorkspace.chosenBy(new URLSearchParams(location.search));
         await core.registerEngine(
             {
                 kind: EngineKind.chromium,
@@ -160,7 +164,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
             binding,
         );
     }
-    const { changes: opened, created } = await openWorkspace(core, workspaceKind);
+    const { changes: opened, created } = await (development?.open(core) ?? openWorkspace(core, workspaceKind));
     const workspace = opened.find((change): change is WorkspaceOpened => change.$kind === "WorkspaceOpened");
     if (!workspace) throw new Error("The core opened no workspace.");
     // Only a session this launch had to create meets first-run Setup: Windows
@@ -195,6 +199,13 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         // Setup's: this window shows Setup, and the windows open once it finishes.
         if (plan.setup) setup.current = { entry: plan.setup, plan };
         else await reopenLaunchWindows(shell, plan);
+    }
+    // A development window asked to start in first-run Setup is held for it as
+    // the launch's window is, under the identity the core gives that window.
+    const held = development ? await development.heldLaunch(core) : null;
+    if (held) {
+        windowId = held.plan.startupWindowId;
+        setup.current = held;
     }
     if (!setup.current) {
         // Crest's own windows are saved windows, which the next launch reopens as
@@ -242,11 +253,13 @@ export async function boot(bridgeUrl: string): Promise<Session> {
 export async function openHeldLaunch(session: Session, showingSpaceId: string | null) {
     const held = session.setup.current;
     if (!held) return;
+    // Crest's own window is a saved window; a development window, whose
+    // workspace keeps nothing, starts afresh as it does without Setup.
     await session.core.send(
         OpenWindow({
             windowId: session.windowId,
             workspaceId: session.workspaceId,
-            saved: true,
+            saved: session.shell !== null,
             copyingWindowId: null,
             showingSpaceId,
             showingTabs: [],
