@@ -1,24 +1,27 @@
 import { untrack } from "svelte";
 
 import {
-    type PaletteCommand,
-    type PaletteSettingsPage,
-    SettingsDestination,
+    type PaletteOrigin,
+    type PaletteSpaceMove,
+    PaletteSurface,
+    type SettingsDestination,
     type ShortcutCommand,
+    type ShortcutModifiers,
     TabSurface,
 } from "@crest/contracts";
-import type { CrestCore } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import type { SettingsDestinations } from "../settings/SettingsDestinations";
+import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { ShownPage } from "../shell/ShownPage";
 import type { WindowCommands } from "../shell/WindowCommands";
 import type { WindowContents } from "../shell/WindowContents.svelte";
+import { spacePager } from "../spaces/space-pager";
 import type { WindowClipboard } from "../WindowClipboard";
-import { type HeldKeys, type PaletteHost, PaletteModel } from "./palette-model";
-import { suggestionFetcher } from "./suggestions";
+import { type PaletteHost, PaletteInteraction } from "./PaletteInteraction.svelte";
+import { PaletteMorph } from "./PaletteMorph.svelte";
+import { PaletteSpaceHandoff } from "./PaletteSpaceHandoff";
 
 // #region Types
 
@@ -41,20 +44,20 @@ export interface StartPageFocus {
 export class WindowPalette implements PaletteHost {
     // #region Variables
 
-    private readonly session: Session;
+    /** The window session whose palette this owns. */
+    public readonly session: Session;
     private readonly contents: WindowContents;
     private readonly settings: WindowSettings;
     private readonly windowCommands: WindowCommands;
     private readonly clipboard: WindowClipboard;
     private readonly modifiers: HeldModifiers;
-    private readonly destinations: SettingsDestinations;
-    private opensNewTab = false;
-    private openedSpaceId = "";
-    private openedTabId: string | null = null;
-    private openedPageId: string | null = null;
+    private opensNewTab: boolean;
+
+    /** The handoff shared by the overlay and its address fields. */
+    public readonly morph: PaletteMorph;
 
     /** The palette over the window, or null while none shows. */
-    public model = $state.raw<PaletteModel | null>(null);
+    public model = $state.raw<PaletteInteraction | null>(null);
 
     /** A request for the Start Page's own palette to start over, for the tab it names. */
     public startPageFocus = $state.raw<StartPageFocus>({ tabId: null, count: 0 });
@@ -64,53 +67,16 @@ export class WindowPalette implements PaletteHost {
         return this.model !== null;
     }
 
-    public get core(): CrestCore {
-        return this.session.core;
+    /** The exact opening mask supplied by the window's held keys. */
+    public get held(): ShortcutModifiers {
+        return this.modifiers.mask;
     }
-
-    public get windowId(): string {
-        return this.session.windowId;
-    }
-
-    public get workspaceId(): string {
-        return this.session.workspaceId;
-    }
-
-    /** The Space the window showed when the palette opened. */
-    public get spaceId(): string {
-        return this.openedSpaceId;
-    }
-
-    public get tabId(): string | null {
-        return this.openedTabId;
-    }
-
-    public get pageId(): string | null {
-        return this.openedPageId;
-    }
-
-    /** The modifier keys held in the window now, which the palette reads as it opens, a moment after its keys. */
-    public get heldKeys(): HeldKeys {
-        return this.modifiers;
-    }
-
-    /** The commands the palette lists, as the window offers them. */
-    public get commands(): readonly PaletteCommand[] {
-        return this.windowCommands.paletteCommands;
-    }
-
-    /** The pages of Settings the palette finds, as the core's catalog offers them here. */
-    public get settingsPages(): readonly PaletteSettingsPage[] {
-        return this.destinations.palettePages;
-    }
-
-    /** Fetches the search engine's suggestions, where Crest's Chromium can; a development window has none. */
-    public readonly fetchSuggestions: ((address: string) => Promise<readonly string[]>) | undefined;
 
     // #endregion
 
     // #region Constructors
 
+    /** Binds the existing window services used by palette moves. */
     public constructor(
         session: Session,
         contents: WindowContents,
@@ -125,9 +91,8 @@ export class WindowPalette implements PaletteHost {
         this.windowCommands = commands;
         this.clipboard = clipboard;
         this.modifiers = modifiers;
-        this.destinations = session.settingsCatalog;
-        // Crest's Chromium fetches the search engine's suggestions, as the Mac app does.
-        this.fetchSuggestions = suggestionFetcher(session.shell);
+        this.opensNewTab = false;
+        this.morph = new PaletteMorph(session.appearance);
         $effect(() => this.dismissWhenMoved());
     }
 
@@ -157,24 +122,43 @@ export class WindowPalette implements PaletteHost {
     /** Opens the palette with nothing typed, or gives a Start Page's own palette the keyboard. */
     public openNewTab(): void {
         if (this.startPageTakesNewTab()) return;
-        this.open(true, { kind: "newTab" });
+        this.open(true, "");
     }
 
-    /** Opens the palette on `address`, or on the shown tab's address when none is given. */
+    /** Opens the palette on the given address or that of the shown tab. */
     public openLocation(address: string | null): void {
-        const typed = address ?? this.contents.tab?.url ?? this.contents.page?.live.url ?? "";
-        this.open(false, { kind: "editLocation", address: typed });
+        this.open(false, address ?? this.contents.tab?.url ?? this.contents.page?.live.url ?? "");
     }
 
-    private open(opensNewTab: boolean, mode: ConstructorParameters<typeof PaletteModel>[1]): void {
+    private open(opensNewTab: boolean, text: string): void {
         const space = this.contents.space;
         if (!space) return;
         this.model?.close();
         this.opensNewTab = opensNewTab;
-        this.openedSpaceId = space.id;
-        this.openedTabId = this.contents.tabId;
-        this.openedPageId = this.contents.page?.id ?? null;
-        this.model = new PaletteModel(this, mode);
+        this.model = new PaletteInteraction(
+            this,
+            {
+                windowId: this.session.windowId,
+                spaceId: space.id,
+                tabId: this.contents.tabId,
+                pageId: this.contents.page?.id ?? null,
+                surface: opensNewTab ? PaletteSurface.newTab : PaletteSurface.location,
+            },
+            text,
+            true,
+        );
+    }
+
+    /** Prepares a card's resting field while the pager keeps the card mounted. */
+    public forCard(spaceId: string, tabId: string, standIn: boolean): PaletteInteraction {
+        const origin: PaletteOrigin = {
+            windowId: this.session.windowId,
+            spaceId,
+            tabId,
+            pageId: null,
+            surface: standIn ? PaletteSurface.preview : PaletteSurface.embedded,
+        };
+        return new PaletteInteraction(this, origin, "", !standIn);
     }
 
     /** On a Start Page, New Tab puts the overlay away and gives the page's own palette the keyboard, starting over. */
@@ -199,29 +183,59 @@ export class WindowPalette implements PaletteHost {
         requestAnimationFrame(() => this.model === null && ShownPage.focus());
     }
 
-    /** Runs a command the person picked, once the palette is away, so it acts on the window behind it. */
-    public runCommand(command: ShortcutCommand): void {
-        this.windowCommands.runFromPalette(command);
+    /** Puts an overlay model away, leaving the Start Page's own field in place. */
+    public dismissModel(model: PaletteInteraction): void {
+        if (this.model === model) this.dismiss();
     }
 
-    /** Copies an answer the palette gives, such as the calculator's. */
+    /** Checks the window still shows the origin that will perform a move. */
+    public canAct(model: PaletteInteraction): boolean {
+        if (model.origin.surface === PaletteSurface.preview) return false;
+        if (model.origin.surface === PaletteSurface.embedded && this.model) return false;
+        return (
+            model.origin.spaceId === this.contents.space?.id &&
+            model.origin.tabId === this.contents.tabId &&
+            (!model.origin.pageId || model.origin.pageId === this.contents.page?.id) &&
+            (model.origin.surface === PaletteSurface.embedded || this.model === model)
+        );
+    }
+
+    /** Runs a picked command and returns the window's acceptance. */
+    public runCommand(command: ShortcutCommand): Promise<boolean> {
+        return this.windowCommands.runFromPalette(command);
+    }
+
+    /** Copies a literal through the window's clipboard. */
     public copy(text: string): void {
         this.clipboard.copyText(text);
     }
 
-    /** Opens Settings at the page the palette's Settings Pages named. */
-    public openSettings(page: string): void {
-        this.dismiss();
-        const destination = SettingsDestination.named(page);
-        if (destination) this.settings.openPage(destination);
+    /** Requests the named page and reports whether the Settings presenter accepted it. */
+    public openSettings(destination: SettingsDestination): boolean {
+        const previous = SettingsRequests.shared.current;
+        this.settings.openPage(destination);
+        return SettingsRequests.shared.current !== previous;
     }
 
-    /** Another Space or tab puts the palette away. */
+    /** Commits a Space selection once at the pager handoff. */
+    public async showSpace(move: PaletteSpaceMove): Promise<boolean> {
+        const handoff = new PaletteSpaceHandoff(this.session.core, move);
+        if (!spacePager.lead(move.spaceId, true, handoff)) handoff.commit();
+        return handoff.accepted;
+    }
+
+    /** Another Space or tab puts the overlay away. */
     private dismissWhenMoved(): void {
         const spaceId = this.contents.space?.id;
         const tabId = this.contents.tabId;
+        const pageId = this.contents.page?.id;
         untrack(() => {
-            if (this.model && (this.openedSpaceId !== spaceId || this.openedTabId !== tabId)) this.dismiss();
+            const origin = this.model?.origin;
+            if (
+                origin &&
+                (origin.spaceId !== spaceId || origin.tabId !== tabId || (origin.pageId && origin.pageId !== pageId))
+            )
+                this.dismiss();
         });
     }
 

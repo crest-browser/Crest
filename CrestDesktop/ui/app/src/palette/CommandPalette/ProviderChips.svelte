@@ -1,32 +1,35 @@
 <script lang="ts">
+    import { PaletteLabel } from "@crest/contracts";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { type PaletteModel, providerActionTitle } from "../palette-model";
-    import { brandColor, usePaletteVersion } from "./palette-view";
+    import type { PaletteInteraction } from "../PaletteInteraction.svelte";
+    import { PaletteOfferViews } from "./PaletteOfferViews";
     import ProviderIcon from "./ProviderIcon.svelte";
 
-    /** The providers what is typed names, as chips under the field; clicking one enters it. */
-    let { model }: { model: PaletteModel } = $props();
-
-    const providers = $derived.by(() => (usePaletteVersion(model), model.providerChips));
+    /** The provider chips and actions supplied by the core. */
+    let { model }: { model: PaletteInteraction } = $props();
+    const offers = new PaletteOfferViews(null);
+    const offered = $derived(offers.present(model.tabWithoutCompletion)?.provider?.provider.name);
 </script>
 
-<div class="palette-provider-chips" role="group" aria-label="Search providers">
-    {#each providers as provider, index (provider.name)}
+<div class="palette-provider-chips" role="group" aria-label={PaletteLabel.providersTitle.text}>
+    {#each model.chips as chip (chip.provider.name)}
         <button
             type="button"
             class="palette-chip interactive"
-            style:--chip-tint={brandColor(provider.color)}
-            title={providerActionTitle(provider)}
+            style:--chip-tint={PaletteOfferViews.tint(chip.provider.color)}
+            title={chip.title}
+            aria-label={chip.title}
             onmousedown={(event) => event.preventDefault()}
-            onclick={() => model.enterProvider(provider)}
+            onclick={() => model.perform(chip.enter)}
         >
-            <ProviderIcon {provider} />
-            {#if provider.shortcuts[0]}
-                <span class="palette-chip-title shortcut">{provider.shortcuts[0]}</span>
+            <ProviderIcon provider={chip.provider} />
+            {#if chip.provider.shortcuts[0]}
+                <span class="palette-chip-title shortcut">{chip.provider.shortcuts[0]}</span>
             {:else}
-                <span class="palette-chip-title">{provider.title}</span>
+                <span class="palette-chip-title">{chip.provider.title}</span>
             {/if}
-            {#if index === 0}
+            {#if offered === chip.provider.name}
                 <SymbolIcon name="arrow.right.to.line" size={10} />
             {/if}
         </button>

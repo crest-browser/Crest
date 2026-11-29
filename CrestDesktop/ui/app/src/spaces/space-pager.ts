@@ -316,6 +316,14 @@ interface Settling {
     began: number | null;
 }
 
+/** A pick that the pager commits at the same handoff as a normal Space selection. */
+export interface SpaceSelection {
+    /** Commits the pick once the pager hands off. */
+    commit(): void;
+    /** Drops a pick when its slide is replaced. */
+    cancel(): void;
+}
+
 interface Motion {
     readonly originId: string;
     targetId: string | null;
@@ -327,6 +335,7 @@ interface Motion {
     direction: number;
     settling: Settling | null;
     commitsSelection: boolean;
+    selection?: SpaceSelection;
     /** Pages an interrupted slide still shows part of, kept on the strip until this one ends. */
     carried?: readonly string[];
 }
@@ -463,11 +472,18 @@ class SpacePager {
      * does, so the window draws the new Space at rest; `commitNow` asks at once
      * for a command that can't wait for it.
      */
-    lead(target: string, commitsAtEnd = false): boolean {
+    lead(target: string, commitsAtEnd = false, selection?: SpaceSelection): boolean {
         if (this.#locked || reducesMotion() || !this.#ids.includes(target) || target === this.#expectedId) return false;
         const heading = this.#motion?.settling?.destinationId;
         // Already on its way there, as a second click on the same crest finds it.
-        if (heading === target) return true;
+        if (heading === target) {
+            if (selection && this.#motion) {
+                this.#motion.selection?.cancel();
+                this.#motion.selection = selection;
+                this.#motion.commitsSelection = true;
+            }
+            return true;
+        }
         const continues = heading && !this.#jump ? this.#stepBetween(heading, target) : null;
         if (heading && continues) {
             this.#continue(heading, target, continues);
@@ -485,8 +501,12 @@ class SpacePager {
             }
             this.#animate(origin, target, step, false);
         }
-        if (commitsAtEnd && this.#motion) this.#motion.commitsSelection = true;
-        else this.#expectedId = target;
+        if (commitsAtEnd && this.#motion) {
+            this.#motion.commitsSelection = true;
+            this.#motion.selection = selection;
+        } else {
+            this.#expectedId = target;
+        }
         if (this.#holds.size === 0 && this.#prepared.includes(target)) this.#startSettleClock(performance.now());
         this.#publish();
         return true;
@@ -503,13 +523,16 @@ class SpacePager {
         const destination = motion?.settling?.destinationId;
         if (!motion || !destination || !motion.commitsSelection) return null;
         motion.commitsSelection = false;
-        if (destination === (this.#expectedId ?? this.#selectedId)) return null;
+        if (destination === (this.#expectedId ?? this.#selectedId)) {
+            motion.selection?.cancel();
+            return null;
+        }
         this.#expectedId = destination;
         const confirmed = new Promise<void>((resolve) => {
             this.#confirmations.push(resolve);
             setTimeout(resolve, 500);
         });
-        this.#select(destination);
+        this.#sendSelection(destination, motion.selection);
         return confirmed;
     }
 
@@ -595,6 +618,7 @@ class SpacePager {
         this.#jump = null;
         this.#arrange();
         this.#presentedId = origin;
+        previous?.selection?.cancel();
         this.#motion = {
             originId: origin,
             targetId: null,
@@ -706,6 +730,7 @@ class SpacePager {
         const index = this.#order.indexOf(heading);
         const offset = position - placedIndex(index, position, this.#order.length);
         this.#presentedId = heading;
+        this.#motion?.selection?.cancel();
         this.#motion = {
             originId: heading,
             targetId: destination,
@@ -780,13 +805,25 @@ class SpacePager {
         const committed = this.#expectedId ?? this.#selectedId;
         if (motion?.commitsSelection && destination !== committed) {
             this.#expectedId = destination;
-            this.#select(destination);
+            this.#sendSelection(destination, motion.selection);
+        } else {
+            motion?.selection?.cancel();
         }
         this.#publish();
     }
 
+    // #region Actions - Selection handoff
+
+    #sendSelection(destination: string, selection: SpaceSelection | undefined): void {
+        if (selection) selection.commit();
+        else this.#select(destination);
+    }
+
+    // #endregion
+
     #cancel() {
         this.#stopClock();
+        this.#motion?.selection?.cancel();
         this.#motion = null;
         this.#jump = null;
         this.#arrange();

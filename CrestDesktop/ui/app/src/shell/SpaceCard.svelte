@@ -3,7 +3,6 @@
 
     import type { Session } from "../boot";
     import type { StartPageFocus } from "../palette/WindowPalette.svelte";
-    import type { WindowClipboard } from "../WindowClipboard";
     import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import type { WindowCommands } from "./WindowCommands";
@@ -19,9 +18,8 @@
         /** Whether a tab is taking a Peek's page, which no card opens another page for meanwhile. */
         readonly adopting: { readonly current: boolean };
         readonly entries: number;
-        /** The window's commands, which a Start Page's palette lists and runs. */
+        /** The window's command owner, which also hosts a Start Page's palette. */
         readonly commands: WindowCommands;
-        readonly clipboard: WindowClipboard;
         readonly bindings: readonly ShortcutBinding[];
         /** Whether the overlay palette covers the cards. */
         readonly obscured: boolean;
@@ -44,8 +42,6 @@
     import { NativeView, Navigate, OpenPage, PagePresentation, type PageState, TabSurface } from "@crest/contracts";
 
     import GettingStartedView from "../guide/GettingStartedView.svelte";
-    import { PaletteModel } from "../palette/palette-model";
-    import { suggestionFetcher } from "../palette/suggestions";
     import SettingsView from "../settings/SettingsView.svelte";
     import { useSpacePager } from "../spaces/space-pager";
     import { coreState } from "../use-core";
@@ -178,33 +174,10 @@
     // A palette starts over only for another tab, Space or focus request.
     const palette = $derived.by(() => {
         if (!showsStartPage) return null;
+        const standIn = passive && tab?.surface === TabSurface.webPage;
         const shown = { spaceId, tabId, commands: host.commands };
         void focusCount;
-        return untrack(() => {
-            const { session, clipboard } = host;
-            return new PaletteModel(
-                {
-                    core: session.core,
-                    // Crest's Chromium fetches the search engine's suggestions, as the Mac app does.
-                    fetchSuggestions: suggestionFetcher(session.shell),
-                    windowId: session.windowId,
-                    workspaceId: session.workspaceId,
-                    spaceId: shown.spaceId,
-                    tabId: shown.tabId,
-                    pageId: null,
-                    get commands() {
-                        return shown.commands.paletteCommands;
-                    },
-                    runCommand: (command) => shown.commands.run(command),
-                    // The page's palette opens only in its own tab, whatever keys are held.
-                    heldKeys: { control: false, shift: false, alt: false },
-                    copy: (text) => clipboard.copyText(text),
-                    // The page's palette stays where it is.
-                    dismiss: () => {},
-                },
-                { kind: "startPage" },
-            );
-        });
+        return untrack(() => shown.commands.palette.forCard(shown.spaceId, shown.tabId, standIn));
     });
     $effect(() => {
         const model = palette;

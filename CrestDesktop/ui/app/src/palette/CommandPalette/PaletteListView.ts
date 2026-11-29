@@ -1,0 +1,102 @@
+import type { PaletteRankedRow, ShortcutBinding, TabState } from "@crest/contracts";
+
+import type { PaletteInteraction } from "../PaletteInteraction.svelte";
+
+// #region Types
+
+/** Window presentation data for a palette and its result rows. */
+export interface PaletteProps {
+    readonly model: PaletteInteraction;
+    readonly bindings: readonly ShortcutBinding[];
+    readonly tabs: readonly TabState[];
+}
+
+// #endregion
+
+/** Gives the core's ordered rows their DOM identities, keyboard scroll and pointer movement. */
+export class PaletteListView {
+    // #region Static Variables
+
+    /** The Mac's command palette dimensions in CSS pixels. */
+    public static readonly metrics = {
+        maximumResultAreaHeight: 390,
+        minimumResultAreaHeight: 82,
+        reservedHeight: 117,
+        fieldHeight: 68,
+        cardPadding: 24,
+        maximumCardWidth: 720,
+    };
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly model: PaletteInteraction;
+    private pressed: PaletteRankedRow | null;
+    private point: { readonly x: number; readonly y: number } | null;
+
+    /** The DOM ID of the list controlled by the field. */
+    public readonly id: string;
+
+    /** The current active descendant, when a current row is selected. */
+    public get activeOption(): string | undefined {
+        const row = this.model.rows.find((item) => item.id === this.model.selectedId);
+        return row ? this.option(row) : undefined;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Keeps the list's pointer samples for the lifetime of its palette. */
+    public constructor(model: PaletteInteraction, id: string) {
+        this.model = model;
+        this.id = id;
+        this.point = null;
+        this.pressed = null;
+    }
+
+    // #endregion
+
+    // #region Actions - Rows
+
+    /** The DOM ID of a row, as the field names it. */
+    public option(row: PaletteRankedRow): string {
+        return `${this.id}-option-${this.index(row)}`;
+    }
+
+    /** The position of the row in keyboard order. */
+    public index(row: PaletteRankedRow): number {
+        return this.model.rows.indexOf(row);
+    }
+
+    /** Scrolls only for keyboard movement. */
+    public scroll(element: HTMLDivElement | undefined): void {
+        const selected = this.activeOption;
+        if (selected) element?.ownerDocument.getElementById(selected)?.scrollIntoView({ block: "nearest" });
+    }
+
+    /** Selects a current row only after the physical pointer moved. */
+    public hover(row: PaletteRankedRow, event: MouseEvent): void {
+        const previous = this.point;
+        this.point = { x: event.clientX, y: event.clientY };
+        if (previous?.x === event.clientX && previous.y === event.clientY) return;
+        if (!previous && event.movementX === 0 && event.movementY === 0) return;
+        this.model.hover(row);
+    }
+
+    /** Keeps the field focused and binds a pointer press to this row object. */
+    public press(row: PaletteRankedRow, event: MouseEvent): void {
+        event.preventDefault();
+        this.pressed = row;
+    }
+
+    /** Activates a pointer press only if the same frame row still owns it. */
+    public click(row: PaletteRankedRow, event: MouseEvent): void {
+        const pressed = this.pressed;
+        this.pressed = null;
+        if (event.detail === 0 || pressed === row) this.model.activate(row);
+    }
+
+    // #endregion
+}

@@ -249,14 +249,8 @@
     }
   },
   "app/src/palette/CommandPalette/CommandPalette.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
     "crest/thin-component": {
-      "count": 10
+      "count": 8
     }
   },
   "app/src/palette/CommandPalette/ProviderIcon.svelte": {
@@ -269,93 +263,9 @@
       "count": 2
     }
   },
-  "app/src/palette/CommandPalette/Row.svelte": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    }
-  },
   "app/src/palette/CommandPalette/SearchField.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
     "crest/thin-component": {
-      "count": 20
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/src/palette/CommandPalette/palette-view.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 3
-    }
-  },
-  "app/src/palette/completion.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 5
-    },
-    "crest/class-regions": {
-      "count": 10
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 4
-    }
-  },
-  "app/src/palette/palette-model.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 22
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 37
-    },
-    "crest/class-regions": {
-      "count": 56
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 4
-    },
-    "crest/no-string-comparison": {
-      "count": 11
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/src/palette/palette-morph.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 8
-    },
-    "crest/no-module-functions": {
-      "count": 19
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    }
-  },
-  "app/src/palette/suggestions.ts": {
-    "crest/no-module-functions": {
-      "count": 3
+      "count": 6
     }
   },
   "app/src/reactive.ts": {
@@ -1004,7 +914,7 @@
       "count": 2
     },
     "crest/thin-component": {
-      "count": 12
+      "count": 11
     }
   },
   "app/src/shell/SplitDivider.svelte": {

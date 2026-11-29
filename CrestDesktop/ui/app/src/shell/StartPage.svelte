@@ -1,8 +1,8 @@
 <script lang="ts">
-    import type { ShortcutBinding, TabState } from "@crest/contracts";
+    import { PaletteLabel, type ShortcutBinding, type TabState } from "@crest/contracts";
 
     import { EmbeddedPalette } from "../palette/CommandPalette";
-    import type { PaletteModel } from "../palette/palette-model";
+    import type { PaletteInteraction } from "../palette/PaletteInteraction.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AppIcon from "./AppIcon.svelte";
 
@@ -22,7 +22,7 @@
         takesFocus = true,
     }: {
         /** The Start Page's palette, or null for a Space's Start Page the pager shows still, as the Mac's preview. */
-        palette: PaletteModel | null;
+        palette: PaletteInteraction | null;
         isPrivate: boolean;
         bindings: readonly ShortcutBinding[];
         tabs: readonly TabState[];
@@ -55,7 +55,7 @@
                 <div class="palette-field">
                     <SymbolIcon name="magnifyingglass" size={19} class="palette-glyph" />
                     <div class="palette-input">
-                        <input readonly tabindex={-1} placeholder="Search or Enter URL…" />
+                        <input readonly tabindex={-1} placeholder={PaletteLabel.placeholder.text} />
                     </div>
                 </div>
             </div>

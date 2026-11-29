@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { useFieldHandedOff } from "../../palette/palette-morph";
+    import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { BlockedPopupNotice } from "../blocked-popups";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
@@ -47,6 +47,7 @@
         activate?: () => void;
     } = $props();
 
+    const morph = PaletteMorph.withinWindow();
     const shown = $derived(addressPresentation(address));
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
@@ -54,7 +55,7 @@
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
 <div
-    class={`address-field${focused && useFieldHandedOff() ? " handed-off" : ""}${loading ? " loading" : ""}`}
+    class={`address-field${focused && morph?.handedOff ? " handed-off" : ""}${loading ? " loading" : ""}`}
     style:--field-accent={accent}
 >
     <span class="address-progress" aria-hidden="true"></span>

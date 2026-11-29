@@ -1,4 +1,4 @@
-import type { HeldKeys } from "../palette/palette-model";
+import { ShortcutModifiers } from "@crest/contracts";
 
 /**
  * The modifier keys held in the window now, as the Mac reads the event's
@@ -8,12 +8,13 @@ import type { HeldKeys } from "../palette/palette-model";
  * it as it opens, a moment after the keys that opened it, so it knows a
  * modifier is already held; Clear beside the open tabs reads Alt.
  */
-export class HeldModifiers implements HeldKeys {
+export class HeldModifiers {
     // #region Variables
 
     private controlHeld = $state(false);
     private shiftHeld = $state(false);
     private altHeld = $state(false);
+    private metaHeld = $state(false);
 
     /** Whether Ctrl is held. */
     public get control(): boolean {
@@ -27,6 +28,16 @@ export class HeldModifiers implements HeldKeys {
     /** Whether Alt is held. */
     public get alt(): boolean {
         return this.altHeld;
+    }
+
+    /** The opening mask in the core's platform-neutral shortcut vocabulary. */
+    public get mask(): ShortcutModifiers {
+        return (
+            (this.control ? ShortcutModifiers.Command : ShortcutModifiers.None) |
+            (this.shift ? ShortcutModifiers.Shift : ShortcutModifiers.None) |
+            (this.alt ? ShortcutModifiers.Option : ShortcutModifiers.None) |
+            (this.metaHeld ? ShortcutModifiers.Control : ShortcutModifiers.None)
+        );
     }
 
     // #endregion
@@ -65,12 +76,14 @@ export class HeldModifiers implements HeldKeys {
         this.controlHeld = event.ctrlKey;
         this.shiftHeld = event.shiftKey;
         this.altHeld = event.altKey;
+        this.metaHeld = event.metaKey;
     }
 
     private letGo(): void {
         this.controlHeld = false;
         this.shiftHeld = false;
         this.altHeld = false;
+        this.metaHeld = false;
     }
 
     // #endregion

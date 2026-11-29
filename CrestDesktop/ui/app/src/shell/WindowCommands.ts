@@ -1,6 +1,5 @@
 import {
     type Intent,
-    type PaletteCommand,
     PerformCommand,
     PerformSiteControlAction,
     ShortcutCommand,
@@ -50,21 +49,6 @@ export class WindowCommands {
     /** The window's command palette, which lists and runs these commands. */
     public readonly palette: WindowPalette;
 
-    /**
-     * The commands the palette lists, as the Mac's palette registry does: each
-     * the device offers in the palette, less those that wait until they can
-     * run and the window cannot run now.
-     */
-    public get paletteCommands(): readonly PaletteCommand[] {
-        const state = this.session.core.state;
-        const unavailable = new Set(state.windows.get(this.session.windowId)?.unavailableCommands ?? []);
-        return (state.shortcuts?.bindings ?? [])
-            .map((binding) => binding.command)
-            .filter((command) => command.offersInPalette)
-            .filter((command) => !command.waitsInPaletteUntilAvailable || !unavailable.has(command))
-            .map((command) => ({ command, title: command.title, sectionTitle: command.section.title }));
-    }
-
     // #endregion
 
     // #region Constructors
@@ -109,21 +93,20 @@ export class WindowCommands {
     public run(command: ShortcutCommand, keys: ShortcutKeys | null = null): void {
         const shows = spacePager.commitNow();
         if (shows) {
-            void shows.then(() => this.perform(command, keys));
+            void shows.then(() => this.perform(command, keys, false));
             return;
         }
-        this.perform(command, keys);
+        void this.perform(command, keys, false);
     }
 
-    /** Runs a command picked in the palette, once the palette is away, so it acts on the window behind it. */
-    public runFromPalette(command: ShortcutCommand): void {
-        this.palette.dismiss();
-        this.run(command);
+    /** Runs a picked command through the same owner and reports the core's acceptance. */
+    public runFromPalette(command: ShortcutCommand): Promise<boolean> {
+        return this.perform(command, null, true);
     }
 
     /** Runs a Site Controls action on the page the window's page commands act on. */
     public performSiteControl(action: SiteControlAction): void {
-        this.send(PerformSiteControlAction({ action, context: this.context.current() }));
+        void this.send(PerformSiteControlAction({ action, context: this.context.current() }));
     }
 
     /** Shows the shown Space's Settings, as Ctrl+, does. */
@@ -137,15 +120,15 @@ export class WindowCommands {
         this.peek.closeFromKeyboard();
     }
 
-    private perform(command: ShortcutCommand, keys: ShortcutKeys | null): void {
-        if (selectionTakes(command.name, this.selectionKey(command))) return;
+    private async perform(command: ShortcutCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
+        if (selectionTakes(command.name, this.selectionKey(command))) return false;
         if (this.recentTabs.press(command, keys)) {
             this.palette.dismiss();
-            return;
+            return false;
         }
-        if (this.putsAwayWhatIsInFront(command)) return;
-        if (!command.managesPalette) this.palette.dismiss();
-        this.send(PerformCommand({ command, context: this.context.current() }));
+        if (this.putsAwayWhatIsInFront(command, fromPalette)) return false;
+        if (!fromPalette && !command.managesPalette) this.palette.dismiss();
+        return this.send(PerformCommand({ command, context: this.context.current() }));
     }
 
     /**
@@ -153,9 +136,9 @@ export class WindowCommands {
      * closeTabOrWindow does: an open palette, then a Peek over the tab. Neither
      * is the core's, so the core's rule for the tab comes after.
      */
-    private putsAwayWhatIsInFront(command: ShortcutCommand): boolean {
+    private putsAwayWhatIsInFront(command: ShortcutCommand, fromPalette: boolean): boolean {
         if (command !== ShortcutCommand.closeTabOrWindow) return false;
-        if (this.palette.isOpen) {
+        if (!fromPalette && this.palette.isOpen) {
             this.palette.dismiss();
             return true;
         }
@@ -172,11 +155,14 @@ export class WindowCommands {
         return { code: keys.code, control: keys.control, shift: keys.shift, alt: keys.alt };
     }
 
-    private send(intent: Intent): void {
-        // A refusal means the command had nothing to do; anything else is a bug worth seeing.
-        void this.session.core.send(intent).catch((error: unknown) => {
+    private async send(intent: Intent): Promise<boolean> {
+        try {
+            await this.session.core.send(intent);
+            return true;
+        } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
-        });
+            return false;
+        }
     }
 
     // #endregion

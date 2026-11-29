@@ -1,6 +1,6 @@
 <script lang="ts">
-    import { useOverlayPresent } from "../palette-morph";
-    import { metrics, type PaletteProps, usePaletteVersion } from "./palette-view";
+    import { PaletteMorph } from "../PaletteMorph.svelte";
+    import { PaletteListView, type PaletteProps } from "./PaletteListView";
     import ProviderChips from "./ProviderChips.svelte";
     import ResultList from "./ResultList.svelte";
     import SearchField from "./SearchField.svelte";
@@ -24,20 +24,24 @@
         readonly takesFocus: boolean;
     } = $props();
     const listId = $props.id();
-
-    const chips = $derived.by(() => (usePaletteVersion(model), model.providerChips));
-    const showsResults = $derived.by(
-        () => (usePaletteVersion(model), model.groups.some((group) => group.items.length > 0)),
-    );
+    const list = $derived(new PaletteListView(model, listId));
+    const morph = PaletteMorph.withinWindow();
+    const showsResults = $derived(model.rows.length > 0);
 </script>
 
-<div class={["palette-card embedded", useOverlayPresent() && "overlaid"]} aria-hidden={obscured || undefined}>
-    <SearchField {model} embedded {takesFocus} {listId} />
-    {#if chips.length > 0}
+<div class={["palette-card embedded", morph?.overlayPresent && "overlaid"]} aria-hidden={obscured || undefined}>
+    <SearchField {model} embedded {takesFocus} {list} />
+    {#if model.chips.length > 0}
         <ProviderChips {model} />
     {/if}
     {#if showsResults}
         <div class="palette-divider"></div>
-        <ResultList {model} {bindings} {tabs} {listId} size={{ maxHeight: metrics.maximumResultAreaHeight }} />
+        <ResultList
+            {model}
+            {bindings}
+            {tabs}
+            {list}
+            size={{ maxHeight: PaletteListView.metrics.maximumResultAreaHeight }}
+        />
     {/if}
 </div>

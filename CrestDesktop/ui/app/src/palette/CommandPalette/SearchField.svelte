@@ -1,301 +1,160 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { PaletteScope, SearchProvider } from "@crest/contracts";
+    import { PaletteLabel, type PaletteScope, type SearchProvider } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { type PaletteModel, providerActionTitle } from "../palette-model";
-    import { brandColor, paletteOptionId, usePaletteVersion } from "./palette-view";
+    import type { PaletteInteraction } from "../PaletteInteraction.svelte";
+    import { PaletteInput } from "./PaletteInput.svelte";
+    import type { PaletteListView } from "./PaletteListView";
+    import { type PaletteOffer, PaletteOfferViews } from "./PaletteOfferViews";
     import ProviderIcon from "./ProviderIcon.svelte";
 
     let {
         model,
+        list,
         embedded,
         inline = false,
         takesFocus = true,
-        listId,
     }: {
-        model: PaletteModel;
+        model: PaletteInteraction;
+        list: PaletteListView;
         embedded: boolean;
         inline?: boolean;
         takesFocus?: boolean;
-        /** The result list's id: the field controls it and names the row the keyboard selected, keeping focus itself. */
-        listId: string;
     } = $props();
 
-    let input = $state<HTMLInputElement>();
-    let composing = false;
-    const report = () => {
-        const field = input;
-        if (!field) return;
-        model.updateEditing(field.value, field.selectionStart ?? 0, field.selectionEnd ?? 0, composing);
-    };
-
-    $effect(() => {
-        const field = input;
-        const bound = model;
-        if (!field) return;
-        untrack(() => {
-            bound.field = {
-                applyCompletion(text, start, end) {
-                    field.setRangeText(text, start, end, "end");
-                    report();
-                },
-                replaceText(text) {
-                    field.value = text;
-                    // Typing resumes in the field, as the Mac's replaceText makes it first responder: a chip's close button
-                    // would otherwise keep the keyboard.
-                    field.focus();
-                    field.setSelectionRange(text.length, text.length);
-                    report();
-                },
-            };
-            field.value = bound.query;
-            // The palette opens with what it holds selected, as the Mac's field does.
-            if (takesFocus) {
-                field.focus();
-                field.select();
-            }
-            report();
-        });
-        // The field binds once for the palette it opened with.
-        return () => {
-            bound.field = null;
-        };
-    });
-
-    // A palette kept while its card was only shown still takes the keyboard
-    // once its card becomes the one in use.
-    let tookFocus = untrack(() => takesFocus);
-    $effect(() => {
-        const takes = takesFocus;
-        untrack(() => {
-            if (takes && !tookFocus) input?.focus();
-            tookFocus = takes;
-        });
-    });
-
-    // React's onSelect: the field's caret or selection moved, by the keyboard,
-    // the pointer or the field's own selecting.
-    let lastSelection: readonly [number, number] | null = null;
-    const selectionMoved = () => {
-        const field = input;
-        if (!field || document.activeElement !== field) return;
-        const start = field.selectionStart ?? 0;
-        const end = field.selectionEnd ?? 0;
-        if (lastSelection && lastSelection[0] === start && lastSelection[1] === end) return;
-        lastSelection = [start, end];
-        report();
-    };
-    $effect(() => {
-        document.addEventListener("selectionchange", selectionMoved);
-        return () => document.removeEventListener("selectionchange", selectionMoved);
-    });
-
-    const onKeyDown = (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
-        if (composing || event.isComposing) return;
-        const field = event.currentTarget;
-        const handled = (() => {
-            switch (event.key) {
-                case "Tab":
-                    if (event.shiftKey) model.moveSelection(-1);
-                    else model.pressTab();
-                    return true;
-                case "ArrowRight":
-                case "End":
-                    return model.acceptCompletion();
-                case "ArrowDown":
-                    if (event.altKey) model.moveSection(1);
-                    else model.pressDown();
-                    return true;
-                case "ArrowUp":
-                    if (event.altKey) model.moveSection(-1);
-                    else model.moveSelection(-1);
-                    return true;
-                case "Enter":
-                    model.pressReturn();
-                    return true;
-                case "Delete":
-                case "Backspace":
-                    if (event.shiftKey && model.forgetSelectedRow()) return true;
-                    return (
-                        event.key === "Backspace" &&
-                        field.value === "" &&
-                        field.selectionStart === 0 &&
-                        model.leaveScope()
-                    );
-                case "Escape":
-                    if (model.leaveScope()) return true;
-                    if (model.urlCompletion) {
-                        model.rejectCompletion();
-                        return true;
-                    }
-                    // The Start Page's palette stays where it is.
-                    if (embedded) return false;
-                    model.host.dismiss();
-                    return true;
-                default:
-                    return false;
-            }
-        })();
-        if (handled) event.preventDefault();
-    };
-
-    const completion = $derived.by(() => (usePaletteVersion(model), model.urlCompletion));
-    const provider = $derived.by(() => (usePaletteVersion(model), model.activeProvider));
-    const scope = $derived.by(() => (usePaletteVersion(model), model.activeScope));
-    const placeholder = $derived(
-        provider ? `${providerActionTitle(provider)}…` : scope ? `Search ${scope.title}…` : "Search or Enter URL…",
-    );
-    const providerOffer = $derived.by(() => (usePaletteVersion(model), model.providerOffer));
-    const scopeOffer = $derived.by(() => (usePaletteVersion(model), model.scopeOffer));
-    const expanded = $derived.by(() => (usePaletteVersion(model), model.items.length > 0));
-    const activeOption = $derived.by(
-        () => (usePaletteVersion(model), expanded ? paletteOptionId(listId, model.selectedIndex) : undefined),
-    );
-
-    /**
-     * The rest of the address the core completes, after the caret, in the
-     * field's own font: never part of what is typed until Tab or Right Arrow
-     * accepts it. It shimmers now and then, as the Mac's does.
-     */
+    const field = $derived(new PaletteInput(model, embedded));
+    const offers = new PaletteOfferViews({ provider: providerOffer, scope: scopeOffer, completion: completionOffer });
+    const offer = $derived(offers.present(model.tab));
+    const completion = $derived(model.completion);
+    const expanded = $derived(model.rows.length > 0);
+    let native = $state<HTMLInputElement>();
     let mirror = $state<HTMLSpanElement>();
-    let left = $state(0);
+
     $effect(() => {
-        usePaletteVersion(model);
-        const field = input;
+        const element = native;
+        const bound = field;
+        if (element) return untrack(() => bound.attach(element));
+    });
+    $effect(() => {
+        void native;
+        const focused = takesFocus;
+        const bound = field;
+        untrack(() => bound.focus(focused));
+    });
+    $effect(() => {
+        void completion;
         const shadow = mirror;
-        if (!field || !shadow) return;
-        untrack(() => {
-            shadow.textContent = field.value;
-            left = shadow.offsetWidth - field.scrollLeft;
-        });
+        untrack(() => field.locateSuffix(shadow));
     });
 </script>
 
 {#snippet tabHint()}
     <span class="palette-tab-hint">
-        <SymbolIcon name="arrow.right.to.line" size={11} />Tab
+        <SymbolIcon name="arrow.right.to.line" size={11} />{PaletteLabel.tabKey.text}
     </span>
 {/snippet}
 
-{#snippet providerPill(provider: SearchProvider, onClose?: () => void)}
-    <span class="palette-chip" style:--chip-tint={brandColor(provider.color)}>
+{#snippet leave()}
+    <button
+        type="button"
+        class="palette-chip-close"
+        onclick={() => model.leaveScope()}
+        title={model.fieldText.leaveSearchTitle ?? undefined}
+        aria-label={model.fieldText.leaveSearchLabel ?? undefined}
+    >
+        <SymbolIcon name="xmark" size={10} />
+    </button>
+{/snippet}
+
+{#snippet providerPill(provider: SearchProvider, active: boolean)}
+    <span class="palette-chip" style:--chip-tint={PaletteOfferViews.tint(provider.color)}>
         <ProviderIcon {provider} />
         <span class="palette-chip-title">{provider.title}</span>
-        {#if onClose}
-            <button
-                type="button"
-                class="palette-chip-close"
-                onclick={onClose}
-                title="Stop searching {provider.title}"
-                aria-label="Stop searching {provider.title}"
-            >
-                <SymbolIcon name="xmark" size={10} />
-            </button>
-        {/if}
+        {#if active}{@render leave()}{/if}
     </span>
 {/snippet}
 
-{#snippet scopeChip(scope: PaletteScope, onClose?: () => void)}
+{#snippet scopeChip(scope: PaletteScope, active: boolean)}
     <span class="palette-chip accent">
         <SymbolIcon name={scope.symbol} size={11} />
         <span class="palette-chip-title">{scope.title}</span>
-        {#if onClose}
-            <button
-                type="button"
-                class="palette-chip-close"
-                onclick={onClose}
-                title="Show all results"
-                aria-label="Stop searching {scope.title}"
-            >
-                <SymbolIcon name="xmark" size={10} />
-            </button>
-        {/if}
+        {#if active}{@render leave()}{/if}
     </span>
 {/snippet}
 
-<!-- What Tab does next: enter the offered provider, accept the completion, or enter the offered scope. -->
-{#snippet offer()}
-    {#if providerOffer}
-        <span class="palette-offer" title="Press Tab to {providerActionTitle(providerOffer)}">
-            {@render providerPill(providerOffer)}
-            {@render tabHint()}
-        </span>
-    {:else if completion}
-        <button
-            type="button"
-            class="palette-offer"
-            title="Accept URL completion (Tab or Right Arrow)"
-            aria-label="Accept URL completion"
-            onmousedown={(event) => event.preventDefault()}
-            onclick={() => model.acceptCompletion()}
-        >
-            {@render tabHint()}
-        </button>
-    {:else if scopeOffer}
-        <span class="palette-offer" aria-label="Search {scopeOffer.title}">
-            {@render scopeChip(scopeOffer)}
+{#snippet providerOffer(view: PaletteOffer)}
+    {#if view.provider}
+        <span class="palette-offer" title={view.provider.tabHint}>
+            {@render providerPill(view.provider.provider, false)}
             {@render tabHint()}
         </span>
     {/if}
+{/snippet}
+
+{#snippet scopeOffer(view: PaletteOffer)}
+    {#if view.scope}
+        <span class="palette-offer" aria-label={view.scope.accessibleTitle}>
+            {@render scopeChip(view.scope.scope, false)}
+            {@render tabHint()}
+        </span>
+    {/if}
+{/snippet}
+
+{#snippet completionOffer(_view: PaletteOffer)}
+    <button
+        type="button"
+        class="palette-offer"
+        title={PaletteLabel.acceptCompletionHelp.text}
+        aria-label={PaletteLabel.acceptCompletion.text}
+        onmousedown={(event) => event.preventDefault()}
+        onclick={() => model.acceptCompletion()}
+    >
+        {@render tabHint()}
+    </button>
 {/snippet}
 
 <div class="palette-field">
     {#if !inline}<SymbolIcon name="magnifyingglass" size={19} class="palette-glyph" />{/if}
-    {#if provider}
-        {@render providerPill(provider, () => model.leaveScope())}
-    {/if}
-    {#if scope}
-        {@render scopeChip(scope, () => model.leaveScope())}
-    {/if}
+    {#if model.provider}{@render providerPill(model.provider, true)}{/if}
+    {#if model.scope}{@render scopeChip(model.scope, true)}{/if}
     <div class="palette-input">
         <input
-            bind:this={input}
+            bind:this={native}
             role="combobox"
-            aria-label="Command Palette"
+            aria-label={PaletteLabel.dialogTitle.text}
             aria-autocomplete="list"
             aria-expanded={expanded}
-            aria-controls={expanded ? listId : undefined}
-            aria-activedescendant={activeOption}
-            {placeholder}
+            aria-controls={expanded ? list.id : undefined}
+            aria-activedescendant={list.activeOption}
+            placeholder={model.fieldText.placeholder}
             spellcheck={false}
             autocomplete="off"
-            oninput={report}
-            onselect={selectionMoved}
-            onkeydown={(event) => {
-                onKeyDown(event);
-                selectionMoved();
-            }}
-            onkeyup={selectionMoved}
-            onmouseup={selectionMoved}
-            onfocusin={() => {
-                lastSelection = null;
-            }}
-            oncompositionstart={() => {
-                composing = true;
-                report();
-            }}
-            oncompositionend={() => {
-                composing = false;
-                report();
-            }}
+            oninput={() => field.report()}
+            onselect={() => field.selectionMoved()}
+            onkeydown={(event) => field.keydown(event)}
+            onkeyup={() => field.selectionMoved()}
+            onmouseup={() => field.selectionMoved()}
+            onblur={() => model?.rejectCompletion()}
+            oncompositionstart={() => field.compose(true)}
+            oncompositionend={() => field.compose(false)}
         />
         {#if completion}
             <span bind:this={mirror} class="palette-mirror" aria-hidden="true"></span>
             {#key completion.suffix}
-                <span class="palette-suffix" style:left="{left}px" aria-hidden="true">{completion.suffix}</span>
+                <span class="palette-suffix" style:left="{field.left}px" aria-hidden="true">{completion.suffix}</span>
             {/key}
         {/if}
     </div>
-    {@render offer()}
+    {#if offer?.draw}{@render offer.draw(offer)}{/if}
     {#if !embedded && !inline}
         <button
             type="button"
             class="palette-close"
-            title="Close"
-            aria-label="Close"
-            onclick={() => model.host.dismiss()}
+            title={PaletteLabel.close.text}
+            aria-label={PaletteLabel.close.text}
+            onclick={() => model.dismiss()}
         >
             <SymbolIcon name="xmark" size={14} />
         </button>

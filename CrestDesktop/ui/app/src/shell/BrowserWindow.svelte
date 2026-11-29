@@ -439,7 +439,6 @@
             return contents.entryCount;
         },
         commands,
-        clipboard,
         get bindings() {
             return bindings ?? [];
         },
@@ -710,12 +709,7 @@
          window: Chromium lays each box's drag area over those before it. -->
         <div bind:this={edgeHost} class="sidebar-edge-host"></div>
         {#if palette.model}
-            <CommandPalette
-                model={palette.model}
-                appearance={session.appearance}
-                bindings={bindings ?? []}
-                tabs={space.tabs}
-            />
+            <CommandPalette model={palette.model} morph={palette.morph} bindings={bindings ?? []} tabs={space.tabs} />
         {/if}
         <DownloadFlights
             downloads={coreState(session).downloads}

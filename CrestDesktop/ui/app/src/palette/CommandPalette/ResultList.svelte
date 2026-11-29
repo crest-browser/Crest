@@ -1,61 +1,55 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { PaletteGroupView } from "../palette-model";
-    import { paletteOptionId, type PaletteProps, usePaletteVersion } from "./palette-view";
+    import { PaletteLabel } from "@crest/contracts";
+
+    import type { PaletteListView, PaletteProps } from "./PaletteListView";
     import Row from "./Row.svelte";
 
-    /** The results: the overlay's keep one height, and the Start Page's grow with them up to the most. */
+    /** Shows the core's groups and lets the keyboard scroll the current selection. */
     let {
         model,
         bindings,
         tabs,
         size,
-        listId,
+        list,
     }: PaletteProps & {
         size: { readonly height: number } | { readonly maxHeight: number };
-        /** The list's id, which the field names as what it controls. */
-        listId: string;
+        list: PaletteListView;
     } = $props();
 
-    let list = $state<HTMLDivElement>();
-    const groups = $derived.by(() => (usePaletteVersion(model), model.groups));
-    const keyboardRevision = $derived.by(() => (usePaletteVersion(model), model.keyboardRevision));
-
-    // Only the keyboard scrolls the list; hover never does.
+    let element = $state<HTMLDivElement>();
     $effect(() => {
-        void keyboardRevision;
-        const element = list;
-        untrack(() => {
-            element?.querySelector(`[data-index="${model.selectedIndex}"]`)?.scrollIntoView({ block: "nearest" });
-        });
+        void model.keyboardRevision;
+        const native = element;
+        untrack(() => list.scroll(native));
     });
 </script>
 
-{#snippet rows(group: PaletteGroupView)}
-    {#each group.items as item (item.id)}
-        <Row {model} {item} section={group.section.name} {bindings} {tabs} id={paletteOptionId(listId, item.index)} />
+{#snippet rows(items: typeof model.rows)}
+    {#each items as row (row.id)}
+        <Row {model} {row} {bindings} {tabs} {list} />
     {/each}
 {/snippet}
 
 <div
     class="palette-results"
-    bind:this={list}
-    id={listId}
+    bind:this={element}
+    id={list.id}
     role="listbox"
-    aria-label="Results"
+    aria-label={PaletteLabel.resultsTitle.text}
     style:height={"height" in size ? `${size.height}px` : undefined}
     style:max-height={"maxHeight" in size ? `${size.maxHeight}px` : undefined}
 >
-    {#each groups as group (group.section.name)}
-        {#if group.items.length > 0}
+    {#each model.groups as group (group.section.tag)}
+        {#if group.rows.length > 0}
             {#if group.section.title}
                 <div class="palette-group">
                     <div class="palette-group-title">{group.section.title}</div>
-                    {@render rows(group)}
+                    {@render rows(group.rows)}
                 </div>
             {:else}
-                {@render rows(group)}
+                {@render rows(group.rows)}
             {/if}
         {/if}
     {/each}

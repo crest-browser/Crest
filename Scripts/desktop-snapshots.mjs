@@ -2225,14 +2225,14 @@ class SceneCatalog {
                 );
             }),
 
-            new Scene("keyboard-new-tab-palette", ColorScheme.light, async (page) => {
+            new PaletteScene("keyboard-new-tab-palette", ColorScheme.light, async (page) => {
                 await page.waitUntilIdle();
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlT);
-                await page.waitForSelector('[role="dialog"][aria-label="Command Palette"]');
+                await page.waitForSelector('[role="dialog"][aria-label="Command Palette"] [role="option"]');
             }),
 
-            new Scene("keyboard-location-palette", ColorScheme.light, async (page) => {
+            new PaletteScene("keyboard-location-palette", ColorScheme.light, async (page) => {
                 await this.dismissPalette(page);
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlL);
@@ -2241,6 +2241,7 @@ class SceneCatalog {
                     5000,
                     "location palette with the shown address",
                 );
+                await page.waitForSelector('[role="dialog"][aria-label="Command Palette"] [role="option"]');
             }),
 
             new Scene("keyboard-find", ColorScheme.light, async (page) => {
@@ -2884,6 +2885,7 @@ class SceneCatalog {
                 await page.waitForSelector(`${palette} .palette-offer[aria-label="Accept URL completion"]`);
                 await page.press(KeySpec.tab);
                 await page.waitForCondition(`document.querySelector('${input}')?.value.endsWith("${known.host}")`);
+                await page.waitForSelector(selected);
             }),
             new PaletteScene("palette-tab-scope", ColorScheme.light, async (page) => {
                 await open(page);
