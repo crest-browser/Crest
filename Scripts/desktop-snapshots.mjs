@@ -2845,6 +2845,32 @@ class SceneCatalog {
             })`);
             await page.waitForSelector('.space-content-page.live .start-page input[role="combobox"]');
         };
+        const options = `${palette} [role="option"]`;
+        const secondOption = `document.querySelectorAll('${options}')[1]`;
+        const selectedIndex = `document.querySelector('${selected}')?.dataset.index ?? null`;
+        const waitWithSupersededRows = async (page) => {
+            await open(page);
+            await type(page, known.host);
+            await page.waitForCondition(
+                `document.querySelector('${selected}')?.textContent.includes("${known.host}") && Boolean(${secondOption})`,
+                5000,
+                "the earlier answer and its second row",
+            );
+            await hold(page);
+            const point = await page.centerOf(secondOption, "the earlier answer's second row");
+            await page.evaluate(`document.querySelector('${input}').select()`);
+            await type(page, beta.url);
+            await waiting(page);
+            return point;
+        };
+        const releaseSupersededRows = async (page) => {
+            await release(page);
+            await page.waitForCondition(
+                `document.querySelector('${selected} .palette-row-detail')?.textContent === ${JSON.stringify(beta.url)}`,
+                5000,
+                "the new answer's default row",
+            );
+        };
         return [
             new PaletteScene("palette-opening-before-answer", ColorScheme.light, async (page) => {
                 await this.restartInterface(page, ["paletteSnapshotFixture"]);
@@ -3039,7 +3065,41 @@ class SceneCatalog {
                 await page.type("shortcuts");
                 await page.waitForSelector('.space-content-page.live .start-page [role="option"]');
             }),
+            new PaletteScene("palette-superseded-return", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["paletteSnapshotFixture"]);
+                const delayed = new URL(await page.evaluate("location.href"));
+                delayed.searchParams.set("answerDelay", "150");
+                await page.navigate(delayed.href);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 30_000);
+                await this.openFixtureTab(page, known.url, known.host);
+                await this.openFixtureTab(page, alpha.url, alpha.host);
+                await waitWithSupersededRows(page);
+                await page.press(KeySpec.enter);
+                // Capture while the reply is held, beyond the key's 300 ms lifetime.
+                await delay(350);
+                await page.waitForSelector(input);
+            }),
+            new PaletteScene("palette-superseded-click", ColorScheme.light, async (page) => {
+                await releaseSupersededRows(page);
+                const point = await waitWithSupersededRows(page);
+                const before = await page.evaluate(selectedIndex);
+                await page.client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
+                await page.clickPoint(point.x, point.y);
+                await page.waitForSelector(input);
+                if ((await page.evaluate(selectedIndex)) !== before)
+                    throw new Error("The pointer selected a row from the superseded answer");
+            }),
+            new PaletteScene("palette-superseded-arrows", ColorScheme.light, async (page) => {
+                await releaseSupersededRows(page);
+                await waitWithSupersededRows(page);
+                const before = await page.evaluate(selectedIndex);
+                await page.press(KeySpec.arrowDown);
+                if ((await page.evaluate(selectedIndex)) !== before)
+                    throw new Error("Down selected a row from the superseded answer");
+                await delay(350);
+            }),
             new PaletteScene("palette-embedded-swipe-preview", ColorScheme.light, async (page) => {
+                await releaseSupersededRows(page);
                 await this.restartInterface(page, ["paletteSnapshotFixture"]);
                 await this.openFixtureTab(page, known.url, known.host);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
