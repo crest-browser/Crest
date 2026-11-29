@@ -2389,6 +2389,7 @@ enum SettingsControl: Sendable {
     case settingsLinkControl(SettingsLinkControl)
     case settingsMenuControl(SettingsMenuControl)
     case settingsNumberControl(SettingsNumberControl)
+    case settingsSegmentedControl(SettingsSegmentedControl)
     case settingsSurfaceControl(SettingsSurfaceControl)
     case settingsSwitchControl(SettingsSwitchControl)
 }
@@ -2403,6 +2404,7 @@ protocol SettingsControlVisitor<Result> {
     func settingsLinkControl(_ value: SettingsLinkControl) -> Result
     func settingsMenuControl(_ value: SettingsMenuControl) -> Result
     func settingsNumberControl(_ value: SettingsNumberControl) -> Result
+    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> Result
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> Result
 }
@@ -2416,6 +2418,7 @@ extension SettingsControl {
         case .settingsLinkControl(let value): visitor.settingsLinkControl(value)
         case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
         case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
+        case .settingsSegmentedControl(let value): visitor.settingsSegmentedControl(value)
         case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
         case .settingsSwitchControl(let value): visitor.settingsSwitchControl(value)
         }
@@ -3846,6 +3849,11 @@ struct ChooseNewTabPosition: Intent, SessionIntent, Equatable, Sendable {
     let position: NewTabPosition
 }
 
+struct ChoosePaletteLayout: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let layout: PaletteLayout
+}
+
 struct ChoosePeekModifier: Intent, LinkIntent, Equatable, Sendable {
     let modifier: LinkPeekModifier
 }
@@ -3857,6 +3865,11 @@ struct ChoosePinLayout: Intent, DeviceAppearanceIntent, Equatable, Sendable {
 struct ChoosePinnedTabClose: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let policy: SavedTabClosePolicy
+}
+
+struct ChooseProviderSpaceTrigger: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let trigger: SearchProviderSpaceTrigger
 }
 
 struct ChooseQuickWindowArchivePolicy: Intent, LinkIntent, Equatable, Sendable {
@@ -6988,6 +7001,12 @@ struct LegacySession: Equatable, Sendable {
     var journal: Data?
 }
 
+struct LimitPaletteSource: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let limit: Int
+}
+
 struct LinearDrawnFill: Equatable, Sendable {
     let picked: ColorFill
     let middle: BrandColor
@@ -7353,6 +7372,12 @@ struct MovePageToWindow: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let windowID: UUID
+}
+
+struct MovePaletteSection: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let index: Int
 }
 
 struct MovePinnedExtension: Intent, ExtensionIntent, Equatable, Sendable {
@@ -9223,6 +9248,10 @@ struct RestoreInteractionState: PageRequest, Equatable, Sendable {
     let expectedURL: String
 }
 
+struct RestorePaletteSectionOrder: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+}
+
 struct RestoreSearchCatalog: Intent, SearchCatalogIntent, Equatable, Sendable {
     let language: String?
     let region: String?
@@ -9791,6 +9820,12 @@ struct SetLinkBehavior: Intent, LinkIntent, Equatable, Sendable {
     let isOn: Bool
 }
 
+struct SetPaletteSourceOffered: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let source: PaletteSource
+    let isOffered: Bool
+}
+
 struct SetPrivateSearch: Intent, SearchCatalogIntent, Equatable, Sendable {
     let provider: SearchProvider.Seed
 }
@@ -9983,6 +10018,10 @@ struct SettingsRow: Sendable {
     let subtitle: String?
     let isEnabled: Bool
     let control: SettingsControl
+}
+
+struct SettingsSegmentedControl: Sendable {
+    let options: [SettingsOption]
 }
 
 struct SettingsSurfaceControl: Equatable, Sendable {
@@ -12985,6 +13024,13 @@ struct AppPreferenceSwitch: Hashable, Sendable {
     static let savedTabFaviconReturnsToSavedURL = AppPreferenceSwitch(tag: 12, name: "savedTabFaviconReturnsToSavedUrl")
     static let splitFocusFollowsMouse = AppPreferenceSwitch(tag: 13, name: "splitFocusFollowsMouse")
     static let showsRecentTabs = AppPreferenceSwitch(tag: 14, name: "showsRecentTabs")
+    static let searchesSitesWithTab = AppPreferenceSwitch(tag: 15, name: "searchesSitesWithTab")
+    static let showsPaletteTopHit = AppPreferenceSwitch(tag: 16, name: "showsPaletteTopHit")
+    static let prefersOpenTabs = AppPreferenceSwitch(tag: 17, name: "prefersOpenTabs")
+    static let showsPaletteReasons = AppPreferenceSwitch(tag: 18, name: "showsPaletteReasons")
+    static let prefersSitesOverSearch = AppPreferenceSwitch(tag: 19, name: "prefersSitesOverSearch")
+    static let completesInline = AppPreferenceSwitch(tag: 20, name: "completesInline")
+    static let learnsPaletteChoices = AppPreferenceSwitch(tag: 21, name: "learnsPaletteChoices")
 
     static let all: [AppPreferenceSwitch] = [
         offersTranslation,
@@ -13001,7 +13047,14 @@ struct AppPreferenceSwitch: Hashable, Sendable {
         unloadedSavedTabsStay,
         savedTabFaviconReturnsToSavedURL,
         splitFocusFollowsMouse,
-        showsRecentTabs
+        showsRecentTabs,
+        searchesSitesWithTab,
+        showsPaletteTopHit,
+        prefersOpenTabs,
+        showsPaletteReasons,
+        prefersSitesOverSearch,
+        completesInline,
+        learnsPaletteChoices
     ]
 
     static func named(_ name: String?) -> AppPreferenceSwitch? {
@@ -28077,6 +28130,26 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "dataPortabilityExclusions",
         text: LocalizedStringResource("Exports never include passwords, cookies, website data or extensions.")
     )
+    static let defaultSearchPerDevice = SettingsFootnote(
+        tag: 10,
+        name: "defaultSearchPerDevice",
+        text: LocalizedStringResource("Each device keeps its own default search. Search suggestions send what you type to the search engine.")
+    )
+    static let dragsPaletteSections = SettingsFootnote(
+        tag: 11,
+        name: "dragsPaletteSections",
+        text: LocalizedStringResource("Drag to change the order.")
+    )
+    static let movesPaletteSectionsWithArrows = SettingsFootnote(
+        tag: 12,
+        name: "movesPaletteSectionsWithArrows",
+        text: LocalizedStringResource("Use the arrows to change the order.")
+    )
+    static let learnedChoicesStay = SettingsFootnote(
+        tag: 13,
+        name: "learnedChoicesStay",
+        text: LocalizedStringResource("Learned choices stay on this device.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
@@ -28088,7 +28161,11 @@ struct SettingsFootnote: Hashable, Sendable {
         peekClicksWithCtrl,
         linkRoutes,
         redditIsPublic,
-        dataPortabilityExclusions
+        dataPortabilityExclusions,
+        defaultSearchPerDevice,
+        dragsPaletteSections,
+        movesPaletteSectionsWithArrows,
+        learnedChoicesStay
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -28512,6 +28589,146 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let defaultSearch = SettingsItem(
+        tag: 54,
+        name: "defaultSearch",
+        title: LocalizedStringResource("Default search"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-search"
+    )
+    static let privateSearch = SettingsItem(
+        tag: 55,
+        name: "privateSearch",
+        title: LocalizedStringResource("Private windows"),
+        subtitle: nil,
+        accessibilityIdentifier: "private-search"
+    )
+    static let searchSuggestions = SettingsItem(
+        tag: 56,
+        name: "searchSuggestions",
+        title: LocalizedStringResource("Search suggestions"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-search-suggestions"
+    )
+    static let tabToSearchProviders = SettingsItem(
+        tag: 57,
+        name: "tabToSearchProviders",
+        title: LocalizedStringResource("Tab to search providers"),
+        subtitle: LocalizedStringResource("Type a provider’s name or shortcut and press Tab."),
+        accessibilityIdentifier: "palette-tab-to-search"
+    )
+    static let spaceToSearchProviders = SettingsItem(
+        tag: 58,
+        name: "spaceToSearchProviders",
+        title: LocalizedStringResource("Space to search providers"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-space-to-search"
+    )
+    static let resultsLayout = SettingsItem(
+        tag: 59,
+        name: "resultsLayout",
+        title: LocalizedStringResource("Layout"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-layout"
+    )
+    static let showsTopHit = SettingsItem(
+        tag: 60,
+        name: "showsTopHit",
+        title: LocalizedStringResource("Top Hit"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-top-hit"
+    )
+    static let prefersOpenTabs = SettingsItem(
+        tag: 61,
+        name: "prefersOpenTabs",
+        title: LocalizedStringResource("Prefer open tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-prefer-open-tabs"
+    )
+    static let showsMatchReasons = SettingsItem(
+        tag: 62,
+        name: "showsMatchReasons",
+        title: LocalizedStringResource("Show match reasons"),
+        subtitle: LocalizedStringResource("Notes why each result is there, such as “Often visited” or “Already open”."),
+        accessibilityIdentifier: "palette-shows-reasons"
+    )
+    static let paletteSections = SettingsItem(
+        tag: 63,
+        name: "paletteSections",
+        title: LocalizedStringResource("Sections"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let resetPaletteSectionOrder = SettingsItem(
+        tag: 64,
+        name: "resetPaletteSectionOrder",
+        title: LocalizedStringResource("Reset Order"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-reset-order"
+    )
+    static let showsSettingsPages = SettingsItem(
+        tag: 65,
+        name: "showsSettingsPages",
+        title: LocalizedStringResource("Settings Pages"),
+        subtitle: LocalizedStringResource("Finds Settings pages by name."),
+        accessibilityIdentifier: "palette-source-settingsPages"
+    )
+    static let showsScopeFilters = SettingsItem(
+        tag: 66,
+        name: "showsScopeFilters",
+        title: LocalizedStringResource("@ Filters"),
+        subtitle: LocalizedStringResource("Type @tabs, @saved, @history, @actions or @spaces, then a space or Tab, to show only that kind."),
+        accessibilityIdentifier: "palette-source-scopes"
+    )
+    static let showsCalculator = SettingsItem(
+        tag: 67,
+        name: "showsCalculator",
+        title: LocalizedStringResource("Calculator"),
+        subtitle: LocalizedStringResource("Answers arithmetic such as 24 * 7. Return copies the answer."),
+        accessibilityIdentifier: "palette-source-calculator"
+    )
+    static let showsPasteAndGo = SettingsItem(
+        tag: 68,
+        name: "showsPasteAndGo",
+        title: LocalizedStringResource("Paste and Go"),
+        subtitle: LocalizedStringResource("Offers the address you copied when the palette opens."),
+        accessibilityIdentifier: "palette-source-pasteAndGo"
+    )
+    static let prefersSitesOverSearch = SettingsItem(
+        tag: 69,
+        name: "prefersSitesOverSearch",
+        title: LocalizedStringResource("Sites before search"),
+        subtitle: LocalizedStringResource("Type a space after a word to search it."),
+        accessibilityIdentifier: "palette-prefers-sites"
+    )
+    static let completesInline = SettingsItem(
+        tag: 70,
+        name: "completesInline",
+        title: LocalizedStringResource("Complete addresses inline"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-completes-inline"
+    )
+    static let learnsChoices = SettingsItem(
+        tag: 71,
+        name: "learnsChoices",
+        title: LocalizedStringResource("Learn from my choices"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-learns-choices"
+    )
+    static let clearLearnedChoices = SettingsItem(
+        tag: 72,
+        name: "clearLearnedChoices",
+        title: LocalizedStringResource("Clear Learned Choices…"),
+        subtitle: nil,
+        accessibilityIdentifier: "palette-clear-learned"
+    )
+    static let searchProviders = SettingsItem(
+        tag: 73,
+        name: "searchProviders",
+        title: LocalizedStringResource("Search providers"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -28567,7 +28784,27 @@ struct SettingsItem: Hashable, Sendable {
         reviewAndCustomizeSetup,
         importFromAnotherBrowser,
         featureFlags,
-        dataPortability
+        dataPortability,
+        defaultSearch,
+        privateSearch,
+        searchSuggestions,
+        tabToSearchProviders,
+        spaceToSearchProviders,
+        resultsLayout,
+        showsTopHit,
+        prefersOpenTabs,
+        showsMatchReasons,
+        paletteSections,
+        resetPaletteSectionOrder,
+        showsSettingsPages,
+        showsScopeFilters,
+        showsCalculator,
+        showsPasteAndGo,
+        prefersSitesOverSearch,
+        completesInline,
+        learnsChoices,
+        clearLearnedChoices,
+        searchProviders
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -28616,8 +28853,29 @@ struct SettingsLabel: Hashable, Sendable {
 
     static let instant = SettingsLabel(tag: 0, name: "instant", text: LocalizedStringResource("Instant"))
     static let milliseconds = SettingsLabel(tag: 1, name: "milliseconds", text: LocalizedStringResource("%lld ms"))
+    static let clearLearnedChoicesQuestion = SettingsLabel(
+        tag: 2,
+        name: "clearLearnedChoicesQuestion",
+        text: LocalizedStringResource("Clear what the palette learned?")
+    )
+    static let clearLearnedChoicesMessage = SettingsLabel(
+        tag: 3,
+        name: "clearLearnedChoicesMessage",
+        text: LocalizedStringResource("The palette forgets which results you chose for what you typed.")
+    )
+    static let clearLearnedChoices = SettingsLabel(
+        tag: 4,
+        name: "clearLearnedChoices",
+        text: LocalizedStringResource("Clear Learned Choices")
+    )
 
-    static let all: [SettingsLabel] = [instant, milliseconds]
+    static let all: [SettingsLabel] = [
+        instant,
+        milliseconds,
+        clearLearnedChoicesQuestion,
+        clearLearnedChoicesMessage,
+        clearLearnedChoices
+    ]
 
     static func named(_ name: String?) -> SettingsLabel? {
         all.first { $0.name == name }
@@ -28716,6 +28974,16 @@ struct SettingsSection: Hashable, Sendable {
         name: "importAndExport",
         title: LocalizedStringResource("Import and export")
     )
+    static let search = SettingsSection(tag: 26, name: "search", title: LocalizedStringResource("Search"))
+    static let results = SettingsSection(tag: 27, name: "results", title: LocalizedStringResource("Results"))
+    static let paletteSections = SettingsSection(
+        tag: 28,
+        name: "paletteSections",
+        title: LocalizedStringResource("Sections")
+    )
+    static let alsoShow = SettingsSection(tag: 29, name: "alsoShow", title: LocalizedStringResource("Also show"))
+    static let typing = SettingsSection(tag: 30, name: "typing", title: LocalizedStringResource("Typing"))
+    static let searchProviders = SettingsSection(tag: 31, name: "searchProviders", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -28743,7 +29011,13 @@ struct SettingsSection: Hashable, Sendable {
         communityAndSupport,
         setup,
         featureFlags,
-        importAndExport
+        importAndExport,
+        search,
+        results,
+        paletteSections,
+        alsoShow,
+        typing,
+        searchProviders
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -28929,6 +29203,8 @@ struct SettingsSurface: Hashable, Sendable {
     static let softwareUpdates = SettingsSurface(tag: 7, name: "softwareUpdates")
     static let releaseNotes = SettingsSurface(tag: 8, name: "releaseNotes")
     static let dataPortability = SettingsSurface(tag: 9, name: "dataPortability")
+    static let paletteSections = SettingsSurface(tag: 10, name: "paletteSections")
+    static let searchProviders = SettingsSurface(tag: 11, name: "searchProviders")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -28940,7 +29216,9 @@ struct SettingsSurface: Hashable, Sendable {
         appIdentity,
         softwareUpdates,
         releaseNotes,
-        dataPortability
+        dataPortability,
+        paletteSections,
+        searchProviders
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -28979,6 +29257,8 @@ protocol SettingsSurfaceVisitor<Result> {
     func softwareUpdates() -> Result
     func releaseNotes() -> Result
     func dataPortability() -> Result
+    func paletteSections() -> Result
+    func searchProviders() -> Result
 }
 
 extension SettingsSurface {
@@ -28995,6 +29275,8 @@ extension SettingsSurface {
         case Self.softwareUpdates.tag: visitor.softwareUpdates()
         case Self.releaseNotes.tag: visitor.releaseNotes()
         case Self.dataPortability.tag: visitor.dataPortability()
+        case Self.paletteSections.tag: visitor.paletteSections()
+        case Self.searchProviders.tag: visitor.searchProviders()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
