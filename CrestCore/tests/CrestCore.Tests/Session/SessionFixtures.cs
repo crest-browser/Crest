@@ -55,8 +55,12 @@ public sealed partial class BrowserContractsTests {
 
         /// Registers the default engine, which supports `capabilities` beside
         /// the ones every engine must, and does what the core asks.
-        public Engine Register(params EngineCapability[] capabilities) => engine = app.RegisterEngine(
-            new EngineRegistration(EngineKind.WebKit, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
+        public Engine Register(params EngineCapability[] capabilities) => Register(EngineKind.WebKit, capabilities);
+
+        /// Registers `kind` as the default engine, supporting `capabilities`
+        /// beside the ones every engine must.
+        public Engine Register(EngineKind kind, params EngineCapability[] capabilities) => engine = app.RegisterEngine(
+            new EngineRegistration(kind, [.. EngineCapability.Required, .. capabilities], IsDefault: true), _ => { });
 
         /// Registers the default engine, which records what the core asks in `binding`.
         public Engine Register(RecordingEngine binding) => engine = app.RegisterEngine(

@@ -59,10 +59,34 @@ public sealed class SettingsFootnote {
     public static readonly SettingsFootnote LearnedChoicesStay = new(name: "learnedChoicesStay", text: "Learned choices stay on this device.",
         platforms: DevicePlatform.All);
 
+    public static readonly SettingsFootnote CustomFilterListsSubscribe = new(name: "customFilterListsSubscribe",
+        text: "Subscribe to any list by its address. It updates with the built-in lists.", platforms: DevicePlatform.All);
+
+    /// How My Filters explains its syntax on Apple platforms, which offer Block Element.
+    public static readonly SettingsFootnote CustomFiltersWithBlockElement = new(name: "customFiltersWithBlockElement",
+        text: "One rule per line, as filter lists write them. Block Element adds its rules here.",
+        platforms: [DevicePlatform.Desktop, DevicePlatform.Mobile]);
+
+    /// How My Filters explains its syntax on Windows, which does not offer Block Element.
+    public static readonly SettingsFootnote CustomFiltersPlain = new(name: "customFiltersPlain",
+        text: "One rule per line, as filter lists write them.", platforms: [DevicePlatform.Windows]);
+
+    /// Where Apple platforms turn blocking off for a site.
+    public static readonly SettingsFootnote BlockingSitesFromPageMenu = new(name: "blockingSitesFromPageMenu",
+        text: "Turn blocking off for a site from its page menu. Ad blocking settings stay on this device.",
+        platforms: [DevicePlatform.Desktop, DevicePlatform.Mobile]);
+
+    /// Where Windows turns blocking off for a site.
+    public static readonly SettingsFootnote BlockingSitesFromSiteControls = new(name: "blockingSitesFromSiteControls",
+        text: "Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device.",
+        platforms: [DevicePlatform.Windows]);
+
     public static IReadOnlyList<SettingsFootnote> All { get; } = [
         SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp,
         PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes, RedditIsPublic, DataPortabilityExclusions,
-        DefaultSearchPerDevice, DragsPaletteSections, MovesPaletteSectionsWithArrows, LearnedChoicesStay
+        DefaultSearchPerDevice, DragsPaletteSections, MovesPaletteSectionsWithArrows, LearnedChoicesStay,
+        CustomFilterListsSubscribe, CustomFiltersWithBlockElement, CustomFiltersPlain,
+        BlockingSitesFromPageMenu, BlockingSitesFromSiteControls
     ];
 
     #endregion

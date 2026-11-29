@@ -36,6 +36,17 @@ internal sealed class SettingsPageContext {
     /// The search providers this device offers, and its defaults.
     internal SearchCatalog Search { get; }
 
+    /// Ad blocking on this device: the level, whether lists differ from it,
+    /// built-in and custom lists, and the person's own filters.
+    internal FilterLists FilterLists { get; }
+
+    /// How this device shows pages: default zoom, background activity and high
+    /// frame rate.
+    internal PagePreferences Pages { get; }
+
+    /// The registered default engine, or null while no engine is registered.
+    internal EngineKind? DefaultEngine { get; }
+
     /// The Spaces of the session that are not being deleted, in order.
     internal IReadOnlyList<SpaceState> Spaces => Session.StayingSpaces;
 
@@ -52,7 +63,7 @@ internal sealed class SettingsPageContext {
     private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, AppPreferences preferences,
         Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
-        SearchCatalog search) {
+        SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine) {
         Platform = platform;
         WorkspaceId = workspaceId;
         Session = session;
@@ -63,6 +74,9 @@ internal sealed class SettingsPageContext {
         this.capabilities = capabilities;
         this.systemFeatures = systemFeatures;
         Search = search;
+        FilterLists = filterLists;
+        Pages = pages;
+        DefaultEngine = defaultEngine;
     }
 
     #endregion
@@ -77,8 +91,10 @@ internal sealed class SettingsPageContext {
         var workspace = device.Workspace(workspaceId);
         var session = workspace.Current;
         Guid owner = workspace.Kind.KeepsAppPreferences ? workspaceId : device.PersistentWorkspace ?? workspaceId;
+        var engines = app.RegisteredEngines();
+        var defaultEngine = engines.Engines.FirstOrDefault(engine => engine.IsDefault)?.Kind;
         return new(device.Platform, workspaceId, session, workspace.Preferences(session), owner, device.Links, device.Appearance,
-            app.RegisteredEngines().Offered, [.. systemFeatures], device.SearchCatalog);
+            engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages, defaultEngine);
     }
 
     #endregion

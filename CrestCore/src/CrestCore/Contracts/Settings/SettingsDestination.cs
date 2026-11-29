@@ -90,7 +90,8 @@ public sealed class SettingsDestination {
         symbol: "keyboard.fill",
         color: Butter,
         placement: SettingsSidebarPlacement.Leading,
-        supportedOn: platform => platform.SupportsShortcutCustomization);
+        supportedOn: platform => platform.SupportsShortcutCustomization,
+        page: new ShortcutsSettingsPage());
 
     public static readonly SettingsDestination Spaces = new(
         name: "spaces",
@@ -129,7 +130,8 @@ public sealed class SettingsDestination {
         symbol: "shield.fill",
         color: Sage,
         placement: SettingsSidebarPlacement.Leading,
-        requiredCapability: EngineCapability.ContentBlocking);
+        requiredCapability: EngineCapability.ContentBlocking,
+        page: new AdBlockingSettingsPage());
 
     public static readonly SettingsDestination Passwords = new(
         name: "passwords",
@@ -181,7 +183,8 @@ public sealed class SettingsDestination {
         placement: SettingsSidebarPlacement.Subpage,
         parent: Advanced,
         requiredCapability: EngineCapability.FeatureFlags,
-        supportedOn: platform => platform.SupportsFeatureFlags);
+        supportedOn: platform => platform.SupportsFeatureFlags,
+        page: new FeatureFlagsSettingsPage());
 
     public static readonly SettingsDestination About = new(
         name: "about",

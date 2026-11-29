@@ -58,9 +58,38 @@ public sealed class SettingsSurface {
     /// and edited, and the ways to add one and to restore the built-ins.
     public static readonly SettingsSurface SearchProviders = new(name: "searchProviders");
 
+    /// Built-in Ads and Trackers filter lists, each with its own switch and failure note.
+    public static readonly SettingsSurface AdsAndTrackersFilterLists = new(name: "adsAndTrackersFilterLists");
+
+    /// Built-in Regional filter lists, each with its own switch and failure note.
+    public static readonly SettingsSurface RegionalFilterLists = new(name: "regionalFilterLists");
+
+    /// Built-in Annoyances filter lists, each with its own switch and failure note.
+    public static readonly SettingsSurface AnnoyancesFilterLists = new(name: "annoyancesFilterLists");
+
+    /// When the filter lists were last updated, with the Update Now button.
+    public static readonly SettingsSurface FilterListUpdates = new(name: "filterListUpdates");
+
+    /// The filter lists the person subscribes to by address, with the field that adds another.
+    public static readonly SettingsSurface CustomFilterLists = new(name: "customFilterLists");
+
+    /// The person's own filter rules editor, with Revert and Save.
+    public static readonly SettingsSurface CustomFilters = new(name: "customFilters");
+
+    /// The sites where Crest blocks nothing, with search over long lists and a button to turn blocking back on.
+    public static readonly SettingsSurface BlockingSites = new(name: "blockingSites");
+
+    /// The keyboard shortcuts editor: search, Reset All, and grouped key recorders.
+    public static readonly SettingsSurface Shortcuts = new(name: "shortcuts");
+
+    /// The default engine's feature flag surface (WebKit's flag list on the Mac, Chromium's embedded flags page).
+    public static readonly SettingsSurface EngineFeatureFlags = new(name: "engineFeatureFlags");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
-        AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders
+        AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
+        AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
+        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags
     ];
 
     #endregion

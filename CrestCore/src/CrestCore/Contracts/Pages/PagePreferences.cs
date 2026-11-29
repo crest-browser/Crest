@@ -34,9 +34,9 @@ public sealed class BackgroundPageActivity {
     #region Static Variables
 
     /// The page stops its timers and drawing until it is shown again.
-    public static readonly BackgroundPageActivity Suspend = new(name: "suspend");
+    public static readonly BackgroundPageActivity Suspend = new(name: "suspend", title: "Suspend");
     /// The page keeps running, its timers slowed.
-    public static readonly BackgroundPageActivity Throttle = new(name: "throttle");
+    public static readonly BackgroundPageActivity Throttle = new(name: "throttle", title: "Throttle");
 
     public static IReadOnlyList<BackgroundPageActivity> All { get; } = [Suspend, Throttle];
 
@@ -46,11 +46,18 @@ public sealed class BackgroundPageActivity {
 
     public string Name { get; }
 
+    /// What Settings calls the activity.
+    [Localized]
+    public string Title { get; }
+
     #endregion
 
     #region Constructors
 
-    private BackgroundPageActivity(string name) => Name = name;
+    private BackgroundPageActivity(string name, string title) {
+        Name = name;
+        Title = title;
+    }
 
     #endregion
 

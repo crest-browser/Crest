@@ -260,6 +260,59 @@ public sealed class SettingsItem {
     /// and edited, and the ways to add one and restore the built-ins.
     public static readonly SettingsItem SearchProviders = new(name: "searchProviders", title: "Search providers");
 
+    // Ad Blocking
+
+    /// How much Crest blocks on every page in every Space: Off, Balanced or Strict.
+    public static readonly SettingsItem ContentBlockingLevel = new(name: "contentBlockingLevel", title: "Blocking",
+        accessibilityIdentifier: "ad-blocking-level");
+
+    /// Restores the built-in filter lists to what the chosen blocking level turns on.
+    public static readonly SettingsItem ResetContentBlockingLevel = new(name: "resetContentBlockingLevel",
+        title: "Reset to Default");
+
+    /// Built-in filter lists that block ads, trackers, badware and breakages.
+    public static readonly SettingsItem AdsAndTrackersFilterLists = new(name: "adsAndTrackersFilterLists",
+        title: "Ads and Trackers");
+
+    /// Built-in regional filter lists by language.
+    public static readonly SettingsItem RegionalFilterLists = new(name: "regionalFilterLists", title: "Regional");
+
+    /// Built-in filter lists that hide cookie notices and other annoyances.
+    public static readonly SettingsItem AnnoyancesFilterLists = new(name: "annoyancesFilterLists", title: "Annoyances");
+
+    /// When the filter lists were last brought up to date, and the button that updates them now.
+    public static readonly SettingsItem FilterListUpdates = new(name: "filterListUpdates", title: "Updated",
+        accessibilityIdentifier: "ad-blocking-update-now");
+
+    /// The filter lists the person subscribes to by address, and the field that adds another.
+    public static readonly SettingsItem CustomFilterLists = new(name: "customFilterLists", title: "Your Lists");
+
+    /// The person's own filter rules, one per line.
+    public static readonly SettingsItem CustomFilters = new(name: "customFilters", title: "My Filters");
+
+    /// The sites where Crest blocks nothing, each with a way to block on it again.
+    public static readonly SettingsItem BlockingSites = new(name: "blockingSites", title: "Sites with Blocking Off");
+
+    // Shortcuts
+
+    /// Search, reset and grouped key recorders for every keyboard command.
+    public static readonly SettingsItem Shortcuts = new(name: "shortcuts", title: "Shortcuts");
+
+    // Feature Flags
+
+    /// What a page in a tab out of sight keeps doing, as WebKit schedules it.
+    public static readonly SettingsItem BackgroundTabActivity = new(name: "backgroundTabActivity",
+        title: "Background tab activity",
+        subtitle: "Throttle keeps background tabs working and uses more power. Applies to new tabs.",
+        accessibilityIdentifier: "webkit-performance-background-tab-activity");
+
+    /// Whether WebKit pages may draw faster than 60 frames a second.
+    public static readonly SettingsItem AllowsHighFrameRate = new(name: "allowsHighFrameRate", title: "Allow 120 FPS",
+        accessibilityIdentifier: "webkit-performance-allow-120-fps");
+
+    /// The default engine's runtime feature flags list or embedded flags page.
+    public static readonly SettingsItem EngineFeatureFlags = new(name: "engineFeatureFlags", title: "Feature Flags");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -273,7 +326,10 @@ public sealed class SettingsItem {
         DefaultSearch, PrivateSearch, SearchSuggestions, TabToSearchProviders,
         SpaceToSearchProviders, ResultsLayout, ShowsTopHit, PrefersOpenTabs, ShowsMatchReasons, PaletteSections, ResetPaletteSectionOrder,
         ShowsSettingsPages, ShowsScopeFilters, ShowsCalculator, ShowsPasteAndGo, PrefersSitesOverSearch, CompletesInline, LearnsChoices,
-        ClearLearnedChoices, SearchProviders
+        ClearLearnedChoices, SearchProviders,
+        ContentBlockingLevel, ResetContentBlockingLevel, AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists,
+        FilterListUpdates, CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, BackgroundTabActivity, AllowsHighFrameRate,
+        EngineFeatureFlags
     ];
 
     #endregion

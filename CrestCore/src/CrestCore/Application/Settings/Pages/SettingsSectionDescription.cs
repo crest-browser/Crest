@@ -12,6 +12,7 @@ internal sealed class SettingsSectionDescription {
     private readonly SettingsSection section;
     private readonly IReadOnlyList<SettingsRowDescription> rows;
     private readonly IReadOnlyList<SettingsFootnote> footnotes;
+    private readonly Func<SettingsPageContext, SettingsText?>? footer;
     private readonly Func<SettingsPageContext, bool> offered;
 
     #endregion
@@ -19,10 +20,12 @@ internal sealed class SettingsSectionDescription {
     #region Constructors
 
     internal SettingsSectionDescription(SettingsSection section, IReadOnlyList<SettingsRowDescription> rows,
-        IReadOnlyList<SettingsFootnote>? footnotes = null, Func<SettingsPageContext, bool>? offered = null) {
+        IReadOnlyList<SettingsFootnote>? footnotes = null, Func<SettingsPageContext, bool>? offered = null,
+        Func<SettingsPageContext, SettingsText?>? footer = null) {
         this.section = section;
         this.rows = rows;
         this.footnotes = footnotes ?? [];
+        this.footer = footer;
         this.offered = offered ?? (_ => true);
     }
 
@@ -36,8 +39,11 @@ internal sealed class SettingsSectionDescription {
         if (!offered(context)) return null;
         IReadOnlyList<SettingsRow> shown = [.. rows.Select(row => row.Row(context)).OfType<SettingsRow>()];
         if (shown.Count == 0) return null;
-        var footnote = footnotes.FirstOrDefault(note => note.ReadsOn(context.Platform));
-        return new SettingsPageSection(section, section.TitleText, footnote is null ? null : new SettingsFootnoteText(footnote), shown);
+        var resolvedFooter = footer?.Invoke(context)
+            ?? (footnotes.FirstOrDefault(note => note.ReadsOn(context.Platform)) is { } footnote
+                ? new SettingsFootnoteText(footnote)
+                : null);
+        return new SettingsPageSection(section, section.TitleText, resolvedFooter, shown);
     }
 
     #endregion

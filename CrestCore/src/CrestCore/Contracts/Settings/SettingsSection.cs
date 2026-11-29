@@ -58,11 +58,33 @@ public sealed class SettingsSection {
     public static readonly SettingsSection Typing = new(name: "typing", title: "Typing");
     public static readonly SettingsSection SearchProviders = new(name: "searchProviders", title: null);
 
+    // Ad Blocking
+
+    public static readonly SettingsSection ContentBlockingLevel = new(name: "contentBlockingLevel", title: null);
+    public static readonly SettingsSection AdsAndTrackers = new(name: "adsAndTrackers", title: "Ads and Trackers");
+    public static readonly SettingsSection RegionalFilterLists = new(name: "regionalFilterLists", title: "Regional");
+    public static readonly SettingsSection AnnoyancesFilterLists = new(name: "annoyancesFilterLists", title: "Annoyances");
+    public static readonly SettingsSection FilterListUpdates = new(name: "filterListUpdates", title: null);
+    public static readonly SettingsSection CustomFilterLists = new(name: "customFilterLists", title: "Your Lists");
+    public static readonly SettingsSection CustomFilters = new(name: "customFilters", title: "My Filters");
+    public static readonly SettingsSection BlockingSites = new(name: "blockingSites", title: "Sites with Blocking Off");
+
+    // Shortcuts
+
+    public static readonly SettingsSection Shortcuts = new(name: "shortcuts", title: null);
+
+    // Feature Flags
+
+    public static readonly SettingsSection Performance = new(name: "performance", title: "Performance");
+    public static readonly SettingsSection EngineFeatureFlags = new(name: "engineFeatureFlags", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
         AppIdentity, SoftwareUpdates, ReleaseNotes, CommunityAndSupport, Setup, FeatureFlags, ImportAndExport,
-        Search, Results, PaletteSections, AlsoShow, Typing, SearchProviders
+        Search, Results, PaletteSections, AlsoShow, Typing, SearchProviders,
+        ContentBlockingLevel, AdsAndTrackers, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
+        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags
     ];
 
     #endregion

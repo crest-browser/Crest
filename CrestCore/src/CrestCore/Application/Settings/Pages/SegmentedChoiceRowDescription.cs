@@ -22,8 +22,8 @@ internal sealed class SegmentedChoiceRowDescription<TOption> : SettingsRowDescri
     internal SegmentedChoiceRowDescription(SettingsItem item, Func<SettingsPageContext, IReadOnlyList<TOption>> options,
         Func<SettingsPageContext, TOption, bool> isSelected, Func<TOption, SettingsText> title,
         Func<SettingsPageContext, TOption, Intent> choosing, Func<SettingsPageContext, bool>? offered = null,
-        Func<SettingsPageContext, bool>? enabled = null)
-        : base(item, offered, enabled) {
+        Func<SettingsPageContext, bool>? enabled = null, Func<SettingsPageContext, SettingsText?>? subtitle = null)
+        : base(item, offered, enabled, subtitle) {
         this.options = options;
         this.isSelected = isSelected;
         this.title = title;

@@ -12,8 +12,9 @@ internal sealed class SurfaceRowDescription : SettingsRowDescription {
 
     #region Constructors
 
-    internal SurfaceRowDescription(SettingsItem item, SettingsSurface surface, Func<SettingsPageContext, bool>? offered = null)
-        : base(item, offered, enabled: null) {
+    internal SurfaceRowDescription(SettingsItem item, SettingsSurface surface, Func<SettingsPageContext, bool>? offered = null,
+        Func<SettingsPageContext, bool>? enabled = null)
+        : base(item, offered, enabled) {
         this.surface = surface;
     }
 
