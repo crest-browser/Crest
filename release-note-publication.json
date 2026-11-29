@@ -3,6 +3,6 @@
   "channels": {
     "stable": "crest-0-11-new-look",
     "development": "share-request-during-peek",
-    "nightly": "pinned-tab-icon-no-box-at-rest"
+    "nightly": "save-tab-in-new-folder"
   }
 }

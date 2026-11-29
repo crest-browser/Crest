@@ -6,41 +6,47 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.92</title>
-            <pubDate>Sat, 28 Nov 2026 17:51:08 +0000</pubDate>
+            <title>0.11.104</title>
+            <pubDate>Sun, 29 Nov 2026 18:17:28 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>nightly</sparkle:channel>
-            <sparkle:version>1778</sparkle:version>
-            <sparkle:shortVersionString>0.11.92</sparkle:shortVersionString>
+            <sparkle:version>1791</sparkle:version>
+            <sparkle:shortVersionString>0.11.104</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-Showing the 12 most recent highlights from 52 user-facing changes.
+Showing the 12 most recent highlights from 15 user-facing changes.
+
+### New
+
+- The Picture in Picture window plays and pauses from the middle of the video, between skip back and forward buttons, with a timeline you can drag along the bottom showing elapsed and remaining time, as the system's own player does. Close, Return to Tab and Settings stay at the top, and every control responds to the first click.
+
+### Improved
+
+- Automatic Picture in Picture floats only a video that is playing with sound, the same in WebKit and Chromium Spaces, and never one a site keeps out of Picture in Picture. Turn on Float muted videos in Settings to float muted ones too. Players whose controls hide themselves now float in WebKit Spaces.
+- Closing a pinned or saved tab's page now shows the tabs you opened from it in the background first, one after another, before going back to the tab you were on.
+- Save in Folder in a tab's menu now starts with New Folder, so you can save a tab in a folder that doesn't exist yet without making the folder first. The new folder opens in the saved section with its name ready to type. Thanks to Sunny Tamang (@SunnyTamang).
 
 ### Fixed
 
-- Pages in Chromium see federated sign-in again, so sites' fraud checks no longer count it missing as a sign of a tampered browser. Thanks to Josue A. Mendives (@JosueM1109).
-- A private or trusted-tester Chrome Web Store extension installs in Chromium for a Space signed in to an account that can see it, instead of failing with “Couldn’t download this extension.” Thanks to rajuGT (@rajuGT).
-- Extensions with a companion Mac app, such as 1Password, reach it in Chromium on Macs without Google Chrome when the app registered for another Chrome channel or for Chromium.
-- On the Chromium engine, Command-click and middle-click open a new tab from a pinned or saved tab for every kind of link, including links a site opens in a window itself and links in SVG graphics, instead of opening Peek.
-- Printing an open PDF in a Chromium Space with ⌘P prints the document's own pages, with its page count in the print panel, instead of a picture of the PDF viewer. Export as PDF saves the document itself.
-- Capture Page, Copy Full Page Capture and Capture in Portrait Mode on a page that couldn't be opened capture Crest's error page as it shows, instead of doing nothing or saving a blank image.
-- A page you open from the address field or the command palette, or switch to, now takes what you type, so a search box or typing area it focuses as it loads works without a click first. This includes Peek, Split View and Quick Windows.
-- Printing a page, or saving it as a PDF from the print window, no longer quits Crest in a WebKit Space.
-- The sidebar's scroll bar can be dragged and its track clicked, and it follows Show scroll bars in System Settings, so with Always it stays on screen.
-- With the sidebar on the right, the close, minimize and zoom buttons stay in the sidebar when a page changes the window's title or the window is resized, and slide across with the sidebar when it changes sides.
-- Unloading the pinned or saved tab you're looking at no longer loads another tab in its place. The window goes back to the tab you showed before only while that tab is still loaded.
-- Pinned tabs that aren't selected no longer draw a box behind dark or white icons. Only a selected pin whose color would hide its icon puts the icon on a small plate.
+- Sharing your screen from a call's floating window, such as Google Meet's, now asks you what to share instead of being refused, in Chromium Spaces. The question appears over whichever tab you are on, names the site asking, and Escape answers it.
+- Scrolling the sidebar with a mouse wheel is smooth: each click of the wheel glides the tab list instead of jumping it, and quick turns run together into one continuous scroll, as on web pages. With Reduce Motion on, the wheel still moves the list in steps.
+- Space switcher symbols stay readable on light and dark sidebars, keeping each Space's accent wherever it has enough contrast. Thanks to Peppe Bergqvist (@peppelorum).
+- When a pinned tab shared across a Space and its Sub-Spaces asks to share a tab, as a call does, the list now offers the tabs of the Space you're looking at, in the order its sidebar shows them, instead of the tabs of the Space where the pinned tab was first opened.
+- Sites that sign in with NTLM, such as many company intranet sites, now ask for a username and password instead of showing a blank page. This includes sites that also offer Kerberos when you don't have a Kerberos ticket.
+- Chromium pages now also honour controlslist nopictureinpicture, keeping that video out of automatic Picture in Picture, and a muted video the page paused as you switched desktops no longer floats.
+- In Chromium Spaces, a muted tab whose video plays again shows it is playing, a video with sound floats ahead of a muted one when muted videos may float, and pressing the Picture in Picture timeline twice while the video plays lands where you pressed.
+- A request to share your screen from a tab you are not on now appears while a Peek is open, instead of waiting for the Peek to close.
 
 ---
 
 Nightly builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.92/) · [View all changes](https://github.com/crest-browser/Crest/compare/3fb60e2846affbe26cf35060408852f280c3946f...7b5bf119c29b8b714a8f69aa9399d1c5b9682fb5) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.92-2026-11-28-1778-r778.1/Installer-Crest-0.11.92-nightly-2026-11-28-7b5bf11.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.104/) · [View all changes](https://github.com/crest-browser/Crest/compare/7b5bf119c29b8b714a8f69aa9399d1c5b9682fb5...5f19c4361ee5d2c0f6f47ca067aa0016f88441eb) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.104-2026-11-29-1791-r791.1/Installer-Crest-0.11.104-nightly-2026-11-29-5f19c43.dmg)
 
 [Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.92-2026-11-28-1778-r778.1/Installer-Crest-0.11.92-nightly-2026-11-28-7b5bf11.dmg" length="415253998" type="application/octet-stream" sparkle:edSignature="0oQbyf5vALwL92xm8h2Bm2H6N8ivm4RmNVVMrt1305chd/KA8WafnJYKUSfyAkEZUe1XobBgezAksKQ+hJWYAw=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.104-2026-11-29-1791-r791.1/Installer-Crest-0.11.104-nightly-2026-11-29-5f19c43.dmg" length="415690735" type="application/octet-stream" sparkle:edSignature="FJpaPpsqjFSZazPf7wS4sDKtHXCBzS2jGV4UgmJ/zWq11xJinobG0MX/+geXXiHO5XjLR3hqsTB/qHSe2Oy1Bg=="/>
         </item>
         <item>
             <title>0.11.0</title>
@@ -239,6 +245,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: YIpoB2ypZff2ZH30wKFd4EMFLGak5r2nz+N2XPiA2eydu2yup0omZ90msSP1W3BSb66KhmEokva245IKC9fcCA==
-length: 23555
+edSignature: zLktauGfPc4FmGpy2xNLo6wmZik8Ug1wddLuAcON6Knx3ZrmjOG9yg3jBaRITEVVFVN32/t9aUbOqsBZRHKiDA==
+length: 24142
 -->
