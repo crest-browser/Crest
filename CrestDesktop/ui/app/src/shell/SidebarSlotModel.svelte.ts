@@ -12,13 +12,12 @@ import { presentationPickup, reducesMotion } from "../motion";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { holdCards } from "./cards-snap";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
-import { holdLiveResize } from "./PageCard.svelte";
+import { PageResizeHold } from "./PageResizeHold";
 import { tabPreview } from "./preview-state.svelte";
 import type { SidebarMotion } from "./Sidebar/WindowSidebar.svelte";
 import type { SidebarDressing } from "./SidebarDressing";
 import { SidebarMorphStep, type SidebarOffsets } from "./SidebarMorphStep";
 import { SidebarPresentation } from "./SidebarPresentation";
-import { useShellFrame } from "./WindowControls.svelte";
 
 // #region Types
 
@@ -52,6 +51,12 @@ export interface SidebarSlotProps {
     children?: Snippet;
 }
 
+/** Reactive input from the sidebar slot and its native frame reader. */
+export interface SidebarSlotInput {
+    readonly current: SidebarSlotProps;
+    readonly nativeFullscreen: boolean | null;
+}
+
 interface Point {
     readonly x: number;
     readonly y: number;
@@ -82,7 +87,7 @@ export class SidebarSlotModel {
 
     // #region Variables
 
-    private readonly input: { readonly current: SidebarSlotProps };
+    private readonly input: SidebarSlotInput;
 
     private get props(): SidebarSlotProps {
         return this.input.current;
@@ -133,7 +138,7 @@ export class SidebarSlotModel {
     private readonly hoverAllowed = $derived.by(
         () =>
             this.props.appearance.current.revealsSidebarInFullScreen ||
-            !(this.props.shell ? useShellFrame(this.props.shell).fullscreen : this.browserFullscreen.current),
+            !(this.input.nativeFullscreen ?? this.browserFullscreen.current),
     );
 
     private morphing = $state<SidebarMorphStep | null>(null);
@@ -184,7 +189,7 @@ export class SidebarSlotModel {
     // #region Constructors
 
     /** Hooks up the card and drawer to the mounted window. */
-    public constructor(input: { readonly current: SidebarSlotProps }) {
+    public constructor(input: SidebarSlotInput) {
         this.input = input;
         $effect(() => () => {
             this.cancelShortcut();
@@ -423,7 +428,7 @@ export class SidebarSlotModel {
             element.style.transition = holds ? "none" : "";
             element.style.willChange = holds ? "transform" : "";
         }
-        if (holds) this.liveResize ??= holdLiveResize();
+        if (holds) this.liveResize ??= PageResizeHold.take();
         else {
             this.liveResize?.();
             this.liveResize = null;

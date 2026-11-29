@@ -2,11 +2,15 @@
     import SidebarResizeHandle from "./SidebarResizeHandle.svelte";
     import { SidebarSlotModel, type SidebarSlotProps } from "./SidebarSlotModel.svelte";
     import { SpaceBanner } from "./SpaceBanner";
+    import { useShellFrame } from "./WindowControls.svelte";
 
     const props: SidebarSlotProps = $props();
     const model = new SidebarSlotModel({
         get current() {
             return props;
+        },
+        get nativeFullscreen() {
+            return props.shell ? useShellFrame(props.shell).fullscreen : null;
         },
     });
 </script>
