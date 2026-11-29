@@ -27,6 +27,7 @@ import {
     type TabState,
     TabSurface,
     TogglePin,
+    UtilitySurface,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
@@ -46,7 +47,7 @@ import { showAdjacentSpace, showSpaceNow } from "./spaces/show-space";
  */
 export const toggleUtilityEvent = "crest-toggle-utility";
 
-export const toggleUtility = (surface: "archive" | "history" | "downloads") =>
+export const toggleUtility = (surface: UtilitySurface) =>
     window.dispatchEvent(new CustomEvent(toggleUtilityEvent, { detail: surface }));
 
 /** Asks the window to open its command palette, for a new tab or to edit its location. */
@@ -275,8 +276,8 @@ export function windowCommands(session: Session, browsing: Browsing, view: () =>
         nextSpace: () => void showAdjacentSpace(core, windowId, 1).catch(ignoreRefusal),
         collapseAllFolders: inSpace((space) => send(CollapseAllFolders({ workspaceId, spaceId: space.id }))),
         // The sidebar's lists, each opened or closed by its command, as the Mac's toggle them.
-        showHistory: () => toggleUtility("history"),
-        showArchive: () => toggleUtility("archive"),
+        showHistory: () => toggleUtility(UtilitySurface.history),
+        showArchive: () => toggleUtility(UtilitySurface.archive),
         // Find in page and zoom are the page's, as on the Mac: the bar shows on
         // a page that has loaded something, finding again repeats the query
         // there is, and each zoom says where it went.
@@ -302,7 +303,7 @@ export function windowCommands(session: Session, browsing: Browsing, view: () =>
                   copyPageLinkAsMarkdown: onPage(
                       (page) => void copyLink(page, (link) => link.markdown(page.live.title)),
                   ),
-                  showDownloads: () => toggleUtility("downloads"),
+                  showDownloads: () => toggleUtility(UtilitySurface.downloads),
                   webInspectorInstructions: onPage(
                       (page) => void core.request(OpenInspector({ pageId: page.id, panel: null })),
                   ),

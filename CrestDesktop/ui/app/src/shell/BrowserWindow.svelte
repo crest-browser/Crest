@@ -112,7 +112,7 @@
     import { css, primaryColor, readsLight } from "../branding";
     import { Browsing } from "../browsing";
     import { openPalette, openPaletteEvent, spaceEditing, windowCommands } from "../commands";
-    import { useDownloads } from "../downloads.svelte";
+    import { Downloads } from "../Downloads.svelte";
     import { extensions } from "../extensions";
     import { opensExternal } from "../external-opening";
     import { presentationPickup } from "../motion";
@@ -174,7 +174,7 @@
     let { session }: { session: Session } = $props();
 
     const browsing = $derived(new Browsing(session));
-    const downloads = useDownloads(untrack(() => session));
+    const downloads = new Downloads(untrack(() => session));
     const window = $derived(coreState(session).windows.get(session.windowId));
     const workspace = $derived(coreState(session).workspaces.get(session.workspaceId));
     const spaces = $derived(

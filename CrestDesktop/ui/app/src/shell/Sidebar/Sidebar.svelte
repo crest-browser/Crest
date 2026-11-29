@@ -3,7 +3,7 @@
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
-    import type { Downloads } from "../../downloads.svelte";
+    import type { Downloads } from "../../Downloads.svelte";
     import type { SidebarDialog } from "../SidebarDialogs.svelte";
     import type { PracticeSidebar } from "./sidebar-parts.svelte";
 
@@ -64,6 +64,7 @@
         ChooseTabIcon,
         ClearCurrentTabs,
         CollapseFolder,
+        DownloadBadge,
         ExpandSavedTabs,
         type FolderState,
         type HistoryEntryState,
@@ -78,12 +79,15 @@
         TabIconMode,
         TabPlacement,
         type TabState,
+        UtilityFilter,
+        UtilitySurface,
     } from "@crest/contracts";
 
     import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
     import { emojiOf, indigo } from "../../branding";
     import { openPalette, toggleUtilityEvent } from "../../commands";
+    import { CoreAnswer } from "../../core/CoreAnswer.svelte";
     import { type MenuEntry, showContextMenu } from "../../menus";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
@@ -95,8 +99,8 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { coreState, useCoreVersion } from "../../use-core";
     import { CommonListsButton, UtilityFan } from "../../utilities/CommonLists";
-    import { chooseSurface, chosenSurface, type UtilitySurfaceName } from "../../utilities/utility-list";
     import UtilityList from "../../utilities/UtilityList.svelte";
+    import { UtilitySurfaceChoice } from "../../utilities/UtilitySurfaceChoice";
     import ChromeButton from "../ChromeButton.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
     import NavigationButtons from "../NavigationButtons.svelte";
@@ -184,23 +188,26 @@
     // open in place of the Space's tabs, if any. The Common Lists button opens
     // the list chosen for the Space, or Downloads while downloads finished
     // unseen, and closes it; Show Downloads opens or closes Downloads.
-    let utility = $state<UtilitySurfaceName | null>(null);
+    const surfaceChoice = new UtilitySurfaceChoice();
+    let utility = $state.raw<UtilitySurface | null>(null);
     let choices = $state(0);
     let listsButton = $state<HTMLButtonElement | null>(null);
     const chosen = $derived.by(() => {
         void choices;
-        return chosenSurface(space.id);
+        return surfaceChoice.forSpace(space.id);
     });
-    const profileDownloads = $derived.by(() => (useCoreVersion(session), downloads?.of(space.profileId) ?? []));
-    const newDownloads = $derived(profileDownloads.filter((download) => !download.isAcknowledged));
+    const downloadBadge = new CoreAnswer(
+        untrack(() => session),
+        () => (practice ? null : DownloadBadge({ profileId: space.profileId })),
+    );
     const toggleLists = () => {
-        utility = utility ? null : newDownloads.length > 0 ? "downloads" : chosen;
+        utility = utility ? null : (downloadBadge.current?.newCount ?? 0) > 0 ? UtilitySurface.downloads : chosen;
     };
     $effect(() => {
         // The practice's sidebar opens none of the window's lists.
         if (practice) return;
         const toggle = (event: Event) => {
-            const surface = (event as CustomEvent<UtilitySurfaceName>).detail;
+            const surface = (event as CustomEvent<UtilitySurface>).detail;
             utility = utility === surface ? null : surface;
         };
         window.addEventListener(toggleUtilityEvent, toggle);
@@ -211,12 +218,12 @@
     };
     // The search and the filter are the window's, shared by its Spaces, and start over with each list.
     let utilitySearch = $state("");
-    let utilityFilter = $state("all");
+    let utilityFilter = $state.raw<UtilityFilter>(UtilityFilter.everything);
     $effect(() => {
         void utility;
         untrack(() => {
             utilitySearch = "";
-            utilityFilter = "all";
+            utilityFilter = UtilityFilter.everything;
         });
     });
     // A click on the page puts the list away, as the Mac's web content interaction does.
@@ -1082,12 +1089,11 @@
                 {session}
                 surface={utility}
                 space={pageSpace}
-                {spaces}
                 {downloads}
                 searchText={utilitySearch}
                 onSearchText={(text) => (utilitySearch = text)}
-                filterName={utilityFilter}
-                onFilterName={(name) => (utilityFilter = name)}
+                filter={utilityFilter}
+                onFilter={(next) => (utilityFilter = next)}
                 onOpenHistory={openHistoryEntry}
                 onRestored={show}
                 onClearHistory={() => onDialog({ kind: "clearHistory", spaceId: pageSpace.id })}
@@ -1147,16 +1153,14 @@
             {/snippet}
             {#snippet trailing()}
                 <CommonListsButton
-                    {session}
                     bind:button={listsButton}
                     expanded={utility !== null}
                     {chosen}
-                    downloads={profileDownloads}
-                    {newDownloads}
+                    badge={downloadBadge.current}
                     badgeColor={space.settings.look.colors.colors[0] ?? indigo}
                     onToggle={toggleLists}
                     onChoose={(surface) => {
-                        chooseSurface(space.id, surface);
+                        surfaceChoice.choose(space.id, surface);
                         choices += 1;
                     }}
                 />
@@ -1171,8 +1175,7 @@
                 trigger={listsButton}
                 selected={utility}
                 badgeColor={space.settings.look.colors.colors[0] ?? indigo}
-                downloads={profileDownloads}
-                newDownloadCount={newDownloads.length}
+                badge={downloadBadge.current}
                 onSelect={(surface) => (utility = surface)}
             />
         </div>

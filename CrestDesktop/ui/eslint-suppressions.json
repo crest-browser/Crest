@@ -81,7 +81,7 @@
       "count": 1
     },
     "crest/no-string-union": {
-      "count": 3
+      "count": 2
     },
     "no-restricted-syntax": {
       "count": 1
@@ -156,26 +156,6 @@
     },
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "app/src/downloads.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 12
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 12
-    },
-    "crest/class-regions": {
-      "count": 13
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 5
-    },
-    "crest/no-string-comparison": {
-      "count": 3
     }
   },
   "app/src/extensions.ts": {
@@ -1144,20 +1124,6 @@
     },
     "crest/thin-component": {
       "count": 10
-    }
-  },
-  "app/src/shell/DownloadsPanel/DownloadRow.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 8
-    },
-    "crest/thin-component": {
-      "count": 13
-    },
-    "no-restricted-syntax": {
-      "count": 4
     }
   },
   "app/src/shell/EmbeddedPage.svelte": {
@@ -2208,66 +2174,6 @@
   "app/src/use-core.ts": {
     "crest/no-module-functions": {
       "count": 3
-    }
-  },
-  "app/src/utilities/CommonLists/CommonListsButton.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 7
-    }
-  },
-  "app/src/utilities/CommonLists/NotificationBadge.svelte": {
-    "crest/no-string-comparison": {
-      "count": 3
-    }
-  },
-  "app/src/utilities/CommonLists/UtilityFan.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
-  "app/src/utilities/CommonLists/badges.ts": {
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
-  "app/src/utilities/UtilityList.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
-    },
-    "crest/no-string-comparison": {
-      "count": 7
-    },
-    "crest/thin-component": {
-      "count": 13
-    }
-  },
-  "app/src/utilities/utility-list.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-module-functions": {
-      "count": 15
-    },
-    "crest/no-string-comparison": {
-      "count": 8
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
     }
   },
   "packages/contracts/src/wire.ts": {

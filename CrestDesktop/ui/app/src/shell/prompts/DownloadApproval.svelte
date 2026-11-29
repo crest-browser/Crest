@@ -3,7 +3,7 @@
     import type { ShellTransport } from "@crest/core-client";
     import { motion as tokens } from "@crest/design";
 
-    import type { Downloads } from "../../downloads.svelte";
+    import type { Downloads } from "../../Downloads.svelte";
     import { presence } from "../../motion";
     import { useShellFrame } from "../WindowControls.svelte";
     import { Sheet } from "./PromptSheet";

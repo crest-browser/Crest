@@ -46,6 +46,7 @@ import {
     type TabSelection,
     type TabState,
     TabSurface,
+    UtilitySurface,
     WebPagesOnly,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -1109,7 +1110,7 @@ export function spaceHeaderMenu(context: SidebarContext): MenuEntry[] {
             enabled: hasOpenFolder,
             run: () => void send(session, CollapseAllFolders({ workspaceId, spaceId })),
         },
-        { title: "Show History", icon: "clock", run: () => toggleUtility("history") },
+        { title: "Show History", icon: "clock", run: () => toggleUtility(UtilitySurface.history) },
         {
             title: "Clear Other Tabs",
             icon: "sparkles",
