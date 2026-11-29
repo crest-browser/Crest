@@ -74,6 +74,11 @@ struct BrowserCredentialFillRequest: Identifiable, Equatable, Sendable {
     /// password step, which fills by itself instead of being offered.
     let chosenCredentialID: UUID?
 
+    /// Whether Crest raised the request for an agent's sign-in, which only
+    /// that sign-in fills, once the person agrees: Crest's popup never shows
+    /// for it, and no login the person chose fills it by itself.
+    let isAgentSignIn: Bool
+
     /// Whether a saved login fills the request: one from a sign-in form's
     /// username or current password field, never a new password, a code, an
     /// address or a card.
@@ -96,7 +101,8 @@ struct BrowserCredentialFillRequest: Identifiable, Equatable, Sendable {
         requirements: PasswordRequirements = .none,
         codeFields: OneTimeCodeFields? = nil,
         autofill: BrowserAutofillOffer? = nil,
-        chosenCredentialID: UUID? = nil
+        chosenCredentialID: UUID? = nil,
+        isAgentSignIn: Bool = false
     ) {
         self.id = id
         self.origin = origin
@@ -112,6 +118,7 @@ struct BrowserCredentialFillRequest: Identifiable, Equatable, Sendable {
         self.codeFields = codeFields
         self.autofill = autofill
         self.chosenCredentialID = chosenCredentialID
+        self.isAgentSignIn = isAgentSignIn
     }
 
     /// The same request, following its field to where the page just moved it.
@@ -134,7 +141,8 @@ struct BrowserCredentialFillRequest: Identifiable, Equatable, Sendable {
             requirements: requirements,
             codeFields: codeFields,
             autofill: autofill,
-            chosenCredentialID: chosenCredentialID
+            chosenCredentialID: chosenCredentialID,
+            isAgentSignIn: isAgentSignIn
         )
     }
 }

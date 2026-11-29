@@ -857,6 +857,19 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
         return try result.get()
     }
 
+    /// Runs `raise`, which focuses the field an agent named for its sign-in,
+    /// once no agent's input is on its way or `deadline` passed. Crest's
+    /// credential suggestions stay shut but for that focus, which raises a
+    /// request only the agent's sign-in fills: it shows no popup and takes no
+    /// login the person chose.
+    func raisingAgentSignIn<Value, Failure: Error>(
+        by deadline: ContinuousClock.Instant, _ raise: () async throws(Failure) -> Value
+    ) async throws(Failure) -> Value {
+        await credentialSession.beginAgentSignIn(by: deadline)
+        defer { credentialSession.endAgentSignIn() }
+        return try await raise()
+    }
+
     // MARK: - Actions - Reader and info bars
 
     func refreshReaderModeAvailability() async {

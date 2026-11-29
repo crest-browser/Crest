@@ -18,7 +18,8 @@ enum BrowserCredentialChromePresentation: Equatable {
         if let autofillSaveCandidate {
             return .saveAutofill(autofillSaveCandidate)
         }
-        guard let fillRequest else { return .none }
+        // Only the agent's sign-in fills a request raised for it.
+        guard let fillRequest, !fillRequest.isAgentSignIn else { return .none }
         if fillRequest.codeFields != nil { return .codes(fillRequest) }
         if fillRequest.autofill != nil { return .autofill(fillRequest) }
         switch fillRequest.passwordKind {

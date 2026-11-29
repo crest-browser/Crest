@@ -8,7 +8,10 @@ import Observation
 /// Only the person's own input opens Crest's popup or answers it. While an
 /// agent's input is on its way to the page, every document the bridge runs
 /// in has heard of it first, so none offers a fill or passes a key to the
-/// popup until the engine has delivered all of it.
+/// popup until the engine has delivered all of it. An agent's sign-in is the
+/// one exception, and only Crest makes it: the focus Crest gives the field
+/// the agent named raises a request that sign-in alone fills, which opens no
+/// popup.
 @Observable
 @MainActor
 final class BrowserCredentialSession {
@@ -54,6 +57,10 @@ final class BrowserCredentialSession {
     /// documents told have to answer, and the caller waiting on them.
     @ObservationIgnored private var noticeWaits: [UUID: (remaining: Int, waiter: CheckedContinuation<Void, Never>)] =
         [:]
+    /// Whether an agent's sign-in waits for the focus that raises its
+    /// request, and whether that focus came.
+    @ObservationIgnored private var raisesAgentSignIn = false
+    @ObservationIgnored private var raisedAgentSignIn = false
 
     // MARK: - Initializers
 
@@ -87,6 +94,11 @@ final class BrowserCredentialSession {
         // What an agent's input set off is not the person's: it neither opens
         // the popup nor answers it.
         guard agentInputs.isEmpty || !decoded.event.drivesPopup else { return }
+        // While an agent's sign-in waits, its first focus raises the request,
+        // whoever's it is, and nothing else opens or answers the popup.
+        let raisesSignIn = raisesAgentSignIn && !raisedAgentSignIn && decoded.event == .focus
+        guard !raisesAgentSignIn || raisesSignIn || !decoded.event.drivesPopup else { return }
+        if raisesSignIn { raisedAgentSignIn = true }
         // A frame the engine draws in its own view can't measure where it
         // sits in the page; the engine does, so its field can be pointed at.
         let message = frame.viewportOffset.map { decoded.placed(atFrameOffset: $0) } ?? decoded
@@ -97,7 +109,8 @@ final class BrowserCredentialSession {
             frameOrigin: frameOrigin,
             topLevelOrigin: topLevelOrigin,
             isMainFrame: frame.isMainFrame,
-            fillTarget: message.formID.flatMap { formID in message.readingID.map { (formID, $0, frame) } }
+            fillTarget: message.formID.flatMap { formID in message.readingID.map { (formID, $0, frame) } },
+            raisesAgentSignIn: raisesSignIn
         )
         // A password step that a login chosen on the username step waits for
         // takes it as soon as it shows, even where the page focuses nothing.
@@ -171,11 +184,14 @@ final class BrowserCredentialSession {
     /// popup while it is on show, or gives them back to the page. The keys go
     /// back to the field they were taken from, and only for the request that
     /// took them, so a stale release can't free a later popup's keys. No
-    /// popup takes them while an agent's input is on its way.
+    /// popup takes them while an agent's input is on its way, and an agent's
+    /// sign-in has none to take them.
     func holdKeys(_ hold: Bool, for requestID: UUID, evaluate: Evaluate) async {
         let target: FillTarget
         if hold {
-            guard isEnabled, agentInputs.isEmpty, let current = state.fillTarget(for: requestID) else { return }
+            guard isEnabled, agentInputs.isEmpty, state.fillRequest?.isAgentSignIn == false,
+                let current = state.fillTarget(for: requestID)
+            else { return }
             target = current
             heldKeys = (requestID, current)
         } else {
@@ -224,6 +240,30 @@ final class BrowserCredentialSession {
             name, delivering: false, to: evaluate == nil ? [] : told + since, evaluate: evaluate,
             inMainFrame: inMainFrame)
         agentInputs[name] = nil
+    }
+
+    /// Lets the focus Crest gives the field an agent named for its sign-in
+    /// raise that sign-in's request, once no agent's input is on its way,
+    /// which keeps the page from reporting a focus, or `deadline` passed. As
+    /// for an agent's input, the popup on show closes and the login chosen on
+    /// a username step is let go. Until `endAgentSignIn`, the first focus,
+    /// whoever's it is, raises a request only that sign-in fills, and nothing
+    /// else opens or answers the popup.
+    func beginAgentSignIn(by deadline: ContinuousClock.Instant) async {
+        while !agentInputs.isEmpty, ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        raisesAgentSignIn = true
+        raisedAgentSignIn = false
+        state.dismissFillRequest()
+        state.forgetChosenAccount()
+    }
+
+    /// Ends the wait of an agent's sign-in for its request: a focus from now
+    /// on is the person's again.
+    func endAgentSignIn() {
+        raisesAgentSignIn = false
+        raisedAgentSignIn = false
     }
 
     // MARK: - Mutators

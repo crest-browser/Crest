@@ -12,13 +12,15 @@ final class BrowserAgentFixture {
     /// Answers for the person: allows every agent, lets it delete history
     /// while `deletesHistory`, open windows as `windows` says and have Crest
     /// fill the first login it offers while `signsIn`, keeping each deletion,
-    /// window and sign-in it was asked about.
+    /// window and sign-in it was asked about. `whileAskedToSignIn` runs while
+    /// it is asked to sign in, before it answers.
     final class Answers: BrowserAgentAsking {
         // MARK: - Variables
 
         var deletesHistory = true
         var windows = BrowserAgentAnswer.once
         var signsIn = true
+        var whileAskedToSignIn: (@MainActor () -> Void)?
         private(set) var deletions: [BrowserAgentHistoryDeletion] = []
         private(set) var openings: [BrowserAgentWindowOpening] = []
         private(set) var signIns: [BrowserAgentSignIn] = []
@@ -47,6 +49,7 @@ final class BrowserAgentFixture {
 
         func approveSignIn(_ signIn: BrowserAgentSignIn, dismissal: BrowserPromptDismissal?) async -> UUID? {
             signIns.append(signIn)
+            whileAskedToSignIn?()
             return signsIn ? signIn.logins.first?.id : nil
         }
     }

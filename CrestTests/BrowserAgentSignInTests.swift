@@ -32,6 +32,13 @@ final class BrowserAgentSignInTests: XCTestCase {
           <button type="button">Next</button>
         </form>
         """
+    private static let passwordStepDocument = """
+        <!doctype html>
+        <form>
+          <input type="password" autocomplete="current-password">
+          <button type="button">Sign In</button>
+        </form>
+        """
 
     // MARK: - Actions - Boundaries
 
@@ -149,12 +156,60 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertFalse(page.credentialState.awaitsPasswordStep(at: origin, now: .now))
     }
 
+    /// A login the person chose on a username step fills nothing for an
+    /// agent's sign-in on the password step: while the person is asked,
+    /// Crest shows no popup there and has no login of theirs to fill by
+    /// itself.
+    func testALoginThePersonChoseFillsNothingForAnAgentBeforeTheyAnswer() async throws {
+        let fixture = try BrowserAgentFixture()
+        let browser = fixture.application.browser
+        guard browser.credentialVault is InMemoryCredentialVault else {
+            return XCTFail("The test must never reach the Keychain.")
+        }
+        let url = try XCTUnwrap(URL(string: Self.address))
+        let origin = try XCTUnwrap(CredentialOrigin(url: url))
+        try await browser.saveCredential(
+            username: Self.username, password: Self.password, for: url, in: fixture.space.id)
+        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
+        let (tab, page) = try await openPage(fixture, showing: Self.usernameStepDocument)
+
+        // The person focuses the username field and chooses the saved login.
+        _ = try await page.webView.callAsyncJavaScript(
+            "const input = document.querySelector('input'); input.blur(); input.focus();", arguments: [:], in: nil,
+            contentWorld: .page)
+        try await waitUntil("the person's suggestions") { page.credentialFillRequest != nil }
+        let offered = try XCTUnwrap(page.credentialFillRequest)
+        let logins = try await browser.credentialSuggestions(for: origin, in: fixture.space.id)
+        let saved = try await browser.credential(id: try XCTUnwrap(logins.first).id, in: fixture.space.id)
+        let credential = try XCTUnwrap(saved)
+        try await page.fillCredential(credential, for: offered.id)
+        XCTAssertTrue(page.credentialState.awaitsPasswordStep(at: origin, now: .now))
+
+        // The agent signs in on the password step, and the person declines.
+        let loaded = page.completedNavigationCount
+        page.webView.loadSimulatedRequest(URLRequest(url: url), responseHTML: Self.passwordStepDocument)
+        try await waitUntil { page.completedNavigationCount > loaded }
+        let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
+        let step = try await fixture.message("take_snapshot", reference)
+        let password = try Self.uid(in: step) { $0.contains("[password]") }
+        fixture.answers.whileAskedToSignIn = {
+            let shown = BrowserCredentialChromePresentation.resolve(
+                saveCandidate: nil, fillRequest: page.credentialFillRequest)
+            XCTAssertEqual(shown, .none, "Nothing fills the password step before the person answers.")
+        }
+        fixture.answers.signsIn = false
+        await assertRefused(fixture, reference.merging(["uid": .string(password)]) { $1 }, .signInDeclined)
+        XCTAssertEqual(fixture.answers.signIns.count, 1)
+        try await assertFields(of: page, hold: [""])
+        XCTAssertFalse(page.credentialState.awaitsPasswordStep(at: origin, now: .now))
+    }
+
     // MARK: - Actions - Helpers
 
-    /// A tab of the fixture's Space showing a sign-in form, its page, and the
-    /// uids of the form's username field, password field and button.
-    private func openSignInPage(_ fixture: BrowserAgentFixture) async throws
-        -> (UUID, BrowserPage, (username: String, password: String, button: String))
+    /// A tab of the fixture's Space showing `document` at the sign-in
+    /// address, and its page.
+    private func openPage(_ fixture: BrowserAgentFixture, showing document: String) async throws
+        -> (UUID, BrowserPage)
     {
         let opening = try await fixture.invoke(
             "open_tab", ["space": .string(fixture.space.id.uuidString), "url": .string(Self.address)])
@@ -162,8 +217,17 @@ final class BrowserAgentSignInTests: XCTestCase {
         let page = try fixture.page(for: tab)
         let loaded = page.completedNavigationCount
         page.webView.loadSimulatedRequest(
-            URLRequest(url: try XCTUnwrap(URL(string: Self.address))), responseHTML: Self.signInDocument)
+            URLRequest(url: try XCTUnwrap(URL(string: Self.address))), responseHTML: document)
         try await waitUntil { page.completedNavigationCount > loaded && page.live.url == Self.address }
+        return (tab, page)
+    }
+
+    /// A tab of the fixture's Space showing a sign-in form, its page, and the
+    /// uids of the form's username field, password field and button.
+    private func openSignInPage(_ fixture: BrowserAgentFixture) async throws
+        -> (UUID, BrowserPage, (username: String, password: String, button: String))
+    {
+        let (tab, page) = try await openPage(fixture, showing: Self.signInDocument)
         let outline = try await fixture.message("take_snapshot", ["tab": .string(tab.uuidString)])
         let username = try Self.uid(in: outline) { $0.contains("- textbox") && !$0.contains("[password]") }
         let password = try Self.uid(in: outline) { $0.contains("- textbox") && $0.contains("[password]") }

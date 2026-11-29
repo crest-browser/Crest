@@ -1,11 +1,11 @@
 import Foundation
 
 /// Signing an agent in with a login the person saved in Crest Passwords,
-/// which Crest fills itself, so the agent never reads the password. The fill
-/// goes the way a person's does: the agent focuses a field of the sign-in
-/// form, the page's credential bridge asks Crest to fill the form, and Crest
-/// fills the login the person chooses, asking every time. It works only while
-/// the person lets agents sign in and doesn't let them run scripts in pages,
+/// which Crest fills itself, so the agent never reads the password. Crest
+/// focuses the sign-in field the agent named, which raises a fill request
+/// only this sign-in fills and that opens no popup for the person, and fills
+/// the login the person chooses, asking every time. It works only while the
+/// person lets agents sign in and doesn't let them run scripts in pages,
 /// which could read what was filled, and only on a secure page's own form in
 /// a Space whose Crest Passwords fills.
 extension BrowserMacAgents {
@@ -26,8 +26,8 @@ extension BrowserMacAgents {
 
     // MARK: - Static Variables
 
-    /// How long the page is given to ask Crest to fill the form whose field
-    /// the agent focused.
+    /// How long the page is given to report the focus Crest gives the field
+    /// the agent named.
     private static let fillRequestTimeout = Duration.seconds(2)
 
     // MARK: - Actions - Sign-in
@@ -39,8 +39,7 @@ extension BrowserMacAgents {
             let page = try await self.settledPage(for: signIn.tab, call)
             try self.fillsPasswords(on: page)
             let request = try await self.signInRequest(for: signIn.uid, on: page)
-            // The popup the request shows the person goes with it, however
-            // the fill ends.
+            // The request goes with the sign-in, however it ends.
             defer {
                 if page.credentialFillRequest?.id == request.id { page.dismissCredentialFillRequest() }
             }
@@ -66,9 +65,6 @@ extension BrowserMacAgents {
             } catch {
                 throw .signInChanged
             }
-            // A username step's login fills no password step by itself for an
-            // agent; the person is asked again.
-            page.credentialState.forgetChosenAccount()
             self.note(.filledPassword, request.origin.host, call)
             return .message("Filled the saved login. Crest doesn’t give you its password.")
         }
@@ -93,25 +89,27 @@ extension BrowserMacAgents {
         guard Self.origin(of: page)?.isSecure == true else { throw .insecurePage }
     }
 
-    /// The request the page's credential bridge makes once the agent focuses
-    /// the field `uid` names, as a person's click on it would; never one made
-    /// before.
+    /// The request Crest raises for the agent's sign-in by focusing the
+    /// field `uid` names, as a person's click on it would, which shows the
+    /// person no popup; never one made before.
     private func signInRequest(for uid: String, on page: BrowserPage) async throws(BrowserAgentFailure)
         -> BrowserCredentialFillRequest
     {
-        let earlier = page.credentialFillRequest?.id
-        let answer = try await run(BrowserAgentPageScript.focusSignIn(uid), on: page)
-        guard answer["error"] == nil, let field = try? answer.decoded(as: FocusedField.self) else {
-            throw .unknownElement(uid)
-        }
-        page.pointAgent(at: PagePoint(x: field.x, y: field.y), presses: true)
-        guard field.focused else { throw .notSignInField }
         let deadline = ContinuousClock.now + Self.fillRequestTimeout
-        repeat {
-            if let request = page.credentialFillRequest, request.id != earlier { return request }
-            try? await Task.sleep(for: .milliseconds(50))
-        } while ContinuousClock.now < deadline
-        throw .notSignInField
+        return try await page.raisingAgentSignIn(by: deadline) {
+            () async throws(BrowserAgentFailure) -> BrowserCredentialFillRequest in
+            let answer = try await self.run(BrowserAgentPageScript.focusSignIn(uid), on: page)
+            guard answer["error"] == nil, let field = try? answer.decoded(as: FocusedField.self) else {
+                throw .unknownElement(uid)
+            }
+            page.pointAgent(at: PagePoint(x: field.x, y: field.y), presses: true)
+            guard field.focused else { throw .notSignInField }
+            repeat {
+                if let request = page.credentialFillRequest, request.isAgentSignIn { return request }
+                try? await Task.sleep(for: .milliseconds(50))
+            } while ContinuousClock.now < deadline
+            throw .notSignInField
+        }
     }
 
     /// Refuses a request a saved login doesn't fill, or one that isn't for
