@@ -1,3 +1,12 @@
+// #region Types
+
+/** Where a delayed development session shows its delay, for the snapshot harness to hold answers mid-wait. */
+interface AnswerDelayHost {
+    crestAnswerDelay?: AnswerDelay;
+}
+
+// #endregion
+
 /**
  * How long the development bridge holds back everything the core sends the
  * interface, as `answerDelay=<milliseconds>` on the interface's address asks:
@@ -6,6 +15,11 @@
  * (two process hops and a turn on the browser's main thread) is visible and
  * testable outside it. Without the flag nothing waits. Crest's Chromium never
  * runs the development bridge, so the flag has no effect there.
+ *
+ * A delayed session shows its delay on `globalThis.crestAnswerDelay`, where
+ * the snapshot harness can also hold the core's answers to queries until it
+ * releases them, so a capture taken while they are in flight is the same in
+ * every run.
  */
 export class AnswerDelay {
     // #region Static Variables
@@ -23,12 +37,22 @@ export class AnswerDelay {
     /** How long each reply and push waits, in milliseconds. */
     private readonly milliseconds: number;
 
+    /** The answers held until the harness releases them, in the order they came. */
+    private readonly holding: (() => void)[] = [];
+    private held = false;
+
+    /** How many answers wait to be released. */
+    public get heldAnswers(): number {
+        return this.holding.length;
+    }
+
     // #endregion
 
     // #region Constructors
 
     private constructor(milliseconds: number) {
         this.milliseconds = milliseconds;
+        if (milliseconds > 0) (globalThis as AnswerDelayHost).crestAnswerDelay = this;
     }
 
     // #endregion
@@ -52,6 +76,13 @@ export class AnswerDelay {
         return new Promise((resolve) => setTimeout(() => resolve(value), this.milliseconds));
     }
 
+    /** `answer`, the core's answer to a query, arriving the delay after the core gave it, or later while held. */
+    public async answer<T>(answer: Promise<T>): Promise<T> {
+        const value = await this.after(answer);
+        if (this.held) await new Promise<void>((resume) => this.holding.push(resume));
+        return value;
+    }
+
     /** Runs `deliver`, which hands on something the core pushed, the delay after it came. */
     public deliver(deliver: () => void): void {
         if (this.milliseconds === 0) {
@@ -59,6 +90,21 @@ export class AnswerDelay {
             return;
         }
         setTimeout(deliver, this.milliseconds);
+    }
+
+    // #endregion
+
+    // #region Actions - Holding
+
+    /** Holds the core's answers to queries until `release`, as the snapshot harness does to capture mid-wait. */
+    public hold(): void {
+        this.held = true;
+    }
+
+    /** Lets the answers held go, in the order they came. */
+    public release(): void {
+        this.held = false;
+        for (const resume of this.holding.splice(0)) resume();
     }
 
     // #endregion

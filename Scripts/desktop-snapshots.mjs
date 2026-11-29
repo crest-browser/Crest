@@ -1636,19 +1636,12 @@ class SceneCatalog {
                 },
                 async openMenu(page, title) {
                     await page.clickElement(`(${row(title)})?.querySelector(".settings-select-trigger")`, `menu "${title}"`);
-                    await page.waitForCondition(
-                        `(() => {
-                            const menu = document.querySelector('.settings-select-menu[role="listbox"]');
-                            return Boolean(menu) && menu.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
-                        })()`,
-                        5000,
-                        `menu "${title}" open`,
-                    );
+                    await page.waitForMenu(1);
                 },
                 async closeMenu(page) {
                     await page.press(KeySpec.escape);
                     await page.waitForCondition(
-                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
+                        `!document.querySelector('.context-menu-layer [role="menu"]')`,
                         5000,
                         "menu closed",
                     );
@@ -1659,12 +1652,12 @@ class SceneCatalog {
                  */
                 async chooseOther(page, title) {
                     await settingsPage.openMenu(page, title);
-                    const option = `[...document.querySelectorAll('.settings-select-menu [role="option"]')].find((candidate) => candidate.getAttribute("aria-selected") !== "true")`;
+                    const option = `[...document.querySelectorAll('.context-menu-layer [role="menuitemradio"]')].find((candidate) => candidate.getAttribute("aria-checked") !== "true")`;
                     const chosen = await page.evaluate(`(${option})?.textContent?.trim() ?? null`);
                     if (!chosen) throw new Error(`No other option in menu "${title}"`);
                     await page.clickElement(option, `option "${chosen}"`);
                     await page.waitForCondition(
-                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
+                        `!document.querySelector('.context-menu-layer [role="menu"]')`,
                         5000,
                         "menu closed",
                     );
@@ -1939,6 +1932,7 @@ class SceneCatalog {
         list.push(...this.windowMenuScenes());
         list.push(...this.spaceQuestionScenes());
         list.push(...this.bridgeFidelityScenes());
+        list.push(...this.wholeSurfaceScenes());
         return list;
     }
 
@@ -3568,14 +3562,10 @@ class SceneCatalog {
     /** Chooses `option` in a Settings row's menu, as a person opens the menu and clicks the option. */
     async chooseSettingsOption(page, title, option) {
         const trigger = `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector(".settings-select-trigger")`;
-        const menu = `document.querySelector('.settings-select-menu[role="listbox"]')`;
+        const menu = `document.querySelector('.context-menu-layer [role="menu"]')`;
         await page.clickElement(trigger, `menu "${title}"`);
-        await page.waitForCondition(
-            `Boolean(${menu}) && ${menu}.getAnimations({ subtree: true }).every((a) => a.playState !== "running")`,
-            10_000,
-            `menu "${title}" open`,
-        );
-        const choice = `[...document.querySelectorAll('.settings-select-menu [role="option"]')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(option)})`;
+        await page.waitForMenu(1, 10_000);
+        const choice = `[...document.querySelectorAll('.context-menu-layer [role="menuitemradio"]')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(option)})`;
         await page.clickElement(choice, `option "${option}"`);
         await page.waitForCondition(`!${menu}`, 10_000, "menu closed");
         await page.waitForCondition(
@@ -3614,6 +3604,183 @@ class SceneCatalog {
             `"${host}" ring coloured from its icon`,
         );
         await page.waitUntilIdle();
+    }
+
+    // #endregion
+
+    // #region Actions - Whole Surface Scenes
+
+    /**
+     * Surfaces that show what the core answers, captured while their answers are in flight and once
+     * they are in, on a fresh interface whose development bridge delays everything the core sends by
+     * 150 ms (`answerDelay`). While a scene holds the core's answers to queries (the delay's `hold`,
+     * which the harness releases in the next scene) its capture is the same in every run, and the
+     * refresh declaration check stands aside, since its own queries wait too. Settings opens and
+     * shows nothing until its first page is in, its sidebar whole once shown; a destination clicked
+     * keeps the page shown whole until the next is in; a row's menu opens whole on the window's menu
+     * layer while a page's answer waits; a folder's deletion asks the core what the folder holds
+     * before its question shows; and the palette finds a Settings page from the catalog the session
+     * holds.
+     */
+    wholeSurfaceScenes() {
+        const alpha = OfflineFixtures.pages[0];
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const delayed = "window.crestAnswerDelay";
+        const navRow = (title) =>
+            `[...document.querySelectorAll('${liveSettings} aside[aria-label="Settings"] nav button')].find((el) => el.textContent?.trim() === ${JSON.stringify(title)})`;
+        const heading = `document.querySelector('${liveSettings} .settings-page-header h2')?.textContent?.trim()`;
+        const settingsRow = (title) =>
+            `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const palette = '[role="dialog"][aria-label="Command Palette"]';
+        const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
+        /** Holds the core's answers to queries, with the refresh declaration check standing aside meanwhile. */
+        const hold = async (page) => {
+            await page.waitUntilIdle();
+            await page.waitForCondition(`(window.crestRefreshCheck?.pending ?? 0) === 0`, 5000, "refresh checks done");
+            await page.evaluate(`(() => { window.crestRefreshCheck.enabled = false; ${delayed}.hold(); return true; })()`);
+        };
+        /** Waits until a query's answer is held, so the capture shows the surface mid-wait. */
+        const waitingForAnswer = (page) =>
+            page.waitForCondition(`${delayed}.heldAnswers > 0`, 10_000, "an answer held mid-wait");
+        const release = (page) =>
+            page.evaluate(`(() => { ${delayed}.release(); window.crestRefreshCheck.enabled = true; return true; })()`);
+        return [
+            new Scene("whole-settings-opening", ColorScheme.light, async (page) => {
+                const address = new URL(await page.evaluate("location.href"));
+                const next = new URL(address.origin);
+                next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("answerDelay", "150");
+                await page.navigate(next.href);
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(".browser-window, .boot-failure"))`,
+                    30_000,
+                    "interface boot with answers delayed",
+                );
+                const failure = await page.evaluate(`document.querySelector(".boot-failure")?.textContent ?? null`);
+                if (failure) throw new Error(`Interface failed to boot: ${failure}`);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await this.openFixtureTab(page, alpha.url, alpha.host);
+                await hold(page);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForCondition(
+                    `Boolean(${this.sidebarTabLocator("Settings")}) && !document.querySelector('${liveSettings}')`,
+                    10_000,
+                    "the Settings tab shown, its first page asked",
+                );
+                await waitingForAnswer(page);
+            }),
+
+            new Scene("whole-settings-opened", ColorScheme.light, async (page) => {
+                await release(page);
+                await page.waitForCondition(
+                    `${heading} === "General" && Boolean(${settingsRow("When Crest opens")})` +
+                        ` && document.querySelectorAll('${liveSettings} aside[aria-label="Settings"] nav button').length > 5`,
+                    10_000,
+                    "Settings shown whole on General",
+                );
+            }),
+
+            new Scene("whole-settings-destination-waiting", ColorScheme.light, async (page) => {
+                await hold(page);
+                await page.clickElement(navRow("Tabs"), 'settings nav "Tabs"');
+                await waitingForAnswer(page);
+                const shown = await page.evaluate(`${heading} === "General" && Boolean(${settingsRow("When Crest opens")})`);
+                if (!shown) throw new Error("General did not stay whole while Tabs was asked");
+            }),
+
+            new Scene("whole-settings-destination-shown", ColorScheme.light, async (page) => {
+                await release(page);
+                await page.waitForCondition(
+                    `${heading} === "Tabs" && Boolean(${settingsRow("Open new tabs at")})` +
+                        ` && (${navRow("Tabs")})?.getAttribute("aria-current") === "true"`,
+                    10_000,
+                    "Tabs shown whole",
+                );
+            }),
+
+            new Scene("whole-settings-menu-waiting", ColorScheme.light, async (page) => {
+                // General is asked and held; the Tabs page stays, and a row's menu opens whole on it.
+                await hold(page);
+                await page.clickElement(navRow("General"), 'settings nav "General"');
+                await waitingForAnswer(page);
+                await page.clickElement(
+                    `(${settingsRow("Open new tabs at")})?.querySelector(".settings-select-trigger")`,
+                    'menu "Open new tabs at"',
+                );
+                await page.waitForMenu(1);
+                const whole = await page.evaluate(
+                    `${heading} === "Tabs" && document.querySelectorAll('.context-menu-layer [role="menuitemradio"]').length === 2` +
+                        ` && (${settingsRow("Open new tabs at")})?.querySelector(".settings-select-trigger")?.getAttribute("aria-expanded") === "true"`,
+                );
+                if (!whole) throw new Error("The row's menu did not open whole while General was asked");
+            }),
+
+            new Scene("whole-question-waiting", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu closed");
+                await release(page);
+                await page.waitForCondition(`${heading} === "General"`, 10_000, "General shown");
+                await this.closeSettingsToTab(page, alpha.host);
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, alpha.host);
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Add to Current Tabs Folder");
+                await page.waitForMenu(2, 10_000);
+                await page.clickMenuItem("New Folder");
+                await page.waitForCondition(`Boolean(${folder})`, 10_000, "a folder made");
+                await page.focusWindow();
+                await page.waitUntilIdle();
+                await page.rightClickElement(folder, "the folder");
+                await page.waitForMenu(1, 10_000);
+                await hold(page);
+                await page.clickMenuItem("Delete Folder");
+                await waitingForAnswer(page);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu closed");
+                const asked = await page.evaluate(`Boolean(document.querySelector('.sheet-backdrop'))`);
+                if (asked) throw new Error("The folder's question showed before the core said what the folder holds");
+            }),
+
+            new Scene("whole-question-asked", ColorScheme.light, async (page) => {
+                await release(page);
+                await page.waitForCondition(
+                    `${sheetShown} && Boolean(${sheet}.querySelector(".sheet-message")?.textContent?.trim())` +
+                        ` && document.activeElement?.dataset.answer === "cancel"`,
+                    10_000,
+                    "the folder's question whole, Cancel focused",
+                );
+            }),
+
+            new Scene("whole-palette-waiting", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('.sheet-backdrop')`, 10_000, "question closed");
+                await page.waitForCondition(`Boolean(${folder})`, 5000, "the folder kept");
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlT);
+                await page.waitForSelector(`${palette} input[role="combobox"]`, 10_000);
+                await page.waitUntilIdle();
+                await hold(page);
+                await page.type("shortcuts");
+                await page.waitForCondition(
+                    `document.querySelector('${palette} input[role="combobox"]')?.value === "shortcuts"`,
+                    5000,
+                    "typed shortcuts",
+                );
+                await waitingForAnswer(page);
+            }),
+
+            new Scene("whole-palette-settings-page", ColorScheme.light, async (page) => {
+                await release(page);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('${palette} [role="option"]')].some((option) => option.textContent?.includes("Shortcuts Settings"))`,
+                    10_000,
+                    "Shortcuts settings page in the palette",
+                );
+            }),
+        ];
     }
 
     // #endregion
