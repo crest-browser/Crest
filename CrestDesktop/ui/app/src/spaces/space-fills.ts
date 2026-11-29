@@ -72,7 +72,7 @@ export function slotFill(branding: SpaceBranding, slot: number): SpaceFill {
 }
 
 /** The sidebar's colors as one gradient, for a Space that draws them so. */
-export function sidebarFill(branding: SpaceBranding): SpaceFill {
+function sidebarFill(branding: SpaceBranding): SpaceFill {
     const colors = branding.colors.colors;
     return fill(colors.length > 0 ? colors : [indigo], kindOf(branding.gradientKind), branding.gradientAngle);
 }
@@ -315,7 +315,7 @@ export function fromLch(lightness: number, chroma: number, hue: number): BrandCo
 }
 
 /** CrestPerceptualColor.mix: `start` `amount` of the way to `end`, in OKLab. */
-export function mixOklab(start: BrandColor, end: BrandColor, amount: number): BrandColor {
+function mixOklab(start: BrandColor, end: BrandColor, amount: number): BrandColor {
     const [l1, a1, b1] = oklab(start);
     const [l2, a2, b2] = oklab(end);
     const l = l1 + (l2 - l1) * amount;
