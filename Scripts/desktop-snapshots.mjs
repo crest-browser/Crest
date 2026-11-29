@@ -3274,6 +3274,57 @@ class SceneCatalog {
             else await page.dragPoints(source.x, source.y, point.x, point.y);
             return point;
         };
+        const openFind = async (page, flags) => {
+            await this.restartInterface(page, flags);
+            await send(page, [
+                { $kind: "CreateSpace", spaceId },
+                tab(first, "find-fixture", { shows: true }),
+            ]);
+            await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlF);
+            await page.waitForSelector(".find-bar input");
+        };
+        const findResult = `document.querySelector('[data-testid="find-result"]')`;
+        const completeFind = async (page, matches, activeMatch) => {
+            const provided = await page.callInSession(`({engine}) => Boolean(engine.findFixture)`);
+            if (provided) {
+                await page.type("notes");
+                await page.waitForCondition(`(${findResult})?.textContent.trim() === "Searching"`, 10_000, "search in flight");
+                await page.callInSession(`({engine}) => engine.findFixture.complete(${matches}, ${activeMatch})`);
+                return;
+            }
+            // The baseline engine exposes no completion path. Deliver its
+            // engine report at the same boundary the native shell uses.
+            const group = "snapshot-find-completion";
+            try {
+                const prototype = await page.client.send("Runtime.evaluate", { expression: "Object.prototype", objectGroup: group });
+                const { objects } = await page.client.send("Runtime.queryObjects", { prototypeObjectId: prototype.result.objectId, objectGroup: group });
+                const result = await page.client.send("Runtime.callFunctionOn", {
+                    objectId: objects.objectId,
+                    functionDeclaration: `function () {
+                        const session = this.find((value) => value?.paints && value.core && value.workspaceId);
+                        const find = this.find((value) => typeof value?.findAgain === "function" && typeof value?.finished === "function");
+                        if (!session || !find) throw Error("The baseline Find owner is missing.");
+                        const request = session.core.request;
+                        session.core.request = function (ask) {
+                            if (ask.$kind !== "FindInPage" || !ask.query) return request.call(this, ask);
+                            delete session.core.request;
+                            queueMicrotask(() => find.finished({
+                                $kind: "FindFinished", pageId: ask.pageId, matches: ${matches}, activeMatch: ${activeMatch}
+                            }));
+                            return Promise.resolve(true);
+                        };
+                        return true;
+                    }`,
+                    returnByValue: true,
+                });
+                if (!result.result.value) throw new Error("Could not install the baseline find completion.");
+                await page.type("notes");
+            } finally {
+                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
+            }
+        };
         let heldPoint;
 
         return [
@@ -3384,17 +3435,25 @@ class SceneCatalog {
                 await page.client.send("Emulation.setDeviceMetricsOverride", {
                     width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
                 });
-                await fresh(page);
-                await send(page, [tab(first, "find-fixture", { shows: true })]);
-                await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
-                await page.focusWindow();
-                await page.press(KeySpec.ctrlF);
-                await page.waitForSelector(".find-bar input");
+                await openFind(page, []);
                 await page.type("notes");
                 await settled(page, `document.querySelector(".find-bar input")?.value === "notes" &&
                     /No match|Find unavailable/i.test(document.querySelector('[data-testid="find-result"]')?.textContent ?? "")`,
                     "unsupported engine settled the search");
             }),
+            ...[
+                ["zero", 0, 0, /^No match$/],
+                ["uncounted", null, 0, /^(No match|Match found)$/],
+                ["counted", 12, 3, /^3 of 12$/],
+            ].map(([name, matches, active, reading]) => scene(`find-completed-${name}`, async (page) => {
+                await openFind(page, ["findSnapshotFixture"]);
+                await completeFind(page, matches, active);
+                await settled(
+                    page,
+                    `${reading}.test((${findResult})?.textContent.trim() ?? "")`,
+                    `completed search with ${name} matches`,
+                );
+            })),
             scene("closed-nested-resident", async (page) => {
                 await fresh(page);
                 await send(page, [
