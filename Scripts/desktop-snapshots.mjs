@@ -3252,8 +3252,144 @@ class SceneCatalog {
                     delete window.snapshotControlClick;`);
             }
         };
+        const columnRow = ".space-content-page.live .page-columns";
+        const handle = `document.querySelector('${columnRow} .split-divider-handle')`;
+        const columns = `[...document.querySelectorAll('${columnRow} > .page-column')]`;
+        const splitFixture = async (page, count) => {
+            await fresh(page);
+            const members = [first, second, third, fourth].slice(0, count);
+            await send(page, [
+                ...members.map((id, index) => tab(id, ["alpha", "beta", "gamma", "delta"][index])),
+                ...members.slice(1).map((id) => join(id, first)),
+                activate(first),
+            ]);
+            await settled(page, `${columns}.length === ${count} && Boolean(${handle})`, `${count} split columns shown`);
+            return members;
+        };
+        const dragBetween = async (page, from, to, held = false) => {
+            const source = await page.centerOf(from, "lift source");
+            const target = await page.boundsOf(to, "lift destination");
+            const point = { x: target.left + target.width / 4, y: target.top + 3 };
+            if (held) await page.holdDragPoints(source.x, source.y, point.x, point.y);
+            else await page.dragPoints(source.x, source.y, point.x, point.y);
+            return point;
+        };
+        let heldPoint;
 
         return [
+            scene("lift-mixed-pin-folder-held", async (page) => {
+                await fresh(page);
+                await send(page, [
+                    tab(first, "pinned", { placement: { tag: 0 } }),
+                    tab(second, "inside"),
+                    tab(third, "destination"),
+                    openFolder(outer, "Lifted folder", [second]),
+                    activate(third),
+                ]);
+                const pin = `document.querySelector('${live} .pinned-tile[data-row="${first}"]')`;
+                await controlClick(page, pin, "pinned");
+                await controlClick(page, folder(outer), "Lifted folder");
+                await settled(page, `${marks} === 2`, "the pin and the folder picked");
+                heldPoint = await dragBetween(page, folder(outer), tabRow(third), true);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector(".lift-preview")) && !(${pin})?.classList.contains("unit-selected")`,
+                    "the lifted folder and released pinned pick",
+                );
+            }),
+            scene("lift-mixed-pin-folder-cancelled", async (page) => {
+                await page.press(KeySpec.escape);
+                await page.releasePoint(heldPoint.x, heldPoint.y);
+                await settled(page, `Boolean(${folder(outer)}) && !document.querySelector(".lift-preview")`, "folder returned");
+            }),
+            scene("lift-pinned-reorder", async (page) => {
+                await fresh(page);
+                await send(page, [first, second, third].map((id, index) =>
+                    tab(id, ["left", "middle", "right"][index], { placement: { tag: 0 } })));
+                const tiles = `[...document.querySelectorAll('${live} .pinned-tile')]`;
+                await dragBetween(page, `${tiles}.at(-1)`, `${tiles}[0]`);
+                await settled(page, `${tiles}[0]?.dataset.row === "${third}"`, "right pin moved left");
+            }),
+            scene("lift-release-before-answer", async (page) => {
+                await this.restartInterface(page, [["answerDelay", "150"]]);
+                await send(page, [
+                    { $kind: "CreateSpace", spaceId },
+                    tab(first, "anchor"),
+                    tab(second, "lifted"),
+                    activate(first),
+                ]);
+                await settled(page, `Boolean(${tabRow(second)})`, "lift and anchor rows");
+                await page.evaluate("globalThis.crestAnswerDelay.hold()");
+                try {
+                    await dragBetween(page, tabRow(second), tabRow(first));
+                    await settled(
+                        page,
+                        `Boolean(document.querySelector(".lift-preview")) && globalThis.crestAnswerDelay.heldAnswers > 0`,
+                        "released lift retained while preparation is held",
+                    );
+                } finally {
+                    await page.evaluate("globalThis.crestAnswerDelay.release()");
+                }
+                await settled(
+                    page,
+                    `!document.querySelector(".lift-preview") &&
+                        document.querySelector('${current} .tab-row')?.dataset.row === "${second}"`,
+                    "the released lift landed before its anchor",
+                );
+            }),
+            ...[2, 3, 4].map((count) => scene(`split-widths-${count}`, async (page) => {
+                const members = await splitFixture(page, count);
+                const leading = count === 2 ? 0.62 : 0.5;
+                await page.callInSession(`async ({core, windowId}) => {
+                    const shown = core.state.windows.get(windowId).cards.find((cards) => cards.spaceId === ${JSON.stringify(spaceId)});
+                    await core.send({$kind: "ResizeSplitColumns", windowId, groupId: shown.splitGroupId,
+                        expectedMembers: shown.tabIds, shares: ${JSON.stringify([leading, ...members.slice(1).map(() => (1 - leading) / (count - 1))])}});
+                }`);
+                await settled(page, `${columns}[0].offsetWidth > ${columns}[1].offsetWidth`, "settled unequal shares");
+            })),
+            scene("split-floor-resize", async (page) => {
+                const point = await page.centerOf(handle, "first split divider");
+                await page.dragPoints(point.x, point.y, point.x - 56, point.y);
+                await page.waitUntilIdle();
+            }),
+            scene("split-cancelled-resize", async (page) => {
+                const point = await page.centerOf(handle, "first split divider");
+                const to = point.x - 40;
+                await page.holdDragPoints(point.x, point.y, to, point.y);
+                await page.evaluate(`(() => {
+                    const divider = document.querySelector(".split-divider-handle.active");
+                    divider.dispatchEvent(new PointerEvent("pointercancel", {bubbles: true, pointerId: 1}));
+                })()`);
+                await page.releasePoint(to, point.y);
+                await settled(page, `!document.querySelector(".split-divider-handle.active")`, "cancelled resize ended");
+            }),
+            scene("split-membership-after-resize", async (page) => {
+                await send(page, [{ $kind: "LeaveSplit", tabId: fourth }]);
+                await settled(page, `${columns}.length === 3`, "three remaining split columns");
+            }),
+            scene("split-clipped", async (page) => {
+                await splitFixture(page, 4);
+                await page.client.send("Emulation.setDeviceMetricsOverride", {
+                    width: 820, height: 900, deviceScaleFactor: 1, mobile: false,
+                });
+                await settled(page, `innerWidth === 820 && ${columns}.length === 4 &&
+                    ${columns}.every((column) => column.offsetWidth >= 240)`, "four minimum-width columns clipped");
+            }),
+            scene("find-unsupported", async (page) => {
+                await page.client.send("Emulation.setDeviceMetricsOverride", {
+                    width: 1440, height: 900, deviceScaleFactor: 1, mobile: false,
+                });
+                await fresh(page);
+                await send(page, [tab(first, "find-fixture", { shows: true })]);
+                await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlF);
+                await page.waitForSelector(".find-bar input");
+                await page.type("notes");
+                await settled(page, `document.querySelector(".find-bar input")?.value === "notes" &&
+                    /No match|Find unavailable/i.test(document.querySelector('[data-testid="find-result"]')?.textContent ?? "")`,
+                    "unsupported engine settled the search");
+            }),
             scene("closed-nested-resident", async (page) => {
                 await fresh(page);
                 await send(page, [
@@ -4903,7 +5039,10 @@ class SceneCatalog {
         const address = new URL(await page.evaluate("location.href"));
         const next = new URL(address.origin);
         next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-        for (const flag of flags) next.searchParams.set(flag, "");
+        for (const flag of flags) {
+            if (Array.isArray(flag)) next.searchParams.set(...flag);
+            else next.searchParams.set(flag, "");
+        }
         await page.navigate(next.href);
         await page.waitForCondition(
             `Boolean(document.querySelector(".browser-window, .setup-window, .boot-failure"))`,
