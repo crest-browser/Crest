@@ -51,7 +51,7 @@
     import { WindowSettings } from "../settings/WindowSettings";
     import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
-    import { useChromeLook } from "../spaces/look-blend.svelte";
+    import { ChromeLook } from "../spaces/ChromeLook.svelte";
     import { pageStills } from "../spaces/page-stills";
     import { showAdjacentSpace } from "../spaces/show-space";
     import { isLocked, lockWhenCrestInactive } from "../spaces/space-access";
@@ -334,9 +334,16 @@
     let windowRoot = $state<HTMLDivElement | null>(null);
     // The window's chrome takes the look the Space pager stands at, as it moves;
     // and, as the window draws again with each batch, any part of it drawn anew.
-    useChromeLook(
-        () => windowRoot,
-        () => (useCoreVersion(session), spaces),
+    new ChromeLook(
+        spacePager,
+        {
+            get element() {
+                return windowRoot;
+            },
+            get spaces() {
+                return (useCoreVersion(session), spaces);
+            },
+        },
         opened.paints,
     );
     const restored = untrack(() => ({
