@@ -34,8 +34,25 @@ public sealed class SettingsSurface {
     /// edited in place, moved or removed, and the way to add one.
     public static readonly SettingsSurface LinkRoutes = new(name: "linkRoutes");
 
-    public static IReadOnlyList<SettingsSurface> All { get; } =
-        [DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes];
+    /// The running app's icon, name, version and build on About.
+    public static readonly SettingsSurface AppIdentity = new(name: "appIdentity");
+
+    /// Software update checks, channel and status on About, where the platform
+    /// updates itself.
+    public static readonly SettingsSurface SoftwareUpdates = new(name: "softwareUpdates");
+
+    /// The link to this build's release notes on Crest's site, carrying the
+    /// running version and release channel.
+    public static readonly SettingsSurface ReleaseNotes = new(name: "releaseNotes");
+
+    /// Importing and exporting browser data and bookmarks on Advanced, with
+    /// the platform's file panels and locked-Space gates.
+    public static readonly SettingsSurface DataPortability = new(name: "dataPortability");
+
+    public static IReadOnlyList<SettingsSurface> All { get; } = [
+        DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
+        AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability
+    ];
 
     #endregion
 

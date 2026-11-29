@@ -36,9 +36,23 @@ public sealed class SettingsSection {
     public static readonly SettingsSection Peek = new(name: "peek", title: "Peek");
     public static readonly SettingsSection Routing = new(name: "routing", title: "Routing");
 
+    // About
+
+    public static readonly SettingsSection AppIdentity = new(name: "appIdentity", title: null);
+    public static readonly SettingsSection SoftwareUpdates = new(name: "softwareUpdates", title: "Software updates");
+    public static readonly SettingsSection ReleaseNotes = new(name: "releaseNotes", title: null);
+    public static readonly SettingsSection CommunityAndSupport = new(name: "communityAndSupport", title: "Community and support");
+
+    // Advanced
+
+    public static readonly SettingsSection Setup = new(name: "setup", title: "Setup");
+    public static readonly SettingsSection FeatureFlags = new(name: "featureFlags", title: null);
+    public static readonly SettingsSection ImportAndExport = new(name: "importAndExport", title: "Import and export");
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
-        NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing
+        NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
+        AppIdentity, SoftwareUpdates, ReleaseNotes, CommunityAndSupport, Setup, FeatureFlags, ImportAndExport
     ];
 
     #endregion

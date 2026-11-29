@@ -65,6 +65,10 @@ public sealed record SettingsNumberControl(double Value, double Minimum, double 
 public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action)
     : SettingsControl;
 
+/// A row that opens another Settings page, `Destination`, as Settings opens
+/// any destination.
+public sealed record SettingsDestinationControl(SettingsDestination Destination) : SettingsControl;
+
 /// One option of a menu: its title, the icon drawn beside it where it has
 /// one, whether it is the one chosen now, and what choosing it commits.
 public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);

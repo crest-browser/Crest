@@ -356,4 +356,12 @@ public sealed record OpenExtensionSidePanel(Guid SpaceId, string ExtensionId) : 
 /// can try the Peek they chose.
 public sealed record PresentSamplePeek() : PlatformAction;
 
+/// Opens `Url` in a new tab in the window's shown Space, as a community or
+/// support link on About does.
+public sealed record OpenWebLink(string Url) : PlatformAction;
+
+/// Presents Crest Setup starting on `Entry`, over the window or in its own
+/// Setup window, as Advanced's Setup actions do.
+public sealed record PresentSetup(SetupEntry Entry) : PlatformAction;
+
 #endregion

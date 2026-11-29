@@ -145,6 +145,50 @@ public sealed class SettingsItem {
     /// The routes that send matching links from other apps to a Space, in the order they are tried.
     public static readonly SettingsItem LinkRoutes = new(name: "linkRoutes", title: "Routing");
 
+    // About
+
+    /// The running app's icon, name, version and build.
+    public static readonly SettingsItem AppIdentity = new(name: "appIdentity", title: "Crest Browser");
+
+    /// Software update checks, channel and status.
+    public static readonly SettingsItem SoftwareUpdates = new(name: "softwareUpdates", title: "Software updates");
+
+    /// The link to this build's release notes on Crest's site.
+    public static readonly SettingsItem ReleaseNotes = new(name: "releaseNotes", title: "What's New",
+        accessibilityIdentifier: "about-whats-new-link");
+
+    /// The link to Crest's Reddit community.
+    public static readonly SettingsItem ShareFeedback = new(name: "shareFeedback", title: "Share Feedback on r/CrestBrowser",
+        accessibilityIdentifier: "about-feedback-link");
+
+    /// The link to Crest's issue tracker.
+    public static readonly SettingsItem ReportIssue = new(name: "reportIssue", title: "Report an Issue",
+        accessibilityIdentifier: "about-issues-link");
+
+    /// The link to Crest's public roadmap.
+    public static readonly SettingsItem ViewRoadmap = new(name: "viewRoadmap", title: "View the Roadmap",
+        accessibilityIdentifier: "about-roadmap-link");
+
+    // Advanced
+
+    /// Starts Crest Setup over from the welcome screen.
+    public static readonly SettingsItem RerunOnboarding = new(name: "rerunOnboarding", title: "Rerun onboarding");
+
+    /// Opens Crest Setup directly on Spaces review and customization.
+    public static readonly SettingsItem ReviewAndCustomizeSetup = new(name: "reviewAndCustomizeSetup",
+        title: "Review & Customize Setup…");
+
+    /// Opens Crest Setup to import tabs and Spaces from another browser.
+    public static readonly SettingsItem ImportFromAnotherBrowser = new(name: "importFromAnotherBrowser",
+        title: "Import from Another Browser…");
+
+    /// Opens the Feature Flags subpage.
+    public static readonly SettingsItem FeatureFlags = new(name: "featureFlags", title: "Feature Flags",
+        accessibilityIdentifier: "settings-featureFlags");
+
+    /// Importing and exporting browser data and bookmarks.
+    public static readonly SettingsItem DataPortability = new(name: "dataPortability", title: "Import and export");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -153,7 +197,8 @@ public sealed class SettingsItem {
         NewTabPosition, NewTabsJoinFolder, PinnedTabClose, SavedTabClose, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl,
         SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets, ExternalLinkDestination, ExternalLinkSpace,
         QuickWindowArchivePolicy, RemembersSpaceBySite, OpensPeekAutomatically, PeekModifier, DragsLinksToPeek, DimsPageBehindPeek,
-        PeekSize, PeekOpenLength, TestPeek, LinkRoutes
+        PeekSize, PeekOpenLength, TestPeek, LinkRoutes, AppIdentity, SoftwareUpdates, ReleaseNotes, ShareFeedback, ReportIssue,
+        ViewRoadmap, RerunOnboarding, ReviewAndCustomizeSetup, ImportFromAnotherBrowser, FeatureFlags, DataPortability
     ];
 
     #endregion

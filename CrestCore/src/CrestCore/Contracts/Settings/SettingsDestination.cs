@@ -167,7 +167,8 @@ public sealed class SettingsDestination {
         searchTerms: "import export backup portability data records",
         symbol: "switch.2",
         color: Coral,
-        placement: SettingsSidebarPlacement.Trailing);
+        placement: SettingsSidebarPlacement.Trailing,
+        page: new AdvancedSettingsPage());
 
     public static readonly SettingsDestination FeatureFlags = new(
         name: "featureFlags",
@@ -188,7 +189,8 @@ public sealed class SettingsDestination {
         searchTerms: "version build updates changelog what's new feedback Reddit GitHub issues roadmap support community",
         symbol: "info.circle.fill",
         color: Sky,
-        placement: SettingsSidebarPlacement.Trailing);
+        placement: SettingsSidebarPlacement.Trailing,
+        page: new AboutSettingsPage());
 
     /// Every destination, in sidebar catalog order (with `FeatureFlags`
     /// declared after its parent `Advanced`).
