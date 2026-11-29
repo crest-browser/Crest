@@ -46,3 +46,28 @@ public sealed record SpacePaint(IReadOnlyList<DrawnFill> Wells, IReadOnlyList<Dr
     SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow);
 
 #endregion
+
+#region Answers
+
+/// One Space of a workspace as a dark window that dims Space colors draws it.
+public sealed record DimmedSpace(Guid SpaceId, SpacePaint Paint);
+
+/// <summary>Every Space of a workspace, in its order, as a dark window draws it with its colors
+/// dimmed as far as this device asks, as the Mac's `SpaceBranding.shown`: with no dimming, each
+/// Space's paint as chosen.</summary>
+public sealed record DimmedSpacesAnswer(IReadOnlyList<DimmedSpace> Spaces);
+
+/// <summary>The room setup's window sits in, as the Mac's `BrowserSetupPaperRoom`: the look's
+/// Background softened toward parchment, which a light window draws, and toward slate, which a dark
+/// one draws, each running along a line the way the Background does.</summary>
+public sealed record SetupRoomPaint(DrawnFill OverParchment, DrawnFill OverSlate);
+
+/// <summary>The colors a favicon is seen in, as the Mac's `BrowserFaviconPalette` with the site's
+/// theme preferred: <see cref="Ring"/> is the color a pinned tab rings in, the page's theme color
+/// when it is distinctive and otherwise the icon's own primary color, or none when neither is
+/// known; <see cref="Prominent"/> are the icon's colors that each cover at least a tenth of it, the
+/// one covering most first, which a pinned tab's plate reads, or none for an icon with nothing
+/// drawn.</summary>
+public sealed record FaviconPalette(TabIconAccent? Ring, IReadOnlyList<TabIconAccent> Prominent);
+
+#endregion

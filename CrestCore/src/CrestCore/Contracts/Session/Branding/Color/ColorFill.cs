@@ -71,6 +71,35 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
 
     #endregion
 
+    #region Actions - Adding
+
+    /// <summary>This fill with a color added where the harmony puts it, running the same way, as the
+    /// Mac's `CrestColorStops.add(to:)`: a second beside the first; a third that reruns Crest's run
+    /// from the first, putting the second back where the first now wants it, when
+    /// <paramref name="crestPlacedSecond"/> says Crest placed the second color and the person has not
+    /// moved it since; or else a third that carries on the person's two. A fill that holds
+    /// <see cref="MaximumColors"/> stays as it is.</summary>
+    internal ColorFill Harmonized(bool crestPlacedSecond) {
+        if (!CanAddColor) return this;
+        if (!IsGradient) return this with { Colors = [Colors[0], ColorHarmony.Run(Colors[0])[0]] };
+        return crestPlacedSecond
+            ? this with { Colors = [Colors[0], .. ColorHarmony.Run(Colors[0])] }
+            : this with { Colors = [.. Colors, ColorHarmony.Third(Colors[0], Colors[1])] };
+    }
+
+    #endregion
+
+    #region Actions - Softening
+
+    /// This fill with each of its colors `share` of the way toward `ground`, mixed in OKLab, running
+    /// the same way.
+    internal ColorFill Softened(BrandColor ground, double share) {
+        ArgumentNullException.ThrowIfNull(ground);
+        return this with { Colors = [.. Colors.Select(color => PerceptualColor.Mix(color, ground, share))] };
+    }
+
+    #endregion
+
     #region Actions - Drawing
 
     /// The fill as every platform draws it: its one color, or its kind's gradient.
