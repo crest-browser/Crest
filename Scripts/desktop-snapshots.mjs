@@ -1292,6 +1292,86 @@ class Page {
         })()`);
     }
 
+    async boundsOf(locatorExpression, label, timeoutMs = 10_000) {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            const box = await this.evaluate(`(() => {
+                const el = ${locatorExpression};
+                if (!el) return null;
+                el.scrollIntoView({ block: "nearest", inline: "nearest" });
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return null;
+                return { left: rect.left, top: rect.top, width: rect.width, height: rect.height };
+            })()`);
+            if (box) return box;
+            await delay(50);
+        }
+        throw new Error(`Could not locate visible element bounds: ${label}`);
+    }
+
+    async dragPoints(fromX, fromY, toX, toY, steps = 12) {
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: fromX,
+            y: fromY,
+            button: "none",
+            buttons: 0,
+        });
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mousePressed",
+            x: fromX,
+            y: fromY,
+            button: "left",
+            buttons: 1,
+            clickCount: 1,
+        });
+        for (let step = 1; step <= steps; step++) {
+            const fraction = step / steps;
+            await this.client.send("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x: fromX + (toX - fromX) * fraction,
+                y: fromY + (toY - fromY) * fraction,
+                button: "left",
+                buttons: 1,
+            });
+            await delay(10);
+        }
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x: toX,
+            y: toY,
+            button: "left",
+            buttons: 0,
+            clickCount: 1,
+        });
+    }
+
+    async clickElementFraction(locatorExpression, xFraction, yFraction, label, timeoutMs = 10_000) {
+        const box = await this.boundsOf(locatorExpression, label, timeoutMs);
+        const x = Math.round(box.left + box.width * xFraction);
+        const y = Math.round(box.top + box.height * yFraction);
+        await this.clickPoint(x, y, "left");
+    }
+
+    async pressSpaceKey() {
+        await this.client.send("Input.dispatchKeyEvent", {
+            type: "keyDown",
+            key: " ",
+            code: "Space",
+            text: " ",
+            unmodifiedText: " ",
+            windowsVirtualKeyCode: 0x20,
+            nativeVirtualKeyCode: 0x20,
+        });
+        await this.client.send("Input.dispatchKeyEvent", {
+            type: "keyUp",
+            key: " ",
+            code: "Space",
+            windowsVirtualKeyCode: 0x20,
+            nativeVirtualKeyCode: 0x20,
+        });
+    }
+
     // #endregion
 
     // #region Actions - Capture
@@ -1569,6 +1649,7 @@ class SceneCatalog {
         list.push(...this.commandScenes());
         list.push(...this.menuScenes());
         list.push(...this.appearanceScenes());
+        list.push(...this.colourScenes());
         return list;
     }
 
@@ -2179,6 +2260,456 @@ class SceneCatalog {
             await page.waitUntilIdle();
         }
         await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
+    }
+
+    // #endregion
+
+    // #region Actions - Colour Scenes
+
+    /**
+     * Scenes covering Space appearance editing, palettes, colour popovers, linked wheel drags,
+     * Crest Studio layers, patterned gradient banners, the Space switcher, folder and split colour
+     * pickers, dark appearance and dark Space dimming.
+     */
+    colourScenes() {
+        const gamma = OfflineFixtures.pages[2];
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
+        const backgroundPopover = '[role="dialog"][aria-label="Background"]';
+        return [
+            new Scene("space-appearance-editor", ColorScheme.light, async (page) => {
+                await this.resetAppearanceDefaults(page, liveSettings);
+                await this.selectLiveSettingsNav(page, liveSettings, "Practice");
+                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await page.waitForSelector(stage, 10_000);
+                await page.waitForSelector(`${liveSettings} [data-testid="space-palettes"]`, 10_000);
+            }),
+
+            new Scene("space-appearance-palette-lilac", ColorScheme.light, async (page) => {
+                await this.choosePaletteTile(page, liveSettings, "lilac");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('.browser-window.reads-dark'))`,
+                    10_000,
+                    "lilac light-ground text tone",
+                );
+            }),
+
+            new Scene("space-appearance-palette-ember", ColorScheme.light, async (page) => {
+                await this.choosePaletteTile(page, liveSettings, "ember");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('.browser-window.reads-light'))`,
+                    10_000,
+                    "ember dark-ground text tone",
+                );
+            }),
+
+            new Scene("color-popover-gradient", ColorScheme.light, async (page) => {
+                const bgSwatch = `document.querySelector('${stage} button[aria-label="Background"]')`;
+                await page.clickElement(bgSwatch, 'stage "Background" swatch');
+                await this.waitForColourPopover(page, "Background");
+                await this.addPopoverColoursTo(page, backgroundPopover, 3);
+                await page.waitForCondition(
+                    `document.querySelector('${backgroundPopover} [data-testid="color-link"]')?.getAttribute("aria-pressed") === "true"` +
+                        ` && Boolean(document.querySelector('${backgroundPopover} [role="slider"][aria-label="Direction"]'))` +
+                        ` && Boolean(document.querySelector('${backgroundPopover} [role="slider"][aria-label="Brightness"]'))` +
+                        ` && document.querySelectorAll('${stage} .space-banner-field linearGradient stop').length >= 13`,
+                    10_000,
+                    "three-colour linked gradient committed to stage",
+                );
+                await delay(150);
+            }),
+
+            new Scene("color-popover-dragged", ColorScheme.light, async (page) => {
+                const beforeHue = await page.evaluate(
+                    `document.querySelector('${backgroundPopover} .color-wheel-dot.chosen')?.getAttribute("aria-valuenow")`,
+                );
+                const beforeStop = await page.evaluate(
+                    `document.querySelector('${stage} .space-banner-field linearGradient stop')?.getAttribute("stop-color")`,
+                );
+                const wheelBox = await page.boundsOf(
+                    `document.querySelector('${backgroundPopover} .color-wheel')`,
+                    "colour wheel",
+                );
+                const handleBox = await page.boundsOf(
+                    `document.querySelector('${backgroundPopover} .color-wheel-dot.chosen')`,
+                    "chosen wheel handle",
+                );
+                const fromX = Math.round(handleBox.left + handleBox.width / 2);
+                const fromY = Math.round(handleBox.top + handleBox.height / 2);
+                const toX = Math.round(wheelBox.left + wheelBox.width / 2 + 52);
+                const toY = Math.round(wheelBox.top + wheelBox.height / 2 - 40);
+                await page.dragPoints(fromX, fromY, toX, toY, 12);
+                await page.waitForCondition(
+                    `document.querySelector('${backgroundPopover} .color-wheel-dot.chosen')?.getAttribute("aria-valuenow") !== ${JSON.stringify(beforeHue)}` +
+                        ` && document.querySelector('${stage} .space-banner-field linearGradient stop')?.getAttribute("stop-color") !== ${JSON.stringify(beforeStop)}`,
+                    10_000,
+                    "dragged wheel handle and linked orbit committed",
+                );
+                await delay(150);
+            }),
+
+            new Scene("crest-studio-layers", ColorScheme.light, async (page) => {
+                await this.dismissColourPopoverByClick(page, stage, "Background");
+                await this.expandMoreCustomization(page, liveSettings);
+                await this.chooseCrestStudioChoice(page, liveSettings, "Field", "Quartered");
+                await this.chooseCrestStudioChoice(page, liveSettings, "Border", "Line");
+                await this.chooseCrestStudioChoice(page, liveSettings, "Band", "Chevron");
+
+                const bandSwatch = `document.querySelector('${stage} button[aria-label="Band"]')`;
+                await page.clickElement(bandSwatch, 'crest "Band" swatch');
+                await this.waitForColourPopover(page, "Band");
+                const mintSwatch = `document.querySelector('[role="dialog"][aria-label="Band"] button[aria-label="Mint"]')`;
+                await page.clickElement(mintSwatch, 'spectrum "Mint" swatch');
+                await page.waitForCondition(
+                    `document.querySelector('[role="dialog"][aria-label="Band"] button[aria-label="Mint"]')?.getAttribute("aria-pressed") === "true"`,
+                    10_000,
+                    "Mint chosen for Band layer",
+                );
+                await delay(150);
+                await this.dismissColourPopoverByClick(page, stage, "Band");
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('${liveSettings} button')].some((el) => el.textContent?.trim() === "Use Space Colors")`,
+                    10_000,
+                    "crest forked onto its own colours",
+                );
+                await page.evaluate(`(() => {
+                    const scroll = document.querySelector('${liveSettings} .settings-scroll');
+                    if (scroll) scroll.scrollTop = Math.floor(scroll.scrollHeight - scroll.clientHeight);
+                })()`);
+                await delay(150);
+            }),
+
+            new Scene("space-banner-gradients", ColorScheme.light, async (page) => {
+                const diagonalTile = `document.querySelector('${liveSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')`;
+                await page.clickElement(diagonalTile, 'sidebar pattern "Diagonal"');
+                await page.waitForCondition(
+                    `document.querySelector('${liveSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Diagonal"]')?.getAttribute("aria-pressed") === "true"`,
+                    10_000,
+                    "Diagonal sidebar pattern selected",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+
+            new Scene("space-switcher-three-spaces", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectLiveSettingsNav(page, liveSettings, "Space 2");
+                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await this.chooseStarterHouse(page, liveSettings, "Winter");
+
+                const addSpaceButton = `document.querySelector('${liveSettings} button[aria-label="Add Space"]')`;
+                await page.clickElement(addSpaceButton, "Add Space");
+                await page.waitForCondition(
+                    `document.querySelectorAll('.space-strip .space-segment').length >= 3`,
+                    10_000,
+                    "third Space created",
+                );
+                await page.waitUntilIdle();
+                await this.chooseStarterHouse(page, liveSettings, "Summit");
+
+                const firstSpaceButton = `document.querySelectorAll('.space-strip .space-segment')[0]`;
+                await page.clickElement(firstSpaceButton, "first Space in switcher");
+                await page.waitForCondition(
+                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === "Practice"`,
+                    10_000,
+                    "returned to Practice Space",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+
+            new Scene("folder-and-split-colors", ColorScheme.light, async (page) => {
+                const unsplitGamma = `[...document.querySelectorAll('.space-page:not([aria-hidden]) [data-list-folder=""] > .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(gamma.host)}))`;
+                await page.rightClickElement(unsplitGamma, `unsplit tab "${gamma.host}"`);
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Add to Current Tabs Folder");
+                await page.waitForMenu(2, 10_000);
+                await page.clickMenuItem("New Folder");
+                const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+                await page.waitForCondition(`Boolean(${folder})`, 10_000, "folder created");
+                await page.focusWindow();
+                await page.waitForCondition(`!${folder}?.querySelector("input")`, 10_000, "folder rename committed");
+                await page.waitUntilIdle();
+
+                await page.rightClickElement(folder, "folder row");
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Folder Color…");
+                await this.pickSidebarColorSwatch(page, "Folder Color", "Gold");
+
+                const splitHeader = `document.querySelector('.space-page:not([aria-hidden]) .split-header')`;
+                await page.rightClickElement(splitHeader, "split header");
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Change Color…");
+                await this.pickSidebarColorSwatch(page, "Split View Color", "Teal");
+            }),
+
+            new Scene("dark-space-appearance", ColorScheme.dark, async (page) => {
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark appearance active",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectLiveSettingsNav(page, liveSettings, "Practice");
+                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await page.waitForSelector(stage, 10_000);
+                await page.evaluate(`(() => {
+                    const scroll = document.querySelector('${liveSettings} .settings-scroll');
+                    if (scroll) scroll.scrollTop = 0;
+                })()`);
+                await delay(150);
+            }),
+
+            new Scene("dark-dimmed-browser", ColorScheme.dark, async (page) => {
+                const thirdSpaceButton = `document.querySelectorAll('.space-strip .space-segment')[2]`;
+                await page.clickElement(thirdSpaceButton, "third Space (Summit) in switcher");
+                await page.waitForCondition(
+                    `document.querySelectorAll('.space-strip .space-segment')[2]?.getAttribute("aria-current") === "true"`,
+                    10_000,
+                    "third Space active",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectLiveSettingsNav(page, liveSettings, "Appearance");
+                await page.waitForSelector(`${liveSettings} [data-testid="tab-scale"]`, 10_000);
+
+                const moreButton = `document.querySelector('${liveSettings} button.forge-more')`;
+                const expanded = await page.evaluate(`(${moreButton})?.getAttribute("aria-expanded") === "true"`);
+                if (!expanded) {
+                    await page.clickElement(moreButton, 'Appearance "More Customization"');
+                }
+                const dimmingSlider = `document.querySelector('${liveSettings} [data-testid="dark-space-dimming"]')`;
+                await page.waitForCondition(`Boolean(${dimmingSlider})`, 10_000, "dark Space dimming slider");
+                await page.clickElementFraction(dimmingSlider, 0.6, 0.5, "dark Space dimming slider at 60%");
+                await page.waitForCondition(
+                    `(() => { const v = Number((${dimmingSlider})?.value ?? 0); return v >= 0.55 && v <= 0.65; })()`,
+                    10_000,
+                    "dark Space dimming set near 60%",
+                );
+                await page.waitUntilIdle();
+
+                const settingsRow = this.sidebarTabLocator("Settings");
+                await page.rightClickElement(settingsRow, 'Settings tab in third Space');
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Close Tab");
+                await page.waitForCondition(
+                    `!document.querySelector('${liveSettings}')`,
+                    10_000,
+                    "settings closed to show dimmed browser sidebar",
+                );
+            }),
+        ];
+    }
+
+    async resetAppearanceDefaults(page, liveSettings) {
+        await page.focusWindow();
+        await page.press(KeySpec.ctrlComma);
+        await page.waitForSelector(liveSettings, 10_000);
+        await this.selectLiveSettingsNav(page, liveSettings, "Appearance");
+        await page.waitForSelector(`${liveSettings} [data-testid="tab-scale"]`, 10_000);
+
+        const systemRadio = `[...document.querySelectorAll('${liveSettings} [role="radiogroup"][aria-label="Appearance"] [role="radio"]')].find((el) => el.textContent?.trim() === "System")`;
+        await page.clickElement(systemRadio, 'Appearance "System" radio');
+        await page.waitForCondition(
+            `document.documentElement.dataset.appearance === "light"`,
+            10_000,
+            "light appearance restored",
+        );
+
+        const sidebarRight = await page.evaluate(
+            `Boolean(document.querySelector('.browser-window')?.classList.contains("sidebar-right"))`,
+        );
+        if (sidebarRight) {
+            await this.toggleSettingsSwitch(page, "Sidebar on right");
+            await page.waitForCondition(
+                `!document.querySelector('.browser-window')?.classList.contains("sidebar-right")`,
+                10_000,
+                "sidebar restored to left",
+            );
+        }
+
+        const tabSizeReset = `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('[data-testid="tab-scale"]'))?.querySelector('button[aria-label="Reset to Default"]')`;
+        if (await page.evaluate(`Boolean(${tabSizeReset})`)) {
+            await page.clickElement(tabSizeReset, "Reset Tab size");
+            await page.waitForCondition(
+                `document.querySelector('.browser-window')?.style.getPropertyValue("--tab-scale") === "1"`,
+                10_000,
+                "tab size restored to 100%",
+            );
+        }
+
+        const dimUnloaded = await page.evaluate(
+            `Boolean(document.querySelector('.browser-window')?.classList.contains("dim-unloaded"))`,
+        );
+        if (!dimUnloaded) {
+            await this.toggleSettingsSwitch(page, "Dim unloaded tabs");
+            await page.waitForCondition(
+                `Boolean(document.querySelector('.browser-window')?.classList.contains("dim-unloaded"))`,
+                10_000,
+                "dim unloaded tabs restored",
+            );
+        }
+        await page.waitUntilIdle();
+    }
+
+    async selectLiveSettingsNav(page, liveSettings, title) {
+        const locator = `[...document.querySelectorAll('${liveSettings} aside[aria-label="Settings"] nav button')].find((el) => el.textContent?.trim() === ${JSON.stringify(title)})`;
+        await page.clickElement(locator, `settings nav "${title}"`);
+        await page.waitForCondition(
+            `(${locator})?.getAttribute("aria-current") === "true"`,
+            10_000,
+            `settings page "${title}" selected`,
+        );
+    }
+
+    async selectSpaceSettingsTab(page, liveSettings, label) {
+        const locator = `[...document.querySelectorAll('${liveSettings} [role="radiogroup"][aria-label="Space settings"] [role="radio"]')].find((el) => el.textContent?.trim() === ${JSON.stringify(label)})`;
+        await page.clickElement(locator, `Space settings tab "${label}"`);
+        await page.waitForCondition(
+            `(${locator})?.getAttribute("aria-checked") === "true"`,
+            10_000,
+            `Space settings tab "${label}" active`,
+        );
+    }
+
+    async choosePaletteTile(page, liveSettings, paletteName) {
+        const selector = `${liveSettings} [data-testid="space-palette-${paletteName}"]`;
+        await page.clickElement(`document.querySelector(${JSON.stringify(selector)})`, `palette "${paletteName}"`);
+        await page.waitForCondition(
+            `document.querySelector(${JSON.stringify(selector)})?.getAttribute("aria-pressed") === "true"`,
+            10_000,
+            `palette "${paletteName}" applied`,
+        );
+    }
+
+    async chooseStarterHouse(page, liveSettings, houseTitle) {
+        const locator = `document.querySelector('${liveSettings} [data-testid="space-starter-crests"] button[aria-label=${JSON.stringify(houseTitle)}]')`;
+        await page.clickElement(locator, `starter house "${houseTitle}"`);
+        await page.waitForCondition(
+            `(${locator})?.getAttribute("aria-pressed") === "true"`,
+            10_000,
+            `starter house "${houseTitle}" selected`,
+        );
+    }
+
+    async waitForColourPopover(page, label) {
+        const dialog = `[role="dialog"][aria-label=${JSON.stringify(label)}]`;
+        await page.waitForCondition(
+            `(() => {
+                const el = document.querySelector(${JSON.stringify(dialog)});
+                if (!el) return false;
+                return el.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+            })()`,
+            10_000,
+            `colour popover "${label}"`,
+        );
+    }
+
+    async dismissColourPopoverByClick(page, stageSelector, label) {
+        const dialog = `[role="dialog"][aria-label=${JSON.stringify(label)}]`;
+        const swatch = `document.querySelector('${stageSelector} button[aria-label=${JSON.stringify(label)}]')`;
+        await page.clickElement(swatch, `toggle "${label}" swatch closed`);
+        await page.waitForCondition(
+            `!document.querySelector(${JSON.stringify(dialog)})`,
+            10_000,
+            `colour popover "${label}" dismissed`,
+        );
+        await page.waitUntilIdle();
+    }
+
+    async addPopoverColoursTo(page, popoverSelector, targetCount) {
+        for (let attempt = 0; attempt < 4; attempt++) {
+            const count = await page.evaluate(
+                `document.querySelectorAll('${popoverSelector} .color-wheel-handle').length`,
+            );
+            if (count >= targetCount) break;
+            await page.evaluate(`(() => {
+                const button = document.querySelector('${popoverSelector} button[aria-label="Add Color"]');
+                if (button instanceof HTMLElement) button.focus();
+            })()`);
+            await page.pressSpaceKey();
+            await page.waitForCondition(
+                `document.querySelectorAll('${popoverSelector} .color-wheel-handle').length >= ${count + 1}`,
+                10_000,
+                `wheel handle ${count + 1} added`,
+            );
+        }
+        await page.evaluate(`(() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+        })()`);
+        await delay(150);
+    }
+
+    async expandMoreCustomization(page, liveSettings) {
+        const button = `document.querySelector('${liveSettings} [data-testid="more-customization"]')`;
+        const expanded = await page.evaluate(`(${button})?.getAttribute("aria-expanded") === "true"`);
+        if (!expanded) {
+            await page.clickElement(button, "More Customization");
+            await page.waitForCondition(
+                `(${button})?.getAttribute("aria-expanded") === "true"`,
+                10_000,
+                "More Customization expanded",
+            );
+        }
+    }
+
+    async chooseCrestStudioChoice(page, liveSettings, stepLabel, choiceTitle) {
+        const stepButton = `[...document.querySelectorAll('${liveSettings} [data-testid="space-forge-steps"] [role="radio"]')].find((el) => el.textContent?.trim() === ${JSON.stringify(stepLabel)})`;
+        await page.clickElement(stepButton, `Crest Studio step "${stepLabel}"`);
+        await page.waitForCondition(
+            `(${stepButton})?.getAttribute("aria-checked") === "true"`,
+            10_000,
+            `Crest Studio step "${stepLabel}" active`,
+        );
+        const choiceButton = `document.querySelector('${liveSettings} [data-testid="space-forge-gallery"] button[aria-label=${JSON.stringify(choiceTitle)}]')`;
+        await page.clickElement(choiceButton, `Crest Studio "${choiceTitle}"`);
+        await page.waitForCondition(
+            `(${choiceButton})?.getAttribute("aria-pressed") === "true"`,
+            10_000,
+            `Crest Studio "${choiceTitle}" selected`,
+        );
+    }
+
+    async pickSidebarColorSwatch(page, popoverLabel, swatchTitle) {
+        const dialog = `[role="dialog"][aria-label=${JSON.stringify(popoverLabel)}]`;
+        await page.waitForCondition(
+            `(() => {
+                const el = document.querySelector(${JSON.stringify(dialog)});
+                if (!el) return false;
+                return el.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+            })()`,
+            10_000,
+            `${popoverLabel} popover`,
+        );
+        const swatch = `document.querySelector('${dialog} button[role="radio"][aria-label=${JSON.stringify(swatchTitle)}]')`;
+        await page.clickElement(swatch, `${popoverLabel} "${swatchTitle}" swatch`);
+        await page.waitForCondition(
+            `(${swatch})?.getAttribute("aria-checked") === "true"`,
+            10_000,
+            `${popoverLabel} "${swatchTitle}" checked`,
+        );
+        const dismissPoint = await page.evaluate(`(() => {
+            const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+            if (!list) return { x: 150, y: 780 };
+            const rect = list.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            for (let y = rect.bottom - 8; y > rect.top; y -= 8) {
+                if (document.elementFromPoint(x, y) === list) return { x, y };
+            }
+            return { x: rect.left + 12, y: rect.bottom - 8 };
+        })()`);
+        await page.clickPoint(dismissPoint.x, dismissPoint.y, "left");
+        await page.waitForCondition(
+            `!document.querySelector(${JSON.stringify(dialog)})`,
+            10_000,
+            `${popoverLabel} popover dismissed`,
+        );
+        await page.waitUntilIdle();
     }
 
     // #endregion
