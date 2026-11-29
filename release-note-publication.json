@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "close-tab-goes-back-through-loaded-tabs",
+    "development": "settings-header-follows-app-icon",
     "nightly": "save-tab-in-new-folder"
   }
 }
