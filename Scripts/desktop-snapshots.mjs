@@ -1216,6 +1216,48 @@ class Page {
         return result.result?.value;
     }
 
+    /**
+     * Runs `functionSource`, a function of the window's session, in the page and answers what it
+     * returns. A production build keeps its session in closures only, so this finds it among the
+     * page's live objects through DevTools (the one plain object holding the window's core, its
+     * paints and its workspace), for a scene that must reach a state no control in the interface
+     * makes, such as a look that another device saved.
+     */
+    async callInSession(functionSource) {
+        const group = "snapshot-session";
+        try {
+            const prototype = await this.client.send("Runtime.evaluate", {
+                expression: "Object.prototype",
+                objectGroup: group,
+            });
+            const { objects } = await this.client.send("Runtime.queryObjects", {
+                prototypeObjectId: prototype.result.objectId,
+                objectGroup: group,
+            });
+            const result = await this.client.send("Runtime.callFunctionOn", {
+                objectId: objects.objectId,
+                functionDeclaration: `function () {
+                    const session = this.find((candidate) =>
+                        candidate !== null && typeof candidate === "object" && Object.getPrototypeOf(candidate) === Object.prototype &&
+                        Object.hasOwn(candidate, "workspaceId") && Object.hasOwn(candidate, "paints") && Object.hasOwn(candidate, "core"));
+                    if (!session) throw new Error("The window's session was not found.");
+                    return (${functionSource})(session);
+                }`,
+                awaitPromise: true,
+                returnByValue: true,
+                objectGroup: group,
+            });
+            if (result.exceptionDetails) {
+                const detail =
+                    result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "call error";
+                throw new Error(`Session call failed: ${detail}`);
+            }
+            return result.result?.value;
+        } finally {
+            await this.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
+        }
+    }
+
     async waitForSelector(selector, timeoutMs = 15_000) {
         await this.waitForCondition(
             `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
@@ -2058,6 +2100,7 @@ class SceneCatalog {
         list.push(...this.wholeSurfaceScenes());
         list.push(...this.searchSettingsWaitingScenes());
         list.push(...this.aboutAndAdvancedScenes());
+        list.push(...this.spaceEditingScenes());
         return list;
     }
 
@@ -4185,6 +4228,254 @@ class SceneCatalog {
                     "Search shown whole",
                 );
                 await page.waitUntilIdle();
+            }),
+        ];
+    }
+
+    // #endregion
+
+    // #region Actions - Space Editing Scenes
+
+    /**
+     * The Space editor's edits from a fresh session: a palette, a sidebar pattern, a crest finish, a
+     * slider reset to its starting look and a house applied, a crest layer's colour, and the colour
+     * popover on the Background taken from one colour to three and back, turned and moved from the
+     * keyboard. Then the popover opened on a radial and on an angular Background, which only another
+     * device saves, so the scene saves them through the window's session; and Setup's page for a Space
+     * after a palette. Shuffle is left out: what it makes depends on a random seed.
+     */
+    spaceEditingScenes() {
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const stage = `${liveSettings} [data-testid="space-forge-stage"]`;
+        const backgroundPopover = '[role="dialog"][aria-label="Background"]';
+        const handles = `document.querySelectorAll('${backgroundPopover} .color-wheel-handle').length`;
+        const heading = `document.querySelector('${liveSettings} .settings-page-header h2')?.textContent?.trim()`;
+        const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
+        const buttonByTitle = (title) =>
+            `[...document.querySelectorAll('${liveSettings} button')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const intensityReset = `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('input[aria-label="Intensity"]'))?.querySelector('button[aria-label="Reset to Default"]')`;
+        const popoverButton = (label) => `${backgroundPopover} button[aria-label="${label}"]`;
+        // Presses a popover button from the keyboard, as `addPopoverColoursTo` does, so no pointer stays over it.
+        const pressPopoverButton = async (page, label) => {
+            await page.evaluate(`(() => {
+                const button = document.querySelector('${popoverButton(label)}');
+                if (button instanceof HTMLElement) button.focus();
+            })()`);
+            await page.pressSpaceKey();
+        };
+        // Waits until the page is idle and the overlay scroll bar a scroll or a focus showed has faded.
+        const rest = async (page) => {
+            await page.waitUntilIdle();
+            await delay(1500);
+        };
+        const settle = async (page) => {
+            await page.evaluate(`(() => {
+                if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            })()`);
+            await delay(150);
+            await rest(page);
+            // The popover's layer may keep a raster from part way through its entrance; drawing it afresh
+            // at rest makes its edges the same in every run.
+            await page.evaluate(`(async () => {
+                const dialog = document.querySelector('${backgroundPopover}');
+                const frame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+                if (!(dialog instanceof HTMLElement)) return true;
+                dialog.style.willChange = "transform";
+                await frame();
+                await frame();
+                dialog.style.willChange = "";
+                await frame();
+                await frame();
+                return true;
+            })()`);
+        };
+        // Saves the shown Space's Background as a two-colour gradient of the kind `tag` names, toward `angle`.
+        const saveBackgroundKind = (tag, angle) => `async (session) => {
+            const spaceId = document.querySelector(".space-page:not([aria-hidden])")?.dataset.spacePage;
+            const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
+            const slots = [...(look.colorGradients?.slots ?? [])];
+            while (slots.length < 3) slots.push({ colors: { colors: [] }, kind: null, angle: 0 });
+            slots[0] = { colors: { colors: [{ red: 0.95, green: 0.74, blue: 0.32, alpha: 1 }] }, kind: { tag: ${tag} }, angle: ${angle} };
+            await session.core.send({
+                $kind: "SetSpaceBranding",
+                workspaceId: session.workspaceId,
+                spaceId,
+                branding: { ...look, colorGradients: { slots }, hasCustomAppearance: true },
+            });
+            return true;
+        }`;
+        return [
+            new Scene("space-editor-palette", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                const spaceName = await page.evaluate(
+                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+                );
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectLiveSettingsNav(page, liveSettings, spaceName);
+                await this.selectSpaceSettingsTab(page, liveSettings, "Appearance");
+                await page.waitForSelector(stage, 10_000);
+                await this.choosePaletteTile(page, liveSettings, "citrus");
+                await rest(page);
+            }),
+
+            new Scene("space-editor-pattern", ColorScheme.light, async (page) => {
+                await this.expandMoreCustomization(page, liveSettings);
+                const stripes = `document.querySelector('${liveSettings} [data-testid="space-sidebar-patterns"] button[aria-label="Stripes"]')`;
+                await page.clickElement(stripes, 'sidebar pattern "Stripes"');
+                await page.waitForCondition(
+                    `(${stripes})?.getAttribute("aria-pressed") === "true"`,
+                    10_000,
+                    "Stripes sidebar pattern selected",
+                );
+                await rest(page);
+            }),
+
+            new Scene("space-editor-finish", ColorScheme.light, async (page) => {
+                await this.chooseCrestStudioChoice(page, liveSettings, "Finish", "Sheen");
+                await rest(page);
+            }),
+
+            new Scene("space-editor-reset", ColorScheme.light, async (page) => {
+                const intensity = `document.querySelector('${liveSettings} input[aria-label="Intensity"]')`;
+                await page.clickElementFraction(intensity, 0.15, 0.5, "Intensity slider near its start");
+                await page.waitForCondition(`Boolean(${intensityReset})`, 10_000, "Intensity moved off its start");
+                await page.waitUntilIdle();
+                await page.clickElement(intensityReset, "Reset Intensity");
+                await page.waitForCondition(`!(${intensityReset})`, 10_000, "Intensity reset to its start");
+                await rest(page);
+            }),
+
+            new Scene("space-editor-house", ColorScheme.light, async (page) => {
+                await this.chooseStarterHouse(page, liveSettings, "Lion");
+                await rest(page);
+            }),
+
+            new Scene("crest-studio-layer-color", ColorScheme.light, async (page) => {
+                const field = `document.querySelector('${stage} button[aria-label="Field"]')`;
+                await page.clickElement(field, 'crest "Field" swatch');
+                await this.waitForColourPopover(page, "Field");
+                const sky = `document.querySelector('[role="dialog"][aria-label="Field"] button[aria-label="Sky"]')`;
+                await page.clickElement(sky, 'spectrum "Sky" swatch');
+                await page.waitForCondition(`(${sky})?.getAttribute("aria-pressed") === "true"`, 10_000, "Sky chosen");
+                await delay(150);
+                await this.dismissColourPopoverByClick(page, stage, "Field");
+                await page.waitForCondition(`Boolean(${buttonByTitle("Use Space Colors")})`, 10_000, "crest forked");
+                await rest(page);
+            }),
+
+            new Scene("color-popover-one-color", ColorScheme.light, async (page) => {
+                const background = `document.querySelector('${stage} button[aria-label="Background"]')`;
+                await page.clickElement(background, 'stage "Background" swatch');
+                await this.waitForColourPopover(page, "Background");
+                for (let attempt = 0; attempt < 3; attempt++) {
+                    const count = await page.evaluate(handles);
+                    if (count <= 1) break;
+                    await pressPopoverButton(page, "Remove Color");
+                    await page.waitForCondition(`${handles} === ${count - 1}`, 10_000, `wheel handle ${count} gone`);
+                }
+                await settle(page);
+            }),
+
+            new Scene("color-popover-two-colors", ColorScheme.light, async (page) => {
+                await pressPopoverButton(page, "Add Color");
+                await page.waitForCondition(`${handles} === 2`, 10_000, "a second colour added");
+                await settle(page);
+            }),
+
+            new Scene("color-popover-three-colors", ColorScheme.light, async (page) => {
+                await pressPopoverButton(page, "Add Color");
+                await page.waitForCondition(`${handles} === 3`, 10_000, "a third colour added");
+                await settle(page);
+            }),
+
+            new Scene("color-popover-color-removed", ColorScheme.light, async (page) => {
+                await pressPopoverButton(page, "Remove Color");
+                await page.waitForCondition(`${handles} === 2`, 10_000, "the chosen colour removed");
+                await settle(page);
+            }),
+
+            new Scene("color-popover-turned", ColorScheme.light, async (page) => {
+                const knob = `document.querySelector('${backgroundPopover} [role="slider"][aria-label="Direction"]')`;
+                const before = await page.evaluate(`(${knob})?.getAttribute("aria-valuenow")`);
+                await page.evaluate(`(${knob})?.focus()`);
+                await page.press(KeySpec.arrowRight);
+                await page.press(KeySpec.arrowRight);
+                await page.waitForCondition(
+                    `(${knob})?.getAttribute("aria-valuenow") === ${JSON.stringify(String((Number(before) + 30) % 360))}`,
+                    10_000,
+                    "the gradient turned 30 degrees",
+                );
+                await settle(page);
+            }),
+
+            new Scene("color-popover-key-moved", ColorScheme.light, async (page) => {
+                const chosen = `document.querySelector('${backgroundPopover} .color-wheel-dot.chosen')`;
+                const before = await page.evaluate(`(${chosen})?.getAttribute("aria-valuenow")`);
+                await page.evaluate(`(${chosen})?.focus()`);
+                for (let step = 0; step < 3; step++) await page.press(KeySpec.arrowRight);
+                await page.waitForCondition(
+                    `(${chosen})?.getAttribute("aria-valuenow") !== ${JSON.stringify(before)}`,
+                    10_000,
+                    "the chosen handle moved round the wheel",
+                );
+                await settle(page);
+            }),
+
+            new Scene("color-popover-radial", ColorScheme.light, async (page) => {
+                await this.dismissColourPopoverByClick(page, stage, "Background");
+                await page.callInSession(saveBackgroundKind(1, 0));
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('${stage} .space-banner-field radialGradient'))`,
+                    10_000,
+                    "a radial Background on the stage",
+                );
+                await page.waitUntilIdle();
+                const background = `document.querySelector('${stage} button[aria-label="Background"]')`;
+                await page.clickElement(background, 'stage "Background" swatch');
+                await this.waitForColourPopover(page, "Background");
+                await settle(page);
+            }),
+
+            new Scene("color-popover-angular", ColorScheme.light, async (page) => {
+                await this.dismissColourPopoverByClick(page, stage, "Background");
+                await page.callInSession(saveBackgroundKind(2, 30));
+                await page.waitForCondition(
+                    `document.querySelectorAll('${stage} .space-banner-field pattern polygon').length >= 96`,
+                    10_000,
+                    "an angular Background on the stage",
+                );
+                await page.waitUntilIdle();
+                const background = `document.querySelector('${stage} button[aria-label="Background"]')`;
+                await page.clickElement(background, 'stage "Background" swatch');
+                await this.waitForColourPopover(page, "Background");
+                await settle(page);
+            }),
+
+            new Scene("setup-space-look-edited", ColorScheme.light, async (page) => {
+                await this.dismissColourPopoverByClick(page, stage, "Background");
+                await this.selectSettingsNav(page, "Advanced");
+                await page.waitForCondition(`${heading} === "Advanced"`, 10_000, "Advanced page shown");
+                await page.clickElement(
+                    buttonByTitle("Review & Customize Setup…"),
+                    'button "Review & Customize Setup…"',
+                );
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup opened on Spaces");
+                await page.waitUntilIdle();
+                await page.clickSelector(".setup-page .setup-space-row");
+                const palette = `document.querySelector('.setup-page [data-testid="space-palette-forest"]')`;
+                await page.waitForCondition(`Boolean(${palette})`, 10_000, "Setup's page for a Space");
+                await page.waitUntilIdle();
+                await page.clickElement(palette, 'Setup palette "forest"');
+                await page.waitForCondition(
+                    `(${palette})?.getAttribute("aria-pressed") === "true"`,
+                    10_000,
+                    'Setup palette "forest" applied',
+                );
+                await rest(page);
             }),
         ];
     }
