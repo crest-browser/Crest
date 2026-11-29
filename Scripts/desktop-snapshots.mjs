@@ -2239,6 +2239,7 @@ class SceneCatalog {
         list.push(...this.updateFeedScenes());
         list.push(...this.extensionSettingsScenes());
         list.push(...this.promptOwnershipAndFrameScenes());
+        list.push(...this.cardsSidebarMotionScenes());
         return list;
     }
 
@@ -8989,6 +8990,665 @@ class SceneCatalog {
             }),
         );
         return scenes;
+    }
+
+    /**
+     * Scenes pinning the sidebar's scroll affordances, resize handle, inline and
+     * pinned-tab renames, page-card loading/failed/unloaded states, split-deck and
+     * split-name editing, download flight mid-arc, and window/chrome buttons.
+     */
+    cardsSidebarMotionScenes() {
+        const spaceId = "c2000000-0000-4000-8000-000000000001";
+        const tabId = (index) => `c2000000-0000-4000-8000-${String(100 + index).padStart(12, "0")}`;
+        const folderId = "c2000000-0000-4000-8000-000000000901";
+        const pinnedPlacement = { tag: 0 };
+        const savedPlacement = { tag: 1 };
+        const currentPlacement = { tag: 2 };
+        const send = (page, intents) =>
+            page.callInSession(`async ({core, workspaceId, windowId}) => {
+                for (const intent of ${JSON.stringify(intents)}) {
+                    await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+                }
+                return true;
+            }`);
+        const openTab = (id, host, options = {}) => ({
+            $kind: "OpenTab",
+            tabId: id,
+            content: { address: `https://${host}.crest.test/`, view: null, title: host },
+            placement: currentPlacement,
+            afterTabId: null,
+            shows: false,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+            ...options,
+        });
+        const settled = async (page, expression, label) => {
+            await page.waitForCondition(expression, 10_000, label);
+            await page.waitUntilIdle();
+        };
+        const switchScheme = async (page, scheme) => {
+            await page.setColorScheme(scheme);
+            await settled(
+                page,
+                `document.documentElement.dataset.appearance === ${JSON.stringify(scheme.value)}`,
+                `${scheme.value} colour scheme`,
+            );
+        };
+        const freshSpace = async (page, intents = []) => {
+            await this.restartInterface(page, []);
+            await send(page, [{ $kind: "CreateSpace", spaceId }, ...intents]);
+            await settled(
+                page,
+                `Boolean(document.querySelector('[data-space-content="${spaceId}"].live')) &&
+                    !document.querySelector('.space-page[aria-hidden], .space-content-page[aria-hidden]')`,
+                "c2 fixture Space shown",
+            );
+        };
+        const reportEngineEvent = async (page, eventFactorySource) => {
+            const group = "c2-engine-report";
+            try {
+                const proto = await page.client.send("Runtime.evaluate", {
+                    expression: "Object.prototype",
+                    objectGroup: group,
+                });
+                const { objects } = await page.client.send("Runtime.queryObjects", {
+                    prototypeObjectId: proto.result.objectId,
+                    objectGroup: group,
+                });
+                const result = await page.client.send("Runtime.callFunctionOn", {
+                    objectId: objects.objectId,
+                    functionDeclaration: `async function () {
+                        const session = this.find((candidate) =>
+                            candidate !== null && typeof candidate === "object" && Object.getPrototypeOf(candidate) === Object.prototype &&
+                            Object.hasOwn(candidate, "workspaceId") && Object.hasOwn(candidate, "paints") && Object.hasOwn(candidate, "core"));
+                        const engine = this.find((candidate) =>
+                            candidate !== null && typeof candidate === "object" &&
+                            typeof candidate.handle === "bigint" && typeof candidate.report === "function");
+                        if (!session || !engine) throw new Error("Session or registered engine not found");
+                        const event = (${eventFactorySource})(session);
+                        await engine.report(event);
+                        return true;
+                    }`,
+                    awaitPromise: true,
+                    returnByValue: true,
+                    objectGroup: group,
+                });
+                if (result.exceptionDetails) {
+                    throw new Error(
+                        result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "report error",
+                    );
+                }
+            } finally {
+                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
+            }
+        };
+        const bootWithShell = async (page) => {
+            await this.restartInterface(page, ["setup"]);
+            await page.waitForSelector('.setup-landing [data-testid="setup-continue"]', 10_000);
+            await page.callInSession(`async (session) => {
+                const listeners = new Set();
+                let frame = { maximized: false, fullscreen: false, active: true };
+                const shellStub = {
+                    get frame() { return frame; },
+                    subscribeFrame(listener) {
+                        listeners.add(listener);
+                        return () => listeners.delete(listener);
+                    },
+                    async window() {},
+                    async embed() { return ""; },
+                    async shortcuts() {},
+                    async copy() {},
+                    async certificate() {},
+                    async openDownload() {},
+                    async showDownload() {},
+                    async downloadDestination() { return null; },
+                    async fetchText() { return null; },
+                    async runExtension() {},
+                    async verifyOwner() { return { outcome: "unavailable" }; },
+                    async adoptWindow() {},
+                    async reopenWindow() {},
+                    async focusWindow() {},
+                    async takeLaunchOpens() { return { urls: [], stack: [] }; },
+                    async defaultBrowser() { return null; },
+                    async openDefaultApps() { return false; },
+                    async updateSettings() { return null; },
+                    async updateFeed() { return null; },
+                    async installUpdate() { return { outcome: "unavailable" }; },
+                    onPresentation: undefined,
+                    onNotice: undefined,
+                    onShortcut: undefined,
+                    onPageKept: undefined,
+                    onCloseRequested: undefined,
+                    onOpenExternal: undefined,
+                    onUpdateProgress: undefined,
+                };
+                Object.defineProperty(session, "shell", {
+                    configurable: true,
+                    enumerable: true,
+                    get() { return session.setup.current ? null : shellStub; },
+                });
+                window.__c2ShellSession = session;
+                return true;
+            }`);
+            await page.clickSelector('.setup-landing [data-testid="setup-step-home"]');
+            await page.waitForSelector('[data-testid="setup-start-browsing"]', 10_000);
+            await page.waitUntilIdle();
+            await page.clickSelector('[data-testid="setup-start-browsing"]');
+            await settled(
+                page,
+                `!document.querySelector(".setup-window") &&
+                    Boolean(document.querySelector(".window-controls")) &&
+                    Boolean(document.querySelector('[data-testid="getting-started"]'))`,
+                "browser window with shell controls",
+            );
+            await page.evaluate(`(async () => {
+                const session = window.__c2ShellSession;
+                const win = session.core.state.windows.get(session.windowId);
+                const shownSpaceId = win.shownSpaceId;
+                await session.core.send({
+                    $kind: "OpenTab",
+                    workspaceId: session.workspaceId,
+                    windowId: session.windowId,
+                    spaceId: shownSpaceId,
+                    tabId: ${JSON.stringify(tabId(1))},
+                    content: { address: "https://alpha.crest.test/", view: null, title: "alpha" },
+                    placement: { tag: 2 },
+                    afterTabId: null,
+                    shows: true,
+                    placesAsNewTab: false,
+                    savesInSavedFolder: false,
+                });
+                return true;
+            })()`);
+            await settled(
+                page,
+                `Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row[data-row="${tabId(1)}"].selected')) &&
+                    Boolean(document.querySelector(".window-controls")) &&
+                    Boolean(document.querySelector(".address-security"))`,
+                "shell fixture tab live",
+            );
+        };
+        let dragPoint = null;
+
+        return [
+            new Scene("c2-scroll-affordance-top-light", ColorScheme.light, async (page) => {
+                const tabs = Array.from({ length: 24 }, (_, index) =>
+                    openTab(tabId(index + 1), `alpha`, {
+                        content: {
+                            address: `https://alpha.crest.test/#item-${index + 1}`,
+                            view: null,
+                            title: `Scroll Tab ${String(index + 1).padStart(2, "0")}`,
+                        },
+                        shows: index === 0,
+                    }),
+                );
+                await freshSpace(page, tabs);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows'))`,
+                    "Show more tabs bubble visible at top",
+                );
+            }),
+
+            new Scene("c2-scroll-affordance-middle-light", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => {
+                    window.__c2OrigSetTimeout = window.setTimeout;
+                    window.setTimeout = function (fn, ms, ...rest) {
+                        if (ms === 600) return 0;
+                        return window.__c2OrigSetTimeout.call(window, fn, ms, ...rest);
+                    };
+                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    list.scrollTop = Math.round((list.scrollHeight - list.clientHeight) / 2);
+                    list.dispatchEvent(new Event("scroll"));
+                })()`);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-scroll-indicator.shows')) &&
+                        !document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows')`,
+                    "scroll indicator visible mid-list",
+                );
+            }),
+
+            new Scene("c2-scroll-affordance-end-light", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => {
+                    if (window.__c2OrigSetTimeout) {
+                        window.setTimeout = window.__c2OrigSetTimeout;
+                        delete window.__c2OrigSetTimeout;
+                    }
+                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    list.scrollTop = list.scrollHeight - list.clientHeight;
+                    list.dispatchEvent(new Event("scroll"));
+                })()`);
+                await delay(750);
+                await settled(
+                    page,
+                    `!document.querySelector('.space-page:not([aria-hidden]) .sidebar-scroll-indicator.shows') &&
+                        !document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows')`,
+                    "scroll affordances hidden at end",
+                );
+            }),
+
+            new Scene("c2-scroll-affordance-top-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.evaluate(`(() => {
+                    const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+                    list.scrollTop = 0;
+                    list.dispatchEvent(new Event("scroll"));
+                })()`);
+                await delay(750);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .sidebar-more-tabs.shows'))`,
+                    "Show more tabs bubble visible in dark mode",
+                );
+            }),
+
+            new Scene("c2-resize-handle-hover-light", ColorScheme.light, async (page) => {
+                await switchScheme(page, ColorScheme.light);
+                await page.pointAt(`document.querySelector(".sidebar-resize-handle")`, "sidebar resize handle");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-resize-handle-drag-light", ColorScheme.light, async (page) => {
+                dragPoint = await page.centerOf(
+                    `document.querySelector(".sidebar-resize-handle")`,
+                    "sidebar resize handle",
+                );
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mousePressed",
+                    x: dragPoint.x,
+                    y: dragPoint.y,
+                    button: "left",
+                    buttons: 1,
+                    clickCount: 1,
+                });
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseMoved",
+                    x: dragPoint.x + 60,
+                    y: dragPoint.y,
+                    button: "left",
+                    buttons: 1,
+                });
+                await settled(
+                    page,
+                    `Boolean(document.querySelector(".sidebar-resize-handle.active")) && Boolean(document.querySelector(".page-cover"))`,
+                    "sidebar resize active mid-drag",
+                );
+            }),
+
+            new Scene("c2-resize-handle-drag-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-rename-tab-light", ColorScheme.light, async (page) => {
+                if (dragPoint) {
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mouseReleased",
+                        x: dragPoint.x + 60,
+                        y: dragPoint.y,
+                        button: "left",
+                        buttons: 0,
+                        clickCount: 1,
+                    });
+                    dragPoint = null;
+                }
+                await freshSpace(page, [
+                    openTab(tabId(1), "alpha", { placement: pinnedPlacement }),
+                    openTab(tabId(2), "beta", { placement: savedPlacement }),
+                    openTab(tabId(3), "gamma", { shows: true }),
+                    {
+                        $kind: "CreateFolder",
+                        folderId,
+                        title: "Research",
+                        tabIds: [tabId(2)],
+                        parentId: null,
+                        placement: savedPlacement,
+                        color: null,
+                        symbol: null,
+                        leavesSplits: false,
+                        isGroup: false,
+                    },
+                ]);
+                await page.rightClickElement(
+                    `document.querySelector('.space-page:not([aria-hidden]) .tab-row[data-row="${tabId(3)}"]')`,
+                    "gamma tab row",
+                );
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Rename Tab…");
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row .rename-field'))`,
+                    "tab rename field open",
+                );
+            }),
+
+            new Scene("c2-rename-folder-light", ColorScheme.light, async (page) => {
+                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden]) .rename-field')?.blur()`);
+                await settled(
+                    page,
+                    `!document.querySelector('.space-page:not([aria-hidden]) .rename-field')`,
+                    "tab rename closed",
+                );
+                await page.rightClickElement(
+                    `document.querySelector('.space-page:not([aria-hidden]) .folder-row[data-folder="${folderId}"]')`,
+                    "Research folder row",
+                );
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Rename Folder");
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .folder-row .rename-field'))`,
+                    "folder rename field open",
+                );
+            }),
+
+            new Scene("c2-rename-pinned-tab-light", ColorScheme.light, async (page) => {
+                await page.evaluate(`document.querySelector('.space-page:not([aria-hidden]) .rename-field')?.blur()`);
+                await settled(
+                    page,
+                    `!document.querySelector('.space-page:not([aria-hidden]) .rename-field')`,
+                    "folder rename closed",
+                );
+                await page.rightClickElement(
+                    `document.querySelector('.space-page:not([aria-hidden]) .pinned-tile[data-row="${tabId(1)}"]')`,
+                    "pinned tab tile",
+                );
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Rename Tab…");
+                await settled(
+                    page,
+                    `Boolean(document.querySelector(".sheet-backdrop .sheet-field"))`,
+                    "pinned tab rename dialog open",
+                );
+            }),
+
+            new Scene("c2-rename-pinned-tab-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-page-card-loading-light", ColorScheme.light, async (page) => {
+                await freshSpace(page, [
+                    openTab(tabId(1), "alpha", { shows: true }),
+                    openTab(tabId(2), "beta", { placement: savedPlacement }),
+                ]);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-content-page.live .page-frame:not([data-hidden])'))`,
+                    "alpha page frame loaded",
+                );
+                await reportEngineEvent(
+                    page,
+                    `(session) => {
+                        const page = [...session.core.state.pages.values()].find((p) => p.tabId === ${JSON.stringify(tabId(1))});
+                        return {
+                            $kind: "PageStateChanged",
+                            pageId: page.id,
+                            snapshot: {
+                                url: page.live.url,
+                                pendingUrl: "https://alpha.crest.test/next",
+                                title: page.live.title,
+                                isLoading: true,
+                                security: {
+                                    cryptographicScheme: true,
+                                    connectionJudged: true,
+                                    certificateError: false,
+                                    engineWarns: false,
+                                    mixedContent: 0,
+                                    maliciousContent: false,
+                                    errorPage: false,
+                                },
+                                media: 0,
+                            },
+                        };
+                    }`,
+                );
+                await settled(
+                    page,
+                    `Boolean(document.querySelector(".address-field.loading"))`,
+                    "page card loading state",
+                );
+            }),
+
+            new Scene("c2-page-card-failed-light", ColorScheme.light, async (page) => {
+                await reportEngineEvent(
+                    page,
+                    `(session) => {
+                        const page = [...session.core.state.pages.values()].find((p) => p.tabId === ${JSON.stringify(tabId(1))});
+                        return {
+                            $kind: "NavigationFailed",
+                            pageId: page.id,
+                            failure: {
+                                error: { tag: 1 },
+                                url: "https://alpha.crest.test/next",
+                                replacedDocument: true,
+                                domain: "CrestSnapshot",
+                                code: -1009n,
+                            },
+                        };
+                    }`,
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-page-card-unloaded-light", ColorScheme.light, async (page) => {
+                await freshSpace(page, [openTab(tabId(2), "beta", { placement: savedPlacement })]);
+                await settled(
+                    page,
+                    `Boolean(document.querySelector(".page-card.clear")) &&
+                        Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row.unloaded'))`,
+                    "unloaded tab and clear page card",
+                );
+            }),
+
+            new Scene("c2-page-card-unloaded-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-split-deck-light", ColorScheme.light, async (page) => {
+                await freshSpace(page, [
+                    openTab(tabId(1), "alpha", { shows: true }),
+                    openTab(tabId(2), "beta"),
+                    openTab(tabId(3), "gamma"),
+                    { $kind: "JoinSplit", tabId: tabId(2), targetTabId: tabId(1), index: null },
+                    { $kind: "JoinSplit", tabId: tabId(3), targetTabId: tabId(1), index: null },
+                ]);
+                await settled(
+                    page,
+                    `document.querySelectorAll('.space-page:not([aria-hidden]) .split-deck > *').length === 3 &&
+                        document.querySelectorAll('.space-content-page.live .page-column').length === 3`,
+                    "three-card split deck",
+                );
+            }),
+
+            new Scene("c2-split-deck-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-split-header-rename-light", ColorScheme.light, async (page) => {
+                await switchScheme(page, ColorScheme.light);
+                const point = await page.centerOf(
+                    `document.querySelector('.space-page:not([aria-hidden]) .split-header .split-header-title')`,
+                    "split header title",
+                );
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseMoved",
+                    x: point.x,
+                    y: point.y,
+                    button: "none",
+                    buttons: 0,
+                });
+                for (const clickCount of [1, 2]) {
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mousePressed",
+                        x: point.x,
+                        y: point.y,
+                        button: "left",
+                        buttons: 1,
+                        clickCount,
+                    });
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mouseReleased",
+                        x: point.x,
+                        y: point.y,
+                        button: "left",
+                        buttons: 0,
+                        clickCount,
+                    });
+                }
+                await settled(
+                    page,
+                    `Boolean(document.querySelector('.space-page:not([aria-hidden]) .split-header .rename-field'))`,
+                    "split header rename field open",
+                );
+            }),
+
+            new Scene("c2-download-flight-light", ColorScheme.light, async (page) => {
+                await bootWithShell(page);
+                await page.client.send("Emulation.setEmulatedMedia", {
+                    features: [
+                        { name: "prefers-reduced-motion", value: "no-preference" },
+                        { name: "prefers-color-scheme", value: ColorScheme.light.value },
+                    ],
+                });
+                await page.client.send("Page.bringToFront");
+                await page.focusWindow();
+                await page.waitForCondition(
+                    `document.hasFocus() && !matchMedia("(prefers-reduced-motion: reduce)").matches`,
+                    5000,
+                    "window focused and motion enabled",
+                );
+                await page.evaluate(`(() => {
+                    window.__c2OrigPerfNow = performance.now.bind(performance);
+                    window.__c2FrozenNow = window.__c2OrigPerfNow();
+                    performance.now = () => window.__c2FrozenNow;
+                })()`);
+                await page.evaluate(`(async () => {
+                    const session = window.__c2ShellSession;
+                    const win = session.core.state.windows.get(session.windowId);
+                    const space = session.core.state.space(session.workspaceId, win.shownSpaceId);
+                    await session.core.send({
+                        $kind: "BeginDownload",
+                        downloadId: "c2000000-0000-4000-8000-000000000701",
+                        profileId: space.profileId,
+                        filename: "report.pdf",
+                        createdAt: new Date(),
+                        isAcknowledged: false,
+                    });
+                    return true;
+                })()`);
+                await page.waitForSelector(".flying-file", 5000);
+                // Complete the 140 ms appearance tween, let the flying tween start on the next microtask/frame,
+                // then freeze at 100 ms delay + 390 ms (50% progress along the arc).
+                await page.evaluate(`(async () => {
+                    const raf = () => new Promise((resolve) => requestAnimationFrame(resolve));
+                    await raf();
+                    window.__c2FrozenNow += 150;
+                    await raf();
+                    await raf();
+                    window.__c2FrozenNow += 490;
+                    await raf();
+                    await raf();
+                })()`);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-download-flight-dark", ColorScheme.dark, async (page) => {
+                await page.client.send("Emulation.setEmulatedMedia", {
+                    features: [
+                        { name: "prefers-reduced-motion", value: "no-preference" },
+                        { name: "prefers-color-scheme", value: ColorScheme.dark.value },
+                    ],
+                });
+                await settled(
+                    page,
+                    `document.documentElement.dataset.appearance === "dark" && Boolean(document.querySelector(".flying-file"))`,
+                    "download flight dark mode",
+                );
+            }),
+
+            new Scene("c2-window-controls-hover-light", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => {
+                    delete window.__c2ShellSession;
+                    if (window.__c2OrigPerfNow) {
+                        performance.now = window.__c2OrigPerfNow;
+                        delete window.__c2OrigPerfNow;
+                        delete window.__c2FrozenNow;
+                    }
+                })()`);
+                await switchScheme(page, ColorScheme.light);
+                await settled(page, `!document.querySelector(".flying-file")`, "download flight landed");
+                await page.pointAt(`document.querySelector(".window-control.close")`, "window close button");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-window-controls-pressed-light", ColorScheme.light, async (page) => {
+                dragPoint = await page.centerOf(`document.querySelector(".window-control")`, "window minimize button");
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseMoved",
+                    x: dragPoint.x,
+                    y: dragPoint.y,
+                    button: "none",
+                    buttons: 0,
+                });
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mousePressed",
+                    x: dragPoint.x,
+                    y: dragPoint.y,
+                    button: "left",
+                    buttons: 1,
+                    clickCount: 1,
+                });
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-window-controls-hover-dark", ColorScheme.dark, async (page) => {
+                if (dragPoint) {
+                    await page.client.send("Input.dispatchMouseEvent", {
+                        type: "mouseReleased",
+                        x: dragPoint.x,
+                        y: dragPoint.y,
+                        button: "left",
+                        buttons: 0,
+                        clickCount: 1,
+                    });
+                    dragPoint = null;
+                }
+                await switchScheme(page, ColorScheme.dark);
+                await page.pointAt(`document.querySelector(".window-control.close")`, "window close button dark");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-chrome-button-hover-light", ColorScheme.light, async (page) => {
+                await switchScheme(page, ColorScheme.light);
+                await page.pointAt(`document.querySelector('button[aria-label="Space Actions"]')`, "Space Actions button");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-chrome-button-pressed-light", ColorScheme.light, async (page) => {
+                dragPoint = await page.centerOf(
+                    `document.querySelector('button[aria-label="Space Actions"]')`,
+                    "Space Actions button",
+                );
+                await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mousePressed",
+                    x: dragPoint.x,
+                    y: dragPoint.y,
+                    button: "left",
+                    buttons: 1,
+                    clickCount: 1,
+                });
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("c2-chrome-button-pressed-dark", ColorScheme.dark, async (page) => {
+                await switchScheme(page, ColorScheme.dark);
+                await page.waitUntilIdle();
+            }),
+        ];
     }
 
     // #endregion
