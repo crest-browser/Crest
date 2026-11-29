@@ -32,8 +32,10 @@
     } = $props();
 
     let message = $state<string | null>(null);
+    // The folder by its id alone, so a change the core makes to it asks nothing again.
+    const folderId = $derived(folder.id);
     $effect(() => {
-        const asked = { session, spaceId, folderId: folder.id };
+        const asked = { session, spaceId, folderId };
         untrack(() => {
             void asked.session.core
                 .query(

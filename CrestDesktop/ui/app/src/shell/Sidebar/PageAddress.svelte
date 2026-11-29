@@ -51,9 +51,13 @@
     const closeSiteControls = () => {
         siteControlsOpen = false;
     };
+    // Site Controls go with the Space or the page they opened for, by their ids
+    // alone, so a change the core makes to either leaves them open.
+    const spaceId = $derived(space.id);
+    const siteControlPageId = $derived(siteControlPage?.id ?? null);
     $effect(() => {
-        void space.id;
-        void siteControlPage?.id;
+        void spaceId;
+        void siteControlPageId;
         untrack(closeSiteControls);
     });
 

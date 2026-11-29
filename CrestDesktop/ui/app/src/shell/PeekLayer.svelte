@@ -142,7 +142,7 @@
     let moving = $state(false);
     const live = $derived(page?.phase.name === "live");
     $effect(() => {
-        const pageId = peek.pageId;
+        const pageId = peekPageId;
         if (!(session.shell || session.guests) || !live || content) return;
         let current = true;
         void pageContentId(session, pageId).then((id) => {
@@ -153,7 +153,7 @@
         };
     });
     $effect(() => {
-        if (content && !hidden) return session.guests?.holdEscape(peek.pageId, onEscape);
+        if (content && !hidden) return session.guests?.holdEscape(peekPageId, onEscape);
     });
     $effect(() => {
         if (content) element?.focus();
