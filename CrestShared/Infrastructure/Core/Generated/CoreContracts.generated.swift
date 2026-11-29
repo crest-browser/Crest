@@ -18287,7 +18287,7 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsPageQrCode: Bool { facts.supportsPageQrCode }
     var supportsExtensionPopupCycling: Bool { facts.supportsExtensionPopupCycling }
     var supportsExtensionSidePanels: Bool { facts.supportsExtensionSidePanels }
-    var supportsKeyboardShortcuts: Bool { facts.supportsKeyboardShortcuts }
+    var supportsShortcutCustomization: Bool { facts.supportsShortcutCustomization }
     var supportsCloudSync: Bool { facts.supportsCloudSync }
     var supportsAutofill: Bool { facts.supportsAutofill }
     var supportsFeatureFlags: Bool { facts.supportsFeatureFlags }
@@ -18328,7 +18328,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: Bool,
         supportsExtensionPopupCycling: Bool,
         supportsExtensionSidePanels: Bool,
-        supportsKeyboardShortcuts: Bool,
+        supportsShortcutCustomization: Bool,
         supportsCloudSync: Bool,
         supportsAutofill: Bool,
         supportsFeatureFlags: Bool,
@@ -18368,7 +18368,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPageQrCode: supportsPageQrCode,
             supportsExtensionPopupCycling: supportsExtensionPopupCycling,
             supportsExtensionSidePanels: supportsExtensionSidePanels,
-            supportsKeyboardShortcuts: supportsKeyboardShortcuts,
+            supportsShortcutCustomization: supportsShortcutCustomization,
             supportsCloudSync: supportsCloudSync,
             supportsAutofill: supportsAutofill,
             supportsFeatureFlags: supportsFeatureFlags,
@@ -18410,7 +18410,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsKeyboardShortcuts: true,
+        supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: true,
@@ -18450,7 +18450,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsKeyboardShortcuts: false,
+        supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: false,
@@ -18490,7 +18490,7 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPageQrCode: false,
         supportsExtensionPopupCycling: false,
         supportsExtensionSidePanels: false,
-        supportsKeyboardShortcuts: true,
+        supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
         supportsFeatureFlags: true,
@@ -18544,7 +18544,7 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsPageQrCode: Bool
         let supportsExtensionPopupCycling: Bool
         let supportsExtensionSidePanels: Bool
-        let supportsKeyboardShortcuts: Bool
+        let supportsShortcutCustomization: Bool
         let supportsCloudSync: Bool
         let supportsAutofill: Bool
         let supportsFeatureFlags: Bool
@@ -18583,7 +18583,7 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPageQrCode: Bool,
             supportsExtensionPopupCycling: Bool,
             supportsExtensionSidePanels: Bool,
-            supportsKeyboardShortcuts: Bool,
+            supportsShortcutCustomization: Bool,
             supportsCloudSync: Bool,
             supportsAutofill: Bool,
             supportsFeatureFlags: Bool,
@@ -18621,7 +18621,7 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsPageQrCode = supportsPageQrCode
             self.supportsExtensionPopupCycling = supportsExtensionPopupCycling
             self.supportsExtensionSidePanels = supportsExtensionSidePanels
-            self.supportsKeyboardShortcuts = supportsKeyboardShortcuts
+            self.supportsShortcutCustomization = supportsShortcutCustomization
             self.supportsCloudSync = supportsCloudSync
             self.supportsAutofill = supportsAutofill
             self.supportsFeatureFlags = supportsFeatureFlags

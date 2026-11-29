@@ -83,7 +83,7 @@ public sealed class SettingsDestination {
         symbol: "keyboard.fill",
         color: Butter,
         placement: SettingsSidebarPlacement.Leading,
-        supportedOn: platform => platform.SupportsKeyboardShortcuts);
+        supportedOn: platform => platform.SupportsShortcutCustomization);
 
     public static readonly SettingsDestination Spaces = new(
         name: "spaces",

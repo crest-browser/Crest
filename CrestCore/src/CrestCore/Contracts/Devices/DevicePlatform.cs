@@ -50,7 +50,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsKeyboardShortcuts: true,
+        supportsShortcutCustomization: true,
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: true,
@@ -100,7 +100,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: true,
-        supportsKeyboardShortcuts: false,
+        supportsShortcutCustomization: false,
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: false,
@@ -148,7 +148,7 @@ public sealed class DevicePlatform {
         supportsPageQrCode: false,
         supportsExtensionPopupCycling: false,
         supportsExtensionSidePanels: false,
-        supportsKeyboardShortcuts: true,
+        supportsShortcutCustomization: true,
         supportsCloudSync: false,
         supportsAutofill: false,
         supportsFeatureFlags: true,
@@ -297,8 +297,8 @@ public sealed class DevicePlatform {
     /// Whether the platform hosts extension side panels in a window.
     public bool SupportsExtensionSidePanels { get; }
 
-    /// Whether the platform offers rebindable keyboard shortcuts in Settings.
-    public bool SupportsKeyboardShortcuts { get; }
+    /// Whether a person can rebind keyboard shortcuts on the platform, in Settings.
+    public bool SupportsShortcutCustomization { get; }
 
     /// Whether the platform syncs browsing data through iCloud.
     public bool SupportsCloudSync { get; }
@@ -340,7 +340,7 @@ public sealed class DevicePlatform {
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
-        bool supportsKeyboardShortcuts, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
+        bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
@@ -382,7 +382,7 @@ public sealed class DevicePlatform {
         SupportsPageQrCode = supportsPageQrCode;
         SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
         SupportsExtensionSidePanels = supportsExtensionSidePanels;
-        SupportsKeyboardShortcuts = supportsKeyboardShortcuts;
+        SupportsShortcutCustomization = supportsShortcutCustomization;
         SupportsCloudSync = supportsCloudSync;
         SupportsAutofill = supportsAutofill;
         SupportsFeatureFlags = supportsFeatureFlags;
