@@ -62,7 +62,17 @@ internal sealed class Page {
 
     public PagePhase Phase { get; private set; } = PagePhase.Opening;
 
-    public PageState State => new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, Live);
+    public PageState State {
+        get {
+            var live = Live;
+            var siteControl = PublishesSiteControlDocument ? new SiteControlDocument(
+                WindowId: WindowId, Revision: Documents, Origin: documentOrigin,
+                WithoutCertificate: SiteConnectionReading.Classify(security: live.Security, origin: documentOrigin, hasCertificate: false),
+                WithCertificate: SiteConnectionReading.Classify(security: live.Security, origin: documentOrigin, hasCertificate: true))
+                : null;
+            return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl);
+        }
+    }
 
     /// What rules and views read of the page now: what its engine last showed,
     /// how secure its document's connection is, judged from what the engine
@@ -106,10 +116,22 @@ internal sealed class Page {
     /// The address of the page the document shows, as it last committed or
     /// was recorded.
     private string? documentUrl;
+    private SiteOrigin? documentOrigin;
+
+    /// Whether the platform consumes the live document and origin as an action fence.
+    internal bool PublishesSiteControlDocument { get; set; }
 
     /// The address of the page the document shows, or null before one
     /// committed.
-    public string? DocumentAddress => documentUrl;
+    public string? DocumentAddress {
+        get => documentUrl;
+        private set {
+            if (documentUrl == value) return;
+            documentUrl = value;
+            if (PublishesSiteControlDocument)
+                documentOrigin = value is null ? null : new WebAddress(value).Origin;
+        }
+    }
 
     /// Whether the page has loaded nothing yet: its engine is still creating
     /// it, or created it and it neither shows a document nor heads to one.
@@ -233,7 +255,7 @@ internal sealed class Page {
         rehostedEntry = entry;
         shown = PageSnapshot.Blank with { PendingUrl = address };
         failure = null;
-        documentUrl = null;
+        DocumentAddress = null;
         isRecorded = false;
         record = null;
         Icon = null;
@@ -279,7 +301,7 @@ internal sealed class Page {
             Documents++;
         }
         if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
-        documentUrl = url;
+        DocumentAddress = url;
         isRecorded = false;
         record = null;
         if (!sameDocument) Icon = null;
@@ -291,7 +313,7 @@ internal sealed class Page {
     public bool Finish(string url, string title, DateTimeOffset now) {
         crashes = 0;
         if (isRecorded) return false;
-        documentUrl = url;
+        DocumentAddress = url;
         isRecorded = true;
         record = (title, now, 0);
         return true;

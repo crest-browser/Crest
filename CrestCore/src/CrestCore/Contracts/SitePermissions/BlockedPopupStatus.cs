@@ -6,9 +6,10 @@ public sealed class BlockedPopupStatus {
     #region Static Variables
 
     public static readonly BlockedPopupStatus Blocked = new(name: "blocked", symbol: "macwindow.badge.plus", offersAllow: true,
-        guidance: "Automatic pop-ups are blocked. Allow them for this site, then retry the action on the page.");
+        heading: "Pop-up blocked", triggerTitle: "Pop-up blocked for %@", panelSymbol: "macwindow.on.rectangle", guidance: "Automatic pop-ups are blocked. Allow them for this site, then retry the action on the page.");
     public static readonly BlockedPopupStatus AllowedAwaitingRetry = new(name: "allowedAwaitingRetry", symbol: "checkmark.circle",
-        offersAllow: false, guidance: "Retry the action on the page. Crest did not reopen the blocked pop-up.");
+        offersAllow: false, heading: "Pop-ups allowed", triggerTitle: "Pop-ups allowed for %@", panelSymbol: "checkmark.circle",
+        retryGuidance: "Retry the action on the page.", guidance: "Retry the action on the page. Crest did not reopen the blocked pop-up.");
 
     public static IReadOnlyList<BlockedPopupStatus> All { get; } = [Blocked, AllowedAwaitingRetry];
 
@@ -25,6 +26,21 @@ public sealed class BlockedPopupStatus {
     [Localized]
     public string Guidance { get; }
 
+    /// The title of the waiting item in Site Controls.
+    [Localized]
+    public string Heading { get; }
+
+    /// The address button's title for the site this indication belongs to.
+    [Localized]
+    public string TriggerTitle { get; }
+
+    /// The follow-up after this site was allowed.
+    [Localized]
+    public string? RetryGuidance { get; }
+
+    /// The symbol the waiting item uses.
+    public string PanelSymbol { get; }
+
     /// The indication offers to allow automatic pop-ups for the site.
     public bool OffersAllow { get; }
 
@@ -32,11 +48,17 @@ public sealed class BlockedPopupStatus {
 
     #region Constructors
 
-    private BlockedPopupStatus(string name, string symbol, bool offersAllow, string guidance) {
+    private BlockedPopupStatus(string name, string symbol, bool offersAllow, string heading, string triggerTitle,
+        string panelSymbol, string guidance,
+        string? retryGuidance = null) {
         Name = name;
         Symbol = symbol;
         OffersAllow = offersAllow;
         Guidance = guidance;
+        Heading = heading;
+        TriggerTitle = triggerTitle;
+        PanelSymbol = panelSymbol;
+        RetryGuidance = retryGuidance;
     }
 
     #endregion

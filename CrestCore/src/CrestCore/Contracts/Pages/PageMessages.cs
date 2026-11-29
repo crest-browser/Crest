@@ -56,7 +56,7 @@ public sealed record PageChanged(PageState Page) : Change;
 /// a Peek, or one of its engine's own pages that Settings shows.
 [Observed]
 public sealed record PageState(Guid Id, Guid WorkspaceId, Guid SpaceId, Guid? TabId, EngineKind Engine, PagePhase Phase,
-    PageLiveState Live);
+    PageLiveState Live, SiteControlDocument? SiteControlDocument = null);
 
 /// A page opened, and its engine is creating it.
 public sealed record PageOpened(PageState Page) : Change;

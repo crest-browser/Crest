@@ -558,7 +558,10 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         || !(device.Platform.SharesPagesAcrossWindows && workspace.Kind.SharesPagesAcrossWindows);
 
     /// The core hosts `page` from now on.
-    internal void Add(Page page) => open[page.Id] = page;
+    internal void Add(Page page) {
+        page.PublishesSiteControlDocument = device.Platform.PublishesSiteControlDocuments;
+        open[page.Id] = page;
+    }
 
     /// The core no longer hosts the page `pageId` names, which it answers, or
     /// null when it hosted no such page.

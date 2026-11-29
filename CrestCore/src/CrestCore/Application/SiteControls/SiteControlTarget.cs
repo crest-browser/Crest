@@ -1,0 +1,34 @@
+using CrestCore.Application;
+
+namespace CrestCore.Contracts;
+
+/// The document a Site Controls action was offered for, in its owning window and Space.
+public sealed record SiteControlTarget(Guid WindowId, Guid PageId, Guid SpaceId, long Documents, SiteOrigin? Origin) {
+    #region Actions - Access
+
+    /// The hosted page if this window may act for it and it still shows this document.
+    internal Page Require(CrestApp app) {
+        return Current(app) ?? throw new Rejected(new UnknownPage(PageId));
+    }
+
+    /// The scoped page, or nothing when the document that offered the action is gone.
+    internal Page? Current(CrestApp app) =>
+        VisiblePage(app, WindowId, PageId) is { } page && Capture(page) == this ? page : null;
+
+    /// Reads the exact current document for the answer or its later validation.
+    internal static SiteControlTarget Capture(Page page) =>
+        new(WindowId: page.WindowId, PageId: page.Id, SpaceId: page.SpaceId, Documents: page.Documents,
+            Origin: page.DocumentAddress is { } address ? new WebAddress(address).Origin : null);
+
+    /// The live page of the window's currently shown, unlocked Space.
+    internal static Page? VisiblePage(CrestApp app, Guid windowId, Guid pageId) {
+        if (app.Device.OpenWindow(windowId) is not { } window || app.Pages.Hosted(pageId) is not { } page
+            || window.WorkspaceId != page.WorkspaceId || page.WindowId != windowId || window.ShownSpaceId != page.SpaceId
+            || !ReferenceEquals(app.Engines.Registered(page.Engine.Kind), page.Engine)
+            || !page.Phase.HoldsEnginePage || app.Pages.Shown(page) is null || page.DocumentAddress is null)
+            return null;
+        return page;
+    }
+
+    #endregion
+}

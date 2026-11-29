@@ -269,7 +269,8 @@ public sealed class DevicePlatform {
         holdsToPreviewTabs: false,
         changesAppIcon: false,
         startsPagesAtDefaultZoom: false,
-        keepsSplitProportions: true);
+        keepsSplitProportions: true,
+        publishesSiteControlDocuments: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -296,6 +297,9 @@ public sealed class DevicePlatform {
     /// Mac's do; each iPad scene keeps pages of its own. The core's own rule,
     /// which no platform reads.
     internal bool SharesPagesAcrossWindows { get; }
+
+    /// Whether the UI rechecks a Site Controls action against the published document.
+    internal bool PublishesSiteControlDocuments { get; }
 
     /// Whether first-run setup holds the launch's first browser window back
     /// until it finishes, as the Mac's does, so that window opens on the tab
@@ -699,8 +703,9 @@ public sealed class DevicePlatform {
         bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
-        bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions) {
+        bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments = false) {
         Name = name;
+        PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
         ImportsBrowsers = importsBrowsers;

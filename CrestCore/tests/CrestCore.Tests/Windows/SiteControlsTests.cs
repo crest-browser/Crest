@@ -1,0 +1,281 @@
+using System.Reflection;
+
+using CrestCore.Application;
+using CrestCore.Contracts;
+
+using Xunit;
+
+namespace CrestCore.Tests;
+
+/// Site Controls reads and acts for the document its window shows.
+public sealed partial class BrowserContractsTests {
+    #region Actions - Access
+
+    /// Refuses every previously offered mutation after a same-site reload or a cross-site navigation.
+    [Theory]
+    [InlineData("https://news.example/next")]
+    [InlineData("https://other.example/")]
+    public void ANewDocumentRefusesTheOldPanelsActions(string next) {
+        using var host = new SiteControlsHost();
+        var answer = host.Read();
+        var origin = Assert.IsType<SiteOrigin>(answer.Target.Origin);
+        var context = host.Context;
+        var menu = host.App.Query(answer.Permissions.Single(row => row.Permission == SitePermission.Camera).Menu);
+        var choice = menu.Rows.OfType<MenuActionRow>().Select(row => row.Choice)
+            .OfType<SiteControlPermissionChoice>().Single(row => row.Choice.Action == SitePermissionMenuAction.Allow);
+        var issued = host.Binding.Commands.Count;
+
+        var changes = host.Navigate(next);
+        var published = changes.OfType<PageChanged>().Last().Page.SiteControlDocument;
+        Assert.Equal(answer.Target.Documents + 1, Assert.IsType<SiteControlDocument>(published).Revision);
+        Intent[] oldActions = [
+            new AllowPagePopups(Target: answer.Target),
+            new SetPageBlocking(Target: answer.Target, Blocks: false),
+            new AcceptSiteControl(Target: answer.Target),
+            new CopySiteControlLink(Target: answer.Target),
+            answer.DataActions[0].Request with { RequestId = Guid.NewGuid() },
+            new ChooseMenuEntry(Choice: choice, Context: context)
+        ];
+        foreach (var action in oldActions) Assert.IsType<UnknownPage>(Refusal(host.App, action));
+        Assert.Equal(issued, host.Binding.Commands.Count);
+        Assert.Empty(host.App.Drain());
+        Assert.True(host.App.Query(new ContentBlockingApplies(SpaceId: host.Space, Origin: origin)));
+        Assert.False(host.App.Query(new SiteDecision(SpaceId: host.Space, Origin: origin, Permission: SitePermission.Popups,
+            Detail: null)).Decision.Grants);
+    }
+
+    /// Changing the origin or window on an otherwise current target cannot write a saved choice.
+    [Fact]
+    public void AForeignTargetCannotChangeTheCurrentSitesRules() {
+        using var host = new SiteControlsHost();
+        var target = host.Read().Target;
+        var foreign = host.OtherWindow();
+        Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => host.App.Query(host.Question with { WindowId = foreign })).Rejection);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: target with { WindowId = foreign }, Blocks: false)));
+        var otherSite = new SiteOrigin(Scheme: "https", Host: "other.example", Port: 443);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new AllowPagePopups(Target: target with { Origin = otherSite })));
+        Assert.Empty(host.App.Query(new GetSiteContentBlocking()));
+        Assert.False(host.App.Query(new SiteDecision(SpaceId: host.Space, Origin: otherSite, Permission: SitePermission.Popups,
+            Detail: null)).Decision.Grants);
+    }
+
+    /// A replacement page, a locked Space, and a deleting Space cannot use the old panel.
+    [Fact]
+    public void UnavailablePagesCannotBeReadOrChanged() {
+        using var host = new SiteControlsHost();
+        var target = host.Read().Target;
+        var guarded = host.App.Send(new SetSpaceAccess(WorkspaceId: host.Workspace, SpaceId: host.Space,
+            Policy: SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Refreshes<SpaceSettingsChanged>(guarded);
+        host.RefusesReading();
+        Assert.IsType<UnknownPage>(Refusal(host.App, new AllowPagePopups(Target: target)));
+
+        var request = Guid.NewGuid();
+        host.App.Send(new BeginUnlockingSpace(WorkspaceId: host.Workspace, SpaceId: host.Space, RequestId: request));
+        var unlocked = host.App.Send(new FinishUnlockingSpace(SpaceId: host.Space, RequestId: request, Authenticated: true));
+        Refreshes<SpaceLockChanged>(unlocked);
+        Assert.NotNull(host.App.Query(host.Question));
+
+        var deleting = host.App.Send(new BeginDeletingSpace(WorkspaceId: host.Workspace, WindowId: host.Window,
+            SpaceId: host.Space, OperationId: Guid.NewGuid()));
+        Refreshes<WorkspaceChanged>(deleting);
+        host.RefusesReading();
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: target, Blocks: false)));
+    }
+
+    #endregion
+
+    #region Actions - Readings and refreshes
+
+    /// The first panel answer is complete and tracks real ledger and document changes.
+    [Fact]
+    public void ThePanelReadsSavedChoicesAndUpdatesFromTheirOwners() {
+        using var host = new SiteControlsHost();
+        var target = host.Read().Target;
+        var origin = Assert.IsType<SiteOrigin>(target.Origin);
+        var grant = host.App.Send(new DecideSitePermission(SpaceId: host.Space, Origin: origin, Permission: SitePermission.Camera,
+            Detail: null, Decision: SitePermissionDecision.GrantPersistently));
+        Refreshes<SitePermissionsChanged>(grant);
+        Assert.Equal(new SiteControlDecisionTitle(Decision: SitePermissionDecision.GrantPersistently),
+            host.Read().Permissions.Single(row => row.Permission == SitePermission.Camera).Selection);
+
+        var allows = host.App.Send(new AllowPagePopups(Target: target));
+        Refreshes<SitePermissionsChanged>(allows);
+        Assert.True(host.App.Query(new SiteDecision(SpaceId: host.Space, Origin: origin, Permission: SitePermission.Popups,
+            Detail: null)).Decision.Grants);
+        var blocks = host.App.Send(new SetPageBlocking(Target: target, Blocks: false));
+        Refreshes<SiteContentBlockingChanged>(blocks);
+        Assert.False(Assert.IsType<SiteBlockingReading>(host.Read().Blocking).Switch.IsOn);
+        var level = host.App.Send(new SetContentBlockingLevel(Level: ContentBlockingLevel.Off));
+        Refreshes<FilterListsChanged>(level);
+        Assert.Null(host.Read().Blocking);
+
+        var reported = host.Navigate("https://news.example/next");
+        Refreshes<PageChanged>(reported);
+        Assert.NotEqual(target.Documents, host.Read().Target.Documents);
+        var released = host.App.Send(new ReleasePage(PageId: host.Page, KeepsState: false));
+        Refreshes<PageRemoved>(released);
+        host.RefusesReading();
+    }
+
+    /// The panel follows its window and nothing remains to read when it closes.
+    [Fact]
+    public void SiteControlsFollowTheShownSpaceAndWindowLifetime() {
+        using var host = new SiteControlsHost();
+        var other = host.App.Workspace(host.Workspace).Current.Spaces.First(space => space.Id != host.Space).Id;
+        Refreshes<WindowChanged>(host.App.Send(new ShowSpace(WindowId: host.Window, SpaceId: other)));
+        host.RefusesReading();
+        host.App.Send(new ShowSpace(WindowId: host.Window, SpaceId: host.Space));
+        Assert.NotNull(host.App.Query(host.Question));
+        Refreshes<WindowClosed>(host.App.Send(new CloseWindow(WindowId: host.Window)));
+        host.RefusesReading();
+    }
+
+    /// A registered store page can offer an install only as long as its engine is reachable.
+    [Fact]
+    public void AListingOfferFollowsTheRegisteredEngine() {
+        using var host = new SiteControlsHost();
+        host.Navigate("https://chromewebstore.google.com/detail/notes/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/reviews");
+        Assert.NotNull(host.Read().Install);
+        host.App.UnregisterEngine(host.Engine);
+        Refreshes<EnginesChanged>(host.App.Drain());
+        host.RefusesReading();
+    }
+
+    /// A single classifier serves the lock and the panel from the same reading.
+    [Fact]
+    public void ConnectionReadingsAgreeAndOnlyOfferAReportedCertificate() {
+        using var host = new SiteControlsHost();
+        var changed = host.Navigate("https://news.example/");
+        var document = Assert.IsType<SiteControlDocument>(changed.OfType<PageChanged>().Last().Page.SiteControlDocument);
+        var answer = host.Read();
+        var unconfirmed = document.WithoutCertificate;
+        Assert.Equal(unconfirmed, answer.Connection);
+        Assert.Equal(unconfirmed.Title, unconfirmed.AddressTitle);
+        Assert.Equal(unconfirmed.Symbol, unconfirmed.AddressSymbol);
+        Assert.Null(unconfirmed.ReviewTitle);
+        Assert.Null(unconfirmed.Tone);
+
+        var verified = host.App.Query(host.Question with { HasCertificate = true })!.Connection;
+        Assert.Equal(document.WithCertificate, verified);
+        Assert.Equal(StatusTone.Success, verified.Tone);
+        Assert.NotNull(verified.ReviewTitle);
+        host.Navigate("http://news.example/");
+        Assert.True(host.Read().Connection.IsHazardous);
+        host.Navigate("about:blank");
+        Assert.Null(host.Read().Connection.OriginName);
+    }
+
+    /// Filters page-supplied text consistently without changing the underlying origin used by the ledger.
+    [Fact]
+    public void SiteControlsBoundAndFilterTheTitleAndPopupHost() {
+        using var host = new SiteControlsHost();
+        host.Navigate("https://news.example/", "A\n\u202e\u2066" + new string('z', 400));
+        var answer = host.Read();
+        var heading = Assert.IsType<SettingsLiteralText>(answer.Heading).Text;
+        Assert.Equal('A', heading[0]);
+        Assert.All(heading[1..], letter => Assert.Equal('z', letter));
+        Assert.InRange(heading.Length, 2, 256);
+        Assert.Equal("news.example", answer.Target.Origin?.Host);
+
+        var origin = new SiteOrigin(Scheme: "https", Host: "safe\u200e\u0007" + new string('a', 390), Port: 443);
+        var notice = host.App.Query(new PopupPresentation(Status: BlockedPopupStatus.Blocked, Origin: origin));
+        var shown = Assert.IsType<SettingsLiteralText>(notice.Guidance).Text;
+        Assert.Equal(shown, Assert.IsType<SiteControlNamedText>(notice.AllowAccessibilityTitle).Argument);
+        Assert.DoesNotContain('\u200e', shown);
+        Assert.DoesNotContain('\u0007', shown);
+        Assert.InRange(shown.Length, 5, 256);
+    }
+
+    /// Recognizes listing paths, including their review/support subpages, while excluding unrelated paths and IDs.
+    [Theory]
+    [InlineData("https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/reviews", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/support", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/other/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null)]
+    [InlineData("https://chromewebstore.google.com/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/reviews/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/?x=1#reviews", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/Detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null)]
+    [InlineData("https://chromewebstore.google.com/detail/name/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", null)]
+    [InlineData("https://CHROMEWEBSTORE.GOOGLE.COM/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("http://chromewebstore.google.com/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null)]
+    public void StoreListingsReadTheListingId(string address, string? extensionId) {
+        using var app = new CrestApp();
+        Assert.Equal(extensionId, app.Query(new StoreListingExtension(Address: address)).ExtensionId);
+    }
+
+    /// Confirms that the observed change is one that will refresh the held answer.
+    private static void Refreshes<TChange>(IReadOnlyList<Change> changes) where TChange : Change {
+        Assert.Contains(changes, change => change is TChange);
+        Assert.Contains(typeof(TChange), typeof(SiteControls).GetCustomAttribute<RefreshedByAttribute>()!.Changes);
+    }
+
+    #endregion
+
+    /// A Windows workspace hosting one open page.
+    private sealed class SiteControlsHost : IDisposable {
+        #region Variables
+
+        internal CrestApp App { get; }
+        internal Engine Engine { get; }
+        internal RecordingEngine Binding { get; }
+        internal Guid Workspace { get; }
+        internal Guid Window { get; }
+        internal Guid Space { get; }
+        internal Guid Page { get; }
+        internal SiteControls Question => new(WindowId: Window, PageId: Page, HasCertificate: false);
+        internal CommandContext Context => new(WindowId: Window, PageId: Page, LayoutDirection: InterfaceLayoutDirection.LeftToRight);
+
+        #endregion
+
+        #region Constructors
+
+        internal SiteControlsHost() {
+            App = new CrestApp(new AppConfiguration(StorageDirectory: null, Platform: DevicePlatform.Windows));
+            Binding = new RecordingEngine();
+            Engine = App.RegisterEngine(new EngineRegistration(Kind: EngineKind.Chromium,
+                Capabilities: [.. EngineCapability.Required, EngineCapability.Popups, EngineCapability.ContentBlocking, EngineCapability.Extensions],
+                IsDefault: true), Binding.Run);
+            Workspace = TestWorkspaces.Open(App, TwoSpaceSession(), WorkspaceKind.Persistent);
+            Space = App.Workspace(Workspace).Current.Spaces[0].Id;
+            Window = Guid.NewGuid();
+            Page = Guid.NewGuid();
+            App.Send(new OpenWindow(WindowId: Window, WorkspaceId: Workspace, Saved: false, CopyingWindowId: null,
+                ShowingSpaceId: Space, ShowingTabs: [], RestoresTabs: true));
+            App.Send(new OpenPage(PageId: Page, WorkspaceId: Workspace, SpaceId: Space, TabId: null, WindowId: Window));
+            App.Report(Engine, new PageCreated(PageId: Page));
+            App.Drain();
+            Navigate("https://news.example/");
+        }
+
+        #endregion
+
+        #region Actions - Pages
+
+        internal SiteControlsContent Read() => App.Query(Question);
+
+        internal void RefusesReading() => Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => App.Query(Question)).Rejection);
+
+        internal IReadOnlyList<Change> Navigate(string address, string title = "News") {
+            bool secure = new WebAddress(address).Origin is { } origin && WebScheme.Named(origin.Scheme)?.IsSecure == true;
+            App.Report(Engine, new NavigationCommitted(PageId: Page, Url: address, SameDocument: false));
+            App.Report(Engine, new PageStateChanged(PageId: Page, Snapshot: new PageSnapshot(
+                Url: address, PendingUrl: null, Title: title, IsLoading: false,
+                Security: PageSecurityFacts.Unknown with { CryptographicScheme = secure, ConnectionJudged = secure },
+                Media: PageMediaActivity.None)));
+            return App.Drain();
+        }
+
+        internal Guid OtherWindow() {
+            var workspace = TestWorkspaces.Opened(App.Send(new OpenWorkspace(Kind: WorkspaceKind.Private, Seed: null)));
+            var window = Guid.NewGuid();
+            App.Send(new OpenWindow(WindowId: window, WorkspaceId: workspace, Saved: false, CopyingWindowId: null,
+                ShowingSpaceId: null, ShowingTabs: [], RestoresTabs: true));
+            return window;
+        }
+
+        public void Dispose() => App.Dispose();
+
+        #endregion
+    }
+}
