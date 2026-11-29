@@ -4,7 +4,7 @@ namespace CrestCore.Contracts;
 
 /// The person answered a script dialog: whether they accepted it, and the text
 /// a prompt dialog took, which it describes itself without.
-public sealed record AnswerScriptDialog(Guid PromptId, bool Accepted, string? Text) : PromptIntent(PromptId) {
+public sealed record AnswerScriptDialog(Guid PromptId, bool Accepted, [property: Sensitive] string? Text) : PromptIntent(PromptId) {
     #region Actions - Prompts
 
     internal override void Apply(CrestApp app, ChangeFeed changes) =>
