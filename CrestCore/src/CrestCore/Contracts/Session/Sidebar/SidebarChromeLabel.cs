@@ -1,0 +1,159 @@
+namespace CrestCore.Contracts;
+
+/// The fixed words the sidebar, its pickers, its rename controls, its resize
+/// and scroll controls, and its Split View headers show and speak, apart from
+/// what `SidebarLabel` and menus already name. Each member's `Text` matches the
+/// Mac's String Catalog key verbatim where the Mac shows the same words, `%@`
+/// standing for a name. A label travels as its index in `All`, so `All` is
+/// append-only.
+public sealed class SidebarChromeLabel {
+    #region Static Variables
+
+    /// What assistive technologies call the Space header button that expands or
+    /// collapses a Space's saved tabs, as `BrowserSpaceHeader` speaks it.
+    public static readonly SidebarChromeLabel SavedTabsLabel = new(name: "savedTabsLabel", text: "%@ saved tabs");
+
+    /// What assistive technologies say the Space header button does while its
+    /// saved tabs are expanded.
+    public static readonly SidebarChromeLabel CollapsesSavedTabs = new(name: "collapsesSavedTabs",
+        text: "Collapses saved tabs");
+
+    /// What assistive technologies say the Space header button does while its
+    /// saved tabs are collapsed.
+    public static readonly SidebarChromeLabel ExpandsSavedTabs = new(name: "expandsSavedTabs",
+        text: "Expands saved tabs");
+
+    /// What assistive technologies call the lock glyph beside a Space requiring
+    /// authentication, as `BrowserSpaceHeader` speaks it.
+    public static readonly SidebarChromeLabel PrivateSpace = new(name: "privateSpace", text: "Private Space");
+
+    /// The tooltip and accessible name of the Space header's ellipsis button,
+    /// as `BrowserSpaceHeaderActionsMenu` labels it.
+    public static readonly SidebarChromeLabel SpaceActions = new(name: "spaceActions", text: "Space Actions");
+
+    /// The sidebar toggle button while the sidebar is docked, as
+    /// `BrowserSidebarToggleAction.hide` names it.
+    public static readonly SidebarChromeLabel HideSidebar = new(name: "hideSidebar", text: "Hide Sidebar");
+
+    /// The sidebar toggle button while the sidebar floats or hides, as
+    /// `BrowserSidebarToggleAction.dock` names it.
+    public static readonly SidebarChromeLabel DockSidebar = new(name: "dockSidebar", text: "Dock Sidebar");
+
+    /// The color picker title for a group, as `BrowserFolderKind.group` names it.
+    public static readonly SidebarChromeLabel GroupColor = new(name: "groupColor", text: "Group Color");
+
+    /// The color picker title for a folder, as `BrowserFolderKind.folder` names it.
+    public static readonly SidebarChromeLabel FolderColor = new(name: "folderColor", text: "Folder Color");
+
+    /// The icon picker title for a folder, as `BrowserFolderGroupSurface` names it.
+    public static readonly SidebarChromeLabel FolderIcon = new(name: "folderIcon", text: "Folder Icon");
+
+    /// The reset button that restores a folder's default icon.
+    public static readonly SidebarChromeLabel UseFolderIcon = new(name: "useFolderIcon", text: "Use Folder Icon");
+
+    /// The icon picker title for a tab, as `BrowserSidebarTabRowContent` names it.
+    public static readonly SidebarChromeLabel TabIcon = new(name: "tabIcon", text: "Tab Icon");
+
+    /// The reset button that restores a tab's website icon.
+    public static readonly SidebarChromeLabel UseWebsiteIcon = new(name: "useWebsiteIcon", text: "Use Website Icon");
+
+    /// The placeholder and accessible name of a tab's rename field, as
+    /// `BrowserSidebarTabRenameField` prompts.
+    public static readonly SidebarChromeLabel TabName = new(name: "tabName", text: "Tab Name");
+
+    /// The placeholder and accessible name of a group's rename field.
+    public static readonly SidebarChromeLabel GroupName = new(name: "groupName", text: "Group Name");
+
+    /// The placeholder and accessible name of a folder's rename field.
+    public static readonly SidebarChromeLabel FolderName = new(name: "folderName", text: "Folder Name");
+
+    /// The label of the Split View drop column placeholder, as
+    /// `BrowserSplitPlaceholderCard` shows it.
+    public static readonly SidebarChromeLabel AddToSplitView = new(name: "addToSplitView", text: "Add to Split View");
+
+    /// What assistive technologies call the row of Split View columns, as
+    /// `BrowserSplitColumnsView` labels it.
+    public static readonly SidebarChromeLabel SplitViewColumns = new(name: "splitViewColumns",
+        text: "Split View Columns");
+
+    /// What assistive technologies say a collapsed Split View header does.
+    public static readonly SidebarChromeLabel ExpandsSplitView = new(name: "expandsSplitView",
+        text: "Expands this Split View");
+
+    /// What assistive technologies say an expanded Split View header does.
+    public static readonly SidebarChromeLabel CollapsesSplitView = new(name: "collapsesSplitView",
+        text: "Collapses this Split View");
+
+    /// The tooltip and accessible name of a Split View header's ellipsis button.
+    public static readonly SidebarChromeLabel SplitViewActions = new(name: "splitViewActions",
+        text: "Split View actions");
+
+    /// The color picker title for a Split View, as `BrowserSidebarSplitGroupRow`
+    /// names it.
+    public static readonly SidebarChromeLabel SplitViewColor = new(name: "splitViewColor", text: "Split View Color");
+
+    /// The reset button that restores a Split View's default color.
+    public static readonly SidebarChromeLabel UseDefaultColor = new(name: "useDefaultColor", text: "Use Default Color");
+
+    /// The icon picker title for a Split View, as `BrowserSidebarSplitGroupHeader`
+    /// names it.
+    public static readonly SidebarChromeLabel SplitViewIcon = new(name: "splitViewIcon", text: "Split View Icon");
+
+    /// The reset button that restores a Split View's stacked member icons.
+    public static readonly SidebarChromeLabel UseStackedIcons = new(name: "useStackedIcons", text: "Use Stacked Icons");
+
+    /// The placeholder and accessible name of a Split View header's rename field.
+    public static readonly SidebarChromeLabel SplitViewName = new(name: "splitViewName", text: "Split View Name");
+
+    /// What assistive technologies call the sidebar's scroll-down bubble, as
+    /// `SidebarScrollAffordance` labels it.
+    public static readonly SidebarChromeLabel ShowMoreTabs = new(name: "showMoreTabs", text: "Show more tabs");
+
+    /// What assistive technologies call the sidebar's resize handle, as
+    /// `BrowserSidebarResizeHandle` labels it.
+    public static readonly SidebarChromeLabel ResizeSidebar = new(name: "resizeSidebar", text: "Resize Sidebar");
+
+    /// The dialog title when renaming a pinned tab, as `PinnedTabGridContent`
+    /// titles its alert.
+    public static readonly SidebarChromeLabel RenameTab = new(name: "renameTab", text: "Rename Tab");
+
+    /// The secondary button that dismisses a sidebar rename dialog without saving.
+    public static readonly SidebarChromeLabel Cancel = new(name: "cancel", text: "Cancel");
+
+    /// Every label, in the order their wire tags count.
+    public static IReadOnlyList<SidebarChromeLabel> All { get; } = [
+        SavedTabsLabel, CollapsesSavedTabs, ExpandsSavedTabs, PrivateSpace, SpaceActions, HideSidebar, DockSidebar,
+        GroupColor, FolderColor, FolderIcon, UseFolderIcon, TabIcon, UseWebsiteIcon, TabName, GroupName, FolderName,
+        AddToSplitView, SplitViewColumns, ExpandsSplitView, CollapsesSplitView, SplitViewActions, SplitViewColor,
+        UseDefaultColor, SplitViewIcon, UseStackedIcons, SplitViewName, ShowMoreTabs, ResizeSidebar, RenameTab, Cancel
+    ];
+
+    #endregion
+
+    #region Variables
+
+    /// The label's stored spelling, which names it at the wire boundary.
+    public string Name { get; }
+
+    /// The English words, which are also their catalog key.
+    [Localized(AllowsFormat = true)]
+    public string Text { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private SidebarChromeLabel(string name, string text) {
+        Name = name;
+        Text = text;
+    }
+
+    #endregion
+
+    #region Actions - Lookup
+
+    /// The label `name` spells, or null for one this build does not know.
+    public static SidebarChromeLabel? Named(string? name) => All.FirstOrDefault(label => label.Name == name);
+
+    #endregion
+}
