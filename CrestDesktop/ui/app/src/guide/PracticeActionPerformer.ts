@@ -163,9 +163,13 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public openSpaceAppearance(_action: Actions.OpenSpaceAppearance): void {}
 
+    public openWebLink(_action: Actions.OpenWebLink): void {}
+
     public presentFindInPage(_action: Actions.PresentFindInPage): void {}
 
     public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
+
+    public presentSetup(_action: Actions.PresentSetup): void {}
 
     public promotePeekToSpace(_action: Actions.PromotePeekToSpace): void {}
 

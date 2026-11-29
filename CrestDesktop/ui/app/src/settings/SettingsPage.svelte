@@ -7,6 +7,7 @@
     import type { PreparedAnswer } from "../core/PreparedAnswer";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SettingsGroup from "./SettingsGroup.svelte";
+    import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
     import { SettingsPageModel } from "./SettingsPageModel.svelte";
 
     /**
@@ -17,12 +18,15 @@
     let {
         session,
         menus,
+        navigation,
         destination,
         prepared,
     }: {
         session: Session;
         /** The window's menus, which a row's menu of options opens on. */
         menus: CoreMenuPresenter;
+        /** The Settings tab's navigation, which a navigation row opens another page on. */
+        navigation: SettingsPageNavigator;
         destination: SettingsDestination;
         prepared: PreparedAnswer<SettingsPageContent> | null;
     } = $props();
@@ -31,6 +35,7 @@
         untrack(() => session),
         untrack(() => destination),
         untrack(() => menus.layer),
+        untrack(() => navigation),
         untrack(() => prepared),
     );
 </script>

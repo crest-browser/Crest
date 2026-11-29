@@ -155,7 +155,6 @@
         if (selection.kind === "space" && !selectedSpace)
             untrack(() => navigation.show({ kind: "page", destination: SettingsDestination.general }));
     });
-    const offersFlags = $derived(destinations.offers(SettingsDestination.featureFlags));
     let arranging = $state(false);
     async function addSpace() {
         const spaceId = crypto.randomUUID();
@@ -321,6 +320,7 @@
                                     <SettingsPage
                                         {session}
                                         {menus}
+                                        {navigation}
                                         destination={selection.destination}
                                         prepared={navigation.preparedPage}
                                     />
@@ -331,13 +331,6 @@
                                         {menus}
                                         {spaces}
                                         {shownSpace}
-                                        onFlags={offersFlags
-                                            ? () =>
-                                                  navigation.show({
-                                                      kind: "page",
-                                                      destination: SettingsDestination.featureFlags,
-                                                  })
-                                            : undefined}
                                     />
                                 {/if}
                             </div>

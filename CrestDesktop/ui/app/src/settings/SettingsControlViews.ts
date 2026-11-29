@@ -2,6 +2,7 @@ import {
     type SettingsActionControl,
     type SettingsControl,
     type SettingsControlVisitor,
+    type SettingsDestinationControl,
     type SettingsMenuControl,
     type SettingsNumberControl,
     type SettingsSurfaceControl,
@@ -11,6 +12,7 @@ import {
 
 import SettingsActionRow from "./SettingsActionRow.svelte";
 import { SettingsControlView } from "./SettingsControlView";
+import SettingsDestinationRow from "./SettingsDestinationRow.svelte";
 import SettingsMenuRow from "./SettingsMenuRow.svelte";
 import SettingsNumberRow from "./SettingsNumberRow.svelte";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -65,6 +67,10 @@ export class SettingsControlViews implements SettingsControlVisitor<SettingsCont
     public settingsSurfaceControl(control: SettingsSurfaceControl): SettingsControlView {
         const surface = this.page.surfaces.of(control.surface);
         return SettingsControlView.row(SettingsSurfaceRow, { control, page: this.page }, surface.footnote);
+    }
+
+    public settingsDestinationControl(control: SettingsDestinationControl): SettingsControlView {
+        return SettingsControlView.row(SettingsDestinationRow, { control, page: this.page });
     }
 
     // #endregion

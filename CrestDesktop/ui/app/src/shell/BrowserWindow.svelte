@@ -53,6 +53,7 @@
     import { presentationPickup } from "../motion";
     import { CommandPalette } from "../palette/CommandPalette";
     import { WindowSettings } from "../settings/WindowSettings";
+    import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import { useChromeLook } from "../spaces/look-blend.svelte";
     import { pageStills } from "../spaces/page-stills";
@@ -169,12 +170,13 @@
     );
     new WindowActionPerformer(opened, {
         window: new HostWindow(opened.shell),
-        pages: new HostPages(opened),
+        pages: new HostPages(opened, contents),
         zoom: pageZoom,
         sidebar: windowSidebar,
         palette,
         utilities,
         settings: windowSettings,
+        setup: SetupLauncher.shared,
         spaces: spaceQuestions,
         peek: windowPeek,
         downloads,

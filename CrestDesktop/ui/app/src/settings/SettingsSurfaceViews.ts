@@ -2,11 +2,14 @@ import { SettingsSurface, type SettingsSurfaceVisitor, visitSettingsSurface } fr
 
 import type { Session } from "../boot";
 import { DefaultBrowserCheck } from "../default-browser";
+import AppIdentitySurface from "./AppIdentitySurface.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
 import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { SettingsControlView } from "./SettingsControlView";
+import { SoftwareUpdatesFootnote } from "./SoftwareUpdatesFootnote";
+import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 
 /**
  * Chooses the component that draws each row the core leaves to the platform
@@ -63,6 +66,22 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public linkRoutes(): SettingsControlView {
         return SettingsControlView.row(LinkRoutesSurface, { routes: this.routes });
+    }
+
+    public appIdentity(): SettingsControlView {
+        return SettingsControlView.row(AppIdentitySurface, {});
+    }
+
+    public softwareUpdates(): SettingsControlView {
+        return SettingsControlView.row(SoftwareUpdatesSurface, {}, new SoftwareUpdatesFootnote());
+    }
+
+    public releaseNotes(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.releaseNotes);
+    }
+
+    public dataPortability(): SettingsControlView {
+        return this.neverOffered(SettingsSurface.dataPortability);
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

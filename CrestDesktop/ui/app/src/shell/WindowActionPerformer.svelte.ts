@@ -7,6 +7,7 @@ import type { extensions as windowExtensions } from "../extensions";
 import { failureNotice, notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
+import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
@@ -28,6 +29,7 @@ export interface WindowParts {
     readonly palette: WindowPalette;
     readonly utilities: UtilityPresentation;
     readonly settings: WindowSettings;
+    readonly setup: SetupLauncher;
     readonly spaces: SpaceQuestions;
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
@@ -435,6 +437,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public presentSamplePeek(_action: Actions.PresentSamplePeek): void {
         this.parts.peek.presentSample();
+    }
+
+    public openWebLink(action: Actions.OpenWebLink): void {
+        this.parts.pages.openLink(action.url);
+    }
+
+    public presentSetup(action: Actions.PresentSetup): void {
+        this.parts.setup.open(action.entry);
     }
 
     // #endregion

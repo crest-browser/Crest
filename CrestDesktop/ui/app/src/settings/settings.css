@@ -562,7 +562,7 @@
     display: flex;
     align-items: center;
     gap: 14px;
-    padding: 4px 10px 22px;
+    padding: 10px 12px;
 }
 
 .settings-about-name {

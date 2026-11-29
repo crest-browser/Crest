@@ -13,6 +13,7 @@ import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlViews } from "./SettingsControlViews";
+import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
 import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 
 /**
@@ -32,6 +33,8 @@ export class SettingsPageModel {
         SettingsDestination.general,
         SettingsDestination.tabs,
         SettingsDestination.links,
+        SettingsDestination.advanced,
+        SettingsDestination.about,
     ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */
@@ -43,6 +46,7 @@ export class SettingsPageModel {
 
     private readonly answer: CoreAnswer<SettingsPageContent>;
     private readonly links: LinkPreferencesAdoption;
+    private readonly navigation: SettingsPageNavigator;
 
     /** What changing a row commits, and the question a confirmed commit asks. */
     public readonly commits: SettingsCommits;
@@ -73,9 +77,11 @@ export class SettingsPageModel {
         session: Session,
         destination: SettingsDestination,
         menus: MenuLayer,
+        navigation: SettingsPageNavigator,
         prepared: PreparedAnswer<SettingsPageContent> | null,
     ) {
         this.links = new LinkPreferencesAdoption(session);
+        this.navigation = navigation;
         this.commits = new SettingsCommits(session);
         this.menus = menus;
         this.surfaces = new SettingsSurfaceViews(session);
@@ -112,6 +118,11 @@ export class SettingsPageModel {
     /** Does what changing a row commits. */
     public commit(change: SettingsCommit): void {
         this.commits.commit(change);
+    }
+
+    /** Opens another page of Settings, as a navigation row leads to one. */
+    public open(destination: SettingsDestination): void {
+        this.navigation.showPage(destination);
     }
 
     // #endregion

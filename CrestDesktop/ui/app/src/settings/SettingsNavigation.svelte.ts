@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import type { SettingsPageContent } from "@crest/contracts";
+import type { SettingsDestination as SettingsPageDestination, SettingsPageContent } from "@crest/contracts";
 
 import type { Session } from "../boot";
 import type { PreparedAnswer } from "../core/PreparedAnswer";
@@ -9,6 +9,11 @@ import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import { type SettingsDestination as SettingsSelection, SettingsRequests } from "./SettingsRequests.svelte";
 
 // #region Types
+
+/** Opens another page of Settings inside the tab, as a navigation row (`SettingsDestinationControl`) does. */
+export interface SettingsPageNavigator {
+    showPage(destination: SettingsPageDestination): void;
+}
 
 /** What a Settings tab keeps of where it is while it stays open: its page, its Space page's tab, its last request. */
 export interface SettingsTabPlace<Tab extends string> {
@@ -28,7 +33,7 @@ export interface SettingsTabPlace<Tab extends string> {
  * hand changes at once. Settings itself shows once its first page is in. The
  * tab takes the requests the window makes of it (`SettingsRequests`).
  */
-export class SettingsNavigation<Tab extends string> {
+export class SettingsNavigation<Tab extends string> implements SettingsPageNavigator {
     // #region Variables
 
     private readonly session: Session;
@@ -84,6 +89,11 @@ export class SettingsNavigation<Tab extends string> {
     /** Shows `selection`, once the core has answered for it where it describes the page. */
     public show(selection: SettingsSelection): void {
         void this.reach(selection);
+    }
+
+    /** Shows Settings' `destination` page, once the core has answered for it where it describes the page. */
+    public showPage(destination: SettingsPageDestination): void {
+        this.show({ kind: "page", destination });
     }
 
     /** Shows `tab` on a Space's page, now and as the selection moves between Spaces. */

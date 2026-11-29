@@ -1,26 +1,37 @@
-import { type InspectorPanel, OpenInspector, RefreshPageIcon, ReleasePage } from "@crest/contracts";
+import {
+    type InspectorPanel,
+    OpenInspector,
+    OpenTab,
+    RefreshPageIcon,
+    ReleasePage,
+    TabPlacement,
+} from "@crest/contracts";
 
 import type { Session } from "../boot";
 import { Browsing } from "../browsing";
 import { pageTools } from "./page-tools";
+import type { WindowContents } from "./WindowContents.svelte";
 
 /**
  * The work a window asks a page's engine for once the core has decided it:
- * reloading, stopping, finding, inspecting, fetching its icon again and
- * putting pages away, as the Mac's `BrowserPage` does on its own page.
+ * reloading, stopping, finding, inspecting, fetching its icon again, opening a
+ * web link in a tab, and putting pages away, as the Mac's `BrowserPage` does
+ * on its own page.
  */
 export class HostPages {
     // #region Variables
 
     private readonly session: Session;
+    private readonly contents: WindowContents;
     private readonly browsing: Browsing;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session) {
+    public constructor(session: Session, contents: WindowContents) {
         this.session = session;
+        this.contents = contents;
         this.browsing = new Browsing(session);
     }
 
@@ -71,6 +82,32 @@ export class HostPages {
     /** Shows the web inspector for the page, on `panel` or on whichever panel was open last. */
     public inspect(pageId: string, panel: InspectorPanel | null): void {
         void this.session.core.request(OpenInspector({ pageId, panel })).catch(() => undefined);
+    }
+
+    // #endregion
+
+    // #region Actions - Links
+
+    /** Opens `address` in a new tab in the window's shown Space. */
+    public openLink(address: string): void {
+        const space = this.contents.space;
+        if (!space) return;
+        void this.session.core
+            .send(
+                OpenTab({
+                    workspaceId: this.session.workspaceId,
+                    windowId: this.session.windowId,
+                    spaceId: space.id,
+                    tabId: crypto.randomUUID(),
+                    content: { address, view: null, title: null },
+                    placement: TabPlacement.current,
+                    afterTabId: null,
+                    shows: true,
+                    placesAsNewTab: true,
+                    savesInSavedFolder: false,
+                }),
+            )
+            .catch(() => undefined);
     }
 
     // #endregion
