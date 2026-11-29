@@ -6,10 +6,9 @@ import {
     type ColorFill,
     ColorFillStatics,
     HarmonizedFill,
-    SpaceGradientKind,
     type SpectrumHue,
 } from "@crest/contracts";
-import type { CrestCore } from "@crest/core-client";
+import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import type { CoreConnection } from "../boot";
 import { ColorWheelPoint } from "../spaces/ColorWheelPoint";
@@ -24,9 +23,10 @@ import type { EditedFill } from "./SpaceAppearance/EditedFill";
  * moved since; and, while the colors are linked, the shape they had when a
  * move began, which every linked move turns and scales as a whole. A color
  * Crest adds is the core's (`HarmonizedFill`); taking one out, moving one and
- * turning the gradient are changes to this copy. Every gradient the popover
- * edits runs straight: one of another kind takes a line as the popover opens,
- * as the Mac's popover makes it (`CrestColorPopover`), and keeps its colors.
+ * turning the gradient are changes to this copy. It opens on the fill as the
+ * core says a popover edits it (`DrawnFill.straight`), every gradient running
+ * straight, as the Mac's popover makes it (`CrestColorPopover`), and hands
+ * the well that fill when it differs from the well's.
  *
  * The copy reaches the well at most `commitInterval` apart, and further
  * apart while the window is still drawing the last one; `flush` hands over
@@ -129,21 +129,22 @@ export class ColorFillDraft {
     // #region Constructors
 
     /**
-     * A copy of `well`'s fill, which asks `connection`'s core for the colors
-     * it adds and hands `flush` the way to hand over what is pending. The
-     * well must already hold a fill the core drew.
+     * A copy of `well`'s fill as the core says a popover edits it, which asks
+     * `connection`'s core for the colors it adds and hands `flush` the way to
+     * hand over what is pending. The well must already hold a fill the core
+     * drew.
      */
     public constructor(connection: CoreConnection, well: EditedFill, flush: { current: (() => void) | null }) {
         this.core = connection.core;
         this.well = well;
-        const fill = untrack(() => well.drawn?.picked);
-        if (!fill) throw new Error("A color popover opens only on a fill the core has drawn.");
-        this.current = $state.raw(fill);
-        this.identities = $state.raw(fill.colors.map(() => this.nextIdentity++));
+        const drawn = untrack(() => well.drawn);
+        if (!drawn) throw new Error("A color popover opens only on a fill the core has drawn.");
+        this.current = $state.raw(drawn.straight);
+        this.identities = $state.raw(drawn.straight.colors.map(() => this.nextIdentity++));
         $effect(() => this.followWell(this.well.drawn?.picked ?? null, this.well.isSettled));
         flush.current = () => this.flush();
         $effect(() => () => this.release(flush));
-        this.straighten();
+        if (!this.drawsSame(drawn.picked)) this.schedule();
     }
 
     // #endregion
@@ -207,8 +208,10 @@ export class ColorFillDraft {
         let answer: ColorFill;
         try {
             answer = await this.core.query(HarmonizedFill({ fill: asked, crestPlacedSecond: this.placed.has(1) }));
-        } catch {
-            return;
+        } catch (error) {
+            // A fill the core refuses to add to keeps its colors; any other failure is not a refusal.
+            if (error instanceof CoreRejection) return;
+            throw error;
         }
         // A copy the person changed while the core answered keeps their change.
         if (this.current !== asked || answer.colors.length <= asked.colors.length) return;
@@ -268,12 +271,6 @@ export class ColorFillDraft {
     private release(flush: { current: (() => void) | null }): void {
         this.flush();
         flush.current = null;
-    }
-
-    /** Has a gradient of another kind run straight, which the well then takes as any change. */
-    private straighten(): void {
-        if (!this.isGradient || this.current.kind === SpaceGradientKind.linear) return;
-        this.edit({ ...this.current, kind: SpaceGradientKind.linear }, false);
     }
 
     private edit(next: ColorFill, springs: boolean): void {

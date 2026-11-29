@@ -38,6 +38,7 @@
 
 <script lang="ts">
     import {
+        type LookChoices,
         SetSpaceIdentity,
         type SettingsSpaceTab,
         SpaceGroupCrestMenu,
@@ -47,6 +48,7 @@
     } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import type { PreparedAnswer } from "../core/PreparedAnswer";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { failureMessages, isAuthenticating, isLocked, unlockSpace, useAccessFailure } from "../spaces/space-access";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
@@ -73,6 +75,7 @@
         space,
         spaces,
         tab,
+        preparedLook,
         onTab,
         onOpenSpace,
         scrolls,
@@ -84,6 +87,8 @@
         space: SpaceState;
         spaces: readonly SpaceState[];
         tab: SpacePageTab;
+        /** What the core answered for the Appearance tab's look before the tab showed, if it did. */
+        preparedLook: PreparedAnswer<LookChoices> | null;
         onTab: (tab: SpacePageTab) => void;
         /** Shows another Space's page in this Settings tab, as a crest of the group row does. */
         onOpenSpace: (spaceId: string) => void;
@@ -300,7 +305,7 @@
             <div class={`settings-column${tab === "appearance" ? " wide" : ""}`}>
                 {#if tab === "appearance"}
                     {#key space.id}
-                        <SpaceAppearance {session} {space} />
+                        <SpaceAppearance {session} {space} prepared={preparedLook} />
                     {/key}
                 {:else if tab === "browsing"}
                     <BrowsingTab {session} {space} {spaces} />

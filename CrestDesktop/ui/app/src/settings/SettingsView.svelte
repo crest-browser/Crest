@@ -342,6 +342,7 @@
                     scrolls={kept.scrolls}
                     tabs={destinations.spaceTabs}
                     tab={navigation.spaceTab}
+                    preparedLook={navigation.preparedLook}
                     onOpenSpace={(spaceId) => navigation.show({ kind: "space", spaceId })}
                     onTab={(next) => navigation.showSpaceTab(next)}
                 />

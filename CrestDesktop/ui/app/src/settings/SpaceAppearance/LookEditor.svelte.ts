@@ -17,6 +17,7 @@ import type { CrestCore } from "@crest/core-client";
 import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { HeldAnswer } from "../../core/HeldAnswer.svelte";
+import type { PreparedAnswer } from "../../core/PreparedAnswer";
 
 /**
  * A look the appearance editor edits, as the Mac's BrowserCrestForge holds
@@ -55,9 +56,10 @@ export abstract class LookEditor {
 
     // #region Constructors
 
-    protected constructor(session: Session) {
+    /** A look edited through `session`'s core, starting from its choices asked before it showed (`prepared`), if any. */
+    protected constructor(session: Session, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
-        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look }));
+        this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look }), prepared);
         this.tilesAnswer = session.lookTiles;
     }
 

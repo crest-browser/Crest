@@ -46,8 +46,7 @@
         {:else}
             <CrestEmblem
                 branding={editor.look}
-                preview={editor.preview.look}
-                paint={studio.tilePaint}
+                {studio}
                 defaults={editor.defaults}
                 write={(look) => editor.write(look)}
             />

@@ -3,24 +3,22 @@
 
     import { css, emojiOf } from "../../branding";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { DraftFills } from "../DraftFills";
     import SpaceCrestIcon from "./SpaceCrestIcon.svelte";
 
     /**
      * BrowserSpaceIdentityIcon: the crest, or the symbol at 56% of the icon in
      * the middle of the Accent, or the emoji at 68%, in the colors the core
-     * draws the look in (`paint`). A menu's Space row and Setup's Space list,
-     * whose records carry no paint yet, give only the look.
+     * draws the look in (`paint`).
      */
     let {
         symbol,
         branding,
         paint,
         size,
-    }: { symbol: string; branding: SpaceBranding; paint?: SpacePaint; size: number } = $props();
+    }: { symbol: string; branding: SpaceBranding; paint: SpacePaint; size: number } = $props();
 
     const emoji = $derived(emojiOf(symbol));
-    const accent = $derived((paint ?? new DraftFills(branding)).wells[SpaceWell.accent.slot]);
+    const accent = $derived(paint.wells[SpaceWell.accent.slot]);
 </script>
 
 {#if branding.iconStyle.kind === SpaceIconStyleKinds.LayeredCrest}

@@ -1,4 +1,4 @@
-import { BannerPatternEdit, EditedLook, LookPaint, SpaceBannerPattern, SpaceThemeModeKinds } from "@crest/contracts";
+import { BannerPatternEdit, EditedLook, LookPaint, type SpaceBannerPattern } from "@crest/contracts";
 
 import type { CoreConnection } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
@@ -26,12 +26,9 @@ export class PatternTile {
         return look && paint ? { look, paint } : null;
     }
 
-    /** Whether the Space's sidebar wears the pattern: a sidebar drawn as one gradient shows as Solid. */
+    /** Whether the Space's sidebar wears the pattern, as the core says (`LookChoices`' worn pattern). */
     public get isWorn(): boolean {
-        const look = this.editor.look;
-        const worn =
-            look.themeMode.kind === SpaceThemeModeKinds.Gradient ? SpaceBannerPattern.solid : look.bannerPattern;
-        return worn === this.pattern;
+        return this.editor.choices?.wornPattern === this.pattern;
     }
 
     // #endregion

@@ -1,6 +1,11 @@
 import {
+    type CrestCharge,
+    CrestChargeKind,
+    type CrestChargeLayout,
     CrestFinishChoice,
     CrestStudioStep,
+    type CrestSymbol,
+    type LookChoicesAnswer,
     type SpaceBranding,
     type SpaceCrest,
     SpaceIconStyle,
@@ -8,7 +13,7 @@ import {
 } from "@crest/contracts";
 
 import type { Choice } from "../controls";
-import type { SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
+import type { PaintedLook, SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
 import type { CrestChoice } from "./CrestChoice";
 import { CrestFinishTile } from "./CrestFinishTile";
 import { CrestPartChoice } from "./CrestPartChoice";
@@ -20,7 +25,6 @@ import { CrestStudioPage } from "./CrestStudioPage";
 interface CrestPart {
     readonly name: string;
     readonly title: string;
-    readonly isOffered: boolean;
 }
 
 // #endregion
@@ -30,8 +34,9 @@ interface CrestPart {
  * steps through a crest: the core's steps (`CrestStudioStep.all`), the one
  * shown, which the page keeps as it moves between Spaces, as the Mac's
  * `forgeStep` does, and its gallery of the crest wearing each part the core
- * offers (`isOffered`), each finish, or the emblem's controls. Its tiles draw
- * from the editor's preview, which holds still while a drag runs.
+ * offers, in its order (`LookChoices`), each finish, or the emblem's controls.
+ * Its tiles draw from the editor's preview, which holds still while a drag
+ * runs.
  */
 export class CrestStudioModel {
     // #region Static Variables
@@ -70,6 +75,21 @@ export class CrestStudioModel {
         return this.editor.preview.paint;
     }
 
+    /** The figure the Space's crest bears, as the core says (`SpacePaint.charge`). */
+    public get charge(): CrestCharge {
+        return this.editor.paint.charge;
+    }
+
+    /** The figure the emblem's Source resets to. */
+    public get defaultCharge(): CrestCharge {
+        return this.editor.defaultCharge;
+    }
+
+    /** The arrangements the emblem offers, in the core's order, or none before the core has answered. */
+    public get arrangements(): readonly CrestChargeLayout[] {
+        return this.editor.choices?.arrangements ?? [];
+    }
+
     // #endregion
 
     // #region Constructors
@@ -98,19 +118,20 @@ export class CrestStudioModel {
     // #region Actions - Galleries
 
     /**
-     * The parts of `all` the core offers, and the one the crest wears where it
-     * is not offered, each as a tile of the crest `read` and `write` reach it on.
+     * The parts the core's `offered` says the step shows, in its order, each as
+     * a tile of the crest `read` and `write` reach it on; none before the core
+     * has answered.
      */
     public parts<T extends CrestPart>(
-        all: readonly T[],
+        offered: (choices: LookChoicesAnswer) => readonly T[],
         read: (crest: SpaceCrest) => T,
         write: (crest: SpaceCrest, part: T) => SpaceCrest,
     ): readonly CrestChoice[] {
-        const offered = all.filter((part) => part.isOffered);
+        const choices = this.editor.choices;
+        if (!choices) return [];
         const worn = read(this.editor.look.crest);
-        const parts = offered.includes(worn) ? offered : [...offered, worn];
         const preview = this.editor.preview.look;
-        return parts.map(
+        return offered(choices).map(
             (part) =>
                 new CrestPartChoice(
                     part.name,
@@ -134,6 +155,16 @@ export class CrestStudioModel {
                     this.tile(preview, { ...preview.crest, finish: finish.finish, depth: finish.depth }),
                 ),
         );
+    }
+
+    /** The emblem gallery's tile for the heraldic `symbol`: the preview's crest bearing it, in the preview's paint. */
+    public emblemTile(symbol: CrestSymbol): PaintedLook {
+        const preview = this.editor.preview;
+        const figure: CrestCharge = { kind: CrestChargeKind.heraldic, symbol, text: null, style: null };
+        return {
+            look: this.tile(preview.look, { ...preview.look.crest, symbol, charge: figure }),
+            paint: { ...preview.paint, charge: figure },
+        };
     }
 
     /** `look` drawn as a crest wearing `crest`, as a tile shows it. */

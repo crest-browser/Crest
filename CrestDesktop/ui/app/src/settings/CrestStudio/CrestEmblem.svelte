@@ -1,14 +1,8 @@
 <script lang="ts" module>
-    import { type CrestCharge, CrestChargeLayout } from "@crest/contracts";
+    import type { CrestCharge } from "@crest/contracts";
 
     const chargeKey = (charge: CrestCharge) =>
         `${charge.kind.name}|${charge.symbol?.name ?? ""}|${charge.text ?? ""}|${charge.style?.name ?? ""}`;
-
-    /** One, Two and Three, and the crest's own arrangement where it wears another. */
-    function layoutChoices(worn: CrestChargeLayout): readonly CrestChargeLayout[] {
-        const offered = CrestChargeLayout.all.filter((layout) => layout.isOffered);
-        return offered.includes(worn) ? offered : [...offered, worn];
-    }
 </script>
 
 <script lang="ts">
@@ -21,8 +15,6 @@
         CrestSymbol,
         type SpaceBranding,
         type SpaceCrest,
-        SpaceIconStyle,
-        type SpacePaint,
     } from "@crest/contracts";
 
     import { EmojiPicker, Popover } from "../../shell/pickers";
@@ -30,6 +22,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { Row, Segmented } from "../controls";
     import ChoiceTile from "./ChoiceTile.svelte";
+    import type { CrestStudioModel } from "./CrestStudioModel.svelte";
     import MenuRow from "./MenuRow.svelte";
     import SymbolPicker from "./SymbolPicker.svelte";
 
@@ -37,17 +30,17 @@
      * BrowserCrestStudioEmblem: the figure on the crest, from heraldry, a
      * symbol, an emoji or a monogram, or none, and how many of it. Each
      * source keeps what was last picked in it while the person tries others.
+     * The figure the crest bears, the one Source resets to and the
+     * arrangements offered are the core's (`studio`).
      */
     let {
         branding,
-        preview,
-        paint,
+        studio,
         defaults,
         write,
     }: {
         branding: SpaceBranding;
-        preview: SpaceBranding;
-        paint: SpacePaint;
+        studio: CrestStudioModel;
         defaults: SpaceBranding;
         write: (next: SpaceBranding) => void;
     } = $props();
@@ -58,13 +51,8 @@
     /** The heraldic emblems the core offers. */
     const selectableSymbols = CrestSymbol.all.filter((symbol) => symbol.isOffered);
     const crest = $derived(branding.crest);
-    // The figure the crest draws: its charge, or its heraldic symbol, as the crest's drawing reads it.
-    const charge = $derived(
-        crest.charge ?? { kind: CrestChargeKind.heraldic, symbol: crest.symbol, text: null, style: null },
-    );
-    let source = $state.raw<CrestChargeKind>(
-        untrack(() => (branding.crest.charge ?? { kind: CrestChargeKind.heraldic }).kind),
-    );
+    const charge = $derived(studio.charge);
+    let source = $state.raw<CrestChargeKind>(untrack(() => studio.charge.kind));
     let systemName = $state("sparkles");
     let emoji = $state("🦁");
     let letters = $state("C");
@@ -120,14 +108,7 @@
         words ? selectableSymbols.filter((symbol) => symbol.title.toLowerCase().includes(words)) : selectableSymbols,
     );
     const shown = $derived(words || showsAll ? matching : matching.slice(0, firstEmblems));
-    const defaultCharge = $derived(
-        defaults.crest.charge ?? {
-            kind: CrestChargeKind.heraldic,
-            symbol: defaults.crest.symbol,
-            text: null,
-            style: null,
-        },
-    );
+    const defaultCharge = $derived(studio.defaultCharge);
 </script>
 
 <div class="crest-emblem">
@@ -150,21 +131,14 @@
             {#if shown.length > 0}
                 <div class="forge-gallery crest-emblem-grid">
                     {#each shown as symbol (symbol.name)}
+                        {@const tile = studio.emblemTile(symbol)}
                         <ChoiceTile
                             title={symbol.title}
                             selected={charge.kind.name === CrestChargeKind.heraldic.name &&
                                 charge.symbol?.name === symbol.name}
                             onChoose={() => writeCrest({ ...crest, symbol, charge: null })}
                         >
-                            <SpaceCrestIcon
-                                branding={{
-                                    ...preview,
-                                    iconStyle: SpaceIconStyle.layeredCrest,
-                                    crest: { ...preview.crest, symbol, charge: null },
-                                }}
-                                {paint}
-                                size={emblemCrest}
-                            />
+                            <SpaceCrestIcon branding={tile.look} paint={tile.paint} size={emblemCrest} />
                         </ChoiceTile>
                     {/each}
                 </div>
@@ -258,9 +232,9 @@
         <MenuRow
             title="Arrangement"
             value={crest.chargeLayout.name}
-            choices={layoutChoices(crest.chargeLayout).map((layout) => ({ value: layout.name, label: layout.title }))}
+            choices={studio.arrangements.map((layout) => ({ value: layout.name, label: layout.title }))}
             onChange={(name) => {
-                const layout = layoutChoices(crest.chargeLayout).find((each) => each.name === name);
+                const layout = studio.arrangements.find((each) => each.name === name);
                 if (layout) writeCrest({ ...crest, chargeLayout: layout });
             }}
             onReset={crest.chargeLayout.name !== defaults.crest.chargeLayout.name

@@ -443,7 +443,7 @@
       "count": 3
     },
     "crest/thin-component": {
-      "count": 12
+      "count": 10
     },
     "no-restricted-syntax": {
       "count": 3
@@ -1513,17 +1513,6 @@
     },
     "crest/no-string-comparison": {
       "count": 3
-    },
-    "crest/no-string-union": {
-      "count": 1
-    }
-  },
-  "app/src/spaces/space-fills.ts": {
-    "crest/no-module-functions": {
-      "count": 25
-    },
-    "crest/no-string-comparison": {
-      "count": 4
     },
     "crest/no-string-union": {
       "count": 1

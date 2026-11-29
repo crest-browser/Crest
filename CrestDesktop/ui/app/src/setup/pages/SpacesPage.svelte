@@ -62,6 +62,7 @@
         <SpaceIdentityIcon
             symbol={space.customization.symbol}
             branding={space.customization.branding}
+            paint={space.paint}
             size={sub ? 22 : 26}
         />
         <span class="setup-space-name">{space.shownName}</span>

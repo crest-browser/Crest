@@ -7,4 +7,4 @@
     let { icon }: { icon: SpaceCrestMenuIcon } = $props();
 </script>
 
-<SpaceIdentityIcon symbol={icon.symbol} branding={icon.branding} size={16} />
+<SpaceIdentityIcon symbol={icon.symbol} branding={icon.branding} paint={icon.paint} size={16} />

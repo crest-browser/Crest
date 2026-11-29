@@ -2,12 +2,14 @@ import { untrack } from "svelte";
 
 import {
     BannerPatternEdit,
+    type CrestCharge,
     type CrestFinishChoice,
     CrestFinishEdit,
     CrestLayer,
     type CrestStudioStep,
     EditSpaceLook,
     FollowSpaceColorsEdit,
+    type LookChoices,
     SetSpaceBranding,
     SetSpaceIdentity,
     ShuffleEdit,
@@ -22,6 +24,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
+import type { PreparedAnswer } from "../../core/PreparedAnswer";
 import { useCoreVersion } from "../../use-core";
 import { CrestStudioModel } from "../CrestStudio/CrestStudioModel.svelte";
 import { CrestLayerFill } from "./CrestLayerFill";
@@ -96,6 +99,8 @@ export class SpaceAppearanceModel extends LookEditor {
     private readonly looks: PacedSend<SpaceBranding>;
     /** The look the page opened on, which Reset goes back to for a look with no starting house. */
     private readonly openingLook: SpaceBranding;
+    /** The figure the look the page opened on bears, as the core says. */
+    private readonly openingCharge: CrestCharge;
     private readonly space = $derived.by(() => this.spaceIn(useCoreVersion(this.session)));
     /** A slider drag's look, shown while it moves and until the core holds its last value. */
     private held = $state.raw<SpaceBranding | null>(null);
@@ -128,6 +133,11 @@ export class SpaceAppearanceModel extends LookEditor {
     /** The look each setting's reset goes back to: the house or scheme it started from, else the look the page opened on. */
     public get defaults(): SpaceBranding {
         return this.choices?.startingLook ?? this.openingLook;
+    }
+
+    /** The figure the defaults' crest bears, as the core says: the starting look's, else the opening look's. */
+    public get defaultCharge(): CrestCharge {
+        return this.choices?.startingCharge ?? this.openingCharge;
     }
 
     /** Whether the look's text differs from its starting look's, so its row offers a reset. */
@@ -163,15 +173,20 @@ export class SpaceAppearanceModel extends LookEditor {
 
     // #region Constructors
 
-    /** The Appearance page of `space`, edited through `session`'s core. Construct it while a component initializes. */
-    public constructor(session: Session, space: SpaceState) {
-        super(session);
+    /**
+     * The Appearance page of `space`, edited through `session`'s core, starting
+     * from what the core answered for its look before the page showed
+     * (`prepared`), if anything. Construct it while a component initializes.
+     */
+    public constructor(session: Session, space: SpaceState, prepared: PreparedAnswer<LookChoices> | null) {
+        super(session, prepared);
         this.session = session;
         this.spaceId = space.id;
         this.openingSpace = space;
         this.edits = new PacedSend((edit) => this.sendEdit(edit));
         this.looks = new PacedSend((look) => this.sendLook(look));
         this.openingLook = untrack(() => this.look);
+        this.openingCharge = untrack(() => this.paint.charge);
         this.background = new SpaceWellFill(this, SpaceWell.background, true);
         this.accent = new SpaceWellFill(this, SpaceWell.accent, false);
         this.pattern = new SpaceWellFill(this, SpaceWell.pattern, false);

@@ -1,4 +1,4 @@
-import { CrestBackplate, CrestFieldDivision, CrestOrdinary, CrestStudioStep, CrestTrim } from "@crest/contracts";
+import { CrestStudioStep } from "@crest/contracts";
 
 import type { CrestChoice } from "./CrestChoice";
 import type { CrestStudioModel } from "./CrestStudioModel.svelte";
@@ -6,7 +6,8 @@ import type { CrestStudioModel } from "./CrestStudioModel.svelte";
 /**
  * What each of the core's Crest Studio steps shows, as the Mac's
  * BrowserCrestForge lays them out: a gallery of the crest wearing each part
- * the step offers, Shape, Field, Band and Border; the finishes; or, for
+ * the core says the step offers (`LookChoices`), Shape, Field, Band and
+ * Border; the finishes; or, for
  * Emblem, its source and arrangement instead of a gallery. The one place a
  * step is paired with what the interface draws for it.
  */
@@ -15,7 +16,7 @@ export class CrestStudioPage {
 
     public static readonly shape = new CrestStudioPage(CrestStudioStep.shape, (studio) =>
         studio.parts(
-            CrestBackplate.all,
+            (choices) => choices.shapes,
             (crest) => crest.backplate,
             (crest, backplate) => ({ ...crest, backplate }),
         ),
@@ -23,7 +24,7 @@ export class CrestStudioPage {
 
     public static readonly field = new CrestStudioPage(CrestStudioStep.field, (studio) =>
         studio.parts(
-            CrestFieldDivision.all,
+            (choices) => choices.fields,
             (crest) => crest.fieldDivision,
             (crest, fieldDivision) => ({ ...crest, fieldDivision }),
         ),
@@ -31,7 +32,7 @@ export class CrestStudioPage {
 
     public static readonly band = new CrestStudioPage(CrestStudioStep.band, (studio) =>
         studio.parts(
-            CrestOrdinary.all,
+            (choices) => choices.bands,
             (crest) => crest.ordinary,
             (crest, ordinary) => ({ ...crest, ordinary }),
         ),
@@ -41,7 +42,7 @@ export class CrestStudioPage {
 
     public static readonly border = new CrestStudioPage(CrestStudioStep.border, (studio) =>
         studio.parts(
-            CrestTrim.all,
+            (choices) => choices.borders,
             (crest) => crest.trim,
             (crest, trim) => ({ ...crest, trim }),
         ),

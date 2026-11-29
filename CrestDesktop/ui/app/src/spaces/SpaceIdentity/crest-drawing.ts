@@ -2,7 +2,6 @@ import {
     type CrestBackplate,
     CrestBackplateKinds,
     type CrestCharge,
-    CrestChargeKind,
     CrestChargeKindKinds,
     type CrestChargeLayout,
     CrestChargeLayoutKinds,
@@ -20,11 +19,11 @@ import {
     CrestTrimKinds,
     type DrawnFill,
     type SpaceBranding,
+    type SpacePaint,
 } from "@crest/contracts";
 
 import { css } from "../../branding";
 import type { FillDefinitionView } from "../FillDefinitionView";
-import type { LookFills } from "../space-fills";
 import { SvgFillPaint } from "../SvgFillPaint";
 
 /**
@@ -64,9 +63,10 @@ const plateFraction = 0.78;
 /**
  * BrowserSpaceCrestIcon: plate, field, band, edge, trim and charge, composed
  * from paths and colored from the crest's entries as the core draws them
- * (`SpacePaint.crestEntries`): the crest's own tinctures or the Space's.
+ * (`SpacePaint.crestEntries`): the crest's own tinctures or the Space's. Its
+ * figure is the one the core says the crest bears (`SpacePaint.charge`).
  */
-export function crestDrawing(branding: SpaceBranding, fills: LookFills, size: number, id: string): CrestDrawing {
+export function crestDrawing(branding: SpaceBranding, fills: SpacePaint, size: number, id: string): CrestDrawing {
     const crest = branding.crest;
     const plateSide = size * plateFraction * crest.plateScale;
     const plate: Rect = { x: (size - plateSide) / 2, y: (size - plateSide) / 2, width: plateSide, height: plateSide };
@@ -123,7 +123,7 @@ export function crestDrawing(branding: SpaceBranding, fills: LookFills, size: nu
                 ? `drop-shadow(0 ${f((size * 1.6) / 64)}px ${f((size * 2.2) / 64)}px rgb(23 34 56 / 0.38))`
                 : undefined,
         figures: chargeFigures({
-            charge: crest.charge ?? { kind: CrestChargeKind.heraldic, symbol: crest.symbol, text: null, style: null },
+            charge: fills.charge,
             layout: crest.chargeLayout,
             scale: crest.chargeScale,
             offset: crest.chargeOffset,

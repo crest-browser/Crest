@@ -1,9 +1,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type SpaceState, SpaceTextColorMode } from "@crest/contracts";
+    import { type LookChoices, type SpaceState, SpaceTextColorMode } from "@crest/contracts";
 
     import type { Session } from "../../boot";
+    import type { PreparedAnswer } from "../../core/PreparedAnswer";
     import { Popover } from "../../shell/pickers";
     import { BannerLayers } from "../../shell/SpaceBanner";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -24,13 +25,20 @@
      * emoji; and More Customization, the sidebar's pattern, strength, fade,
      * folder colors, texture and text. Every color edit goes to the core, which
      * applies it to the Space (`SpaceAppearanceModel`). The page is keyed by its
-     * Space, so its undo history is the Space's own.
+     * Space, so its undo history is the Space's own. It starts from what the
+     * core answered for its look before it showed (`prepared`), so it is whole
+     * from its first frame.
      */
-    let { session, space }: { session: Session; space: SpaceState } = $props();
+    let {
+        session,
+        space,
+        prepared,
+    }: { session: Session; space: SpaceState; prepared: PreparedAnswer<LookChoices> | null } = $props();
 
     const editor = new SpaceAppearanceModel(
         untrack(() => session),
         untrack(() => space),
+        untrack(() => prepared),
     );
     const look = $derived(editor.look);
     const defaults = $derived(editor.defaults);
