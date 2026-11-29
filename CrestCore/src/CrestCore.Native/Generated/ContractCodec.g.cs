@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b
+        0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -6925,6 +6925,25 @@ public static class ContractCodec {
         }
         writer.WriteInt32(value.Focused);
         WriteAddressRecord(writer, value.Address);
+    }
+
+    public static AddressLines ReadAddressLines(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new AddressLines(
+            reader.ReadString(),
+            reader.ReadPresence() ? (string?)reader.ReadString() : null);
+    }
+
+    public static void WriteAddressLines(WireWriter writer, AddressLines value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteString(value.Domain);
+        if (value.Route is { } presentRoute) {
+            writer.WritePresence(true);
+            writer.WriteString(presentRoute);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static AddressRecord ReadAddressRecord(WireReader reader) {
@@ -20510,6 +20529,7 @@ public static class ContractCodec {
             reader.ReadPresence() ? (PageFailure?)ReadPageFailure(reader) : null,
             ReadPageMediaActivity(reader));
         _ = reader.ReadPresence() ? (string?)reader.ReadString() : null;
+        _ = reader.ReadPresence() ? (AddressLines?)ReadAddressLines(reader) : null;
         return value;
     }
 
@@ -20543,6 +20563,12 @@ public static class ContractCodec {
         if (value.Address is { } presentAddress) {
             writer.WritePresence(true);
             writer.WriteString(presentAddress);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.DisplayAddress is { } presentDisplayAddress) {
+            writer.WritePresence(true);
+            WriteAddressLines(writer, presentDisplayAddress);
         } else {
             writer.WritePresence(false);
         }
@@ -27508,10 +27534,13 @@ public static class ContractCodec {
 
     public static ShownCards ReadShownCards(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new ShownCards(
+        var value = new ShownCards(
             reader.ReadGuid(),
             reader.ReadList(() => reader.ReadGuid()),
             reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
+        _ = reader.ReadBool();
+        _ = reader.ReadList(() => reader.ReadGuid());
+        return value;
     }
 
     public static void WriteShownCards(WireWriter writer, ShownCards value) {
@@ -27527,6 +27556,11 @@ public static class ContractCodec {
             writer.WriteGuid(presentSplitGroupId);
         } else {
             writer.WritePresence(false);
+        }
+        writer.WriteBool(value.CanClearOthers);
+        writer.WriteCount(value.FocusedDeck.Count);
+        foreach (var itemFocusedDeck in value.FocusedDeck) {
+            writer.WriteGuid(itemFocusedDeck);
         }
     }
 
@@ -27603,10 +27637,12 @@ public static class ContractCodec {
 
     public static SidebarList ReadSidebarList(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new SidebarList(
+        var value = new SidebarList(
             ReadTabPlacement(reader),
             reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null,
             reader.ReadList(() => ReadSidebarRow(reader)));
+        _ = reader.ReadInt32();
+        return value;
     }
 
     public static void WriteSidebarList(WireWriter writer, SidebarList value) {
@@ -27623,6 +27659,7 @@ public static class ContractCodec {
         foreach (var itemRows in value.Rows) {
             WriteSidebarRow(writer, itemRows);
         }
+        writer.WriteInt32(value.TabCount);
     }
 
     public static SidebarOutline ReadSidebarOutline(WireReader reader) {
@@ -30250,6 +30287,7 @@ public static class ContractCodec {
         _ = reader.ReadString();
         _ = reader.ReadBool();
         _ = reader.ReadBool();
+        _ = reader.ReadPresence() ? (AddressLines?)ReadAddressLines(reader) : null;
         _ = ReadTabSurface(reader);
         _ = reader.ReadPresence() ? (NativeView?)ReadNativeView(reader) : null;
         return value;
@@ -30352,6 +30390,12 @@ public static class ContractCodec {
         writer.WriteString(value.DisplayTitle);
         writer.WriteBool(value.IsAwayFromSavedAddress);
         writer.WriteBool(value.PageIconIsCurrent);
+        if (value.DisplayAddress is { } presentDisplayAddress) {
+            writer.WritePresence(true);
+            WriteAddressLines(writer, presentDisplayAddress);
+        } else {
+            writer.WritePresence(false);
+        }
         WriteTabSurface(writer, value.Surface);
         if (value.NativeView is { } presentNativeView) {
             writer.WritePresence(true);
@@ -34159,6 +34203,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(ShortcutSpecialKey.All, value));
+    }
+
+    public static SidebarLabel ReadSidebarLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return SidebarLabel.All[reader.ReadEnum(SidebarLabel.All.Count)];
+    }
+
+    public static void WriteSidebarLabel(WireWriter writer, SidebarLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(SidebarLabel.All, value));
     }
 
     public static SidebarRowKind ReadSidebarRowKind(WireReader reader) {

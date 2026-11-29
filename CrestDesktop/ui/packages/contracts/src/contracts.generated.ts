@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b);
+export const fingerprint = Uint8Array.of(0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -6666,6 +6666,40 @@ export const ShortcutSpecialKey = Object.freeze({
     },
 });
 
+/** A member of the core's `SidebarLabel`. Its wire tag is its index in `all`. */
+export interface SidebarLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SidebarLabel_AddressPrompt: SidebarLabel = Object.freeze({ tag: 0, name: "addressPrompt", text: "Search or enter website" });
+const SidebarLabel_Clear: SidebarLabel = Object.freeze({ tag: 1, name: "clear", text: "Clear" });
+const SidebarLabel_ClearAll: SidebarLabel = Object.freeze({ tag: 2, name: "clearAll", text: "Clear All" });
+const SidebarLabel_ClearOthersTitle: SidebarLabel = Object.freeze({ tag: 3, name: "clearOthersTitle", text: "Clear Other Tabs" });
+const SidebarLabel_ClearAllTitle: SidebarLabel = Object.freeze({ tag: 4, name: "clearAllTitle", text: "Clear All Tabs" });
+const SidebarLabel_ClearOthersDescription: SidebarLabel = Object.freeze({ tag: 5, name: "clearOthersDescription", text: "Moves the other open tabs to Archive" });
+const SidebarLabel_ClearAllDescription: SidebarLabel = Object.freeze({ tag: 6, name: "clearAllDescription", text: "Moves all open tabs to Archive" });
+const SidebarLabel_ResizeColumns: SidebarLabel = Object.freeze({ tag: 7, name: "resizeColumns", text: "Resize Split View Columns" });
+const SidebarLabel_DividerPosition: SidebarLabel = Object.freeze({ tag: 8, name: "dividerPosition", text: "Divider %lld" });
+const SidebarLabel_Spaces: SidebarLabel = Object.freeze({ tag: 9, name: "spaces", text: "Spaces" });
+export const SidebarLabel = Object.freeze({
+    addressPrompt: SidebarLabel_AddressPrompt,
+    clear: SidebarLabel_Clear,
+    clearAll: SidebarLabel_ClearAll,
+    clearOthersTitle: SidebarLabel_ClearOthersTitle,
+    clearAllTitle: SidebarLabel_ClearAllTitle,
+    clearOthersDescription: SidebarLabel_ClearOthersDescription,
+    clearAllDescription: SidebarLabel_ClearAllDescription,
+    resizeColumns: SidebarLabel_ResizeColumns,
+    dividerPosition: SidebarLabel_DividerPosition,
+    spaces: SidebarLabel_Spaces,
+    all: [SidebarLabel_AddressPrompt, SidebarLabel_Clear, SidebarLabel_ClearAll, SidebarLabel_ClearOthersTitle, SidebarLabel_ClearAllTitle, SidebarLabel_ClearOthersDescription, SidebarLabel_ClearAllDescription, SidebarLabel_ResizeColumns, SidebarLabel_DividerPosition, SidebarLabel_Spaces] as readonly SidebarLabel[],
+    named(name: string | null | undefined): SidebarLabel | undefined {
+        return SidebarLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `SidebarRowKind`. Its wire tag is its index in `all`. */
 export interface SidebarRowKind {
     readonly tag: number;
@@ -8403,6 +8437,11 @@ export interface AddressFill {
 }
 export function AddressFill(fields: Omit<AddressFill, "$kind">): AddressFill {
     return { $kind: "AddressFill", ...fields };
+}
+
+export interface AddressLines {
+    readonly domain: string;
+    readonly route: string | null;
 }
 
 export interface AddressRecord {
@@ -15613,9 +15652,10 @@ export interface PageLiveState {
     readonly failure: PageFailure | null;
     readonly media: PageMediaActivity;
     readonly address: string | null;
+    readonly displayAddress: AddressLines | null;
 }
 export const PageLiveStateStatics = Object.freeze({
-    blank: Object.freeze({ url: null, pendingUrl: null, title: "", isLoading: false, canGoBack: false, canGoForward: false, security: PageSecurity_None, failure: null, media: 0, address: null }),
+    blank: Object.freeze({ url: null, pendingUrl: null, title: "", isLoading: false, canGoBack: false, canGoForward: false, security: PageSecurity_None, failure: null, media: 0, address: null, displayAddress: null }),
 });
 
 export interface PageLoadProgressed {
@@ -19326,6 +19366,8 @@ export interface ShownCards {
     readonly spaceId: string;
     readonly tabIds: readonly string[];
     readonly splitGroupId: string | null;
+    readonly canClearOthers: boolean;
+    readonly focusedDeck: readonly string[];
 }
 
 export interface ShownTab {
@@ -19376,6 +19418,7 @@ export interface SidebarList {
     readonly section: TabPlacement;
     readonly folderId: string | null;
     readonly rows: readonly SidebarRow[];
+    readonly tabCount: number;
 }
 
 export interface SidebarOutline {
@@ -20635,6 +20678,7 @@ export interface TabState {
     readonly displayTitle: string;
     readonly isAwayFromSavedAddress: boolean;
     readonly pageIconIsCurrent: boolean;
+    readonly displayAddress: AddressLines | null;
     readonly surface: TabSurface;
     readonly nativeView: NativeView | null;
 }
@@ -28208,6 +28252,21 @@ export function writeAddressFill(writer: WireWriter, value: AddressFill): void {
     }
     writer.writeInt32(value.focused);
     writeAddressRecord(writer, value.address);
+}
+
+export function readAddressLines(reader: WireReader): AddressLines {
+    const domain = reader.readString();
+    const route = (reader.readPresence() ? reader.readString() : null);
+    return { domain, route };
+}
+export function writeAddressLines(writer: WireWriter, value: AddressLines): void {
+    writer.writeString(value.domain);
+    if (value.route !== null && value.route !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.route);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readAddressRecord(reader: WireReader): AddressRecord {
@@ -39158,7 +39217,8 @@ export function readPageLiveState(reader: WireReader): PageLiveState {
     const failure = (reader.readPresence() ? readPageFailure(reader) : null);
     const media = readPageMediaActivity(reader);
     const address = (reader.readPresence() ? reader.readString() : null);
-    return { url, pendingUrl, title, isLoading, canGoBack, canGoForward, security, failure, media, address };
+    const displayAddress = (reader.readPresence() ? readAddressLines(reader) : null);
+    return { url, pendingUrl, title, isLoading, canGoBack, canGoForward, security, failure, media, address, displayAddress };
 }
 export function writePageLiveState(writer: WireWriter, value: PageLiveState): void {
     if (value.url !== null && value.url !== undefined) {
@@ -39188,6 +39248,12 @@ export function writePageLiveState(writer: WireWriter, value: PageLiveState): vo
     if (value.address !== null && value.address !== undefined) {
         writer.writePresence(true);
         writer.writeString(value.address);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.displayAddress !== null && value.displayAddress !== undefined) {
+        writer.writePresence(true);
+        writeAddressLines(writer, value.displayAddress);
     } else {
         writer.writePresence(false);
     }
@@ -44643,7 +44709,9 @@ export function readShownCards(reader: WireReader): ShownCards {
     const spaceId = reader.readGuid();
     const tabIds = reader.readList(() => reader.readGuid());
     const splitGroupId = (reader.readPresence() ? reader.readGuid() : null);
-    return { spaceId, tabIds, splitGroupId };
+    const canClearOthers = reader.readBool();
+    const focusedDeck = reader.readList(() => reader.readGuid());
+    return { spaceId, tabIds, splitGroupId, canClearOthers, focusedDeck };
 }
 export function writeShownCards(writer: WireWriter, value: ShownCards): void {
     writer.writeGuid(value.spaceId);
@@ -44656,6 +44724,11 @@ export function writeShownCards(writer: WireWriter, value: ShownCards): void {
         writer.writeGuid(value.splitGroupId);
     } else {
         writer.writePresence(false);
+    }
+    writer.writeBool(value.canClearOthers);
+    writer.writeCount(value.focusedDeck.length);
+    for (const focusedDeckItem of value.focusedDeck) {
+        writer.writeGuid(focusedDeckItem);
     }
 }
 
@@ -44730,7 +44803,8 @@ export function readSidebarList(reader: WireReader): SidebarList {
     const section = readTabPlacement(reader);
     const folderId = (reader.readPresence() ? reader.readGuid() : null);
     const rows = reader.readList(() => readSidebarRow(reader));
-    return { section, folderId, rows };
+    const tabCount = reader.readInt32();
+    return { section, folderId, rows, tabCount };
 }
 export function writeSidebarList(writer: WireWriter, value: SidebarList): void {
     writeTabPlacement(writer, value.section);
@@ -44744,6 +44818,7 @@ export function writeSidebarList(writer: WireWriter, value: SidebarList): void {
     for (const rowsItem of value.rows) {
         writeSidebarRow(writer, rowsItem);
     }
+    writer.writeInt32(value.tabCount);
 }
 
 export function readSidebarOutline(reader: WireReader): SidebarOutline {
@@ -46912,9 +46987,10 @@ export function readTabState(reader: WireReader): TabState {
     const displayTitle = reader.readString();
     const isAwayFromSavedAddress = reader.readBool();
     const pageIconIsCurrent = reader.readBool();
+    const displayAddress = (reader.readPresence() ? readAddressLines(reader) : null);
     const surface = readTabSurface(reader);
     const nativeView = (reader.readPresence() ? readNativeView(reader) : null);
-    return { id, title, url, nativeContent, savedUrl, symbol, faviconUrl, iconAccent, storedIconMode, placement, folderId, splitGroupId, lastActivatedAt, positionModifiedAt, customTitle, titleModifiedAt, keepsPageLoaded, savedTitle, savedFaviconUrl, savedIconAccent, iconMode, displayTitle, isAwayFromSavedAddress, pageIconIsCurrent, surface, nativeView };
+    return { id, title, url, nativeContent, savedUrl, symbol, faviconUrl, iconAccent, storedIconMode, placement, folderId, splitGroupId, lastActivatedAt, positionModifiedAt, customTitle, titleModifiedAt, keepsPageLoaded, savedTitle, savedFaviconUrl, savedIconAccent, iconMode, displayTitle, isAwayFromSavedAddress, pageIconIsCurrent, displayAddress, surface, nativeView };
 }
 export function writeTabState(writer: WireWriter, value: TabState): void {
     writer.writeGuid(value.id);
@@ -47011,6 +47087,12 @@ export function writeTabState(writer: WireWriter, value: TabState): void {
     writer.writeString(value.displayTitle);
     writer.writeBool(value.isAwayFromSavedAddress);
     writer.writeBool(value.pageIconIsCurrent);
+    if (value.displayAddress !== null && value.displayAddress !== undefined) {
+        writer.writePresence(true);
+        writeAddressLines(writer, value.displayAddress);
+    } else {
+        writer.writePresence(false);
+    }
     writeTabSurface(writer, value.surface);
     if (value.nativeView !== null && value.nativeView !== undefined) {
         writer.writePresence(true);
@@ -49571,6 +49653,13 @@ export function readShortcutSpecialKey(reader: WireReader): ShortcutSpecialKey {
     return ShortcutSpecialKey.all[reader.readEnum(ShortcutSpecialKey.all.length)]!;
 }
 export function writeShortcutSpecialKey(writer: WireWriter, value: ShortcutSpecialKey): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSidebarLabel(reader: WireReader): SidebarLabel {
+    return SidebarLabel.all[reader.readEnum(SidebarLabel.all.length)]!;
+}
+export function writeSidebarLabel(writer: WireWriter, value: SidebarLabel): void {
     writer.writeEnum(value.tag);
 }
 

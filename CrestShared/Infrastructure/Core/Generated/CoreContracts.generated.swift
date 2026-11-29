@@ -3046,6 +3046,11 @@ struct AddressFill: Query, Equatable, Sendable {
     let address: AddressRecord
 }
 
+struct AddressLines: Equatable, Sendable {
+    let domain: String
+    let route: String?
+}
+
 struct AddressRecord: Equatable, Sendable, Identifiable {
     static let maximumStreetLines: Int = 3
     static let maximumTextLength: Int = 200
@@ -8314,7 +8319,8 @@ struct PageLiveState: Equatable, Sendable {
         security: PageSecurity.none,
         failure: nil,
         media: [],
-        address: nil
+        address: nil,
+        displayAddress: nil
     )
 
     let url: String?
@@ -8327,6 +8333,7 @@ struct PageLiveState: Equatable, Sendable {
     let failure: PageFailure?
     let media: PageMediaActivity
     let address: String?
+    let displayAddress: AddressLines?
 }
 
 struct PageLoadProgressed: Equatable, Sendable {
@@ -10885,6 +10892,8 @@ struct ShownCards: Equatable, Sendable {
     let spaceID: UUID
     let tabIDs: [UUID]
     let splitGroupID: UUID?
+    let canClearOthers: Bool
+    let focusedDeck: [UUID]
 }
 
 struct ShownTab: Equatable, Sendable {
@@ -10921,6 +10930,7 @@ struct SidebarList: Equatable, Sendable {
     let section: TabPlacement
     let folderID: UUID?
     let rows: [SidebarRow]
+    let tabCount: Int
 }
 
 struct SidebarOutline: Equatable, Sendable {
@@ -11997,6 +12007,7 @@ struct TabState: Equatable, Sendable, Identifiable {
     let displayTitle: String
     let isAwayFromSavedAddress: Bool
     let pageIconIsCurrent: Bool
+    let displayAddress: AddressLines?
     let surface: TabSurface
     let nativeView: NativeView?
 
@@ -35096,6 +35107,93 @@ struct ShortcutSpecialKey: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SidebarLabel`. A member's wire tag is its index in `all`.
+struct SidebarLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let addressPrompt = SidebarLabel(
+        tag: 0,
+        name: "addressPrompt",
+        text: LocalizedStringResource("Search or enter website")
+    )
+    static let clear = SidebarLabel(tag: 1, name: "clear", text: LocalizedStringResource("Clear"))
+    static let clearAll = SidebarLabel(tag: 2, name: "clearAll", text: LocalizedStringResource("Clear All"))
+    static let clearOthersTitle = SidebarLabel(
+        tag: 3,
+        name: "clearOthersTitle",
+        text: LocalizedStringResource("Clear Other Tabs")
+    )
+    static let clearAllTitle = SidebarLabel(
+        tag: 4,
+        name: "clearAllTitle",
+        text: LocalizedStringResource("Clear All Tabs")
+    )
+    static let clearOthersDescription = SidebarLabel(
+        tag: 5,
+        name: "clearOthersDescription",
+        text: LocalizedStringResource("Moves the other open tabs to Archive")
+    )
+    static let clearAllDescription = SidebarLabel(
+        tag: 6,
+        name: "clearAllDescription",
+        text: LocalizedStringResource("Moves all open tabs to Archive")
+    )
+    static let resizeColumns = SidebarLabel(
+        tag: 7,
+        name: "resizeColumns",
+        text: LocalizedStringResource("Resize Split View Columns")
+    )
+    static let dividerPosition = SidebarLabel(
+        tag: 8,
+        name: "dividerPosition",
+        text: LocalizedStringResource("Divider %lld")
+    )
+    static let spaces = SidebarLabel(tag: 9, name: "spaces", text: LocalizedStringResource("Spaces"))
+
+    static let all: [SidebarLabel] = [
+        addressPrompt,
+        clear,
+        clearAll,
+        clearOthersTitle,
+        clearAllTitle,
+        clearOthersDescription,
+        clearAllDescription,
+        resizeColumns,
+        dividerPosition,
+        spaces
+    ]
+
+    static func named(_ name: String?) -> SidebarLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarLabel, rhs: SidebarLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SidebarRowKind`. A member's wire tag is its index in `all`.
 struct SidebarRowKind: Hashable, Sendable {
     let tag: Int
@@ -43068,6 +43166,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         access(keyPath: \.pageIconIsCurrent)
         return pageIconIsCurrentStorage
     }
+    var displayAddress: AddressLines? {
+        access(keyPath: \.displayAddress)
+        return displayAddressStorage
+    }
     var surface: TabSurface {
         access(keyPath: \.surface)
         return surfaceStorage
@@ -43100,6 +43202,7 @@ final class TabStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var displayTitleStorage: String
     @ObservationIgnored private var isAwayFromSavedAddressStorage: Bool
     @ObservationIgnored private var pageIconIsCurrentStorage: Bool
+    @ObservationIgnored private var displayAddressStorage: AddressLines?
     @ObservationIgnored private var surfaceStorage: TabSurface
     @ObservationIgnored private var nativeViewStorage: NativeView?
 
@@ -43129,6 +43232,7 @@ final class TabStateModel: ObservedModel, Identifiable {
             displayTitle: displayTitle,
             isAwayFromSavedAddress: isAwayFromSavedAddress,
             pageIconIsCurrent: pageIconIsCurrent,
+            displayAddress: displayAddress,
             surface: surface,
             nativeView: nativeView
         )
@@ -43159,6 +43263,7 @@ final class TabStateModel: ObservedModel, Identifiable {
         displayTitleStorage = value.displayTitle
         isAwayFromSavedAddressStorage = value.isAwayFromSavedAddress
         pageIconIsCurrentStorage = value.pageIconIsCurrent
+        displayAddressStorage = value.displayAddress
         surfaceStorage = value.surface
         nativeViewStorage = value.nativeView
     }
@@ -43256,6 +43361,10 @@ final class TabStateModel: ObservedModel, Identifiable {
         if pageIconIsCurrentStorage != value.pageIconIsCurrent {
             pageIconIsCurrentStorage = value.pageIconIsCurrent
             withMutation(keyPath: \.pageIconIsCurrent) {}
+        }
+        if displayAddressStorage != value.displayAddress {
+            displayAddressStorage = value.displayAddress
+            withMutation(keyPath: \.displayAddress) {}
         }
         if surfaceStorage != value.surface {
             surfaceStorage = value.surface

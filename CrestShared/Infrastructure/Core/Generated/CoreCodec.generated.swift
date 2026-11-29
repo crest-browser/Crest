@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b
+        0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -3090,6 +3090,30 @@ extension AddressFill {
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> AutofillPlan {
         let answer = try AutofillPlan(from: &reader)
         return answer
+    }
+}
+
+extension AddressLines {
+    init(from reader: inout WireReader) throws(WireError) {
+        let domain = try reader.readString()
+        let route: String?
+        if try reader.readPresence() {
+            let routeValue = try reader.readString()
+            route = routeValue
+        } else {
+            route = nil
+        }
+        self.init(domain: domain, route: route)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(domain)
+        if let present0 = route {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 
@@ -21661,7 +21685,14 @@ extension PageLiveState {
         } else {
             address = nil
         }
-        self.init(url: url, pendingURL: pendingURL, title: title, isLoading: isLoading, canGoBack: canGoBack, canGoForward: canGoForward, security: security, failure: failure, media: media, address: address)
+        let displayAddress: AddressLines?
+        if try reader.readPresence() {
+            let displayAddressValue = try AddressLines(from: &reader)
+            displayAddress = displayAddressValue
+        } else {
+            displayAddress = nil
+        }
+        self.init(url: url, pendingURL: pendingURL, title: title, isLoading: isLoading, canGoBack: canGoBack, canGoForward: canGoForward, security: security, failure: failure, media: media, address: address, displayAddress: displayAddress)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -21692,6 +21723,12 @@ extension PageLiveState {
         if let present0 = address {
             writer.writePresence(true)
             writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = displayAddress {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
         } else {
             writer.writePresence(false)
         }
@@ -31109,7 +31146,15 @@ extension ShownCards {
         } else {
             splitGroupID = nil
         }
-        self.init(spaceID: spaceID, tabIDs: tabIDs, splitGroupID: splitGroupID)
+        let canClearOthers = try reader.readBool()
+        let focusedDeckCount = try reader.readCount()
+        var focusedDeck: [UUID] = []
+        focusedDeck.reserveCapacity(focusedDeckCount)
+        for _ in 0..<focusedDeckCount {
+            let focusedDeckElement = try reader.readUUID()
+            focusedDeck.append(focusedDeckElement)
+        }
+        self.init(spaceID: spaceID, tabIDs: tabIDs, splitGroupID: splitGroupID, canClearOthers: canClearOthers, focusedDeck: focusedDeck)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -31123,6 +31168,11 @@ extension ShownCards {
             writer.writeUUID(present0)
         } else {
             writer.writePresence(false)
+        }
+        writer.writeBool(canClearOthers)
+        writer.writeCount(focusedDeck.count)
+        for element0 in focusedDeck {
+            writer.writeUUID(element0)
         }
     }
 }
@@ -31254,7 +31304,8 @@ extension SidebarList {
             let rowsElement = try SidebarRow(from: &reader)
             rows.append(rowsElement)
         }
-        self.init(section: section, folderID: folderID, rows: rows)
+        let tabCount = try reader.readInt()
+        self.init(section: section, folderID: folderID, rows: rows, tabCount: tabCount)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -31269,6 +31320,7 @@ extension SidebarList {
         for element0 in rows {
             element0.encode(into: &writer)
         }
+        writer.writeInt(tabCount)
     }
 }
 
@@ -34848,6 +34900,13 @@ extension TabState {
         let displayTitle = try reader.readString()
         let isAwayFromSavedAddress = try reader.readBool()
         let pageIconIsCurrent = try reader.readBool()
+        let displayAddress: AddressLines?
+        if try reader.readPresence() {
+            let displayAddressValue = try AddressLines(from: &reader)
+            displayAddress = displayAddressValue
+        } else {
+            displayAddress = nil
+        }
         let surface = try TabSurface(from: &reader)
         let nativeView: NativeView?
         if try reader.readPresence() {
@@ -34856,7 +34915,7 @@ extension TabState {
         } else {
             nativeView = nil
         }
-        self.init(id: id, title: title, url: url, nativeContent: nativeContent, savedURL: savedURL, symbol: symbol, faviconURL: faviconURL, iconAccent: iconAccent, storedIconMode: storedIconMode, placement: placement, folderID: folderID, splitGroupID: splitGroupID, lastActivatedAt: lastActivatedAt, positionModifiedAt: positionModifiedAt, customTitle: customTitle, titleModifiedAt: titleModifiedAt, keepsPageLoaded: keepsPageLoaded, savedTitle: savedTitle, savedFaviconURL: savedFaviconURL, savedIconAccent: savedIconAccent, iconMode: iconMode, displayTitle: displayTitle, isAwayFromSavedAddress: isAwayFromSavedAddress, pageIconIsCurrent: pageIconIsCurrent, surface: surface, nativeView: nativeView)
+        self.init(id: id, title: title, url: url, nativeContent: nativeContent, savedURL: savedURL, symbol: symbol, faviconURL: faviconURL, iconAccent: iconAccent, storedIconMode: storedIconMode, placement: placement, folderID: folderID, splitGroupID: splitGroupID, lastActivatedAt: lastActivatedAt, positionModifiedAt: positionModifiedAt, customTitle: customTitle, titleModifiedAt: titleModifiedAt, keepsPageLoaded: keepsPageLoaded, savedTitle: savedTitle, savedFaviconURL: savedFaviconURL, savedIconAccent: savedIconAccent, iconMode: iconMode, displayTitle: displayTitle, isAwayFromSavedAddress: isAwayFromSavedAddress, pageIconIsCurrent: pageIconIsCurrent, displayAddress: displayAddress, surface: surface, nativeView: nativeView)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -34954,6 +35013,12 @@ extension TabState {
         writer.writeString(displayTitle)
         writer.writeBool(isAwayFromSavedAddress)
         writer.writeBool(pageIconIsCurrent)
+        if let present0 = displayAddress {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
         surface.encode(into: &writer)
         if let present0 = nativeView {
             writer.writePresence(true)
@@ -39649,6 +39714,20 @@ extension ShortcutSpecialKey {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown ShortcutSpecialKey \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SidebarLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SidebarLabel \(tag)")
         }
         self = Self.all[tag]
     }
