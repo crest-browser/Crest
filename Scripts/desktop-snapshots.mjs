@@ -1442,9 +1442,10 @@ class Page {
         await this.client.send("Input.insertText", { text });
     }
 
-    async press(keySpec) {
+    async press(keySpec, text) {
         await this.client.send("Input.dispatchKeyEvent", {
-            type: "rawKeyDown",
+            type: text === undefined ? "rawKeyDown" : "keyDown",
+            text,
             key: keySpec.key,
             code: keySpec.code,
             windowsVirtualKeyCode: keySpec.virtualKeyCode,
@@ -1459,6 +1460,11 @@ class Page {
             nativeVirtualKeyCode: keySpec.virtualKeyCode,
             modifiers: keySpec.modifiers,
         });
+    }
+
+    /** Keeps the captured interface visible if the browser activates another tab. */
+    async bringToFront() {
+        await this.client.send("Page.bringToFront");
     }
 
     async focusWindow() {
@@ -2214,6 +2220,9 @@ class SceneCatalog {
         list.push(...this.spaceEditingScenes());
         list.push(...this.spacePaintScenes());
         list.push(...this.paletteEditingScenes());
+        list.push(...this.promptScenes());
+        list.push(...this.siteControlsAndNoticeScenes());
+        list.push(...this.privateExtensionScenes());
         return list;
     }
 
@@ -3157,11 +3166,319 @@ class SceneCatalog {
             }
         }
         const captureSet = new Set(onlyNames);
+        // The prompt group opens a fresh session before arranging its first scene.
+        const promptStart = this.scenes.findIndex((scene) => scene.name === "prompt-alert-light");
+        const firstIndex = this.scenes.findIndex((scene) => captureSet.has(scene.name));
         let lastIndex = -1;
         for (let index = 0; index < this.scenes.length; index++) {
             if (captureSet.has(this.scenes[index].name)) lastIndex = index;
         }
-        return { scenes: this.scenes.slice(0, lastIndex + 1), captureSet };
+        const startIndex = promptStart >= 0 && firstIndex >= promptStart ? promptStart : 0;
+        return { scenes: this.scenes.slice(startIndex, lastIndex + 1), captureSet };
+    }
+
+    // #endregion
+
+    // #region Actions - Prompt Scenes
+
+    /** Pins the current page prompts and the keyboard answers the engine receives. */
+    promptScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const sheet = ".sheet-backdrop .sheet";
+        const input = `${sheet} .sheet-field`;
+        const permission = ".permission-prompt";
+        const browser = ".browser-window";
+        const focus = (selector) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
+        const value = (selector, text) =>
+            `document.querySelector(${JSON.stringify(selector)})?.value === ${JSON.stringify(text)}`;
+        const gone = (page, selector) =>
+            page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} closed`);
+        const settled = (page, selector) => this.waitForPromptSurface(page, selector);
+        const raise = (page, method, ...args) =>
+            page.callInSession(`({ core, workspaceId }) => {
+                const fixture = globalThis.crestPromptSnapshotFixture;
+                const page = [...core.state.pages.values()].find((page) =>
+                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                if (!page) throw new Error("The prompt's page is missing.");
+                return fixture.${method}(page.id, ...${JSON.stringify(args)});
+            }`);
+        let confirmId;
+        let authenticationId;
+        let permissionId;
+        const withdrawPermission = async (page) => {
+            await page.evaluate(`globalThis.crestPromptSnapshotFixture.withdrawPermission(${JSON.stringify(permissionId)})`);
+            await gone(page, permission);
+        };
+        const closeSheet = async (page, selector) => {
+            await page.clickSelector(`${sheet} ${selector}`);
+            await gone(page, sheet);
+        };
+        const verifyAnswer = async (page, id, accepted) => {
+            await gone(page, sheet);
+            await page.waitForCondition(
+                `globalThis.crestPromptSnapshotFixture.answered(${JSON.stringify(id)}, ${accepted})`,
+                5000,
+                `one ${accepted ? "accepted" : "declined"} script reply`,
+            );
+            await page.waitUntilIdle();
+            if (!(await page.evaluate(`globalThis.crestPromptSnapshotFixture.answered(${JSON.stringify(id)}, ${accepted})`))) {
+                throw new Error("The engine received more than one script reply.");
+            }
+        };
+
+        return [
+            ...this.promptScenePair("prompt-alert", sheet, async (page) => {
+                await this.restartInterface(page, ["promptSnapshotFixture"]);
+                await page.waitForSelector(browser);
+                await this.clearPracticeTabs(page);
+                await this.openFixtureTab(page, url, host);
+                await raise(page, "alert", url);
+            }),
+            ...this.promptScenePair("prompt-permission-camera", permission, async (page) => {
+                await closeSheet(page, 'button[type="submit"]');
+                permissionId = await raise(page, "camera", host, host);
+            }),
+            ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
+                await withdrawPermission(page);
+                confirmId = await raise(page, "confirm", url);
+            }),
+            new Scene("prompt-confirm-escape", ColorScheme.light, async (page) => {
+                await page.waitForCondition(focus(`${sheet} button[type="submit"]`), 5000, "OK focused");
+                await page.press(KeySpec.escape);
+                await verifyAnswer(page, confirmId, false);
+            }),
+            new Scene("prompt-confirm-return", ColorScheme.light, async (page) => {
+                const id = await raise(page, "confirm", url);
+                await settled(page, sheet);
+                await page.waitForCondition(focus(`${sheet} button[type="submit"]`), 5000, "OK focused");
+                await page.press(KeySpec.enter, "\r");
+                await verifyAnswer(page, id, true);
+            }),
+            ...this.promptScenePair("prompt-text-default", sheet, async (page) => {
+                await raise(page, "text", url);
+                await page.waitForCondition(value(input, "Meeting notes"), 5000, "the suggested answer");
+            }),
+            ...this.promptScenePair("prompt-text-typed", sheet, async (page) => {
+                await page.waitForCondition(focus(input), 5000, "text answer focused");
+                await page.type("Planning notes");
+                await page.waitForCondition(value(input, "Planning notes"), 5000, "the edited answer");
+            }),
+            ...this.promptScenePair("prompt-before-unload", sheet, async (page) => {
+                await closeSheet(page, 'button[type="button"]');
+                await raise(page, "beforeUnload", url);
+            }),
+            ...this.promptScenePair("prompt-sign-in-empty", sheet, async (page) => {
+                await closeSheet(page, 'button[type="button"]');
+                authenticationId = await raise(page, "signIn", url);
+                await page.waitForCondition(focus(`${sheet} input[aria-label="Username"]`), 5000, "username focused");
+            }),
+            ...this.promptScenePair("prompt-sign-in-typed", sheet, async (page) => {
+                const username = `${sheet} input[aria-label="Username"]`;
+                const password = `${sheet} input[type="password"]`;
+                await page.type("crest-marker-user");
+                await page.waitForCondition(value(username, "crest-marker-user"), 5000, "marker username entered");
+                await page.press(KeySpec.tab);
+                await page.waitForCondition(focus(password), 5000, "password focused");
+                await page.type("crest-marker-secret");
+                await page.waitForCondition(value(password, "crest-marker-secret"), 5000, "masked credential entered");
+            }),
+            new Scene("prompt-sign-in-tab-cycle", ColorScheme.light, async (page) => {
+                for (const control of [
+                    'button[type="button"]',
+                    'button[type="submit"]',
+                    'input[aria-label="Username"]',
+                    'input[type="password"]',
+                    'button[type="button"]',
+                ]) {
+                    await page.press(KeySpec.tab);
+                    await page.waitForCondition(focus(`${sheet} ${control}`), 5000, `sheet focus on ${control}`);
+                }
+            }),
+            new Scene("prompt-sign-in-submitted", ColorScheme.light, async (page) => {
+                await page.clickSelector(`${sheet} button[type="submit"]`);
+                await gone(page, sheet);
+                const signedIn = `globalThis.crestPromptSnapshotFixture.signedIn(${JSON.stringify(authenticationId)})`;
+                await page.waitForCondition(signedIn, 5000, "one sign-in reply with a credential");
+                await page.waitUntilIdle();
+                if (!(await page.evaluate(signedIn))) throw new Error("The engine received more than one sign-in reply.");
+            }),
+            ...this.promptScenePair("prompt-permission-camera-child", permission, async (page) => {
+                permissionId = await raise(page, "camera", host, OfflineFixtures.pages[1].host);
+                await page.waitForCondition(
+                    `document.querySelector(".permission-inside")?.textContent.trim() === ${JSON.stringify(`Inside https://${host}`)}`,
+                    5000,
+                    "the child request names its embedding site",
+                );
+            }),
+            new Scene("prompt-permission-camera-withdrawn", ColorScheme.light, withdrawPermission),
+        ];
+    }
+
+    /** Pins Site Controls, the development host's default-browser and update rows, and window notices. */
+    siteControlsAndNoticeScenes() {
+        const host = OfflineFixtures.pages[0].host;
+        const panel = ".site-control-panel";
+        const toggle = `${panel} .site-blocking-switch`;
+        const notice = ".notices .notice";
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const text = (selector, expected) =>
+            `document.querySelector(${JSON.stringify(selector)})?.textContent.trim() === ${JSON.stringify(expected)}`;
+        const settingsButton = (title) =>
+            `[...document.querySelectorAll('${settings} button')].find((button) => button.textContent.trim() === ${JSON.stringify(title)})`;
+        const trigger = ".site-control-trigger";
+        const openPanel = async (page) => {
+            await page.clickSelector(trigger);
+            await this.waitForPromptSurface(page, panel);
+        };
+        const closePanel = async (page) => {
+            await page.press(KeySpec.escape);
+            await page.waitForCondition(`!document.querySelector("${panel}")`, 5000, "Site Controls closed");
+        };
+        const copyNotice = async (page, text) => {
+            await page.waitForCondition(
+                `document.documentElement.dataset.snapshotClipboard === ${JSON.stringify(text)}`,
+                5000,
+                "the clipboard received the prepared link",
+            );
+            await page.waitForCondition(textContentOfNotice, 5000, "URL Copied notice");
+            await this.waitForPromptSurface(page, notice);
+        };
+        const textContentOfNotice = text(notice, "URL Copied");
+
+        return [
+            ...this.promptScenePair("site-controls-certificate-unavailable", panel, async (page) => {
+                await openPanel(page);
+                await page.waitForCondition(
+                    `document.querySelector("${panel}")?.textContent.includes("Connection Details Unavailable")`,
+                    5000,
+                    "connection details unavailable",
+                );
+            }),
+            ...this.promptScenePair("site-controls-saved-permissions", panel, async (page) => {
+                for (const [permission, choice] of [["Camera", "Allow"], ["Microphone", "Block"]]) {
+                    await page.clickSelector(`${panel} button[aria-label="${permission}: Ask"]`);
+                    await page.waitForMenu();
+                    await page.clickMenuItem(choice);
+                    await page.waitForSelector(`${panel} button[aria-label="${permission}: ${choice}"]`);
+                }
+                await page.waitForCondition(
+                    `!document.querySelector('[role="menu"]')`,
+                    5000,
+                    "the permission menu closed",
+                );
+            }),
+            ...this.promptScenePair("site-controls-blocking-on", panel, async (page) => {
+                await page.waitForSelector(`${toggle}[aria-checked="true"]`);
+            }),
+            ...this.promptScenePair("site-controls-blocking-off", panel, async (page) => {
+                await page.clickSelector(toggle);
+                await page.waitForSelector(`${toggle}[aria-checked="false"]`);
+            }),
+            ...this.promptScenePair("notice-default-browser-unavailable", settings, async (page) => {
+                await closePanel(page);
+                await this.choosePromptPaletteRow(page, "General");
+                await page.waitForSelector(settings);
+                await page.waitForCondition(
+                    text(`${settings} [data-testid="default-browser-status"]`, "Unavailable"),
+                    5000,
+                    "the system could not determine the default browser",
+                );
+            }),
+            ...this.promptScenePair("update-unavailable-in-development", settings, async (page) => {
+                await this.selectSettingsNav(page, "About");
+                await page.waitForCondition(
+                    `(${settingsButton("Check for Updates…")})?.disabled === true`,
+                    5000,
+                    "the update check is disabled without the native updater",
+                );
+            }),
+            ...this.promptScenePair("notice-link-copied", notice, async (page) => {
+                await this.closeSettingsToTab(page, host);
+                await page.evaluate(`Object.defineProperty(navigator.clipboard, "writeText", {
+                    configurable: true,
+                    value: async (text) => { document.documentElement.dataset.snapshotClipboard = text; },
+                })`);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlShiftC);
+                await copyNotice(page, OfflineFixtures.pages[0].url);
+            }),
+            ...this.promptScenePair("notice-markdown-copied", notice, async (page) => {
+                await page.waitForCondition(`!document.querySelector("${notice}")`, 5000, "previous notice dismissed");
+                await this.choosePromptPaletteRow(page, "Copy Page Link as Markdown");
+                await copyNotice(page, `[${host}](${OfflineFixtures.pages[0].url})`);
+            }),
+            new Scene("notice-nothing-to-copy", ColorScheme.light, async (page) => {
+                await page.waitForCondition(`!document.querySelector("${notice}")`, 5000, "previous notice dismissed");
+                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
+                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                })`);
+                await page.waitForSelector('.space-content-page.live .start-page');
+                await page.evaluate('delete document.documentElement.dataset.snapshotClipboard');
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlShiftC]);
+                if (await page.evaluate('"snapshotClipboard" in document.documentElement.dataset')) {
+                    throw new Error("Copy Page Link wrote to the clipboard from the Start Page.");
+                }
+            }),
+        ];
+    }
+
+    /** Pins the refusal from listing extensions in a real private workspace. */
+    privateExtensionScenes() {
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        return this.promptScenePair("prompt-extension-private-refusal", settings, async (page) => {
+            await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
+            await this.choosePromptPaletteRow(page, "Extensions");
+            await page.waitForCondition(
+                `document.querySelector('${settings}')?.textContent.includes("Private windows don’t run extensions.")`,
+                5000,
+                "the private Space's extension refusal",
+            );
+        });
+    }
+
+    /** Chooses an exact palette action, keeping the browser's own shortcuts out of the scene. */
+    async choosePromptPaletteRow(page, title) {
+        const start = '.space-content-page.live .start-page input[role="combobox"]';
+        const overlay = '[role="dialog"][aria-label="Command Palette"] input[role="combobox"]';
+        const input = (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(start)}))`)) ? start : overlay;
+        if (input === overlay) {
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlT);
+        }
+        await page.clickSelector(input);
+        await page.type(title);
+        await page.clickSelector(`.palette-row[role="option"][aria-label="${title}"]`);
+    }
+
+    /** Takes the same settled surface in both schemes before the next scene changes it. */
+    promptScenePair(name, selector, arrange) {
+        return ColorScheme.all.map((scheme) => new Scene(`${name}-${scheme.value}`, scheme, async (page) => {
+            if (scheme === ColorScheme.light) await arrange(page);
+            await page.waitForCondition(
+                `document.documentElement.dataset.appearance === ${JSON.stringify(scheme.value)}`,
+                5000,
+                `the ${scheme.value} appearance`,
+            );
+            await this.waitForPromptSurface(page, selector);
+        }));
+    }
+
+    /** Waits for a surface to finish appearing before writing its pixels or DOM. */
+    async waitForPromptSurface(page, selector) {
+        await page.bringToFront();
+        await page.waitForCondition(
+            `(() => {
+                const surface = document.querySelector(${JSON.stringify(selector)});
+                const backdrop = surface?.closest(".sheet-backdrop");
+                return surface?.getClientRects().length > 0 &&
+                    getComputedStyle(surface).opacity === "1" &&
+                    (!backdrop || getComputedStyle(backdrop).opacity === "1");
+            })()`,
+            5000,
+            `${selector} fully visible`,
+        );
+        await page.waitUntilIdle();
     }
 
     // #endregion
