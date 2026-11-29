@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { inflateSync } from "node:zlib";
+import { crc32, deflateSync, inflateSync } from "node:zlib";
 
 /** Self-describing host platform facts: runtime identifiers, library names, browser paths and process teardown. */
 class HostPlatform {
@@ -289,12 +289,37 @@ class OfflineFixtures {
         },
     ];
 
+    // Sites whose icons are PNGs of their own size, each in a colour of its own, so a pinned tile's ring
+    // shows the colour the interface reads from the image the development engine hands it.
+    static iconSites = [
+        {
+            url: "https://delta.crest.test/",
+            host: "delta.crest.test",
+            title: "Delta Studio",
+            accent: "#b8326a",
+            heading: "Delta Studio",
+            body: "Offline snapshot fixture with a 16 pixel icon.",
+            iconSize: 16,
+            iconColour: [184, 50, 106],
+        },
+        {
+            url: "https://epsilon.crest.test/",
+            host: "epsilon.crest.test",
+            title: "Epsilon Maps",
+            accent: "#1f8a70",
+            heading: "Epsilon Maps",
+            body: "Offline snapshot fixture with a 32 pixel icon.",
+            iconSize: 32,
+            iconColour: [31, 138, 112],
+        },
+    ];
+
     // #endregion
 
     // #region Actions - Lookup
 
     static responseFor(url) {
-        const page = OfflineFixtures.pages.find((entry) => entry.url === url);
+        const page = [...OfflineFixtures.pages, ...OfflineFixtures.iconSites].find((entry) => entry.url === url);
         if (page) {
             const html =
                 `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${page.title}</title>` +
@@ -306,6 +331,11 @@ class OfflineFixtures {
         }
         if (url.endsWith("/favicon.ico")) {
             const host = OfflineFixtures.hostOf(url);
+            const iconSite = OfflineFixtures.iconSites.find((entry) => entry.host === host);
+            if (iconSite) {
+                const png = OfflineFixtures.iconPng(iconSite.iconSize, iconSite.iconColour);
+                return { status: 200, contentType: "image/png", body: png };
+            }
             const matched = OfflineFixtures.pages.find((entry) => entry.host === host);
             const fill = matched ? matched.accent : "#6b7280";
             const svg =
@@ -322,6 +352,44 @@ class OfflineFixtures {
         } catch {
             return "";
         }
+    }
+
+    /**
+     * A `size` pixel PNG icon: a square of `colour` with its corners cut away and a white bar across
+     * its middle, so it has one chromatic colour, a lighter one and transparent pixels, as a site's does.
+     */
+    static iconPng(size, colour) {
+        const corner = Math.max(1, Math.round(size / 8));
+        const rows = [];
+        for (let y = 0; y < size; y++) {
+            const row = Buffer.alloc(1 + size * 4);
+            for (let x = 0; x < size; x++) {
+                const cut = (x < corner || x >= size - corner) && (y < corner || y >= size - corner);
+                const across = x >= corner * 2 && x < size - corner * 2;
+                const bar = across && y >= Math.round(size * 0.44) && y < Math.round(size * 0.56);
+                const [red, green, blue] = bar ? [255, 255, 255] : colour;
+                row.set([red, green, blue, cut ? 0 : 255], 1 + x * 4);
+            }
+            rows.push(row);
+        }
+        const chunk = (type, data) => {
+            const length = Buffer.alloc(4);
+            length.writeUInt32BE(data.length);
+            const body = Buffer.concat([Buffer.from(type, "latin1"), data]);
+            const check = Buffer.alloc(4);
+            check.writeUInt32BE(crc32(body));
+            return Buffer.concat([length, body, check]);
+        };
+        const header = Buffer.alloc(13);
+        header.writeUInt32BE(size, 0);
+        header.writeUInt32BE(size, 4);
+        header.set([8, 6, 0, 0, 0], 8);
+        return Buffer.concat([
+            Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+            chunk("IHDR", header),
+            chunk("IDAT", deflateSync(Buffer.concat(rows))),
+            chunk("IEND", Buffer.alloc(0)),
+        ]);
     }
 
     // #endregion
@@ -1059,7 +1127,7 @@ class Page {
 
     async fulfillOfflineRequest(params) {
         const reply = OfflineFixtures.responseFor(params.request?.url ?? "");
-        const body = Buffer.from(reply.body, "utf8").toString("base64");
+        const body = (Buffer.isBuffer(reply.body) ? reply.body : Buffer.from(reply.body, "utf8")).toString("base64");
         try {
             await this.client.send("Fetch.fulfillRequest", {
                 requestId: params.requestId,
@@ -1067,6 +1135,9 @@ class Page {
                 responseHeaders: [
                     { name: "Content-Type", value: reply.contentType },
                     { name: "Cache-Control", value: "no-store" },
+                    // Fixture sites let any origin read what they serve, so the development engine reads
+                    // their icons as an engine reads a site's own.
+                    { name: "Access-Control-Allow-Origin", value: "*" },
                 ],
                 body,
             });
@@ -1857,6 +1928,7 @@ class SceneCatalog {
         list.push(...this.colourScenes());
         list.push(...this.windowMenuScenes());
         list.push(...this.spaceQuestionScenes());
+        list.push(...this.bridgeFidelityScenes());
         return list;
     }
 
@@ -3195,6 +3267,359 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
         ];
+    }
+
+    // #endregion
+
+    // #region Actions - Bridge Fidelity Scenes
+
+    /**
+     * Scenes the development bridge reaches because its workspace and engine now behave as the product's:
+     * each group starts a fresh interface, since the scenes before lock the Practice Space for good. In
+     * a workspace that keeps the app's preferences, a Tabs switch and the new-tab position change and
+     * hold; Find takes a query the development engine cannot search; a page zooms; pinned tiles wear
+     * rings read from site icons of 16 and 32 pixels; a Space's Extensions show the none every profile
+     * has; and two Spaces are deleted, each leaving the strip. Then a launch held for first-run Setup:
+     * its welcome, its Spaces step in light and dark with a Space's menu, a Space edited there, and the
+     * Getting Started practice it finishes on, with a tab renamed from the practice sidebar's menu.
+     */
+    bridgeFidelityScenes() {
+        const alpha = OfflineFixtures.pages[0];
+        const [delta, epsilon] = OfflineFixtures.iconSites;
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const menuGone = `!document.querySelector('[role="menu"]')`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="dialog"], .sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1"`;
+        const findBar = `document.querySelector('[role="search"][aria-label="Find in Page"]')`;
+        const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
+        // Each pinned site's tab, by host, so its tile is found once it no longer has a row.
+        const pinnedTabs = new Map();
+        const spaceRow = (name) =>
+            `[...document.querySelectorAll('.setup-page button[aria-label]')].find((el) => el.getAttribute("aria-label") === ${JSON.stringify(name)})`;
+        return [
+            new Scene("bridge-tabs-preferences-changed", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectSettingsNav(page, "Tabs");
+                await page.waitUntilIdle();
+                await this.toggleSettingsSwitch(page, "Switch to tabs opened from links");
+                await page.waitForCondition(
+                    `${this.settingsSwitchLocator("Switch to tabs opened from links")}?.getAttribute("aria-checked") === "true"`,
+                    10_000,
+                    "the Tabs switch on",
+                );
+                await this.chooseSettingsOption(page, "Open new tabs at", "Bottom");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-tabs-preferences-held", ColorScheme.light, async (page) => {
+                // A tab opened now goes where the preference says, and Settings shows both choices again
+                // from the core once it opens afresh.
+                await this.openFixtureTab(page, alpha.url, alpha.host);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].at(-1)?.textContent?.includes(${JSON.stringify(alpha.host)})`,
+                    10_000,
+                    "the new tab at the bottom",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectSettingsNav(page, "General");
+                await page.waitUntilIdle();
+                await this.selectSettingsNav(page, "Tabs");
+                await page.waitForCondition(
+                    `${this.settingsSwitchLocator("Switch to tabs opened from links")}?.getAttribute("aria-checked") === "true"` +
+                        ` && ${this.settingsSelectLocator("Open new tabs at")}?.selectedOptions[0]?.textContent?.trim() === "Bottom"`,
+                    10_000,
+                    "both Tabs preferences kept",
+                );
+            }),
+
+            new Scene("bridge-find-bar-query", ColorScheme.light, async (page) => {
+                await this.closeSettingsToTab(page, alpha.host);
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlF);
+                await page.waitForCondition(`Boolean(${findBar})`, 10_000, "find bar");
+                await page.waitUntilIdle();
+                await page.type("Notes");
+                await page.waitForCondition(
+                    `document.querySelector('[data-testid="find-result"]')?.classList.contains("failure")`,
+                    10_000,
+                    "a search the engine cannot count",
+                );
+            }),
+
+            new Scene("bridge-page-zoomed", ColorScheme.light, async (page) => {
+                await this.dismissFindBar(page);
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlEqual, KeySpec.ctrlEqual]);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('iframe.page-frame')].some((frame) => frame.style.visibility === "visible" && frame.style.zoom === "1.25")`,
+                    10_000,
+                    "the page drawn at 125%",
+                );
+            }),
+
+            new Scene("bridge-pinned-ring-16", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlZero]);
+                for (const site of [delta, epsilon]) {
+                    await this.openFixtureTab(page, site.url, site.host);
+                    await page.waitUntilIdle();
+                    pinnedTabs.set(site.host, await this.pinTabAmong(page, site.host));
+                }
+                await this.selectPinnedTile(page, pinnedTabs.get(delta.host), delta.host);
+            }),
+
+            new Scene("bridge-pinned-ring-32", ColorScheme.light, async (page) => {
+                await this.selectPinnedTile(page, pinnedTabs.get(epsilon.host), epsilon.host);
+            }),
+
+            new Scene("bridge-space-extensions", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectSettingsNav(page, "Practice");
+                await page.waitUntilIdle();
+                const tab = `[...document.querySelectorAll('${liveSettings} [role="radio"]')].find((el) => el.textContent?.trim() === "Extensions")`;
+                await page.clickElement(tab, "the Space's Extensions");
+                await page.waitForCondition(
+                    `(${tab})?.getAttribute("aria-checked") === "true"`,
+                    10_000,
+                    "the Space's Extensions shown",
+                );
+            }),
+
+            new Scene("bridge-space-deleted", ColorScheme.light, async (page) => {
+                await this.closeSettingsToTab(page, alpha.host);
+                await page.waitUntilIdle();
+                // The bridge used to leave a deleted Space in the strip and do nothing at a second deletion.
+                for (let round = 0; round < 2; round++) {
+                    await this.rightClickSidebarBackground(page);
+                    await page.waitForMenu(1);
+                    await page.clickMenuItem("New Space…");
+                    await page.waitForCondition(
+                        `document.querySelectorAll('[data-space-content]').length >= 2 && Boolean(document.querySelector('${liveSettings}'))`,
+                        10_000,
+                        "a new Space made",
+                    );
+                    await page.waitUntilIdle();
+                    const made = await page.evaluate(
+                        `document.querySelector('${liveSettings} [data-testid="space-settings-menu"]')?.closest("[data-space-content]")?.dataset.spaceContent ?? document.querySelector('.space-content-page.live')?.dataset.spaceContent`,
+                    );
+                    const name = await page.evaluate(
+                        `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+                    );
+                    await page.clickElement(
+                        `document.querySelector('${liveSettings} [data-testid="space-settings-menu"]')`,
+                        "Space actions",
+                    );
+                    await page.waitForMenu(1);
+                    await page.clickMenuItem(`Delete “${name}”…`);
+                    await page.waitForCondition(sheetShown, 10_000, "deletion question");
+                    await page.waitUntilIdle();
+                    const confirm = `[...document.querySelectorAll('.sheet-backdrop button')].find((el) => el.textContent?.trim() === "Delete Space and Data")`;
+                    await page.clickElement(confirm, "Delete Space and Data");
+                    await page.waitForCondition(
+                        `!document.querySelector('.sheet-backdrop') && !document.querySelector('[data-space-content=${JSON.stringify(made)}]')` +
+                            ` && !document.querySelector('[data-space-page=${JSON.stringify(made)}]')` +
+                            ` && document.querySelectorAll('[data-space-content]').length === 1`,
+                        10_000,
+                        `"${name}" deleted and gone from the strip`,
+                    );
+                    await page.waitUntilIdle();
+                }
+            }),
+
+            new Scene("bridge-setup-welcome", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["setup"]);
+                await page.waitForSelector('[data-testid="setup-continue"]', 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-spaces", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="setup-continue"]');
+                await page.waitForSelector('.setup-header [data-testid="setup-step-spaces"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-header [data-testid="setup-step-spaces"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+            }),
+
+            new Scene("bridge-setup-space-editing", ColorScheme.light, async (page) => {
+                // Adding a Space opens its own page, where it is named.
+                const name = '.setup-page [data-testid="setup-space-name"]';
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-page [data-testid="setup-add-space"]');
+                await page.waitForSelector(name, 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector(name);
+                await page.evaluate(`document.querySelector(${JSON.stringify(name)}).select()`);
+                await page.type("Studio");
+                await page.waitForCondition(
+                    `document.querySelector(${JSON.stringify(name)})?.value === "Studio"` +
+                        ` && document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim() === "Studio"`,
+                    10_000,
+                    "the new Space named in Setup",
+                );
+                await page.focusWindow();
+            }),
+
+            new Scene("bridge-setup-spaces-menu", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-done"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+                await page.waitForCondition(`Boolean(${spaceRow("Studio")})`, 10_000, "the new Space listed");
+                await page.waitUntilIdle();
+                await page.rightClickElement(spaceRow("Personal"), "the Personal Space in Setup");
+                await page.waitForMenu(1, 10_000);
+            }),
+
+            new Scene("bridge-dark-setup-spaces", ColorScheme.dark, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 10_000, "menu dismissal");
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark colour scheme",
+                );
+            }),
+
+            new Scene("bridge-getting-started-practice", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-header [data-testid="setup-step-home"]');
+                await page.waitForSelector('[data-testid="setup-start-browsing"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-start-browsing"]');
+                await page.waitForCondition(
+                    `!document.querySelector(".setup-window") && Boolean(document.querySelector('[data-testid="getting-started"] .practice-window .tab-row'))`,
+                    15_000,
+                    "Getting Started's practice window",
+                );
+            }),
+
+            new Scene("bridge-getting-started-tab-renamed", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                const practiceTab = `document.querySelector('[data-testid="getting-started"] .practice-window .tab-row')`;
+                await page.rightClickElement(practiceTab, "a practice tab");
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Rename Tab…");
+                const field = `document.querySelector('[data-testid="getting-started"] .practice-window .tab-row input')`;
+                await page.waitForCondition(`Boolean(${field})`, 10_000, "the practice tab's name field");
+                await page.evaluate(`${field}.select()`);
+                await page.type("Weekend plans");
+                // Leaving the field keeps the name, as it does a folder's: a Return would go on to headless
+                // Chrome once the field has gone, whose own window then stops the interface's frames.
+                await page.focusWindow();
+                await page.waitForCondition(
+                    `!${field} && [...document.querySelectorAll('[data-testid="getting-started"] .practice-window .tab-row')].some((el) => el.textContent?.includes("Weekend plans"))`,
+                    10_000,
+                    "the practice tab renamed",
+                );
+            }),
+        ];
+    }
+
+    /**
+     * Opens the interface afresh on its own address with only the bridge and `flags`, so the core
+     * starts a new session, and waits for its window to boot.
+     */
+    async restartInterface(page, flags) {
+        const address = new URL(await page.evaluate("location.href"));
+        const next = new URL(address.origin);
+        next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+        for (const flag of flags) next.searchParams.set(flag, "");
+        await page.navigate(next.href);
+        await page.waitForCondition(
+            `Boolean(document.querySelector(".browser-window, .setup-window, .boot-failure"))`,
+            30_000,
+            "interface boot",
+        );
+        const failure = await page.evaluate(`document.querySelector(".boot-failure")?.textContent ?? null`);
+        if (failure) throw new Error(`Interface failed to boot: ${failure}`);
+    }
+
+    settingsSwitchLocator(title) {
+        return `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector('button[role="switch"]')`;
+    }
+
+    settingsSelectLocator(title) {
+        return `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector("select")`;
+    }
+
+    /**
+     * Chooses `option` in a Settings row's menu from the keyboard, as a person types its first letter
+     * into the focused field, which changes it without opening the system's list.
+     */
+    async chooseSettingsOption(page, title, option) {
+        const select = this.settingsSelectLocator(title);
+        await page.evaluate(`(() => {
+            const field = ${select};
+            field.scrollIntoView({ block: "nearest" });
+            field.focus();
+        })()`);
+        const letter = option[0].toLowerCase();
+        const code = `Key${option[0].toUpperCase()}`;
+        const virtualKeyCode = option[0].toUpperCase().charCodeAt(0);
+        await page.client.send("Input.dispatchKeyEvent", {
+            type: "keyDown",
+            key: letter,
+            code,
+            text: letter,
+            unmodifiedText: letter,
+            windowsVirtualKeyCode: virtualKeyCode,
+            nativeVirtualKeyCode: virtualKeyCode,
+        });
+        await page.client.send("Input.dispatchKeyEvent", {
+            type: "keyUp",
+            key: letter,
+            code,
+            windowsVirtualKeyCode: virtualKeyCode,
+            nativeVirtualKeyCode: virtualKeyCode,
+        });
+        await page.waitForCondition(
+            `${select}?.selectedOptions[0]?.textContent?.trim() === ${JSON.stringify(option)}`,
+            10_000,
+            `"${title}" set to ${option}`,
+        );
+        await page.focusWindow();
+    }
+
+    /** Pins the tab showing `host` from its menu, however many tiles are pinned already, and answers its tab's id. */
+    async pinTabAmong(page, host) {
+        const tabId = await page.evaluate(`(${this.sidebarTabLocator(host)})?.dataset.row ?? null`);
+        if (!tabId) throw new Error(`No sidebar row for "${host}"`);
+        const tiles = `document.querySelectorAll('.space-page:not([aria-hidden]) .pinned-tile').length`;
+        const before = await page.evaluate(tiles);
+        await this.rightClickSidebarTab(page, host);
+        await page.waitForMenu(1, 10_000);
+        await page.clickMenuItem("Pin Tab");
+        await page.waitForCondition(
+            `${tiles} === ${before + 1}`,
+            10_000,
+            `"${host}" pinned`,
+        );
+        await page.waitUntilIdle();
+        return tabId;
+    }
+
+    /** Shows the pinned tab `tabId`, `host`'s page, and waits for its tile's ring to wear its icon's colour. */
+    async selectPinnedTile(page, tabId, host) {
+        const tile = `document.querySelector('.space-page:not([aria-hidden]) .pinned-tile[data-row=${JSON.stringify(tabId)}]')`;
+        await page.clickElement(tile, `pinned tile "${host}"`);
+        await page.waitForCondition(
+            `(${tile})?.classList.contains("selected") && (${tile})?.querySelector(".pin-ring")?.style.getPropertyValue("--pin-accent").startsWith("rgb(")`,
+            10_000,
+            `"${host}" ring coloured from its icon`,
+        );
+        await page.waitUntilIdle();
     }
 
     // #endregion
