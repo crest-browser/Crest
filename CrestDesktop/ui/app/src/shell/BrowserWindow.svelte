@@ -92,7 +92,8 @@
     import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
     import { captureSidebar, initialSidebarIsPresented, initialSidebarWidth } from "./sidebar-layout";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
-    import SidebarSlot, { type SidebarPresentation } from "./SidebarSlot.svelte";
+    import { SidebarPresentation } from "./SidebarPresentation";
+    import SidebarSlot from "./SidebarSlot.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
     import { SpaceCards } from "./SpaceCards";
@@ -342,7 +343,9 @@
         presented: initialSidebarIsPresented(session.windowId),
         width: initialSidebarWidth(session.windowId),
     }));
-    let sidebar = $state<SidebarPresentation>(restored.presented ? "docked" : "collapsed");
+    let sidebar = $state<SidebarPresentation>(
+        restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed,
+    );
     let sidebarWidth = $state(restored.width);
     let committedWidth = restored.width;
     const commitSidebarWidth = (width: number): void => {
@@ -352,7 +355,7 @@
     };
     let presentedBefore = restored.presented;
     $effect(() => {
-        const presented = sidebar === "docked";
+        const presented = sidebar.isDocked;
         untrack(() => {
             if (presented === presentedBefore) return;
             presentedBefore = presented;
@@ -484,7 +487,7 @@
     focused: boolean,
     leading: boolean,
 )}
-    {#if leading && sidebar !== "docked"}
+    {#if leading && !sidebar.isDocked}
         <ChromeButton
             symbol={appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
             label="Dock Sidebar"
@@ -516,7 +519,7 @@
     {@const shell = session.shell}
     <div
         bind:this={windowRoot}
-        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${sidebar}${cornerless ? " cornerless" : ""}`}
+        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${sidebar.name}${cornerless ? " cornerless" : ""}`}
         class:paper-selection={appearance.tabs.selectedTabStyle.liesOnPaper}
         class:tint-selected-pins={appearance.tabs.tintsSelectedPins}
         class:dim-unloaded={appearance.tabs.dimsUnloadedTabs}
@@ -574,7 +577,7 @@
                 previews={{
                     pictures,
                     enabled:
-                        sidebar !== "collapsed" &&
+                        !sidebar.isCollapsed &&
                         !palette.isOpen &&
                         !recentTabs.held &&
                         !windowSidebar.dialog &&
@@ -587,7 +590,7 @@
                 {windowSidebar}
                 {sidebarMenus}
                 utilityPresentation={utilities}
-                docked={sidebar === "docked"}
+                docked={sidebar.isDocked}
                 onToggleDock={() => sidebarMorph.current?.toggle()}
             />
         </SidebarSlot>

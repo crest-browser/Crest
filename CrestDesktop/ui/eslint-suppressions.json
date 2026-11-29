@@ -518,7 +518,7 @@
       "count": 1
     },
     "crest/no-string-comparison": {
-      "count": 10
+      "count": 6
     },
     "crest/thin-component": {
       "count": 31
@@ -719,20 +719,6 @@
     },
     "crest/thin-component": {
       "count": 11
-    }
-  },
-  "app/src/shell/SidebarSlot.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 29
-    },
-    "crest/no-string-comparison": {
-      "count": 29
-    },
-    "crest/no-string-union": {
-      "count": 4
-    },
-    "crest/thin-component": {
-      "count": 54
     }
   },
   "app/src/shell/SiteControl/SiteControlPanel.svelte": {
