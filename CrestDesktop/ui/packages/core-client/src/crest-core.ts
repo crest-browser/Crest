@@ -29,6 +29,7 @@ import {
 
 import { CoreState } from "./core-state";
 import { type CoreReply, CoreStatus, type CoreTransport } from "./transport";
+import { UnreadableReply } from "./UnreadableReply";
 
 /** The rule the core refused an intent or a query with. */
 export class CoreRejection extends Error {
@@ -87,8 +88,7 @@ export class CrestCore {
         transport.onCommand = (handle, bytes) => {
             const registered = this.#engines.get(handle);
             if (!registered) return;
-            const reader = new WireReader(bytes);
-            registered.handler.run(readEngineCommand(reader), registered.engine);
+            registered.handler.run(readEngineCommand(new WireReader(bytes)), registered.engine);
         };
     }
 
@@ -101,7 +101,8 @@ export class CrestCore {
         const writer = new WireWriter();
         writeAppConfiguration(writer, configuration);
         const reply = await transport.create(fingerprint, writer.toBytes());
-        if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
+        if (reply.status === CoreStatus.rejected)
+            throw new CoreRejection(UnreadableReply.read("Creating the core", reply.bytes, readRejection));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, "Creating the core");
         return core;
     }
@@ -133,13 +134,19 @@ export class CrestCore {
         }
     }
 
+    /**
+     * Asks the core `question` and answers what it answered. A refusal
+     * rejects as a CoreRejection for the caller to handle; an answer that
+     * cannot be read is reported here, as an UnreadableReply naming the query.
+     */
     async query<Q extends Query>(question: Q): Promise<AnswerOfQuery<Q>> {
         const writer = new WireWriter();
         writeQuery(writer, question);
         const reply = await this.#transport.query(writer.toBytes());
-        if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
+        if (reply.status === CoreStatus.rejected)
+            throw new CoreRejection(UnreadableReply.read(question.$kind, reply.bytes, readRejection));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, question.$kind);
-        return readQueryAnswer(question, new WireReader(reply.bytes));
+        return UnreadableReply.read(question.$kind, reply.bytes, (reader) => readQueryAnswer(question, reader));
     }
 
     /**
@@ -153,7 +160,7 @@ export class CrestCore {
         writePageRequest(writer, request);
         const reply = await this.#transport.request(writer.toBytes());
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, request.$kind);
-        return readPageRequestAnswer(request, new WireReader(reply.bytes));
+        return UnreadableReply.read(request.$kind, reply.bytes, (reader) => readPageRequestAnswer(request, reader));
     }
 
     // #endregion
@@ -164,7 +171,8 @@ export class CrestCore {
         const writer = new WireWriter();
         writeEngineRegistration(writer, registration);
         const reply = await this.#transport.registerEngine(engineFingerprint, writer.toBytes());
-        if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
+        if (reply.status === CoreStatus.rejected)
+            throw new CoreRejection(UnreadableReply.read("Registering an engine", reply.bytes, readRejection));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, "Registering an engine");
         const handle = new DataView(reply.bytes.buffer, reply.bytes.byteOffset).getBigUint64(0, true);
         const engine = new RegisteredEngine(handle, this);
@@ -180,7 +188,8 @@ export class CrestCore {
         const writer = new WireWriter();
         writeEngineRegistration(writer, registration);
         const reply = await this.#transport.registerEngine(engineFingerprint, writer.toBytes());
-        if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
+        if (reply.status === CoreStatus.rejected)
+            throw new CoreRejection(UnreadableReply.read("Registering the native engine", reply.bytes, readRejection));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, "Registering the native engine");
     }
 
@@ -198,12 +207,17 @@ export class CrestCore {
 
     // #region Actions - Batches
 
+    /**
+     * Applies the changes `reply` carries, the core's answer to `what`, an
+     * intent's kind or a drain. A refusal rejects as a CoreRejection for the
+     * caller to handle; changes that cannot be read are reported here, as an
+     * UnreadableReply naming `what`.
+     */
     #applyBatch(reply: CoreReply, what: string): readonly Change[] {
-        if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
+        if (reply.status === CoreStatus.rejected)
+            throw new CoreRejection(UnreadableReply.read(what, reply.bytes, readRejection));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, what);
-        const reader = new WireReader(reply.bytes);
-        const changes = reader.readList(() => readChange(reader));
-        reader.ensureEnd();
+        const changes = UnreadableReply.read(what, reply.bytes, (reader) => reader.readList(() => readChange(reader)));
         this.state.apply(changes);
         return changes;
     }
