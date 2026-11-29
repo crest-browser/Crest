@@ -3649,6 +3649,8 @@ struct BorrowedWorkspaceRequiresSpace: Equatable, Sendable {
 }
 
 struct BrandColor: Equatable, Sendable {
+    static let matchTolerance: Double = 0.004
+
     var red: Double
     var green: Double
     var blue: Double

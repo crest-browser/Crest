@@ -9152,6 +9152,9 @@ export interface BrandColor {
     readonly blue: number;
     readonly alpha: number;
 }
+export const BrandColorStatics = Object.freeze({
+    matchTolerance: 0.004,
+});
 
 export interface BrandGradient {
     readonly colors: ColorPalette;
