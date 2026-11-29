@@ -400,6 +400,18 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.downloads.revealFile(action.downloadId);
     }
 
+    public showDownloadPreview(action: Actions.ShowDownloadPreview): void {
+        this.neverOffered(action);
+    }
+
+    public beginDownloadShare(action: Actions.BeginDownloadShare): void {
+        this.neverOffered(action);
+    }
+
+    public beginDownloadSaveToFiles(action: Actions.BeginDownloadSaveToFiles): void {
+        this.neverOffered(action);
+    }
+
     public promotePeekToSpace(action: Actions.PromotePeekToSpace): void {
         void this.parts.peek.promote(action.spaceId);
     }
