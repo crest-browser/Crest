@@ -55,6 +55,12 @@ internal sealed partial class Device {
     internal ShortcutsChanged Shortcuts(IReadOnlyList<ShortcutCommand> offered) =>
         new(shortcuts.Bindings(offered, platform), shortcuts.IsCustomized);
 
+    /// The binding for one `command` over `offered`, or null when `command` is
+    /// not offered. Takes the device lock.
+    internal ShortcutBinding? ShortcutBinding(ShortcutCommand command, IReadOnlyList<ShortcutCommand> offered) {
+        lock (gate) return Shortcuts(offered).Bindings.FirstOrDefault(binding => binding.Command == command);
+    }
+
     /// The chord `keys` spell, or `InvalidShortcut` for keys that can never be one.
     internal static ShortcutChord Chord(KeyCombination keys) =>
         ShortcutChord.Usable(keys) ?? throw new Rejected(new InvalidShortcut(keys));

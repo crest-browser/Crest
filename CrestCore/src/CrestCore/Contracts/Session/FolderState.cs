@@ -59,6 +59,10 @@ public sealed record FolderState(
     [Resolved]
     public BrandColor DisplayColor => Color ?? DefaultColor;
 
+    /// The folder as a menu that lists folders by their place draws it: its
+    /// own symbol in its color, as the Mac's `BrowserFolderArtwork`.
+    internal MenuIcon MenuArtwork => new TintedSymbolMenuIcon(DisplaySymbol, DisplayColor);
+
     /// Whether the folder goes when its last tab leaves it: a folder of the
     /// open tabs does, and a saved folder stays empty.
     internal bool GoesWhenEmptied => !Location.IsDurable;

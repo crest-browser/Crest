@@ -197,10 +197,7 @@ internal sealed class CommandExecution {
 
     /// Cleans `url` through `LinkToCopy` and formats its Markdown through
     /// `CopiedLink.Of`.
-    internal CopiedLink MakeCopiedLink(string url, string? title) {
-        string cleaned = new LinkToCopy(url).Answer(app);
-        return CopiedLink.Of(cleaned, title);
-    }
+    internal CopiedLink MakeCopiedLink(string url, string? title) => CopiedLink.FromUrl(app, url, title);
 
     #endregion
 }

@@ -84,5 +84,14 @@ public sealed partial record SpaceBranding(
         : symbol.Contains("sun", StringComparison.Ordinal) ? CrestSymbol.Sun
         : CrestSymbol.Mountain;
 
+    /// <summary>The look of the house this branding started from, or of its scheme
+    /// over its own crest and folders, or null when it started from neither.</summary>
+    internal SpaceBranding? StartingLook() {
+        if (Crest.StartingPresetId is not { } recorded) return null;
+        if (SpaceHouse.All.FirstOrDefault(house => string.Equals(house.Name, recorded, StringComparison.OrdinalIgnoreCase)) is { } house)
+            return house.Look;
+        return SpaceScheme.StartingPoint(this)?.Applying(this);
+    }
+
     #endregion
 }

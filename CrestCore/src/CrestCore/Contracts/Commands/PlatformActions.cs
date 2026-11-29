@@ -249,6 +249,11 @@ public sealed record ConfirmDeleteSpace(Guid SpaceId) : PlatformAction;
 /// Prompts the person to confirm deleting `SpaceId` along with its sub-Spaces.
 public sealed record ConfirmDeleteSpaceWithSubSpaces(Guid SpaceId) : PlatformAction;
 
+/// Starts the platform's device-owner authentication exchange
+/// (`BeginUnlockingSpace` / `FinishUnlockingSpace`) to unlock `SpaceId` and
+/// then set its access policy to `SpaceAccessPolicy.Open`.
+public sealed record BeginSpaceLockRemoval(Guid SpaceId) : PlatformAction;
+
 #endregion
 
 #region Sidebar Selection
@@ -293,5 +298,8 @@ public sealed record ConfirmRemoveExtension(Guid SpaceId, string ExtensionId) : 
 
 /// Refreshes toolbar extension actions after an extension change.
 public sealed record RefreshExtensionActions() : PlatformAction;
+
+/// Opens the side panel for `ExtensionId` in `SpaceId`.
+public sealed record OpenExtensionSidePanel(Guid SpaceId, string ExtensionId) : PlatformAction;
 
 #endregion

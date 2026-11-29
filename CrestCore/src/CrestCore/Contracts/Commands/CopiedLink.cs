@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// An address as Crest hands it to another app (the clipboard, a share sheet,
@@ -8,6 +10,11 @@ namespace CrestCore.Contracts;
 [NormalizedOnConstruction]
 public sealed record CopiedLink(string CleanedUrl, string Markdown) {
     #region Actions - Formatting
+
+    /// Cleans `url` through Super Copy (`LinkToCopy`) in `app` and formats its
+    /// Markdown with optional `title`.
+    internal static CopiedLink FromUrl(CrestApp app, string url, string? title) =>
+        Of(new LinkToCopy(url).Answer(app), title);
 
     /// A `CopiedLink` from an already-cleaned address and optional page or tab
     /// `title`, with Markdown escaped as on the Mac.

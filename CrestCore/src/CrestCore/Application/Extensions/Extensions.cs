@@ -51,6 +51,11 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     internal (SpaceState Space, Engine Engine) Reachable(Guid spaceId, EngineKind kind) =>
         Reach(spaceId, kind, out var refusal) ?? throw new Rejected(refusal!);
 
+    /// The refusal `Reachable` would throw for `spaceId` on `kind`, or null
+    /// when the Space's extensions may change there.
+    internal Rejection? Refusal(Guid spaceId, EngineKind kind) =>
+        Reach(spaceId, kind, out var refusal) is null ? refusal : null;
+
     /// The Space and engine `Reachable` answers, or null with the rule that
     /// refuses them.
     private (SpaceState Space, Engine Engine)? Reach(Guid spaceId, EngineKind kind, out Rejection? refusal) {

@@ -97,6 +97,46 @@ public sealed record SessionState(
     /// The group that holds the Space `spaceId` names, or null when none does.
     internal SpaceGroup? GroupOf(Guid spaceId) => Groups.FirstOrDefault(group => group.Members.Any(member => member.Id == spaceId));
 
+    /// The order of every Space with `spaceId` moved one place by `step`,
+    /// back for -1 and on for +1, or null when it cannot move that way, as the
+    /// Mac's `BrowserSpaceOrderActions` moves it: a primary moves its whole
+    /// group past the next group, a Sub-Space moves among its group's other
+    /// Sub-Spaces, and a Space being deleted moves nowhere and keeps its place
+    /// at the end.
+    internal IReadOnlyList<Guid>? MovedSpaceOrder(Guid spaceId, int step) {
+        if (PendingDeletion(spaceId) is not null) return null;
+        var groups = Groups.Select(group => group.Members.Select(member => member.Id).ToList()).ToList();
+        int groupIndex = groups.FindIndex(group => group.Contains(spaceId));
+        if (groupIndex < 0) return null;
+        int member = groups[groupIndex].IndexOf(spaceId);
+        if (member > 0) {
+            int target = member + step;
+            if (target <= 0 || target >= groups[groupIndex].Count) return null;
+            (groups[groupIndex][member], groups[groupIndex][target]) = (groups[groupIndex][target], groups[groupIndex][member]);
+        } else {
+            int target = groupIndex + step;
+            if (target < 0 || target >= groups.Count) return null;
+            (groups[groupIndex], groups[target]) = (groups[target], groups[groupIndex]);
+        }
+        return [.. groups.SelectMany(group => group), .. Spaces.Select(space => space.Id).Where(id => PendingDeletion(id) is not null)];
+    }
+
+    /// `spaces` in runs of consecutive Spaces that share a group, in the order
+    /// given, as a "Move to Space" menu separates them.
+    internal static IReadOnlyList<IReadOnlyList<SpaceState>> GroupedSpaces(IReadOnlyList<SpaceState> spaces) {
+        var runs = new List<IReadOnlyList<SpaceState>>();
+        var run = new List<SpaceState>();
+        foreach (var space in spaces) {
+            if (run.Count > 0 && (run[^1].PrimaryId ?? run[^1].Id) != (space.PrimaryId ?? space.Id)) {
+                runs.Add(run);
+                run = [];
+            }
+            run.Add(space);
+        }
+        if (run.Count > 0) runs.Add(run);
+        return runs;
+    }
+
     /// The session with each of `edited` in place of the Space of its id; the
     /// first of `edited` for an id wins. A Space as its sidebar shows it (see
     /// `Viewed`) goes back to being stored: its own hidden pinned tabs stay as

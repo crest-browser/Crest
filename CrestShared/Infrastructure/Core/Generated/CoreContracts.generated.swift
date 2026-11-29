@@ -1948,6 +1948,31 @@ enum EnginePresentation: Equatable, Sendable {
 
 /// A `MenuChoice` value carried by the core.
 enum MenuChoice: Equatable, Sendable {
+    case appMenuChoice(AppMenuChoice)
+    case extensionMenuChoice(ExtensionMenuChoice)
+    case folderMenuChoice(FolderMenuChoice)
+    case folderToFolderChoice(FolderToFolderChoice)
+    case folderToSpaceChoice(FolderToSpaceChoice)
+    case forgetSitePermissionChoice(ForgetSitePermissionChoice)
+    case historyEntryChoice(HistoryEntryChoice)
+    case joinSpaceGroupChoice(JoinSpaceGroupChoice)
+    case menuCommandChoice(MenuCommandChoice)
+    case openInEngineChoice(OpenInEngineChoice)
+    case peekDestinationChoice(PeekDestinationChoice)
+    case selectionMenuChoice(SelectionMenuChoice)
+    case selectionToFolderChoice(SelectionToFolderChoice)
+    case selectionToSpaceChoice(SelectionToSpaceChoice)
+    case setupSpaceMenuChoice(SetupSpaceMenuChoice)
+    case shortcutMenuChoice(ShortcutMenuChoice)
+    case shortcutPreferenceChoice(ShortcutPreferenceChoice)
+    case sitePermissionChoice(SitePermissionChoice)
+    case spaceMenuChoice(SpaceMenuChoice)
+    case splitGroupMenuChoice(SplitGroupMenuChoice)
+    case switchSpaceChoice(SwitchSpaceChoice)
+    case tabMenuChoice(TabMenuChoice)
+    case tabToFolderChoice(TabToFolderChoice)
+    case tabToSpaceChoice(TabToSpaceChoice)
+    case websiteDataChoice(WebsiteDataChoice)
 }
 
 /// A `MenuIcon` value carried by the core.
@@ -2022,6 +2047,7 @@ enum PlatformAction: Equatable, Sendable {
     case addTabToSidebarSelection(AddTabToSidebarSelection)
     case applyPageZoom(ApplyPageZoom)
     case beginFolderRename(BeginFolderRename)
+    case beginSpaceLockRemoval(BeginSpaceLockRemoval)
     case beginSpaceRename(BeginSpaceRename)
     case beginSplitGroupRename(BeginSplitGroupRename)
     case beginTabRename(BeginTabRename)
@@ -2048,6 +2074,7 @@ enum PlatformAction: Equatable, Sendable {
     case hideCompactToolbar(HideCompactToolbar)
     case openBlankWindow(OpenBlankWindow)
     case openDownloadFile(OpenDownloadFile)
+    case openExtensionSidePanel(OpenExtensionSidePanel)
     case openGettingStarted(OpenGettingStarted)
     case openLocalFile(OpenLocalFile)
     case openLocationPalette(OpenLocationPalette)
@@ -2105,6 +2132,7 @@ protocol PlatformActionPerformer {
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection)
     func applyPageZoom(_ value: ApplyPageZoom)
     func beginFolderRename(_ value: BeginFolderRename)
+    func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval)
     func beginSpaceRename(_ value: BeginSpaceRename)
     func beginSplitGroupRename(_ value: BeginSplitGroupRename)
     func beginTabRename(_ value: BeginTabRename)
@@ -2131,6 +2159,7 @@ protocol PlatformActionPerformer {
     func hideCompactToolbar(_ value: HideCompactToolbar)
     func openBlankWindow(_ value: OpenBlankWindow)
     func openDownloadFile(_ value: OpenDownloadFile)
+    func openExtensionSidePanel(_ value: OpenExtensionSidePanel)
     func openGettingStarted(_ value: OpenGettingStarted)
     func openLocalFile(_ value: OpenLocalFile)
     func openLocationPalette(_ value: OpenLocationPalette)
@@ -2188,6 +2217,7 @@ extension PlatformAction {
         case .addTabToSidebarSelection(let value): performer.addTabToSidebarSelection(value)
         case .applyPageZoom(let value): performer.applyPageZoom(value)
         case .beginFolderRename(let value): performer.beginFolderRename(value)
+        case .beginSpaceLockRemoval(let value): performer.beginSpaceLockRemoval(value)
         case .beginSpaceRename(let value): performer.beginSpaceRename(value)
         case .beginSplitGroupRename(let value): performer.beginSplitGroupRename(value)
         case .beginTabRename(let value): performer.beginTabRename(value)
@@ -2214,6 +2244,7 @@ extension PlatformAction {
         case .hideCompactToolbar(let value): performer.hideCompactToolbar(value)
         case .openBlankWindow(let value): performer.openBlankWindow(value)
         case .openDownloadFile(let value): performer.openDownloadFile(value)
+        case .openExtensionSidePanel(let value): performer.openExtensionSidePanel(value)
         case .openGettingStarted(let value): performer.openGettingStarted(value)
         case .openLocalFile(let value): performer.openLocalFile(value)
         case .openLocationPalette(let value): performer.openLocationPalette(value)
@@ -2940,6 +2971,10 @@ struct AppConfiguration: Equatable, Sendable {
     let filterResourcesURL: String?
 }
 
+struct AppMenuChoice: Equatable, Sendable {
+    let action: AppMenuAction
+}
+
 struct AppPreferences: Equatable, Sendable {
     static let `default` = AppPreferences(
         startup: StartupBehavior.showStartPage,
@@ -3270,6 +3305,10 @@ struct BeginImportCommit: Intent, SetupFlowIntent, Equatable, Sendable {
 struct BeginReopeningPages: Intent, WindowIntent, Equatable, Sendable {
 }
 
+struct BeginSpaceLockRemoval: Equatable, Sendable {
+    let spaceID: UUID
+}
+
 struct BeginSpaceRename: Equatable, Sendable {
     let spaceID: UUID
 }
@@ -3586,6 +3625,11 @@ struct ChooseExternalLinkDestination: Intent, LinkIntent, Equatable, Sendable {
 struct ChooseImportDestination: Intent, SetupFlowIntent, Equatable, Sendable {
     let sourceSpaceID: UUID
     let destinationSpaceID: UUID?
+}
+
+struct ChooseMenuEntry: Intent, Equatable, Sendable {
+    let choice: MenuChoice
+    let context: CommandContext
 }
 
 struct ChoosePeekModifier: Intent, LinkIntent, Equatable, Sendable {
@@ -5189,6 +5233,13 @@ struct ExtensionInstalled: EngineEvent, ExtensionEvent, Equatable, Sendable {
     let profileID: UUID
 }
 
+struct ExtensionMenuChoice: Equatable, Sendable {
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+    let action: ExtensionMenuAction
+}
+
 struct ExtensionNotChangeable: Equatable, Sendable {
     let extensionID: String
 
@@ -5426,6 +5477,13 @@ struct FolderLimitReached: Equatable, Sendable {
     let limit: Int
 }
 
+struct FolderMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let action: FolderMenuAction
+}
+
 struct FolderState: Equatable, Sendable, Identifiable {
     static let maximumDepth: Int = 16
     static let defaultSymbol: String = "folder"
@@ -5501,6 +5559,20 @@ struct FolderTabsAround: Intent, SessionIntent, Equatable, Sendable {
     let isGroup: Bool
 }
 
+struct FolderToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let destinationFolderID: UUID
+}
+
+struct FolderToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let folderID: UUID
+    let destinationSpaceID: UUID
+}
+
 struct FoldersChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -5525,6 +5597,10 @@ struct ForgetPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
     let windowID: UUID
     let row: PaletteRow.Seed
     let spaceID: UUID?
+}
+
+struct ForgetSitePermissionChoice: Equatable, Sendable {
+    let recordID: UUID
 }
 
 struct FormField: Equatable, Sendable {
@@ -5635,6 +5711,11 @@ struct HistoryChanged: CoreChange, Equatable, Sendable {
     let recorded: [HistoryEntryState]
     let removed: [UUID]
     let order: [UUID]?
+}
+
+struct HistoryEntryChoice: Equatable, Sendable {
+    let pageID: UUID
+    let entryID: UUID
 }
 
 struct HistoryEntryState: Equatable, Sendable, Identifiable {
@@ -6101,6 +6182,12 @@ struct JoinSpace: Intent, SessionIntent, Equatable, Sendable {
     let groupSpaceID: UUID
 }
 
+struct JoinSpaceGroupChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let primaryID: UUID
+}
+
 struct JoinSplit: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -6482,6 +6569,10 @@ struct MenuActionRow: Equatable, Sendable {
     let isDestructive: Bool
     let keys: KeyCombination?
     let isOptionAlternate: Bool
+}
+
+struct MenuCommandChoice: Equatable, Sendable {
+    let command: ShortcutCommand
 }
 
 struct MenuNoteRow: Equatable, Sendable {
@@ -6914,7 +7005,17 @@ struct OpenDownloadFile: Equatable, Sendable {
     let downloadID: UUID
 }
 
+struct OpenExtensionSidePanel: Equatable, Sendable {
+    let spaceID: UUID
+    let extensionID: String
+}
+
 struct OpenGettingStarted: Equatable, Sendable {
+}
+
+struct OpenInEngineChoice: Equatable, Sendable {
+    let pageID: UUID
+    let engine: EngineKind
 }
 
 struct OpenInspector: PageRequest, Equatable, Sendable {
@@ -7713,6 +7814,11 @@ struct PauseDownload: Intent, DownloadIntent, Equatable, Sendable {
 struct PauseEngineDownload: Equatable, Sendable {
     let profileID: UUID
     let downloadID: String
+}
+
+struct PeekDestinationChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
 }
 
 struct PeekRequested: Equatable, Sendable {
@@ -8685,6 +8791,13 @@ struct SelectionHoldsFolders: Equatable, Sendable {
     }
 }
 
+struct SelectionMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let action: SelectionMenuAction
+}
+
 struct SelectionPreview: Query, Equatable, Sendable {
     typealias Answer = SelectedTabs
 
@@ -8705,6 +8818,20 @@ struct SelectionSearch: Query, Equatable, Sendable {
 struct SelectionSearchAnswer: Equatable, Sendable {
     let url: String?
     let engineTitle: String
+}
+
+struct SelectionToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let folderID: UUID
+}
+
+struct SelectionToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destinationSpaceID: UUID
 }
 
 struct SendPermission: Equatable, Sendable {
@@ -9126,6 +9253,12 @@ struct SetupReviewSpace: Equatable, Sendable {
     let broughtExtensions: [ImportExtension]
 }
 
+struct SetupSpaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let action: SetupSpaceMenuAction
+}
+
 struct SetupSummary: Equatable, Sendable {
     let isImport: Bool
     let tabCount: Int
@@ -9181,6 +9314,16 @@ struct ShortcutDefault: Equatable, Sendable {
 
 struct ShortcutInUse: Equatable, Sendable {
     let commands: [ShortcutCommand]
+}
+
+struct ShortcutMenuChoice: Equatable, Sendable {
+    let command: ShortcutCommand
+    let action: ShortcutMenuAction
+}
+
+struct ShortcutPreferenceChoice: Equatable, Sendable {
+    let command: ShortcutCommand
+    let preference: ShortcutPreference
 }
 
 struct ShortcutsChanged: CoreChange, Equatable, Sendable {
@@ -9390,6 +9533,14 @@ struct SiteOrigin: Hashable, Sendable {
 
 struct SitePermissionAnswer: Equatable, Sendable {
     let decision: SitePermissionDecision
+}
+
+struct SitePermissionChoice: Equatable, Sendable {
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let permission: SitePermission
+    let detail: String?
+    let action: SitePermissionMenuAction
 }
 
 struct SitePermissionLimitReached: Equatable, Sendable {
@@ -9661,6 +9812,12 @@ struct SpaceMembership: Equatable, Sendable {
     var modifiedAt: Date
 }
 
+struct SpaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let action: SpaceMenuAction
+}
+
 struct SpaceProfileChanged: Equatable, Sendable {
     let spaceID: UUID
 
@@ -9807,6 +9964,13 @@ struct SplitColumnShares: Equatable, Sendable {
 struct SplitDropTarget: Equatable, Sendable {
     let tabID: UUID
     let refusal: Rejection?
+}
+
+struct SplitGroupMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let groupID: UUID
+    let action: SplitGroupMenuAction
 }
 
 struct SplitGroupState: Equatable, Sendable, Identifiable {
@@ -10065,6 +10229,11 @@ struct SwipeNeighbors: Query, Equatable, Sendable {
     let windowID: UUID
 }
 
+struct SwitchSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+}
+
 struct SymbolMenuIcon: Equatable, Sendable {
     let symbol: String
 }
@@ -10181,6 +10350,13 @@ struct TabLimitReached: Equatable, Sendable {
     let limit: Int
 }
 
+struct TabMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let action: TabMenuAction
+}
+
 struct TabPagePutAway: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -10291,6 +10467,20 @@ struct TabState: Equatable, Sendable, Identifiable {
             savedIconAccent: savedIconAccent
         )
     }
+}
+
+struct TabToFolderChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let folderID: UUID
+}
+
+struct TabToSpaceChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let destinationSpaceID: UUID
 }
 
 struct TabsChanged: CoreChange, Equatable, Sendable {
@@ -10632,6 +10822,12 @@ struct WebPagesOnly: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("This action requires webpage tabs. Deselect built-in pages first.")
     }
+}
+
+struct WebsiteDataChoice: Equatable, Sendable {
+    let profileID: UUID
+    let ephemeral: Bool
+    let site: String
 }
 
 struct WebsiteDataRead: CoreChange, Equatable, Sendable {
@@ -11468,6 +11664,93 @@ struct AgentActivityKind: Hashable, Sendable {
             self.name = name
             self.title = title
             self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `AppMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct AppMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var keys: KeyCombination? { facts.keys }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, keys: KeyCombination?) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, keys: keys)
+    }
+
+    static let about = AppMenuAction(
+        tag: 0,
+        name: "about",
+        label: MenuLabel.aboutCrest,
+        symbol: "info.circle",
+        keys: nil
+    )
+    static let checkForUpdates = AppMenuAction(
+        tag: 1,
+        name: "checkForUpdates",
+        label: MenuLabel.checkForUpdates,
+        symbol: "arrow.triangle.2.circlepath",
+        keys: nil
+    )
+    static let settings = AppMenuAction(
+        tag: 2,
+        name: "settings",
+        label: MenuLabel.settingsEllipsis,
+        symbol: "gearshape",
+        keys: KeyCombination(key: ",", isSpecialKey: false, modifiers: [.command])
+    )
+    static let stopAllAgents = AppMenuAction(
+        tag: 3,
+        name: "stopAllAgents",
+        label: MenuLabel.stopAllAgents,
+        symbol: "stop.circle",
+        keys: nil
+    )
+    static let gettingStarted = AppMenuAction(
+        tag: 4,
+        name: "gettingStarted",
+        label: MenuLabel.gettingStartedWithCrest,
+        symbol: "graduationcap",
+        keys: nil
+    )
+    static let translatePage = AppMenuAction(
+        tag: 5,
+        name: "translatePage",
+        label: MenuLabel.translatePage,
+        symbol: "translate",
+        keys: nil
+    )
+
+    static let all: [AppMenuAction] = [about, checkForUpdates, settings, stopAllAgents, gettingStarted, translatePage]
+
+    static func named(_ name: String?) -> AppMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: AppMenuAction, rhs: AppMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let keys: KeyCombination?
+
+        init(name: String, label: MenuLabel, symbol: String, keys: KeyCombination?) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.keys = keys
         }
     }
 }
@@ -18536,6 +18819,119 @@ struct ExtensionInstallStage: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ExtensionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct ExtensionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol)
+    }
+
+    static let openSidePanel = ExtensionMenuAction(
+        tag: 0,
+        name: "openSidePanel",
+        label: MenuLabel.openSidePanel,
+        symbol: "sidebar.right"
+    )
+    static let extensionSettings = ExtensionMenuAction(
+        tag: 1,
+        name: "extensionSettings",
+        label: MenuLabel.extensionSettings,
+        symbol: "gearshape"
+    )
+    static let pinToToolbar = ExtensionMenuAction(
+        tag: 2,
+        name: "pinToToolbar",
+        label: MenuLabel.pinToToolbar,
+        symbol: "pin"
+    )
+    static let unpinFromToolbar = ExtensionMenuAction(
+        tag: 3,
+        name: "unpinFromToolbar",
+        label: MenuLabel.unpinFromToolbar,
+        symbol: "pin.slash"
+    )
+    static let disableExtension = ExtensionMenuAction(
+        tag: 4,
+        name: "disableExtension",
+        label: MenuLabel.disableExtension,
+        symbol: "nosign"
+    )
+    static let enableExtension = ExtensionMenuAction(
+        tag: 5,
+        name: "enableExtension",
+        label: MenuLabel.enableExtension,
+        symbol: "checkmark.circle"
+    )
+    static let manageExtension = ExtensionMenuAction(
+        tag: 6,
+        name: "manageExtension",
+        label: MenuLabel.manageExtension,
+        symbol: "slider.horizontal.3"
+    )
+    static let manageExtensions = ExtensionMenuAction(
+        tag: 7,
+        name: "manageExtensions",
+        label: MenuLabel.manageExtensions,
+        symbol: "puzzlepiece.extension"
+    )
+    static let viewOnChromeWebStore = ExtensionMenuAction(
+        tag: 8,
+        name: "viewOnChromeWebStore",
+        label: MenuLabel.viewOnChromeWebStore,
+        symbol: "bag"
+    )
+    static let removeExtension = ExtensionMenuAction(
+        tag: 9,
+        name: "removeExtension",
+        label: MenuLabel.removeExtension,
+        symbol: "trash"
+    )
+
+    static let all: [ExtensionMenuAction] = [
+        openSidePanel,
+        extensionSettings,
+        pinToToolbar,
+        unpinFromToolbar,
+        disableExtension,
+        enableExtension,
+        manageExtension,
+        manageExtensions,
+        viewOnChromeWebStore,
+        removeExtension
+    ]
+
+    static func named(_ name: String?) -> ExtensionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionMenuAction, rhs: ExtensionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+
+        init(name: String, label: MenuLabel, symbol: String) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+        }
+    }
+}
+
 /// The members of the core's `ExternalLinkDestination`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `space`.
 struct ExternalLinkDestination: Hashable, Sendable {
@@ -19015,6 +19411,188 @@ struct FilterListGroup: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `FolderMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct FolderMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let newNestedFolder = FolderMenuAction(
+        tag: 0,
+        name: "newNestedFolder",
+        label: MenuLabel.newNestedFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let renameFolder = FolderMenuAction(
+        tag: 1,
+        name: "renameFolder",
+        label: MenuLabel.renameFolder,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let renameGroup = FolderMenuAction(
+        tag: 2,
+        name: "renameGroup",
+        label: MenuLabel.renameGroup,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let folderIcon = FolderMenuAction(
+        tag: 3,
+        name: "folderIcon",
+        label: MenuLabel.folderIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let folderColor = FolderMenuAction(
+        tag: 4,
+        name: "folderColor",
+        label: MenuLabel.folderColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let groupColor = FolderMenuAction(
+        tag: 5,
+        name: "groupColor",
+        label: MenuLabel.groupColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let convertToGroup = FolderMenuAction(
+        tag: 6,
+        name: "convertToGroup",
+        label: MenuLabel.convertToGroup,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let convertToFolder = FolderMenuAction(
+        tag: 7,
+        name: "convertToFolder",
+        label: MenuLabel.convertToFolder,
+        symbol: "folder",
+        isDestructive: false
+    )
+    static let moveToSavedTabs = FolderMenuAction(
+        tag: 8,
+        name: "moveToSavedTabs",
+        label: MenuLabel.moveToSavedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveGroupToSavedTabs = FolderMenuAction(
+        tag: 9,
+        name: "moveGroupToSavedTabs",
+        label: MenuLabel.moveToSavedTabsAsFolder,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = FolderMenuAction(
+        tag: 10,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let moveToTopLevel = FolderMenuAction(
+        tag: 11,
+        name: "moveToTopLevel",
+        label: MenuLabel.topLevel,
+        symbol: "rectangle.topthird.inset.filled",
+        isDestructive: false
+    )
+    static let archiveTabs = FolderMenuAction(
+        tag: 12,
+        name: "archiveTabs",
+        label: MenuLabel.archiveTabs,
+        symbol: "archivebox",
+        isDestructive: false
+    )
+    static let deleteFolder = FolderMenuAction(
+        tag: 13,
+        name: "deleteFolder",
+        label: MenuLabel.deleteFolder,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let ungroup = FolderMenuAction(
+        tag: 14,
+        name: "ungroup",
+        label: MenuLabel.ungroup,
+        symbol: "rectangle.stack.badge.minus",
+        isDestructive: false
+    )
+    static let addToSelection = FolderMenuAction(
+        tag: 15,
+        name: "addToSelection",
+        label: MenuLabel.addToSelection,
+        symbol: "plus.circle",
+        isDestructive: false
+    )
+    static let selectAllItems = FolderMenuAction(
+        tag: 16,
+        name: "selectAllItems",
+        label: MenuLabel.selectAllItems,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+
+    static let all: [FolderMenuAction] = [
+        newNestedFolder,
+        renameFolder,
+        renameGroup,
+        folderIcon,
+        folderColor,
+        groupColor,
+        convertToGroup,
+        convertToFolder,
+        moveToSavedTabs,
+        moveGroupToSavedTabs,
+        moveToCurrentTabs,
+        moveToTopLevel,
+        archiveTabs,
+        deleteFolder,
+        ungroup,
+        addToSelection,
+        selectAllItems
+    ]
+
+    static func named(_ name: String?) -> FolderMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FolderMenuAction, rhs: FolderMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
 /// The members of the core's `FormInputType`. A member's wire tag is its index in `all`.
 struct FormInputType: Hashable, Sendable {
     let tag: Int
@@ -19098,6 +19676,47 @@ struct FormPurpose: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `HistoryMenuDirection`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `entries`.
+struct HistoryMenuDirection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var emptyLabel: MenuLabel { facts.emptyLabel }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, emptyLabel: MenuLabel) {
+        self.tag = tag
+        facts = Facts(name: name, emptyLabel: emptyLabel)
+    }
+
+    static let back = HistoryMenuDirection(tag: 0, name: "back", emptyLabel: MenuLabel.noEarlierPages)
+    static let forward = HistoryMenuDirection(tag: 1, name: "forward", emptyLabel: MenuLabel.noLaterPages)
+
+    static let all: [HistoryMenuDirection] = [back, forward]
+
+    static func named(_ name: String?) -> HistoryMenuDirection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: HistoryMenuDirection, rhs: HistoryMenuDirection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let emptyLabel: MenuLabel
+
+        init(name: String, emptyLabel: MenuLabel) {
+            self.name = name
+            self.emptyLabel = emptyLabel
         }
     }
 }
@@ -20153,8 +20772,479 @@ struct MenuLabel: Hashable, Sendable {
         text: LocalizedStringResource("%lld tabs selected")
     )
     static let deleteSpace = MenuLabel(tag: 5, name: "deleteSpace", text: LocalizedStringResource("Delete “%@”…"))
+    static let renameTab = MenuLabel(tag: 6, name: "renameTab", text: LocalizedStringResource("Rename Tab…"))
+    static let editTab = MenuLabel(tag: 7, name: "editTab", text: LocalizedStringResource("Edit Tab"))
+    static let replaceWithCurrentURL = MenuLabel(
+        tag: 8,
+        name: "replaceWithCurrentUrl",
+        text: LocalizedStringResource("Replace with Current URL")
+    )
+    static let returnToSavedURL = MenuLabel(
+        tag: 9,
+        name: "returnToSavedUrl",
+        text: LocalizedStringResource("Return to Saved URL")
+    )
+    static let pullNewIcon = MenuLabel(tag: 10, name: "pullNewIcon", text: LocalizedStringResource("Pull New Icon"))
+    static let clearIcon = MenuLabel(tag: 11, name: "clearIcon", text: LocalizedStringResource("Clear Icon"))
+    static let changeIcon = MenuLabel(tag: 12, name: "changeIcon", text: LocalizedStringResource("Change Icon…"))
+    static let unpinTab = MenuLabel(tag: 13, name: "unpinTab", text: LocalizedStringResource("Unpin Tab"))
+    static let unsaveTab = MenuLabel(tag: 14, name: "unsaveTab", text: LocalizedStringResource("Unsave Tab"))
+    static let saveTab = MenuLabel(tag: 15, name: "saveTab", text: LocalizedStringResource("Save Tab"))
+    static let addToGroup = MenuLabel(tag: 16, name: "addToGroup", text: LocalizedStringResource("Add to Group"))
+    static let newGroup = MenuLabel(tag: 17, name: "newGroup", text: LocalizedStringResource("New Group"))
+    static let addToCurrentTabsFolder = MenuLabel(
+        tag: 18,
+        name: "addToCurrentTabsFolder",
+        text: LocalizedStringResource("Add to Current Tabs Folder")
+    )
+    static let newFolder = MenuLabel(tag: 19, name: "newFolder", text: LocalizedStringResource("New Folder"))
+    static let removeFromFolder = MenuLabel(
+        tag: 20,
+        name: "removeFromFolder",
+        text: LocalizedStringResource("Remove from Folder")
+    )
+    static let removeFromGroup = MenuLabel(
+        tag: 21,
+        name: "removeFromGroup",
+        text: LocalizedStringResource("Remove from Group")
+    )
+    static let saveInFolder = MenuLabel(tag: 22, name: "saveInFolder", text: LocalizedStringResource("Save in Folder"))
+    static let savedTabs = MenuLabel(tag: 23, name: "savedTabs", text: LocalizedStringResource("Saved Tabs"))
+    static let moveToCurrentTabs = MenuLabel(
+        tag: 24,
+        name: "moveToCurrentTabs",
+        text: LocalizedStringResource("Move to Current Tabs")
+    )
+    static let moveToSpace = MenuLabel(tag: 25, name: "moveToSpace", text: LocalizedStringResource("Move to Space"))
+    static let splitWithCurrentTab = MenuLabel(
+        tag: 26,
+        name: "splitWithCurrentTab",
+        text: LocalizedStringResource("Split with Current Tab")
+    )
+    static let moveLeft = MenuLabel(tag: 27, name: "moveLeft", text: LocalizedStringResource("Move Left"))
+    static let moveRight = MenuLabel(tag: 28, name: "moveRight", text: LocalizedStringResource("Move Right"))
+    static let removeFromSplit = MenuLabel(
+        tag: 29,
+        name: "removeFromSplit",
+        text: LocalizedStringResource("Remove from Split")
+    )
+    static let keepLoaded = MenuLabel(tag: 30, name: "keepLoaded", text: LocalizedStringResource("Keep Loaded"))
+    static let stopKeepingLoaded = MenuLabel(
+        tag: 31,
+        name: "stopKeepingLoaded",
+        text: LocalizedStringResource("Stop Keeping Loaded")
+    )
+    static let unloadTab = MenuLabel(tag: 32, name: "unloadTab", text: LocalizedStringResource("Unload Tab"))
+    static let closeTab = MenuLabel(tag: 33, name: "closeTab", text: LocalizedStringResource("Close Tab"))
+    static let duplicateTab = MenuLabel(tag: 34, name: "duplicateTab", text: LocalizedStringResource("Duplicate Tab"))
+    static let deleteTab = MenuLabel(tag: 35, name: "deleteTab", text: LocalizedStringResource("Delete Tab"))
+    static let addToSelection = MenuLabel(
+        tag: 36,
+        name: "addToSelection",
+        text: LocalizedStringResource("Add to Selection")
+    )
+    static let selectAllTabs = MenuLabel(
+        tag: 37,
+        name: "selectAllTabs",
+        text: LocalizedStringResource("Select All Tabs")
+    )
+    static let newNestedFolder = MenuLabel(
+        tag: 38,
+        name: "newNestedFolder",
+        text: LocalizedStringResource("New Nested Folder")
+    )
+    static let renameFolder = MenuLabel(tag: 39, name: "renameFolder", text: LocalizedStringResource("Rename Folder"))
+    static let renameGroup = MenuLabel(tag: 40, name: "renameGroup", text: LocalizedStringResource("Rename Group"))
+    static let folderIcon = MenuLabel(tag: 41, name: "folderIcon", text: LocalizedStringResource("Folder Icon…"))
+    static let folderColor = MenuLabel(tag: 42, name: "folderColor", text: LocalizedStringResource("Folder Color…"))
+    static let groupColor = MenuLabel(tag: 43, name: "groupColor", text: LocalizedStringResource("Group Color…"))
+    static let convertToGroup = MenuLabel(
+        tag: 44,
+        name: "convertToGroup",
+        text: LocalizedStringResource("Convert to Group")
+    )
+    static let convertToFolder = MenuLabel(
+        tag: 45,
+        name: "convertToFolder",
+        text: LocalizedStringResource("Convert to Folder")
+    )
+    static let moveToSavedTabs = MenuLabel(
+        tag: 46,
+        name: "moveToSavedTabs",
+        text: LocalizedStringResource("Move to Saved Tabs")
+    )
+    static let moveToSavedTabsAsFolder = MenuLabel(
+        tag: 47,
+        name: "moveToSavedTabsAsFolder",
+        text: LocalizedStringResource("Move to Saved Tabs as Folder")
+    )
+    static let moveToFolder = MenuLabel(tag: 48, name: "moveToFolder", text: LocalizedStringResource("Move to Folder"))
+    static let topLevel = MenuLabel(tag: 49, name: "topLevel", text: LocalizedStringResource("Top Level"))
+    static let currentTabs = MenuLabel(tag: 50, name: "currentTabs", text: LocalizedStringResource("Current Tabs"))
+    static let folderPath = MenuLabel(
+        tag: 51,
+        name: "folderPath",
+        text: LocalizedStringResource("%@ › %@", comment: "A folder in a menu: the section that holds it, then the folders around it and its name.")
+    )
+    static let archiveTabs = MenuLabel(tag: 52, name: "archiveTabs", text: LocalizedStringResource("Archive Tabs"))
+    static let deleteFolder = MenuLabel(tag: 53, name: "deleteFolder", text: LocalizedStringResource("Delete Folder"))
+    static let ungroup = MenuLabel(tag: 54, name: "ungroup", text: LocalizedStringResource("Ungroup"))
+    static let selectAllItems = MenuLabel(
+        tag: 55,
+        name: "selectAllItems",
+        text: LocalizedStringResource("Select All Items")
+    )
+    static let itemsSelected = MenuLabel(
+        tag: 56,
+        name: "itemsSelected",
+        text: LocalizedStringResource("%lld items selected")
+    )
+    static let copyLinkURLs = MenuLabel(tag: 57, name: "copyLinkUrls", text: LocalizedStringResource("Copy Link URLs"))
+    static let unpinTabs = MenuLabel(tag: 58, name: "unpinTabs", text: LocalizedStringResource("Unpin %lld Tabs"))
+    static let saveTabs = MenuLabel(tag: 59, name: "saveTabs", text: LocalizedStringResource("Save %lld Tabs"))
+    static let unsaveTabs = MenuLabel(tag: 60, name: "unsaveTabs", text: LocalizedStringResource("Unsave %lld Tabs"))
+    static let moveToGroup = MenuLabel(tag: 61, name: "moveToGroup", text: LocalizedStringResource("Move to Group"))
+    static let newCurrentTabsFolder = MenuLabel(
+        tag: 62,
+        name: "newCurrentTabsFolder",
+        text: LocalizedStringResource("New Current Tabs Folder")
+    )
+    static let newSavedFolder = MenuLabel(
+        tag: 63,
+        name: "newSavedFolder",
+        text: LocalizedStringResource("New Saved Folder")
+    )
+    static let combineInSplitView = MenuLabel(
+        tag: 64,
+        name: "combineInSplitView",
+        text: LocalizedStringResource("Combine in Split View")
+    )
+    static let separateSelectedSplits = MenuLabel(
+        tag: 65,
+        name: "separateSelectedSplits",
+        text: LocalizedStringResource("Separate Selected Splits")
+    )
+    static let keepPagesLoaded = MenuLabel(
+        tag: 66,
+        name: "keepPagesLoaded",
+        text: LocalizedStringResource("Keep Pages Loaded")
+    )
+    static let stopKeepingPagesLoaded = MenuLabel(
+        tag: 67,
+        name: "stopKeepingPagesLoaded",
+        text: LocalizedStringResource("Stop Keeping Pages Loaded")
+    )
+    static let duplicateTabs = MenuLabel(
+        tag: 68,
+        name: "duplicateTabs",
+        text: LocalizedStringResource("Duplicate %lld Tabs")
+    )
+    static let unloadPages = MenuLabel(tag: 69, name: "unloadPages", text: LocalizedStringResource("Unload %lld Pages"))
+    static let archiveSelectedTabs = MenuLabel(
+        tag: 70,
+        name: "archiveSelectedTabs",
+        text: LocalizedStringResource("Archive Selected Tabs")
+    )
+    static let deleteTabs = MenuLabel(tag: 71, name: "deleteTabs", text: LocalizedStringResource("Delete %lld Tabs"))
+    static let deselectAll = MenuLabel(tag: 72, name: "deselectAll", text: LocalizedStringResource("Deselect All"))
+    static let renameSplitView = MenuLabel(
+        tag: 73,
+        name: "renameSplitView",
+        text: LocalizedStringResource("Rename Split View…")
+    )
+    static let changeColor = MenuLabel(tag: 74, name: "changeColor", text: LocalizedStringResource("Change Color…"))
+    static let separateAllTabs = MenuLabel(
+        tag: 75,
+        name: "separateAllTabs",
+        text: LocalizedStringResource("Separate All Tabs")
+    )
+    static let closeSplit = MenuLabel(tag: 76, name: "closeSplit", text: LocalizedStringResource("Close Split"))
+    static let tidyOpenTabs = MenuLabel(tag: 77, name: "tidyOpenTabs", text: LocalizedStringResource("Tidy Open Tabs"))
+    static let passwordsOffInPrivateBrowsing = MenuLabel(
+        tag: 78,
+        name: "passwordsOffInPrivateBrowsing",
+        text: LocalizedStringResource("Passwords Off in Private Browsing")
+    )
+    static let passwords = MenuLabel(tag: 79, name: "passwords", text: LocalizedStringResource("Passwords"))
+    static let closePrivateTabs = MenuLabel(
+        tag: 80,
+        name: "closePrivateTabs",
+        text: LocalizedStringResource("Close Private Tabs")
+    )
+    static let settings = MenuLabel(tag: 81, name: "settings", text: LocalizedStringResource("Settings"))
+    static let editSpace = MenuLabel(tag: 82, name: "editSpace", text: LocalizedStringResource("Edit Space…"))
+    static let newSpace = MenuLabel(tag: 83, name: "newSpace", text: LocalizedStringResource("New Space…"))
+    static let newSubSpace = MenuLabel(tag: 84, name: "newSubSpace", text: LocalizedStringResource("New Sub-Space"))
+    static let rename = MenuLabel(tag: 85, name: "rename", text: LocalizedStringResource("Rename"))
+    static let editCrest = MenuLabel(tag: 86, name: "editCrest", text: LocalizedStringResource("Edit Crest…"))
+    static let moveUp = MenuLabel(tag: 87, name: "moveUp", text: LocalizedStringResource("Move Up"))
+    static let moveDown = MenuLabel(tag: 88, name: "moveDown", text: LocalizedStringResource("Move Down"))
+    static let separateFromSpace = MenuLabel(
+        tag: 89,
+        name: "separateFromSpace",
+        text: LocalizedStringResource("Separate from “%@”…")
+    )
+    static let makeSubSpaceOf = MenuLabel(
+        tag: 90,
+        name: "makeSubSpaceOf",
+        text: LocalizedStringResource("Make Sub-Space of")
+    )
+    static let lockSpace = MenuLabel(tag: 91, name: "lockSpace", text: LocalizedStringResource("Lock Space"))
+    static let deleteSpaceAndSubSpaces = MenuLabel(
+        tag: 92,
+        name: "deleteSpaceAndSubSpaces",
+        text: LocalizedStringResource("Delete “%@” and Its Sub-Spaces…")
+    )
+    static let resetAppearance = MenuLabel(
+        tag: 93,
+        name: "resetAppearance",
+        text: LocalizedStringResource("Reset Appearance")
+    )
+    static let artworkCredits = MenuLabel(
+        tag: 94,
+        name: "artworkCredits",
+        text: LocalizedStringResource("Artwork Credits")
+    )
+    static let clearShortcut = MenuLabel(
+        tag: 95,
+        name: "clearShortcut",
+        text: LocalizedStringResource("Clear Shortcut")
+    )
+    static let resetToDefault = MenuLabel(
+        tag: 96,
+        name: "resetToDefault",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let whenWebsiteUsesTheseKeys = MenuLabel(
+        tag: 97,
+        name: "whenWebsiteUsesTheseKeys",
+        text: LocalizedStringResource("When a Website Uses These Keys")
+    )
+    static let ask = MenuLabel(tag: 98, name: "ask", text: LocalizedStringResource("Ask"))
+    static let allow = MenuLabel(tag: 99, name: "allow", text: LocalizedStringResource("Allow"))
+    static let block = MenuLabel(tag: 100, name: "block", text: LocalizedStringResource("Block"))
+    static let askAgain = MenuLabel(tag: 101, name: "askAgain", text: LocalizedStringResource("Ask Again"))
+    static let useAppSettings = MenuLabel(
+        tag: 102,
+        name: "useAppSettings",
+        text: LocalizedStringResource("Use App Settings")
+    )
+    static let remove = MenuLabel(tag: 103, name: "remove", text: LocalizedStringResource("Remove"))
+    static let removeSpace = MenuLabel(tag: 104, name: "removeSpace", text: LocalizedStringResource("Remove Space"))
+    static let noEarlierPages = MenuLabel(
+        tag: 105,
+        name: "noEarlierPages",
+        text: LocalizedStringResource("No Earlier Pages")
+    )
+    static let noLaterPages = MenuLabel(tag: 106, name: "noLaterPages", text: LocalizedStringResource("No Later Pages"))
+    static let showFullHistory = MenuLabel(
+        tag: 107,
+        name: "showFullHistory",
+        text: LocalizedStringResource("Show Full History")
+    )
+    static let openSidePanel = MenuLabel(
+        tag: 108,
+        name: "openSidePanel",
+        text: LocalizedStringResource("Open Side Panel")
+    )
+    static let extensionSettings = MenuLabel(
+        tag: 109,
+        name: "extensionSettings",
+        text: LocalizedStringResource("Extension Settings…")
+    )
+    static let pinToToolbar = MenuLabel(tag: 110, name: "pinToToolbar", text: LocalizedStringResource("Pin to Toolbar"))
+    static let unpinFromToolbar = MenuLabel(
+        tag: 111,
+        name: "unpinFromToolbar",
+        text: LocalizedStringResource("Unpin from Toolbar")
+    )
+    static let disableExtension = MenuLabel(
+        tag: 112,
+        name: "disableExtension",
+        text: LocalizedStringResource("Disable Extension")
+    )
+    static let enableExtension = MenuLabel(
+        tag: 113,
+        name: "enableExtension",
+        text: LocalizedStringResource("Enable Extension")
+    )
+    static let manageExtension = MenuLabel(
+        tag: 114,
+        name: "manageExtension",
+        text: LocalizedStringResource("Manage Extension…")
+    )
+    static let manageExtensions = MenuLabel(
+        tag: 115,
+        name: "manageExtensions",
+        text: LocalizedStringResource("Manage Extensions…")
+    )
+    static let viewOnChromeWebStore = MenuLabel(
+        tag: 116,
+        name: "viewOnChromeWebStore",
+        text: LocalizedStringResource("View on Chrome Web Store")
+    )
+    static let removeExtension = MenuLabel(
+        tag: 117,
+        name: "removeExtension",
+        text: LocalizedStringResource("Remove Extension…")
+    )
+    static let aboutCrest = MenuLabel(tag: 118, name: "aboutCrest", text: LocalizedStringResource("About Crest"))
+    static let checkForUpdates = MenuLabel(
+        tag: 119,
+        name: "checkForUpdates",
+        text: LocalizedStringResource("Check for Updates…")
+    )
+    static let settingsEllipsis = MenuLabel(
+        tag: 120,
+        name: "settingsEllipsis",
+        text: LocalizedStringResource("Settings…")
+    )
+    static let stopAllAgents = MenuLabel(
+        tag: 121,
+        name: "stopAllAgents",
+        text: LocalizedStringResource("Stop All Agents")
+    )
+    static let gettingStartedWithCrest = MenuLabel(
+        tag: 122,
+        name: "gettingStartedWithCrest",
+        text: LocalizedStringResource("Getting Started with Crest")
+    )
+    static let translatePage = MenuLabel(
+        tag: 123,
+        name: "translatePage",
+        text: LocalizedStringResource("Translate Page")
+    )
+    static let openPageIn = MenuLabel(tag: 124, name: "openPageIn", text: LocalizedStringResource("Open Page in %@"))
+    static let help = MenuLabel(tag: 125, name: "help", text: LocalizedStringResource("Help"))
 
-    static let all: [MenuLabel] = [stopSharing, copyLinkURL, pinTab, pinTabs, tabsSelected, deleteSpace]
+    static let all: [MenuLabel] = [
+        stopSharing,
+        copyLinkURL,
+        pinTab,
+        pinTabs,
+        tabsSelected,
+        deleteSpace,
+        renameTab,
+        editTab,
+        replaceWithCurrentURL,
+        returnToSavedURL,
+        pullNewIcon,
+        clearIcon,
+        changeIcon,
+        unpinTab,
+        unsaveTab,
+        saveTab,
+        addToGroup,
+        newGroup,
+        addToCurrentTabsFolder,
+        newFolder,
+        removeFromFolder,
+        removeFromGroup,
+        saveInFolder,
+        savedTabs,
+        moveToCurrentTabs,
+        moveToSpace,
+        splitWithCurrentTab,
+        moveLeft,
+        moveRight,
+        removeFromSplit,
+        keepLoaded,
+        stopKeepingLoaded,
+        unloadTab,
+        closeTab,
+        duplicateTab,
+        deleteTab,
+        addToSelection,
+        selectAllTabs,
+        newNestedFolder,
+        renameFolder,
+        renameGroup,
+        folderIcon,
+        folderColor,
+        groupColor,
+        convertToGroup,
+        convertToFolder,
+        moveToSavedTabs,
+        moveToSavedTabsAsFolder,
+        moveToFolder,
+        topLevel,
+        currentTabs,
+        folderPath,
+        archiveTabs,
+        deleteFolder,
+        ungroup,
+        selectAllItems,
+        itemsSelected,
+        copyLinkURLs,
+        unpinTabs,
+        saveTabs,
+        unsaveTabs,
+        moveToGroup,
+        newCurrentTabsFolder,
+        newSavedFolder,
+        combineInSplitView,
+        separateSelectedSplits,
+        keepPagesLoaded,
+        stopKeepingPagesLoaded,
+        duplicateTabs,
+        unloadPages,
+        archiveSelectedTabs,
+        deleteTabs,
+        deselectAll,
+        renameSplitView,
+        changeColor,
+        separateAllTabs,
+        closeSplit,
+        tidyOpenTabs,
+        passwordsOffInPrivateBrowsing,
+        passwords,
+        closePrivateTabs,
+        settings,
+        editSpace,
+        newSpace,
+        newSubSpace,
+        rename,
+        editCrest,
+        moveUp,
+        moveDown,
+        separateFromSpace,
+        makeSubSpaceOf,
+        lockSpace,
+        deleteSpaceAndSubSpaces,
+        resetAppearance,
+        artworkCredits,
+        clearShortcut,
+        resetToDefault,
+        whenWebsiteUsesTheseKeys,
+        ask,
+        allow,
+        block,
+        askAgain,
+        useAppSettings,
+        remove,
+        removeSpace,
+        noEarlierPages,
+        noLaterPages,
+        showFullHistory,
+        openSidePanel,
+        extensionSettings,
+        pinToToolbar,
+        unpinFromToolbar,
+        disableExtension,
+        enableExtension,
+        manageExtension,
+        manageExtensions,
+        viewOnChromeWebStore,
+        removeExtension,
+        aboutCrest,
+        checkForUpdates,
+        settingsEllipsis,
+        stopAllAgents,
+        gettingStartedWithCrest,
+        translatePage,
+        openPageIn,
+        help
+    ]
 
     static func named(_ name: String?) -> MenuLabel? {
         all.first { $0.name == name }
@@ -23756,6 +24846,228 @@ struct SearchProviderSpaceTrigger: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SelectionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct SelectionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let copyLinks = SelectionMenuAction(
+        tag: 0,
+        name: "copyLinks",
+        label: MenuLabel.copyLinkURLs,
+        symbol: "link",
+        isDestructive: false
+    )
+    static let unpin = SelectionMenuAction(
+        tag: 1,
+        name: "unpin",
+        label: MenuLabel.unpinTabs,
+        symbol: "pin.slash",
+        isDestructive: false
+    )
+    static let pin = SelectionMenuAction(
+        tag: 2,
+        name: "pin",
+        label: MenuLabel.pinTabs,
+        symbol: "pin",
+        isDestructive: false
+    )
+    static let unsave = SelectionMenuAction(
+        tag: 3,
+        name: "unsave",
+        label: MenuLabel.unsaveTabs,
+        symbol: "bookmark.slash",
+        isDestructive: false
+    )
+    static let save = SelectionMenuAction(
+        tag: 4,
+        name: "save",
+        label: MenuLabel.saveTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = SelectionMenuAction(
+        tag: 5,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let moveToSavedTabs = SelectionMenuAction(
+        tag: 6,
+        name: "moveToSavedTabs",
+        label: MenuLabel.moveToSavedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let newGroup = SelectionMenuAction(
+        tag: 7,
+        name: "newGroup",
+        label: MenuLabel.newGroup,
+        symbol: "rectangle.stack.badge.plus",
+        isDestructive: false
+    )
+    static let newCurrentTabsFolder = SelectionMenuAction(
+        tag: 8,
+        name: "newCurrentTabsFolder",
+        label: MenuLabel.newCurrentTabsFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let newSavedFolder = SelectionMenuAction(
+        tag: 9,
+        name: "newSavedFolder",
+        label: MenuLabel.newSavedFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let saveToSavedTabs = SelectionMenuAction(
+        tag: 10,
+        name: "saveToSavedTabs",
+        label: MenuLabel.savedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let combineInSplitView = SelectionMenuAction(
+        tag: 11,
+        name: "combineInSplitView",
+        label: MenuLabel.combineInSplitView,
+        symbol: "rectangle.split.2x1",
+        isDestructive: false
+    )
+    static let separateSplits = SelectionMenuAction(
+        tag: 12,
+        name: "separateSplits",
+        label: MenuLabel.separateSelectedSplits,
+        symbol: "rectangle.split.2x1.slash",
+        isDestructive: false
+    )
+    static let keepPagesLoaded = SelectionMenuAction(
+        tag: 13,
+        name: "keepPagesLoaded",
+        label: MenuLabel.keepPagesLoaded,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let stopKeepingPagesLoaded = SelectionMenuAction(
+        tag: 14,
+        name: "stopKeepingPagesLoaded",
+        label: MenuLabel.stopKeepingPagesLoaded,
+        symbol: "lock.open",
+        isDestructive: false
+    )
+    static let duplicate = SelectionMenuAction(
+        tag: 15,
+        name: "duplicate",
+        label: MenuLabel.duplicateTabs,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let unload = SelectionMenuAction(
+        tag: 16,
+        name: "unload",
+        label: MenuLabel.unloadPages,
+        symbol: "minus",
+        isDestructive: false
+    )
+    static let archive = SelectionMenuAction(
+        tag: 17,
+        name: "archive",
+        label: MenuLabel.archiveSelectedTabs,
+        symbol: "archivebox",
+        isDestructive: false
+    )
+    static let delete = SelectionMenuAction(
+        tag: 18,
+        name: "delete",
+        label: MenuLabel.deleteTabs,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let selectAllTabs = SelectionMenuAction(
+        tag: 19,
+        name: "selectAllTabs",
+        label: MenuLabel.selectAllTabs,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let selectAllItems = SelectionMenuAction(
+        tag: 20,
+        name: "selectAllItems",
+        label: MenuLabel.selectAllItems,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+    static let deselectAll = SelectionMenuAction(
+        tag: 21,
+        name: "deselectAll",
+        label: MenuLabel.deselectAll,
+        symbol: "xmark.circle",
+        isDestructive: false
+    )
+
+    static let all: [SelectionMenuAction] = [
+        copyLinks,
+        unpin,
+        pin,
+        unsave,
+        save,
+        moveToCurrentTabs,
+        moveToSavedTabs,
+        newGroup,
+        newCurrentTabsFolder,
+        newSavedFolder,
+        saveToSavedTabs,
+        combineInSplitView,
+        separateSplits,
+        keepPagesLoaded,
+        stopKeepingPagesLoaded,
+        duplicate,
+        unload,
+        archive,
+        delete,
+        selectAllTabs,
+        selectAllItems,
+        deselectAll
+    ]
+
+    static func named(_ name: String?) -> SelectionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SelectionMenuAction, rhs: SelectionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
 /// The members of the core's `SetupEntry`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `opensGuide`.
 struct SetupEntry: Hashable, Sendable {
@@ -23972,6 +25284,72 @@ struct SetupPhase: Hashable, Sendable {
         init(name: String, isBusy: Bool) {
             self.name = name
             self.isBusy = isBusy
+        }
+    }
+}
+
+/// The members of the core's `SetupSpaceMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `perform`.
+struct SetupSpaceMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let moveUp = SetupSpaceMenuAction(
+        tag: 0,
+        name: "moveUp",
+        label: MenuLabel.moveUp,
+        symbol: "arrow.up",
+        isDestructive: false
+    )
+    static let moveDown = SetupSpaceMenuAction(
+        tag: 1,
+        name: "moveDown",
+        label: MenuLabel.moveDown,
+        symbol: "arrow.down",
+        isDestructive: false
+    )
+    static let removeSpace = SetupSpaceMenuAction(
+        tag: 2,
+        name: "removeSpace",
+        label: MenuLabel.removeSpace,
+        symbol: "trash",
+        isDestructive: true
+    )
+
+    static let all: [SetupSpaceMenuAction] = [moveUp, moveDown, removeSpace]
+
+    static func named(_ name: String?) -> SetupSpaceMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupSpaceMenuAction, rhs: SetupSpaceMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
         }
     }
 }
@@ -27536,6 +28914,60 @@ struct ShortcutMenu: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ShortcutMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `allows`, `perform`.
+struct ShortcutMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol)
+    }
+
+    static let clearShortcut = ShortcutMenuAction(
+        tag: 0,
+        name: "clearShortcut",
+        label: MenuLabel.clearShortcut,
+        symbol: "delete.left"
+    )
+    static let resetToDefault = ShortcutMenuAction(
+        tag: 1,
+        name: "resetToDefault",
+        label: MenuLabel.resetToDefault,
+        symbol: "arrow.counterclockwise"
+    )
+
+    static let all: [ShortcutMenuAction] = [clearShortcut, resetToDefault]
+
+    static func named(_ name: String?) -> ShortcutMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ShortcutMenuAction, rhs: ShortcutMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+
+        init(name: String, label: MenuLabel, symbol: String) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+        }
+    }
+}
+
 /// The members of the core's `ShortcutPreference`. A member's wire tag is its index in `all`.
 struct ShortcutPreference: Hashable, Sendable {
     let tag: Int
@@ -28902,6 +30334,7 @@ struct SitePermission: Hashable, Sendable {
     var isMedia: Bool { facts.isMedia }
     var isEngineEnforced: Bool { facts.isEngineEnforced }
     var isAskedBySystem: Bool { facts.isAskedBySystem }
+    var followsAppSettings: Bool { facts.followsAppSettings }
     var components: [SitePermission] { facts.components }
     var platforms: [DevicePlatform] { facts.platforms }
     private let facts: Facts
@@ -28918,6 +30351,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: Bool,
         isEngineEnforced: Bool,
         isAskedBySystem: Bool,
+        followsAppSettings: Bool,
         components: [SitePermission],
         platforms: [DevicePlatform]
     ) {
@@ -28933,6 +30367,7 @@ struct SitePermission: Hashable, Sendable {
             isMedia: isMedia,
             isEngineEnforced: isEngineEnforced,
             isAskedBySystem: isAskedBySystem,
+            followsAppSettings: followsAppSettings,
             components: components,
             platforms: platforms
         )
@@ -28950,6 +30385,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -28965,6 +30401,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -28980,6 +30417,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: true,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [SitePermission.camera, SitePermission.microphone],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -28995,6 +30433,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -29010,6 +30449,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: true,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -29025,6 +30465,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -29040,6 +30481,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -29055,6 +30497,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
@@ -29070,6 +30513,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: true,
+        followsAppSettings: false,
         components: [],
         platforms: [DevicePlatform.desktop]
     )
@@ -29085,6 +30529,7 @@ struct SitePermission: Hashable, Sendable {
         isMedia: false,
         isEngineEnforced: false,
         isAskedBySystem: false,
+        followsAppSettings: true,
         components: [],
         platforms: [DevicePlatform.desktop]
     )
@@ -29125,6 +30570,7 @@ struct SitePermission: Hashable, Sendable {
         let isMedia: Bool
         let isEngineEnforced: Bool
         let isAskedBySystem: Bool
+        let followsAppSettings: Bool
         let components: [SitePermission]
         let platforms: [DevicePlatform]
 
@@ -29139,6 +30585,7 @@ struct SitePermission: Hashable, Sendable {
             isMedia: Bool,
             isEngineEnforced: Bool,
             isAskedBySystem: Bool,
+            followsAppSettings: Bool,
             components: [SitePermission],
             platforms: [DevicePlatform]
         ) {
@@ -29152,6 +30599,7 @@ struct SitePermission: Hashable, Sendable {
             self.isMedia = isMedia
             self.isEngineEnforced = isEngineEnforced
             self.isAskedBySystem = isAskedBySystem
+            self.followsAppSettings = followsAppSettings
             self.components = components
             self.platforms = platforms
         }
@@ -29300,6 +30748,72 @@ struct SitePermissionDecision: Hashable, Sendable {
             self.isPersistent = isPersistent
             self.precedence = precedence
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SitePermissionMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `title`.
+struct SitePermissionMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var decision: SitePermissionDecision { facts.decision }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, decision: SitePermissionDecision) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, decision: decision)
+    }
+
+    static let ask = SitePermissionMenuAction(
+        tag: 0,
+        name: "ask",
+        label: MenuLabel.ask,
+        symbol: "questionmark.circle",
+        decision: SitePermissionDecision.ask
+    )
+    static let allow = SitePermissionMenuAction(
+        tag: 1,
+        name: "allow",
+        label: MenuLabel.allow,
+        symbol: "checkmark.circle",
+        decision: SitePermissionDecision.grantPersistently
+    )
+    static let block = SitePermissionMenuAction(
+        tag: 2,
+        name: "block",
+        label: MenuLabel.block,
+        symbol: "nosign",
+        decision: SitePermissionDecision.denyPersistently
+    )
+
+    static let all: [SitePermissionMenuAction] = [ask, allow, block]
+
+    static func named(_ name: String?) -> SitePermissionMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SitePermissionMenuAction, rhs: SitePermissionMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let decision: SitePermissionDecision
+
+        init(name: String, label: MenuLabel, symbol: String, decision: SitePermissionDecision) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.decision = decision
         }
     }
 }
@@ -31120,6 +32634,228 @@ struct SpaceIconStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `title`, `perform`.
+struct SpaceMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let newSavedFolder = SpaceMenuAction(
+        tag: 0,
+        name: "newSavedFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let tidyOpenTabs = SpaceMenuAction(
+        tag: 1,
+        name: "tidyOpenTabs",
+        label: MenuLabel.tidyOpenTabs,
+        symbol: "wand.and.sparkles",
+        isDestructive: false
+    )
+    static let showPasswords = SpaceMenuAction(
+        tag: 2,
+        name: "showPasswords",
+        label: MenuLabel.passwords,
+        symbol: "key.fill",
+        isDestructive: false
+    )
+    static let closePrivateTabs = SpaceMenuAction(
+        tag: 3,
+        name: "closePrivateTabs",
+        label: MenuLabel.closePrivateTabs,
+        symbol: "xmark.square",
+        isDestructive: true
+    )
+    static let openSettings = SpaceMenuAction(
+        tag: 4,
+        name: "openSettings",
+        label: MenuLabel.settings,
+        symbol: "gearshape",
+        isDestructive: false
+    )
+    static let editSpace = SpaceMenuAction(
+        tag: 5,
+        name: "editSpace",
+        label: MenuLabel.editSpace,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let newSpace = SpaceMenuAction(
+        tag: 6,
+        name: "newSpace",
+        label: MenuLabel.newSpace,
+        symbol: "plus",
+        isDestructive: false
+    )
+    static let newSubSpaceHere = SpaceMenuAction(
+        tag: 7,
+        name: "newSubSpaceHere",
+        label: MenuLabel.newSubSpace,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let rename = SpaceMenuAction(
+        tag: 8,
+        name: "rename",
+        label: MenuLabel.rename,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let editCrest = SpaceMenuAction(
+        tag: 9,
+        name: "editCrest",
+        label: MenuLabel.editCrest,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let moveUp = SpaceMenuAction(
+        tag: 10,
+        name: "moveUp",
+        label: MenuLabel.moveUp,
+        symbol: "arrow.up",
+        isDestructive: false
+    )
+    static let moveDown = SpaceMenuAction(
+        tag: 11,
+        name: "moveDown",
+        label: MenuLabel.moveDown,
+        symbol: "arrow.down",
+        isDestructive: false
+    )
+    static let moveLeft = SpaceMenuAction(
+        tag: 12,
+        name: "moveLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let moveRight = SpaceMenuAction(
+        tag: 13,
+        name: "moveRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
+    static let newSubSpace = SpaceMenuAction(
+        tag: 14,
+        name: "newSubSpace",
+        label: MenuLabel.newSubSpace,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let separateFromPrimary = SpaceMenuAction(
+        tag: 15,
+        name: "separateFromPrimary",
+        label: MenuLabel.separateFromSpace,
+        symbol: "rectangle.portrait.and.arrow.right",
+        isDestructive: false
+    )
+    static let turnLockOn = SpaceMenuAction(
+        tag: 16,
+        name: "turnLockOn",
+        label: MenuLabel.lockSpace,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let turnLockOff = SpaceMenuAction(
+        tag: 17,
+        name: "turnLockOff",
+        label: MenuLabel.lockSpace,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let delete = SpaceMenuAction(
+        tag: 18,
+        name: "delete",
+        label: MenuLabel.deleteSpace,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let deleteWithSubSpaces = SpaceMenuAction(
+        tag: 19,
+        name: "deleteWithSubSpaces",
+        label: MenuLabel.deleteSpaceAndSubSpaces,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let resetAppearance = SpaceMenuAction(
+        tag: 20,
+        name: "resetAppearance",
+        label: MenuLabel.resetAppearance,
+        symbol: "arrow.counterclockwise",
+        isDestructive: false
+    )
+    static let artworkCredits = SpaceMenuAction(
+        tag: 21,
+        name: "artworkCredits",
+        label: MenuLabel.artworkCredits,
+        symbol: "info.circle",
+        isDestructive: false
+    )
+
+    static let all: [SpaceMenuAction] = [
+        newSavedFolder,
+        tidyOpenTabs,
+        showPasswords,
+        closePrivateTabs,
+        openSettings,
+        editSpace,
+        newSpace,
+        newSubSpaceHere,
+        rename,
+        editCrest,
+        moveUp,
+        moveDown,
+        moveLeft,
+        moveRight,
+        newSubSpace,
+        separateFromPrimary,
+        turnLockOn,
+        turnLockOff,
+        delete,
+        deleteWithSubSpaces,
+        resetAppearance,
+        artworkCredits
+    ]
+
+    static func named(_ name: String?) -> SpaceMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceMenuAction, rhs: SpaceMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
+        }
+    }
+}
+
 /// The members of the core's `SpaceScheme`. A member's wire tag is its index in `all`.
 struct SpaceScheme: Hashable, Sendable {
     let tag: Int
@@ -31328,6 +33064,86 @@ struct SpaceThemeMode: Hashable, Sendable {
             self.kind = kind
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `SplitGroupMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct SplitGroupMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let rename = SplitGroupMenuAction(
+        tag: 0,
+        name: "rename",
+        label: MenuLabel.renameSplitView,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let changeIcon = SplitGroupMenuAction(
+        tag: 1,
+        name: "changeIcon",
+        label: MenuLabel.changeIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let changeColor = SplitGroupMenuAction(
+        tag: 2,
+        name: "changeColor",
+        label: MenuLabel.changeColor,
+        symbol: "paintpalette",
+        isDestructive: false
+    )
+    static let separateAllTabs = SplitGroupMenuAction(
+        tag: 3,
+        name: "separateAllTabs",
+        label: MenuLabel.separateAllTabs,
+        symbol: "rectangle.split.2x1.slash",
+        isDestructive: false
+    )
+    static let closeSplit = SplitGroupMenuAction(
+        tag: 4,
+        name: "closeSplit",
+        label: MenuLabel.closeSplit,
+        symbol: "xmark",
+        isDestructive: true
+    )
+
+    static let all: [SplitGroupMenuAction] = [rename, changeIcon, changeColor, separateAllTabs, closeSplit]
+
+    static func named(_ name: String?) -> SplitGroupMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SplitGroupMenuAction, rhs: SplitGroupMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
         }
     }
 }
@@ -31983,6 +33799,294 @@ struct TabIconMode: Hashable, Sendable {
             self.followsPage = followsPage
             self.requiresFavicon = requiresFavicon
             self.showsFavicon = showsFavicon
+        }
+    }
+}
+
+/// The members of the core's `TabMenuAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offers`, `allows`, `perform`.
+struct TabMenuAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: MenuLabel { facts.label }
+    var symbol: String { facts.symbol }
+    var isDestructive: Bool { facts.isDestructive }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, label: label, symbol: symbol, isDestructive: isDestructive)
+    }
+
+    static let stopSharing = TabMenuAction(
+        tag: 0,
+        name: "stopSharing",
+        label: MenuLabel.stopSharing,
+        symbol: "rectangle.slash",
+        isDestructive: false
+    )
+    static let copyLinkURL = TabMenuAction(
+        tag: 1,
+        name: "copyLinkUrl",
+        label: MenuLabel.copyLinkURL,
+        symbol: "link",
+        isDestructive: false
+    )
+    static let rename = TabMenuAction(
+        tag: 2,
+        name: "rename",
+        label: MenuLabel.renameTab,
+        symbol: "pencil",
+        isDestructive: false
+    )
+    static let replaceWithCurrentURL = TabMenuAction(
+        tag: 3,
+        name: "replaceWithCurrentUrl",
+        label: MenuLabel.replaceWithCurrentURL,
+        symbol: "arrow.triangle.2.circlepath",
+        isDestructive: false
+    )
+    static let returnToSavedURL = TabMenuAction(
+        tag: 4,
+        name: "returnToSavedUrl",
+        label: MenuLabel.returnToSavedURL,
+        symbol: "arrow.uturn.backward",
+        isDestructive: false
+    )
+    static let pullNewIcon = TabMenuAction(
+        tag: 5,
+        name: "pullNewIcon",
+        label: MenuLabel.pullNewIcon,
+        symbol: "arrow.clockwise.circle",
+        isDestructive: false
+    )
+    static let clearIcon = TabMenuAction(
+        tag: 6,
+        name: "clearIcon",
+        label: MenuLabel.clearIcon,
+        symbol: "xmark.circle",
+        isDestructive: false
+    )
+    static let changeIcon = TabMenuAction(
+        tag: 7,
+        name: "changeIcon",
+        label: MenuLabel.changeIcon,
+        symbol: "face.smiling",
+        isDestructive: false
+    )
+    static let pin = TabMenuAction(tag: 8, name: "pin", label: MenuLabel.pinTab, symbol: "pin", isDestructive: false)
+    static let unpin = TabMenuAction(
+        tag: 9,
+        name: "unpin",
+        label: MenuLabel.unpinTab,
+        symbol: "pin.slash",
+        isDestructive: false
+    )
+    static let unsave = TabMenuAction(
+        tag: 10,
+        name: "unsave",
+        label: MenuLabel.unsaveTab,
+        symbol: "bookmark.slash",
+        isDestructive: false
+    )
+    static let save = TabMenuAction(
+        tag: 11,
+        name: "save",
+        label: MenuLabel.saveTab,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let newGroup = TabMenuAction(
+        tag: 12,
+        name: "newGroup",
+        label: MenuLabel.newGroup,
+        symbol: "rectangle.stack.badge.plus",
+        isDestructive: false
+    )
+    static let newFolder = TabMenuAction(
+        tag: 13,
+        name: "newFolder",
+        label: MenuLabel.newFolder,
+        symbol: "folder.badge.plus",
+        isDestructive: false
+    )
+    static let removeFromFolder = TabMenuAction(
+        tag: 14,
+        name: "removeFromFolder",
+        label: MenuLabel.removeFromFolder,
+        symbol: "folder.badge.minus",
+        isDestructive: false
+    )
+    static let removeFromGroup = TabMenuAction(
+        tag: 15,
+        name: "removeFromGroup",
+        label: MenuLabel.removeFromGroup,
+        symbol: "folder.badge.minus",
+        isDestructive: false
+    )
+    static let saveToSavedTabs = TabMenuAction(
+        tag: 16,
+        name: "saveToSavedTabs",
+        label: MenuLabel.savedTabs,
+        symbol: "bookmark",
+        isDestructive: false
+    )
+    static let moveToCurrentTabs = TabMenuAction(
+        tag: 17,
+        name: "moveToCurrentTabs",
+        label: MenuLabel.moveToCurrentTabs,
+        symbol: "rectangle.stack",
+        isDestructive: false
+    )
+    static let splitWithCurrentTab = TabMenuAction(
+        tag: 18,
+        name: "splitWithCurrentTab",
+        label: MenuLabel.splitWithCurrentTab,
+        symbol: "rectangle.split.2x1",
+        isDestructive: false
+    )
+    static let moveLeft = TabMenuAction(
+        tag: 19,
+        name: "moveLeft",
+        label: MenuLabel.moveLeft,
+        symbol: "arrow.left",
+        isDestructive: false
+    )
+    static let moveRight = TabMenuAction(
+        tag: 20,
+        name: "moveRight",
+        label: MenuLabel.moveRight,
+        symbol: "arrow.right",
+        isDestructive: false
+    )
+    static let removeFromSplit = TabMenuAction(
+        tag: 21,
+        name: "removeFromSplit",
+        label: MenuLabel.removeFromSplit,
+        symbol: "rectangle.badge.minus",
+        isDestructive: false
+    )
+    static let keepLoaded = TabMenuAction(
+        tag: 22,
+        name: "keepLoaded",
+        label: MenuLabel.keepLoaded,
+        symbol: "lock",
+        isDestructive: false
+    )
+    static let stopKeepingLoaded = TabMenuAction(
+        tag: 23,
+        name: "stopKeepingLoaded",
+        label: MenuLabel.stopKeepingLoaded,
+        symbol: "lock.open",
+        isDestructive: false
+    )
+    static let unload = TabMenuAction(
+        tag: 24,
+        name: "unload",
+        label: MenuLabel.unloadTab,
+        symbol: "minus",
+        isDestructive: false
+    )
+    static let putPageAway = TabMenuAction(
+        tag: 25,
+        name: "putPageAway",
+        label: MenuLabel.closeTab,
+        symbol: "xmark",
+        isDestructive: false
+    )
+    static let duplicate = TabMenuAction(
+        tag: 26,
+        name: "duplicate",
+        label: MenuLabel.duplicateTab,
+        symbol: "plus.square.on.square",
+        isDestructive: false
+    )
+    static let close = TabMenuAction(
+        tag: 27,
+        name: "close",
+        label: MenuLabel.closeTab,
+        symbol: "xmark",
+        isDestructive: true
+    )
+    static let delete = TabMenuAction(
+        tag: 28,
+        name: "delete",
+        label: MenuLabel.deleteTab,
+        symbol: "trash",
+        isDestructive: true
+    )
+    static let addToSelection = TabMenuAction(
+        tag: 29,
+        name: "addToSelection",
+        label: MenuLabel.addToSelection,
+        symbol: "plus.circle",
+        isDestructive: false
+    )
+    static let selectAllTabs = TabMenuAction(
+        tag: 30,
+        name: "selectAllTabs",
+        label: MenuLabel.selectAllTabs,
+        symbol: "checkmark.circle",
+        isDestructive: false
+    )
+
+    static let all: [TabMenuAction] = [
+        stopSharing,
+        copyLinkURL,
+        rename,
+        replaceWithCurrentURL,
+        returnToSavedURL,
+        pullNewIcon,
+        clearIcon,
+        changeIcon,
+        pin,
+        unpin,
+        unsave,
+        save,
+        newGroup,
+        newFolder,
+        removeFromFolder,
+        removeFromGroup,
+        saveToSavedTabs,
+        moveToCurrentTabs,
+        splitWithCurrentTab,
+        moveLeft,
+        moveRight,
+        removeFromSplit,
+        keepLoaded,
+        stopKeepingLoaded,
+        unload,
+        putPageAway,
+        duplicate,
+        close,
+        delete,
+        addToSelection,
+        selectAllTabs
+    ]
+
+    static func named(_ name: String?) -> TabMenuAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabMenuAction, rhs: TabMenuAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: MenuLabel
+        let symbol: String
+        let isDestructive: Bool
+
+        init(name: String, label: MenuLabel, symbol: String, isDestructive: Bool) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.isDestructive = isDestructive
         }
     }
 }

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x64, 0xa2, 0xd6, 0x6d, 0x1f, 0xec, 0xcc, 0x4e, 0x97, 0x7c, 0xb7, 0x1b, 0x36, 0x1a, 0x01, 0x97, 0x5e, 0x28, 0x5a, 0x7d, 0x8f, 0x68, 0xbc, 0x1b, 0x06, 0x41, 0x5a, 0x23, 0x0f, 0x19, 0xc3, 0x6c
+        0xbd, 0x66, 0xe2, 0x59, 0x5a, 0xf9, 0x57, 0xce, 0x2c, 0xc4, 0x63, 0x26, 0x16, 0xed, 0xa5, 0xf5, 0xeb, 0x31, 0x56, 0x92, 0xe1, 0xbf, 0xef, 0xa7, 0xe1, 0xe8, 0xfb, 0xfd, 0x86, 0xac, 0xee, 0x32
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -63,135 +63,135 @@ enum CoreCodec {
         case 43: return try ChooseCloudCopy(from: &reader)
         case 44: return try ChooseExternalLinkDestination(from: &reader)
         case 45: return try ChooseImportDestination(from: &reader)
-        case 46: return try ChoosePeekModifier(from: &reader)
-        case 47: return try ChooseQuickWindowArchivePolicy(from: &reader)
-        case 48: return try ChooseShortcutPreference(from: &reader)
-        case 49: return try ChooseSiteEngine(from: &reader)
-        case 50: return try ChooseTabIcon(from: &reader)
-        case 51: return try ClaimAgentTab(from: &reader)
-        case 52: return try CleanUpCurrentTabs(from: &reader)
-        case 53: return try ClearCurrentTabs(from: &reader)
-        case 54: return try ClearHistory(from: &reader)
-        case 55: return try ClearPaletteChoices(from: &reader)
-        case 56: return try CloseTab(from: &reader)
-        case 57: return try CloseTabs(from: &reader)
-        case 58: return try CloseWindow(from: &reader)
-        case 59: return try CloseWorkspace(from: &reader)
-        case 60: return try CloudAccountChecked(from: &reader)
-        case 61: return try CloudContentCompared(from: &reader)
-        case 62: return try CloudContentTaken(from: &reader)
-        case 63: return try CloudCopyApplied(from: &reader)
-        case 64: return try CloudEntitlementChecked(from: &reader)
-        case 65: return try CloudSeedReplaced(from: &reader)
-        case 66: return try CloudStepFailed(from: &reader)
-        case 67: return try CloudTransportPulled(from: &reader)
-        case 68: return try CloudTransportReported(from: &reader)
-        case 69: return try CloudTransportStarted(from: &reader)
-        case 70: return try CloudTransportSynced(from: &reader)
-        case 71: return try CollapseAllFolders(from: &reader)
-        case 72: return try CollapseFolder(from: &reader)
-        case 73: return try CollapseSplit(from: &reader)
-        case 74: return try ConfigureCloudSync(from: &reader)
-        case 75: return try ContinueImport(from: &reader)
-        case 76: return try CreateFolder(from: &reader)
-        case 77: return try CreateSpace(from: &reader)
-        case 78: return try CustomizeImportSpace(from: &reader)
-        case 79: return try CustomizeSetupSpace(from: &reader)
-        case 80: return try DecideSitePermission(from: &reader)
-        case 81: return try DeleteBrowsingData(from: &reader)
-        case 82: return try DeleteFolder(from: &reader)
-        case 83: return try DeleteFolderAndContents(from: &reader)
-        case 84: return try DeleteProfileData(from: &reader)
-        case 85: return try DeleteSiteData(from: &reader)
-        case 86: return try DeleteTab(from: &reader)
-        case 87: return try DeleteTabs(from: &reader)
-        case 88: return try DiscardStagedLink(from: &reader)
-        case 89: return try DismissShownTab(from: &reader)
-        case 90: return try DissolveSplit(from: &reader)
-        case 91: return try DropAroundTab(from: &reader)
-        case 92: return try DropIntoList(from: &reader)
-        case 93: return try DropIntoSplit(from: &reader)
-        case 94: return try DropOnSpace(from: &reader)
-        case 95: return try DuplicateTab(from: &reader)
-        case 96: return try DuplicateTabs(from: &reader)
-        case 97: return try EditEngineRule(from: &reader)
-        case 98: return try EditLinkRoute(from: &reader)
-        case 99: return try EndAgentSession(from: &reader)
-        case 100: return try ExpandSavedTabs(from: &reader)
-        case 101: return try FailDownload(from: &reader)
-        case 102: return try FailImport(from: &reader)
-        case 103: return try FileTabs(from: &reader)
-        case 104: return try FilterDownloadFailed(from: &reader)
-        case 105: return try FilterDownloadFetched(from: &reader)
-        case 106: return try FilterDownloadNotModified(from: &reader)
-        case 107: return try FilterDownloadTooLarge(from: &reader)
-        case 108: return try FinishCloudMerge(from: &reader)
-        case 109: return try FinishDeletingSpace(from: &reader)
-        case 110: return try FinishDownload(from: &reader)
-        case 111: return try FinishImportCommit(from: &reader)
-        case 112: return try FinishReopeningPages(from: &reader)
-        case 113: return try FinishSetup(from: &reader)
-        case 114: return try FinishUnlockingSpace(from: &reader)
-        case 115: return try FocusPictureInPictureSource(from: &reader)
-        case 116: return try FolderTabs(from: &reader)
-        case 117: return try FolderTabsAround(from: &reader)
-        case 118: return try ForgetAgent(from: &reader)
-        case 119: return try ForgetCloudZone(from: &reader)
-        case 120: return try ForgetEngineRule(from: &reader)
-        case 121: return try ForgetPaletteChoices(from: &reader)
-        case 122: return try IdentifyAgent(from: &reader)
-        case 123: return try ImportAppPreferences(from: &reader)
-        case 124: return try ImportReviewedSpaces(from: &reader)
-        case 125: return try ImportSpaces(from: &reader)
-        case 126: return try IncludeImportExtension(from: &reader)
-        case 127: return try IncludeImportPasswords(from: &reader)
-        case 128: return try IncludeImportSpace(from: &reader)
-        case 129: return try IncludeImportTabs(from: &reader)
-        case 130: return try InstallExtension(from: &reader)
-        case 131: return try JoinSpace(from: &reader)
-        case 132: return try JoinSplit(from: &reader)
-        case 133: return try KeepPageLoaded(from: &reader)
-        case 134: return try KeepTabsLoaded(from: &reader)
-        case 135: return try LeavePageFailure(from: &reader)
-        case 136: return try LeaveSplit(from: &reader)
-        case 137: return try ListExtensions(from: &reader)
-        case 138: return try LoadAddress(from: &reader)
-        case 139: return try LockAllSpaces(from: &reader)
-        case 140: return try LockSpace(from: &reader)
-        case 141: return try MergeCloudSnapshot(from: &reader)
-        case 142: return try MergeSyncRecords(from: &reader)
-        case 143: return try MoveFolder(from: &reader)
-        case 144: return try MoveFolderToSpace(from: &reader)
-        case 145: return try MoveLinkRoute(from: &reader)
-        case 146: return try MovePage(from: &reader)
-        case 147: return try MovePinnedExtension(from: &reader)
-        case 148: return try MoveSetupSpace(from: &reader)
-        case 149: return try MoveSiteControlTopAction(from: &reader)
-        case 150: return try MoveSplitMember(from: &reader)
-        case 151: return try MoveTab(from: &reader)
-        case 152: return try MoveTabToSpace(from: &reader)
-        case 153: return try MoveTabToWindow(from: &reader)
-        case 154: return try MoveTabsToSpace(from: &reader)
-        case 155: return try NameSplit(from: &reader)
-        case 156: return try Navigate(from: &reader)
-        case 157: return try NavigateTab(from: &reader)
-        case 158: return try NoteAgentActivity(from: &reader)
-        case 159: return try NoteLaunchRelease(from: &reader)
-        case 160: return try NotifyCloudLocalChanges(from: &reader)
-        case 161: return try ObserveCloudAccountAvailability(from: &reader)
-        case 162: return try ObserveCloudAccountChange(from: &reader)
-        case 163: return try OfferImportSources(from: &reader)
-        case 164: return try OpenAddress(from: &reader)
-        case 165: return try OpenCloudTransport(from: &reader)
-        case 166: return try OpenLinkInSplit(from: &reader)
-        case 167: return try OpenPage(from: &reader)
-        case 168: return try OpenTab(from: &reader)
-        case 169: return try OpenWindow(from: &reader)
-        case 170: return try OpenWorkspace(from: &reader)
-        case 171: return try OverwriteCloud(from: &reader)
-        case 172: return try PauseDownload(from: &reader)
-        case 173: return try PerformCommand(from: &reader)
-        case 174: return try PerformDownloadRowAction(from: &reader)
+        case 46: return try ChooseMenuEntry(from: &reader)
+        case 47: return try ChoosePeekModifier(from: &reader)
+        case 48: return try ChooseQuickWindowArchivePolicy(from: &reader)
+        case 49: return try ChooseShortcutPreference(from: &reader)
+        case 50: return try ChooseSiteEngine(from: &reader)
+        case 51: return try ChooseTabIcon(from: &reader)
+        case 52: return try ClaimAgentTab(from: &reader)
+        case 53: return try CleanUpCurrentTabs(from: &reader)
+        case 54: return try ClearCurrentTabs(from: &reader)
+        case 55: return try ClearHistory(from: &reader)
+        case 56: return try ClearPaletteChoices(from: &reader)
+        case 57: return try CloseTab(from: &reader)
+        case 58: return try CloseTabs(from: &reader)
+        case 59: return try CloseWindow(from: &reader)
+        case 60: return try CloseWorkspace(from: &reader)
+        case 61: return try CloudAccountChecked(from: &reader)
+        case 62: return try CloudContentCompared(from: &reader)
+        case 63: return try CloudContentTaken(from: &reader)
+        case 64: return try CloudCopyApplied(from: &reader)
+        case 65: return try CloudEntitlementChecked(from: &reader)
+        case 66: return try CloudSeedReplaced(from: &reader)
+        case 67: return try CloudStepFailed(from: &reader)
+        case 68: return try CloudTransportPulled(from: &reader)
+        case 69: return try CloudTransportReported(from: &reader)
+        case 70: return try CloudTransportStarted(from: &reader)
+        case 71: return try CloudTransportSynced(from: &reader)
+        case 72: return try CollapseAllFolders(from: &reader)
+        case 73: return try CollapseFolder(from: &reader)
+        case 74: return try CollapseSplit(from: &reader)
+        case 75: return try ConfigureCloudSync(from: &reader)
+        case 76: return try ContinueImport(from: &reader)
+        case 77: return try CreateFolder(from: &reader)
+        case 78: return try CreateSpace(from: &reader)
+        case 79: return try CustomizeImportSpace(from: &reader)
+        case 80: return try CustomizeSetupSpace(from: &reader)
+        case 81: return try DecideSitePermission(from: &reader)
+        case 82: return try DeleteBrowsingData(from: &reader)
+        case 83: return try DeleteFolder(from: &reader)
+        case 84: return try DeleteFolderAndContents(from: &reader)
+        case 85: return try DeleteProfileData(from: &reader)
+        case 86: return try DeleteSiteData(from: &reader)
+        case 87: return try DeleteTab(from: &reader)
+        case 88: return try DeleteTabs(from: &reader)
+        case 89: return try DiscardStagedLink(from: &reader)
+        case 90: return try DismissShownTab(from: &reader)
+        case 91: return try DissolveSplit(from: &reader)
+        case 92: return try DropAroundTab(from: &reader)
+        case 93: return try DropIntoList(from: &reader)
+        case 94: return try DropIntoSplit(from: &reader)
+        case 95: return try DropOnSpace(from: &reader)
+        case 96: return try DuplicateTab(from: &reader)
+        case 97: return try DuplicateTabs(from: &reader)
+        case 98: return try EditEngineRule(from: &reader)
+        case 99: return try EditLinkRoute(from: &reader)
+        case 100: return try EndAgentSession(from: &reader)
+        case 101: return try ExpandSavedTabs(from: &reader)
+        case 102: return try FailDownload(from: &reader)
+        case 103: return try FailImport(from: &reader)
+        case 104: return try FileTabs(from: &reader)
+        case 105: return try FilterDownloadFailed(from: &reader)
+        case 106: return try FilterDownloadFetched(from: &reader)
+        case 107: return try FilterDownloadNotModified(from: &reader)
+        case 108: return try FilterDownloadTooLarge(from: &reader)
+        case 109: return try FinishCloudMerge(from: &reader)
+        case 110: return try FinishDeletingSpace(from: &reader)
+        case 111: return try FinishDownload(from: &reader)
+        case 112: return try FinishImportCommit(from: &reader)
+        case 113: return try FinishReopeningPages(from: &reader)
+        case 114: return try FinishSetup(from: &reader)
+        case 115: return try FinishUnlockingSpace(from: &reader)
+        case 116: return try FocusPictureInPictureSource(from: &reader)
+        case 117: return try FolderTabs(from: &reader)
+        case 118: return try FolderTabsAround(from: &reader)
+        case 119: return try ForgetAgent(from: &reader)
+        case 120: return try ForgetCloudZone(from: &reader)
+        case 121: return try ForgetEngineRule(from: &reader)
+        case 122: return try ForgetPaletteChoices(from: &reader)
+        case 123: return try IdentifyAgent(from: &reader)
+        case 124: return try ImportAppPreferences(from: &reader)
+        case 125: return try ImportReviewedSpaces(from: &reader)
+        case 126: return try ImportSpaces(from: &reader)
+        case 127: return try IncludeImportExtension(from: &reader)
+        case 128: return try IncludeImportPasswords(from: &reader)
+        case 129: return try IncludeImportSpace(from: &reader)
+        case 130: return try IncludeImportTabs(from: &reader)
+        case 131: return try InstallExtension(from: &reader)
+        case 132: return try JoinSpace(from: &reader)
+        case 133: return try JoinSplit(from: &reader)
+        case 134: return try KeepPageLoaded(from: &reader)
+        case 135: return try KeepTabsLoaded(from: &reader)
+        case 136: return try LeavePageFailure(from: &reader)
+        case 137: return try LeaveSplit(from: &reader)
+        case 138: return try ListExtensions(from: &reader)
+        case 139: return try LoadAddress(from: &reader)
+        case 140: return try LockAllSpaces(from: &reader)
+        case 141: return try LockSpace(from: &reader)
+        case 142: return try MergeCloudSnapshot(from: &reader)
+        case 143: return try MergeSyncRecords(from: &reader)
+        case 144: return try MoveFolder(from: &reader)
+        case 145: return try MoveFolderToSpace(from: &reader)
+        case 146: return try MoveLinkRoute(from: &reader)
+        case 147: return try MovePage(from: &reader)
+        case 148: return try MovePinnedExtension(from: &reader)
+        case 149: return try MoveSetupSpace(from: &reader)
+        case 150: return try MoveSiteControlTopAction(from: &reader)
+        case 151: return try MoveSplitMember(from: &reader)
+        case 152: return try MoveTab(from: &reader)
+        case 153: return try MoveTabToSpace(from: &reader)
+        case 154: return try MoveTabToWindow(from: &reader)
+        case 155: return try MoveTabsToSpace(from: &reader)
+        case 156: return try NameSplit(from: &reader)
+        case 157: return try Navigate(from: &reader)
+        case 158: return try NavigateTab(from: &reader)
+        case 159: return try NoteAgentActivity(from: &reader)
+        case 160: return try NoteLaunchRelease(from: &reader)
+        case 161: return try NotifyCloudLocalChanges(from: &reader)
+        case 162: return try ObserveCloudAccountAvailability(from: &reader)
+        case 163: return try ObserveCloudAccountChange(from: &reader)
+        case 164: return try OfferImportSources(from: &reader)
+        case 165: return try OpenAddress(from: &reader)
+        case 166: return try OpenCloudTransport(from: &reader)
+        case 167: return try OpenLinkInSplit(from: &reader)
+        case 168: return try OpenPage(from: &reader)
+        case 169: return try OpenTab(from: &reader)
+        case 170: return try OpenWindow(from: &reader)
+        case 171: return try OpenWorkspace(from: &reader)
+        case 172: return try OverwriteCloud(from: &reader)
+        case 173: return try PauseDownload(from: &reader)
+        case 174: return try PerformCommand(from: &reader)
         case 175: return try PerformSiteControlAction(from: &reader)
         case 176: return try PlaceImportTab(from: &reader)
         case 177: return try PlaceSiteControlTopAction(from: &reader)
@@ -555,7 +555,10 @@ enum CoreCodec {
         }
     }
 
-    static func decodeMenuTitle(from reader: inout WireReader) throws(WireError) -> String {
+    static func decodeMenuTitle(from reader: inout WireReader, depth: Int = 0) throws(WireError) -> String {
+        guard depth <= 8 else {
+            throw WireError.malformed("MenuTitle nesting depth \(depth) exceeds maximum 8")
+        }
         let tag = try reader.readTag()
         switch tag {
         case 0:
@@ -563,101 +566,35 @@ enum CoreCodec {
             return String(localized: value.menuTitle ?? value.title)
         case 1:
             let value = try MenuLabel(from: &reader)
+            let argument = try decodeMenuTitle(from: &reader, depth: depth + 1)
+            return try value.localizedText(argument: argument)
+        case 2:
+            let value = try MenuLabel(from: &reader)
             let count = try reader.readInt()
             return try value.localizedText(count: count)
-        case 2:
-            return try MenuLabel(from: &reader).localizedPlainText()
         case 3:
-            return try reader.readString()
+            return String(localized: try EngineKind(from: &reader).title)
         case 4:
+            return try MenuLabel(from: &reader).localizedPlainText()
+        case 5:
+            return try reader.readString()
+        case 6:
             let value = try MenuLabel(from: &reader)
             let argument = try reader.readString()
             return try value.localizedText(argument: argument)
+        case 7:
+            let value = try MenuLabel(from: &reader)
+            let first = try decodeMenuTitle(from: &reader, depth: depth + 1)
+            let second = try reader.readString()
+            return try value.localizedText(first: first, second: second)
+        case 8:
+            return String(localized: try ShortcutMenu(from: &reader).title)
+        case 9:
+            return String(localized: try ShortcutPreference(from: &reader).title)
+        case 10:
+            return String(localized: try SitePermission(from: &reader).askChoiceTitle)
         default:
             throw WireError.malformed("Unknown MenuTitle tag \(tag)")
-        }
-    }
-
-    static func decodeUtilityText(from reader: inout WireReader, depth: Int = 0) throws(WireError) -> String {
-        guard depth <= 8 else {
-            throw WireError.malformed("UtilityText nesting depth \(depth) exceeds maximum 8")
-        }
-        let tag = try reader.readTag()
-        switch tag {
-        case 0:
-            return String(localized: try ArchiveReason(from: &reader).title)
-        case 1:
-            let bytes = try reader.readInt64()
-            let style = try ByteSizeStyle(from: &reader)
-            return bytes.formatted(.byteCount(style: style.isBinary ? .binary : .file))
-        case 2:
-            let value = try UtilityLabel(from: &reader)
-            let count = try reader.readInt()
-            return try value.localizedText(count: count)
-        case 3:
-            let date = try reader.readDate()
-            let style = try DateTextStyle(from: &reader)
-            return style.format(date)
-        case 4:
-            return String(localized: try DownloadDestination(from: &reader).title)
-        case 5:
-            return String(localized: try DownloadFailure(from: &reader).message)
-        case 6:
-            return try DownloadPhase(from: &reader).localizedPlainTitle()
-        case 7:
-            let duration = try reader.readDouble()
-            guard duration.isFinite else {
-                throw WireError.malformed("a duration is not finite")
-            }
-            let style = try DurationTextStyle(from: &reader)
-            return style.format(duration)
-        case 8:
-            let value = try UtilityLabel(from: &reader)
-            let argument = try decodeUtilityText(from: &reader, depth: depth + 1)
-            return try value.localizedText(argument: argument)
-        case 9:
-            let style = try TextJoinStyle(from: &reader)
-            let partsCount = try reader.readCount()
-            var parts: [String] = []
-            parts.reserveCapacity(partsCount)
-            for _ in 0..<partsCount {
-                parts.append(try decodeUtilityText(from: &reader, depth: depth + 1))
-            }
-            return try style.join(parts)
-        case 10:
-            return try UtilityLabel(from: &reader).localizedPlainText()
-        case 11:
-            return try reader.readString()
-        case 12:
-            let value = try UtilityLabel(from: &reader)
-            let argument = try decodeUtilityText(from: &reader, depth: depth + 1)
-            let count = try reader.readInt()
-            return try value.localizedText(argument: argument, count: count)
-        case 13:
-            let value = try reader.readDouble()
-            let style = try NumberTextStyle(from: &reader)
-            return style.format(value)
-        case 14:
-            let value = try UtilityLabel(from: &reader)
-            let first = try decodeUtilityText(from: &reader, depth: depth + 1)
-            let second = try decodeUtilityText(from: &reader, depth: depth + 1)
-            return try value.localizedText(first: first, second: second)
-        case 15:
-            return String(localized: try UtilitySurface(from: &reader).emptyDescription)
-        case 16:
-            return String(localized: try UtilitySurface(from: &reader).emptyTitle)
-        case 17:
-            let value = try UtilitySurface(from: &reader)
-            let argument = try decodeUtilityText(from: &reader, depth: depth + 1)
-            return try value.localizedNoResultsFormat(argument: argument)
-        case 18:
-            let value = try UtilityTimeSection(from: &reader)
-            let count = try reader.readInt()
-            return try value.localizedTitleFormat(count: count)
-        case 19:
-            return try UtilityTimeSection(from: &reader).localizedPlainTitle()
-        default:
-            throw WireError.malformed("Unknown UtilityText tag \(tag)")
         }
     }
 
@@ -665,8 +602,8 @@ enum CoreCodec {
         let tag = try reader.readTag()
         switch tag {
         case 25: return try ApplyManualSetup(from: &reader)
-        case 124: return try ImportReviewedSpaces(from: &reader)
-        case 125: return try ImportSpaces(from: &reader)
+        case 125: return try ImportReviewedSpaces(from: &reader)
+        case 126: return try ImportSpaces(from: &reader)
         default: throw WireError.malformed("Intent tag \(tag) is not a ImportWorkspace")
         }
     }
@@ -678,53 +615,53 @@ enum CoreCodec {
         case 25: return try ApplyManualSetup(from: &reader)
         case 27: return try ArchiveTransientPage(from: &reader)
         case 32: return try BeginDeletingSpace(from: &reader)
-        case 50: return try ChooseTabIcon(from: &reader)
-        case 52: return try CleanUpCurrentTabs(from: &reader)
-        case 53: return try ClearCurrentTabs(from: &reader)
-        case 54: return try ClearHistory(from: &reader)
-        case 56: return try CloseTab(from: &reader)
-        case 57: return try CloseTabs(from: &reader)
-        case 71: return try CollapseAllFolders(from: &reader)
-        case 72: return try CollapseFolder(from: &reader)
-        case 73: return try CollapseSplit(from: &reader)
-        case 76: return try CreateFolder(from: &reader)
-        case 77: return try CreateSpace(from: &reader)
-        case 82: return try DeleteFolder(from: &reader)
-        case 83: return try DeleteFolderAndContents(from: &reader)
-        case 86: return try DeleteTab(from: &reader)
-        case 87: return try DeleteTabs(from: &reader)
-        case 90: return try DissolveSplit(from: &reader)
-        case 91: return try DropAroundTab(from: &reader)
-        case 92: return try DropIntoList(from: &reader)
-        case 93: return try DropIntoSplit(from: &reader)
-        case 94: return try DropOnSpace(from: &reader)
-        case 95: return try DuplicateTab(from: &reader)
-        case 96: return try DuplicateTabs(from: &reader)
-        case 100: return try ExpandSavedTabs(from: &reader)
-        case 103: return try FileTabs(from: &reader)
-        case 109: return try FinishDeletingSpace(from: &reader)
-        case 116: return try FolderTabs(from: &reader)
-        case 117: return try FolderTabsAround(from: &reader)
-        case 123: return try ImportAppPreferences(from: &reader)
-        case 124: return try ImportReviewedSpaces(from: &reader)
-        case 125: return try ImportSpaces(from: &reader)
-        case 131: return try JoinSpace(from: &reader)
-        case 132: return try JoinSplit(from: &reader)
-        case 133: return try KeepPageLoaded(from: &reader)
-        case 134: return try KeepTabsLoaded(from: &reader)
-        case 136: return try LeaveSplit(from: &reader)
-        case 143: return try MoveFolder(from: &reader)
-        case 144: return try MoveFolderToSpace(from: &reader)
-        case 150: return try MoveSplitMember(from: &reader)
-        case 151: return try MoveTab(from: &reader)
-        case 152: return try MoveTabToSpace(from: &reader)
-        case 153: return try MoveTabToWindow(from: &reader)
-        case 154: return try MoveTabsToSpace(from: &reader)
-        case 155: return try NameSplit(from: &reader)
-        case 157: return try NavigateTab(from: &reader)
-        case 164: return try OpenAddress(from: &reader)
-        case 166: return try OpenLinkInSplit(from: &reader)
-        case 168: return try OpenTab(from: &reader)
+        case 51: return try ChooseTabIcon(from: &reader)
+        case 53: return try CleanUpCurrentTabs(from: &reader)
+        case 54: return try ClearCurrentTabs(from: &reader)
+        case 55: return try ClearHistory(from: &reader)
+        case 57: return try CloseTab(from: &reader)
+        case 58: return try CloseTabs(from: &reader)
+        case 72: return try CollapseAllFolders(from: &reader)
+        case 73: return try CollapseFolder(from: &reader)
+        case 74: return try CollapseSplit(from: &reader)
+        case 77: return try CreateFolder(from: &reader)
+        case 78: return try CreateSpace(from: &reader)
+        case 83: return try DeleteFolder(from: &reader)
+        case 84: return try DeleteFolderAndContents(from: &reader)
+        case 87: return try DeleteTab(from: &reader)
+        case 88: return try DeleteTabs(from: &reader)
+        case 91: return try DissolveSplit(from: &reader)
+        case 92: return try DropAroundTab(from: &reader)
+        case 93: return try DropIntoList(from: &reader)
+        case 94: return try DropIntoSplit(from: &reader)
+        case 95: return try DropOnSpace(from: &reader)
+        case 96: return try DuplicateTab(from: &reader)
+        case 97: return try DuplicateTabs(from: &reader)
+        case 101: return try ExpandSavedTabs(from: &reader)
+        case 104: return try FileTabs(from: &reader)
+        case 110: return try FinishDeletingSpace(from: &reader)
+        case 117: return try FolderTabs(from: &reader)
+        case 118: return try FolderTabsAround(from: &reader)
+        case 124: return try ImportAppPreferences(from: &reader)
+        case 125: return try ImportReviewedSpaces(from: &reader)
+        case 126: return try ImportSpaces(from: &reader)
+        case 132: return try JoinSpace(from: &reader)
+        case 133: return try JoinSplit(from: &reader)
+        case 134: return try KeepPageLoaded(from: &reader)
+        case 135: return try KeepTabsLoaded(from: &reader)
+        case 137: return try LeaveSplit(from: &reader)
+        case 144: return try MoveFolder(from: &reader)
+        case 145: return try MoveFolderToSpace(from: &reader)
+        case 151: return try MoveSplitMember(from: &reader)
+        case 152: return try MoveTab(from: &reader)
+        case 153: return try MoveTabToSpace(from: &reader)
+        case 154: return try MoveTabToWindow(from: &reader)
+        case 155: return try MoveTabsToSpace(from: &reader)
+        case 156: return try NameSplit(from: &reader)
+        case 158: return try NavigateTab(from: &reader)
+        case 165: return try OpenAddress(from: &reader)
+        case 167: return try OpenLinkInSplit(from: &reader)
+        case 169: return try OpenTab(from: &reader)
         case 181: return try PromoteTransientPage(from: &reader)
         case 182: return try PutAwayTabs(from: &reader)
         case 195: return try RemoveHistoryAddress(from: &reader)
@@ -2201,12 +2138,112 @@ extension MenuChoice {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readTag()
         switch tag {
+        case 0: self = .appMenuChoice(try AppMenuChoice(from: &reader))
+        case 1: self = .extensionMenuChoice(try ExtensionMenuChoice(from: &reader))
+        case 2: self = .folderMenuChoice(try FolderMenuChoice(from: &reader))
+        case 3: self = .folderToFolderChoice(try FolderToFolderChoice(from: &reader))
+        case 4: self = .folderToSpaceChoice(try FolderToSpaceChoice(from: &reader))
+        case 5: self = .forgetSitePermissionChoice(try ForgetSitePermissionChoice(from: &reader))
+        case 6: self = .historyEntryChoice(try HistoryEntryChoice(from: &reader))
+        case 7: self = .joinSpaceGroupChoice(try JoinSpaceGroupChoice(from: &reader))
+        case 8: self = .menuCommandChoice(try MenuCommandChoice(from: &reader))
+        case 9: self = .openInEngineChoice(try OpenInEngineChoice(from: &reader))
+        case 10: self = .peekDestinationChoice(try PeekDestinationChoice(from: &reader))
+        case 11: self = .selectionMenuChoice(try SelectionMenuChoice(from: &reader))
+        case 12: self = .selectionToFolderChoice(try SelectionToFolderChoice(from: &reader))
+        case 13: self = .selectionToSpaceChoice(try SelectionToSpaceChoice(from: &reader))
+        case 14: self = .setupSpaceMenuChoice(try SetupSpaceMenuChoice(from: &reader))
+        case 15: self = .shortcutMenuChoice(try ShortcutMenuChoice(from: &reader))
+        case 16: self = .shortcutPreferenceChoice(try ShortcutPreferenceChoice(from: &reader))
+        case 17: self = .sitePermissionChoice(try SitePermissionChoice(from: &reader))
+        case 18: self = .spaceMenuChoice(try SpaceMenuChoice(from: &reader))
+        case 19: self = .splitGroupMenuChoice(try SplitGroupMenuChoice(from: &reader))
+        case 20: self = .switchSpaceChoice(try SwitchSpaceChoice(from: &reader))
+        case 21: self = .tabMenuChoice(try TabMenuChoice(from: &reader))
+        case 22: self = .tabToFolderChoice(try TabToFolderChoice(from: &reader))
+        case 23: self = .tabToSpaceChoice(try TabToSpaceChoice(from: &reader))
+        case 24: self = .websiteDataChoice(try WebsiteDataChoice(from: &reader))
         default: throw WireError.malformed("Unknown MenuChoice tag \(tag)")
         }
     }
 
     func encode(into writer: inout WireWriter) {
         switch self {
+        case .appMenuChoice(let value):
+            writer.writeTag(0)
+            value.encode(into: &writer)
+        case .extensionMenuChoice(let value):
+            writer.writeTag(1)
+            value.encode(into: &writer)
+        case .folderMenuChoice(let value):
+            writer.writeTag(2)
+            value.encode(into: &writer)
+        case .folderToFolderChoice(let value):
+            writer.writeTag(3)
+            value.encode(into: &writer)
+        case .folderToSpaceChoice(let value):
+            writer.writeTag(4)
+            value.encode(into: &writer)
+        case .forgetSitePermissionChoice(let value):
+            writer.writeTag(5)
+            value.encode(into: &writer)
+        case .historyEntryChoice(let value):
+            writer.writeTag(6)
+            value.encode(into: &writer)
+        case .joinSpaceGroupChoice(let value):
+            writer.writeTag(7)
+            value.encode(into: &writer)
+        case .menuCommandChoice(let value):
+            writer.writeTag(8)
+            value.encode(into: &writer)
+        case .openInEngineChoice(let value):
+            writer.writeTag(9)
+            value.encode(into: &writer)
+        case .peekDestinationChoice(let value):
+            writer.writeTag(10)
+            value.encode(into: &writer)
+        case .selectionMenuChoice(let value):
+            writer.writeTag(11)
+            value.encode(into: &writer)
+        case .selectionToFolderChoice(let value):
+            writer.writeTag(12)
+            value.encode(into: &writer)
+        case .selectionToSpaceChoice(let value):
+            writer.writeTag(13)
+            value.encode(into: &writer)
+        case .setupSpaceMenuChoice(let value):
+            writer.writeTag(14)
+            value.encode(into: &writer)
+        case .shortcutMenuChoice(let value):
+            writer.writeTag(15)
+            value.encode(into: &writer)
+        case .shortcutPreferenceChoice(let value):
+            writer.writeTag(16)
+            value.encode(into: &writer)
+        case .sitePermissionChoice(let value):
+            writer.writeTag(17)
+            value.encode(into: &writer)
+        case .spaceMenuChoice(let value):
+            writer.writeTag(18)
+            value.encode(into: &writer)
+        case .splitGroupMenuChoice(let value):
+            writer.writeTag(19)
+            value.encode(into: &writer)
+        case .switchSpaceChoice(let value):
+            writer.writeTag(20)
+            value.encode(into: &writer)
+        case .tabMenuChoice(let value):
+            writer.writeTag(21)
+            value.encode(into: &writer)
+        case .tabToFolderChoice(let value):
+            writer.writeTag(22)
+            value.encode(into: &writer)
+        case .tabToSpaceChoice(let value):
+            writer.writeTag(23)
+            value.encode(into: &writer)
+        case .websiteDataChoice(let value):
+            writer.writeTag(24)
+            value.encode(into: &writer)
         }
     }
 }
@@ -2261,78 +2298,80 @@ extension PlatformAction {
         case 2: self = .addTabToSidebarSelection(try AddTabToSidebarSelection(from: &reader))
         case 3: self = .applyPageZoom(try ApplyPageZoom(from: &reader))
         case 4: self = .beginFolderRename(try BeginFolderRename(from: &reader))
-        case 5: self = .beginSpaceRename(try BeginSpaceRename(from: &reader))
-        case 6: self = .beginSplitGroupRename(try BeginSplitGroupRename(from: &reader))
-        case 7: self = .beginTabRename(try BeginTabRename(from: &reader))
-        case 8: self = .checkForUpdates(try CheckForUpdates(from: &reader))
-        case 9: self = .chooseUtilityFilter(try ChooseUtilityFilter(from: &reader))
-        case 10: self = .chooseUtilitySurface(try ChooseUtilitySurface(from: &reader))
-        case 11: self = .clearSidebarSelection(try ClearSidebarSelection(from: &reader))
-        case 12: self = .closeHostWindow(try CloseHostWindow(from: &reader))
-        case 13: self = .closePrivateBrowsing(try ClosePrivateBrowsing(from: &reader))
-        case 14: self = .confirmClearHistory(try ConfirmClearHistory(from: &reader))
-        case 15: self = .confirmDeleteFolder(try ConfirmDeleteFolder(from: &reader))
-        case 16: self = .confirmDeleteSpace(try ConfirmDeleteSpace(from: &reader))
-        case 17: self = .confirmDeleteSpaceWithSubSpaces(try ConfirmDeleteSpaceWithSubSpaces(from: &reader))
-        case 18: self = .confirmJoinSpaceGroup(try ConfirmJoinSpaceGroup(from: &reader))
-        case 19: self = .confirmRemoveExtension(try ConfirmRemoveExtension(from: &reader))
-        case 20: self = .confirmSeparateSpace(try ConfirmSeparateSpace(from: &reader))
-        case 21: self = .copyLinkMarkdown(try CopyLinkMarkdown(from: &reader))
-        case 22: self = .copyLinkURLs(try CopyLinkUrls(from: &reader))
-        case 23: self = .copyPlainText(try CopyPlainText(from: &reader))
-        case 24: self = .editSpaceCrest(try EditSpaceCrest(from: &reader))
-        case 25: self = .exportPageAsPdf(try ExportPageAsPdf(from: &reader))
-        case 26: self = .findNextInPage(try FindNextInPage(from: &reader))
-        case 27: self = .findPreviousInPage(try FindPreviousInPage(from: &reader))
-        case 28: self = .hideCompactToolbar(try HideCompactToolbar(from: &reader))
-        case 29: self = .openBlankWindow(try OpenBlankWindow(from: &reader))
-        case 30: self = .openDownloadFile(try OpenDownloadFile(from: &reader))
-        case 31: self = .openGettingStarted(try OpenGettingStarted(from: &reader))
-        case 32: self = .openLocalFile(try OpenLocalFile(from: &reader))
-        case 33: self = .openLocationPalette(try OpenLocationPalette(from: &reader))
-        case 34: self = .openNewTabPalette(try OpenNewTabPalette(from: &reader))
-        case 35: self = .openNextExtension(try OpenNextExtension(from: &reader))
-        case 36: self = .openNormalWindow(try OpenNormalWindow(from: &reader))
-        case 37: self = .openPrivateWindow(try OpenPrivateWindow(from: &reader))
-        case 38: self = .openQuickWindow(try OpenQuickWindow(from: &reader))
-        case 39: self = .openSettings(try OpenSettings(from: &reader))
-        case 40: self = .openSpaceAppearance(try OpenSpaceAppearance(from: &reader))
-        case 41: self = .pickFolderColor(try PickFolderColor(from: &reader))
-        case 42: self = .pickFolderIcon(try PickFolderIcon(from: &reader))
-        case 43: self = .pickSplitGroupColor(try PickSplitGroupColor(from: &reader))
-        case 44: self = .pickSplitGroupIcon(try PickSplitGroupIcon(from: &reader))
-        case 45: self = .pickTabIcon(try PickTabIcon(from: &reader))
-        case 46: self = .presentFindInPage(try PresentFindInPage(from: &reader))
-        case 47: self = .printHostPage(try PrintHostPage(from: &reader))
-        case 48: self = .promotePeekToSpace(try PromotePeekToSpace(from: &reader))
-        case 49: self = .refreshExtensionActions(try RefreshExtensionActions(from: &reader))
-        case 50: self = .refreshHostPageIcon(try RefreshHostPageIcon(from: &reader))
-        case 51: self = .reloadHostPage(try ReloadHostPage(from: &reader))
-        case 52: self = .reloadHostPageFromOrigin(try ReloadHostPageFromOrigin(from: &reader))
-        case 53: self = .reselectSidebarItems(try ReselectSidebarItems(from: &reader))
-        case 54: self = .revealDownloadInFolder(try RevealDownloadInFolder(from: &reader))
-        case 55: self = .savePageAsWebArchive(try SavePageAsWebArchive(from: &reader))
-        case 56: self = .selectAllSidebarItems(try SelectAllSidebarItems(from: &reader))
-        case 57: self = .shareHostPage(try ShareHostPage(from: &reader))
-        case 58: self = .showAbout(try ShowAbout(from: &reader))
-        case 59: self = .showArtworkCredits(try ShowArtworkCredits(from: &reader))
-        case 60: self = .showPageQrCode(try ShowPageQrCode(from: &reader))
-        case 61: self = .showPasswords(try ShowPasswords(from: &reader))
-        case 62: self = .showRejectionNotice(try ShowRejectionNotice(from: &reader))
-        case 63: self = .showWebInspector(try ShowWebInspector(from: &reader))
-        case 64: self = .showWebInspectorPanel(try ShowWebInspectorPanel(from: &reader))
-        case 65: self = .startElementBlocking(try StartElementBlocking(from: &reader))
-        case 66: self = .stopHostPage(try StopHostPage(from: &reader))
-        case 67: self = .stopHostTabSharing(try StopHostTabSharing(from: &reader))
-        case 68: self = .tidyOpenTabs(try TidyOpenTabs(from: &reader))
-        case 69: self = .toggleDeveloperToolbar(try ToggleDeveloperToolbar(from: &reader))
-        case 70: self = .togglePageCapture(try TogglePageCapture(from: &reader))
-        case 71: self = .toggleReaderMode(try ToggleReaderMode(from: &reader))
-        case 72: self = .toggleSidebar(try ToggleSidebar(from: &reader))
-        case 73: self = .toggleTranslationToolbar(try ToggleTranslationToolbar(from: &reader))
-        case 74: self = .toggleUtility(try ToggleUtility(from: &reader))
-        case 75: self = .translateHostPage(try TranslateHostPage(from: &reader))
-        case 76: self = .unloadHostTabs(try UnloadHostTabs(from: &reader))
+        case 5: self = .beginSpaceLockRemoval(try BeginSpaceLockRemoval(from: &reader))
+        case 6: self = .beginSpaceRename(try BeginSpaceRename(from: &reader))
+        case 7: self = .beginSplitGroupRename(try BeginSplitGroupRename(from: &reader))
+        case 8: self = .beginTabRename(try BeginTabRename(from: &reader))
+        case 9: self = .checkForUpdates(try CheckForUpdates(from: &reader))
+        case 10: self = .chooseUtilityFilter(try ChooseUtilityFilter(from: &reader))
+        case 11: self = .chooseUtilitySurface(try ChooseUtilitySurface(from: &reader))
+        case 12: self = .clearSidebarSelection(try ClearSidebarSelection(from: &reader))
+        case 13: self = .closeHostWindow(try CloseHostWindow(from: &reader))
+        case 14: self = .closePrivateBrowsing(try ClosePrivateBrowsing(from: &reader))
+        case 15: self = .confirmClearHistory(try ConfirmClearHistory(from: &reader))
+        case 16: self = .confirmDeleteFolder(try ConfirmDeleteFolder(from: &reader))
+        case 17: self = .confirmDeleteSpace(try ConfirmDeleteSpace(from: &reader))
+        case 18: self = .confirmDeleteSpaceWithSubSpaces(try ConfirmDeleteSpaceWithSubSpaces(from: &reader))
+        case 19: self = .confirmJoinSpaceGroup(try ConfirmJoinSpaceGroup(from: &reader))
+        case 20: self = .confirmRemoveExtension(try ConfirmRemoveExtension(from: &reader))
+        case 21: self = .confirmSeparateSpace(try ConfirmSeparateSpace(from: &reader))
+        case 22: self = .copyLinkMarkdown(try CopyLinkMarkdown(from: &reader))
+        case 23: self = .copyLinkURLs(try CopyLinkUrls(from: &reader))
+        case 24: self = .copyPlainText(try CopyPlainText(from: &reader))
+        case 25: self = .editSpaceCrest(try EditSpaceCrest(from: &reader))
+        case 26: self = .exportPageAsPdf(try ExportPageAsPdf(from: &reader))
+        case 27: self = .findNextInPage(try FindNextInPage(from: &reader))
+        case 28: self = .findPreviousInPage(try FindPreviousInPage(from: &reader))
+        case 29: self = .hideCompactToolbar(try HideCompactToolbar(from: &reader))
+        case 30: self = .openBlankWindow(try OpenBlankWindow(from: &reader))
+        case 31: self = .openDownloadFile(try OpenDownloadFile(from: &reader))
+        case 32: self = .openExtensionSidePanel(try OpenExtensionSidePanel(from: &reader))
+        case 33: self = .openGettingStarted(try OpenGettingStarted(from: &reader))
+        case 34: self = .openLocalFile(try OpenLocalFile(from: &reader))
+        case 35: self = .openLocationPalette(try OpenLocationPalette(from: &reader))
+        case 36: self = .openNewTabPalette(try OpenNewTabPalette(from: &reader))
+        case 37: self = .openNextExtension(try OpenNextExtension(from: &reader))
+        case 38: self = .openNormalWindow(try OpenNormalWindow(from: &reader))
+        case 39: self = .openPrivateWindow(try OpenPrivateWindow(from: &reader))
+        case 40: self = .openQuickWindow(try OpenQuickWindow(from: &reader))
+        case 41: self = .openSettings(try OpenSettings(from: &reader))
+        case 42: self = .openSpaceAppearance(try OpenSpaceAppearance(from: &reader))
+        case 43: self = .pickFolderColor(try PickFolderColor(from: &reader))
+        case 44: self = .pickFolderIcon(try PickFolderIcon(from: &reader))
+        case 45: self = .pickSplitGroupColor(try PickSplitGroupColor(from: &reader))
+        case 46: self = .pickSplitGroupIcon(try PickSplitGroupIcon(from: &reader))
+        case 47: self = .pickTabIcon(try PickTabIcon(from: &reader))
+        case 48: self = .presentFindInPage(try PresentFindInPage(from: &reader))
+        case 49: self = .printHostPage(try PrintHostPage(from: &reader))
+        case 50: self = .promotePeekToSpace(try PromotePeekToSpace(from: &reader))
+        case 51: self = .refreshExtensionActions(try RefreshExtensionActions(from: &reader))
+        case 52: self = .refreshHostPageIcon(try RefreshHostPageIcon(from: &reader))
+        case 53: self = .reloadHostPage(try ReloadHostPage(from: &reader))
+        case 54: self = .reloadHostPageFromOrigin(try ReloadHostPageFromOrigin(from: &reader))
+        case 55: self = .reselectSidebarItems(try ReselectSidebarItems(from: &reader))
+        case 56: self = .revealDownloadInFolder(try RevealDownloadInFolder(from: &reader))
+        case 57: self = .savePageAsWebArchive(try SavePageAsWebArchive(from: &reader))
+        case 58: self = .selectAllSidebarItems(try SelectAllSidebarItems(from: &reader))
+        case 59: self = .shareHostPage(try ShareHostPage(from: &reader))
+        case 60: self = .showAbout(try ShowAbout(from: &reader))
+        case 61: self = .showArtworkCredits(try ShowArtworkCredits(from: &reader))
+        case 62: self = .showPageQrCode(try ShowPageQrCode(from: &reader))
+        case 63: self = .showPasswords(try ShowPasswords(from: &reader))
+        case 64: self = .showRejectionNotice(try ShowRejectionNotice(from: &reader))
+        case 65: self = .showWebInspector(try ShowWebInspector(from: &reader))
+        case 66: self = .showWebInspectorPanel(try ShowWebInspectorPanel(from: &reader))
+        case 67: self = .startElementBlocking(try StartElementBlocking(from: &reader))
+        case 68: self = .stopHostPage(try StopHostPage(from: &reader))
+        case 69: self = .stopHostTabSharing(try StopHostTabSharing(from: &reader))
+        case 70: self = .tidyOpenTabs(try TidyOpenTabs(from: &reader))
+        case 71: self = .toggleDeveloperToolbar(try ToggleDeveloperToolbar(from: &reader))
+        case 72: self = .togglePageCapture(try TogglePageCapture(from: &reader))
+        case 73: self = .toggleReaderMode(try ToggleReaderMode(from: &reader))
+        case 74: self = .toggleSidebar(try ToggleSidebar(from: &reader))
+        case 75: self = .toggleTranslationToolbar(try ToggleTranslationToolbar(from: &reader))
+        case 76: self = .toggleUtility(try ToggleUtility(from: &reader))
+        case 77: self = .translateHostPage(try TranslateHostPage(from: &reader))
+        case 78: self = .unloadHostTabs(try UnloadHostTabs(from: &reader))
         default: throw WireError.malformed("Unknown PlatformAction tag \(tag)")
         }
     }
@@ -2354,245 +2393,228 @@ extension PlatformAction {
         case .beginFolderRename(let value):
             writer.writeTag(4)
             value.encode(into: &writer)
-        case .beginSpaceRename(let value):
+        case .beginSpaceLockRemoval(let value):
             writer.writeTag(5)
             value.encode(into: &writer)
-        case .beginSplitGroupRename(let value):
+        case .beginSpaceRename(let value):
             writer.writeTag(6)
             value.encode(into: &writer)
-        case .beginTabRename(let value):
+        case .beginSplitGroupRename(let value):
             writer.writeTag(7)
             value.encode(into: &writer)
-        case .checkForUpdates(let value):
+        case .beginTabRename(let value):
             writer.writeTag(8)
             value.encode(into: &writer)
-        case .chooseUtilityFilter(let value):
+        case .checkForUpdates(let value):
             writer.writeTag(9)
             value.encode(into: &writer)
-        case .chooseUtilitySurface(let value):
+        case .chooseUtilityFilter(let value):
             writer.writeTag(10)
             value.encode(into: &writer)
-        case .clearSidebarSelection(let value):
+        case .chooseUtilitySurface(let value):
             writer.writeTag(11)
             value.encode(into: &writer)
-        case .closeHostWindow(let value):
+        case .clearSidebarSelection(let value):
             writer.writeTag(12)
             value.encode(into: &writer)
-        case .closePrivateBrowsing(let value):
+        case .closeHostWindow(let value):
             writer.writeTag(13)
             value.encode(into: &writer)
-        case .confirmClearHistory(let value):
+        case .closePrivateBrowsing(let value):
             writer.writeTag(14)
             value.encode(into: &writer)
-        case .confirmDeleteFolder(let value):
+        case .confirmClearHistory(let value):
             writer.writeTag(15)
             value.encode(into: &writer)
-        case .confirmDeleteSpace(let value):
+        case .confirmDeleteFolder(let value):
             writer.writeTag(16)
             value.encode(into: &writer)
-        case .confirmDeleteSpaceWithSubSpaces(let value):
+        case .confirmDeleteSpace(let value):
             writer.writeTag(17)
             value.encode(into: &writer)
-        case .confirmJoinSpaceGroup(let value):
+        case .confirmDeleteSpaceWithSubSpaces(let value):
             writer.writeTag(18)
             value.encode(into: &writer)
-        case .confirmRemoveExtension(let value):
+        case .confirmJoinSpaceGroup(let value):
             writer.writeTag(19)
             value.encode(into: &writer)
-        case .confirmSeparateSpace(let value):
+        case .confirmRemoveExtension(let value):
             writer.writeTag(20)
             value.encode(into: &writer)
-        case .copyLinkMarkdown(let value):
+        case .confirmSeparateSpace(let value):
             writer.writeTag(21)
             value.encode(into: &writer)
-        case .copyLinkURLs(let value):
+        case .copyLinkMarkdown(let value):
             writer.writeTag(22)
             value.encode(into: &writer)
-        case .copyPlainText(let value):
+        case .copyLinkURLs(let value):
             writer.writeTag(23)
             value.encode(into: &writer)
-        case .editSpaceCrest(let value):
+        case .copyPlainText(let value):
             writer.writeTag(24)
             value.encode(into: &writer)
-        case .exportPageAsPdf(let value):
+        case .editSpaceCrest(let value):
             writer.writeTag(25)
             value.encode(into: &writer)
-        case .findNextInPage(let value):
+        case .exportPageAsPdf(let value):
             writer.writeTag(26)
             value.encode(into: &writer)
-        case .findPreviousInPage(let value):
+        case .findNextInPage(let value):
             writer.writeTag(27)
             value.encode(into: &writer)
-        case .hideCompactToolbar(let value):
+        case .findPreviousInPage(let value):
             writer.writeTag(28)
             value.encode(into: &writer)
-        case .openBlankWindow(let value):
+        case .hideCompactToolbar(let value):
             writer.writeTag(29)
             value.encode(into: &writer)
-        case .openDownloadFile(let value):
+        case .openBlankWindow(let value):
             writer.writeTag(30)
             value.encode(into: &writer)
-        case .openGettingStarted(let value):
+        case .openDownloadFile(let value):
             writer.writeTag(31)
             value.encode(into: &writer)
-        case .openLocalFile(let value):
+        case .openExtensionSidePanel(let value):
             writer.writeTag(32)
             value.encode(into: &writer)
-        case .openLocationPalette(let value):
+        case .openGettingStarted(let value):
             writer.writeTag(33)
             value.encode(into: &writer)
-        case .openNewTabPalette(let value):
+        case .openLocalFile(let value):
             writer.writeTag(34)
             value.encode(into: &writer)
-        case .openNextExtension(let value):
+        case .openLocationPalette(let value):
             writer.writeTag(35)
             value.encode(into: &writer)
-        case .openNormalWindow(let value):
+        case .openNewTabPalette(let value):
             writer.writeTag(36)
             value.encode(into: &writer)
-        case .openPrivateWindow(let value):
+        case .openNextExtension(let value):
             writer.writeTag(37)
             value.encode(into: &writer)
-        case .openQuickWindow(let value):
+        case .openNormalWindow(let value):
             writer.writeTag(38)
             value.encode(into: &writer)
-        case .openSettings(let value):
+        case .openPrivateWindow(let value):
             writer.writeTag(39)
             value.encode(into: &writer)
-        case .openSpaceAppearance(let value):
+        case .openQuickWindow(let value):
             writer.writeTag(40)
             value.encode(into: &writer)
-        case .pickFolderColor(let value):
+        case .openSettings(let value):
             writer.writeTag(41)
             value.encode(into: &writer)
-        case .pickFolderIcon(let value):
+        case .openSpaceAppearance(let value):
             writer.writeTag(42)
             value.encode(into: &writer)
-        case .pickSplitGroupColor(let value):
+        case .pickFolderColor(let value):
             writer.writeTag(43)
             value.encode(into: &writer)
-        case .pickSplitGroupIcon(let value):
+        case .pickFolderIcon(let value):
             writer.writeTag(44)
             value.encode(into: &writer)
-        case .pickTabIcon(let value):
+        case .pickSplitGroupColor(let value):
             writer.writeTag(45)
             value.encode(into: &writer)
-        case .presentFindInPage(let value):
+        case .pickSplitGroupIcon(let value):
             writer.writeTag(46)
             value.encode(into: &writer)
-        case .printHostPage(let value):
+        case .pickTabIcon(let value):
             writer.writeTag(47)
             value.encode(into: &writer)
-        case .promotePeekToSpace(let value):
+        case .presentFindInPage(let value):
             writer.writeTag(48)
             value.encode(into: &writer)
-        case .refreshExtensionActions(let value):
+        case .printHostPage(let value):
             writer.writeTag(49)
             value.encode(into: &writer)
-        case .refreshHostPageIcon(let value):
+        case .promotePeekToSpace(let value):
             writer.writeTag(50)
             value.encode(into: &writer)
-        case .reloadHostPage(let value):
+        case .refreshExtensionActions(let value):
             writer.writeTag(51)
             value.encode(into: &writer)
-        case .reloadHostPageFromOrigin(let value):
+        case .refreshHostPageIcon(let value):
             writer.writeTag(52)
             value.encode(into: &writer)
-        case .reselectSidebarItems(let value):
+        case .reloadHostPage(let value):
             writer.writeTag(53)
             value.encode(into: &writer)
-        case .revealDownloadInFolder(let value):
+        case .reloadHostPageFromOrigin(let value):
             writer.writeTag(54)
             value.encode(into: &writer)
-        case .savePageAsWebArchive(let value):
+        case .reselectSidebarItems(let value):
             writer.writeTag(55)
             value.encode(into: &writer)
-        case .selectAllSidebarItems(let value):
+        case .revealDownloadInFolder(let value):
             writer.writeTag(56)
             value.encode(into: &writer)
-        case .shareHostPage(let value):
+        case .savePageAsWebArchive(let value):
             writer.writeTag(57)
             value.encode(into: &writer)
-        case .showAbout(let value):
+        case .selectAllSidebarItems(let value):
             writer.writeTag(58)
             value.encode(into: &writer)
-        case .showArtworkCredits(let value):
+        case .shareHostPage(let value):
             writer.writeTag(59)
             value.encode(into: &writer)
-        case .showPageQrCode(let value):
+        case .showAbout(let value):
             writer.writeTag(60)
             value.encode(into: &writer)
-        case .showPasswords(let value):
+        case .showArtworkCredits(let value):
             writer.writeTag(61)
             value.encode(into: &writer)
-        case .showRejectionNotice(let value):
+        case .showPageQrCode(let value):
             writer.writeTag(62)
             value.encode(into: &writer)
-        case .showWebInspector(let value):
+        case .showPasswords(let value):
             writer.writeTag(63)
             value.encode(into: &writer)
-        case .showWebInspectorPanel(let value):
+        case .showRejectionNotice(let value):
             writer.writeTag(64)
             value.encode(into: &writer)
-        case .startElementBlocking(let value):
+        case .showWebInspector(let value):
             writer.writeTag(65)
             value.encode(into: &writer)
-        case .stopHostPage(let value):
+        case .showWebInspectorPanel(let value):
             writer.writeTag(66)
             value.encode(into: &writer)
-        case .stopHostTabSharing(let value):
+        case .startElementBlocking(let value):
             writer.writeTag(67)
             value.encode(into: &writer)
-        case .tidyOpenTabs(let value):
+        case .stopHostPage(let value):
             writer.writeTag(68)
             value.encode(into: &writer)
-        case .toggleDeveloperToolbar(let value):
+        case .stopHostTabSharing(let value):
             writer.writeTag(69)
             value.encode(into: &writer)
-        case .togglePageCapture(let value):
+        case .tidyOpenTabs(let value):
             writer.writeTag(70)
             value.encode(into: &writer)
-        case .toggleReaderMode(let value):
+        case .toggleDeveloperToolbar(let value):
             writer.writeTag(71)
             value.encode(into: &writer)
-        case .toggleSidebar(let value):
+        case .togglePageCapture(let value):
             writer.writeTag(72)
             value.encode(into: &writer)
-        case .toggleTranslationToolbar(let value):
+        case .toggleReaderMode(let value):
             writer.writeTag(73)
             value.encode(into: &writer)
-        case .toggleUtility(let value):
+        case .toggleSidebar(let value):
             writer.writeTag(74)
             value.encode(into: &writer)
-        case .translateHostPage(let value):
+        case .toggleTranslationToolbar(let value):
             writer.writeTag(75)
             value.encode(into: &writer)
-        case .unloadHostTabs(let value):
+        case .toggleUtility(let value):
             writer.writeTag(76)
             value.encode(into: &writer)
-        }
-    }
-}
-
-extension UtilityListAnswer {
-    init(from reader: inout WireReader) throws(WireError) {
-        let tag = try reader.readTag()
-        switch tag {
-        case 0: self = .utilityListEmpty(try UtilityListEmpty(from: &reader))
-        case 1: self = .utilityListSections(try UtilityListSections(from: &reader))
-        default: throw WireError.malformed("Unknown UtilityListAnswer tag \(tag)")
-        }
-    }
-}
-
-extension UtilityListRow {
-    init(from reader: inout WireReader) throws(WireError) {
-        let tag = try reader.readTag()
-        switch tag {
-        case 0: self = .archiveUtilityRow(try ArchiveUtilityRow(from: &reader))
-        case 1: self = .downloadUtilityRow(try DownloadUtilityRow(from: &reader))
-        case 2: self = .historyUtilityRow(try HistoryUtilityRow(from: &reader))
-        default: throw WireError.malformed("Unknown UtilityListRow tag \(tag)")
+        case .translateHostPage(let value):
+            writer.writeTag(77)
+            value.encode(into: &writer)
+        case .unloadHostTabs(let value):
+            writer.writeTag(78)
+            value.encode(into: &writer)
         }
     }
 }
@@ -4001,6 +4023,17 @@ extension AppConfiguration {
     }
 }
 
+extension AppMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let action = try AppMenuAction(from: &reader)
+        self.init(action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        action.encode(into: &writer)
+    }
+}
+
 extension AppPreferences {
     init(from reader: inout WireReader) throws(WireError) {
         let startup = try StartupBehavior(from: &reader)
@@ -4279,27 +4312,6 @@ extension ArchiveTransientPage {
     func encodeIntent(into writer: inout WireWriter) {
         writer.writeTag(27)
         encode(into: &writer)
-    }
-}
-
-extension ArchiveUtilityRow {
-    init(from reader: inout WireReader) throws(WireError) {
-        let id = try reader.readUUID()
-        let date = try reader.readDate()
-        let title = try reader.readString()
-        let subtitle = try CoreCodec.decodeUtilityText(from: &reader)
-        let subtitleSymbol = try reader.readString()
-        let subtitleTone: StatusTone?
-        if try reader.readPresence() {
-            let subtitleToneValue = try StatusTone(from: &reader)
-            subtitleTone = subtitleToneValue
-        } else {
-            subtitleTone = nil
-        }
-        let accessibilityLabel = try CoreCodec.decodeUtilityText(from: &reader)
-        let trailingSymbol = try reader.readString()
-        let archivedTab = try ArchivedTabState(from: &reader)
-        self.init(id: id, date: date, title: title, subtitle: subtitle, subtitleSymbol: subtitleSymbol, subtitleTone: subtitleTone, accessibilityLabel: accessibilityLabel, trailingSymbol: trailingSymbol, archivedTab: archivedTab)
     }
 }
 
@@ -4941,6 +4953,17 @@ extension BeginReopeningPages {
     func encodeIntent(into writer: inout WireWriter) {
         writer.writeTag(35)
         encode(into: &writer)
+    }
+}
+
+extension BeginSpaceLockRemoval {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        self.init(spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(spaceID)
     }
 }
 
@@ -5996,6 +6019,24 @@ extension ChooseImportDestination {
     }
 }
 
+extension ChooseMenuEntry {
+    init(from reader: inout WireReader) throws(WireError) {
+        let choice = try MenuChoice(from: &reader)
+        let context = try CommandContext(from: &reader)
+        self.init(choice: choice, context: context)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        choice.encode(into: &writer)
+        context.encode(into: &writer)
+    }
+
+    func encodeIntent(into writer: inout WireWriter) {
+        writer.writeTag(46)
+        encode(into: &writer)
+    }
+}
+
 extension ChoosePeekModifier {
     init(from reader: inout WireReader) throws(WireError) {
         let modifier = try LinkPeekModifier(from: &reader)
@@ -6007,7 +6048,7 @@ extension ChoosePeekModifier {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(46)
+        writer.writeTag(47)
         encode(into: &writer)
     }
 }
@@ -6023,7 +6064,7 @@ extension ChooseQuickWindowArchivePolicy {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(47)
+        writer.writeTag(48)
         encode(into: &writer)
     }
 }
@@ -6081,7 +6122,7 @@ extension ChooseShortcutPreference {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(48)
+        writer.writeTag(49)
         encode(into: &writer)
     }
 }
@@ -6101,7 +6142,7 @@ extension ChooseSiteEngine {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(49)
+        writer.writeTag(50)
         encode(into: &writer)
     }
 }
@@ -6149,7 +6190,7 @@ extension ChooseTabIcon {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(50)
+        writer.writeTag(51)
         encode(into: &writer)
     }
 }
@@ -6191,7 +6232,7 @@ extension ClaimAgentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(51)
+        writer.writeTag(52)
         encode(into: &writer)
     }
 }
@@ -6220,7 +6261,7 @@ extension CleanUpCurrentTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(52)
+        writer.writeTag(53)
         encode(into: &writer)
     }
 }
@@ -6244,7 +6285,7 @@ extension ClearCurrentTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(53)
+        writer.writeTag(54)
         encode(into: &writer)
     }
 }
@@ -6275,7 +6316,7 @@ extension ClearHistory {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(54)
+        writer.writeTag(55)
         encode(into: &writer)
     }
 }
@@ -6289,7 +6330,7 @@ extension ClearPaletteChoices {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(55)
+        writer.writeTag(56)
         encode(into: &writer)
     }
 }
@@ -6495,7 +6536,7 @@ extension CloseTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(56)
+        writer.writeTag(57)
         encode(into: &writer)
     }
 }
@@ -6517,7 +6558,7 @@ extension CloseTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(57)
+        writer.writeTag(58)
         encode(into: &writer)
     }
 }
@@ -6533,7 +6574,7 @@ extension CloseWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(58)
+        writer.writeTag(59)
         encode(into: &writer)
     }
 }
@@ -6549,7 +6590,7 @@ extension CloseWorkspace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(59)
+        writer.writeTag(60)
         encode(into: &writer)
     }
 }
@@ -6567,7 +6608,7 @@ extension CloudAccountChecked {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(60)
+        writer.writeTag(61)
         encode(into: &writer)
     }
 }
@@ -6617,7 +6658,7 @@ extension CloudContentCompared {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(61)
+        writer.writeTag(62)
         encode(into: &writer)
     }
 }
@@ -6652,7 +6693,7 @@ extension CloudContentTaken {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(62)
+        writer.writeTag(63)
         encode(into: &writer)
     }
 }
@@ -6672,7 +6713,7 @@ extension CloudCopyApplied {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(63)
+        writer.writeTag(64)
         encode(into: &writer)
     }
 }
@@ -6690,7 +6731,7 @@ extension CloudEntitlementChecked {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(64)
+        writer.writeTag(65)
         encode(into: &writer)
     }
 }
@@ -6795,7 +6836,7 @@ extension CloudSeedReplaced {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(65)
+        writer.writeTag(66)
         encode(into: &writer)
     }
 }
@@ -6828,7 +6869,7 @@ extension CloudStepFailed {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(66)
+        writer.writeTag(67)
         encode(into: &writer)
     }
 }
@@ -7018,7 +7059,7 @@ extension CloudTransportPulled {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(67)
+        writer.writeTag(68)
         encode(into: &writer)
     }
 }
@@ -7053,7 +7094,7 @@ extension CloudTransportReported {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(68)
+        writer.writeTag(69)
         encode(into: &writer)
     }
 }
@@ -7069,7 +7110,7 @@ extension CloudTransportStarted {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(69)
+        writer.writeTag(70)
         encode(into: &writer)
     }
 }
@@ -7117,7 +7158,7 @@ extension CloudTransportSynced {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(70)
+        writer.writeTag(71)
         encode(into: &writer)
     }
 }
@@ -7146,7 +7187,7 @@ extension CollapseAllFolders {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(71)
+        writer.writeTag(72)
         encode(into: &writer)
     }
 }
@@ -7168,7 +7209,7 @@ extension CollapseFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(72)
+        writer.writeTag(73)
         encode(into: &writer)
     }
 }
@@ -7190,7 +7231,7 @@ extension CollapseSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(73)
+        writer.writeTag(74)
         encode(into: &writer)
     }
 }
@@ -7333,7 +7374,7 @@ extension ConfigureCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(74)
+        writer.writeTag(75)
         encode(into: &writer)
     }
 }
@@ -7678,7 +7719,7 @@ extension ContinueImport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(75)
+        writer.writeTag(76)
         encode(into: &writer)
     }
 }
@@ -7857,7 +7898,7 @@ extension CreateFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(76)
+        writer.writeTag(77)
         encode(into: &writer)
     }
 }
@@ -7907,7 +7948,7 @@ extension CreateSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(77)
+        writer.writeTag(78)
         encode(into: &writer)
     }
 }
@@ -9115,7 +9156,7 @@ extension CustomizeImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(78)
+        writer.writeTag(79)
         encode(into: &writer)
     }
 }
@@ -9133,7 +9174,7 @@ extension CustomizeSetupSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(79)
+        writer.writeTag(80)
         encode(into: &writer)
     }
 }
@@ -9214,7 +9255,7 @@ extension DecideSitePermission {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(80)
+        writer.writeTag(81)
         encode(into: &writer)
     }
 }
@@ -9258,7 +9299,7 @@ extension DeleteBrowsingData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(81)
+        writer.writeTag(82)
         encode(into: &writer)
     }
 }
@@ -9278,7 +9319,7 @@ extension DeleteFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(82)
+        writer.writeTag(83)
         encode(into: &writer)
     }
 }
@@ -9300,7 +9341,7 @@ extension DeleteFolderAndContents {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(83)
+        writer.writeTag(84)
         encode(into: &writer)
     }
 }
@@ -9320,7 +9361,7 @@ extension DeleteProfileData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(84)
+        writer.writeTag(85)
         encode(into: &writer)
     }
 }
@@ -9362,7 +9403,7 @@ extension DeleteSiteData {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(85)
+        writer.writeTag(86)
         encode(into: &writer)
     }
 }
@@ -9384,7 +9425,7 @@ extension DeleteTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(86)
+        writer.writeTag(87)
         encode(into: &writer)
     }
 }
@@ -9406,7 +9447,7 @@ extension DeleteTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(87)
+        writer.writeTag(88)
         encode(into: &writer)
     }
 }
@@ -9456,7 +9497,7 @@ extension DiscardStagedLink {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(88)
+        writer.writeTag(89)
         encode(into: &writer)
     }
 }
@@ -9476,7 +9517,7 @@ extension DismissShownTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(89)
+        writer.writeTag(90)
         encode(into: &writer)
     }
 }
@@ -9496,7 +9537,7 @@ extension DissolveSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(90)
+        writer.writeTag(91)
         encode(into: &writer)
     }
 }
@@ -9770,10 +9811,45 @@ extension DownloadBadgeState {
         }
         let usesDangerTint = try reader.readBool()
         let fanSymbol = try reader.readString()
-        let downloadsCountLabel = try CoreCodec.decodeUtilityText(from: &reader)
-        let expandedAccessibilityValue = try CoreCodec.decodeUtilityText(from: &reader)
-        let collapsedAccessibilityValue = try CoreCodec.decodeUtilityText(from: &reader)
-        self.init(totalCount: totalCount, newCount: newCount, displayedCount: displayedCount, newestUnacknowledgedID: newestUnacknowledgedID, isTransferring: isTransferring, hasLive: hasLive, needsAttention: needsAttention, progress: progress, usesDangerTint: usesDangerTint, fanSymbol: fanSymbol, downloadsCountLabel: downloadsCountLabel, expandedAccessibilityValue: expandedAccessibilityValue, collapsedAccessibilityValue: collapsedAccessibilityValue)
+        let downloadsCountLabel = try reader.readString()
+        let newDownloadsLabel: String?
+        if try reader.readPresence() {
+            let newDownloadsLabelValue = try reader.readString()
+            newDownloadsLabel = newDownloadsLabelValue
+        } else {
+            newDownloadsLabel = nil
+        }
+        self.init(totalCount: totalCount, newCount: newCount, displayedCount: displayedCount, newestUnacknowledgedID: newestUnacknowledgedID, isTransferring: isTransferring, hasLive: hasLive, needsAttention: needsAttention, progress: progress, usesDangerTint: usesDangerTint, fanSymbol: fanSymbol, downloadsCountLabel: downloadsCountLabel, newDownloadsLabel: newDownloadsLabel)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeInt(totalCount)
+        writer.writeInt(newCount)
+        writer.writeInt(displayedCount)
+        if let present0 = newestUnacknowledgedID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(isTransferring)
+        writer.writeBool(hasLive)
+        writer.writeBool(needsAttention)
+        if let present0 = progress {
+            writer.writePresence(true)
+            writer.writeDouble(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(usesDangerTint)
+        writer.writeString(fanSymbol)
+        writer.writeString(downloadsCountLabel)
+        if let present0 = newDownloadsLabel {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
     }
 }
 
@@ -9974,11 +10050,11 @@ extension DownloadRowPresentation {
         } else {
             phaseTone = nil
         }
-        let statusText = try CoreCodec.decodeUtilityText(from: &reader)
-        let primaryText = try CoreCodec.decodeUtilityText(from: &reader)
+        let statusText = try reader.readString()
+        let primaryText = try reader.readString()
         let secondaryText: String?
         if try reader.readPresence() {
-            let secondaryTextValue = try CoreCodec.decodeUtilityText(from: &reader)
+            let secondaryTextValue = try reader.readString()
             secondaryText = secondaryTextValue
         } else {
             secondaryText = nil
@@ -9986,8 +10062,7 @@ extension DownloadRowPresentation {
         let primaryNeedsAttention = try reader.readBool()
         let secondaryNeedsAttention = try reader.readBool()
         let allowsInlineLayout = try reader.readBool()
-        let accessibilityLabel = try CoreCodec.decodeUtilityText(from: &reader)
-        let accessibilitySummary = try CoreCodec.decodeUtilityText(from: &reader)
+        let accessibilitySummary = try reader.readString()
         let secondaryAction: DownloadRowAction?
         if try reader.readPresence() {
             let secondaryActionValue = try DownloadRowAction(from: &reader)
@@ -10011,7 +10086,54 @@ extension DownloadRowPresentation {
             primaryDestination = nil
         }
         let canRemove = try reader.readBool()
-        self.init(download: download, fileKind: fileKind, phaseSymbol: phaseSymbol, phaseTone: phaseTone, statusText: statusText, primaryText: primaryText, secondaryText: secondaryText, primaryNeedsAttention: primaryNeedsAttention, secondaryNeedsAttention: secondaryNeedsAttention, allowsInlineLayout: allowsInlineLayout, accessibilityLabel: accessibilityLabel, accessibilitySummary: accessibilitySummary, secondaryAction: secondaryAction, primaryAction: primaryAction, finishedDestinations: finishedDestinations, primaryDestination: primaryDestination, canRemove: canRemove)
+        self.init(download: download, fileKind: fileKind, phaseSymbol: phaseSymbol, phaseTone: phaseTone, statusText: statusText, primaryText: primaryText, secondaryText: secondaryText, primaryNeedsAttention: primaryNeedsAttention, secondaryNeedsAttention: secondaryNeedsAttention, allowsInlineLayout: allowsInlineLayout, accessibilitySummary: accessibilitySummary, secondaryAction: secondaryAction, primaryAction: primaryAction, finishedDestinations: finishedDestinations, primaryDestination: primaryDestination, canRemove: canRemove)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        download.encode(into: &writer)
+        fileKind.encode(into: &writer)
+        if let present0 = phaseSymbol {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = phaseTone {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeString(statusText)
+        writer.writeString(primaryText)
+        if let present0 = secondaryText {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(primaryNeedsAttention)
+        writer.writeBool(secondaryNeedsAttention)
+        writer.writeBool(allowsInlineLayout)
+        writer.writeString(accessibilitySummary)
+        if let present0 = secondaryAction {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        primaryAction.encode(into: &writer)
+        writer.writeCount(finishedDestinations.count)
+        for element0 in finishedDestinations {
+            element0.encode(into: &writer)
+        }
+        if let present0 = primaryDestination {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(canRemove)
     }
 }
 
@@ -10174,15 +10296,6 @@ extension DownloadUpdated {
     }
 }
 
-extension DownloadUtilityRow {
-    init(from reader: inout WireReader) throws(WireError) {
-        let id = try reader.readUUID()
-        let date = try reader.readDate()
-        let presentation = try DownloadRowPresentation(from: &reader)
-        self.init(id: id, date: date, presentation: presentation)
-    }
-}
-
 extension DownloadsRemoved {
     init(from reader: inout WireReader) throws(WireError) {
         let downloadIDsCount = try reader.readCount()
@@ -10235,7 +10348,7 @@ extension DropAroundTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(91)
+        writer.writeTag(92)
         encode(into: &writer)
     }
 }
@@ -10298,7 +10411,7 @@ extension DropIntoList {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(92)
+        writer.writeTag(93)
         encode(into: &writer)
     }
 }
@@ -10335,7 +10448,7 @@ extension DropIntoSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(93)
+        writer.writeTag(94)
         encode(into: &writer)
     }
 }
@@ -10359,7 +10472,7 @@ extension DropOnSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(94)
+        writer.writeTag(95)
         encode(into: &writer)
     }
 }
@@ -10585,7 +10698,7 @@ extension DuplicateTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(95)
+        writer.writeTag(96)
         encode(into: &writer)
     }
 }
@@ -10607,7 +10720,7 @@ extension DuplicateTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(96)
+        writer.writeTag(97)
         encode(into: &writer)
     }
 }
@@ -10638,7 +10751,7 @@ extension EditEngineRule {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(97)
+        writer.writeTag(98)
         encode(into: &writer)
     }
 }
@@ -10706,7 +10819,7 @@ extension EditLinkRoute {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(98)
+        writer.writeTag(99)
         encode(into: &writer)
     }
 }
@@ -10744,7 +10857,7 @@ extension EndAgentSession {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(99)
+        writer.writeTag(100)
         encode(into: &writer)
     }
 }
@@ -11456,7 +11569,7 @@ extension ExpandSavedTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(100)
+        writer.writeTag(101)
         encode(into: &writer)
     }
 }
@@ -11938,6 +12051,23 @@ extension ExtensionInstalled {
     }
 }
 
+extension ExtensionMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        let engine = try EngineKind(from: &reader)
+        let extensionID = try reader.readString()
+        let action = try ExtensionMenuAction(from: &reader)
+        self.init(spaceID: spaceID, engine: engine, extensionID: extensionID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(spaceID)
+        engine.encode(into: &writer)
+        writer.writeString(extensionID)
+        action.encode(into: &writer)
+    }
+}
+
 extension ExtensionNotChangeable {
     init(from reader: inout WireReader) throws(WireError) {
         let extensionID = try reader.readString()
@@ -12142,7 +12272,7 @@ extension FailDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(101)
+        writer.writeTag(102)
         encode(into: &writer)
     }
 }
@@ -12173,7 +12303,7 @@ extension FailImport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(102)
+        writer.writeTag(103)
         encode(into: &writer)
     }
 }
@@ -12290,7 +12420,7 @@ extension FileTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(103)
+        writer.writeTag(104)
         encode(into: &writer)
     }
 }
@@ -12354,7 +12484,7 @@ extension FilterDownloadFailed {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(104)
+        writer.writeTag(105)
         encode(into: &writer)
     }
 }
@@ -12398,7 +12528,7 @@ extension FilterDownloadFetched {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(105)
+        writer.writeTag(106)
         encode(into: &writer)
     }
 }
@@ -12414,7 +12544,7 @@ extension FilterDownloadNotModified {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(106)
+        writer.writeTag(107)
         encode(into: &writer)
     }
 }
@@ -12430,7 +12560,7 @@ extension FilterDownloadTooLarge {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(107)
+        writer.writeTag(108)
         encode(into: &writer)
     }
 }
@@ -12695,7 +12825,7 @@ extension FinishCloudMerge {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(108)
+        writer.writeTag(109)
         encode(into: &writer)
     }
 }
@@ -12717,7 +12847,7 @@ extension FinishDeletingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(109)
+        writer.writeTag(110)
         encode(into: &writer)
     }
 }
@@ -12746,7 +12876,7 @@ extension FinishDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(110)
+        writer.writeTag(111)
         encode(into: &writer)
     }
 }
@@ -12764,7 +12894,7 @@ extension FinishImportCommit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(111)
+        writer.writeTag(112)
         encode(into: &writer)
     }
 }
@@ -12778,7 +12908,7 @@ extension FinishReopeningPages {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(112)
+        writer.writeTag(113)
         encode(into: &writer)
     }
 }
@@ -12794,7 +12924,7 @@ extension FinishSetup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(113)
+        writer.writeTag(114)
         encode(into: &writer)
     }
 }
@@ -12814,7 +12944,7 @@ extension FinishUnlockingSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(114)
+        writer.writeTag(115)
         encode(into: &writer)
     }
 }
@@ -12849,7 +12979,7 @@ extension FocusPictureInPictureSource {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(115)
+        writer.writeTag(116)
         encode(into: &writer)
     }
 }
@@ -12920,6 +13050,23 @@ extension FolderLimitReached {
 
     func encode(into writer: inout WireWriter) {
         writer.writeInt(limit)
+    }
+}
+
+extension FolderMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let folderID = try reader.readUUID()
+        let action = try FolderMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, folderID: folderID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(folderID)
+        action.encode(into: &writer)
     }
 }
 
@@ -13133,7 +13280,7 @@ extension FolderTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(116)
+        writer.writeTag(117)
         encode(into: &writer)
     }
 }
@@ -13172,8 +13319,42 @@ extension FolderTabsAround {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(117)
+        writer.writeTag(118)
         encode(into: &writer)
+    }
+}
+
+extension FolderToFolderChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let folderID = try reader.readUUID()
+        let destinationFolderID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, folderID: folderID, destinationFolderID: destinationFolderID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(folderID)
+        writer.writeUUID(destinationFolderID)
+    }
+}
+
+extension FolderToSpaceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let folderID = try reader.readUUID()
+        let destinationSpaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, folderID: folderID, destinationSpaceID: destinationSpaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(folderID)
+        writer.writeUUID(destinationSpaceID)
     }
 }
 
@@ -13245,7 +13426,7 @@ extension ForgetAgent {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(118)
+        writer.writeTag(119)
         encode(into: &writer)
     }
 }
@@ -13261,7 +13442,7 @@ extension ForgetCloudZone {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(119)
+        writer.writeTag(120)
         encode(into: &writer)
     }
 }
@@ -13277,7 +13458,7 @@ extension ForgetEngineRule {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(120)
+        writer.writeTag(121)
         encode(into: &writer)
     }
 }
@@ -13308,8 +13489,19 @@ extension ForgetPaletteChoices {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(121)
+        writer.writeTag(122)
         encode(into: &writer)
+    }
+}
+
+extension ForgetSitePermissionChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let recordID = try reader.readUUID()
+        self.init(recordID: recordID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(recordID)
     }
 }
 
@@ -13738,6 +13930,19 @@ extension HistoryChanged {
     }
 }
 
+extension HistoryEntryChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pageID = try reader.readUUID()
+        let entryID = try reader.readUUID()
+        self.init(pageID: pageID, entryID: entryID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(pageID)
+        writer.writeUUID(entryID)
+    }
+}
+
 extension HistoryEntryState {
     init(from reader: inout WireReader) throws(WireError) {
         let id = try reader.readUUID()
@@ -13756,19 +13961,6 @@ extension HistoryEntryState {
         writer.writeDate(firstVisitedAt)
         writer.writeDate(lastVisitedAt)
         writer.writeInt(visitCount)
-    }
-}
-
-extension HistoryUtilityRow {
-    init(from reader: inout WireReader) throws(WireError) {
-        let id = try reader.readUUID()
-        let date = try reader.readDate()
-        let title = try reader.readString()
-        let subtitle = try CoreCodec.decodeUtilityText(from: &reader)
-        let accessibilityLabel = try CoreCodec.decodeUtilityText(from: &reader)
-        let trailingSymbol = try reader.readString()
-        let historyEntry = try HistoryEntryState(from: &reader)
-        self.init(id: id, date: date, title: title, subtitle: subtitle, accessibilityLabel: accessibilityLabel, trailingSymbol: trailingSymbol, historyEntry: historyEntry)
     }
 }
 
@@ -13997,7 +14189,7 @@ extension IdentifyAgent {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(122)
+        writer.writeTag(123)
         encode(into: &writer)
     }
 }
@@ -14015,7 +14207,7 @@ extension ImportAppPreferences {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(123)
+        writer.writeTag(124)
         encode(into: &writer)
     }
 }
@@ -14345,7 +14537,7 @@ extension ImportReviewedSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(124)
+        writer.writeTag(125)
         encode(into: &writer)
     }
 }
@@ -14411,7 +14603,7 @@ extension ImportSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(125)
+        writer.writeTag(126)
         encode(into: &writer)
     }
 }
@@ -14577,7 +14769,7 @@ extension IncludeImportExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(126)
+        writer.writeTag(127)
         encode(into: &writer)
     }
 }
@@ -14595,7 +14787,7 @@ extension IncludeImportPasswords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(127)
+        writer.writeTag(128)
         encode(into: &writer)
     }
 }
@@ -14613,7 +14805,7 @@ extension IncludeImportSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(128)
+        writer.writeTag(129)
         encode(into: &writer)
     }
 }
@@ -14642,7 +14834,7 @@ extension IncludeImportTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(129)
+        writer.writeTag(130)
         encode(into: &writer)
     }
 }
@@ -14803,7 +14995,7 @@ extension InstallExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(130)
+        writer.writeTag(131)
         encode(into: &writer)
     }
 }
@@ -15341,8 +15533,23 @@ extension JoinSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(131)
+        writer.writeTag(132)
         encode(into: &writer)
+    }
+}
+
+extension JoinSpaceGroupChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let primaryID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, primaryID: primaryID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(primaryID)
     }
 }
 
@@ -15378,7 +15585,7 @@ extension JoinSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(132)
+        writer.writeTag(133)
         encode(into: &writer)
     }
 }
@@ -15400,7 +15607,7 @@ extension KeepPageLoaded {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(133)
+        writer.writeTag(134)
         encode(into: &writer)
     }
 }
@@ -15424,7 +15631,7 @@ extension KeepTabsLoaded {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(134)
+        writer.writeTag(135)
         encode(into: &writer)
     }
 }
@@ -15755,7 +15962,7 @@ extension LeavePageFailure {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(135)
+        writer.writeTag(136)
         encode(into: &writer)
     }
 }
@@ -15775,7 +15982,7 @@ extension LeaveSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(136)
+        writer.writeTag(137)
         encode(into: &writer)
     }
 }
@@ -16260,7 +16467,7 @@ extension ListExtensions {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(137)
+        writer.writeTag(138)
         encode(into: &writer)
     }
 }
@@ -16278,7 +16485,7 @@ extension LoadAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(138)
+        writer.writeTag(139)
         encode(into: &writer)
     }
 }
@@ -16430,7 +16637,7 @@ extension LockAllSpaces {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(139)
+        writer.writeTag(140)
         encode(into: &writer)
     }
 }
@@ -16446,7 +16653,7 @@ extension LockSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(140)
+        writer.writeTag(141)
         encode(into: &writer)
     }
 }
@@ -16792,6 +16999,17 @@ extension MenuActionRow {
     }
 }
 
+extension MenuCommandChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let command = try ShortcutCommand(from: &reader)
+        self.init(command: command)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        command.encode(into: &writer)
+    }
+}
+
 extension MenuNoteRow {
     init(from reader: inout WireReader) throws(WireError) {
         let title = try CoreCodec.decodeMenuTitle(from: &reader)
@@ -16871,7 +17089,7 @@ extension MergeCloudSnapshot {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(141)
+        writer.writeTag(142)
         encode(into: &writer)
     }
 }
@@ -16896,7 +17114,7 @@ extension MergeSyncRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(142)
+        writer.writeTag(143)
         encode(into: &writer)
     }
 }
@@ -17037,7 +17255,7 @@ extension MoveFolder {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(143)
+        writer.writeTag(144)
         encode(into: &writer)
     }
 }
@@ -17061,7 +17279,7 @@ extension MoveFolderToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(144)
+        writer.writeTag(145)
         encode(into: &writer)
     }
 }
@@ -17079,7 +17297,7 @@ extension MoveLinkRoute {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(145)
+        writer.writeTag(146)
         encode(into: &writer)
     }
 }
@@ -17114,7 +17332,7 @@ extension MovePage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(146)
+        writer.writeTag(147)
         encode(into: &writer)
     }
 }
@@ -17170,7 +17388,7 @@ extension MovePinnedExtension {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(147)
+        writer.writeTag(148)
         encode(into: &writer)
     }
 }
@@ -17188,7 +17406,7 @@ extension MoveSetupSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(148)
+        writer.writeTag(149)
         encode(into: &writer)
     }
 }
@@ -17206,7 +17424,7 @@ extension MoveSiteControlTopAction {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(149)
+        writer.writeTag(150)
         encode(into: &writer)
     }
 }
@@ -17228,7 +17446,7 @@ extension MoveSplitMember {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(150)
+        writer.writeTag(151)
         encode(into: &writer)
     }
 }
@@ -17278,7 +17496,7 @@ extension MoveTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(151)
+        writer.writeTag(152)
         encode(into: &writer)
     }
 }
@@ -17341,7 +17559,7 @@ extension MoveTabToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(152)
+        writer.writeTag(153)
         encode(into: &writer)
     }
 }
@@ -17365,7 +17583,7 @@ extension MoveTabToWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(153)
+        writer.writeTag(154)
         encode(into: &writer)
     }
 }
@@ -17389,7 +17607,7 @@ extension MoveTabsToSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(154)
+        writer.writeTag(155)
         encode(into: &writer)
     }
 }
@@ -17447,7 +17665,7 @@ extension NameSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(155)
+        writer.writeTag(156)
         encode(into: &writer)
     }
 }
@@ -17489,7 +17707,7 @@ extension Navigate {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(156)
+        writer.writeTag(157)
         encode(into: &writer)
     }
 }
@@ -17511,7 +17729,7 @@ extension NavigateTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(157)
+        writer.writeTag(158)
         encode(into: &writer)
     }
 }
@@ -17782,7 +18000,7 @@ extension NoteAgentActivity {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(158)
+        writer.writeTag(159)
         encode(into: &writer)
     }
 }
@@ -17798,7 +18016,7 @@ extension NoteLaunchRelease {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(159)
+        writer.writeTag(160)
         encode(into: &writer)
     }
 }
@@ -17880,7 +18098,7 @@ extension NotifyCloudLocalChanges {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(160)
+        writer.writeTag(161)
         encode(into: &writer)
     }
 }
@@ -17986,7 +18204,7 @@ extension ObserveCloudAccountAvailability {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(161)
+        writer.writeTag(162)
         encode(into: &writer)
     }
 }
@@ -18002,7 +18220,7 @@ extension ObserveCloudAccountChange {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(162)
+        writer.writeTag(163)
         encode(into: &writer)
     }
 }
@@ -18050,7 +18268,7 @@ extension OfferImportSources {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(163)
+        writer.writeTag(164)
         encode(into: &writer)
     }
 }
@@ -18232,7 +18450,7 @@ extension OpenAddress {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(164)
+        writer.writeTag(165)
         encode(into: &writer)
     }
 }
@@ -18283,7 +18501,7 @@ extension OpenCloudTransport {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(165)
+        writer.writeTag(166)
         encode(into: &writer)
     }
 }
@@ -18299,12 +18517,38 @@ extension OpenDownloadFile {
     }
 }
 
+extension OpenExtensionSidePanel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        let extensionID = try reader.readString()
+        self.init(spaceID: spaceID, extensionID: extensionID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(spaceID)
+        writer.writeString(extensionID)
+    }
+}
+
 extension OpenGettingStarted {
     init(from reader: inout WireReader) throws(WireError) {
         self.init()
     }
 
     func encode(into writer: inout WireWriter) {
+    }
+}
+
+extension OpenInEngineChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let pageID = try reader.readUUID()
+        let engine = try EngineKind(from: &reader)
+        self.init(pageID: pageID, engine: engine)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(pageID)
+        engine.encode(into: &writer)
     }
 }
 
@@ -18363,7 +18607,7 @@ extension OpenLinkInSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 }
@@ -18508,7 +18752,7 @@ extension OpenPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 }
@@ -18630,7 +18874,7 @@ extension OpenTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 }
@@ -18689,7 +18933,7 @@ extension OpenWindow {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(169)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 }
@@ -18718,7 +18962,7 @@ extension OpenWorkspace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(170)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 }
@@ -18788,7 +19032,7 @@ extension OverwriteCloud {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(171)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 }
@@ -21276,7 +21520,7 @@ extension PauseDownload {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(172)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 }
@@ -21291,6 +21535,19 @@ extension PauseEngineDownload {
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(profileID)
         writer.writeString(downloadID)
+    }
+}
+
+extension PeekDestinationChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
     }
 }
 
@@ -21412,24 +21669,6 @@ extension PerformCommand {
     func encode(into writer: inout WireWriter) {
         command.encode(into: &writer)
         context.encode(into: &writer)
-    }
-
-    func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(173)
-        encode(into: &writer)
-    }
-}
-
-extension PerformDownloadRowAction {
-    init(from reader: inout WireReader) throws(WireError) {
-        let downloadID = try reader.readUUID()
-        let action = try DownloadRowAction(from: &reader)
-        self.init(downloadID: downloadID, action: action)
-    }
-
-    func encode(into writer: inout WireWriter) {
-        writer.writeUUID(downloadID)
-        action.encode(into: &writer)
     }
 
     func encodeIntent(into writer: inout WireWriter) {
@@ -24828,6 +25067,23 @@ extension SelectionHoldsFolders {
     }
 }
 
+extension SelectionMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let selection = try TabSelection(from: &reader)
+        let action = try SelectionMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, selection: selection, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        selection.encode(into: &writer)
+        action.encode(into: &writer)
+    }
+}
+
 extension SelectionPreview {
     init(from reader: inout WireReader) throws(WireError) {
         let workspaceID = try reader.readUUID()
@@ -24919,6 +25175,40 @@ extension SelectionSearchAnswer {
             writer.writePresence(false)
         }
         writer.writeString(engineTitle)
+    }
+}
+
+extension SelectionToFolderChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let selection = try TabSelection(from: &reader)
+        let folderID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, selection: selection, folderID: folderID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        selection.encode(into: &writer)
+        writer.writeUUID(folderID)
+    }
+}
+
+extension SelectionToSpaceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let selection = try TabSelection(from: &reader)
+        let destinationSpaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, selection: selection, destinationSpaceID: destinationSpaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        selection.encode(into: &writer)
+        writer.writeUUID(destinationSpaceID)
     }
 }
 
@@ -26682,6 +26972,21 @@ extension SetupReviewSpace {
     }
 }
 
+extension SetupSpaceMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let action = try SetupSpaceMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        action.encode(into: &writer)
+    }
+}
+
 extension SetupSummary {
     init(from reader: inout WireReader) throws(WireError) {
         let isImport = try reader.readBool()
@@ -26871,6 +27176,32 @@ extension ShortcutInUse {
         for element0 in commands {
             element0.encode(into: &writer)
         }
+    }
+}
+
+extension ShortcutMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let command = try ShortcutCommand(from: &reader)
+        let action = try ShortcutMenuAction(from: &reader)
+        self.init(command: command, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        command.encode(into: &writer)
+        action.encode(into: &writer)
+    }
+}
+
+extension ShortcutPreferenceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let command = try ShortcutCommand(from: &reader)
+        let preference = try ShortcutPreference(from: &reader)
+        self.init(command: command, preference: preference)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        command.encode(into: &writer)
+        preference.encode(into: &writer)
     }
 }
 
@@ -27642,6 +27973,36 @@ extension SitePermissionAnswer {
     }
 }
 
+extension SitePermissionChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        let origin = try SiteOrigin(from: &reader)
+        let permission = try SitePermission(from: &reader)
+        let detail: String?
+        if try reader.readPresence() {
+            let detailValue = try reader.readString()
+            detail = detailValue
+        } else {
+            detail = nil
+        }
+        let action = try SitePermissionMenuAction(from: &reader)
+        self.init(spaceID: spaceID, origin: origin, permission: permission, detail: detail, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(spaceID)
+        origin.encode(into: &writer)
+        permission.encode(into: &writer)
+        if let present0 = detail {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        action.encode(into: &writer)
+    }
+}
+
 extension SitePermissionLimitReached {
     init(from reader: inout WireReader) throws(WireError) {
         let limit = try reader.readInt()
@@ -28351,6 +28712,21 @@ extension SpaceMembership {
     }
 }
 
+extension SpaceMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let action = try SpaceMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        action.encode(into: &writer)
+    }
+}
+
 extension SpaceProfileChanged {
     init(from reader: inout WireReader) throws(WireError) {
         let spaceID = try reader.readUUID()
@@ -28913,6 +29289,23 @@ extension SplitDropTarget {
         } else {
             writer.writePresence(false)
         }
+    }
+}
+
+extension SplitGroupMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let groupID = try reader.readUUID()
+        let action = try SplitGroupMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, groupID: groupID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(groupID)
+        action.encode(into: &writer)
     }
 }
 
@@ -29879,6 +30272,19 @@ extension SwipeNeighbors {
     }
 }
 
+extension SwitchSpaceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+    }
+}
+
 extension SymbolMenuIcon {
     init(from reader: inout WireReader) throws(WireError) {
         let symbol = try reader.readString()
@@ -30227,6 +30633,23 @@ extension TabLimitReached {
 
     func encode(into writer: inout WireWriter) {
         writer.writeInt(limit)
+    }
+}
+
+extension TabMenuChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let tabID = try reader.readUUID()
+        let action = try TabMenuAction(from: &reader)
+        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, action: action)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(tabID)
+        action.encode(into: &writer)
     }
 }
 
@@ -30773,6 +31196,40 @@ extension TabState.Seed {
         } else {
             writer.writePresence(false)
         }
+    }
+}
+
+extension TabToFolderChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let tabID = try reader.readUUID()
+        let folderID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, folderID: folderID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(tabID)
+        writer.writeUUID(folderID)
+    }
+}
+
+extension TabToSpaceChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let workspaceID = try reader.readUUID()
+        let spaceID = try reader.readUUID()
+        let tabID = try reader.readUUID()
+        let destinationSpaceID = try reader.readUUID()
+        self.init(workspaceID: workspaceID, spaceID: spaceID, tabID: tabID, destinationSpaceID: destinationSpaceID)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(workspaceID)
+        writer.writeUUID(spaceID)
+        writer.writeUUID(tabID)
+        writer.writeUUID(destinationSpaceID)
     }
 }
 
@@ -31653,6 +32110,21 @@ extension UploadedRecord {
     }
 }
 
+extension UtilityEmptyState {
+    init(from reader: inout WireReader) throws(WireError) {
+        let symbol = try reader.readString()
+        let title = try reader.readString()
+        let description = try reader.readString()
+        self.init(symbol: symbol, title: title, description: description)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(symbol)
+        writer.writeString(title)
+        writer.writeString(description)
+    }
+}
+
 extension UtilityList {
     init(from reader: inout WireReader) throws(WireError) {
         let workspaceID = try reader.readUUID()
@@ -31699,35 +32171,7 @@ extension UtilityList {
     }
 }
 
-extension UtilityListEmpty {
-    init(from reader: inout WireReader) throws(WireError) {
-        let surface = try UtilitySurface(from: &reader)
-        let filter = try UtilityFilter(from: &reader)
-        let symbol = try reader.readString()
-        let title = try CoreCodec.decodeUtilityText(from: &reader)
-        let description = try CoreCodec.decodeUtilityText(from: &reader)
-        self.init(surface: surface, filter: filter, symbol: symbol, title: title, description: description)
-    }
-}
-
-extension UtilityListSection {
-    init(from reader: inout WireReader) throws(WireError) {
-        let id = try reader.readString()
-        let timeSection = try UtilityTimeSection(from: &reader)
-        let title = try CoreCodec.decodeUtilityText(from: &reader)
-        let sortDate = try reader.readDate()
-        let rowsCount = try reader.readCount()
-        var rows: [UtilityListRow] = []
-        rows.reserveCapacity(rowsCount)
-        for _ in 0..<rowsCount {
-            let rowsElement = try UtilityListRow(from: &reader)
-            rows.append(rowsElement)
-        }
-        self.init(id: id, timeSection: timeSection, title: title, sortDate: sortDate, rows: rows)
-    }
-}
-
-extension UtilityListSections {
+extension UtilityListAnswer {
     init(from reader: inout WireReader) throws(WireError) {
         let surface = try UtilitySurface(from: &reader)
         let filter = try UtilityFilter(from: &reader)
@@ -31738,7 +32182,182 @@ extension UtilityListSections {
             let sectionsElement = try UtilityListSection(from: &reader)
             sections.append(sectionsElement)
         }
-        self.init(surface: surface, filter: filter, sections: sections)
+        let emptyState: UtilityEmptyState?
+        if try reader.readPresence() {
+            let emptyStateValue = try UtilityEmptyState(from: &reader)
+            emptyState = emptyStateValue
+        } else {
+            emptyState = nil
+        }
+        self.init(surface: surface, filter: filter, sections: sections, emptyState: emptyState)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        surface.encode(into: &writer)
+        filter.encode(into: &writer)
+        writer.writeCount(sections.count)
+        for element0 in sections {
+            element0.encode(into: &writer)
+        }
+        if let present0 = emptyState {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension UtilityListRow {
+    init(from reader: inout WireReader) throws(WireError) {
+        let surface = try UtilitySurface(from: &reader)
+        let id = try reader.readUUID()
+        let date = try reader.readDate()
+        let title = try reader.readString()
+        let subtitle = try reader.readString()
+        let subtitleSymbol: String?
+        if try reader.readPresence() {
+            let subtitleSymbolValue = try reader.readString()
+            subtitleSymbol = subtitleSymbolValue
+        } else {
+            subtitleSymbol = nil
+        }
+        let subtitleTone: StatusTone?
+        if try reader.readPresence() {
+            let subtitleToneValue = try StatusTone(from: &reader)
+            subtitleTone = subtitleToneValue
+        } else {
+            subtitleTone = nil
+        }
+        let accessibilityLabel = try reader.readString()
+        let trailingSymbol: String?
+        if try reader.readPresence() {
+            let trailingSymbolValue = try reader.readString()
+            trailingSymbol = trailingSymbolValue
+        } else {
+            trailingSymbol = nil
+        }
+        let archivedTab: ArchivedTabState?
+        if try reader.readPresence() {
+            let archivedTabValue = try ArchivedTabState(from: &reader)
+            archivedTab = archivedTabValue
+        } else {
+            archivedTab = nil
+        }
+        let historyEntry: HistoryEntryState?
+        if try reader.readPresence() {
+            let historyEntryValue = try HistoryEntryState(from: &reader)
+            historyEntry = historyEntryValue
+        } else {
+            historyEntry = nil
+        }
+        let download: DownloadRowPresentation?
+        if try reader.readPresence() {
+            let downloadValue = try DownloadRowPresentation(from: &reader)
+            download = downloadValue
+        } else {
+            download = nil
+        }
+        self.init(surface: surface, id: id, date: date, title: title, subtitle: subtitle, subtitleSymbol: subtitleSymbol, subtitleTone: subtitleTone, accessibilityLabel: accessibilityLabel, trailingSymbol: trailingSymbol, archivedTab: archivedTab, historyEntry: historyEntry, download: download)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        surface.encode(into: &writer)
+        writer.writeUUID(id)
+        writer.writeDate(date)
+        writer.writeString(title)
+        writer.writeString(subtitle)
+        if let present0 = subtitleSymbol {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = subtitleTone {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeString(accessibilityLabel)
+        if let present0 = trailingSymbol {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = archivedTab {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = historyEntry {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = download {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension UtilityListSection {
+    init(from reader: inout WireReader) throws(WireError) {
+        let id = try reader.readString()
+        let timeSection = try UtilityTimeSection(from: &reader)
+        let title = try reader.readString()
+        let count: Int?
+        if try reader.readPresence() {
+            let countValue = try reader.readInt()
+            count = countValue
+        } else {
+            count = nil
+        }
+        let monthDate: Date?
+        if try reader.readPresence() {
+            let monthDateValue = try reader.readDate()
+            monthDate = monthDateValue
+        } else {
+            monthDate = nil
+        }
+        let sortDate = try reader.readDate()
+        let rowsCount = try reader.readCount()
+        var rows: [UtilityListRow] = []
+        rows.reserveCapacity(rowsCount)
+        for _ in 0..<rowsCount {
+            let rowsElement = try UtilityListRow(from: &reader)
+            rows.append(rowsElement)
+        }
+        self.init(id: id, timeSection: timeSection, title: title, count: count, monthDate: monthDate, sortDate: sortDate, rows: rows)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(id)
+        timeSection.encode(into: &writer)
+        writer.writeString(title)
+        if let present0 = count {
+            writer.writePresence(true)
+            writer.writeInt(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = monthDate {
+            writer.writePresence(true)
+            writer.writeDate(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeDate(sortDate)
+        writer.writeCount(rows.count)
+        for element0 in rows {
+            element0.encode(into: &writer)
+        }
     }
 }
 
@@ -31828,6 +32447,21 @@ extension WebPagesOnly {
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(tabID)
+    }
+}
+
+extension WebsiteDataChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let profileID = try reader.readUUID()
+        let ephemeral = try reader.readBool()
+        let site = try reader.readString()
+        self.init(profileID: profileID, ephemeral: ephemeral, site: site)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeUUID(profileID)
+        writer.writeBool(ephemeral)
+        writer.writeString(site)
     }
 }
 
@@ -32759,6 +33393,20 @@ extension AgentActivityKind {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown AgentActivityKind \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension AppMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown AppMenuAction \(tag)")
         }
         self = Self.all[tag]
     }
@@ -33720,6 +34368,20 @@ extension ExtensionInstallStage {
     }
 }
 
+extension ExtensionMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ExtensionMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension ExternalLinkDestination {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -33776,6 +34438,20 @@ extension FilterListGroup {
     }
 }
 
+extension FolderMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown FolderMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension FormInputType {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -33795,6 +34471,20 @@ extension FormPurpose {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown FormPurpose \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension HistoryMenuDirection {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown HistoryMenuDirection \(tag)")
         }
         self = Self.all[tag]
     }
@@ -34420,6 +35110,20 @@ extension SearchProviderSpaceTrigger {
     }
 }
 
+extension SelectionMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SelectionMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SetupEntry {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34476,6 +35180,20 @@ extension SetupPhase {
     }
 }
 
+extension SetupSpaceMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SetupSpaceMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SetupStep {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34509,6 +35227,20 @@ extension ShortcutMenu {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown ShortcutMenu \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension ShortcutMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ShortcutMenuAction \(tag)")
         }
         self = Self.all[tag]
     }
@@ -34630,6 +35362,20 @@ extension SitePermissionDecision {
     }
 }
 
+extension SitePermissionMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SitePermissionMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SpaceAccent {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34714,6 +35460,20 @@ extension SpaceIconStyle {
     }
 }
 
+extension SpaceMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SpaceScheme {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34747,6 +35507,20 @@ extension SpaceThemeMode {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SpaceThemeMode \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SplitGroupMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SplitGroupMenuAction \(tag)")
         }
         self = Self.all[tag]
     }
@@ -34896,6 +35670,20 @@ extension TabIconMode {
     }
 }
 
+extension TabMenuAction {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown TabMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension TabPlacement {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -34994,20 +35782,6 @@ extension UtilityFilter {
     }
 }
 
-extension UtilityLabel {
-    init(from reader: inout WireReader) throws(WireError) {
-        let tag = try reader.readEnum()
-        guard Self.all.indices.contains(tag) else {
-            throw WireError.malformed("Unknown UtilityLabel \(tag)")
-        }
-        self = Self.all[tag]
-    }
-
-    func encode(into writer: inout WireWriter) {
-        writer.writeEnum(tag)
-    }
-}
-
 extension UtilitySurface {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -35078,25 +35852,6 @@ extension WorkspaceKind {
     }
 }
 
-extension DownloadPhase {
-    func localizedPlainTitle() throws(WireError) -> String {
-        switch tag {
-        case Self.preparing.tag:
-            return String(localized: "Preparing…")
-        case Self.awaitingApproval.tag:
-            return String(localized: "Waiting for approval…")
-        case Self.downloading.tag:
-            return String(localized: "Downloading…")
-        case Self.finished.tag:
-            return String(localized: "Completed", comment: "Status of a download whose file is saved.")
-        case Self.blockedAutomaticDownload.tag:
-            return String(localized: "Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions.")
-        default:
-            throw WireError.malformed("DownloadPhase \(name) has no plain title")
-        }
-    }
-}
-
 extension MenuLabel {
     func localizedPlainText() throws(WireError) -> String {
         switch tag {
@@ -35106,6 +35861,224 @@ extension MenuLabel {
             return String(localized: "Copy Link URL")
         case Self.pinTab.tag:
             return String(localized: "Pin Tab")
+        case Self.renameTab.tag:
+            return String(localized: "Rename Tab…")
+        case Self.editTab.tag:
+            return String(localized: "Edit Tab")
+        case Self.replaceWithCurrentURL.tag:
+            return String(localized: "Replace with Current URL")
+        case Self.returnToSavedURL.tag:
+            return String(localized: "Return to Saved URL")
+        case Self.pullNewIcon.tag:
+            return String(localized: "Pull New Icon")
+        case Self.clearIcon.tag:
+            return String(localized: "Clear Icon")
+        case Self.changeIcon.tag:
+            return String(localized: "Change Icon…")
+        case Self.unpinTab.tag:
+            return String(localized: "Unpin Tab")
+        case Self.unsaveTab.tag:
+            return String(localized: "Unsave Tab")
+        case Self.saveTab.tag:
+            return String(localized: "Save Tab")
+        case Self.addToGroup.tag:
+            return String(localized: "Add to Group")
+        case Self.newGroup.tag:
+            return String(localized: "New Group")
+        case Self.addToCurrentTabsFolder.tag:
+            return String(localized: "Add to Current Tabs Folder")
+        case Self.newFolder.tag:
+            return String(localized: "New Folder")
+        case Self.removeFromFolder.tag:
+            return String(localized: "Remove from Folder")
+        case Self.removeFromGroup.tag:
+            return String(localized: "Remove from Group")
+        case Self.saveInFolder.tag:
+            return String(localized: "Save in Folder")
+        case Self.savedTabs.tag:
+            return String(localized: "Saved Tabs")
+        case Self.moveToCurrentTabs.tag:
+            return String(localized: "Move to Current Tabs")
+        case Self.moveToSpace.tag:
+            return String(localized: "Move to Space")
+        case Self.splitWithCurrentTab.tag:
+            return String(localized: "Split with Current Tab")
+        case Self.moveLeft.tag:
+            return String(localized: "Move Left")
+        case Self.moveRight.tag:
+            return String(localized: "Move Right")
+        case Self.removeFromSplit.tag:
+            return String(localized: "Remove from Split")
+        case Self.keepLoaded.tag:
+            return String(localized: "Keep Loaded")
+        case Self.stopKeepingLoaded.tag:
+            return String(localized: "Stop Keeping Loaded")
+        case Self.unloadTab.tag:
+            return String(localized: "Unload Tab")
+        case Self.closeTab.tag:
+            return String(localized: "Close Tab")
+        case Self.duplicateTab.tag:
+            return String(localized: "Duplicate Tab")
+        case Self.deleteTab.tag:
+            return String(localized: "Delete Tab")
+        case Self.addToSelection.tag:
+            return String(localized: "Add to Selection")
+        case Self.selectAllTabs.tag:
+            return String(localized: "Select All Tabs")
+        case Self.newNestedFolder.tag:
+            return String(localized: "New Nested Folder")
+        case Self.renameFolder.tag:
+            return String(localized: "Rename Folder")
+        case Self.renameGroup.tag:
+            return String(localized: "Rename Group")
+        case Self.folderIcon.tag:
+            return String(localized: "Folder Icon…")
+        case Self.folderColor.tag:
+            return String(localized: "Folder Color…")
+        case Self.groupColor.tag:
+            return String(localized: "Group Color…")
+        case Self.convertToGroup.tag:
+            return String(localized: "Convert to Group")
+        case Self.convertToFolder.tag:
+            return String(localized: "Convert to Folder")
+        case Self.moveToSavedTabs.tag:
+            return String(localized: "Move to Saved Tabs")
+        case Self.moveToSavedTabsAsFolder.tag:
+            return String(localized: "Move to Saved Tabs as Folder")
+        case Self.moveToFolder.tag:
+            return String(localized: "Move to Folder")
+        case Self.topLevel.tag:
+            return String(localized: "Top Level")
+        case Self.currentTabs.tag:
+            return String(localized: "Current Tabs")
+        case Self.archiveTabs.tag:
+            return String(localized: "Archive Tabs")
+        case Self.deleteFolder.tag:
+            return String(localized: "Delete Folder")
+        case Self.ungroup.tag:
+            return String(localized: "Ungroup")
+        case Self.selectAllItems.tag:
+            return String(localized: "Select All Items")
+        case Self.copyLinkURLs.tag:
+            return String(localized: "Copy Link URLs")
+        case Self.moveToGroup.tag:
+            return String(localized: "Move to Group")
+        case Self.newCurrentTabsFolder.tag:
+            return String(localized: "New Current Tabs Folder")
+        case Self.newSavedFolder.tag:
+            return String(localized: "New Saved Folder")
+        case Self.combineInSplitView.tag:
+            return String(localized: "Combine in Split View")
+        case Self.separateSelectedSplits.tag:
+            return String(localized: "Separate Selected Splits")
+        case Self.keepPagesLoaded.tag:
+            return String(localized: "Keep Pages Loaded")
+        case Self.stopKeepingPagesLoaded.tag:
+            return String(localized: "Stop Keeping Pages Loaded")
+        case Self.archiveSelectedTabs.tag:
+            return String(localized: "Archive Selected Tabs")
+        case Self.deselectAll.tag:
+            return String(localized: "Deselect All")
+        case Self.renameSplitView.tag:
+            return String(localized: "Rename Split View…")
+        case Self.changeColor.tag:
+            return String(localized: "Change Color…")
+        case Self.separateAllTabs.tag:
+            return String(localized: "Separate All Tabs")
+        case Self.closeSplit.tag:
+            return String(localized: "Close Split")
+        case Self.tidyOpenTabs.tag:
+            return String(localized: "Tidy Open Tabs")
+        case Self.passwordsOffInPrivateBrowsing.tag:
+            return String(localized: "Passwords Off in Private Browsing")
+        case Self.passwords.tag:
+            return String(localized: "Passwords")
+        case Self.closePrivateTabs.tag:
+            return String(localized: "Close Private Tabs")
+        case Self.settings.tag:
+            return String(localized: "Settings")
+        case Self.editSpace.tag:
+            return String(localized: "Edit Space…")
+        case Self.newSpace.tag:
+            return String(localized: "New Space…")
+        case Self.newSubSpace.tag:
+            return String(localized: "New Sub-Space")
+        case Self.rename.tag:
+            return String(localized: "Rename")
+        case Self.editCrest.tag:
+            return String(localized: "Edit Crest…")
+        case Self.moveUp.tag:
+            return String(localized: "Move Up")
+        case Self.moveDown.tag:
+            return String(localized: "Move Down")
+        case Self.makeSubSpaceOf.tag:
+            return String(localized: "Make Sub-Space of")
+        case Self.lockSpace.tag:
+            return String(localized: "Lock Space")
+        case Self.resetAppearance.tag:
+            return String(localized: "Reset Appearance")
+        case Self.artworkCredits.tag:
+            return String(localized: "Artwork Credits")
+        case Self.clearShortcut.tag:
+            return String(localized: "Clear Shortcut")
+        case Self.resetToDefault.tag:
+            return String(localized: "Reset to Default")
+        case Self.whenWebsiteUsesTheseKeys.tag:
+            return String(localized: "When a Website Uses These Keys")
+        case Self.ask.tag:
+            return String(localized: "Ask")
+        case Self.allow.tag:
+            return String(localized: "Allow")
+        case Self.block.tag:
+            return String(localized: "Block")
+        case Self.askAgain.tag:
+            return String(localized: "Ask Again")
+        case Self.useAppSettings.tag:
+            return String(localized: "Use App Settings")
+        case Self.remove.tag:
+            return String(localized: "Remove")
+        case Self.removeSpace.tag:
+            return String(localized: "Remove Space")
+        case Self.noEarlierPages.tag:
+            return String(localized: "No Earlier Pages")
+        case Self.noLaterPages.tag:
+            return String(localized: "No Later Pages")
+        case Self.showFullHistory.tag:
+            return String(localized: "Show Full History")
+        case Self.openSidePanel.tag:
+            return String(localized: "Open Side Panel")
+        case Self.extensionSettings.tag:
+            return String(localized: "Extension Settings…")
+        case Self.pinToToolbar.tag:
+            return String(localized: "Pin to Toolbar")
+        case Self.unpinFromToolbar.tag:
+            return String(localized: "Unpin from Toolbar")
+        case Self.disableExtension.tag:
+            return String(localized: "Disable Extension")
+        case Self.enableExtension.tag:
+            return String(localized: "Enable Extension")
+        case Self.manageExtension.tag:
+            return String(localized: "Manage Extension…")
+        case Self.manageExtensions.tag:
+            return String(localized: "Manage Extensions…")
+        case Self.viewOnChromeWebStore.tag:
+            return String(localized: "View on Chrome Web Store")
+        case Self.removeExtension.tag:
+            return String(localized: "Remove Extension…")
+        case Self.aboutCrest.tag:
+            return String(localized: "About Crest")
+        case Self.checkForUpdates.tag:
+            return String(localized: "Check for Updates…")
+        case Self.settingsEllipsis.tag:
+            return String(localized: "Settings…")
+        case Self.stopAllAgents.tag:
+            return String(localized: "Stop All Agents")
+        case Self.gettingStartedWithCrest.tag:
+            return String(localized: "Getting Started with Crest")
+        case Self.translatePage.tag:
+            return String(localized: "Translate Page")
+        case Self.help.tag:
+            return String(localized: "Help")
         default:
             throw WireError.malformed("MenuLabel \(name) has no plain text")
         }
@@ -35117,6 +36090,20 @@ extension MenuLabel {
             return String(localized: "Pin \(count) Tabs")
         case Self.tabsSelected.tag:
             return String(localized: "\(count) tabs selected")
+        case Self.itemsSelected.tag:
+            return String(localized: "\(count) items selected")
+        case Self.unpinTabs.tag:
+            return String(localized: "Unpin \(count) Tabs")
+        case Self.saveTabs.tag:
+            return String(localized: "Save \(count) Tabs")
+        case Self.unsaveTabs.tag:
+            return String(localized: "Unsave \(count) Tabs")
+        case Self.duplicateTabs.tag:
+            return String(localized: "Duplicate \(count) Tabs")
+        case Self.unloadPages.tag:
+            return String(localized: "Unload \(count) Pages")
+        case Self.deleteTabs.tag:
+            return String(localized: "Delete \(count) Tabs")
         default:
             throw WireError.malformed("MenuLabel \(name) does not take a count")
         }
@@ -35126,198 +36113,23 @@ extension MenuLabel {
         switch tag {
         case Self.deleteSpace.tag:
             return String(localized: "Delete “\(argument)”…")
+        case Self.separateFromSpace.tag:
+            return String(localized: "Separate from “\(argument)”…")
+        case Self.deleteSpaceAndSubSpaces.tag:
+            return String(localized: "Delete “\(argument)” and Its Sub-Spaces…")
+        case Self.openPageIn.tag:
+            return String(localized: "Open Page in \(argument)")
         default:
             throw WireError.malformed("MenuLabel \(name) does not take a text argument")
-        }
-    }
-}
-
-extension TextJoinStyle {
-    func localizedSeparatorFormat(first: String, second: String) throws(WireError) -> String {
-        switch tag {
-        case Self.comma.tag:
-            return String(localized: "\(first), \(second)")
-        case Self.middleDot.tag:
-            return String(localized: "\(first) · \(second)")
-        default:
-            throw WireError.malformed("TextJoinStyle \(name) does not take two text arguments")
-        }
-    }
-}
-
-extension UtilityLabel {
-    func localizedPlainText() throws(WireError) -> String {
-        switch tag {
-        case Self.noResults.tag:
-            return String(localized: "No Results")
-        case Self.noFilteredItems.tag:
-            return String(localized: "No items match the selected filter.")
-        case Self.clearSearch.tag:
-            return String(localized: "Clear")
-        case Self.paused.tag:
-            return String(localized: "Paused")
-        case Self.commonListsTooltip.tag:
-            return String(localized: "Archive, History, and Downloads")
-        case Self.expanded.tag:
-            return String(localized: "Expanded")
-        case Self.collapsed.tag:
-            return String(localized: "Collapsed")
-        case Self.selected.tag:
-            return String(localized: "Selected")
-        case Self.notSelected.tag:
-            return String(localized: "Not selected")
-        default:
-            throw WireError.malformed("UtilityLabel \(name) has no plain text")
-        }
-    }
-
-    func localizedText(count: Int) throws(WireError) -> String {
-        switch tag {
-        case Self.downloadsCount.tag:
-            return String(localized: "\(count) downloads")
-        case Self.newDownloadsCount.tag:
-            return String(localized: "\(count) new downloads")
-        default:
-            throw WireError.malformed("UtilityLabel \(name) does not take a count")
-        }
-    }
-
-    func localizedText(argument: String) throws(WireError) -> String {
-        switch tag {
-        case Self.restoreTab.tag:
-            return String(localized: "Restore \(argument)")
-        case Self.openHistoryEntry.tag:
-            return String(localized: "Open \(argument)")
-        case Self.transferRate.tag:
-            return String(localized: "\(argument)/s")
-        case Self.timeRemaining.tag:
-            return String(localized: "\(argument) remaining")
-        case Self.bytesDownloaded.tag:
-            return String(localized: "\(argument) downloaded")
-        case Self.transferRateSpoken.tag:
-            return String(localized: "\(argument) per second")
-        default:
-            throw WireError.malformed("UtilityLabel \(name) does not take a text argument")
         }
     }
 
     func localizedText(first: String, second: String) throws(WireError) -> String {
         switch tag {
-        case Self.transferRateAndTimeRemaining.tag:
-            return String(localized: "\(first)/s · \(second) remaining")
-        case Self.bytesOfTotal.tag:
-            return String(localized: "\(first) of \(second)")
+        case Self.folderPath.tag:
+            return String(localized: "\(first) › \(second)", comment: "A folder in a menu: the section that holds it, then the folders around it and its name.")
         default:
-            throw WireError.malformed("UtilityLabel \(name) does not take two text arguments")
+            throw WireError.malformed("MenuLabel \(name) does not take two text arguments")
         }
-    }
-
-    func localizedText(argument: String, count: Int) throws(WireError) -> String {
-        switch tag {
-        case Self.historyVisits.tag:
-            return String(localized: "\(argument) · \(count) visits")
-        default:
-            throw WireError.malformed("UtilityLabel \(name) does not take text and a count")
-        }
-    }
-}
-
-extension UtilitySurface {
-    func localizedNoResultsFormat(argument: String) throws(WireError) -> String {
-        switch tag {
-        case Self.archive.tag:
-            return String(localized: "No archived tabs in this Space match “\(argument)”.")
-        case Self.history.tag:
-            return String(localized: "No history entries in this Space match “\(argument)”.")
-        case Self.downloads.tag:
-            return String(localized: "No downloads in this Space match “\(argument)”.")
-        default:
-            throw WireError.malformed("UtilitySurface \(name) does not take a text argument")
-        }
-    }
-}
-
-extension UtilityTimeSection {
-    func localizedPlainTitle() throws(WireError) -> String {
-        switch tag {
-        case Self.today.tag:
-            return String(localized: "Today")
-        default:
-            throw WireError.malformed("UtilityTimeSection \(name) has no plain title")
-        }
-    }
-
-    func localizedTitleFormat(count: Int) throws(WireError) -> String {
-        switch tag {
-        case Self.daysAgo.tag:
-            return String(localized: "\(count) days ago")
-        case Self.weeksAgo.tag:
-            return String(localized: "\(count) weeks ago")
-        default:
-            throw WireError.malformed("UtilityTimeSection \(name) does not take a count")
-        }
-    }
-}
-
-extension DateTextStyle {
-    func format(_ date: Date) -> String {
-        var style = Date.FormatStyle.dateTime
-        if includesYear {
-            style = style.year()
-        }
-        switch month {
-        case .none:
-            break
-        case .wide:
-            style = style.month(.wide)
-        case .abbreviated:
-            style = style.month(.abbreviated)
-        case .numeric:
-            style = style.month(.defaultDigits)
-        }
-        if includesDay {
-            style = style.day()
-        }
-        if includesTime {
-            style = style.hour().minute()
-        }
-        return date.formatted(style)
-    }
-}
-
-extension DurationTextStyle {
-    func format(_ seconds: TimeInterval) -> String {
-        Duration.seconds(seconds).formatted(
-            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: maximumUnitCount)
-        )
-    }
-}
-
-extension NumberTextStyle {
-    func format(_ value: Double) -> String {
-        if isPercent {
-            return value.formatted(.percent.precision(.fractionLength(0...maximumFractionDigits)))
-        }
-        return value.formatted(.number.precision(.fractionLength(0...maximumFractionDigits)))
-    }
-}
-
-extension TextJoinStyle {
-    func join(_ parts: [String]) throws(WireError) -> String {
-        let nonEmpty = parts.filter { !$0.isEmpty }
-        guard let first = nonEmpty.first else {
-            return ""
-        }
-        if nonEmpty.count == 1 {
-            return first
-        }
-        if isConjunction {
-            return nonEmpty.formatted(.list(type: .and))
-        }
-        var result = first
-        for part in nonEmpty.dropFirst() {
-            result = try localizedSeparatorFormat(first: result, second: part)
-        }
-        return result
     }
 }

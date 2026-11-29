@@ -17,6 +17,13 @@ internal sealed partial class Device {
         }
     }
 
+    /// Whether at least one agent session is connected now.
+    internal bool HasConnectedAgents {
+        get {
+            lock (gate) return agentSessions.All.Count > 0;
+        }
+    }
+
     /// The tabs some agent uses, which keep their pages loaded and their place
     /// in their Space while it does.
     internal IReadOnlySet<Guid> AgentTabs {

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A menu built by the core: the ordered rows a platform presents.
@@ -88,16 +90,48 @@ public sealed record MenuCountTitle(MenuLabel Label, int Count) : MenuTitle;
 /// A named title formatting a `MenuLabel` with `Argument`.
 public sealed record MenuNamedTitle(MenuLabel Label, string Argument) : MenuTitle;
 
+/// A title formatting a `MenuLabel` with another localized title, such as
+/// "Open Page in %@" with an engine's name.
+public sealed record MenuComposedTitle(MenuLabel Label, MenuTitle Argument) : MenuTitle;
+
+/// A title formatting a two-part `MenuLabel` with a localized `First` and a
+/// literal `Second`, such as a folder's section before its path.
+public sealed record MenuPairTitle(MenuLabel Label, MenuTitle First, string Second) : MenuTitle;
+
 /// A literal title supplied directly, such as a Space or folder name.
 public sealed record MenuLiteralTitle(string Text) : MenuTitle;
+
+/// A title naming a browsing engine.
+[LocalizedSource(nameof(EngineKind.Title))]
+public sealed record MenuEngineTitle(EngineKind Engine) : MenuTitle;
+
+/// A title naming one of the menu bar's `ShortcutMenu`s.
+public sealed record MenuShortcutMenuTitle(ShortcutMenu Menu) : MenuTitle;
+
+/// A title naming who answers a command's keys while a page uses them too.
+public sealed record MenuShortcutPreferenceTitle(ShortcutPreference Preference) : MenuTitle;
+
+/// A title naming the choice that returns a site permission to Ask, such as
+/// "Default (Block)" for automatic pop-ups.
+[LocalizedSource(nameof(SitePermission.AskChoiceTitle))]
+public sealed record MenuSitePermissionAskTitle(SitePermission Permission) : MenuTitle;
 
 #endregion
 
 #region Choices
 
-/// What choosing a menu row asks the core to do. Concrete choices are added
-/// alongside the menu queries that produce them.
+/// What choosing a menu row asks the core to do. Each case runs its own
+/// behavior in the turn `ChooseMenuEntry` opens, after checking afresh that
+/// the row it came from is still offered and enabled there.
 [ContractUnion]
-public abstract record MenuChoice;
+public abstract record MenuChoice {
+    #region Abstract Methods
+
+    /// Runs what choosing the row asks, in `turn`, or nothing when the row
+    /// would no longer be offered or enabled.
+    internal abstract void Perform(MenuTurn turn);
+
+    #endregion
+}
 
 #endregion
