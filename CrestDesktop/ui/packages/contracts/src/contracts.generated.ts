@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xce, 0xa0, 0x81, 0x7b, 0xed, 0x13, 0x48, 0x5b, 0x02, 0x30, 0x8c, 0xd2, 0x6d, 0xbe, 0x10, 0x9a, 0x67, 0xcc, 0x20, 0x34, 0x43, 0x12, 0x07, 0xe2, 0x0e, 0x99, 0x5d, 0xba, 0x1a, 0x74, 0x86, 0x67);
+export const fingerprint = Uint8Array.of(0xf4, 0x63, 0x4e, 0x3b, 0x94, 0x46, 0x75, 0xcc, 0x29, 0x35, 0xfd, 0x6b, 0xbf, 0x43, 0x94, 0xa3, 0xe4, 0x6c, 0xb4, 0xf4, 0xf4, 0x9a, 0xa0, 0x57, 0xde, 0x35, 0x1f, 0x84, 0x86, 0x46, 0xad, 0xe1);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -5997,6 +5997,32 @@ export function visitSettingsSurface<T>(value: SettingsSurface, visitor: Setting
     return handler(visitor);
 }
 
+/** A member of the core's `SetupButton`. Its wire tag is its index in `all`. */
+export interface SetupButton {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+    readonly symbol: string | null;
+    readonly accessibilityIdentifier: string;
+}
+
+const SetupButton_Continue: SetupButton = Object.freeze({ tag: 0, name: "continue", title: "Continue", symbol: null, accessibilityIdentifier: "setup-continue" });
+const SetupButton_Done: SetupButton = Object.freeze({ tag: 1, name: "done", title: "Done", symbol: null, accessibilityIdentifier: "setup-done" });
+const SetupButton_StartBrowsing: SetupButton = Object.freeze({ tag: 2, name: "startBrowsing", title: "Start Browsing", symbol: null, accessibilityIdentifier: "setup-start-browsing" });
+const SetupButton_Back: SetupButton = Object.freeze({ tag: 3, name: "back", title: "Back", symbol: "chevron.left", accessibilityIdentifier: "setup-back" });
+const SetupButton_Cancel: SetupButton = Object.freeze({ tag: 4, name: "cancel", title: "Cancel", symbol: null, accessibilityIdentifier: "setup-cancel" });
+export const SetupButton = Object.freeze({
+    continue: SetupButton_Continue,
+    done: SetupButton_Done,
+    startBrowsing: SetupButton_StartBrowsing,
+    back: SetupButton_Back,
+    cancel: SetupButton_Cancel,
+    all: [SetupButton_Continue, SetupButton_Done, SetupButton_StartBrowsing, SetupButton_Back, SetupButton_Cancel] as readonly SetupButton[],
+    named(name: string | null | undefined): SetupButton | undefined {
+        return SetupButton.all.find(member => member.name === name);
+    },
+});
+
 export enum SetupStepKinds {
     Welcome = "Welcome",
     FeatureSpaces = "FeatureSpaces",
@@ -6112,12 +6138,13 @@ export interface SetupPhase {
     readonly tag: number;
     readonly name: string;
     readonly isBusy: boolean;
+    readonly holdsWalk: boolean;
 }
 
-const SetupPhase_Idle: SetupPhase = Object.freeze({ tag: 0, name: "idle", isBusy: false });
-const SetupPhase_Reading: SetupPhase = Object.freeze({ tag: 1, name: "reading", isBusy: true });
-const SetupPhase_Reviewing: SetupPhase = Object.freeze({ tag: 2, name: "reviewing", isBusy: false });
-const SetupPhase_Committing: SetupPhase = Object.freeze({ tag: 3, name: "committing", isBusy: true });
+const SetupPhase_Idle: SetupPhase = Object.freeze({ tag: 0, name: "idle", isBusy: false, holdsWalk: false });
+const SetupPhase_Reading: SetupPhase = Object.freeze({ tag: 1, name: "reading", isBusy: true, holdsWalk: false });
+const SetupPhase_Reviewing: SetupPhase = Object.freeze({ tag: 2, name: "reviewing", isBusy: false, holdsWalk: false });
+const SetupPhase_Committing: SetupPhase = Object.freeze({ tag: 3, name: "committing", isBusy: true, holdsWalk: true });
 export const SetupPhase = Object.freeze({
     idle: SetupPhase_Idle,
     reading: SetupPhase_Reading,
@@ -6150,6 +6177,51 @@ export const SetupSpaceMenuAction = Object.freeze({
         return SetupSpaceMenuAction.all.find(member => member.name === name);
     },
 });
+
+/** A member of the core's `SetupWalkStep`. Its wire tag is its index in `all`. */
+export interface SetupWalkStep {
+    readonly tag: number;
+    readonly name: string;
+    readonly title: string;
+    readonly symbol: string;
+    readonly greeting: string | null;
+}
+
+const SetupWalkStep_Bring: SetupWalkStep = Object.freeze({ tag: 0, name: "bring", title: "Bring Tabs", symbol: "square.and.arrow.down.fill", greeting: "Bring your tabs over, then set up your Spaces." });
+const SetupWalkStep_YourSpace: SetupWalkStep = Object.freeze({ tag: 1, name: "yourSpace", title: "Your Space", symbol: "square.fill", greeting: "Set up your Spaces, then make Crest home." });
+const SetupWalkStep_Spaces: SetupWalkStep = Object.freeze({ tag: 2, name: "spaces", title: "Spaces", symbol: "square.grid.2x2.fill", greeting: null });
+const SetupWalkStep_Home: SetupWalkStep = Object.freeze({ tag: 3, name: "home", title: "Make It Home", symbol: "house.fill", greeting: null });
+export const SetupWalkStep = Object.freeze({
+    bring: SetupWalkStep_Bring,
+    yourSpace: SetupWalkStep_YourSpace,
+    spaces: SetupWalkStep_Spaces,
+    home: SetupWalkStep_Home,
+    all: [SetupWalkStep_Bring, SetupWalkStep_YourSpace, SetupWalkStep_Spaces, SetupWalkStep_Home] as readonly SetupWalkStep[],
+    named(name: string | null | undefined): SetupWalkStep | undefined {
+        return SetupWalkStep.all.find(member => member.name === name);
+    },
+});
+
+/** Visits each member of `SetupWalkStep` and returns a value, one method per member. */
+export interface SetupWalkStepVisitor<T> {
+    bring(): T;
+    yourSpace(): T;
+    spaces(): T;
+    home(): T;
+}
+const setupWalkStepVisitors: readonly (<T>(visitor: SetupWalkStepVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: SetupWalkStepVisitor<T>): T => visitor.bring(),
+    <T>(visitor: SetupWalkStepVisitor<T>): T => visitor.yourSpace(),
+    <T>(visitor: SetupWalkStepVisitor<T>): T => visitor.spaces(),
+    <T>(visitor: SetupWalkStepVisitor<T>): T => visitor.home(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitSetupWalkStep<T>(value: SetupWalkStep, visitor: SetupWalkStepVisitor<T>): T {
+    const handler = setupWalkStepVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown SetupWalkStep tag: ${value.tag}.`);
+    return handler(visitor);
+}
 
 /** A member of the core's `ShortcutMenu`. Its wire tag is its index in `all`. */
 export interface ShortcutMenu {
@@ -18082,6 +18154,14 @@ export interface SetupFailure {
     readonly detail: string | null;
 }
 
+export interface SetupFinishMove {
+    readonly $kind: "SetupFinishMove";
+    readonly importsFirst: boolean;
+}
+export function SetupFinishMove(fields: Omit<SetupFinishMove, "$kind">): SetupFinishMove {
+    return { $kind: "SetupFinishMove", ...fields };
+}
+
 export interface SetupFinished {
     readonly $kind: "SetupFinished";
     readonly workspaceId: string;
@@ -18116,6 +18196,17 @@ export interface SetupFlowState {
     readonly opensGuide: boolean;
     readonly opensCrestFromWelcome: boolean;
     readonly look: SetupLook;
+    readonly place: SetupPlace;
+    readonly cameBack: boolean;
+    readonly walk: SetupWalk;
+}
+
+export interface SetupGoMove {
+    readonly $kind: "SetupGoMove";
+    readonly show: ShowSetupPlace;
+}
+export function SetupGoMove(fields: Omit<SetupGoMove, "$kind">): SetupGoMove {
+    return { $kind: "SetupGoMove", ...fields };
 }
 
 export interface SetupImportQueue {
@@ -18141,6 +18232,19 @@ export interface SetupImportReview {
     readonly includedPasswordCount: number;
     readonly newSpaceCapacity: number;
     readonly extensionInstalls: readonly ImportExtensionInstall[];
+}
+
+export interface SetupLeaveMove {
+    readonly $kind: "SetupLeaveMove";
+}
+export function SetupLeaveMove(): SetupLeaveMove {
+    return { $kind: "SetupLeaveMove" };
+}
+
+export interface SetupOfferedButton {
+    readonly button: SetupButton;
+    readonly isEnabled: boolean;
+    readonly move: SetupMove;
 }
 
 export interface SetupReviewSpace {
@@ -18176,6 +18280,14 @@ export interface SetupRoomPaint {
     readonly overSlate: DrawnFill;
 }
 
+export interface SetupSourcePlace {
+    readonly $kind: "SetupSourcePlace";
+    readonly source: ImportSource;
+}
+export function SetupSourcePlace(fields: Omit<SetupSourcePlace, "$kind">): SetupSourcePlace {
+    return { $kind: "SetupSourcePlace", ...fields };
+}
+
 export interface SetupSpaceMenu {
     readonly $kind: "SetupSpaceMenu";
     readonly workspaceId: string;
@@ -18195,12 +18307,50 @@ export function SetupSpaceMenuChoice(fields: Omit<SetupSpaceMenuChoice, "$kind">
     return { $kind: "SetupSpaceMenuChoice", ...fields };
 }
 
+export interface SetupSpacePlace {
+    readonly $kind: "SetupSpacePlace";
+    readonly spaceId: string;
+}
+export function SetupSpacePlace(fields: Omit<SetupSpacePlace, "$kind">): SetupSpacePlace {
+    return { $kind: "SetupSpacePlace", ...fields };
+}
+
+export interface SetupStepPlace {
+    readonly $kind: "SetupStepPlace";
+    readonly step: SetupWalkStep;
+}
+export function SetupStepPlace(fields: Omit<SetupStepPlace, "$kind">): SetupStepPlace {
+    return { $kind: "SetupStepPlace", ...fields };
+}
+
 export interface SetupSummary {
     readonly isImport: boolean;
     readonly tabCount: number;
     readonly passwordCount: number;
     readonly spaceCount: number;
     readonly unsavedPasswordCount: number;
+}
+
+export interface SetupWalk {
+    readonly chips: readonly SetupWalkChip[];
+    readonly opening: SetupWalkStep;
+    readonly leading: SetupOfferedButton | null;
+    readonly forward: SetupOfferedButton;
+    readonly editedSpaceId: string | null;
+}
+
+export interface SetupWalkChip {
+    readonly step: SetupWalkStep;
+    readonly isOpen: boolean;
+    readonly isReached: boolean;
+    readonly open: ShowSetupPlace;
+}
+
+export interface SetupWelcomePlace {
+    readonly $kind: "SetupWelcomePlace";
+}
+export function SetupWelcomePlace(): SetupWelcomePlace {
+    return { $kind: "SetupWelcomePlace" };
 }
 
 export interface ShareHostPage {
@@ -18422,6 +18572,14 @@ export interface ShowSamplePeek {
 }
 export function ShowSamplePeek(): ShowSamplePeek {
     return { $kind: "ShowSamplePeek" };
+}
+
+export interface ShowSetupPlace {
+    readonly $kind: "ShowSetupPlace";
+    readonly place: SetupPlace;
+}
+export function ShowSetupPlace(fields: Omit<ShowSetupPlace, "$kind">): ShowSetupPlace {
+    return { $kind: "ShowSetupPlace", ...fields };
 }
 
 export interface ShowSetupStep {
@@ -20925,6 +21083,7 @@ export type Intent =
     | ShowLeastRecentTab
     | ShowMostRecentTab
     | ShowSamplePeek
+    | ShowSetupPlace
     | ShowSetupStep
     | ShowSpace
     | ShowStartPage
@@ -22466,6 +22625,59 @@ export function visitSettingsControl<T>(value: SettingsControl, visitor: Setting
 export type SettingsNumberTarget =
     | SettingsAppearanceNumberTarget;
 
+export type SetupMove =
+    | SetupFinishMove
+    | SetupGoMove
+    | SetupLeaveMove;
+
+/** Performs each member of `SetupMove`, one method per case. */
+export interface SetupMovePerformer {
+    setupFinishMove(value: SetupFinishMove): void;
+    setupGoMove(value: SetupGoMove): void;
+    setupLeaveMove(value: SetupLeaveMove): void;
+}
+const setupMovePerformers: Readonly<{
+    [K in SetupMove["$kind"]]: (performer: SetupMovePerformer, value: Extract<SetupMove, { $kind: K }>) => void;
+}> = Object.freeze({
+    SetupFinishMove: (performer, value) => { performer.setupFinishMove(value); },
+    SetupGoMove: (performer, value) => { performer.setupGoMove(value); },
+    SetupLeaveMove: (performer, value) => { performer.setupLeaveMove(value); },
+});
+/** Forwards `value` to the matching method on `performer`. */
+export function performSetupMove(value: SetupMove, performer: SetupMovePerformer): void {
+    if (!Object.hasOwn(setupMovePerformers, value.$kind))
+        throw new Error(`Unknown SetupMove kind: ${(value as { $kind: string }).$kind}.`);
+    (setupMovePerformers[value.$kind] as (performer: SetupMovePerformer, value: SetupMove) => void)(performer, value);
+}
+
+export type SetupPlace =
+    | SetupSourcePlace
+    | SetupSpacePlace
+    | SetupStepPlace
+    | SetupWelcomePlace;
+
+/** Visits each member of `SetupPlace` and returns a value, one method per case. */
+export interface SetupPlaceVisitor<T> {
+    setupSourcePlace(value: SetupSourcePlace): T;
+    setupSpacePlace(value: SetupSpacePlace): T;
+    setupStepPlace(value: SetupStepPlace): T;
+    setupWelcomePlace(value: SetupWelcomePlace): T;
+}
+const setupPlaceVisitors: Readonly<{
+    [K in SetupPlace["$kind"]]: <T>(visitor: SetupPlaceVisitor<T>, value: Extract<SetupPlace, { $kind: K }>) => T;
+}> = Object.freeze({
+    SetupSourcePlace: (visitor, value) => visitor.setupSourcePlace(value),
+    SetupSpacePlace: (visitor, value) => visitor.setupSpacePlace(value),
+    SetupStepPlace: (visitor, value) => visitor.setupStepPlace(value),
+    SetupWelcomePlace: (visitor, value) => visitor.setupWelcomePlace(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitSetupPlace<T>(value: SetupPlace, visitor: SetupPlaceVisitor<T>): T {
+    if (!Object.hasOwn(setupPlaceVisitors, value.$kind))
+        throw new Error(`Unknown SetupPlace kind: ${(value as { $kind: string }).$kind}.`);
+    return (setupPlaceVisitors[value.$kind] as (visitor: SetupPlaceVisitor<T>, value: SetupPlace) => T)(visitor, value);
+}
+
 export type SpaceLookEdit =
     | BannerPatternEdit
     | CrestFinishEdit
@@ -22889,6 +23101,7 @@ export type SetupFlowIntent =
     | ReviewImport
     | SeparateImportSpace
     | ShowImportSpace
+    | ShowSetupPlace
     | ShowSetupStep
     | StartSetup
     | ToggleImportSource;
@@ -23308,26 +23521,27 @@ export function readIntent(reader: WireReader): Intent {
         case 313: return readShowLeastRecentTab(reader);
         case 314: return readShowMostRecentTab(reader);
         case 315: return readShowSamplePeek(reader);
-        case 316: return readShowSetupStep(reader);
-        case 317: return readShowSpace(reader);
-        case 318: return readShowStartPage(reader);
-        case 319: return readShowTab(reader);
-        case 320: return readSplitTabs(reader);
-        case 321: return readStageLink(reader);
-        case 322: return readStartCloudSync(reader);
-        case 323: return readStartSetup(reader);
-        case 324: return readStepHistory(reader);
-        case 325: return readStepSplitMember(reader);
-        case 326: return readStopAgentTab(reader);
-        case 327: return readStopAllAgents(reader);
-        case 328: return readSweepExpiredRecords(reader);
-        case 329: return readTakeReleaseNotes(reader);
-        case 330: return readTidyTabs(reader);
-        case 331: return readTintSplit(reader);
-        case 332: return readToggleImportSource(reader);
-        case 333: return readTogglePin(reader);
-        case 334: return readUnassignShortcut(reader);
-        case 335: return readUnblockElements(reader);
+        case 316: return readShowSetupPlace(reader);
+        case 317: return readShowSetupStep(reader);
+        case 318: return readShowSpace(reader);
+        case 319: return readShowStartPage(reader);
+        case 320: return readShowTab(reader);
+        case 321: return readSplitTabs(reader);
+        case 322: return readStageLink(reader);
+        case 323: return readStartCloudSync(reader);
+        case 324: return readStartSetup(reader);
+        case 325: return readStepHistory(reader);
+        case 326: return readStepSplitMember(reader);
+        case 327: return readStopAgentTab(reader);
+        case 328: return readStopAllAgents(reader);
+        case 329: return readSweepExpiredRecords(reader);
+        case 330: return readTakeReleaseNotes(reader);
+        case 331: return readTidyTabs(reader);
+        case 332: return readTintSplit(reader);
+        case 333: return readToggleImportSource(reader);
+        case 334: return readTogglePin(reader);
+        case 335: return readUnassignShortcut(reader);
+        case 336: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -23650,26 +23864,27 @@ export function writeIntent(writer: WireWriter, value: Intent): void {
         case "ShowLeastRecentTab": writer.writeTag(313); writeShowLeastRecentTab(writer, value); break;
         case "ShowMostRecentTab": writer.writeTag(314); writeShowMostRecentTab(writer, value); break;
         case "ShowSamplePeek": writer.writeTag(315); writeShowSamplePeek(writer, value); break;
-        case "ShowSetupStep": writer.writeTag(316); writeShowSetupStep(writer, value); break;
-        case "ShowSpace": writer.writeTag(317); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(318); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(319); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(320); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(321); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(322); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(323); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(324); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(325); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(326); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(327); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(328); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(329); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(330); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(331); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(332); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(333); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(334); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(335); writeUnblockElements(writer, value); break;
+        case "ShowSetupPlace": writer.writeTag(316); writeShowSetupPlace(writer, value); break;
+        case "ShowSetupStep": writer.writeTag(317); writeShowSetupStep(writer, value); break;
+        case "ShowSpace": writer.writeTag(318); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(319); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(320); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(321); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(322); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(323); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(324); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(325); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(326); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(327); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(328); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(329); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(330); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(331); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(332); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(333); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(334); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(335); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(336); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -26530,6 +26745,46 @@ export function readSettingsText(reader: WireReader): string {
     }
 }
 
+export function readSetupMove(reader: WireReader): SetupMove {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readSetupFinishMove(reader);
+        case 1: return readSetupGoMove(reader);
+        case 2: return readSetupLeaveMove(reader);
+        default: throw new Error(`Unknown SetupMove tag ${tag}.`);
+    }
+}
+
+export function writeSetupMove(writer: WireWriter, value: SetupMove): void {
+    switch (value.$kind) {
+        case "SetupFinishMove": writer.writeTag(0); writeSetupFinishMove(writer, value); break;
+        case "SetupGoMove": writer.writeTag(1); writeSetupGoMove(writer, value); break;
+        case "SetupLeaveMove": writer.writeTag(2); writeSetupLeaveMove(writer, value); break;
+        default: throw new Error(`Not a contract SetupMove: ${(value as { $kind: string }).$kind}.`);
+    }
+}
+
+export function readSetupPlace(reader: WireReader): SetupPlace {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readSetupSourcePlace(reader);
+        case 1: return readSetupSpacePlace(reader);
+        case 2: return readSetupStepPlace(reader);
+        case 3: return readSetupWelcomePlace(reader);
+        default: throw new Error(`Unknown SetupPlace tag ${tag}.`);
+    }
+}
+
+export function writeSetupPlace(writer: WireWriter, value: SetupPlace): void {
+    switch (value.$kind) {
+        case "SetupSourcePlace": writer.writeTag(0); writeSetupSourcePlace(writer, value); break;
+        case "SetupSpacePlace": writer.writeTag(1); writeSetupSpacePlace(writer, value); break;
+        case "SetupStepPlace": writer.writeTag(2); writeSetupStepPlace(writer, value); break;
+        case "SetupWelcomePlace": writer.writeTag(3); writeSetupWelcomePlace(writer, value); break;
+        default: throw new Error(`Not a contract SetupPlace: ${(value as { $kind: string }).$kind}.`);
+    }
+}
+
 export function readSpaceLookEdit(reader: WireReader): SpaceLookEdit {
     const tag = reader.readTag();
     switch (tag) {
@@ -26804,13 +27059,13 @@ export function readSessionIntent(reader: WireReader): SessionIntent {
         case 305: return readSetSpaceSearch(reader);
         case 306: return readSetSplitIcon(reader);
         case 307: return readSetTranslationRule(reader);
-        case 318: return readShowStartPage(reader);
-        case 320: return readSplitTabs(reader);
-        case 325: return readStepSplitMember(reader);
-        case 328: return readSweepExpiredRecords(reader);
-        case 330: return readTidyTabs(reader);
-        case 331: return readTintSplit(reader);
-        case 333: return readTogglePin(reader);
+        case 319: return readShowStartPage(reader);
+        case 321: return readSplitTabs(reader);
+        case 326: return readStepSplitMember(reader);
+        case 329: return readSweepExpiredRecords(reader);
+        case 331: return readTidyTabs(reader);
+        case 332: return readTintSplit(reader);
+        case 334: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -41731,6 +41986,14 @@ export function writeSetupFailure(writer: WireWriter, value: SetupFailure): void
     }
 }
 
+export function readSetupFinishMove(reader: WireReader): SetupFinishMove {
+    const importsFirst = reader.readBool();
+    return { $kind: "SetupFinishMove", importsFirst };
+}
+export function writeSetupFinishMove(writer: WireWriter, value: SetupFinishMove): void {
+    writer.writeBool(value.importsFirst);
+}
+
 export function readSetupFinished(reader: WireReader): SetupFinished {
     const workspaceId = reader.readGuid();
     const guideSpaceId = (reader.readPresence() ? reader.readGuid() : null);
@@ -41776,7 +42039,10 @@ export function readSetupFlowState(reader: WireReader): SetupFlowState {
     const opensGuide = reader.readBool();
     const opensCrestFromWelcome = reader.readBool();
     const look = readSetupLook(reader);
-    return { workspaceId, entry, step, backStep, nextStep, phase, offered, selected, queue, source, review, failure, summary, opensGuide, opensCrestFromWelcome, look };
+    const place = readSetupPlace(reader);
+    const cameBack = reader.readBool();
+    const walk = readSetupWalk(reader);
+    return { workspaceId, entry, step, backStep, nextStep, phase, offered, selected, queue, source, review, failure, summary, opensGuide, opensCrestFromWelcome, look, place, cameBack, walk };
 }
 export function writeSetupFlowState(writer: WireWriter, value: SetupFlowState): void {
     writer.writeGuid(value.workspaceId);
@@ -41836,6 +42102,17 @@ export function writeSetupFlowState(writer: WireWriter, value: SetupFlowState): 
     writer.writeBool(value.opensGuide);
     writer.writeBool(value.opensCrestFromWelcome);
     writeSetupLook(writer, value.look);
+    writeSetupPlace(writer, value.place);
+    writer.writeBool(value.cameBack);
+    writeSetupWalk(writer, value.walk);
+}
+
+export function readSetupGoMove(reader: WireReader): SetupGoMove {
+    const show = readShowSetupPlace(reader);
+    return { $kind: "SetupGoMove", show };
+}
+export function writeSetupGoMove(writer: WireWriter, value: SetupGoMove): void {
+    writeShowSetupPlace(writer, value.show);
 }
 
 export function readSetupImportQueue(reader: WireReader): SetupImportQueue {
@@ -41898,6 +42175,24 @@ export function writeSetupImportReview(writer: WireWriter, value: SetupImportRev
     } else {
         writer.writePresence(false);
     }
+}
+
+export function readSetupLeaveMove(reader: WireReader): SetupLeaveMove {
+    return { $kind: "SetupLeaveMove" };
+}
+export function writeSetupLeaveMove(writer: WireWriter, _value: SetupLeaveMove): void {
+}
+
+export function readSetupOfferedButton(reader: WireReader): SetupOfferedButton {
+    const button = readSetupButton(reader);
+    const isEnabled = reader.readBool();
+    const move = readSetupMove(reader);
+    return { button, isEnabled, move };
+}
+export function writeSetupOfferedButton(writer: WireWriter, value: SetupOfferedButton): void {
+    writeSetupButton(writer, value.button);
+    writer.writeBool(value.isEnabled);
+    writeSetupMove(writer, value.move);
 }
 
 export function readSetupReviewSpace(reader: WireReader): SetupReviewSpace {
@@ -41988,6 +42283,14 @@ export function writeSetupRoomPaint(writer: WireWriter, value: SetupRoomPaint): 
     writeDrawnFill(writer, value.overSlate);
 }
 
+export function readSetupSourcePlace(reader: WireReader): SetupSourcePlace {
+    const source = readImportSource(reader);
+    return { $kind: "SetupSourcePlace", source };
+}
+export function writeSetupSourcePlace(writer: WireWriter, value: SetupSourcePlace): void {
+    writeImportSource(writer, value.source);
+}
+
 export function readSetupSpaceMenu(reader: WireReader): SetupSpaceMenu {
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
@@ -42010,6 +42313,22 @@ export function writeSetupSpaceMenuChoice(writer: WireWriter, value: SetupSpaceM
     writeSetupSpaceMenuAction(writer, value.action);
 }
 
+export function readSetupSpacePlace(reader: WireReader): SetupSpacePlace {
+    const spaceId = reader.readGuid();
+    return { $kind: "SetupSpacePlace", spaceId };
+}
+export function writeSetupSpacePlace(writer: WireWriter, value: SetupSpacePlace): void {
+    writer.writeGuid(value.spaceId);
+}
+
+export function readSetupStepPlace(reader: WireReader): SetupStepPlace {
+    const step = readSetupWalkStep(reader);
+    return { $kind: "SetupStepPlace", step };
+}
+export function writeSetupStepPlace(writer: WireWriter, value: SetupStepPlace): void {
+    writeSetupWalkStep(writer, value.step);
+}
+
 export function readSetupSummary(reader: WireReader): SetupSummary {
     const isImport = reader.readBool();
     const tabCount = reader.readInt32();
@@ -42024,6 +42343,55 @@ export function writeSetupSummary(writer: WireWriter, value: SetupSummary): void
     writer.writeInt32(value.passwordCount);
     writer.writeInt32(value.spaceCount);
     writer.writeInt32(value.unsavedPasswordCount);
+}
+
+export function readSetupWalk(reader: WireReader): SetupWalk {
+    const chips = reader.readList(() => readSetupWalkChip(reader));
+    const opening = readSetupWalkStep(reader);
+    const leading = (reader.readPresence() ? readSetupOfferedButton(reader) : null);
+    const forward = readSetupOfferedButton(reader);
+    const editedSpaceId = (reader.readPresence() ? reader.readGuid() : null);
+    return { chips, opening, leading, forward, editedSpaceId };
+}
+export function writeSetupWalk(writer: WireWriter, value: SetupWalk): void {
+    writer.writeCount(value.chips.length);
+    for (const chipsItem of value.chips) {
+        writeSetupWalkChip(writer, chipsItem);
+    }
+    writeSetupWalkStep(writer, value.opening);
+    if (value.leading !== null && value.leading !== undefined) {
+        writer.writePresence(true);
+        writeSetupOfferedButton(writer, value.leading);
+    } else {
+        writer.writePresence(false);
+    }
+    writeSetupOfferedButton(writer, value.forward);
+    if (value.editedSpaceId !== null && value.editedSpaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.editedSpaceId);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSetupWalkChip(reader: WireReader): SetupWalkChip {
+    const step = readSetupWalkStep(reader);
+    const isOpen = reader.readBool();
+    const isReached = reader.readBool();
+    const open = readShowSetupPlace(reader);
+    return { step, isOpen, isReached, open };
+}
+export function writeSetupWalkChip(writer: WireWriter, value: SetupWalkChip): void {
+    writeSetupWalkStep(writer, value.step);
+    writer.writeBool(value.isOpen);
+    writer.writeBool(value.isReached);
+    writeShowSetupPlace(writer, value.open);
+}
+
+export function readSetupWelcomePlace(reader: WireReader): SetupWelcomePlace {
+    return { $kind: "SetupWelcomePlace" };
+}
+export function writeSetupWelcomePlace(writer: WireWriter, _value: SetupWelcomePlace): void {
 }
 
 export function readShareHostPage(reader: WireReader): ShareHostPage {
@@ -42306,6 +42674,14 @@ export function readShowSamplePeek(reader: WireReader): ShowSamplePeek {
     return { $kind: "ShowSamplePeek" };
 }
 export function writeShowSamplePeek(writer: WireWriter, _value: ShowSamplePeek): void {
+}
+
+export function readShowSetupPlace(reader: WireReader): ShowSetupPlace {
+    const place = readSetupPlace(reader);
+    return { $kind: "ShowSetupPlace", place };
+}
+export function writeShowSetupPlace(writer: WireWriter, value: ShowSetupPlace): void {
+    writeSetupPlace(writer, value.place);
 }
 
 export function readShowSetupStep(reader: WireReader): ShowSetupStep {
@@ -46829,6 +47205,13 @@ export function writeSettingsSurface(writer: WireWriter, value: SettingsSurface)
     writer.writeEnum(value.tag);
 }
 
+export function readSetupButton(reader: WireReader): SetupButton {
+    return SetupButton.all[reader.readEnum(SetupButton.all.length)]!;
+}
+export function writeSetupButton(writer: WireWriter, value: SetupButton): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readSetupEntry(reader: WireReader): SetupEntry {
     return SetupEntry.all[reader.readEnum(SetupEntry.all.length)]!;
 }
@@ -46868,6 +47251,13 @@ export function readSetupStep(reader: WireReader): SetupStep {
     return SetupStep.all[reader.readEnum(SetupStep.all.length)]!;
 }
 export function writeSetupStep(writer: WireWriter, value: SetupStep): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSetupWalkStep(reader: WireReader): SetupWalkStep {
+    return SetupWalkStep.all[reader.readEnum(SetupWalkStep.all.length)]!;
+}
+export function writeSetupWalkStep(writer: WireWriter, value: SetupWalkStep): void {
     writer.writeEnum(value.tag);
 }
 

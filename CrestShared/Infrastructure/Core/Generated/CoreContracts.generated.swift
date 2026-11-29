@@ -2430,6 +2430,64 @@ enum SettingsNumberTarget: Equatable, Sendable {
     case settingsAppearanceNumberTarget(SettingsAppearanceNumberTarget)
 }
 
+/// A `SetupMove` value carried by the core.
+enum SetupMove: Equatable, Sendable {
+    case setupFinishMove(SetupFinishMove)
+    case setupGoMove(SetupGoMove)
+    case setupLeaveMove(SetupLeaveMove)
+}
+
+/// Performs each case of `SetupMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupMovePerformer {
+    func setupFinishMove(_ value: SetupFinishMove)
+    func setupGoMove(_ value: SetupGoMove)
+    func setupLeaveMove(_ value: SetupLeaveMove)
+}
+
+extension SetupMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any SetupMovePerformer) {
+        switch self {
+        case .setupFinishMove(let value): performer.setupFinishMove(value)
+        case .setupGoMove(let value): performer.setupGoMove(value)
+        case .setupLeaveMove(let value): performer.setupLeaveMove(value)
+        }
+    }
+}
+
+/// A `SetupPlace` value carried by the core.
+enum SetupPlace: Equatable, Sendable {
+    case setupSourcePlace(SetupSourcePlace)
+    case setupSpacePlace(SetupSpacePlace)
+    case setupStepPlace(SetupStepPlace)
+    case setupWelcomePlace(SetupWelcomePlace)
+}
+
+/// Visits each case of `SetupPlace` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupPlaceVisitor<Result> {
+    associatedtype Result
+    func setupSourcePlace(_ value: SetupSourcePlace) -> Result
+    func setupSpacePlace(_ value: SetupSpacePlace) -> Result
+    func setupStepPlace(_ value: SetupStepPlace) -> Result
+    func setupWelcomePlace(_ value: SetupWelcomePlace) -> Result
+}
+
+extension SetupPlace {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: SetupPlaceVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .setupSourcePlace(let value): visitor.setupSourcePlace(value)
+        case .setupSpacePlace(let value): visitor.setupSpacePlace(value)
+        case .setupStepPlace(let value): visitor.setupStepPlace(value)
+        case .setupWelcomePlace(let value): visitor.setupWelcomePlace(value)
+        }
+    }
+}
+
 /// A `SpaceLookEdit` value carried by the core.
 enum SpaceLookEdit: Equatable, Sendable {
     case bannerPatternEdit(BannerPatternEdit)
@@ -10107,6 +10165,10 @@ struct SetupFailure: Equatable, Sendable {
     let detail: String?
 }
 
+struct SetupFinishMove: Equatable, Sendable {
+    let importsFirst: Bool
+}
+
 struct SetupFinished: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let guideSpaceID: UUID?
@@ -10133,6 +10195,13 @@ struct SetupFlowState: Equatable, Sendable {
     let opensGuide: Bool
     let opensCrestFromWelcome: Bool
     let look: SetupLook
+    let place: SetupPlace
+    let cameBack: Bool
+    let walk: SetupWalk
+}
+
+struct SetupGoMove: Equatable, Sendable {
+    let show: ShowSetupPlace
 }
 
 struct SetupImportQueue: Equatable, Sendable {
@@ -10158,6 +10227,15 @@ struct SetupImportReview: Equatable, Sendable {
     let includedPasswordCount: Int
     let newSpaceCapacity: Int
     let extensionInstalls: [ImportExtensionInstall]
+}
+
+struct SetupLeaveMove: Equatable, Sendable {
+}
+
+struct SetupOfferedButton: Equatable, Sendable {
+    let button: SetupButton
+    let isEnabled: Bool
+    let move: SetupMove
 }
 
 struct SetupReviewSpace: Equatable, Sendable {
@@ -10191,6 +10269,10 @@ struct SetupRoomPaint: Equatable, Sendable {
     let overSlate: DrawnFill
 }
 
+struct SetupSourcePlace: Equatable, Sendable {
+    let source: ImportSource
+}
+
 struct SetupSpaceMenu: Query, Equatable, Sendable {
     typealias Answer = MenuAnswer
 
@@ -10204,12 +10286,38 @@ struct SetupSpaceMenuChoice: Equatable, Sendable {
     let action: SetupSpaceMenuAction
 }
 
+struct SetupSpacePlace: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct SetupStepPlace: Equatable, Sendable {
+    let step: SetupWalkStep
+}
+
 struct SetupSummary: Equatable, Sendable {
     let isImport: Bool
     let tabCount: Int
     let passwordCount: Int
     let spaceCount: Int
     let unsavedPasswordCount: Int
+}
+
+struct SetupWalk: Equatable, Sendable {
+    let chips: [SetupWalkChip]
+    let opening: SetupWalkStep
+    let leading: SetupOfferedButton?
+    let forward: SetupOfferedButton
+    let editedSpaceID: UUID?
+}
+
+struct SetupWalkChip: Equatable, Sendable {
+    let step: SetupWalkStep
+    let isOpen: Bool
+    let isReached: Bool
+    let open: ShowSetupPlace
+}
+
+struct SetupWelcomePlace: Equatable, Sendable {
 }
 
 struct ShareHostPage: Equatable, Sendable {
@@ -10345,6 +10453,10 @@ struct ShowRejectionNotice: Equatable, Sendable {
 }
 
 struct ShowSamplePeek: Intent, Equatable, Sendable {
+}
+
+struct ShowSetupPlace: Intent, SetupFlowIntent, Equatable, Sendable {
+    let place: SetupPlace
 }
 
 struct ShowSetupStep: Intent, SetupFlowIntent, Equatable, Sendable {
@@ -29290,8 +29402,93 @@ extension SettingsSurface {
     }
 }
 
+/// The members of the core's `SetupButton`. A member's wire tag is its index in `all`.
+struct SetupButton: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String? { facts.symbol }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String?,
+        accessibilityIdentifier: String
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let `continue` = SetupButton(
+        tag: 0,
+        name: "continue",
+        title: LocalizedStringResource("Continue"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-continue"
+    )
+    static let done = SetupButton(
+        tag: 1,
+        name: "done",
+        title: LocalizedStringResource("Done"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-done"
+    )
+    static let startBrowsing = SetupButton(
+        tag: 2,
+        name: "startBrowsing",
+        title: LocalizedStringResource("Start Browsing"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-start-browsing"
+    )
+    static let back = SetupButton(
+        tag: 3,
+        name: "back",
+        title: LocalizedStringResource("Back"),
+        symbol: "chevron.left",
+        accessibilityIdentifier: "setup-back"
+    )
+    static let cancel = SetupButton(
+        tag: 4,
+        name: "cancel",
+        title: LocalizedStringResource("Cancel"),
+        symbol: nil,
+        accessibilityIdentifier: "setup-cancel"
+    )
+
+    static let all: [SetupButton] = [`continue`, done, startBrowsing, back, cancel]
+
+    static func named(_ name: String?) -> SetupButton? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupButton, rhs: SetupButton) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String?
+        let accessibilityIdentifier: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String?, accessibilityIdentifier: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
 /// The members of the core's `SetupEntry`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `opensGuide`.
+/// Core-only behavior, not emitted: `opensGuide`, `opening`, `leavable`.
 struct SetupEntry: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -29473,17 +29670,18 @@ struct SetupPhase: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var isBusy: Bool { facts.isBusy }
+    var holdsWalk: Bool { facts.holdsWalk }
     private let facts: Facts
 
-    private init(tag: Int, name: String, isBusy: Bool) {
+    private init(tag: Int, name: String, isBusy: Bool, holdsWalk: Bool) {
         self.tag = tag
-        facts = Facts(name: name, isBusy: isBusy)
+        facts = Facts(name: name, isBusy: isBusy, holdsWalk: holdsWalk)
     }
 
-    static let idle = SetupPhase(tag: 0, name: "idle", isBusy: false)
-    static let reading = SetupPhase(tag: 1, name: "reading", isBusy: true)
-    static let reviewing = SetupPhase(tag: 2, name: "reviewing", isBusy: false)
-    static let committing = SetupPhase(tag: 3, name: "committing", isBusy: true)
+    static let idle = SetupPhase(tag: 0, name: "idle", isBusy: false, holdsWalk: false)
+    static let reading = SetupPhase(tag: 1, name: "reading", isBusy: true, holdsWalk: false)
+    static let reviewing = SetupPhase(tag: 2, name: "reviewing", isBusy: false, holdsWalk: false)
+    static let committing = SetupPhase(tag: 3, name: "committing", isBusy: true, holdsWalk: true)
 
     static let all: [SetupPhase] = [idle, reading, reviewing, committing]
 
@@ -29502,10 +29700,12 @@ struct SetupPhase: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let isBusy: Bool
+        let holdsWalk: Bool
 
-        init(name: String, isBusy: Bool) {
+        init(name: String, isBusy: Bool, holdsWalk: Bool) {
             self.name = name
             self.isBusy = isBusy
+            self.holdsWalk = holdsWalk
         }
     }
 }
@@ -29647,6 +29847,109 @@ struct SetupStep: Hashable, Sendable {
             self.kind = kind
             self.name = name
             self.progressPosition = progressPosition
+        }
+    }
+}
+
+/// The members of the core's `SetupWalkStep`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `taken`, `edits`.
+struct SetupWalkStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var greeting: LocalizedStringResource? { facts.greeting }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        greeting: LocalizedStringResource?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, greeting: greeting)
+    }
+
+    static let bring = SetupWalkStep(
+        tag: 0,
+        name: "bring",
+        title: LocalizedStringResource("Bring Tabs"),
+        symbol: "square.and.arrow.down.fill",
+        greeting: LocalizedStringResource("Bring your tabs over, then set up your Spaces.")
+    )
+    static let yourSpace = SetupWalkStep(
+        tag: 1,
+        name: "yourSpace",
+        title: LocalizedStringResource("Your Space"),
+        symbol: "square.fill",
+        greeting: LocalizedStringResource("Set up your Spaces, then make Crest home.")
+    )
+    static let spaces = SetupWalkStep(
+        tag: 2,
+        name: "spaces",
+        title: LocalizedStringResource("Spaces"),
+        symbol: "square.grid.2x2.fill",
+        greeting: nil
+    )
+    static let home = SetupWalkStep(
+        tag: 3,
+        name: "home",
+        title: LocalizedStringResource("Make It Home"),
+        symbol: "house.fill",
+        greeting: nil
+    )
+
+    static let all: [SetupWalkStep] = [bring, yourSpace, spaces, home]
+
+    static func named(_ name: String?) -> SetupWalkStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SetupWalkStep, rhs: SetupWalkStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let greeting: LocalizedStringResource?
+
+        init(name: String, title: LocalizedStringResource, symbol: String, greeting: LocalizedStringResource?) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.greeting = greeting
+        }
+    }
+}
+
+/// Visits each member of `SetupWalkStep` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SetupWalkStepVisitor<Result> {
+    associatedtype Result
+    func bring() -> Result
+    func yourSpace() -> Result
+    func spaces() -> Result
+    func home() -> Result
+}
+
+extension SetupWalkStep {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: SetupWalkStepVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.bring.tag: visitor.bring()
+        case Self.yourSpace.tag: visitor.yourSpace()
+        case Self.spaces.tag: visitor.spaces()
+        case Self.home.tag: visitor.home()
+        default: preconditionFailure("Unknown SetupWalkStep tag \(tag)")
         }
     }
 }
