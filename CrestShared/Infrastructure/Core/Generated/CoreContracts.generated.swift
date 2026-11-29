@@ -114,6 +114,9 @@ protocol ShortcutIntent: Intent {}
 /// The members of `Intent` that derive from the core's `SidebarDrop`.
 protocol SidebarDrop: Intent {}
 
+/// The members of `Intent` that derive from the core's `SiteControlsIntent`.
+protocol SiteControlsIntent: Intent {}
+
 /// The members of `Intent` that derive from the core's `SitePermissionIntent`.
 protocol SitePermissionIntent: Intent {}
 
@@ -2057,6 +2060,7 @@ enum MenuChoice: Equatable, Sendable {
     case setupSpaceMenuChoice(SetupSpaceMenuChoice)
     case shortcutMenuChoice(ShortcutMenuChoice)
     case shortcutPreferenceChoice(ShortcutPreferenceChoice)
+    case siteControlPermissionChoice(SiteControlPermissionChoice)
     case sitePermissionChoice(SitePermissionChoice)
     case spaceMenuChoice(SpaceMenuChoice)
     case splitGroupMenuChoice(SplitGroupMenuChoice)
@@ -2637,6 +2641,34 @@ enum SidebarLandingPlace: Equatable, Sendable {
     case sidebarTabCentre(SidebarTabCentre)
 }
 
+/// A `SiteControlButton` value carried by the core.
+enum SiteControlButton: Sendable {
+    case siteControlCommitButton(SiteControlCommitButton)
+    case siteControlInspectButton(SiteControlInspectButton)
+    case siteControlReloadButton(SiteControlReloadButton)
+}
+
+/// Visits each case of `SiteControlButton` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol SiteControlButtonVisitor<Result> {
+    associatedtype Result
+    func siteControlCommitButton(_ value: SiteControlCommitButton) -> Result
+    func siteControlInspectButton(_ value: SiteControlInspectButton) -> Result
+    func siteControlReloadButton(_ value: SiteControlReloadButton) -> Result
+}
+
+extension SiteControlButton {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: SiteControlButtonVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .siteControlCommitButton(let value): visitor.siteControlCommitButton(value)
+        case .siteControlInspectButton(let value): visitor.siteControlInspectButton(value)
+        case .siteControlReloadButton(let value): visitor.siteControlReloadButton(value)
+        }
+    }
+}
+
 /// A `SpaceLookEdit` value carried by the core.
 enum SpaceLookEdit: Equatable, Sendable {
     case bannerPatternEdit(BannerPatternEdit)
@@ -2965,6 +2997,10 @@ extension Change {
 
 // MARK: - Records
 
+struct AcceptSiteControl: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+}
+
 struct AcknowledgeDownloads: Intent, DownloadIntent, Equatable, Sendable {
     let profileID: UUID
 }
@@ -3271,6 +3307,10 @@ struct AllowAgentSpace: Intent, AgentIntent, Equatable, Sendable {
 
 struct AllowAgentWindows: Intent, AgentIntent, Equatable, Sendable {
     let sessionID: UUID
+}
+
+struct AllowPagePopups: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
 }
 
 struct AlreadyInSpace: Equatable, Sendable {
@@ -3761,6 +3801,16 @@ struct BlockElement: Intent, Equatable, Sendable {
     let selector: String
 }
 
+struct BlockedPopupNotice: Equatable, Sendable {
+    let title: String
+    let guidance: String
+    let triggerTitle: String
+    let allowTitle: String?
+    let allowAccessibilityTitle: String?
+    let allowHint: String?
+    let symbol: String
+}
+
 struct BlockedPopupPageState: Equatable, Sendable {
     static let maximumDocumentIdentifierLength: Int = 128
     static let empty = BlockedPopupPageState(status: nil, origin: nil, documentIdentifier: nil, indicationRevision: 0)
@@ -4244,6 +4294,12 @@ struct ClearHistoryMenuChoice: Equatable, Sendable {
     let surface: UtilitySurface
 }
 
+struct ClearPageSiteData: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+    let category: BrowsingDataCategory
+    let requestID: UUID
+}
+
 struct ClearPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
 }
 
@@ -4684,6 +4740,10 @@ struct CopyLinkUrls: Equatable, Sendable {
 
 struct CopyPlainText: Equatable, Sendable {
     let text: String
+}
+
+struct CopySiteControlLink: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
 }
 
 struct CosmeticFilters: Equatable, Sendable {
@@ -8607,6 +8667,7 @@ struct PageState: Equatable, Sendable, Identifiable {
     let engine: EngineKind
     let phase: PagePhase
     let live: PageLiveState
+    let siteControlDocument: SiteControlDocument?
 }
 
 struct PageStateChanged: EngineEvent, PageEvent, Equatable, Sendable {
@@ -9009,6 +9070,13 @@ struct PaletteTilePaint: Equatable, Sendable {
 struct PaletteUnfiltered: Equatable, Sendable {
 }
 
+struct PanelPermissionReading: Equatable, Sendable {
+    let permission: SitePermission
+    let selection: String
+    let accessibilityTitle: String
+    let menu: SiteControlsPermissionMenu
+}
+
 struct ParseCodeSetup: Query, Equatable, Sendable {
     typealias Answer = ParsedCodeSetup
 
@@ -9240,6 +9308,13 @@ struct PlatformActionRequested: CoreChange, Sendable {
 struct PopupBlocked: Equatable, Sendable {
     let pageID: UUID
     let pageURL: String
+}
+
+struct PopupPresentation: Query, Equatable, Sendable {
+    typealias Answer = BlockedPopupNotice
+
+    let status: BlockedPopupStatus
+    let origin: SiteOrigin
 }
 
 struct PrepareSidebarLift: Query, Equatable, Sendable {
@@ -10374,6 +10449,11 @@ struct SetLinkBehavior: Intent, LinkIntent, Equatable, Sendable {
     let isOn: Bool
 }
 
+struct SetPageBlocking: Intent, SiteControlsIntent, Equatable, Sendable {
+    let target: SiteControlTarget
+    let blocks: Bool
+}
+
 struct SetPaletteSourceOffered: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let source: PaletteSource
@@ -11084,6 +11164,24 @@ struct SignInForm: Equatable, Sendable {
     let keptPassword: Int?
 }
 
+struct SiteBlockingReading: Sendable {
+    let title: String
+    let accessibilityTitle: String
+    let `switch`: SettingsSwitchControl
+}
+
+struct SiteConnectionReading: Equatable, Sendable {
+    let originName: String?
+    let title: String
+    let detail: String?
+    let symbol: String
+    let tone: StatusTone?
+    let addressTitle: String
+    let addressSymbol: String
+    let isHazardous: Bool
+    let reviewTitle: String?
+}
+
 struct SiteContentBlocking: Equatable, Sendable {
     let spaceID: UUID
     let origin: SiteOrigin
@@ -11091,6 +11189,45 @@ struct SiteContentBlocking: Equatable, Sendable {
 
 struct SiteContentBlockingChanged: CoreChange, Equatable, Sendable {
     let sites: [SiteContentBlocking]
+}
+
+struct SiteControlCommitButton: Sendable {
+    let control: SettingsActionControl
+}
+
+struct SiteControlDataAction: Equatable, Sendable {
+    let title: String
+    let symbol: String?
+    let request: ClearPageSiteData
+}
+
+struct SiteControlDocument: Equatable, Sendable {
+    let windowID: UUID
+    let revision: Int64
+    let origin: SiteOrigin?
+    let withoutCertificate: SiteConnectionReading
+    let withCertificate: SiteConnectionReading
+}
+
+struct SiteControlInspectButton: Sendable {
+    let control: SettingsActionControl
+}
+
+struct SiteControlPermissionChoice: Equatable, Sendable {
+    let target: SiteControlTarget
+    let choice: SitePermissionChoice
+}
+
+struct SiteControlReloadButton: Sendable {
+    let control: SettingsActionControl
+}
+
+struct SiteControlTarget: Equatable, Sendable {
+    var windowID: UUID
+    var pageID: UUID
+    var spaceID: UUID
+    var documents: Int64
+    var origin: SiteOrigin?
 }
 
 struct SiteControlTopActions: Equatable, Sendable {
@@ -11104,6 +11241,34 @@ struct SiteControlTopActions: Equatable, Sendable {
 
 struct SiteControlTopActionsChanged: CoreChange, Equatable, Sendable {
     let topActions: SiteControlTopActions
+}
+
+struct SiteControls: Query, Equatable, Sendable {
+    typealias Answer = SiteControlsContent
+
+    let windowID: UUID
+    let pageID: UUID
+    let hasCertificate: Bool
+}
+
+struct SiteControlsContent: Sendable {
+    let target: SiteControlTarget
+    let heading: String
+    let host: String?
+    let connection: SiteConnectionReading
+    let blocking: SiteBlockingReading?
+    let permissions: [PanelPermissionReading]
+    let actions: [SiteControlButton]
+    let dataActions: [SiteControlDataAction]
+    let install: StoreListingInstall?
+    let showsExtensions: Bool
+}
+
+struct SiteControlsPermissionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let target: SiteControlTarget
+    let permission: SitePermission
 }
 
 struct SiteDataRead: EngineEvent, Equatable, Sendable {
@@ -11876,6 +12041,22 @@ struct StorageUnreadable: Equatable, Sendable {
 struct StoreInstallRequested: Equatable, Sendable {
     let pageID: UUID
     let extensionID: String
+}
+
+struct StoreListingExtension: Query, Equatable, Sendable {
+    typealias Answer = StoreListingMatch
+
+    let address: String
+}
+
+struct StoreListingInstall: Equatable, Sendable {
+    let title: String
+    let target: SiteControlTarget
+    let extensionID: String
+}
+
+struct StoreListingMatch: Equatable, Sendable {
+    let extensionID: String?
 }
 
 struct StoreRemovalRequested: Equatable, Sendable {
@@ -14755,12 +14936,35 @@ struct BlockedPopupStatus: Hashable, Sendable {
     var name: String { facts.name }
     var symbol: String { facts.symbol }
     var guidance: LocalizedStringResource { facts.guidance }
+    var heading: LocalizedStringResource { facts.heading }
+    var triggerTitle: LocalizedStringResource { facts.triggerTitle }
+    var retryGuidance: LocalizedStringResource? { facts.retryGuidance }
+    var panelSymbol: String { facts.panelSymbol }
     var offersAllow: Bool { facts.offersAllow }
     private let facts: Facts
 
-    private init(tag: Int, name: String, symbol: String, guidance: LocalizedStringResource, offersAllow: Bool) {
+    private init(
+        tag: Int,
+        name: String,
+        symbol: String,
+        guidance: LocalizedStringResource,
+        heading: LocalizedStringResource,
+        triggerTitle: LocalizedStringResource,
+        retryGuidance: LocalizedStringResource?,
+        panelSymbol: String,
+        offersAllow: Bool
+    ) {
         self.tag = tag
-        facts = Facts(name: name, symbol: symbol, guidance: guidance, offersAllow: offersAllow)
+        facts = Facts(
+            name: name,
+            symbol: symbol,
+            guidance: guidance,
+            heading: heading,
+            triggerTitle: triggerTitle,
+            retryGuidance: retryGuidance,
+            panelSymbol: panelSymbol,
+            offersAllow: offersAllow
+        )
     }
 
     static let blocked = BlockedPopupStatus(
@@ -14768,6 +14972,10 @@ struct BlockedPopupStatus: Hashable, Sendable {
         name: "blocked",
         symbol: "macwindow.badge.plus",
         guidance: LocalizedStringResource("Automatic pop-ups are blocked. Allow them for this site, then retry the action on the page."),
+        heading: LocalizedStringResource("Pop-up blocked"),
+        triggerTitle: LocalizedStringResource("Pop-up blocked for %@"),
+        retryGuidance: nil,
+        panelSymbol: "macwindow.on.rectangle",
         offersAllow: true
     )
     static let allowedAwaitingRetry = BlockedPopupStatus(
@@ -14775,6 +14983,10 @@ struct BlockedPopupStatus: Hashable, Sendable {
         name: "allowedAwaitingRetry",
         symbol: "checkmark.circle",
         guidance: LocalizedStringResource("Retry the action on the page. Crest did not reopen the blocked pop-up."),
+        heading: LocalizedStringResource("Pop-ups allowed"),
+        triggerTitle: LocalizedStringResource("Pop-ups allowed for %@"),
+        retryGuidance: LocalizedStringResource("Retry the action on the page."),
+        panelSymbol: "checkmark.circle",
         offersAllow: false
     )
 
@@ -14796,12 +15008,29 @@ struct BlockedPopupStatus: Hashable, Sendable {
         let name: String
         let symbol: String
         let guidance: LocalizedStringResource
+        let heading: LocalizedStringResource
+        let triggerTitle: LocalizedStringResource
+        let retryGuidance: LocalizedStringResource?
+        let panelSymbol: String
         let offersAllow: Bool
 
-        init(name: String, symbol: String, guidance: LocalizedStringResource, offersAllow: Bool) {
+        init(
+            name: String,
+            symbol: String,
+            guidance: LocalizedStringResource,
+            heading: LocalizedStringResource,
+            triggerTitle: LocalizedStringResource,
+            retryGuidance: LocalizedStringResource?,
+            panelSymbol: String,
+            offersAllow: Bool
+        ) {
             self.name = name
             self.symbol = symbol
             self.guidance = guidance
+            self.heading = heading
+            self.triggerTitle = triggerTitle
+            self.retryGuidance = retryGuidance
+            self.panelSymbol = panelSymbol
             self.offersAllow = offersAllow
         }
     }
@@ -37513,6 +37742,147 @@ struct SiteControlActionGroup: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SiteControlLabel`. A member's wire tag is its index in `all`.
+struct SiteControlLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let controls = SiteControlLabel(tag: 0, name: "controls", text: LocalizedStringResource("Site Controls"))
+    static let permissions = SiteControlLabel(tag: 1, name: "permissions", text: LocalizedStringResource("Permissions"))
+    static let permissionSelection = SiteControlLabel(
+        tag: 2,
+        name: "permissionSelection",
+        text: LocalizedStringResource("%@: %@")
+    )
+    static let blocking = SiteControlLabel(tag: 3, name: "blocking", text: LocalizedStringResource("Ads and trackers"))
+    static let turnOffBlocking = SiteControlLabel(
+        tag: 4,
+        name: "turnOffBlocking",
+        text: LocalizedStringResource("Turn Off Blocking on %@")
+    )
+    static let turnOnBlocking = SiteControlLabel(
+        tag: 5,
+        name: "turnOnBlocking",
+        text: LocalizedStringResource("Turn On Blocking on %@")
+    )
+    static let reviewCertificate = SiteControlLabel(
+        tag: 6,
+        name: "reviewCertificate",
+        text: LocalizedStringResource("Review Certificate")
+    )
+    static let certificate = SiteControlLabel(tag: 7, name: "certificate", text: LocalizedStringResource("Certificate"))
+    static let connectionSecure = SiteControlLabel(
+        tag: 8,
+        name: "connectionSecure",
+        text: LocalizedStringResource("Connection Secure")
+    )
+    static let connectionNotSecure = SiteControlLabel(
+        tag: 9,
+        name: "connectionNotSecure",
+        text: LocalizedStringResource("Connection Not Secure")
+    )
+    static let connectionUnconfirmed = SiteControlLabel(
+        tag: 10,
+        name: "connectionUnconfirmed",
+        text: LocalizedStringResource("Connection Details Unavailable")
+    )
+    static let installExtension = SiteControlLabel(
+        tag: 11,
+        name: "installExtension",
+        text: LocalizedStringResource("Install Extension…")
+    )
+    static let allow = SiteControlLabel(tag: 12, name: "allow", text: LocalizedStringResource("Allow"))
+    static let allowPopups = SiteControlLabel(
+        tag: 13,
+        name: "allowPopups",
+        text: LocalizedStringResource("Allow automatic pop-ups for %@")
+    )
+    static let allowPopupsHint = SiteControlLabel(
+        tag: 14,
+        name: "allowPopupsHint",
+        text: LocalizedStringResource("Saves this permission in the current Space. Retry the action on the site afterward")
+    )
+    static let noticeAndControls = SiteControlLabel(
+        tag: 15,
+        name: "noticeAndControls",
+        text: LocalizedStringResource("%@. Site Controls")
+    )
+    static let extensions = SiteControlLabel(tag: 16, name: "extensions", text: LocalizedStringResource("Extensions"))
+    static let manageExtensions = SiteControlLabel(
+        tag: 17,
+        name: "manageExtensions",
+        text: LocalizedStringResource("Manage Extensions")
+    )
+    static let noExtensionActions = SiteControlLabel(
+        tag: 18,
+        name: "noExtensionActions",
+        text: LocalizedStringResource("No extension actions for this page")
+    )
+    static let pinExtension = SiteControlLabel(
+        tag: 19,
+        name: "pinExtension",
+        text: LocalizedStringResource("Pin Extension")
+    )
+    static let unpinExtension = SiteControlLabel(
+        tag: 20,
+        name: "unpinExtension",
+        text: LocalizedStringResource("Unpin Extension")
+    )
+
+    static let all: [SiteControlLabel] = [
+        controls,
+        permissions,
+        permissionSelection,
+        blocking,
+        turnOffBlocking,
+        turnOnBlocking,
+        reviewCertificate,
+        certificate,
+        connectionSecure,
+        connectionNotSecure,
+        connectionUnconfirmed,
+        installExtension,
+        allow,
+        allowPopups,
+        allowPopupsHint,
+        noticeAndControls,
+        extensions,
+        manageExtensions,
+        noExtensionActions,
+        pinExtension,
+        unpinExtension
+    ]
+
+    static func named(_ name: String?) -> SiteControlLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SiteControlLabel, rhs: SiteControlLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SitePermission`. A member's wire tag is its index in `all`.
 struct SitePermission: Hashable, Sendable {
     let tag: Int
@@ -44449,6 +44819,10 @@ final class PageStateModel: ObservedModel, Identifiable {
         access(keyPath: \.live)
         return liveStorage
     }
+    var siteControlDocument: SiteControlDocument? {
+        access(keyPath: \.siteControlDocument)
+        return siteControlDocumentStorage
+    }
 
     @ObservationIgnored private var workspaceIDStorage: UUID
     @ObservationIgnored private var spaceIDStorage: UUID
@@ -44456,6 +44830,7 @@ final class PageStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var engineStorage: EngineKind
     @ObservationIgnored private var phaseStorage: PagePhase
     @ObservationIgnored private var liveStorage: PageLiveState
+    @ObservationIgnored private var siteControlDocumentStorage: SiteControlDocument?
 
     var value: PageState {
         PageState(
@@ -44465,7 +44840,8 @@ final class PageStateModel: ObservedModel, Identifiable {
             tabID: tabID,
             engine: engine,
             phase: phase,
-            live: live
+            live: live,
+            siteControlDocument: siteControlDocument
         )
     }
 
@@ -44477,6 +44853,7 @@ final class PageStateModel: ObservedModel, Identifiable {
         engineStorage = value.engine
         phaseStorage = value.phase
         liveStorage = value.live
+        siteControlDocumentStorage = value.siteControlDocument
     }
 
     func update(_ value: PageState) {
@@ -44504,6 +44881,10 @@ final class PageStateModel: ObservedModel, Identifiable {
         if liveStorage != value.live {
             liveStorage = value.live
             withMutation(keyPath: \.live) {}
+        }
+        if siteControlDocumentStorage != value.siteControlDocument {
+            siteControlDocumentStorage = value.siteControlDocument
+            withMutation(keyPath: \.siteControlDocument) {}
         }
     }
 }
