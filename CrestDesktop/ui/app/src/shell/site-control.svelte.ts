@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import {
     type BrowsingDataCategory,
     ContentBlockingApplies,
-    DecideSitePermission,
     DeleteSiteData,
     PageCertificates,
     type PageState,
@@ -195,19 +194,6 @@ export async function toggleSiteContentBlocking(
     if (!(await core.query(ContentBlockingApplies({ spaceId, origin: null })))) return;
     const blocks = await core.query(ContentBlockingApplies({ spaceId, origin }));
     if (await setSiteContentBlocking(core, spaceId, origin, !blocks)) reload();
-}
-
-/** Sets the choice for `permission` on `origin` in the Space, as the person picked it. */
-export function decide(
-    core: CrestCore,
-    spaceId: string,
-    origin: SiteOrigin,
-    permission: SitePermission,
-    decision: SitePermissionDecision,
-) {
-    void core
-        .send(DecideSitePermission({ spaceId, origin, permission, detail: null, decision }))
-        .catch(() => undefined);
 }
 
 /**
