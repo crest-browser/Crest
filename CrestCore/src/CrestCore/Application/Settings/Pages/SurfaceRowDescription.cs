@@ -1,0 +1,27 @@
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+/// A row the platform draws by hand: the surface that names what it draws.
+internal sealed class SurfaceRowDescription : SettingsRowDescription {
+    #region Variables
+
+    private readonly SettingsSurface surface;
+
+    #endregion
+
+    #region Constructors
+
+    internal SurfaceRowDescription(SettingsItem item, SettingsSurface surface, Func<SettingsPageContext, bool>? offered = null)
+        : base(item, offered, enabled: null) {
+        this.surface = surface;
+    }
+
+    #endregion
+
+    #region Actions - Answering
+
+    protected override SettingsControl Control(SettingsPageContext context) => new SettingsSurfaceControl(surface);
+
+    #endregion
+}

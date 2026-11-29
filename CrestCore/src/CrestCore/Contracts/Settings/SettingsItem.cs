@@ -1,0 +1,162 @@
+namespace CrestCore.Contracts;
+
+/// One row of a Settings page, as the Mac draws it: its title and subtitle,
+/// spelled as the Mac spells them, and the accessibility identifier the Mac's
+/// control ships with, where it has one. A row is known by its item alone.
+/// An item travels as its index in `All`, so `All` is append-only.
+public sealed class SettingsItem {
+    #region Static Variables
+
+    // General
+
+    /// Whether Crest is the default browser, and the way to make it so.
+    public static readonly SettingsItem DefaultBrowser = new(name: "defaultBrowser", title: "Default browser");
+
+    /// What a new window shows first.
+    public static readonly SettingsItem StartupBehavior = new(name: "startupBehavior", title: "When Crest opens");
+
+    /// Whether a launch opens on a new tab rather than the Start Page.
+    public static readonly SettingsItem StartsOnNewTab = new(name: "startsOnNewTab", title: "Start on new tab",
+        accessibilityIdentifier: "start-on-new-tab");
+
+    /// The Space a launch opens.
+    public static readonly SettingsItem DefaultSpace = new(name: "defaultSpace", title: "Default Space",
+        accessibilityIdentifier: "default-space-picker");
+
+    /// Whether a narrow window may float its sidebar over the page.
+    public static readonly SettingsItem AllowsFloatingSidebar = new(name: "allowsFloatingSidebar", title: "Allow floating sidebar",
+        accessibilityIdentifier: "allow-floating-sidebar");
+
+    public static readonly SettingsItem OffersTranslation = new(name: "offersTranslation", title: "Offer to translate pages");
+
+    public static readonly SettingsItem AutomaticallyTranslates = new(name: "automaticallyTranslates",
+        title: "Translate automatically", accessibilityIdentifier: "automatic-translation-toggle");
+
+    /// The downloaded languages a page translates from without being asked,
+    /// each with the language it translates into.
+    public static readonly SettingsItem TranslationLanguages = new(name: "translationLanguages",
+        title: "Translate automatically from");
+
+    public static readonly SettingsItem ChecksSpelling = new(name: "checksSpelling", title: "Check spelling",
+        accessibilityIdentifier: "continuous-spell-checking-toggle");
+
+    /// A picture-in-picture window as the switches below it draw one.
+    public static readonly SettingsItem PictureInPicturePreview = new(name: "pictureInPicturePreview",
+        title: "Picture in Picture preview");
+
+    public static readonly SettingsItem ShowsPictureInPictureBorder = new(name: "showsPictureInPictureBorder", title: "Show border",
+        accessibilityIdentifier: "picture-in-picture-window-border");
+
+    public static readonly SettingsItem UsesSquarePictureInPictureCorners = new(name: "usesSquarePictureInPictureCorners",
+        title: "Square corners", accessibilityIdentifier: "picture-in-picture-square-corners");
+
+    public static readonly SettingsItem AutomaticallyEntersPictureInPicture = new(name: "automaticallyEntersPictureInPicture",
+        title: "When switching tabs", accessibilityIdentifier: "automatic-picture-in-picture-toggle");
+
+    public static readonly SettingsItem FloatsVideoOnAppSwitch = new(name: "floatsVideoOnAppSwitch", title: "When switching apps");
+
+    public static readonly SettingsItem FloatsVideoOnDesktopSwitch = new(name: "floatsVideoOnDesktopSwitch",
+        title: "When leaving Crest’s desktop");
+
+    public static readonly SettingsItem FloatsMutedVideo = new(name: "floatsMutedVideo", title: "Float muted videos",
+        accessibilityIdentifier: "picture-in-picture-muted-video");
+
+    public static readonly SettingsItem RedocksVideoOnFocus = new(name: "redocksVideoOnFocus",
+        title: "Return video when its tab regains focus");
+
+    public static readonly SettingsItem AutomaticallyShowsDeveloperToolbar = new(name: "automaticallyShowsDeveloperToolbar",
+        title: "Developer toolbar on local pages", accessibilityIdentifier: "automatic-developer-toolbar-toggle");
+
+    public static readonly SettingsItem ConfirmsQuit = new(name: "confirmsQuit", title: "Ask before quitting",
+        accessibilityIdentifier: "ask-before-quitting");
+
+    // Tabs
+
+    public static readonly SettingsItem FocusesNewTabs = new(name: "focusesNewTabs", title: "Switch to tabs opened from links",
+        subtitle: "Hold Shift as you open a link to do the opposite.",
+        accessibilityIdentifier: "focus-new-tabs-opened-from-links-toggle");
+
+    public static readonly SettingsItem FollowsMovedTabs = new(name: "followsMovedTabs", title: "Follow tabs moved to another Space",
+        accessibilityIdentifier: "follow-tabs-moved-to-another-space-toggle");
+
+    public static readonly SettingsItem NewTabPosition = new(name: "newTabPosition", title: "Open new tabs at",
+        accessibilityIdentifier: "new-tab-position");
+
+    public static readonly SettingsItem NewTabsJoinFolder = new(name: "newTabsJoinFolder", title: "Open new tabs in the current folder",
+        accessibilityIdentifier: "new-tabs-join-folder-toggle");
+
+    public static readonly SettingsItem PinnedTabClose = new(name: "pinnedTabClose", title: "Pinned tabs after closing",
+        accessibilityIdentifier: "pinned-tab-close-policy");
+
+    public static readonly SettingsItem SavedTabClose = new(name: "savedTabClose", title: "Saved tabs after closing",
+        accessibilityIdentifier: "saved-tab-close-policy");
+
+    public static readonly SettingsItem UnloadedSavedTabsStay = new(name: "unloadedSavedTabsStay", title: "Keep saved tabs after unloading",
+        accessibilityIdentifier: "saved-tab-unload-keeps-tab");
+
+    public static readonly SettingsItem SavedTabFaviconReturnsToSavedUrl = new(name: "savedTabFaviconReturnsToSavedUrl",
+        title: "Click the favicon to return to the saved URL", accessibilityIdentifier: "saved-tab-favicon-root-return");
+
+    public static readonly SettingsItem SplitFocusFollowsMouse = new(name: "splitFocusFollowsMouse", title: "Focus follows pointer");
+
+    public static readonly SettingsItem ShowsRecentTabs = new(name: "showsRecentTabs", title: "Show recent tabs while switching");
+
+    /// Whether the sidebar offers Tidy, and what Tidy needs to run here.
+    public static readonly SettingsItem TabTidying = new(name: "tabTidying", title: "Offer Tidy for open tabs",
+        accessibilityIdentifier: "offer-tab-tidying-toggle");
+
+    /// The sidebar widgets a person turns on or off.
+    public static readonly SettingsItem SidebarWidgets = new(name: "sidebarWidgets", title: "Sidebar widgets");
+
+    public static IReadOnlyList<SettingsItem> All { get; } = [
+        DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
+        AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
+        UsesSquarePictureInPictureCorners, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
+        FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit, FocusesNewTabs, FollowsMovedTabs,
+        NewTabPosition, NewTabsJoinFolder, PinnedTabClose, SavedTabClose, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl,
+        SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets
+    ];
+
+    #endregion
+
+    #region Variables
+
+    public string Name { get; }
+
+    /// What the row is called.
+    [Localized]
+    public string Title { get; }
+
+    /// The line under the row's title, where it has one.
+    [Localized]
+    public string? Subtitle { get; }
+
+    /// The accessibility identifier the Mac's control for the row ships with,
+    /// or null where it has none.
+    public string? AccessibilityIdentifier { get; }
+
+    /// The row's title.
+    internal SettingsText TitleText => new SettingsItemTitleText(this);
+
+    /// The row's subtitle, or null where it has none.
+    internal SettingsText? SubtitleText => Subtitle is null ? null : new SettingsItemSubtitleText(this);
+
+    #endregion
+
+    #region Constructors
+
+    private SettingsItem(string name, string title, string? subtitle = null, string? accessibilityIdentifier = null) {
+        Name = name;
+        Title = title;
+        Subtitle = subtitle;
+        AccessibilityIdentifier = accessibilityIdentifier;
+    }
+
+    #endregion
+
+    #region Actions - Lookup
+
+    public static SettingsItem? Named(string? name) => All.FirstOrDefault(item => item.Name == name);
+
+    #endregion
+}

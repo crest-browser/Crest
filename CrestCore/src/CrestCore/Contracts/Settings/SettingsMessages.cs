@@ -9,3 +9,66 @@ public sealed record SettingsCatalogAnswer(
     IReadOnlyList<SettingsDestination> Trailing,
     IReadOnlyList<SettingsDestination> Offered,
     IReadOnlyList<SettingsSpaceTab> SpaceTabs);
+
+#region Pages
+
+/// A Settings page as this device offers it now: its title and its groups of
+/// rows, in order. A row or group whose feature this device or its engines do
+/// not offer is absent rather than disabled.
+public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList<SettingsPageSection> Sections);
+
+/// One group of rows on a page: its heading and the note under it, where it
+/// has them, and its rows in order.
+public sealed record SettingsPageSection(SettingsSection Section, SettingsText? Title, SettingsText? Footer,
+    IReadOnlyList<SettingsRow> Rows);
+
+/// One row of a page: what it is, its title and the line under it, whether
+/// the person can change it now, and the control that shows and changes its
+/// value.
+public sealed record SettingsRow(SettingsItem Item, SettingsText Title, SettingsText? Subtitle, bool IsEnabled,
+    SettingsControl Control);
+
+#endregion
+
+#region Controls
+
+/// How a row shows its value and lets the person change it. Each platform
+/// draws every case through its visitor, so a case added here fails to
+/// compile until each platform draws it.
+[ContractUnion(HasVisitor = true)]
+public abstract record SettingsControl;
+
+/// A switch that is on or off, and what turning it the other way commits.
+public sealed record SettingsSwitchControl(bool IsOn, SettingsCommit Toggle) : SettingsControl;
+
+/// A choice from a menu of options, in order, one of which may be selected.
+public sealed record SettingsMenuControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+
+/// A row the platform draws by hand.
+public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsControl;
+
+/// One option of a menu: its title, the icon drawn beside it where it has
+/// one, whether it is the one chosen now, and what choosing it commits.
+public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);
+
+#endregion
+
+#region Commits
+
+/// What changing a row does: the core intent the platform sends back as it
+/// is, at once or once the person confirms. The platform performs every case
+/// through its performer, so a case added here fails to compile until each
+/// platform performs it.
+[ContractUnion(HasPerformer = true)]
+public abstract record SettingsCommit;
+
+/// Sends `Intent` at once.
+public sealed record SettingsImmediateCommit(Intent Intent) : SettingsCommit;
+
+/// Asks first, in a dialog with `Title`, `Message` and a confirm button
+/// titled `ConfirmTitle`, drawn as destructive when `IsDestructive`, and sends
+/// `Intent` once the person confirms.
+public sealed record SettingsConfirmedCommit(SettingsText Title, SettingsText Message, SettingsText ConfirmTitle, bool IsDestructive,
+    Intent Intent) : SettingsCommit;
+
+#endregion

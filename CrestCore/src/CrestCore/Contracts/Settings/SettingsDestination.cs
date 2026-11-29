@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A page of Settings across every Crest shell: its shipped `Name` (from which
@@ -8,8 +10,9 @@ namespace CrestCore.Contracts;
 /// capabilities offer it. A platform matches Settings search queries locally
 /// against each member's localized `Title`, `NavigationTitle`, `Subtitle`, and
 /// `SearchTerms` in the person's language, because the core does not hold
-/// translations. A destination travels as its index in `All`, so `All` is
-/// append-only.
+/// translations. A destination whose page the core describes carries that
+/// page, which `SettingsPageContent` answers. A destination travels as its
+/// index in `All`, so `All` is append-only.
 public sealed class SettingsDestination {
     #region Static Variables
 
@@ -27,7 +30,8 @@ public sealed class SettingsDestination {
         searchTerms: "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar",
         symbol: "gearshape.fill",
         color: CrestBlue,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new GeneralSettingsPage());
 
     public static readonly SettingsDestination Tabs = new(
         name: "tabs",
@@ -36,7 +40,8 @@ public sealed class SettingsDestination {
         searchTerms: "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards",
         symbol: "square.fill.on.square.fill",
         color: Sky,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new TabsSettingsPage());
 
     public static readonly SettingsDestination Search = new(
         name: "search",
@@ -237,6 +242,10 @@ public sealed class SettingsDestination {
 
     private readonly Func<DevicePlatform, bool> supportedOn;
 
+    /// The page the core describes for the destination, or null where the
+    /// platform still draws the page itself.
+    private readonly SettingsPageDescription? page;
+
     #endregion
 
     #region Constructors
@@ -244,7 +253,7 @@ public sealed class SettingsDestination {
     private SettingsDestination(string name, string title, string subtitle, string searchTerms, string symbol,
         BrandColor color, SettingsSidebarPlacement placement, string? navigationTitle = null,
         SettingsDestination? parent = null, EngineCapability? requiredCapability = null,
-        Func<DevicePlatform, bool>? supportedOn = null) {
+        Func<DevicePlatform, bool>? supportedOn = null, SettingsPageDescription? page = null) {
         Name = name;
         Title = title;
         NavigationTitle = navigationTitle ?? title;
@@ -256,6 +265,7 @@ public sealed class SettingsDestination {
         Parent = parent;
         RequiredCapability = requiredCapability;
         this.supportedOn = supportedOn ?? (_ => true);
+        this.page = page;
     }
 
     #endregion
@@ -282,6 +292,19 @@ public sealed class SettingsDestination {
     public bool IsOffered(DevicePlatform platform, Func<EngineCapability, bool> supports) {
         ArgumentNullException.ThrowIfNull(platform);
         return supportedOn(platform) && IsOffered(supports);
+    }
+
+    #endregion
+
+    #region Actions - Page
+
+    /// The destination's page as `context` shows it. Asking for a destination
+    /// whose page the core does not describe yet is a programming error: a
+    /// platform asks only for the pages it draws from the core.
+    internal SettingsPageContentAnswer Content(SettingsPageContext context) {
+        ArgumentNullException.ThrowIfNull(context);
+        if (page is null) throw new InvalidOperationException($"The core does not describe the {Name} Settings page.");
+        return new(new SettingsDestinationTitleText(this), page.Offered(context));
     }
 
     #endregion
