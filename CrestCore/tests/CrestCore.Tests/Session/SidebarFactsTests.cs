@@ -73,6 +73,26 @@ public sealed partial class BrowserContractsTests {
         Assert.True(Offered(batch.Session, batch.Other, batch.Resident));
         Assert.True(Offered(batch.Session, batch.Other, startPage));
 
+        var folderScene = new BatchSpace();
+        var scene = folderScene.Session["spaces"]![0]!;
+        var sceneTabs = scene["tabs"]!.AsArray();
+        var pinned = sceneTabs.Single(tab => JsonNode.DeepEquals(tab!["id"], SwiftId(folderScene.Pinned)))!.DeepClone();
+        var filed = sceneTabs.Single(tab => JsonNode.DeepEquals(tab!["id"], SwiftId(folderScene.Filed)))!.DeepClone();
+        scene["tabs"] = new JsonArray(pinned, blank.DeepClone());
+        Assert.Equal((false, 0), FolderScene());
+        scene["tabs"]!.AsArray().Add(filed);
+        Assert.Equal((true, 1), FolderScene());
+
+        (bool CanClearOthers, int CurrentTabCount) FolderScene() {
+            using var device = new TestDevice(folderScene.Session.DeepClone());
+            var window = device.Open(folderScene.Space, (folderScene.Space, folderScene.Pinned));
+            var cards = device.Shown(window).Cards.Single(candidate => candidate.SpaceId == folderScene.Space);
+            var current = device.Authority.Current.KnownSpace(folderScene.Space).Sidebar.Lists
+                .Single(list => list.Section == TabPlacement.Current && list.FolderId is null);
+            Assert.Equal(folderScene.OpenFolder, Assert.Single(current.Rows).Id);
+            return (cards.CanClearOthers, current.TabCount);
+        }
+
         // What the window offers, which must be what the clear then does: take
         // a tab away, archived or, for a Start Page, gone.
         static bool Offered(JsonNode session, Guid space, Guid shown, Guid[]? deck = null) {
