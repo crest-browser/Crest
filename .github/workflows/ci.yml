@@ -165,6 +165,18 @@ jobs:
         working-directory: CrestDesktop/ui
         run: npm ci --no-audit --no-fund
 
+      - name: Check formatting
+        working-directory: CrestDesktop/ui
+        run: npm run format:check
+
+      - name: Lint
+        working-directory: CrestDesktop/ui
+        run: npm run lint
+
+      - name: Test lint rules
+        working-directory: CrestDesktop/ui
+        run: npm run lint:test
+
       - name: Type-check and bundle
         working-directory: CrestDesktop/ui
         run: npm run build

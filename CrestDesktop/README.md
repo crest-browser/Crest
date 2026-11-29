@@ -56,6 +56,18 @@ After changing a contract record, run `Scripts/control-plane/generate-contracts.
 (or `dotnet run --project CrestCore/tools/CrestCore.Generator`), which writes the
 TypeScript models beside the Swift and C++ ones.
 
+## Style gates
+
+Run `npm run format:check`, `npm run lint`, `npm run typecheck`, and
+`npm run build` in `CrestDesktop/ui` before finishing a change. The custom
+ESLint rules live in `CrestDesktop/ui/lint/` and enforce the TypeScript and
+Svelte rules described in the library style.
+
+`CrestDesktop/ui/eslint-suppressions.json` lists the files not yet converted
+to the standard and their remaining violations. Converting a file means
+running `npm run lint:prune` to drop its cleared entries, and nothing ever
+adds a suppression.
+
 ## Compare the Windows interface with native Crest on a Mac
 
 From a bootstrapped checkout, run:
