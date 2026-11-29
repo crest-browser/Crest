@@ -80,7 +80,6 @@
         type TabState,
     } from "@crest/contracts";
 
-    import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
     import { emojiOf } from "../../branding";
     import { QuietIntent } from "../../core/QuietIntent";
@@ -518,7 +517,8 @@
     const isCurrentTop = (list: SidebarList) => list.folderId === null && list.section.name === "current";
     const openNewTab = () => (practice ? practice.openExampleTab() : WindowCommands.of(session)?.palette.openNewTab());
     // The card says what the tile is, where the person keeps previews, which each change reads again.
-    const tileTitle = (tab: TabState) => (previewTabs.current ? undefined : tab.displayTitle);
+    const tileTitle = (tab: TabState) =>
+        session.appearance.current.previewsTabsOnHover ? undefined : tab.displayTitle;
 
     /**
      * What the shown Space's page draws as the person uses it. A page a slide
@@ -792,6 +792,7 @@
         {/if}
         {#if view.showsPins}
             <PinnedGrid
+                appearance={session.appearance}
                 className={`pinned-grid${view.gapAt(TabPlacement.pinned, null, null) ? " drop-at-end" : ""}`}
                 count={view.pinnedCount}
                 data-list-section={TabPlacement.pinned.name}
@@ -939,18 +940,25 @@
     {/if}
 
     {#if !practice}
-        <SpacePageStrip {spaces} liveId={space.id} gestureArea={aside} render={renderPage} />
+        <SpacePageStrip
+            {spaces}
+            liveId={space.id}
+            appearance={session.appearance}
+            gestureArea={aside}
+            render={renderPage}
+        />
     {/if}
 
     {#if utilities}
         <SpaceSwitcher
             {spaces}
             selectedId={space.id}
+            appearance={session.appearance}
             onSelect={(spaceId) => void showSpace(session.core, session.windowId, spaceId).catch(() => undefined)}
         >
             {#snippet leading()}
                 <ChromeButton
-                    symbol={sidebarOnRight.current ? "sidebar.right" : "sidebar.left"}
+                    symbol={session.appearance.current.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
                     label={docked ? "Hide Sidebar" : "Dock Sidebar"}
                     onClick={onToggleDock}
                 />

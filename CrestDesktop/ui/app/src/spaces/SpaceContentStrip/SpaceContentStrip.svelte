@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import type { SpaceState } from "@crest/contracts";
 
-    import { animateSpacePages } from "../../appearance.svelte";
+    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
     import { reducesMotion } from "../../motion";
     import {
         animateSettle,
@@ -14,8 +14,8 @@
     } from "../space-pager";
 
     /** Whether pages slide when the window changes Space, as the person and the system allow; otherwise they fade. */
-    function slidesPages(): boolean {
-        return animateSpacePages.current && !reducesMotion();
+    function slidesPages(appearance: WindowAppearance): boolean {
+        return appearance.current.animatesSpacePages && !reducesMotion();
     }
 
     /** Where a card stands, or how opaque it is, at the pager's frame. */
@@ -208,6 +208,7 @@
     let {
         spaces,
         liveId,
+        appearance,
         shownPins,
         embedsPages,
         onRest,
@@ -220,6 +221,7 @@
         embedsPages: boolean;
         /** The Space the window shows, whose card is the live one. */
         liveId: string;
+        appearance: WindowAppearance;
         /** The pinned tab each Space shows, for the Spaces that show one. */
         shownPins: ReadonlyMap<string, string>;
         /** Hands the keyboard to the live card when the strip rests with nothing else holding it. */
@@ -234,7 +236,7 @@
     const moving = $derived(frame.phase !== "idle");
     const pages = new Map<string, HTMLDivElement>();
     // Read afresh as the pager changes phase, as the person may have changed it meanwhile.
-    const slides = $derived((useSpacePager(), slidesPages()));
+    const slides = $derived((useSpacePager(), slidesPages(appearance)));
 
     // A card can't take the keyboard while the strip moves it, so the one the
     // strip settles on takes it then, as a page the window comes to show does.
@@ -357,7 +359,7 @@
             {@attach card(space.id)}
             class={[
                 "space-content-page",
-                readsLight(space.settings.look) ? "reads-light" : "reads-dark",
+                readsLight(space.settings.look, appearance) ? "reads-light" : "reads-dark",
                 live && "live",
                 space.id === leaving && "dissolving",
             ]}

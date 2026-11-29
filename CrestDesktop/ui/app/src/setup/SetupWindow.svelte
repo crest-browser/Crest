@@ -264,7 +264,7 @@
     class={["setup-window", narrow && "narrow", takingOver && "taking-over"]}
     style:--steps-width="{stepsWidth}px"
 >
-    <PaperRoom look={shownLook} reducesMotion={reducesMotion()} />
+    <PaperRoom look={shownLook} appearance={session.appearance} reducesMotion={reducesMotion()} />
     {#if !narrow}
         <div
             class="setup-preview"
@@ -278,7 +278,7 @@
             style:transition={transitions(["transform", "opacity"], takingOver ? handOver : sheetMotion)}
         >
             <div class="setup-preview-frame">
-                <SetupPreview spaces={previewSpaces.current} shownSpaceId={shownId} />
+                <SetupPreview spaces={previewSpaces.current} shownSpaceId={shownId} appearance={session.appearance} />
             </div>
         </div>
     {/if}

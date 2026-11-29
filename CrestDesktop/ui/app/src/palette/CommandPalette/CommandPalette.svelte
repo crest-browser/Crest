@@ -2,6 +2,7 @@
     import { untrack } from "svelte";
     import type { TransitionConfig } from "svelte/transition";
 
+    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
     import {
         closePalette,
         openPalette,
@@ -22,7 +23,7 @@
      * into it (`palette-morph.ts`), its glass apart from its contents so each
      * keeps its own pace.
      */
-    let { model, bindings, tabs }: PaletteProps = $props();
+    let { model, appearance, bindings, tabs }: PaletteProps & { readonly appearance: WindowAppearance } = $props();
     const listId = $props.id();
 
     const chips = $derived.by(() => (usePaletteVersion(model), model.providerChips));
@@ -98,7 +99,7 @@
                 return;
             }
             opened = true;
-            void openPalette(found, leaving);
+            void openPalette(found, leaving, appearance);
             leaving = false;
         });
     });
@@ -118,7 +119,7 @@
             if (!found || !opened) return { duration: 0 };
             // Leaving runs once, as the palette is taken away.
             leaving = true;
-            void closePalette(found);
+            void closePalette(found, appearance);
             const animations = [...found.card.getAnimations({ subtree: true }), ...found.scrim.getAnimations()];
             const ends = animations.map((animation) => Number(animation.effect?.getComputedTiming().endTime) || 0);
             return { duration: Math.max(0, ...ends) };

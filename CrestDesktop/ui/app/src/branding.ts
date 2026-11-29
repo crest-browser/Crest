@@ -1,6 +1,6 @@
 import { type BrandColor, type SpaceBranding, SpaceTextColorMode, SpaceTextColorModeKinds } from "@crest/contracts";
 
-import { darkSpaceDimming, useReadsDark } from "./appearance.svelte";
+import type { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { paintedColors } from "./spaces/space-fills";
 
 /** The tone a Space's text reads in: light text, or dark. */
@@ -47,8 +47,8 @@ export function resolvedSymbolColor(branding: SpaceBranding): BrandColor {
 }
 
 /** The window's displayed palette, following SpaceBranding.appearing(in:dimming:). */
-export function displayedBranding(look: SpaceBranding): SpaceBranding {
-    const amount = useReadsDark() ? darkSpaceDimming.current / 100 : 0;
+export function displayedBranding(look: SpaceBranding, appearance: WindowAppearance): SpaceBranding {
+    const amount = appearance.darkSpaceDimming;
     if (!amount) return look;
     const colors = look.colors.colors.map((color) => {
         const high = Math.max(color.red, color.green, color.blue);
@@ -70,8 +70,8 @@ export function displayedBranding(look: SpaceBranding): SpaceBranding {
 }
 
 /** The tone the device's appearance reads in: light text over a dark window. */
-export function systemTone(): ForegroundTone {
-    return useReadsDark() ? "light" : "dark";
+export function systemTone(appearance: WindowAppearance): ForegroundTone {
+    return appearance.readsDark ? "light" : "dark";
 }
 
 /**
@@ -81,10 +81,11 @@ export function systemTone(): ForegroundTone {
  */
 export function foregroundTone(
     branding: SpaceBranding | null | undefined,
-    system: ForegroundTone = systemTone(),
+    appearance: WindowAppearance,
+    system: ForegroundTone = systemTone(appearance),
 ): ForegroundTone {
     if (!branding) return system;
-    branding = displayedBranding(branding);
+    branding = displayedBranding(branding, appearance);
     switch (branding.textColorMode.kind) {
         case SpaceTextColorModeKinds.Light:
             return "light";
@@ -104,8 +105,8 @@ export function toneOver(color: BrandColor): ForegroundTone {
 }
 
 /** Whether light text reads over the Space's banner. */
-export function readsLight(branding: SpaceBranding | null | undefined): boolean {
-    return foregroundTone(branding) === "light";
+export function readsLight(branding: SpaceBranding | null | undefined, appearance: WindowAppearance): boolean {
+    return foregroundTone(branding, appearance) === "light";
 }
 
 /**

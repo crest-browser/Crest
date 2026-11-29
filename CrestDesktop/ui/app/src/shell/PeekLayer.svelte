@@ -3,7 +3,7 @@
 
     import { motion as tokens, springCurve } from "@crest/design";
 
-    import { peekSize, peekTime } from "../appearance.svelte";
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import type { Session } from "../boot";
     import { presence, reducesMotion, timed } from "../motion";
     import { useLinkPreferences } from "../settings/preferences.svelte";
@@ -11,17 +11,17 @@
 
     export type { Peek, PeekExit };
 
-    function snaps() {
-        return reducesMotion() || peekTime.current === 0;
+    function snaps(appearance: WindowAppearance) {
+        return reducesMotion() || appearance.current.peekOpenLength === 0;
     }
 
-    function scrimEntrance() {
-        return { pose: { opacity: 0 }, timing: snaps() ? { duration: 0 } : tokens.floatingPane };
+    function scrimEntrance(appearance: WindowAppearance) {
+        return { pose: { opacity: 0 }, timing: snaps(appearance) ? { duration: 0 } : tokens.floatingPane };
     }
 
-    function scrimExit(exit?: PeekExit) {
+    function scrimExit(appearance: WindowAppearance, exit?: PeekExit) {
         const timing =
-            (exit?.animates ?? true) && !snaps()
+            (exit?.animates ?? true) && !snaps(appearance)
                 ? { ...tokens.floatingPane, delay: (exit?.pickup ?? 0) / 1000 }
                 : { duration: 0 };
         return { pose: { opacity: 0 }, timing };
@@ -31,14 +31,19 @@
     // same 120 Hz spring as BrowserTransientMotion while Svelte retains its DOM.
     const frameInterval = 1000 / 120;
     const stackAnimations = new WeakMap<Element, Animation>();
-    function moveStack(node: Element, returning: boolean, exit?: PeekExit): TransitionConfig {
+    function moveStack(
+        node: Element,
+        returning: boolean,
+        appearance: WindowAppearance,
+        exit?: PeekExit,
+    ): TransitionConfig {
         const style = getComputedStyle(node);
         const from = returning ? (style.transform === "none" ? 1 : new DOMMatrixReadOnly(style.transform).a) : 0.08;
         const opacity = Number(style.opacity);
         stackAnimations.get(node)?.cancel();
         stackAnimations.delete(node);
-        if (exit?.animates === false || snaps()) return { duration: 0 };
-        const length = peekTime.current;
+        if (exit?.animates === false || snaps(appearance)) return { duration: 0 };
+        const length = appearance.current.peekOpenLength;
         const duration = length * 2;
         // A newly presented stack picks up on the next native display sample.
         const delay = returning ? (exit?.pickup ?? 0) : frameInterval / 2;
@@ -58,8 +63,9 @@
         if (!returning) animation.onfinish = () => animation.cancel();
         return { duration, delay };
     }
-    const stackEntrance = (node: Element) => moveStack(node, false);
-    const stackExit = (node: Element, exit?: PeekExit) => moveStack(node, true, exit);
+    const stackEntrance = (node: Element, appearance: WindowAppearance) => moveStack(node, false, appearance);
+    const stackExit = (node: Element, params: { readonly appearance: WindowAppearance; readonly exit?: PeekExit }) =>
+        moveStack(node, true, params.appearance, params.exit);
 
     function sourceTitle(session: Session, peek: Peek): string {
         if (!peek.sourcePageId) return "Settings";
@@ -201,14 +207,14 @@
         style:background={links.current?.dimsPageBehindPeek === false ? "transparent" : undefined}
         aria-hidden="true"
         onclick={onClose}
-        in:presence={scrimEntrance()}
-        out:presence={scrimExit(exit)}
+        in:presence={scrimEntrance(session.appearance)}
+        out:presence={scrimExit(session.appearance, exit)}
     ></div>
     <div
         class="peek-stack"
         role="dialog"
         aria-label={`Peek from ${(useCoreVersion(session), sourceTitle(session, peek))}`}
-        style:--peek-share={peekSize.current / 100}
+        style:--peek-share={session.appearance.current.peekSize}
         onintrostart={() => {
             moving = true;
         }}
@@ -221,8 +227,8 @@
         onoutroend={() => {
             moving = false;
         }}
-        in:stackEntrance
-        out:stackExit={exit}
+        in:stackEntrance={session.appearance}
+        out:stackExit={{ appearance: session.appearance, exit }}
     >
         <div class="peek-bar">
             <button class="peek-close" aria-label="Close Peek" title="Close Peek (Esc or Ctrl+W)" onclick={onClose}>

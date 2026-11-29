@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import type { SpaceState } from "@crest/contracts";
 
-    import { spaceIconDisplay, spaceIconScale, spaceIconSizing } from "../appearance.svelte";
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { foregroundTone } from "../branding";
     import { interpolate, type PagerFrame } from "./space-pager";
 
@@ -56,8 +56,9 @@
     }
 
     /** BrowserSpaceIconSizing.automatic: the largest step from 1 down to 0.3 at which every Space fits. */
-    function fittedScale(style: BaseStyle, count: number, width: number): number {
-        if (spaceIconSizing.current === "manual" && spaceIconDisplay.current === "icons") return spaceIconScale.current;
+    function fittedScale(style: BaseStyle, count: number, width: number, appearance: WindowAppearance): number {
+        if (!appearance.current.spaceIconSizing.fitsStrip && !appearance.current.shownSpaceIcons.showsDots)
+            return appearance.current.spaceIconScale;
         let narrowest = { scale: 1, width: Infinity };
         for (let percent = 100; percent >= 30; percent -= 5) {
             const candidate = scaled(style, percent / 100).contentWidth(count);
@@ -175,12 +176,13 @@
         spaces: readonly SpaceState[],
         geometry: TrackGeometry,
         position: number,
+        appearance: WindowAppearance,
     ): HighlightFrames | null {
         const groups = groupRanges(spaces.map((space) => space.profileId));
         const outlinesGroups = groups.some((group) => group.last > group.first) && new Set(groups).size > 1;
         const sample = interpolate(position, geometry.count);
         if (!sample) return null;
-        const tone = toneAt(spaces, position);
+        const tone = toneAt(spaces, position, appearance);
 
         let outline: { frame: Frame; opacity: number; background: string } | null = null;
         if (outlinesGroups) {
@@ -238,9 +240,12 @@
     function toneAt(
         spaces: readonly SpaceState[],
         position: number,
+        appearance: WindowAppearance,
     ): { well: number; group: number; selector: number } {
         const toneOf = (index: number) =>
-            spaces[index] && foregroundTone(spaces[index].settings.look) === "light" ? tones.onDark : tones.onLight;
+            spaces[index] && foregroundTone(spaces[index].settings.look, appearance) === "light"
+                ? tones.onDark
+                : tones.onLight;
         const sample = interpolate(position, spaces.length);
         const lower = toneOf(sample?.lower ?? 0);
         const upper = toneOf(sample?.upper ?? 0);
@@ -314,12 +319,14 @@
     let {
         spaces,
         selectedId,
+        appearance,
         onSelect,
         leading,
         trailing,
     }: {
         spaces: readonly SpaceState[];
         selectedId: string;
+        appearance: WindowAppearance;
         onSelect: (spaceId: string) => void;
         leading?: Snippet;
         trailing?: Snippet;
@@ -339,12 +346,12 @@
     // Every frame of the pager draws the strip again, as it moves; the
     // person's icon settings are read afresh with each.
     const frame = $derived(useSpacePagerFrames());
-    const showsDots = $derived(spaceIconDisplay.current === "dots");
+    const showsDots = $derived(appearance.current.shownSpaceIcons.showsDots);
     const viewport = $derived(
         pickerViewportWidth(width, leading ? utilityButtonSize : 0, trailing ? utilityButtonSize : 0),
     );
     const base = $derived(showsDots ? dotted(compact) : compact);
-    const scale = $derived((useSpacePagerFrames(), fittedScale(base, spaces.length, viewport)));
+    const scale = $derived((useSpacePagerFrames(), fittedScale(base, spaces.length, viewport, appearance)));
     const style = $derived(scaled(base, scale));
     const contentWidth = $derived(style.contentWidth(spaces.length));
     const overflows = $derived(contentWidth > viewport);
@@ -363,7 +370,7 @@
             : selectedId,
     );
     const position = $derived(pickerPosition(frame, spaces, restingId));
-    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position));
+    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position, appearance));
     let lane: HTMLDivElement | undefined;
     let edges = $state.raw({ previous: null as number | null, next: null as number | null });
 
@@ -465,7 +472,7 @@
                 style:margin-inline-start="{geometry.offset}px"
                 style:padding="{style.trackPadding}px"
                 style:border-radius="{wellRadius(style)}px"
-                style:background={showsDots ? undefined : `rgb(0 0 0 / ${toneAt(spaces, position).well})`}
+                style:background={showsDots ? undefined : `rgb(0 0 0 / ${toneAt(spaces, position, appearance).well})`}
             >
                 {#if highlight}
                     {@const outline = highlight.outline}

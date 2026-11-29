@@ -12,7 +12,7 @@
     import { type SpaceBranding, SpaceHouse } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { useReadsDark } from "../../appearance.svelte";
+    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
     import { css } from "../../branding";
     import { presence } from "../../motion";
     import { backgroundFill, fillColorAt, mixOklab } from "../../spaces/space-fills";
@@ -24,11 +24,15 @@
      * angle, under a finer grain. It follows the Space the preview shows, Crest's
      * own look before there is one, each new look fading in over the last.
      */
-    let { look, reducesMotion }: { look: SpaceBranding | null; reducesMotion: boolean } = $props();
+    let {
+        look,
+        appearance,
+        reducesMotion,
+    }: { look: SpaceBranding | null; appearance: WindowAppearance; reducesMotion: boolean } = $props();
 
     const background = $derived.by(() => {
         const fill = backgroundFill(look ?? SpaceHouse.crest.look);
-        const toward = useReadsDark() ? ground.dark : ground.light;
+        const toward = appearance.readsDark ? ground.dark : ground.light;
         const mixed = { ...fill, colors: fill.colors.map((color) => mixOklab(color, toward, 0.35)) };
         const steps = mixed.colors.length < 2 ? [0] : Array.from({ length: 13 }, (_, step) => step / 12);
         const stops = steps.map((at) => `${css(fillColorAt(mixed, at))} ${Math.round(at * 100)}%`);

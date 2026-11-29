@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
-    import { pinGap, pinLayout, stretchPins, tabScale } from "../../appearance.svelte";
+    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
     import { pinColumns } from "../sidebar-layout";
 
     /**
@@ -11,11 +11,13 @@
      * two, and every tile shares its row's width.
      */
     let {
+        appearance,
         count,
         children,
         className,
         ...rest
     }: {
+        appearance: WindowAppearance;
         count: number;
         children?: Snippet;
         className: string;
@@ -24,13 +26,21 @@
     } = $props();
 
     let width = $state(0);
-    const columns = $derived(pinColumns(count, width, tabScale(), pinGap(), pinLayout.current));
+    const columns = $derived(
+        pinColumns(
+            count,
+            width,
+            appearance.current.tabSize,
+            appearance.current.pinSpacing,
+            appearance.current.pinLayout.preferredColumns,
+        ),
+    );
 </script>
 
 <div
     bind:clientWidth={width}
     class={className}
-    class:stretch={stretchPins.current}
+    class:stretch={appearance.current.pinsFillRow}
     {...rest}
     style:--pin-columns={columns}
 >

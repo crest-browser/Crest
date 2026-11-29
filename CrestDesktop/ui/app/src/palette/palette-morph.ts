@@ -1,6 +1,6 @@
 import { motion as tokens, springEasing } from "@crest/design";
 
-import { animateCommandPalette } from "../appearance.svelte";
+import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { presentationPickup } from "../motion";
 import { reader } from "../reactive";
 
@@ -98,7 +98,7 @@ function fullClip(card: HTMLElement): string {
     return `inset(0px round ${getComputedStyle(card).borderTopLeftRadius})`;
 }
 
-function appearance(parts: PaletteParts) {
+function appearanceSnapshot(parts: PaletteParts) {
     const style = (element: HTMLElement) => getComputedStyle(element);
     return {
         scrim: style(parts.scrim).opacity,
@@ -119,15 +119,15 @@ function cancelMorph(parts: PaletteParts) {
  * glass has settled; the field it grew out of stays handed off until the
  * palette leaves.
  */
-export function openPalette(parts: PaletteParts, reversing: boolean): Promise<void> {
+export function openPalette(parts: PaletteParts, reversing: boolean, appearance: WindowAppearance): Promise<void> {
     // The scrim waits unseen until its card is laid out, and comes in with it.
-    const now = reversing ? appearance(parts) : null;
+    const now = reversing ? appearanceSnapshot(parts) : null;
     if (reversing) cancelMorph(parts);
     parts.card.style.removeProperty("visibility");
     parts.contents.style.removeProperty("visibility");
     parts.scrim.style.removeProperty("opacity");
     const field = addressField();
-    const animates = !reducesMotion() && animateCommandPalette.current;
+    const animates = !reducesMotion() && appearance.current.address.animatesIntoCommandPalette;
     const handoff = parts.card.classList.contains("dropping")
         ? presentationPickup.dropdown
         : presentationPickup.palette;
@@ -188,10 +188,10 @@ export function openPalette(parts: PaletteParts, reversing: boolean): Promise<vo
 }
 
 /** Takes a palette away, shrinking it back into the field where one is on screen. Answers once it has gone. */
-export function closePalette(parts: PaletteParts): Promise<void> {
+export function closePalette(parts: PaletteParts, appearance: WindowAppearance): Promise<void> {
     // The field comes back as the frame lands on it: its own transition waits out the frame's travel.
     setFieldHandedOff(false);
-    if (reducesMotion() || !animateCommandPalette.current) {
+    if (reducesMotion() || !appearance.current.address.animatesIntoCommandPalette) {
         cancelMorph(parts);
         return Promise.resolve();
     }
@@ -199,7 +199,7 @@ export function closePalette(parts: PaletteParts): Promise<void> {
     const field = addressField();
     const card = parts.card.getBoundingClientRect();
     // A palette closing as it opens carries on from where each part stands.
-    const now = appearance(parts);
+    const now = appearanceSnapshot(parts);
     cancelMorph(parts);
     // A reversal during pickup goes straight back to the field.
     if (Number(now.glass.opacity) === 0 && Number(now.contents.opacity) === 0) {

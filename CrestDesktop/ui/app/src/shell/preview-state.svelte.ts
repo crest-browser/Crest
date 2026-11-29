@@ -1,4 +1,4 @@
-import { previewFolders, previewTabs } from "../appearance.svelte";
+import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 
 /** BrowserTabPreviewState's timing, in milliseconds. */
 const timing = { rest: 500, move: 120, aim: 350, leave: 150 };
@@ -21,9 +21,12 @@ type Point = { readonly x: number; readonly y: number };
  * press or a scroll stays away until the pointer enters a row again.
  */
 export class PreviewState {
-    held = false;
-    enabled = false;
-    card: HTMLElement | undefined;
+    // #region Variables
+
+    public held = false;
+    public enabled = false;
+    public appearance: WindowAppearance | null = null;
+    public card: HTMLElement | undefined;
     #shown = $state.raw<Shown | null>(null);
     #timer = 0;
     #resting: string | null = null;
@@ -33,15 +36,19 @@ export class PreviewState {
     /** Where the pointer left the shown row, for telling a crossing on the way into the card. */
     #leftAt: Point | null = null;
 
-    get shown(): Shown | null {
+    public get shown(): Shown | null {
         return this.#shown;
     }
+
+    // #endregion
+
+    // #region Actions - Preview
 
     /**
      * The pointer moved onto the page beside the sidebar, which tells the
      * interface nothing of the pointer itself: it left the row it rested on.
      */
-    pointerOnPage(pointer: Point) {
+    public pointerOnPage(pointer: Point): void {
         // The first move says it; the moves after it only wait out the leave.
         if (this.#onPage) return;
         this.#onPage = true;
@@ -51,8 +58,12 @@ export class PreviewState {
     }
 
     /** The pointer came to rest on a tab's row. */
-    rest(kind: Shown["kind"], id: string, row: HTMLElement, pointer: Point) {
-        if (!this.enabled || this.held || !(kind === "folder" ? previewFolders.current : previewTabs.current)) return;
+    public rest(kind: Shown["kind"], id: string, row: HTMLElement, pointer: Point): void {
+        const allowed =
+            kind === "folder"
+                ? (this.appearance?.current.previewsFoldersOnHover ?? true)
+                : (this.appearance?.current.previewsTabsOnHover ?? true);
+        if (!this.enabled || this.held || !allowed) return;
         if (this.#resting === id) return;
         this.#resting = id;
         this.#onPage = false;
@@ -65,46 +76,46 @@ export class PreviewState {
     }
 
     /** The pointer left a tab's row. */
-    leave(id: string, pointer: Point) {
+    public leave(id: string, pointer: Point): void {
         if (this.#resting === id) this.#resting = null;
         if (this.#shown?.id === id) this.#leftAt = pointer;
         this.#scheduleLeave();
     }
 
-    enterCard() {
+    public enterCard(): void {
         this.#onCard = true;
         this.#onPage = false;
         clearTimeout(this.#timer);
     }
 
-    leaveCard() {
+    public leaveCard(): void {
         this.#onCard = false;
         this.#scheduleLeave();
     }
 
     /** Lets go of a card a search held, which then goes as it would have, once the pointer is off it. */
-    release() {
+    public release(): void {
         if (!this.held) return;
         this.held = false;
         this.#scheduleLeave();
     }
 
     /** Puts the card away until the pointer enters a row again. */
-    dismiss() {
+    public dismiss(): void {
         if (!this.#shown && !this.#resting) return;
         this.#resting = null;
         clearTimeout(this.#timer);
         this.#show(null);
     }
 
-    #scheduleLeave() {
+    #scheduleLeave(): void {
         clearTimeout(this.#timer);
         this.#timer = window.setTimeout(() => {
             if (!this.held && !this.#onCard && !this.#resting) this.#show(null);
         }, timing.leave);
     }
 
-    #show(next: Shown | null) {
+    #show(next: Shown | null): void {
         if (next === null) {
             this.#onCard = false;
             this.#onPage = false;
@@ -128,6 +139,8 @@ export class PreviewState {
         const d3 = side(pointer, c, a);
         return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
     }
+
+    // #endregion
 }
 
 export const tabPreview = new PreviewState();

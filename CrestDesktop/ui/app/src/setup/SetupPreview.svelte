@@ -60,6 +60,7 @@
 </script>
 
 <script lang="ts">
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { readsLight } from "../branding";
     import ChromeButton from "../shell/ChromeButton.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
@@ -75,7 +76,11 @@
      * second core for a preview the person can use; Windows' host holds one, so
      * this one is still, and only follows the draft.
      */
-    let { spaces, shownSpaceId }: { spaces: readonly SpaceState[]; shownSpaceId: string | null } = $props();
+    let {
+        spaces,
+        shownSpaceId,
+        appearance,
+    }: { spaces: readonly SpaceState[]; shownSpaceId: string | null; appearance: WindowAppearance } = $props();
 
     const space = $derived(spaces.find((each) => each.id === shownSpaceId) ?? spaces[0]);
 </script>
@@ -83,13 +88,13 @@
 {#if space}
     {@const look = space.settings.look}
     <div
-        class="browser-window with-title-bar {readsLight(look)
+        class="browser-window with-title-bar {readsLight(look, appearance)
             ? 'reads-light'
             : 'reads-dark'} sidebar-docked setup-preview-window"
         role="img"
         aria-label="Preview of Crest"
     >
-        <SpaceBanner {spaces} spaceId={space.id} />
+        <SpaceBanner {spaces} spaceId={space.id} {appearance} />
         <div class="sidebar-slot docked">
             <aside class="sidebar">
                 <div class="address-area">
@@ -123,7 +128,7 @@
                         </div>
                     </div>
                 </div>
-                <SpaceSwitcher {spaces} selectedId={space.id} onSelect={() => {}}>
+                <SpaceSwitcher {spaces} selectedId={space.id} {appearance} onSelect={() => {}}>
                     {#snippet leading()}
                         <ChromeButton symbol="sidebar.left" label="Hide Sidebar" />
                     {/snippet}

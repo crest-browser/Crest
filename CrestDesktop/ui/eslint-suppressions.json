@@ -9,20 +9,6 @@
       "count": 3
     }
   },
-  "app/src/appearance.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 11
-    },
-    "crest/no-module-functions": {
-      "count": 11
-    },
-    "crest/no-string-comparison": {
-      "count": 9
-    },
-    "crest/no-string-union": {
-      "count": 1
-    }
-  },
   "app/src/attachments.ts": {
     "crest/no-module-functions": {
       "count": 1
@@ -502,17 +488,6 @@
     },
     "crest/thin-component": {
       "count": 7
-    }
-  },
-  "app/src/settings/AppearancePane.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 4
-    },
-    "crest/thin-component": {
-      "count": 2
     }
   },
   "app/src/settings/BrowsingTab.svelte": {
@@ -1012,7 +987,7 @@
       "count": 3
     },
     "crest/no-string-comparison": {
-      "count": 12
+      "count": 11
     },
     "crest/thin-component": {
       "count": 33
@@ -1564,13 +1539,7 @@
   },
   "app/src/shell/preview-state.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 11
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 11
-    },
-    "crest/class-regions": {
-      "count": 20
+      "count": 2
     },
     "crest/file-names": {
       "count": 1
@@ -1856,7 +1825,7 @@
       "count": 12
     },
     "crest/no-string-comparison": {
-      "count": 7
+      "count": 4
     },
     "crest/no-string-union": {
       "count": 1

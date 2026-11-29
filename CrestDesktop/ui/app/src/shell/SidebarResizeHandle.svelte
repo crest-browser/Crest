@@ -4,7 +4,7 @@
 </script>
 
 <script lang="ts">
-    import { sidebarOnRight } from "../appearance.svelte";
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { holdLiveResize } from "./PageCard.svelte";
     import { holdPointer } from "./pointer-hold";
     import { clampedSidebarWidth, sidebarWidths } from "./sidebar-layout";
@@ -17,6 +17,7 @@
      * under it. Its arrow keys step the width, as the Mac's adjustable action does.
      */
     let {
+        appearance,
         grip = $bindable(null),
         width,
         center,
@@ -25,6 +26,7 @@
         onResizeEnded,
         onLeave,
     }: {
+        appearance: WindowAppearance;
         /** The grip, for the slot to tell whether the pointer is on the card's edge. */
         grip?: HTMLDivElement | null;
         width: number;
@@ -105,7 +107,7 @@
     onpointermove={(event) => {
         const begun = drag;
         if (begun && event.pointerId === begun.pointerId)
-            resize(begun.width + (event.clientX - begun.x) * (sidebarOnRight.current ? -1 : 1));
+            resize(begun.width + (event.clientX - begun.x) * (appearance.current.sidebarOnRight ? -1 : 1));
     }}
     onpointerup={finish}
     onpointercancel={finish}
@@ -115,7 +117,7 @@
             event.key === "ArrowRight" ? handleMetrics.step : event.key === "ArrowLeft" ? -handleMetrics.step : 0;
         if (step === 0) return;
         event.preventDefault();
-        resize(width + (sidebarOnRight.current ? -step : step));
+        resize(width + (appearance.current.sidebarOnRight ? -step : step));
         onResizeEnded(latest);
     }}
     onmouseleave={onLeave}

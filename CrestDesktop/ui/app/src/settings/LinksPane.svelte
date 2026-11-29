@@ -5,6 +5,7 @@
 
 <script lang="ts">
     import {
+        AppearanceNumber,
         ChooseExternalLinkDestination,
         ChoosePeekModifier,
         ExternalLinkDestination,
@@ -12,7 +13,6 @@
         LinkPeekModifier,
     } from "@crest/contracts";
 
-    import { peekSize, peekTime } from "../appearance.svelte";
     import { getSamplePeek } from "../shell/peek-sample";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Group, Picker, Toggle } from "./controls";
@@ -91,11 +91,21 @@
             defaultValue
             onChange={(on) => links.setBehavior(LinkBehavior.dimsPageBehindPeek, on)}
         />
-        <AppearanceSlider title="Peek size" id="peek-size" preference={peekSize} unit="%" />
         <AppearanceSlider
+            {session}
+            title="Peek size"
+            id="peek-size"
+            number={AppearanceNumber.peekSize}
+            value={session.appearance.current.peekSize}
+            unit="%"
+            multiplier={100}
+        />
+        <AppearanceSlider
+            {session}
             title="Peek animation time"
             id="peek-animation-time"
-            preference={peekTime}
+            number={AppearanceNumber.peekOpenLength}
+            value={session.appearance.current.peekOpenLength}
             unit=" ms"
             zero="Instant"
         />

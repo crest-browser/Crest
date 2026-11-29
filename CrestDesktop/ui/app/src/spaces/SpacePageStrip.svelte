@@ -57,6 +57,7 @@
     import { type Snippet, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
 
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { readsLight } from "../branding";
     import { SpaceSwipe, touchpadPhases, useSpacePager } from "./space-pager";
 
@@ -72,12 +73,14 @@
     let {
         spaces,
         liveId,
+        appearance,
         gestureArea,
         render,
     }: {
         spaces: readonly SpaceState[];
         /** The Space the window shows, whose page is the live one. */
         liveId: string;
+        appearance: WindowAppearance;
         /**
          * Where a swipe moves the strip: the pages and the chrome above them. The
          * element as it is bound (`bind:this` to a `$state` variable), so the strip
@@ -157,7 +160,7 @@
         <!-- Each page wears its own Space's look, as it slides past the others. A page takes input only at rest, and only the shown Space's. -->
         <div
             {@attach page(space.id)}
-            class={["space-page", readsLight(space.settings.look) ? "reads-light" : "reads-dark"]}
+            class={["space-page", readsLight(space.settings.look, appearance) ? "reads-light" : "reads-dark"]}
             data-space-page={space.id}
             inert={!live || moving}
             aria-hidden={!live || undefined}

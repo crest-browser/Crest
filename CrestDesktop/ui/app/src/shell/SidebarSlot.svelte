@@ -111,14 +111,7 @@
     import type { ShellTransport } from "@crest/core-client";
     import { springCurve } from "@crest/design";
 
-    import {
-        fullscreenSidebarReveal,
-        sidebarMotionFactor,
-        sidebarOnRight,
-        sidebarRevealDelay,
-        sidebarRevealWidth,
-        sidebarSlide,
-    } from "../appearance.svelte";
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { portal } from "../attachments";
     import { isMenuOpen } from "../menus";
     import { presentationPickup, reducesMotion } from "../motion";
@@ -144,6 +137,7 @@
      * Docked or floating, its edge beside the page resizes it.
      */
     let {
+        appearance,
         presentation,
         onPresentation,
         morph,
@@ -156,6 +150,7 @@
         edgeHost,
         children,
     }: {
+        appearance: WindowAppearance;
         presentation: SidebarPresentation;
         onPresentation: (presentation: SidebarPresentation) => void;
         /** Where the window reaches the sidebar's toggle. */
@@ -254,13 +249,14 @@
     // Out over the page as the pointer reached for it, held until it's all the way out.
     const browserFullscreen = new MediaQuery("(display-mode: fullscreen)");
     const hoverAllowed = $derived(
-        fullscreenSidebarReveal.current || !(shell ? useShellFrame(shell).fullscreen : browserFullscreen.current),
+        appearance.current.revealsSidebarInFullScreen ||
+            !(shell ? useShellFrame(shell).fullscreen : browserFullscreen.current),
     );
     const revealByPointer = () => {
         clearTimeout(reveal);
         reveal = undefined;
         if (!hoverAllowed || presentation !== "collapsed" || running) return;
-        revealing = performance.now() + revealHold * sidebarMotionFactor();
+        revealing = performance.now() + revealHold * appearance.sidebarMotionFactor;
         onPresentation("floating");
     };
     // A pointer moving onto the strip, or along it, brings the card out once it
@@ -277,7 +273,7 @@
             reveal = undefined;
             // A window put aside meanwhile keeps its sidebar away.
             if ((strip?.matches(":hover") || outside) && isActive()) revealByPointer();
-        }, sidebarRevealDelay.current);
+        }, appearance.current.sidebarRevealDelay);
     };
 
     // The window follows the pointer for the edge: where it last was inside,
@@ -299,7 +295,7 @@
                 const through = leftThroughLeadingEdge(
                     pointer,
                     { x: event.clientX, y: event.clientY },
-                    sidebarOnRight.current,
+                    appearance.current.sidebarOnRight,
                 );
                 pointer = null;
                 if (through && isActive()) {
@@ -358,8 +354,8 @@
     let dressing = $state<"in" | "out" | null>(null);
     let morphRevision = 0;
     const content = () => slot?.parentElement?.querySelector<HTMLElement>(":scope > .space-content") ?? null;
-    const direction = () => (sidebarOnRight.current ? -1 : 1);
-    const leading = (rect: DOMRect) => (sidebarOnRight.current ? innerWidth - rect.right : rect.left);
+    const direction = () => (appearance.current.sidebarOnRight ? -1 : 1);
+    const leading = (rect: DOMRect) => (appearance.current.sidebarOnRight ? innerWidth - rect.right : rect.left);
     const trailing = (rect: DOMRect) => leading(rect) + rect.width;
     const setOffsets = (offsets: Offsets | null, shadowBase = { x: 0, y: 0 }) => {
         const page = content();
@@ -371,8 +367,8 @@
         }
         if (page) {
             const margin = offsets ? `calc(${offsets.page}px - var(--window-inset))` : "";
-            page.style.marginLeft = sidebarOnRight.current ? "" : margin;
-            page.style.marginRight = sidebarOnRight.current ? margin : "";
+            page.style.marginLeft = appearance.current.sidebarOnRight ? "" : margin;
+            page.style.marginRight = appearance.current.sidebarOnRight ? margin : "";
         }
     };
     // Script moves them each frame, so their own transitions stand aside
@@ -510,7 +506,7 @@
             };
         };
         setOffsets(offsetsAt(0), shadowBase);
-        const duration = spring.visualDuration * sidebarMotionFactor();
+        const duration = spring.visualDuration * appearance.sidebarMotionFactor;
         if (duration === 0) {
             place(final);
             return;
@@ -541,7 +537,7 @@
         morph.frame = requestAnimationFrame(step);
     };
     const hide = (keepHovered = true) => {
-        if (reducesMotion() || sidebarSlide.current === 0) {
+        if (reducesMotion() || appearance.current.sidebarSlideLength === 0) {
             place(keepHovered && keepsCard() ? "floating" : "collapsed");
             return;
         }
@@ -550,7 +546,7 @@
         else begin({ kind: "drawer", during: "docked", final: "collapsed", spring: tokens.sidebarDrawer });
     };
     const dock = () => {
-        if (reducesMotion() || sidebarSlide.current === 0) {
+        if (reducesMotion() || appearance.current.sidebarSlideLength === 0) {
             place("docked");
             return;
         }
@@ -602,7 +598,7 @@
                     if (hides) hide(false);
                     else dock();
                 };
-                if (running || reducesMotion() || sidebarSlide.current === 0) apply();
+                if (running || reducesMotion() || appearance.current.sidebarSlideLength === 0) apply();
                 // AppKit dispatch and the first SwiftUI layout precede visible travel.
                 // Only the keyboard drawer has this pickup. Pointer tracking stays live.
                 else shortcutPickup = setTimeout(apply, presentationPickup.drawerShortcut);
@@ -619,7 +615,7 @@
         const length =
             (shown === "in" ? tokens.sidebarDrawer : tokens.sidebarDockAttachment).visualDuration *
             1000 *
-            sidebarMotionFactor();
+            appearance.sidebarMotionFactor;
         const timer = setTimeout(() => {
             dressing = null;
         }, length + 50);
@@ -640,6 +636,7 @@
     <!-- Docked, the handle stands in the gap between the sidebar and the
        page; floating, on the card's edge, above the card's hits. -->
     <SidebarResizeHandle
+        {appearance}
         bind:grip
         {width}
         center={presentation === "docked" ? `calc(${width}px + var(--sidebar-gap) / 2)` : `${cardInset + width}px`}
@@ -657,7 +654,7 @@
     <div
         bind:this={strip}
         class="sidebar-edge"
-        style:width="{sidebarRevealWidth.current}px"
+        style:width="{appearance.current.sidebarRevealWidth}px"
         {@attach portal(() => edgeHost)}
         onmouseenter={reach}
         onmousemove={reach}
@@ -714,7 +711,7 @@
     class={`sidebar-slot ${presentation}${dressingClass}${morphing ? " morphing" : ""}`}
     onmouseleave={left}
 >
-    <SpaceBanner {spaces} {spaceId} />
+    <SpaceBanner {spaces} {spaceId} {appearance} />
     <div class="sidebar-card-sheen"></div>
     {@render children?.()}
 </div>

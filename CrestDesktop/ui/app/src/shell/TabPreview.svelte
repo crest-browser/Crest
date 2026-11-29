@@ -3,8 +3,6 @@
 
     import type { SpaceState, TabState } from "@crest/contracts";
 
-    import { previewFolders, previewTabs } from "../appearance.svelte";
-    import { sidebarOnRight } from "../appearance.svelte";
     import { portal } from "../attachments";
     import type { Session } from "../boot";
     import { type TabPictures, useTabPictures } from "../switcher/tab-pictures";
@@ -51,14 +49,20 @@
     let lastTyped = -Infinity;
 
     $effect.pre(() => {
+        const appearance = session.appearance.current;
+        tabPreview.appearance = session.appearance;
+        inner.appearance = session.appearance;
         tabPreview.enabled = enabled;
-        inner.enabled = enabled && previewTabs.current;
+        inner.enabled = enabled && appearance.previewsTabsOnHover;
         if (
             !enabled ||
-            (shown && !(shown.kind === "folder" ? folder && previewFolders.current : tab && previewTabs.current))
+            (shown &&
+                !(shown.kind === "folder"
+                    ? folder && appearance.previewsFoldersOnHover
+                    : tab && appearance.previewsTabsOnHover))
         )
             close();
-        if (!folder || !previewTabs.current || (inner.shown && (!nested || !folderTabs.includes(nested))))
+        if (!folder || !appearance.previewsTabsOnHover || (inner.shown && (!nested || !folderTabs.includes(nested))))
             inner.dismiss();
     });
     $effect(() => {
@@ -109,10 +113,14 @@
             ? (useCoreVersion(session), document.querySelector(".space-content")?.getBoundingClientRect())
             : undefined,
     );
-    const near = (rect: DOMRect) => (sidebarOnRight.current ? rect.left : rect.right);
+    const near = (rect: DOMRect) => (session.appearance.current.sidebarOnRight ? rect.left : rect.right);
     const edge = $derived(shown ? near(document.querySelector(".sidebar")?.getBoundingClientRect() ?? shown.row) : 0);
-    const coverLeft = $derived(area ? (sidebarOnRight.current ? area.left : Math.max(area.left, edge)) : 0);
-    const coverRight = $derived(area ? (sidebarOnRight.current ? Math.min(area.right, edge) : area.right) : 0);
+    const coverLeft = $derived(
+        area ? (session.appearance.current.sidebarOnRight ? area.left : Math.max(area.left, edge)) : 0,
+    );
+    const coverRight = $derived(
+        area ? (session.appearance.current.sidebarOnRight ? Math.min(area.right, edge) : area.right) : 0,
+    );
 </script>
 
 <div class="tab-preview-layer" {@attach portal(() => document.querySelector(".browser-window"))}>
@@ -131,7 +139,7 @@
             onpointerdown={close}
         ></div>
         {#if folder || tab}
-            <PreviewSurface state={tabPreview} row={shown.row} {edge}>
+            <PreviewSurface appearance={session.appearance} state={tabPreview} row={shown.row} {edge}>
                 {#if folder}
                     {#key folder.id}
                         <FolderPreviewCard
@@ -152,6 +160,7 @@
         {/if}
         {#if nested && inner.shown}
             <PreviewSurface
+                appearance={session.appearance}
                 state={inner}
                 parent={tabPreview}
                 row={inner.shown.row}

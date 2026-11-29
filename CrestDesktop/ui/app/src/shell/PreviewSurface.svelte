@@ -4,17 +4,19 @@
 
     import { entranceScale, motion } from "@crest/design";
 
-    import { sidebarOnRight } from "../appearance.svelte";
+    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { presence, presentationPickup, reducesMotion } from "../motion";
     import type { PreviewState } from "./preview-state.svelte";
 
     let {
+        appearance,
         state: preview,
         row,
         edge,
         parent,
         children,
     }: {
+        appearance: WindowAppearance;
         state: PreviewState;
         row: DOMRect;
         edge: number;
@@ -24,7 +26,10 @@
     let element = $state<HTMLDivElement>();
     let height = $state(220);
     const left = $derived(
-        Math.max(8, Math.min(sidebarOnRight.current ? edge - 288 : edge + 8, (innerWidth.current ?? 0) - 288)),
+        Math.max(
+            8,
+            Math.min(appearance.current.sidebarOnRight ? edge - 288 : edge + 8, (innerWidth.current ?? 0) - 288),
+        ),
     );
     const top = $derived(Math.max(8, Math.min(row.top - 6, (innerHeight.current ?? 0) - height - 8)));
     $effect(() => {
@@ -43,7 +48,7 @@
     class="tab-preview"
     style:left="{left}px"
     style:top="{top}px"
-    style:transform-origin={`${sidebarOnRight.current ? "100%" : "0%"} ${row.top + row.height / 2 - top}px`}
+    style:transform-origin={`${appearance.current.sidebarOnRight ? "100%" : "0%"} ${row.top + row.height / 2 - top}px`}
     in:presence|global={{
         pose: { opacity: 0, scale: entranceScale },
         timing: reducesMotion() ? motion.hover : { ...motion.tabPreview, delay: presentationPickup.tabPreview / 1000 },

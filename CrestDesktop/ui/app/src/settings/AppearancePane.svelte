@@ -1,37 +1,20 @@
 <script lang="ts">
-    import { LinkBehavior } from "@crest/contracts";
-
     import {
-        addressPlacement,
-        animateCommandPalette,
-        animateSpacePages,
-        colorMode,
-        customChromeAccent,
-        darkSpaceDimming,
-        dimUnloaded,
-        fullscreenSidebarReveal,
-        paperOpacity,
-        paperSelection,
-        pinLayout,
-        previewFolders,
-        previewTabs,
-        sidebarOnRight,
-        sidebarRevealDelay,
-        sidebarRevealWidth,
-        sidebarSlide,
-        sidebarSpacing,
-        spaceIconDisplay,
-        spaceIconScale,
-        spaceIconSizing,
-        spacingChoices,
-        stretchPins,
-        tabSize,
-        tintSelectedPins,
-        websitePinColors,
-        windowBorder,
-    } from "../appearance.svelte";
+        AddressBarPlacement,
+        AppearanceMode,
+        AppearanceNumber,
+        AppearanceSwitch,
+        DeviceAppearanceStatics,
+        LinkBehavior,
+        PinLayout,
+        SelectedTabStyle,
+        SidebarSpacing,
+        SpaceIconDisplay,
+    } from "@crest/contracts";
+
     import { primaryColor } from "../branding";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { AppearancePaneModel } from "./AppearancePaneModel";
     import { Group, Picker, Row, Segmented, Switch, Toggle } from "./controls";
     import AppearanceSlider from "./controls/AppearanceSlider.svelte";
     import LayoutChoice from "./controls/LayoutChoice.svelte";
@@ -42,174 +25,149 @@
     let { session, shownSpace }: PaneProps = $props();
 
     const accentId = $props.id();
-    const chosenAccent = $derived.by(() => {
-        const { red, green, blue } = primaryColor(shownSpace.settings.look);
-        return (
-            "#" +
-            [red, green, blue]
-                .map((channel) =>
-                    Math.round(channel * 255)
-                        .toString(16)
-                        .padStart(2, "0"),
-                )
-                .join("")
-        );
-    });
-    function resetGroup(...settings: { readonly current: unknown; readonly fallback: unknown; reset(): void }[]) {
-        return settings.some((setting) => setting.current !== setting.fallback)
-            ? () => settings.forEach((setting) => setting.reset())
-            : null;
-    }
+    const model = $derived(new AppearancePaneModel(session));
+    const appearance = $derived(session.appearance.current);
     let showsMore = $state(false);
     const links = useLinkPreferences(() => session);
 </script>
 
-<Group title="Address bar" onReset={resetGroup(addressPlacement, animateCommandPalette)}>
+<Group title="Address bar" onReset={model.canResetAddressBar ? () => model.resetAddressBar() : null}>
     <LayoutChoice
         label="Address bar"
-        value={addressPlacement.current}
-        choices={[
-            { value: "sidebar", label: "Sidebar" },
-            { value: "top", label: "Top" },
-        ]}
-        choose={addressPlacement.set}
+        value={appearance.addressBarPlacement.name}
+        choices={AddressBarPlacement.all.map((placement) => ({ value: placement.name, label: placement.title }))}
+        choose={(name) => model.chooseAddressBarPlacementName(name)}
     />
     <Toggle
         title="Animate into command palette"
-        checked={animateCommandPalette.current}
-        defaultValue={true}
-        onChange={animateCommandPalette.set}
+        checked={appearance.address.animatesIntoCommandPalette}
+        defaultValue={AppearanceSwitch.animatesIntoCommandPalette.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.animatesIntoCommandPalette, isOn)}
     />
 </Group>
-<Group title="Space icons" onReset={spaceIconDisplay.current === "icons" ? null : () => spaceIconDisplay.set("icons")}>
+<Group title="Space icons" onReset={model.canResetSpaceIcons ? () => model.resetSpaceIcons() : null}>
     <LayoutChoice
         label="Space icons"
-        value={spaceIconDisplay.current}
+        value={appearance.shownSpaceIcons.name}
         switcher
-        choices={[
-            { value: "icons", label: "Icons" },
-            { value: "dots", label: "Dots" },
-        ]}
-        choose={spaceIconDisplay.set}
+        choices={SpaceIconDisplay.all.map((display) => ({ value: display.name, label: display.title }))}
+        choose={(name) => model.chooseSpaceIconsName(name)}
     />
 </Group>
-<Group
-    title="Window"
-    onReset={resetGroup(
-        sidebarOnRight,
-        customChromeAccent,
-        colorMode,
-        animateSpacePages,
-        sidebarRevealDelay,
-        sidebarSlide,
-        fullscreenSidebarReveal,
-    )}
->
+<Group title="Window" onReset={model.canResetWindowPrimary ? () => model.resetWindowPrimary() : null}>
     <Toggle
         title="Sidebar on right"
-        checked={sidebarOnRight.current}
-        defaultValue={false}
-        onChange={sidebarOnRight.set}
+        checked={appearance.sidebarOnRight}
+        defaultValue={AppearanceSwitch.sidebarOnRight.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.sidebarOnRight, isOn)}
     />
     <Row
         title="Follow Space accent"
         htmlFor={accentId}
-        onReset={customChromeAccent.current ? () => customChromeAccent.set("") : null}
+        onReset={model.customAccentHex ? () => model.setAccent(null) : null}
     >
-        {#if customChromeAccent.current}
+        {#if model.customAccentHex}
             <input
                 class="settings-accent-color"
                 type="color"
                 aria-label="Custom accent"
-                value={customChromeAccent.current}
-                oninput={(event) => customChromeAccent.set(event.currentTarget.value)}
+                value={model.customAccentHex}
+                oninput={(event) => model.setAccentHex(event.currentTarget.value)}
             />
         {/if}
         <Switch
             id={accentId}
-            checked={!customChromeAccent.current}
-            onChange={(follows) => customChromeAccent.set(follows ? "" : chosenAccent)}
+            checked={!model.customAccentHex}
+            onChange={(follows) => model.setAccent(follows ? null : primaryColor(shownSpace.settings.look))}
         />
     </Row>
     <Row
         title="Appearance"
-        onReset={colorMode.current === colorMode.fallback ? null : () => colorMode.set(colorMode.fallback)}
+        onReset={appearance.mode === DeviceAppearanceStatics.default.mode
+            ? null
+            : () => model.chooseMode(DeviceAppearanceStatics.default.mode)}
     >
         <Segmented
             label="Appearance"
-            value={colorMode.current}
-            choices={[
-                { value: "system", label: "System" },
-                { value: "light", label: "Light" },
-                { value: "dark", label: "Dark" },
-            ]}
-            onChange={colorMode.set}
+            value={appearance.mode}
+            choices={AppearanceMode.all.map((mode) => ({ value: mode, label: mode.title }))}
+            onChange={(mode) => model.chooseMode(mode)}
         />
     </Row>
     <Toggle
         title="Animate pages when switching Spaces"
-        checked={animateSpacePages.current}
-        defaultValue
-        onChange={animateSpacePages.set}
+        checked={appearance.animatesSpacePages}
+        defaultValue={AppearanceSwitch.animatesSpacePages.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.animatesSpacePages, isOn)}
     />
     <AppearanceSlider
+        {session}
         title="Sidebar hover delay"
         id="sidebar-reveal-delay"
-        preference={sidebarRevealDelay}
+        number={AppearanceNumber.sidebarRevealDelay}
+        value={appearance.sidebarRevealDelay}
         unit=" ms"
         zero="Instant"
     />
     <AppearanceSlider
+        {session}
         title="Sidebar slide time"
         id="sidebar-slide-time"
-        preference={sidebarSlide}
+        number={AppearanceNumber.sidebarSlideLength}
+        value={appearance.sidebarSlideLength}
         unit=" ms"
         zero="Snap"
     />
     <Toggle
         title="Show sidebar on hover in full screen"
-        checked={fullscreenSidebarReveal.current}
-        defaultValue={false}
-        onChange={fullscreenSidebarReveal.set}
+        checked={appearance.revealsSidebarInFullScreen}
+        defaultValue={AppearanceSwitch.revealsSidebarInFullScreen.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.revealsSidebarInFullScreen, isOn)}
     />
 </Group>
-<Group title="Tabs" onReset={resetGroup(tabSize, sidebarSpacing, pinLayout, websitePinColors, dimUnloaded)}>
+<Group title="Tabs" onReset={model.canResetTabsPrimary ? () => model.resetTabsPrimary() : null}>
     <AppearanceSlider
+        {session}
         title="Tab size"
         id="tab-scale"
-        preference={tabSize}
+        number={AppearanceNumber.tabSize}
+        value={appearance.tabSize}
         unit="%"
+        multiplier={100}
         labels={{ 60: "Thin", 80: "Compact", 100: "Default", 120: "Comfortable", 140: "Large" }}
     />
     <Row
         title="Spacing"
-        onReset={sidebarSpacing.current === sidebarSpacing.fallback
+        onReset={appearance.sidebarSpacing === DeviceAppearanceStatics.default.sidebarSpacing
             ? null
-            : () => sidebarSpacing.set(sidebarSpacing.fallback)}
+            : () => model.chooseSidebarSpacing(DeviceAppearanceStatics.default.sidebarSpacing)}
     >
         <Segmented
             label="Spacing"
-            value={sidebarSpacing.current}
-            choices={spacingChoices}
-            onChange={sidebarSpacing.set}
+            value={appearance.sidebarSpacing}
+            choices={SidebarSpacing.all.map((spacing) => ({ value: spacing, label: spacing.title }))}
+            onChange={(spacing) => model.chooseSidebarSpacing(spacing)}
         />
     </Row>
     <Picker
         title="Pin layout"
-        value={pinLayout.current}
-        defaultValue={pinLayout.fallback}
-        choices={["Balanced rows", "One per row", ...[2, 3, 4, 5, 6].map((n) => `Up to ${n} per row`)].map(
-            (label, value) => ({ value, label }),
-        )}
-        onChange={pinLayout.set}
+        value={appearance.pinLayout}
+        defaultValue={PinLayout.balanced}
+        choices={PinLayout.all.map((layout) => ({ value: layout, label: layout.title }))}
+        onChange={(layout) => model.choosePinLayout(layout)}
     />
     <Toggle
         title="Website colors for pins"
-        checked={websitePinColors.current}
-        defaultValue
-        onChange={websitePinColors.set}
+        checked={appearance.tabs.usesWebsitePinColor}
+        defaultValue={AppearanceSwitch.usesWebsitePinColor.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.usesWebsitePinColor, isOn)}
     />
-    <Toggle title="Dim unloaded tabs" checked={dimUnloaded.current} defaultValue onChange={dimUnloaded.set} />
+    <Toggle
+        title="Dim unloaded tabs"
+        checked={appearance.tabs.dimsUnloadedTabs}
+        defaultValue={AppearanceSwitch.dimsUnloadedTabs.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.dimsUnloadedTabs, isOn)}
+    />
 </Group>
 <Group
     title="Address field"
@@ -225,11 +183,21 @@
 </Group>
 <Group
     title="Preview hover"
-    onReset={resetGroup(previewFolders, previewTabs)}
+    onReset={model.canResetHoverPreviews ? () => model.resetHoverPreviews() : null}
     footer="Applies to every Space on this device. Doesn’t sync."
 >
-    <Toggle title="Folders" checked={previewFolders.current} defaultValue onChange={previewFolders.set} />
-    <Toggle title="Tabs" checked={previewTabs.current} defaultValue onChange={previewTabs.set} />
+    <Toggle
+        title="Folders"
+        checked={appearance.previewsFoldersOnHover}
+        defaultValue={AppearanceSwitch.previewsFoldersOnHover.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.previewsFoldersOnHover, isOn)}
+    />
+    <Toggle
+        title="Tabs"
+        checked={appearance.previewsTabsOnHover}
+        defaultValue={AppearanceSwitch.previewsTabsOnHover.standard}
+        onChange={(isOn) => model.setSwitch(AppearanceSwitch.previewsTabsOnHover, isOn)}
+    />
 </Group>
 
 <button
@@ -242,78 +210,92 @@
     <SymbolIcon name="chevron.right" size={11} strokeWidth={2.5} />
 </button>
 {#if showsMore}
-    {#if spaceIconDisplay.current === "icons"}
-        <Group title="Space icons" onReset={resetGroup(spaceIconSizing, spaceIconScale)}>
+    {#if !appearance.shownSpaceIcons.showsDots}
+        <Group title="Space icons" onReset={model.canResetSpaceIconsMore ? () => model.resetSpaceIconsMore() : null}>
             <Toggle
                 title="Fit Space icons to sidebar"
-                checked={spaceIconSizing.current === "automatic"}
+                checked={appearance.spaceIconSizing.fitsStrip}
                 defaultValue
-                onChange={(fits) => spaceIconSizing.set(fits ? "automatic" : "manual")}
+                onChange={(fits) => model.chooseSpaceIconSizing(fits)}
             />
             <AppearanceSlider
+                {session}
                 title="Space icon size"
                 id="space-icon-size"
-                preference={spaceIconScale}
+                number={AppearanceNumber.spaceIconScale}
+                value={appearance.spaceIconScale}
                 unit="%"
                 multiplier={100}
-                disabled={spaceIconSizing.current === "automatic"}
+                disabled={appearance.spaceIconSizing.fitsStrip}
             />
         </Group>
     {/if}
-    <Group title="Window" onReset={resetGroup(windowBorder, darkSpaceDimming, sidebarRevealWidth)}>
+    <Group title="Window" onReset={model.canResetWindowMore ? () => model.resetWindowMore() : null}>
         <AppearanceSlider
+            {session}
             title="Window border"
             id="window-border-width"
-            preference={windowBorder}
+            number={AppearanceNumber.windowBorderWidth}
+            value={appearance.windowBorderWidth}
             unit=" pt"
             zero="Borderless"
         />
         <AppearanceSlider
+            {session}
             title="Dim Space colors in dark"
             id="dark-space-dimming"
-            preference={darkSpaceDimming}
+            number={AppearanceNumber.darkSpaceDimming}
+            value={appearance.darkSpaceDimming}
             unit="%"
+            multiplier={100}
             labels={{ 0: "Off", 100: "Full" }}
         />
         <AppearanceSlider
+            {session}
             title="Sidebar hover area"
             id="sidebar-reveal-width"
-            preference={sidebarRevealWidth}
+            number={AppearanceNumber.sidebarRevealWidth}
+            value={appearance.sidebarRevealWidth}
             unit=" pt"
         />
     </Group>
-    <Group title="Tabs" onReset={resetGroup(stretchPins, paperSelection, paperOpacity, tintSelectedPins)}>
+    <Group title="Tabs" onReset={model.canResetTabsMore ? () => model.resetTabsMore() : null}>
         <Toggle
             title="Stretch pins to fill the row"
-            checked={stretchPins.current}
-            defaultValue={false}
-            onChange={stretchPins.set}
+            checked={appearance.pinsFillRow}
+            defaultValue={AppearanceSwitch.pinsFillRow.standard}
+            onChange={(isOn) => model.setSwitch(AppearanceSwitch.pinsFillRow, isOn)}
         />
-        <Row title="Selected tab" onReset={paperSelection.current ? null : () => paperSelection.set(true)}>
+        <Row
+            title="Selected tab"
+            onReset={appearance.tabs.selectedTabStyle.liesOnPaper
+                ? null
+                : () => model.chooseSelectedTabStyle(SelectedTabStyle.white)}
+        >
             <Segmented
                 label="Selected tab"
-                value={paperSelection.current}
-                choices={[
-                    { value: true, label: "White" },
-                    { value: false, label: "Material" },
-                ]}
-                onChange={paperSelection.set}
+                value={appearance.tabs.selectedTabStyle}
+                choices={SelectedTabStyle.all.map((style) => ({ value: style, label: style.title }))}
+                onChange={(style) => model.chooseSelectedTabStyle(style)}
             />
         </Row>
         <AppearanceSlider
+            {session}
             title="Selected tab opacity"
             id="selected-tab-opacity"
-            preference={paperOpacity}
+            number={AppearanceNumber.selectedTabOpacity}
+            value={appearance.tabs.selectedTabOpacity}
             unit="%"
+            multiplier={100}
             labels={{ 100: "Opaque" }}
-            disabled={!paperSelection.current}
+            disabled={!appearance.tabs.selectedTabStyle.liesOnPaper}
         />
         <Toggle
             title="Tint selected pins"
-            checked={tintSelectedPins.current}
-            defaultValue
-            disabled={!paperSelection.current}
-            onChange={tintSelectedPins.set}
+            checked={appearance.tabs.tintsSelectedPins}
+            defaultValue={AppearanceSwitch.tintsSelectedPins.standard}
+            disabled={!appearance.tabs.selectedTabStyle.liesOnPaper}
+            onChange={(isOn) => model.setSwitch(AppearanceSwitch.tintsSelectedPins, isOn)}
         />
     </Group>
 {/if}

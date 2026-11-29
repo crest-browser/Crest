@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import type { SpaceState } from "@crest/contracts";
 
+import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { readsLight } from "../branding";
 import { interpolate, type PagerFrame, spacePager } from "./space-pager";
 
@@ -83,7 +84,11 @@ function blend(dark: Palette, light: Palette, fraction: number): [string, string
  * Has the window's chrome under `root` wear the look the Space pager stands at, every frame it moves.
  * Call during initialization; `root` and `spaces` are read again whenever what they read changes.
  */
-export function useChromeLook(root: () => HTMLElement | null | undefined, spaces: () => readonly SpaceState[]) {
+export function useChromeLook(
+    root: () => HTMLElement | null | undefined,
+    spaces: () => readonly SpaceState[],
+    appearance: WindowAppearance,
+) {
     let looks = new Map<string, boolean>();
     let following: {
         readonly element: HTMLElement;
@@ -96,7 +101,7 @@ export function useChromeLook(root: () => HTMLElement | null | undefined, spaces
     // variable to the value it holds changes nothing.
     $effect(() => {
         const element = root();
-        looks = new Map(spaces().map((space) => [space.id, readsLight(space.settings.look)]));
+        looks = new Map(spaces().map((space) => [space.id, readsLight(space.settings.look, appearance)]));
         untrack(() => {
             if (following && following.element !== element) {
                 following.stop();

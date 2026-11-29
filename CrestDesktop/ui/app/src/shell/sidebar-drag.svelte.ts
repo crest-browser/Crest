@@ -17,7 +17,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { sidebarSpacing } from "../appearance.svelte";
+import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import type { Session } from "../boot";
 import { reducesMotion } from "../motion";
 import { failureNotice, notices } from "../notices";
@@ -161,7 +161,12 @@ function resting(element: Element): DOMRect {
  * the Mac's batch height adds its rows up. A carried folder brings its
  * contents' height with it.
  */
-function roomFor(item: LiftItem, page: Element | null | undefined, height: number): number {
+function roomFor(
+    item: LiftItem,
+    page: Element | null | undefined,
+    height: number,
+    appearance: WindowAppearance,
+): number {
     if (!page) return height + 2;
     const folderSlot = (id: string) => {
         const row = page.querySelector<HTMLElement>(`[data-folder="${id}"]`);
@@ -175,7 +180,7 @@ function roomFor(item: LiftItem, page: Element | null | undefined, height: numbe
     for (const id of carried.tabIds) {
         const row = page.querySelector<HTMLElement>(`[data-row="${id}"], [data-before-tab="${id}"]`);
         if (row && row.offsetParent !== null && !row.closest(".pinned-grid"))
-            room += row.offsetHeight + 2 * sidebarSpacing.current;
+            room += row.offsetHeight + 2 * appearance.current.sidebarSpacing.factor;
     }
     for (const id of carried.folderIds) room += folderSlot(id);
     return room || height + 2;
@@ -538,7 +543,7 @@ export function useSidebarLift(
                 width: bounds.width,
                 height: bounds.height,
                 grab: { x: start.x - bounds.left, y: start.y - bounds.top },
-                room: roomFor(item, shownPage(), bounds.height),
+                room: roomFor(item, shownPage(), bounds.height, session.appearance),
                 pointer: { x, y },
                 aim: null,
                 refusal: null,

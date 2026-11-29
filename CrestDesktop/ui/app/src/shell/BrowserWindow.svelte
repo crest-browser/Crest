@@ -33,6 +33,7 @@
     import { tick, untrack } from "svelte";
 
     import {
+        AppearanceNumber,
         PagePresentation,
         readEnginePresentation,
         ResizeSplitColumns,
@@ -43,21 +44,6 @@
     } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
 
-    import {
-        addressPlacement,
-        customChromeAccent,
-        dimUnloaded,
-        paperOpacity,
-        paperSelection,
-        pinGap,
-        sidebarMotionFactor,
-        sidebarOnRight,
-        sidebarSpacing,
-        tabContentScale,
-        tabScale,
-        tintSelectedPins,
-        windowBorder,
-    } from "../appearance.svelte";
     import type { Session } from "../boot";
     import { css, primaryColor, readsLight } from "../branding";
     import { Browsing } from "../browsing";
@@ -335,6 +321,7 @@
     useChromeLook(
         () => windowRoot,
         () => (useCoreVersion(session), spaces),
+        opened.appearance,
     );
     const restored = untrack(() => ({
         presented: initialSidebarIsPresented(session.windowId),
@@ -406,13 +393,14 @@
     });
 
     // The page card's corner follows the window's, which a maximized or full-screen window has none of.
+    const appearance = $derived(session.appearance.current);
     const cornerless = $derived(useWindowIsCornerless(session.shell));
-    const pageSeam = $derived((windowBorder.current * 1.5) / windowBorder.fallback);
+    const pageSeam = $derived((appearance.windowBorderWidth * 1.5) / AppearanceNumber.windowBorderWidth.standard);
     const pageCorner = $derived(
-        windowBorder.current === 0 ? 0 : Math.max(0, (cornerless ? 13 : 16 - windowBorder.current) - pageSeam),
+        appearance.isBorderless ? 0 : Math.max(0, (cornerless ? 13 : 16 - appearance.windowBorderWidth) - pageSeam),
     );
     const shownSpaceLocked = $derived((useCoreVersion(session), !!space && isLocked(session.core, space)));
-    const topAddress = $derived(addressPlacement.current === "top");
+    const topAddress = $derived(appearance.addressBarPlacement.showsBarInPageCards);
 
     const isPrivate = $derived(workspace?.kind.isPrivate ?? false);
     const livePageIds = $derived(
@@ -488,7 +476,7 @@
 )}
     {#if leading && sidebar !== "docked"}
         <ChromeButton
-            symbol={sidebarOnRight.current ? "sidebar.right" : "sidebar.left"}
+            symbol={appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
             label="Dock Sidebar"
             className="page-bar-dock"
             onClick={() => sidebarMorph.current?.toggle()}
@@ -517,32 +505,39 @@
     {@const shell = session.shell}
     <div
         bind:this={windowRoot}
-        class={`browser-window ${shell ? "with-title-bar" : ""} ${readsLight(space.settings.look) ? "reads-light" : "reads-dark"} sidebar-${sidebar}${cornerless ? " cornerless" : ""}`}
-        class:paper-selection={paperSelection.current}
-        class:tint-selected-pins={tintSelectedPins.current}
-        class:dim-unloaded={dimUnloaded.current}
+        class={`browser-window ${shell ? "with-title-bar" : ""} ${readsLight(space.settings.look, session.appearance) ? "reads-light" : "reads-dark"} sidebar-${sidebar}${cornerless ? " cornerless" : ""}`}
+        class:paper-selection={appearance.tabs.selectedTabStyle.liesOnPaper}
+        class:tint-selected-pins={appearance.tabs.tintsSelectedPins}
+        class:dim-unloaded={appearance.tabs.dimsUnloadedTabs}
         class:top-address={topAddress}
-        class:sidebar-right={sidebarOnRight.current}
-        style:--sidebar-hover-pickup={sidebarMotionFactor() ? `${presentationPickup.pointer}ms` : "0ms"}
-        style:--window-inset="{windowBorder.current + pageSeam}px"
+        class:sidebar-right={appearance.sidebarOnRight}
+        style:--sidebar-hover-pickup={session.appearance.sidebarMotionFactor
+            ? `${presentationPickup.pointer}ms`
+            : "0ms"}
+        style:--window-inset="{appearance.windowBorderWidth + pageSeam}px"
         style:--sidebar-gap="{pageSeam}px"
         style:--page-seam="{pageSeam}px"
         style:--page-corner="{pageCorner}px"
-        style:--chrome-accent={customChromeAccent.current || css(primaryColor(space.settings.look))}
-        style:--custom-chrome-accent={customChromeAccent.current || undefined}
-        style:--selected-tab-fill={customChromeAccent.current
+        style:--chrome-accent={session.appearance.customAccent
+            ? css(session.appearance.customAccent)
+            : css(primaryColor(space.settings.look))}
+        style:--custom-chrome-accent={session.appearance.customAccent
+            ? css(session.appearance.customAccent)
+            : undefined}
+        style:--selected-tab-fill={session.appearance.customAccent
             ? "color-mix(in srgb, var(--chrome-accent) 18%, var(--surface-selected))"
             : undefined}
-        style:--selected-paper-opacity={paperOpacity.current / 100}
-        style:--tab-scale={tabScale()}
-        style:--tab-content-scale={tabContentScale()}
-        style:--pin-spacing="{pinGap()}px"
-        style:--sidebar-spacing={sidebarSpacing.current}
+        style:--selected-paper-opacity={appearance.tabs.selectedTabOpacity}
+        style:--tab-scale={appearance.tabSize}
+        style:--tab-content-scale={appearance.tabContentScale}
+        style:--pin-spacing="{appearance.pinSpacing}px"
+        style:--sidebar-spacing={appearance.sidebarSpacing.factor}
         style:--sidebar-width="{sidebarWidth}px"
-        style:--sidebar-motion-factor={sidebarMotionFactor()}
+        style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
     >
-        <SpaceBanner {spaces} spaceId={space.id} />
+        <SpaceBanner {spaces} spaceId={space.id} appearance={session.appearance} />
         <SidebarSlot
+            appearance={session.appearance}
             presentation={sidebar}
             onPresentation={(next) => (sidebar = next)}
             morph={sidebarMorph}
@@ -581,6 +576,7 @@
         <SpaceContentStrip
             {spaces}
             liveId={space.id}
+            appearance={session.appearance}
             shownPins={shownPins(spaces, space.id, shownTabs, pages)}
             embedsPages={!!shell}
             onRest={focusShownPage}
@@ -684,7 +680,12 @@
          window: Chromium lays each box's drag area over those before it. -->
         <div bind:this={edgeHost} class="sidebar-edge-host"></div>
         {#if palette.model}
-            <CommandPalette model={palette.model} bindings={bindings ?? []} tabs={space.tabs} />
+            <CommandPalette
+                model={palette.model}
+                appearance={session.appearance}
+                bindings={bindings ?? []}
+                tabs={space.tabs}
+            />
         {/if}
         <DownloadFlights
             downloads={coreState(session).downloads}

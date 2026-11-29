@@ -78,7 +78,6 @@
 
     import { CreateSpace, EngineCapability, ReorderSpaces, type SpaceState } from "@crest/contracts";
 
-    import { useReadsDark } from "../appearance.svelte";
     import type { Session } from "../boot";
     import { residentNativeTabs } from "../native-tabs";
     import AppIcon from "../shell/AppIcon.svelte";
@@ -203,7 +202,10 @@
         aria-current={selected || undefined}
         onclick={() => setSelection({ kind: "page", name })}
     >
-        <span class="settings-nav-symbol" style:--nav-tint={sidebarTint(destination.color, useReadsDark())}>
+        <span
+            class="settings-nav-symbol"
+            style:--nav-tint={sidebarTint(destination.color, session.appearance.readsDark)}
+        >
             <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
         </span>
         <span class="settings-nav-title">{destination.navigationTitle}</span>

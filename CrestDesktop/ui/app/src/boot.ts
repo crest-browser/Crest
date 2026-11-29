@@ -1,4 +1,5 @@
 import {
+    AdoptDeviceAppearance,
     AdoptLegacySession,
     AdoptSetupCompletion,
     type AppConfiguration,
@@ -29,6 +30,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@crest/core-client";
 
+import { LegacyAppearance } from "./appearance/LegacyAppearance";
+import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison-guests";
 import { DevEngine } from "./dev-engine";
 import { startFilterListUpdates } from "./filter-lists";
@@ -39,6 +42,8 @@ import { touchpadPhases } from "./spaces/space-pager";
 /** What a window is opened over. */
 export interface Session {
     readonly core: CrestCore;
+    /** This device's appearance, kept current from the core's `DeviceAppearanceChanged`. */
+    readonly appearance: WindowAppearance;
     readonly workspaceId: string;
     readonly windowId: string;
     /** The development engine's frames, outside Crest's Chromium. */
@@ -158,6 +163,9 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     // had no Setup before, so a session it already kept counts as set up. The
     // core adopts this once for the device, and keeps what Setup decides after.
     if (shell && launches) await core.send(AdoptSetupCompletion({ completed: !created }));
+    // Carry any legacy desktop appearance keys once and receive the device's appearance from the core.
+    await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
+    const appearance = new WindowAppearance(core);
     // A launch restores the search catalog for the person's language and
     // region once the session that keeps the device's preferences is open, as
     // the Mac's launch does before any window shows.
@@ -219,7 +227,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         void softwareUpdates.start(shell, launches);
     }
     if (guests) bridge?.comparisonReady();
-    return { core, engine, guests, shell, workspaceId: workspace.workspaceId, windowId, closing, setup };
+    return { core, appearance, engine, guests, shell, workspaceId: workspace.workspaceId, windowId, closing, setup };
 }
 
 /**

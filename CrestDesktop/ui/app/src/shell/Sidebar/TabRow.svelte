@@ -42,7 +42,6 @@
 </script>
 
 <script lang="ts">
-    import { tabContentScale } from "../../appearance.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { coreState } from "../../use-core";
     import { previewHandlers } from "../preview-state.svelte";
@@ -109,7 +108,7 @@
     {#if selected}
         <span class="row-selection"></span>
     {/if}
-    <TabIcon {session} {tab} {pageId} size={rowIconSize * tabContentScale()} />
+    <TabIcon {session} {tab} {pageId} size={rowIconSize * session.appearance.current.tabContentScale} />
     {#if renaming}
         <RenameField initial={tab.displayTitle} placeholder="Tab Name" onDone={onRenamed} />
     {:else}

@@ -71,6 +71,7 @@ export class Practice {
         const windowId = crypto.randomUUID();
         const session: Session = {
             core: base.core,
+            appearance: base.appearance,
             workspaceId: opened.workspaceId,
             windowId,
             engine: null,
