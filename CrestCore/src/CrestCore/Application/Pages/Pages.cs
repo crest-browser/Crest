@@ -244,11 +244,12 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
 
     /// Closes what owns `page`, as the person closing it would. Its tab closes
     /// the way its section closes one (see `CloseTab`), and the window that
-    /// hosts the page returns to `returningTo` while its Space holds that tab,
-    /// or else to the tab it showed before; whatever shows a Quick Window's or
-    /// Peek's page closes, keeping nothing of it. A tab its Space no longer
-    /// holds and a Space being deleted have nothing to close, and a locked
-    /// Space, or the Start Page as its Space's only tab, keeps its tab.
+    /// hosts the page returns to `returningTo` while its Space holds that tab
+    /// and its page is loaded, or else goes back as `CloseTab` does; whatever
+    /// shows a Quick Window's or Peek's page closes, keeping nothing of it. A
+    /// tab its Space no longer holds and a Space being deleted have nothing
+    /// to close, and a locked Space, or the Start Page as its Space's only
+    /// tab, keeps its tab.
     internal void CloseOwner(Page page, PageTurn turn, Guid? returningTo = null) {
         if (device.Attached(page.WorkspaceId) is not { } workspace) return;
         if (page.TabId is null) {
