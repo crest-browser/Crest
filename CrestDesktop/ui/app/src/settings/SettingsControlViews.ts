@@ -3,6 +3,7 @@ import {
     type SettingsControl,
     type SettingsControlVisitor,
     type SettingsDestinationControl,
+    type SettingsLinkControl,
     type SettingsMenuControl,
     type SettingsNumberControl,
     type SettingsSurfaceControl,
@@ -13,6 +14,7 @@ import {
 import SettingsActionRow from "./SettingsActionRow.svelte";
 import { SettingsControlView } from "./SettingsControlView";
 import SettingsDestinationRow from "./SettingsDestinationRow.svelte";
+import SettingsLinkRow from "./SettingsLinkRow.svelte";
 import SettingsMenuRow from "./SettingsMenuRow.svelte";
 import SettingsNumberRow from "./SettingsNumberRow.svelte";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -23,7 +25,7 @@ import SettingsSwitchRow from "./SettingsSwitchRow.svelte";
  * Chooses the component that draws each row of a Settings page through the
  * core's `SettingsControlVisitor`, and hands it its control in its exact
  * type, as each row of the Mac's settings forms is a switch, a menu, a
- * slider, a button or a control drawn by hand: the one place each kind of control meets its
+ * slider, a button, a link or a control drawn by hand: the one place each kind of control meets its
  * component, so a kind the core gains fails to compile until it is drawn.
  */
 export class SettingsControlViews implements SettingsControlVisitor<SettingsControlView> {
@@ -71,6 +73,10 @@ export class SettingsControlViews implements SettingsControlVisitor<SettingsCont
 
     public settingsDestinationControl(control: SettingsDestinationControl): SettingsControlView {
         return SettingsControlView.row(SettingsDestinationRow, { control, page: this.page });
+    }
+
+    public settingsLinkControl(control: SettingsLinkControl): SettingsControlView {
+        return SettingsControlView.row(SettingsLinkRow, { control, page: this.page });
     }
 
     // #endregion

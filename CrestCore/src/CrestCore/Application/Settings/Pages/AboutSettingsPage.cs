@@ -17,12 +17,12 @@ internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections) {
         new(SettingsSection.ReleaseNotes, [new SurfaceRowDescription(SettingsItem.ReleaseNotes, SettingsSurface.ReleaseNotes)],
             offered: context => context.Platform.SupportsReleaseNotes),
         new(SettingsSection.CommunityAndSupport, [
-            new ActionRowDescription(SettingsItem.ShareFeedback,
-                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Feedback)), symbol: "arrow.up.right"),
-            new ActionRowDescription(SettingsItem.ReportIssue,
-                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Issues)), symbol: "arrow.up.right"),
-            new ActionRowDescription(SettingsItem.ViewRoadmap,
-                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Roadmap)), symbol: "arrow.up.right")
+            new LinkRowDescription(SettingsItem.ShareFeedback,
+                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Feedback))),
+            new LinkRowDescription(SettingsItem.ReportIssue,
+                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Issues))),
+            new LinkRowDescription(SettingsItem.ViewRoadmap,
+                _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Roadmap)))
         ], footnotes: [SettingsFootnote.RedditIsPublic])
     ];
 

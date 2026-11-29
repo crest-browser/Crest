@@ -135,10 +135,9 @@ public sealed partial class BrowserContractsTests {
             (SettingsItem.ReportIssue, SupportLink.Issues),
             (SettingsItem.ViewRoadmap, SupportLink.Roadmap)
         }) {
-            var control = Assert.IsType<SettingsActionControl>(Row(about, item).Control);
-            Assert.Equal(("arrow.up.right", false), (control.Symbol, control.IsDestructive));
+            var control = Assert.IsType<SettingsLinkControl>(Row(about, item).Control);
 
-            var changes = device.Send(Assert.IsType<SettingsImmediateCommit>(control.Action).Intent);
+            var changes = device.Send(Assert.IsType<SettingsImmediateCommit>(control.Open).Intent);
 
             var requested = Assert.Single(changes.OfType<PlatformActionRequested>());
             Assert.Equal(new PlatformActionRequested(WindowId: null, new OpenWebLink(link.Url)), requested);

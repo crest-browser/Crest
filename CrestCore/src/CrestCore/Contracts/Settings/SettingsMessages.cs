@@ -69,6 +69,11 @@ public sealed record SettingsActionControl(SettingsText Title, string? Symbol, b
 /// any destination.
 public sealed record SettingsDestinationControl(SettingsDestination Destination) : SettingsControl;
 
+/// A row that leaves Settings for a page on the web: the whole row is pressed,
+/// and an arrow at its end says it leaves, as About's community and support
+/// rows are. `Open` is what pressing it commits.
+public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl;
+
 /// One option of a menu: its title, the icon drawn beside it where it has
 /// one, whether it is the one chosen now, and what choosing it commits.
 public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);
