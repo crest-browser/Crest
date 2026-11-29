@@ -1,12 +1,4 @@
-import {
-    BeginUnlockingSpace,
-    FinishUnlockingSpace,
-    LockAllSpaces,
-    LockSpace,
-    SetSpaceAccess,
-    SpaceAccessPolicy,
-    type SpaceState,
-} from "@crest/contracts";
+import { BeginUnlockingSpace, FinishUnlockingSpace, LockAllSpaces, type SpaceState } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import type { Session } from "../boot";
@@ -69,7 +61,12 @@ export function isAuthenticating(core: CrestCore, spaceId?: string): boolean {
  * own answer unlocks the Space, so a lock while Windows Hello is up keeps it
  * locked. Windows Hello stands in for the Mac's LocalAuthentication.
  */
-export async function unlockSpace(session: Session, space: SpaceState): Promise<boolean> {
+export async function unlockSpace(
+    session: Session,
+    space: SpaceState,
+    reason?: string,
+    relockedMessage?: string,
+): Promise<boolean> {
     const { core } = session;
     if (!isLocked(core, space)) return true;
     if (!session.shell) {
@@ -87,7 +84,7 @@ export async function unlockSpace(session: Session, space: SpaceState): Promise<
     if (!isAuthenticating(core, space.id)) return core.state.spaceAccess.get(space.id)?.isUnlocked === true;
     setFailure(space.id, null);
     const verification = await session.shell.verifyOwner(
-        `Authenticate to unlock the ${space.settings.name} Space in Crest.`,
+        reason ?? `Authenticate to unlock the ${space.settings.name} Space in Crest.`,
     );
     const authenticated = verification === "verified";
     const answered = await core.send(FinishUnlockingSpace({ spaceId: space.id, requestId, authenticated })).then(
@@ -95,37 +92,12 @@ export async function unlockSpace(session: Session, space: SpaceState): Promise<
         () => false,
     );
     if (!answered) {
-        if (authenticated) notices.post(failureNotice(`“${space.settings.name}” locked again. Try again.`));
+        if (authenticated)
+            notices.post(failureNotice(relockedMessage ?? `“${space.settings.name}” locked again. Try again.`));
         return false;
     }
     if (!authenticated) {
         setFailure(space.id, verification === "unavailable" ? "unavailable" : "denied");
-        return false;
-    }
-    return true;
-}
-
-/**
- * BrowserSpaceAccessController.updatePolicy: Lock Space turns the device
- * owner's authentication on, which locks the Space and its group at once;
- * turning it off asks the owner first. A change the core refuses is said in
- * the window, and the Space keeps the access it had.
- */
-export async function setSpaceLock(session: Session, space: SpaceState, locks: boolean): Promise<boolean> {
-    if (!locks && !(await unlockSpace(session, space))) return false;
-    try {
-        // A grant is revoked before the policy asks for authentication, so a
-        // refused lock never leaves a locked Space with the grant it had.
-        if (locks) await session.core.send(LockSpace({ spaceId: space.id }));
-        await session.core.send(
-            SetSpaceAccess({
-                workspaceId: session.workspaceId,
-                spaceId: space.id,
-                policy: locks ? SpaceAccessPolicy.DeviceOwnerAuthentication : SpaceAccessPolicy.Open,
-            }),
-        );
-    } catch {
-        notices.post(failureNotice(`Couldn’t change the lock on “${space.settings.name}”`));
         return false;
     }
     return true;

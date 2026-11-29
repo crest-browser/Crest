@@ -1838,21 +1838,13 @@
       "count": 2
     },
     "crest/no-module-functions": {
-      "count": 9
+      "count": 8
     },
     "crest/no-string-comparison": {
       "count": 3
     },
     "crest/no-string-union": {
       "count": 1
-    }
-  },
-  "app/src/spaces/space-deletion.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
-    },
-    "crest/no-module-functions": {
-      "count": 9
     }
   },
   "app/src/spaces/space-fills.ts": {
@@ -1867,14 +1859,6 @@
     },
     "crest/no-string-union": {
       "count": 1
-    }
-  },
-  "app/src/spaces/space-groups.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-module-functions": {
-      "count": 11
     }
   },
   "app/src/spaces/space-look.ts": {

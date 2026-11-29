@@ -37,13 +37,18 @@
 </script>
 
 <script lang="ts">
-    import { SetSpaceIdentity, type SettingsSpaceTab, SpaceGroupCrestMenu, SpacePageMenu } from "@crest/contracts";
+    import {
+        SetSpaceIdentity,
+        type SettingsSpaceTab,
+        SpaceGroupCrestMenu,
+        SpaceMenuAction,
+        SpaceMenuChoice,
+        SpacePageMenu,
+    } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { failureMessages, isAuthenticating, isLocked, unlockSpace, useAccessFailure } from "../spaces/space-access";
-    import { groupMembers } from "../spaces/space-deletion";
-    import { addSubSpace, offersSubSpace } from "../spaces/space-groups";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
@@ -105,9 +110,19 @@
     const locked = $derived.by(() => (useCoreVersion(session), isLocked(session.core, space)));
     const authenticating = $derived.by(() => (useCoreVersion(session), isAuthenticating(session.core, space.id)));
     const anyAuthenticating = $derived.by(() => (useCoreVersion(session), isAuthenticating(session.core)));
-    const members = $derived(groupMembers(space, spaces));
+    const members = $derived(spaces.filter((candidate) => candidate.groupPrimaryId === space.groupPrimaryId));
     const last = $derived(members.at(-1) ?? space);
-    const offersAnother = $derived.by(() => (useCoreVersion(session), offersSubSpace(session, last)));
+    const offersAnother = $derived.by(
+        () => (
+            useCoreVersion(session),
+            !isPrivate &&
+                !(
+                    session.core.state.workspaces
+                        .get(session.workspaceId)
+                        ?.spaceDeletions.some((entry) => entry.spaceId === last.id) ?? false
+                )
+        ),
+    );
     const commitName = () => {
         if (!name || name.spaceId !== space.id) return;
         const next = name.draft.trim();
@@ -169,7 +184,14 @@
             aria-label="New Sub-Space"
             data-testid="space-group-add-sub-space"
             disabled={!offersAnother}
-            onclick={() => void addSubSpace(session, last.id)}
+            onclick={() =>
+                menus.choose(
+                    SpaceMenuChoice({
+                        workspaceId: session.workspaceId,
+                        spaceId: last.id,
+                        action: SpaceMenuAction.newSubSpace,
+                    }),
+                )}
         >
             <SymbolIcon name="plus" size={13} />
         </button>

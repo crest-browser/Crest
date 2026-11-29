@@ -346,23 +346,23 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
-        this.parts.spaces.confirmSeparation(action.spaceId);
+        this.parts.spaces.confirmSeparation(action);
     }
 
     public confirmJoinSpaceGroup(action: Actions.ConfirmJoinSpaceGroup): void {
-        this.parts.spaces.confirmJoin(action.spaceId, action.destinationPrimaryId);
+        this.parts.spaces.confirmJoin(action);
     }
 
     public confirmDeleteSpace(action: Actions.ConfirmDeleteSpace): void {
-        this.parts.spaces.confirmDeletion(action.spaceId, false);
+        this.parts.spaces.confirmDeletion(action);
     }
 
     public confirmDeleteSpaceWithSubSpaces(action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {
-        this.parts.spaces.confirmDeletion(action.spaceId, true);
+        this.parts.spaces.confirmGroupDeletion(action);
     }
 
     public beginSpaceLockRemoval(action: Actions.BeginSpaceLockRemoval): void {
-        this.parts.spaces.removeLock(action.spaceId);
+        this.parts.spaces.removeLock(action);
     }
 
     // #endregion

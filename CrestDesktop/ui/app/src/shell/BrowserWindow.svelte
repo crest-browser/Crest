@@ -57,7 +57,6 @@
     import { pageStills } from "../spaces/page-stills";
     import { showAdjacentSpace } from "../spaces/show-space";
     import { isLocked, lockWhenCrestInactive } from "../spaces/space-access";
-    import { resumeSpaceDeletions } from "../spaces/space-deletion";
     import { setSpaceStepper, spacePager } from "../spaces/space-pager";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
@@ -221,7 +220,7 @@
         ),
     );
     // A Space whose deletion the last launch began goes now, as the Mac's window carries it on.
-    $effect(() => untrack(() => void resumeSpaceDeletions(session)));
+    $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
     // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
     $effect(() => untrack(() => lockWhenCrestInactive(session)));
     const pages = $derived(

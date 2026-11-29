@@ -35,26 +35,28 @@
         out:presence={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
     >
         <Sheet
-            title={change.title}
-            primary={change.confirmation}
+            title={change.question.title}
+            primary={change.question.confirmTitle}
             secondary="Cancel"
+            destructive={change.question.isDestructive}
             onPrimary={() => questions.confirmGroupChange()}
             onEscape={() => questions.cancelGroupChange()}
         >
-            <p class="sheet-message">{change.message}</p>
+            <p class="sheet-message">{change.question.message}</p>
         </Sheet>
     </div>
 {/each}
-{#each questions.deletion ? [questions.deletion] : [] as shown (shown.request.spaceId)}
+{#each questions.deletion ? [questions.deletion] : [] as shown (shown.spaceId)}
     <div
         class="sheet-backdrop"
         in:presence={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
         out:presence={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
     >
         <DeletionSheet
-            plan={shown}
+            question={shown.question}
+            successors={shown.successors}
             onCancel={() => questions.cancelDeletion()}
-            onDelete={(successor) => questions.delete(successor)}
+            onDelete={(intent) => questions.delete(intent)}
         />
     </div>
 {/each}
