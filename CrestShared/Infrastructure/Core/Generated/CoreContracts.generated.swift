@@ -11075,6 +11075,13 @@ enum CredentialUsernameSource: Int, CaseIterable, Sendable {
     case currentPassword = 3
 }
 
+enum DateMonthFormat: Int, CaseIterable, Sendable {
+    case none = 0
+    case wide = 1
+    case abbreviated = 2
+    case numeric = 3
+}
+
 enum EngineDownloadInterruption: Int, CaseIterable, Sendable {
     case network = 0
     case server = 1
@@ -12800,6 +12807,49 @@ struct BuiltInSearchProvider: Hashable, Sendable {
             self.logo = logo
             self.isEnabledByDefault = isEnabledByDefault
             self.options = options
+        }
+    }
+}
+
+/// The members of the core's `ByteSizeStyle`. A member's wire tag is its index in `all`.
+struct ByteSizeStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var unitBase: Int { facts.unitBase }
+    var isBinary: Bool { facts.isBinary }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, unitBase: Int, isBinary: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, unitBase: unitBase, isBinary: isBinary)
+    }
+
+    static let decimal = ByteSizeStyle(tag: 0, name: "decimal", unitBase: 1000, isBinary: false)
+    static let binary = ByteSizeStyle(tag: 1, name: "binary", unitBase: 1024, isBinary: true)
+
+    static let all: [ByteSizeStyle] = [decimal, binary]
+
+    static func named(_ name: String?) -> ByteSizeStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ByteSizeStyle, rhs: ByteSizeStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let unitBase: Int
+        let isBinary: Bool
+
+        init(name: String, unitBase: Int, isBinary: Bool) {
+            self.name = name
+            self.unitBase = unitBase
+            self.isBinary = isBinary
         }
     }
 }
@@ -16637,6 +16687,115 @@ struct DataRetention: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `DateTextStyle`. A member's wire tag is its index in `all`.
+struct DateTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var includesYear: Bool { facts.includesYear }
+    var month: DateMonthFormat { facts.month }
+    var includesDay: Bool { facts.includesDay }
+    var includesTime: Bool { facts.includesTime }
+    var jsYear: String? { facts.jsYear }
+    var jsMonth: String? { facts.jsMonth }
+    var jsDay: String? { facts.jsDay }
+    var jsHour: String? { facts.jsHour }
+    var jsMinute: String? { facts.jsMinute }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        includesYear: Bool,
+        month: DateMonthFormat,
+        includesDay: Bool,
+        includesTime: Bool,
+        jsYear: String?,
+        jsMonth: String?,
+        jsDay: String?,
+        jsHour: String?,
+        jsMinute: String?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            includesYear: includesYear,
+            month: month,
+            includesDay: includesDay,
+            includesTime: includesTime,
+            jsYear: jsYear,
+            jsMonth: jsMonth,
+            jsDay: jsDay,
+            jsHour: jsHour,
+            jsMinute: jsMinute
+        )
+    }
+
+    static let monthYear = DateTextStyle(
+        tag: 0,
+        name: "monthYear",
+        includesYear: true,
+        month: .wide,
+        includesDay: false,
+        includesTime: false,
+        jsYear: "numeric",
+        jsMonth: "long",
+        jsDay: nil,
+        jsHour: nil,
+        jsMinute: nil
+    )
+
+    static let all: [DateTextStyle] = [monthYear]
+
+    static func named(_ name: String?) -> DateTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DateTextStyle, rhs: DateTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let includesYear: Bool
+        let month: DateMonthFormat
+        let includesDay: Bool
+        let includesTime: Bool
+        let jsYear: String?
+        let jsMonth: String?
+        let jsDay: String?
+        let jsHour: String?
+        let jsMinute: String?
+
+        init(
+            name: String,
+            includesYear: Bool,
+            month: DateMonthFormat,
+            includesDay: Bool,
+            includesTime: Bool,
+            jsYear: String?,
+            jsMonth: String?,
+            jsDay: String?,
+            jsHour: String?,
+            jsMinute: String?
+        ) {
+            self.name = name
+            self.includesYear = includesYear
+            self.month = month
+            self.includesDay = includesDay
+            self.includesTime = includesTime
+            self.jsYear = jsYear
+            self.jsMonth = jsMonth
+            self.jsDay = jsDay
+            self.jsHour = jsHour
+            self.jsMinute = jsMinute
+        }
+    }
+}
+
 /// The members of the core's `DevicePlatform`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `forcesSetup`.
 struct DevicePlatform: Hashable, Sendable {
@@ -17761,6 +17920,53 @@ struct DownloadWarning: Hashable, Sendable {
             self.approvalMessage = approvalMessage
             self.failure = failure
             self.coveredBy = coveredBy
+        }
+    }
+}
+
+/// The members of the core's `DurationTextStyle`. A member's wire tag is its index in `all`.
+struct DurationTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var maximumUnitCount: Int { facts.maximumUnitCount }
+    var jsStyle: String { facts.jsStyle }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, maximumUnitCount: Int, jsStyle: String) {
+        self.tag = tag
+        facts = Facts(name: name, maximumUnitCount: maximumUnitCount, jsStyle: jsStyle)
+    }
+
+    static let abbreviatedRemaining = DurationTextStyle(
+        tag: 0,
+        name: "abbreviatedRemaining",
+        maximumUnitCount: 2,
+        jsStyle: "short"
+    )
+
+    static let all: [DurationTextStyle] = [abbreviatedRemaining]
+
+    static func named(_ name: String?) -> DurationTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DurationTextStyle, rhs: DurationTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let maximumUnitCount: Int
+        let jsStyle: String
+
+        init(name: String, maximumUnitCount: Int, jsStyle: String) {
+            self.name = name
+            self.maximumUnitCount = maximumUnitCount
+            self.jsStyle = jsStyle
         }
     }
 }
@@ -20249,6 +20455,64 @@ struct NewTabPosition: Hashable, Sendable {
         init(name: String, title: LocalizedStringResource) {
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `NumberTextStyle`. A member's wire tag is its index in `all`.
+struct NumberTextStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var isPercent: Bool { facts.isPercent }
+    var maximumFractionDigits: Int { facts.maximumFractionDigits }
+    var jsStyle: String { facts.jsStyle }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, isPercent: Bool, maximumFractionDigits: Int, jsStyle: String) {
+        self.tag = tag
+        facts = Facts(name: name, isPercent: isPercent, maximumFractionDigits: maximumFractionDigits, jsStyle: jsStyle)
+    }
+
+    static let wholePercent = NumberTextStyle(
+        tag: 0,
+        name: "wholePercent",
+        isPercent: true,
+        maximumFractionDigits: 0,
+        jsStyle: "percent"
+    )
+    static let integer = NumberTextStyle(
+        tag: 1,
+        name: "integer",
+        isPercent: false,
+        maximumFractionDigits: 0,
+        jsStyle: "decimal"
+    )
+
+    static let all: [NumberTextStyle] = [wholePercent, integer]
+
+    static func named(_ name: String?) -> NumberTextStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: NumberTextStyle, rhs: NumberTextStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let isPercent: Bool
+        let maximumFractionDigits: Int
+        let jsStyle: String
+
+        init(name: String, isPercent: Bool, maximumFractionDigits: Int, jsStyle: String) {
+            self.name = name
+            self.isPercent = isPercent
+            self.maximumFractionDigits = maximumFractionDigits
+            self.jsStyle = jsStyle
         }
     }
 }
@@ -31854,6 +32118,60 @@ struct TabSurface: Hashable, Sendable {
         init(name: String, showsPage: Bool) {
             self.name = name
             self.showsPage = showsPage
+        }
+    }
+}
+
+/// The members of the core's `TextJoinStyle`. A member's wire tag is its index in `all`.
+struct TextJoinStyle: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var separatorFormat: LocalizedStringResource? { facts.separatorFormat }
+    var isConjunction: Bool { facts.isConjunction }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, separatorFormat: LocalizedStringResource?, isConjunction: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, separatorFormat: separatorFormat, isConjunction: isConjunction)
+    }
+
+    static let comma = TextJoinStyle(
+        tag: 0,
+        name: "comma",
+        separatorFormat: LocalizedStringResource("%@, %@"),
+        isConjunction: false
+    )
+    static let middleDot = TextJoinStyle(
+        tag: 1,
+        name: "middleDot",
+        separatorFormat: LocalizedStringResource("%@ · %@"),
+        isConjunction: false
+    )
+    static let conjunction = TextJoinStyle(tag: 2, name: "conjunction", separatorFormat: nil, isConjunction: true)
+
+    static let all: [TextJoinStyle] = [comma, middleDot, conjunction]
+
+    static func named(_ name: String?) -> TextJoinStyle? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TextJoinStyle, rhs: TextJoinStyle) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let separatorFormat: LocalizedStringResource?
+        let isConjunction: Bool
+
+        init(name: String, separatorFormat: LocalizedStringResource?, isConjunction: Bool) {
+            self.name = name
+            self.separatorFormat = separatorFormat
+            self.isConjunction = isConjunction
         }
     }
 }
