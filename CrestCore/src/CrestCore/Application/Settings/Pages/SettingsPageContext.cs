@@ -6,8 +6,9 @@ namespace CrestCore.Application;
 /// device's platform, what its engines and operating system offer, the app's
 /// preferences and the workspace that keeps them, the device's link
 /// preferences and appearance, the session of the workspace the page is
-/// shown for, and the device's search providers. It is made once for each answer; nothing here is named for one
-/// row or one page.
+/// shown for and its kind, the device's search providers and where each
+/// Space's downloads go, and, for a tab of a Space's page, that Space. It is
+/// made once for each answer; nothing here is named for one row or one page.
 internal sealed class SettingsPageContext {
     #region Variables
 
@@ -19,6 +20,9 @@ internal sealed class SettingsPageContext {
 
     /// The session of that workspace.
     internal SessionState Session { get; }
+
+    /// What kind of workspace it is: private, practice or persistent.
+    internal WorkspaceKind WorkspaceKind { get; }
 
     /// The app's behavior preferences the workspace follows.
     internal AppPreferences Preferences { get; }
@@ -53,6 +57,18 @@ internal sealed class SettingsPageContext {
     /// The Space a launch opens.
     internal Guid? LaunchSpaceId => Window.LaunchSpace(Session)?.Id;
 
+    /// The Space whose page's tab is shown. Only a tab of a Space's page reads
+    /// it; any other page asking for it is a programming error.
+    internal SpaceState Space => space ?? throw new InvalidOperationException("Only a tab of a Space's page has a Space.");
+
+    /// Where the downloads of the shown Space go on this device: the device's
+    /// Downloads folder, asking nothing, while it keeps none of its own.
+    internal SpaceDownloadPreferences SpaceDownloads =>
+        downloads.FirstOrDefault(preferences => preferences.SpaceId == Space.Id) ?? new(Space.Id, AsksWhereToSave: false, Folder: null);
+
+    private readonly SpaceState? space;
+    private readonly IReadOnlyList<SpaceDownloadPreferences> downloads;
+
     private readonly IReadOnlyCollection<EngineCapability> capabilities;
     private readonly IReadOnlyCollection<OperatingSystemFeature> systemFeatures;
 
@@ -60,13 +76,15 @@ internal sealed class SettingsPageContext {
 
     #region Constructors
 
-    private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, AppPreferences preferences,
-        Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
+    private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, WorkspaceKind workspaceKind,
+        AppPreferences preferences, Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
-        SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine) {
+        SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine,
+        IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space) {
         Platform = platform;
         WorkspaceId = workspaceId;
         Session = session;
+        WorkspaceKind = workspaceKind;
         Preferences = preferences;
         PreferencesWorkspaceId = preferencesWorkspaceId;
         Links = links;
@@ -77,6 +95,8 @@ internal sealed class SettingsPageContext {
         FilterLists = filterLists;
         Pages = pages;
         DefaultEngine = defaultEngine;
+        this.downloads = downloads;
+        this.space = space;
     }
 
     #endregion
@@ -84,8 +104,11 @@ internal sealed class SettingsPageContext {
     #region Actions - Creation
 
     /// The context of a page shown for `workspaceId`, on a system that offers
-    /// `systemFeatures`, or `UnknownWorkspace`.
-    internal static SettingsPageContext Create(CrestApp app, Guid workspaceId, IReadOnlyList<OperatingSystemFeature> systemFeatures) {
+    /// `systemFeatures`, or `UnknownWorkspace`; for a tab of a Space's page,
+    /// the Space `spaceId` names, or `UnknownSpace` for one the workspace
+    /// does not hold.
+    internal static SettingsPageContext Create(CrestApp app, Guid workspaceId, IReadOnlyList<OperatingSystemFeature> systemFeatures,
+        Guid? spaceId = null) {
         ArgumentNullException.ThrowIfNull(systemFeatures);
         var device = app.Device;
         var workspace = device.Workspace(workspaceId);
@@ -93,8 +116,10 @@ internal sealed class SettingsPageContext {
         Guid owner = workspace.Kind.KeepsAppPreferences ? workspaceId : device.PersistentWorkspace ?? workspaceId;
         var engines = app.RegisteredEngines();
         var defaultEngine = engines.Engines.FirstOrDefault(engine => engine.IsDefault)?.Kind;
-        return new(device.Platform, workspaceId, session, workspace.Preferences(session), owner, device.Links, device.Appearance,
-            engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages, defaultEngine);
+        var space = spaceId is { } id ? session.Space(id) ?? throw new Rejected(new UnknownSpace(id)) : null;
+        return new(device.Platform, workspaceId, session, workspace.Kind, workspace.Preferences(session), owner, device.Links,
+            device.Appearance, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
+            defaultEngine, device.Downloads, space);
     }
 
     #endregion

@@ -90,12 +90,29 @@ public sealed class SettingsFootnote {
     public static readonly SettingsFootnote LookAndFeelStaysOnDevice = new(name: "lookAndFeelStaysOnDevice",
         text: "Applies to every Space on this device. Doesn’t sync.", platforms: DevicePlatform.All);
 
+    /// What search suggestions send, under a Space's Browsing group, as `BrowserSpaceBrowsingSection` notes it.
+    public static readonly SettingsFootnote SearchSuggestionsSendTyping = new(name: "searchSuggestionsSendTyping",
+        text: "Search suggestions send what you type to the search engine.", platforms: DevicePlatform.All);
+
+    /// That download records go but files stay, under a Space's Keep group.
+    public static readonly SettingsFootnote DownloadRecordsStay = new(name: "downloadRecordsStay",
+        text: "Removing download records doesn’t delete the files.", platforms: DevicePlatform.All);
+
+    /// When a locked Space locks again, under its Lock group.
+    public static readonly SettingsFootnote LocksInBackground = new(name: "locksInBackground",
+        text: "Locks again when Crest goes to the background.", platforms: DevicePlatform.All);
+
+    /// That privacy is each Space's own, under the Privacy page's Spaces.
+    public static readonly SettingsFootnote EachSpaceKeepsPrivacy = new(name: "eachSpaceKeepsPrivacy",
+        text: "Each Space keeps its own history and site permissions.", platforms: DevicePlatform.All);
+
     public static IReadOnlyList<SettingsFootnote> All { get; } = [
         SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp,
         PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes, RedditIsPublic, DataPortabilityExclusions,
         DefaultSearchPerDevice, DragsPaletteSections, MovesPaletteSectionsWithArrows, LearnedChoicesStay,
         CustomFilterListsSubscribe, CustomFiltersWithBlockElement, CustomFiltersPlain,
-        BlockingSitesFromPageMenu, BlockingSitesFromSiteControls, SuperCopy, LookAndFeelStaysOnDevice
+        BlockingSitesFromPageMenu, BlockingSitesFromSiteControls, SuperCopy, LookAndFeelStaysOnDevice,
+        SearchSuggestionsSendTyping, DownloadRecordsStay, LocksInBackground, EachSpaceKeepsPrivacy
     ];
 
     #endregion

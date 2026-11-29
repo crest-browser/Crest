@@ -108,12 +108,31 @@ public sealed class SettingsSurface {
     /// draws them.
     public static readonly SettingsSurface AppIcon = new(name: "appIcon");
 
+    /// Where a Space's downloads land, the platform's folder panel that
+    /// chooses another, the way back to the platform's own folder, and why
+    /// the last choice failed.
+    public static readonly SettingsSurface DownloadLocation = new(name: "downloadLocation");
+
+    /// Whether the device owner must authenticate before a Space shows, as
+    /// the switch this device names for its own way of asking, and that the
+    /// lock is changing while it does.
+    public static readonly SettingsSurface SpaceLock = new(name: "spaceLock");
+
+    /// What the operating system lets Crest reach, each with the way to ask
+    /// for it or open the system's settings.
+    public static readonly SettingsSurface SystemPermissions = new(name: "systemPermissions");
+
+    /// A Space picked on the page and its privacy, where Spaces have no pages
+    /// of their own in Settings.
+    public static readonly SettingsSurface ChosenSpacePrivacy = new(name: "chosenSpacePrivacy");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
-        AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon
+        AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
+        ChosenSpacePrivacy
     ];
 
     #endregion

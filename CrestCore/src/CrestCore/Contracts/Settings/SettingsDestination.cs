@@ -121,7 +121,8 @@ public sealed class SettingsDestination {
         searchTerms: "camera microphone site access history cookies data website cache clear browsing",
         symbol: "hand.raised.fill",
         color: Coral,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new PrivacySettingsPage());
 
     public static readonly SettingsDestination AdBlocking = new(
         name: "adBlocking",

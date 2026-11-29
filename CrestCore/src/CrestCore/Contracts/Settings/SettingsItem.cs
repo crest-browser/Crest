@@ -486,6 +486,67 @@ public sealed class SettingsItem {
     public static readonly SettingsItem GroupsShowBorders = new(name: "groupsShowBorders", title: "Show group color borders",
         accessibilityIdentifier: "group-show-color-borders");
 
+    // A Space's Browsing
+
+    /// What a Space searches with: the device's default, which it then follows, or a provider of its own.
+    public static readonly SettingsItem SpaceSearch = new(name: "spaceSearch", title: "Search with",
+        accessibilityIdentifier: "space-search-provider");
+
+    /// Whether a Space suggests searches: as the device's default does, or on or off of its own.
+    public static readonly SettingsItem SpaceSearchSuggestions = new(name: "spaceSearchSuggestions", title: "Search suggestions",
+        accessibilityIdentifier: "space-search-suggestions");
+
+    /// How long a Space's open tabs may go unused before they are archived.
+    public static readonly SettingsItem CurrentTabCleanup = new(name: "currentTabCleanup", title: "Archive current tabs",
+        accessibilityIdentifier: "space-tab-cleanup-policy");
+
+    /// Archives the Space's unused open tabs now.
+    public static readonly SettingsItem ArchiveCurrentTabsNow = new(name: "archiveCurrentTabsNow", title: "Archive Now");
+
+    /// The way into Autofill, where the Space's passwords and codes live.
+    public static readonly SettingsItem SpaceAutofill = new(name: "spaceAutofill", title: "Passwords and Autofill",
+        accessibilityIdentifier: "space-settings-autofill");
+
+    /// Whether each Space of a group shows its own pinned tabs.
+    public static readonly SettingsItem SeparatePinnedTabs = new(name: "separatePinnedTabs", title: "Separate Pinned Tabs",
+        accessibilityIdentifier: "space-separate-pinned-tabs");
+
+    /// Whether each of the Space's downloads asks where it is saved.
+    public static readonly SettingsItem AsksWhereToSaveDownloads = new(name: "asksWhereToSaveDownloads",
+        title: "Ask where to save each download", accessibilityIdentifier: "space-download-save-panel");
+
+    /// Where a Space's downloads land, and the way to choose another folder.
+    public static readonly SettingsItem DownloadLocation = new(name: "downloadLocation", title: "Download location");
+
+    // A Space's Privacy
+
+    /// Whether the device owner must authenticate before the Space shows.
+    public static readonly SettingsItem SpaceLock = new(name: "spaceLock", title: "Lock Space",
+        accessibilityIdentifier: "private-space-toggle");
+
+    /// How long the Space keeps its history.
+    public static readonly SettingsItem KeepsHistory = new(name: "keepsHistory", title: "History",
+        accessibilityIdentifier: "retention-history-picker");
+
+    /// How long the Space keeps its archived tabs.
+    public static readonly SettingsItem KeepsArchivedTabs = new(name: "keepsArchivedTabs", title: "Archived Tabs",
+        accessibilityIdentifier: "retention-archive-picker");
+
+    /// How long the Space keeps its download records.
+    public static readonly SettingsItem KeepsDownloadRecords = new(name: "keepsDownloadRecords", title: "Download Records",
+        accessibilityIdentifier: "retention-downloads-picker");
+
+    // Privacy
+
+    /// What the operating system lets Crest reach.
+    public static readonly SettingsItem SystemPermissions = new(name: "systemPermissions", title: "System permissions");
+
+    /// Each Space, which opens that Space's own Privacy.
+    public static readonly SettingsItem SpacePrivacyLinks = new(name: "spacePrivacyLinks", title: "Spaces");
+
+    /// The Space whose privacy the page shows, picked on the page.
+    public static readonly SettingsItem ChosenSpacePrivacy = new(name: "chosenSpacePrivacy", title: "Space");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -511,7 +572,9 @@ public sealed class SettingsItem {
         DarkSpaceDimming, SidebarRevealWidth, PinsFillRow, TabBorders, OutlinesSelectedTabs, SelectedTabStyle, SelectedTabOpacity,
         TintsSelectedPins, PinFill, PinGlow, HoverFill, ShowsAudioVisualizer, AddressFill, AddressBorder, UsesAccentWhenEditing,
         AnimatesIntoCommandPalette, FoldersTintTitle, FoldersAlwaysVisible, FoldersShowBorders, GroupsTintTitle,
-        GroupsAlwaysVisible, GroupsShowBorders
+        GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
+        SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
+        KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy
     ];
 
     #endregion

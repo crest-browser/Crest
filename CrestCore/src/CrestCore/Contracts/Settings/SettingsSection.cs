@@ -101,6 +101,34 @@ public sealed class SettingsSection {
     public static readonly SettingsSection MoreCustomization = new(name: "moreCustomization", title: null);
     public static readonly SettingsSection LookAndFeelReset = new(name: "lookAndFeelReset", title: null);
 
+    // A Space's Browsing
+
+    /// What a Space searches with, its suggestions and when it archives tabs.
+    public static readonly SettingsSection SpaceBrowsing = new(name: "spaceBrowsing", title: "Browsing");
+    /// The way into Autofill from a Space's Browsing.
+    public static readonly SettingsSection SpaceAutofill = new(name: "spaceAutofill", title: null);
+    /// Whether a group's Spaces show their own pinned tabs.
+    public static readonly SettingsSection SpacePinnedTabs = new(name: "spacePinnedTabs", title: null);
+    /// Where a Space's downloads go.
+    public static readonly SettingsSection SpaceDownloads = new(name: "spaceDownloads", title: "Downloads");
+
+    // A Space's Privacy
+
+    /// Whether a Space asks the device owner before it shows.
+    public static readonly SettingsSection SpaceLock = new(name: "spaceLock", title: "Lock");
+    /// How long a Space keeps each kind of record.
+    public static readonly SettingsSection Keep = new(name: "keep", title: "Keep");
+
+    // Privacy
+
+    /// What the operating system lets Crest reach.
+    public static readonly SettingsSection SystemPermissions = new(name: "systemPermissions", title: "System permissions");
+    /// Each Space, opening its own Privacy.
+    public static readonly SettingsSection SpacesPrivacy = new(name: "spacesPrivacy", title: "Spaces");
+
+    /// A Space picked on the page itself and its privacy, where Spaces have no pages of their own in Settings.
+    public static readonly SettingsSection ChosenSpacePrivacy = new(name: "chosenSpacePrivacy", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
@@ -109,7 +137,8 @@ public sealed class SettingsSection {
         ContentBlockingLevel, AdsAndTrackers, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags,
         LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
-        HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset
+        HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset, SpaceBrowsing, SpaceAutofill, SpacePinnedTabs,
+        SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy
     ];
 
     #endregion

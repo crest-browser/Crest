@@ -187,7 +187,8 @@ public sealed class SettingsLabel {
     /// A window border of no width, as the Window border slider names its zero.
     public static readonly SettingsLabel Borderless = new(name: "borderless", text: "Borderless");
 
-    /// No dimming at all, as Dim Space colors in dark names its zero.
+    /// No dimming at all, as Dim Space colors in dark names its zero, and a
+    /// Space's own choice to suggest no searches.
     public static readonly SettingsLabel Off = new(name: "off", text: "Off");
 
     /// Dimming all the way, as Dim Space colors in dark names its end.
@@ -243,6 +244,46 @@ public sealed class SettingsLabel {
     /// The button that confirms putting every Appearance choice back.
     public static readonly SettingsLabel ResetAll = new(name: "resetAll", text: "Reset All");
 
+    // A Space's Browsing and Privacy
+
+    /// A Space's choice to follow the device's default, named in parentheses, as `BrowserSpaceBrowsingSection` says it.
+    public static readonly SettingsLabel DefaultNamed = new(name: "defaultNamed", text: "Default (%@)");
+
+    /// A Space that follows the device's search suggestions, which are on, as `BrowserSpaceSuggestionChoice` says it.
+    public static readonly SettingsLabel DefaultOn = new(name: "defaultOn", text: "Default (On)");
+
+    /// A Space that follows the device's search suggestions, which are off.
+    public static readonly SettingsLabel DefaultOff = new(name: "defaultOff", text: "Default (Off)");
+
+    /// A Space's own choice to suggest searches.
+    public static readonly SettingsLabel On = new(name: "on", text: "On");
+
+    /// The question asked before a shorter retention deletes older records, as `BrowserDataRetentionSettingsSection` asks it.
+    public static readonly SettingsLabel RetentionShorteningQuestion = new(name: "retentionShorteningQuestion",
+        text: "Permanently delete older records?");
+
+    /// What a shorter retention deletes, naming the records and the time, under that question.
+    public static readonly SettingsLabel RetentionShorteningMessage = new(name: "retentionShorteningMessage",
+        text: "This immediately and permanently deletes %@ older than %@ in this Space, including synced copies. Downloaded files stay on disk.");
+
+    /// The button that confirms a shorter retention, naming it.
+    public static readonly SettingsLabel UseRetention = new(name: "useRetention", text: "Use %@");
+
+    /// Under Separate Pinned Tabs while each Space of the group shows its own, naming the group's primary.
+    public static readonly SettingsLabel OwnPinnedTabs = new(name: "ownPinnedTabs",
+        text: "Each Space of %@’s group shows its own pinned tabs.");
+
+    /// Under Separate Pinned Tabs while the group shows its primary's, naming the primary twice.
+    public static readonly SettingsLabel SharedPinnedTabs = new(name: "sharedPinnedTabs",
+        text: "Every Space of %@’s group shows %@’s pinned tabs.");
+
+    /// The lock's switch where Windows Hello asks before a locked Space shows, as `BrowserSpaceLockMethod` names the Mac's.
+    public static readonly SettingsLabel RequireWindowsHello = new(name: "requireWindowsHello", text: "Require Windows Hello");
+
+    /// Shown under the lock's switch while it changes, as `BrowserSpaceAccessPolicySection` shows it.
+    public static readonly SettingsLabel UpdatingSpaceProtection = new(name: "updatingSpaceProtection",
+        text: "Updating Space protection…");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -255,7 +296,9 @@ public sealed class SettingsLabel {
         ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags,
         ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults, Points, Borderless, Off, Full, Snap, NoneOfColor,
         Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,
-        ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll
+        ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll, DefaultNamed, DefaultOn, DefaultOff, On,
+        RetentionShorteningQuestion, RetentionShorteningMessage, UseRetention, OwnPinnedTabs, SharedPinnedTabs, RequireWindowsHello,
+        UpdatingSpaceProtection
     ];
 
     #endregion

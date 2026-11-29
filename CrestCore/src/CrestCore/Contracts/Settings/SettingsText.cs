@@ -131,6 +131,30 @@ public sealed record SettingsTabStatusStyleText(TabStatusStyle Style) : Settings
 /// How much of the address the address field shows, `AddressDisplay.Title`.
 public sealed record SettingsAddressDisplayText(AddressDisplay Display) : SettingsText;
 
+/// A tab of a Space's page, `SettingsSpaceTab.Title`.
+[LocalizedSource(nameof(SettingsSpaceTab.Title))]
+public sealed record SettingsSpaceTabTitleText(SettingsSpaceTab Tab) : SettingsText;
+
+/// When a Space archives the tabs nobody uses, `CurrentTabCleanup.Title`.
+public sealed record SettingsCurrentTabCleanupText(CurrentTabCleanup Cleanup) : SettingsText;
+
+/// How long a Space keeps a kind of record, `DataRetention.Title`.
+[LocalizedSource(nameof(DataRetention.Title))]
+public sealed record SettingsDataRetentionText(DataRetention Retention) : SettingsText;
+
+/// How long a Space keeps a kind of record inside a sentence, `DataRetention.Phrase`.
+[LocalizedSource(nameof(DataRetention.Phrase))]
+public sealed record SettingsDataRetentionPhraseText(DataRetention Retention) : SettingsText;
+
+/// The records a retention's cleanup deletes, inside a sentence, `DataRetentionCategory.Records`.
+public sealed record SettingsRetainedRecordsText(DataRetentionCategory Category) : SettingsText;
+
+/// Words from `SettingsLabel` that spell one `%@` for the text `Argument` resolves to.
+public sealed record SettingsLabelNamedText(SettingsLabel Label, SettingsText Argument) : SettingsText;
+
+/// Words from `SettingsLabel` that spell two `%@` placeholders for the texts `First` and `Second` resolve to.
+public sealed record SettingsLabelTextPairText(SettingsLabel Label, SettingsText First, SettingsText Second) : SettingsText;
+
 #endregion
 
 #region Values

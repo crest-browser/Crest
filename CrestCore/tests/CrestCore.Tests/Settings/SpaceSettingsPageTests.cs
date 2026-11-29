@@ -1,0 +1,295 @@
+using System.Reflection;
+
+using CrestCore.Contracts;
+using CrestCore.Native;
+
+using Xunit;
+
+namespace CrestCore.Tests;
+
+/// A Space's Browsing and Privacy tabs and the Privacy page the core
+/// describes: which rows each platform is offered, what each row's commit
+/// sends, that a shorter retention asks first and a longer one does not, that
+/// the Privacy page lists the window's Spaces and no others, and that every
+/// change the Space's tab declares it is refreshed by changes what it shows.
+public sealed partial class BrowserContractsTests {
+    #region Actions - Rows Each Platform Offers
+
+    [Fact]
+    public void TheMacsSpaceTabsOfferTheMacsRowsInOrder() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var space = FirstSpace(device);
+
+        AssertLayout([
+            (SettingsSection.SpaceBrowsing, [
+                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
+                SettingsItem.ArchiveCurrentTabsNow
+            ]),
+            (SettingsSection.SpaceAutofill, [SettingsItem.SpaceAutofill]),
+            (SettingsSection.SpaceDownloads, [SettingsItem.AsksWhereToSaveDownloads, SettingsItem.DownloadLocation])
+        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
+        AssertLayout([
+            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
+            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords])
+        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
+    }
+
+    [Fact]
+    public void WindowsSpaceTabsLeaveOutWhatNothingOnWindowsReads() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = FirstSpace(device);
+
+        AssertLayout([
+            (SettingsSection.SpaceBrowsing, [
+                SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup,
+                SettingsItem.ArchiveCurrentTabsNow
+            ])
+        ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
+        AssertLayout([
+            (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
+            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords])
+        ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
+    }
+
+    [Fact]
+    public void APrivateWindowsSpaceOffersNoLock() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var workspace = device.Attach(TwoSpaceSession(), WorkspaceKind.Private);
+        var space = device.Session(workspace).Current.Spaces[0].Id;
+
+        var privacy = device.Query(new SettingsSpaceTabContent(SettingsSpaceTab.Privacy, workspace, space, OperatingSystemFeature.All));
+
+        Assert.Equal([SettingsSection.Keep], privacy.Sections.Select(section => section.Section));
+    }
+
+    [Fact]
+    public void TheSeparatePinnedTabsSwitchShowsOnlyInAGroupAndSaysWhatItDoes() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var primary = FirstSpace(device);
+        Assert.DoesNotContain(SpaceTab(device, SettingsSpaceTab.Browsing, primary).Sections,
+            section => section.Section == SettingsSection.SpacePinnedTabs);
+
+        var subSpace = AddSubSpace(device, primary);
+        var shared = Section(SpaceTab(device, SettingsSpaceTab.Browsing, subSpace), SettingsSection.SpacePinnedTabs);
+        var toggle = Assert.IsType<SettingsSwitchControl>(Assert.Single(shared.Rows).Control);
+        Assert.False(toggle.IsOn);
+        string name = device.Authority.Current.Space(primary)!.Settings.Name;
+        Assert.Equal(new SettingsLabelPairText(SettingsLabel.SharedPinnedTabs, name, name), shared.Footer);
+
+        device.Send(Assert.IsType<SettingsImmediateCommit>(toggle.Toggle).Intent);
+
+        var separate = Section(SpaceTab(device, SettingsSpaceTab.Browsing, subSpace), SettingsSection.SpacePinnedTabs);
+        Assert.True(Assert.IsType<SettingsSwitchControl>(Assert.Single(separate.Rows).Control).IsOn);
+        Assert.Equal(new SettingsLabelNamedText(SettingsLabel.OwnPinnedTabs, new SettingsLiteralText(name)), separate.Footer);
+        Assert.True(device.Authority.Current.Space(primary)!.Settings.SeparatesPinnedTabs);
+    }
+
+    [Fact]
+    public void ThePrivacyPageLeadsToEachSpacesPrivacyWhereSpacesHavePagesOfTheirOwn() {
+        using var mac = SettingsDevice(DevicePlatform.Desktop);
+        using var windows = SettingsDevice(DevicePlatform.Windows);
+        using var phone = SettingsDevice(DevicePlatform.Mobile);
+
+        AssertLayout([
+            (SettingsSection.SystemPermissions, [SettingsItem.SystemPermissions]),
+            (SettingsSection.SpacesPrivacy, [SettingsItem.SpacePrivacyLinks])
+        ], SettingsPage(mac, SettingsDestination.Privacy));
+        AssertLayout([(SettingsSection.SpacesPrivacy, [SettingsItem.SpacePrivacyLinks])],
+            SettingsPage(windows, SettingsDestination.Privacy));
+        AssertLayout([(SettingsSection.ChosenSpacePrivacy, [SettingsItem.ChosenSpacePrivacy])],
+            SettingsPage(phone, SettingsDestination.Privacy));
+    }
+
+    [Fact]
+    public void ThePrivacyPageListsTheWindowsSpacesAndNoOthers() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        device.Attach(TwoSpaceSession(), WorkspaceKind.Private);
+        var spaces = device.Authority.Current.Spaces;
+
+        var links = Assert.IsType<SettingsSpaceLinksControl>(Row(SettingsPage(device, SettingsDestination.Privacy),
+            SettingsItem.SpacePrivacyLinks).Control).Links;
+
+        Assert.Equal(spaces.Select(space => space.Id), links.Select(link => link.SpaceId));
+        Assert.All(links, link => Assert.Equal(SettingsSpaceTab.Privacy, link.Tab));
+        Assert.Equal(spaces.Select(space => new SettingsLiteralText(space.Settings.Name)), links.Select(link => link.Name));
+    }
+
+    #endregion
+
+    #region Actions - Commits
+
+    [Theory]
+    [MemberData(nameof(SpaceTabPlatforms))]
+    public void EveryBrowsingMenuOptionChoosesItselfAndLeavesTheOtherRows(string platformName) {
+        using var device = SettingsDevice(DevicePlatform.Named(platformName)!);
+        var space = FirstSpace(device);
+        var menus = SpaceTab(device, SettingsSpaceTab.Browsing, space).Sections.SelectMany(section => section.Rows)
+            .Where(row => row.Control is SettingsMenuControl).Select(row => row.Item).ToArray();
+        Assert.Equal([SettingsItem.SpaceSearch, SettingsItem.SpaceSearchSuggestions, SettingsItem.CurrentTabCleanup], menus);
+
+        foreach (var item in menus) {
+            int count = Menu(device, space, item).Options.Count;
+            for (int index = 0; index < count; index++) {
+                var others = menus.Where(other => other != item).ToDictionary(other => other, other => Chosen(device, space, other));
+                var option = Menu(device, space, item).Options[index];
+
+                device.Send(Assert.IsType<SettingsImmediateCommit>(option.Select).Intent);
+
+                Assert.Equal(option.Title, Menu(device, space, item).Options[Chosen(device, space, item)].Title);
+                Assert.All(others, other => Assert.Equal(other.Value, Chosen(device, space, other.Key)));
+            }
+        }
+    }
+
+    [Fact]
+    public void ArchiveNowArchivesTheSpacesTabsAndWaitsWhileTheSpaceNeverArchives() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = FirstSpace(device);
+        var archive = Row(SpaceTab(device, SettingsSpaceTab.Browsing, space), SettingsItem.ArchiveCurrentTabsNow);
+        Assert.True(archive.IsEnabled);
+        var press = Assert.IsType<SettingsActionControl>(archive.Control).Action;
+        Assert.Equal(new CleanUpCurrentTabs(device.Workspace, space), Assert.IsType<SettingsImmediateCommit>(press).Intent);
+
+        var never = Menu(device, space, SettingsItem.CurrentTabCleanup).Options
+            .Single(option => option.Title == new SettingsCurrentTabCleanupText(CurrentTabCleanup.Never));
+        device.Send(Assert.IsType<SettingsImmediateCommit>(never.Select).Intent);
+
+        Assert.False(Row(SpaceTab(device, SettingsSpaceTab.Browsing, space), SettingsItem.ArchiveCurrentTabsNow).IsEnabled);
+    }
+
+    [Fact]
+    public void AShorterRetentionAsksFirstAndALongerOneDoesNot() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = FirstSpace(device);
+        Assert.Equal(DataRetention.Forever, Kept(device, space).History);
+
+        var day = RetentionOption(device, space, SettingsItem.KeepsHistory, DataRetention.OneDay);
+        var asked = Assert.IsType<SettingsConfirmedCommit>(day.Select);
+        Assert.Equal(new SettingsLabelTextPairText(SettingsLabel.RetentionShorteningMessage,
+            new SettingsRetainedRecordsText(DataRetentionCategory.History), new SettingsDataRetentionPhraseText(DataRetention.OneDay)),
+            asked.Message);
+        Assert.Equal(new SettingsLabelNamedText(SettingsLabel.UseRetention, new SettingsDataRetentionText(DataRetention.OneDay)),
+            asked.ConfirmTitle);
+        Assert.True(asked.IsDestructive);
+        Assert.Equal(new SetSpaceRecordRetention(device.Workspace, space, DataRetentionCategory.History, DataRetention.OneDay), asked.Intent);
+        // Nothing changes until the person confirms.
+        Assert.Equal(DataRetention.Forever, Kept(device, space).History);
+
+        device.Send(asked.Intent);
+
+        var kept = Kept(device, space);
+        Assert.Equal(new DataRetentionPreferences(DataRetention.OneDay, DataRetention.Forever, DataRetention.Forever), kept);
+        var week = RetentionOption(device, space, SettingsItem.KeepsHistory, DataRetention.OneWeek);
+        device.Send(Assert.IsType<SettingsImmediateCommit>(week.Select).Intent);
+        Assert.Equal(DataRetention.OneWeek, Kept(device, space).History);
+        Assert.IsType<SettingsConfirmedCommit>(RetentionOption(device, space, SettingsItem.KeepsHistory, DataRetention.OneDay).Select);
+        Assert.IsType<SettingsConfirmedCommit>(
+            RetentionOption(device, space, SettingsItem.KeepsDownloadRecords, DataRetention.OneYear).Select);
+    }
+
+    [Fact]
+    public void AskingAboutASpaceTheWorkspaceDoesNotHoldIsRefused() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+
+        var refused = Assert.Throws<Rejected>(() =>
+            device.Query(new SettingsSpaceTabContent(SettingsSpaceTab.Browsing, device.Workspace, Guid.NewGuid(), OperatingSystemFeature.All)));
+
+        Assert.IsType<UnknownSpace>(refused.Rejection);
+    }
+
+    #endregion
+
+    #region Actions - Refreshes
+
+    /// Each change a Space's tab declares it is refreshed by comes from
+    /// something that changes what the tab shows.
+    [Fact]
+    public void EveryChangeASpacesTabDeclaresChangesWhatItShows() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var primary = FirstSpace(device);
+        var declared = typeof(SettingsSpaceTabContent).GetCustomAttribute<RefreshedByAttribute>()!.Changes;
+        List<Type> proven = [];
+        void Proves<TChange>(Guid space, SettingsSpaceTab tab, Intent intent) where TChange : Change {
+            var before = SpaceTab(device, tab, space);
+            var changes = device.Send(intent);
+            Assert.Contains(changes, change => change is TChange);
+            Assert.Contains(typeof(TChange), declared);
+            Assert.NotEqual(Layout(before), Layout(SpaceTab(device, tab, space)));
+            proven.Add(typeof(TChange));
+        }
+
+        Proves<SpaceSettingsChanged>(primary, SettingsSpaceTab.Privacy,
+            new SetSpaceRecordRetention(device.Workspace, primary, DataRetentionCategory.Archive, DataRetention.OneYear));
+        var other = SearchProviderOtherThan(device, device.Query(new SettingsPageContent(SettingsDestination.Search, device.Workspace,
+            OperatingSystemFeature.All)));
+        Proves<SearchCatalogChanged>(primary, SettingsSpaceTab.Browsing, new ChooseDefaultSearch(other));
+        Proves<DownloadPreferencesChanged>(primary, SettingsSpaceTab.Browsing,
+            new SetSpaceDownloads(new SpaceDownloadPreferences(primary, AsksWhereToSave: true, Folder: null)));
+        var window = device.Open(primary);
+        var subSpace = Guid.NewGuid();
+        Proves<SpacesChanged>(primary, SettingsSpaceTab.Browsing, new AddSubSpace(device.Workspace, window, subSpace, primary));
+        Proves<WorkspaceChanged>(primary, SettingsSpaceTab.Browsing,
+            new BeginDeletingSpace(device.Workspace, window, subSpace, Guid.NewGuid()));
+
+        Assert.Equal(declared.Order(TypeNames.Instance), proven.Order(TypeNames.Instance));
+    }
+
+    #endregion
+
+    #region Actions - Fixtures
+
+    /// The platforms whose Settings give each Space a page of tabs.
+    public static TheoryData<string> SpaceTabPlatforms => new(DevicePlatform.Desktop.Name, DevicePlatform.Windows.Name);
+
+    /// Orders types by name, so two lists of change types compare whatever
+    /// order they were declared or proven in.
+    private sealed class TypeNames : IComparer<Type> {
+        public static readonly TypeNames Instance = new();
+
+        public int Compare(Type? x, Type? y) => string.CompareOrdinal(x?.Name, y?.Name);
+    }
+
+    /// The first Space of the device's session.
+    private static Guid FirstSpace(TestDevice device) => device.Authority.Current.Spaces[0].Id;
+
+    /// `tab` of `space`'s page on a system that offers every operating-system feature.
+    private static SettingsPageContentAnswer SpaceTab(TestDevice device, SettingsSpaceTab tab, Guid space) =>
+        device.Query(new SettingsSpaceTabContent(tab, device.Workspace, space, OperatingSystemFeature.All));
+
+    /// Starts a Sub-Space after `primary`, in its group, and answers it.
+    private static Guid AddSubSpace(TestDevice device, Guid primary) {
+        var subSpace = Guid.NewGuid();
+        device.Send(new AddSubSpace(device.Workspace, device.Open(primary), subSpace, primary));
+        return subSpace;
+    }
+
+    private static SettingsMenuControl Menu(TestDevice device, Guid space, SettingsItem item) =>
+        Assert.IsType<SettingsMenuControl>(Row(SpaceTab(device, SettingsSpaceTab.Browsing, space), item).Control);
+
+    /// The index of the option `item`'s menu has chosen.
+    private static int Chosen(TestDevice device, Guid space, SettingsItem item) =>
+        Menu(device, space, item).Options.ToList().FindIndex(option => option.IsSelected);
+
+    private static DataRetentionPreferences Kept(TestDevice device, Guid space) =>
+        device.Authority.Current.Space(space)!.Settings.BrowsingPreferences.DataRetention;
+
+    private static SettingsOption RetentionOption(TestDevice device, Guid space, SettingsItem item, DataRetention retention) =>
+        Assert.IsType<SettingsMenuControl>(Row(SpaceTab(device, SettingsSpaceTab.Privacy, space), item).Control).Options
+            .Single(option => option.Title == new SettingsDataRetentionText(retention));
+
+    /// A provider the Search page's default menu offers that is not chosen now.
+    private static string SearchProviderOtherThan(TestDevice device, SettingsPageContentAnswer search) {
+        var options = Assert.IsType<SettingsMenuControl>(Row(search, SettingsItem.DefaultSearch).Control).Options;
+        var choose = Assert.IsType<SettingsImmediateCommit>(options.First(option => !option.IsSelected).Select);
+        return Assert.IsType<ChooseDefaultSearch>(choose.Intent).ProviderName;
+    }
+
+    /// Everything a page shows, as the bytes the platform receives.
+    private static byte[] Layout(SettingsPageContentAnswer page) {
+        var writer = new WireWriter();
+        ContractCodec.WriteSettingsPageContentAnswer(writer, page);
+        return writer.WrittenSpan.ToArray();
+    }
+
+    #endregion
+}

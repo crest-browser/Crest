@@ -91,6 +91,18 @@ public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsS
 /// it says.
 public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
 
+/// One row for each of the window's Spaces, in order, each of which opens
+/// that Space's own tab in Settings, as the Mac's Privacy page leads to each
+/// Space's Privacy. A page cannot list one row per Space, since a row is
+/// known by its item alone, so the Spaces travel together.
+public sealed record SettingsSpaceLinksControl(IReadOnlyList<SettingsSpaceLink> Links) : SettingsControl;
+
+/// One Space a `SettingsSpaceLinksControl` lists: the Space, its name and
+/// crest, the tab of its page pressing it opens, and the accessibility
+/// identifier the Mac's row for it ships with.
+public sealed record SettingsSpaceLink(Guid SpaceId, SettingsText Name, MenuIcon Crest, SettingsSpaceTab Tab,
+    string AccessibilityIdentifier);
+
 #endregion
 
 #region Commits
