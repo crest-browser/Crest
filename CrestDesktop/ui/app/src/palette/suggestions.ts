@@ -1,5 +1,7 @@
 import type { ShellTransport } from "@crest/core-client";
 
+import { PaletteSnapshotFixture } from "../dev-engine/PaletteSnapshotFixture";
+
 /** The longest answer the palette reads, as the Mac's BrowserSearchSuggestionClient takes. */
 const maximumResponseBytes = 64 * 1024;
 /** How long the palette waits for an answer before it keeps only its own rows. */
@@ -14,7 +16,10 @@ const maximumSuggestions = 20;
  * and reading the OpenSearch answer `[query, [suggestion, …]]`. A failed or
  * unreadable answer gives none, and the palette keeps its own rows.
  */
-export async function fetchSuggestions(shell: ShellTransport, address: string): Promise<readonly string[]> {
+export async function fetchSuggestions(
+    shell: Pick<ShellTransport, "fetchText">,
+    address: string,
+): Promise<readonly string[]> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<null>((resolve) => {
         timer = setTimeout(() => resolve(null), timeout);
@@ -46,5 +51,6 @@ export function suggestionsIn(text: string): readonly string[] {
 export function suggestionFetcher(
     shell: ShellTransport | null,
 ): ((address: string) => Promise<readonly string[]>) | undefined {
-    return shell ? (address) => fetchSuggestions(shell, address) : undefined;
+    const transport = shell ?? PaletteSnapshotFixture.requested();
+    return transport ? (address) => fetchSuggestions(transport, address) : undefined;
 }
