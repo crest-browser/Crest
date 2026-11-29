@@ -102,7 +102,8 @@ public sealed class DevicePlatform {
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
         resetsUpdateChannelWhenRepackaged: true,
-        refusesOlderDisplayedUpdate: true);
+        refusesOlderDisplayedUpdate: true,
+        defaultBrowserRequest: DefaultBrowserRequest.Direct);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -200,7 +201,8 @@ public sealed class DevicePlatform {
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: false,
-        refusesOlderDisplayedUpdate: false);
+        refusesOlderDisplayedUpdate: false,
+        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -296,7 +298,8 @@ public sealed class DevicePlatform {
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: true,
-        refusesOlderDisplayedUpdate: true);
+        refusesOlderDisplayedUpdate: true,
+        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -738,6 +741,14 @@ public sealed class DevicePlatform {
     /// platform reads.
     internal bool RefusesOlderDisplayedUpdate { get; }
 
+    /// How Crest asks to become the default browser here: the Mac asks the
+    /// system directly (CrestMac's BrowserPlatformDefaultBrowserSystem.swift:6),
+    /// iPhone and iPad open the system's Settings (CrestMobile's
+    /// BrowserPlatformDefaultBrowserSystem.swift:12), and so does Windows,
+    /// whose Default apps only the person may change (shell-transport.ts's
+    /// `openDefaultApps`). The core's own rule, which no platform reads.
+    internal DefaultBrowserRequest DefaultBrowserRequest { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -805,7 +816,8 @@ public sealed class DevicePlatform {
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
-        bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate) {
+        bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
+        DefaultBrowserRequest defaultBrowserRequest) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -905,6 +917,7 @@ public sealed class DevicePlatform {
         ListsSystemPermissions = listsSystemPermissions;
         ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
         RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
+        DefaultBrowserRequest = defaultBrowserRequest;
     }
 
     #endregion
