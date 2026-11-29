@@ -110,9 +110,6 @@ export function drawnFill(value: SpaceFill): DrawnFill {
         colors: value.colors,
         kind: SpaceGradientKind.named(value.kind) ?? SpaceGradientKind.linear,
         degrees: value.degrees,
-        isGradient: value.colors.length > 1,
-        canAddColor: value.colors.length < maximumColors,
-        canRemoveColor: value.colors.length > 1,
     };
     const textTone = DraftTone.over(first);
     if (value.colors.length < 2) return SolidDrawnFill({ picked, middle: first, textTone, label: FillLabel.color });
