@@ -1,5 +1,5 @@
 import type * as Actions from "@crest/contracts";
-import { messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
+import { GuideLabel, messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
 import { failureNotice, notices } from "../notices";
 import type { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
@@ -16,13 +16,6 @@ import type { WindowClipboard } from "../WindowClipboard";
  * what the core never offers on Windows says so if it ever arrives.
  */
 export class PracticeActionPerformer implements PlatformActionPerformer {
-    // #region Static Variables
-
-    /** What the person is told of a refused action whose rule says nothing of its own. */
-    private static readonly unexplained = "Crest couldn’t complete that. Try again.";
-
-    // #endregion
-
     // #region Variables
 
     private readonly sidebar: WindowSidebar;
@@ -118,7 +111,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     }
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        notices.post(failureNotice(messageOfRejection(action.rejection) ?? PracticeActionPerformer.unexplained));
+        notices.post(failureNotice(messageOfRejection(action.rejection) ?? GuideLabel.unexplainedFailure.text));
     }
 
     // #endregion

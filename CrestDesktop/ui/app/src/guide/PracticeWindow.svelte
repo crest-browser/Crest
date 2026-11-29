@@ -1,29 +1,8 @@
-<script lang="ts" module>
-    import type { BrandColor } from "@crest/contracts";
-    import { brand } from "@crest/design";
-
-    import { transitionStyle } from "../motion";
-
-    /** The Mac's CrestBrandPalette coral, the practice's split ring. */
-    const coral: BrandColor = {
-        red: brand.coral[0] / 255,
-        green: brand.coral[1] / 255,
-        blue: brand.coral[2] / 255,
-        alpha: 1,
-    };
-
-    function rgb(color: readonly number[]): string {
-        return `rgb(${color.join(" ")})`;
-    }
-</script>
-
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PracticeTab, type TabState } from "@crest/contracts";
+    import type { GuideChapter, TabState } from "@crest/contracts";
 
-    import { Browsing } from "../browsing";
-    import { ShortcutKeys } from "../core/ShortcutKeys";
     import type { Timing } from "../motion";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import PageColumns from "../shell/PageColumns.svelte";
@@ -33,10 +12,8 @@
     import { WindowSplitColumns } from "../shell/WindowSplitColumns";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { useCoreVersion } from "../use-core";
     import Fits from "./Fits.svelte";
-    import type { Chapter } from "./guide";
-    import type { Practice } from "./practice";
+    import type { PracticeSession } from "./PracticeSession.svelte";
     import { PracticeWindowModel } from "./PracticeWindowModel.svelte";
 
     /**
@@ -51,147 +28,37 @@
         width,
         transition,
     }: {
-        practice: Practice;
+        practice: PracticeSession;
         /** The window's menu layer, which the practice sidebar's menus open on. */
         menuLayer: MenuLayer;
-        chapter: Chapter;
+        chapter: GuideChapter;
         width: number;
         transition: Timing;
     } = $props();
 
-    const session = $derived(practice.session);
-    const splitColumns = untrack(() => new WindowSplitColumns(session));
-    // The practice's own window: its sidebar, its menus, and what performs what the core asks of it.
-    const practiceParts = new PracticeWindowModel(
-        untrack(() => practice.session),
+    const model = new PracticeWindowModel(
+        untrack(() => practice),
         untrack(() => menuLayer),
     );
-    const browsing = $derived(new Browsing(session));
-    const space = $derived.by(() => (useCoreVersion(session), practice.space));
-    const practiceWindow = $derived.by(() => (useCoreVersion(session), practice.window));
-    const roomy = $derived(width >= 620);
-    const sidebarWidth = $derived(roomy ? (chapter.showsSplit ? 220 : 285) : null);
-    // The column keeps the width it last had while it grows to fill the window, as Motion left it.
-    let keptWidth: number | null = null;
-    const columnWidth = $derived.by(() => {
-        if (sidebarWidth !== null) keptWidth = sidebarWidth;
-        return keptWidth;
-    });
-    const shownTabId = $derived.by(() => (useCoreVersion(session), practice.shownTabId));
-    const shownTabs = $derived(
-        new Map(
-            practiceWindow?.shownTabs.flatMap((shown) =>
-                shown.tabId ? [[shown.spaceId, shown.tabId] as const] : [],
-            ) ?? [],
-        ),
-    );
-    const cards = $derived.by(() => (useCoreVersion(session), practice.cards));
-    const bindings = $derived.by(() => (useCoreVersion(session), session.core.state.shortcuts?.bindings ?? []));
-
-    /** What the practice holds now, read as the core's batches change it. */
-    const tabIdOf = (tab: PracticeTab) => (useCoreVersion(session), practice.tabId(tab));
-    const canMove = (tabId: string, offset: number) => (useCoreVersion(session), practice.canMove(tabId, offset));
-
-    const keys = (name: string) => {
-        const bound = bindings.find((binding) => binding.command.name === name)?.keys;
-        return bound ? new ShortcutKeys(bound).text : null;
-    };
-    const stop = (run: () => void) => (event: MouseEvent) => {
-        event.stopPropagation();
-        run();
-    };
+    // What saves the shares a drag between the split's cards chose, as the window's split does.
+    const splitColumns = new WindowSplitColumns(model.session);
 </script>
 
-<!-- A practice tab's example page: its icon and title over what it holds, or the split lesson it teaches. -->
-{#snippet practiceDocument(tab: TabState, showsSplit: boolean)}
-    {@const isPacking = tab.id === tabIdOf(PracticeTab.packing) || tab.title === PracticeTab.packing.title}
-    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-    <div class="practice-document" data-testid="practice-document-{tab.id}" onclick={() => practice.focus(tab.id)}>
-        <div class="practice-document-title">
-            <TabIcon session={practice.session} {tab} pageId={null} size={18} />
-            <span>{tab.displayTitle}</span>
-        </div>
-        <hr />
-        <div class="practice-document-body">
-            {#if showsSplit}
-                {@render splitInstructions(tab, isPacking)}
-            {:else if isPacking}
-                <h3 class="practice-display packing">Packing list</h3>
-                {#each ["Walking shoes", "Water bottle", "Trail map"] as item (item)}
-                    <span class="practice-check"><SymbolIcon name="checkmark.circle" size={13} />{item}</span>
-                {/each}
-            {:else}
-                <span class="practice-art sage"><SymbolIcon name="mountain.2" size={54} strokeWidth={0.75} /></span>
-                <h3 class="practice-display trail">Weekend trail guide</h3>
-                <p class="practice-secondary">Distance: 4.2 miles<br />Duration: 2 hours<br />Route: lakeside loop</p>
-            {/if}
-        </div>
-        <span class="practice-document-label">{showsSplit ? "Split View practice" : "Example page"}</span>
-    </div>
-{/snippet}
-
-{#snippet pair(left: string, right: string, does: string)}
-    {@const first = keys(left)}
-    {@const second = keys(right)}
-    {#if first && second}
-        <p class="practice-shortcut">{first} / {second} {does}</p>
+{#snippet sampleDocument(tab: TabState)}
+    {@const doc = model.documentFor(tab)}
+    {#if doc.symbol}
+        <span class="practice-art sage"><SymbolIcon name={doc.symbol} size={54} strokeWidth={0.75} /></span>
     {/if}
-{/snippet}
-
-<!-- What the Split View chapter teaches on each card: to make a split, to rearrange its cards, and to focus one. -->
-{#snippet splitInstructions(tab: TabState, isPacking: boolean)}
-    {#if cards.tabIds.length < 2}
-        <span class="practice-art sky"><SymbolIcon name="rectangle.split.2x1" size={44} strokeWidth={0.75} /></span>
-        <h3 class="practice-display">Drag another tab here</h3>
-        <p class="practice-lead">
-            Drag Packing list from the sidebar onto this page. Or right-click it and choose Split with Current Tab.
-        </p>
-        <span>
-            <button
-                type="button"
-                class="setup-button primary"
-                data-testid="guide-make-split"
-                onclick={(event) => {
-                    event.stopPropagation();
-                    void practice.makeSplit();
-                }}
-            >
-                <SymbolIcon name="plus.rectangle.on.rectangle" size={13} />Add Packing list
-            </button>
-        </span>
-    {:else if isPacking}
-        <span class="practice-art sage"><SymbolIcon name="arrow.left.arrow.right" size={32} strokeWidth={1.25} /></span>
-        <h3 class="practice-display small">Rearrange cards</h3>
-        <p class="practice-secondary">Move this card to either side.</p>
-        {#key tab.id}
-            <Fits>
-                {#snippet wide()}{@render moveButtons(tab)}{/snippet}
-                {#snippet narrow()}{@render moveButtons(tab)}{/snippet}
-            </Fits>
-        {/key}
-        {@render pair("moveSplitCardLeft", "moveSplitCardRight", "moves the focused card.")}
-    {:else}
-        <span class="practice-art sky"><SymbolIcon name="cursorarrow" size={32} strokeWidth={1.25} /></span>
-        <h3 class="practice-display small">Choose the focused card</h3>
+    <h3 class={doc.showsSplitRearrange ? "practice-display packing" : "practice-display trail"}>{doc.heading}</h3>
+    {#if doc.detail}
         <p class="practice-secondary">
-            Click either card. Its border shows which page receives your keyboard commands.
+            {#each model.detailLines(doc) as line, index (line)}{#if index > 0}<br />{/if}{line}{/each}
         </p>
-        <span>
-            <button
-                type="button"
-                class="setup-button secondary"
-                data-testid="guide-focus-{tab.id}"
-                onclick={stop(() => practice.focus(tab.id))}
-            >
-                <SymbolIcon name="cursorarrow.click" size={13} />Focus this card
-            </button>
-        </span>
-        {@render pair("focusPreviousSplitCard", "focusNextSplitCard", "focuses the previous or next card.")}
-        <hr />
-        <p class="practice-secondary small">
-            To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also
-            be changed in Settings.
-        </p>
+    {/if}
+    {#if doc.itemSymbol}
+        {#each doc.items as item (item.name)}
+            <span class="practice-check"><SymbolIcon name={doc.itemSymbol} size={13} />{item.text}</span>
+        {/each}
     {/if}
 {/snippet}
 
@@ -199,40 +66,128 @@
     <button
         type="button"
         class="setup-button secondary"
-        disabled={!canMove(tab.id, -1)}
+        disabled={!model.canMove(tab.id, -1)}
         data-testid="guide-move-left"
-        onclick={stop(() => void practice.move(tab.id, -1))}
+        onclick={(event) => model.moveCard(event, tab.id, -1)}
     >
-        <SymbolIcon name="arrow.left" size={13} />Move left
+        <SymbolIcon name="arrow.left" size={13} />{model.moveLeftTitle}
     </button>
     <button
         type="button"
         class="setup-button secondary"
-        disabled={!canMove(tab.id, 1)}
+        disabled={!model.canMove(tab.id, 1)}
         data-testid="guide-move-right"
-        onclick={stop(() => void practice.move(tab.id, 1))}
+        onclick={(event) => model.moveCard(event, tab.id, 1)}
     >
-        <SymbolIcon name="arrow.right" size={13} />Move right
+        <SymbolIcon name="arrow.right" size={13} />{model.moveRightTitle}
     </button>
 {/snippet}
 
-{#if space && practiceWindow}
+{#snippet splitPrompt()}
+    <span class="practice-art sky"><SymbolIcon name="rectangle.split.2x1" size={44} strokeWidth={0.75} /></span>
+    <h3 class="practice-display">{model.splitPromptTitle}</h3>
+    <p class="practice-lead">{model.splitPromptDetail}</p>
+    <span>
+        <button
+            type="button"
+            class="setup-button primary"
+            data-testid="guide-make-split"
+            onclick={(event) => model.makeSplit(event)}
+        >
+            <SymbolIcon name={model.makeSplitAction.symbol} size={13} />{model.makeSplitAction.title}
+        </button>
+    </span>
+{/snippet}
+
+{#snippet splitRearrange(tab: TabState)}
+    <span class="practice-art sage"><SymbolIcon name="arrow.left.arrow.right" size={32} strokeWidth={1.25} /></span>
+    <h3 class="practice-display small">{model.splitRearrangeTitle}</h3>
+    <p class="practice-secondary">{model.splitRearrangeDetail}</p>
+    {#key tab.id}
+        <Fits>
+            {#snippet wide()}{@render moveButtons(tab)}{/snippet}
+            {#snippet narrow()}{@render moveButtons(tab)}{/snippet}
+        </Fits>
+    {/key}
+    {#if model.moveShortcutText}
+        <p class="practice-shortcut">{model.moveShortcutText}</p>
+    {/if}
+{/snippet}
+
+{#snippet splitFocus(tab: TabState)}
+    <span class="practice-art sky"><SymbolIcon name="cursorarrow" size={32} strokeWidth={1.25} /></span>
+    <h3 class="practice-display small">{model.splitFocusTitle}</h3>
+    <p class="practice-secondary">{model.splitFocusDetail}</p>
+    <span>
+        <button
+            type="button"
+            class="setup-button secondary"
+            data-testid="guide-focus-{tab.id}"
+            onclick={(event) => model.focusCard(event, tab.id)}
+        >
+            <SymbolIcon name="cursorarrow.click" size={13} />{model.focusThisCardTitle}
+        </button>
+    </span>
+    {#if model.focusShortcutText}
+        <p class="practice-shortcut">{model.focusShortcutText}</p>
+    {/if}
+    <hr />
+    <p class="practice-secondary small">{model.splitHoverNote}</p>
+{/snippet}
+
+{#snippet splitCardGuide(tab: TabState)}
+    {#if model.showsSplitRearrange(tab)}
+        {@render splitRearrange(tab)}
+    {:else}
+        {@render splitFocus(tab)}
+    {/if}
+{/snippet}
+
+{#snippet splitInstructions(tab: TabState)}
+    {#if model.needsSecondSplitCard}
+        {@render splitPrompt()}
+    {:else}
+        {@render splitCardGuide(tab)}
+    {/if}
+{/snippet}
+
+{#snippet practiceDocument(tab: TabState)}
+    <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+    <div class="practice-document" data-testid="practice-document-{tab.id}" onclick={() => model.focusTab(tab.id)}>
+        <div class="practice-document-title">
+            <TabIcon session={model.session} {tab} pageId={null} size={18} />
+            <span>{tab.displayTitle}</span>
+        </div>
+        <hr />
+        <div class="practice-document-body">
+            {#if chapter.showsSplit}
+                {@render splitInstructions(tab)}
+            {:else}
+                {@render sampleDocument(tab)}
+            {/if}
+        </div>
+        <span class="practice-document-label">{model.documentLabel(chapter)}</span>
+    </div>
+{/snippet}
+
+{#if model.space && model.window}
+    {@const space = model.space}
     <div class="practice-window" data-practice-window="true" data-testid="practice-window">
         <div class="practice-window-chrome">
             <span class="practice-window-dots" aria-hidden="true">
-                <span style:background={rgb(brand.coral)}></span>
-                <span style:background={rgb(brand.butter)}></span>
-                <span style:background={rgb(brand.sage)}></span>
+                {#each PracticeWindowModel.chromeDots as color (color)}
+                    <span style:background={color}></span>
+                {/each}
             </span>
-            <span class="practice-window-title"><SymbolIcon name="leaf" size={12} />Practice window</span>
-            <span class="practice-window-brand">Crest</span>
+            <span class="practice-window-title"><SymbolIcon name="leaf" size={12} />{model.windowTitle}</span>
+            <span class="practice-window-brand">{model.brandName}</span>
         </div>
         <div class="practice-window-body">
             <div
                 class="practice-sidebar-column"
-                style:width={columnWidth === null ? undefined : `${columnWidth}px`}
-                style:flex-grow={sidebarWidth === null ? 1 : 0}
-                style:transition="{transitionStyle('width', transition)}, {transitionStyle('flex-grow', transition)}"
+                style:width={model.columnWidthStyle(width, chapter)}
+                style:flex-grow={model.columnFlexGrow(width, chapter)}
+                style:transition={model.sidebarTransition(transition)}
             >
                 <div class="practice-sidebar-header">
                     <SpaceIdentityIcon
@@ -242,50 +197,50 @@
                         size={30}
                     />
                     <span>
-                        <strong>Practice</strong>
-                        <small>Your example Space</small>
+                        <strong>{model.spaceTitle}</strong>
+                        <small>{model.spaceSubtitle}</small>
                     </span>
                 </div>
                 <Sidebar
-                    {session}
-                    {browsing}
+                    session={model.session}
+                    browsing={model.browsing}
                     {space}
                     spaces={[space]}
-                    {shownTabId}
-                    {shownTabs}
+                    shownTabId={model.shownTabId}
+                    shownTabs={model.shownTabs}
                     page={null}
-                    pagesByTab={new Map()}
+                    pagesByTab={model.emptyPages}
                     showsNavigation={false}
                     permission={null}
                     downloads={null}
                     docked
-                    windowSidebar={practiceParts.sidebar}
-                    sidebarMenus={practiceParts.menus}
-                    onToggleDock={() => {}}
-                    practice={{ openExampleTab: () => practice.openExampleTab() }}
+                    windowSidebar={model.sidebar}
+                    sidebarMenus={model.menus}
+                    onToggleDock={() => model.ignoreDockToggle()}
+                    practice={model.practice}
                 />
             </div>
-            {#if roomy || chapter.showsSplit}
+            {#if model.showsDocumentArea(width, chapter)}
                 <div class="practice-document-area">
-                    {#if cards.tabIds.length === 0}
+                    {#if model.showsClearedState}
                         <div class="practice-unavailable" data-testid="practice-cleared">
                             <SymbolIcon name="sun.max" size={34} />
-                            <strong>Open tabs cleared</strong>
-                            <span>Your pinned and saved tabs are still in the sidebar.</span>
+                            <strong>{model.clearedTitle}</strong>
+                            <span>{model.clearedDetail}</span>
                         </div>
                     {:else}
                         <PageColumns
                             {splitColumns}
-                            {cards}
-                            focusedTabId={shownTabId}
-                            accent={coral}
+                            cards={model.cards}
+                            focusedTabId={model.shownTabId}
+                            accent={PracticeWindowModel.coral}
                             interactive
-                            onFocus={(tabId: string, byPointer: boolean) => !byPointer && practice.focus(tabId)}
+                            onFocus={(tabId: string, byPointer: boolean) => model.focusColumn(tabId, byPointer)}
                         >
                             {#snippet renderCard(tabId: string)}
-                                {@const tab = space.tabs.find((candidate) => candidate.id === tabId)}
+                                {@const tab = model.tabIn(space, tabId)}
                                 {#if tab}
-                                    {@render practiceDocument(tab, chapter.showsSplit)}
+                                    {@render practiceDocument(tab)}
                                 {/if}
                             {/snippet}
                         </PageColumns>
@@ -293,14 +248,13 @@
                 </div>
             {/if}
         </div>
-        <!-- What the practice sidebar asks, such as before a folder goes, over the practice window as over a real one. -->
-        {#if practiceParts.sidebar.dialog}
+        {#if model.sidebar.dialog}
             <SidebarDialogLayer
-                {session}
-                dialog={practiceParts.sidebar.dialog}
-                onDone={() => practiceParts.sidebar.answered()}
+                session={model.session}
+                dialog={model.sidebar.dialog}
+                onDone={() => model.finishDialog()}
             />
         {/if}
-        <QuestionSheets questions={practiceParts.questions} />
+        <QuestionSheets questions={model.questions} />
     </div>
 {/if}

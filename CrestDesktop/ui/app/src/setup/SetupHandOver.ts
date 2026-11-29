@@ -1,7 +1,7 @@
 import { FinishSetup, type SetupFinishMove, ShowSpace } from "@crest/contracts";
 
 import { openHeldLaunch, type Session } from "../boot";
-import { openGettingStarted } from "../guide/guide";
+import { GettingStartedGuide } from "../guide/GettingStartedGuide.svelte";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 
 /** The move from Setup into the browser window, as the Mac's BrowserSetupFinish opens Crest. */
@@ -42,7 +42,7 @@ export class SetupHandOver {
         if (held) await openHeldLaunch(this.session, guideSpaceId);
         if (!held && guideSpaceId)
             await core.send(ShowSpace({ windowId, spaceId: guideSpaceId })).catch(() => undefined);
-        if (guideSpaceId) await openGettingStarted(this.session, guideSpaceId);
+        if (guideSpaceId) await GettingStartedGuide.open(this.session, guideSpaceId);
         this.launcher.handOver();
     }
 

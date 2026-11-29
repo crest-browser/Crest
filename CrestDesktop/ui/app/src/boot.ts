@@ -46,7 +46,7 @@ import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
 import { startFilterListUpdates } from "./filter-lists";
-import { registerPracticeTabs } from "./guide/practice";
+import { PracticeSession } from "./guide/PracticeSession.svelte";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { touchpadPhases } from "./spaces/space-pager";
@@ -62,6 +62,8 @@ export interface CoreConnection {
 
 /** What a window is opened over. */
 export interface Session extends CoreConnection {
+    /** The device platform this host runs on, carrying platform capability facts from the core. */
+    readonly platform: DevicePlatform;
     /** This device's appearance, kept current from the core's `DeviceAppearanceChanged`. */
     readonly appearance: WindowAppearance;
     /** Cached favicon and site-theme colors answered by the core for pinned tiles. */
@@ -282,7 +284,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         if (comparison) {
             const practice = core.state.workspaces.get(workspace.workspaceId);
             const first = practice?.order[0];
-            if (first) registerPracticeTabs(practice?.spaces.get(first));
+            if (first) PracticeSession.registerTabs(practice?.spaces.get(first));
             await showStartPage(core, workspace.workspaceId, windowId);
         }
     }
@@ -302,6 +304,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     if (guests) bridge?.comparisonReady();
     return {
         core,
+        platform: configuration.platform,
         appearance,
         faviconColors,
         paints,
