@@ -1930,6 +1930,8 @@ class SceneCatalog {
             );
         }
 
+        list.push(...this.searchSettingsScenes());
+
         list.push(
             new Scene("find-bar", ColorScheme.light, async (page) => {
                 await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
@@ -2054,6 +2056,7 @@ class SceneCatalog {
         list.push(...this.spaceQuestionScenes());
         list.push(...this.bridgeFidelityScenes());
         list.push(...this.wholeSurfaceScenes());
+        list.push(...this.searchSettingsWaitingScenes());
         list.push(...this.aboutAndAdvancedScenes());
         return list;
     }
@@ -3988,6 +3991,198 @@ class SceneCatalog {
                     `Boolean(document.querySelector(".setup-window")) && ${setupPage} === "Spaces"`,
                     10_000,
                     "Setup opened on Spaces",
+                );
+                await page.waitUntilIdle();
+            }),
+        ];
+    }
+
+    // #endregion
+
+    // #region Actions - Search Settings Scenes
+
+    /**
+     * Scenes of the Search page, from the Links page the scenes before left: the page, each of its
+     * menus open, a switch turned, the layout changed, the palette's sections, and the question asked
+     * before clearing what the palette learned, cancelled. Each puts back what it changed.
+     */
+    searchSettingsScenes() {
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const row = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const navRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const group = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-group`)})].find((candidate) => candidate.querySelector("h3")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const button = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `(Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1")`;
+        const layoutChoice = (checked) =>
+            `(${row("Layout")})?.querySelector('[role="radio"][aria-checked="${checked}"]')`;
+        const search = {
+            async show(page, title) {
+                await page.clickElement(navRow(title), `settings nav "${title}"`);
+                await page.waitForCondition(
+                    `(${navRow(title)})?.getAttribute("aria-current") === "true"`,
+                    10_000,
+                    `settings page "${title}" selected`,
+                );
+                await page.waitUntilIdle();
+            },
+            /**
+             * Opens the row's menu where it opens on the window's menu layer; a native menu opens outside
+             * the page, where no capture sees it, so that row is left as it is.
+             */
+            async openMenu(page, title) {
+                const trigger = `(${row(title)})?.querySelector(".settings-select-trigger")`;
+                const layered = await page.evaluate(`Boolean(${trigger})`);
+                if (layered) {
+                    await page.clickElement(trigger, `menu "${title}"`);
+                    await page.waitForMenu(1);
+                }
+                await page.waitUntilIdle();
+            },
+            async closeMenu(page) {
+                const open = await page.evaluate(`Boolean(document.querySelector('[role="menu"]'))`);
+                if (!open) return;
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu closed");
+                await page.waitUntilIdle();
+            },
+            async toggle(page, title) {
+                const control = `(${row(title)})?.querySelector('button[role="switch"]')`;
+                const was = await page.evaluate(`${control}?.getAttribute("aria-checked")`);
+                await page.clickElement(control, `switch "${title}"`);
+                await page.waitForCondition(
+                    `${control}?.getAttribute("aria-checked") !== ${JSON.stringify(was)}`,
+                    5000,
+                    `switch "${title}" turned`,
+                );
+                await page.waitUntilIdle();
+            },
+            /** Chooses the layout not chosen now, and waits until the row shows it chosen. */
+            async chooseOtherLayout(page) {
+                const other = await page.evaluate(`${layoutChoice(false)}?.textContent?.trim() ?? null`);
+                if (!other) throw new Error('No other choice in "Layout"');
+                await page.clickElement(layoutChoice(false), `layout "${other}"`);
+                await page.waitForCondition(
+                    `${layoutChoice(true)}?.textContent?.trim() === ${JSON.stringify(other)}`,
+                    5000,
+                    `layout "${other}" chosen`,
+                );
+                await page.waitUntilIdle();
+            },
+        };
+
+        return [
+            new Scene("settings-search-page", ColorScheme.light, async (page) => {
+                await search.show(page, "Search");
+            }),
+
+            new Scene("settings-search-default-menu", ColorScheme.light, async (page) => {
+                await search.openMenu(page, "Default search");
+            }),
+
+            new Scene("settings-search-private-menu", ColorScheme.light, async (page) => {
+                await search.closeMenu(page);
+                await search.openMenu(page, "Private windows");
+            }),
+
+            new Scene("settings-search-space-menu", ColorScheme.light, async (page) => {
+                await search.closeMenu(page);
+                await search.openMenu(page, "Space to search providers");
+            }),
+
+            new Scene("settings-search-switch-off", ColorScheme.light, async (page) => {
+                await search.closeMenu(page);
+                await search.toggle(page, "Top Hit");
+            }),
+
+            new Scene("settings-search-layout-changed", ColorScheme.light, async (page) => {
+                await search.toggle(page, "Top Hit");
+                await search.chooseOtherLayout(page);
+            }),
+
+            new Scene("settings-search-sections", ColorScheme.light, async (page) => {
+                await search.chooseOtherLayout(page);
+                await page.evaluate(`(${group("Sections")})?.scrollIntoView({ block: "start" }) ?? true`);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-search-clear-asked", ColorScheme.light, async (page) => {
+                await page.clickElement(button("Clear Learned Choices…"), 'button "Clear Learned Choices…"');
+                // The question shows on the window's sheet, or, on the page drawn by hand, in the row itself.
+                await page.waitForCondition(`${sheetShown} || Boolean(${button("Cancel")})`, 5000, "the question asked");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-search-clear-cancelled", ColorScheme.light, async (page) => {
+                const onSheet = await page.evaluate(`Boolean(${sheet})`);
+                if (onSheet) {
+                    await page.clickElement(`${sheet}?.querySelector('[data-answer="cancel"]')`, 'question "Cancel"');
+                    await page.waitForCondition(`!document.querySelector('.sheet-backdrop')`, 10_000, "question closed");
+                } else {
+                    await page.clickElement(button("Cancel"), 'button "Cancel"');
+                }
+                await page.waitForCondition(`Boolean(${button("Clear Learned Choices…")})`, 5000, "nothing cleared");
+                await page.waitUntilIdle();
+            }),
+
+        ];
+    }
+
+    /**
+     * The Search page asked from Links while the core's answers wait, on the delayed interface the
+     * whole-surface scenes left: Links stays whole until Search is in (the page drawn by hand asks
+     * nothing and shows at once), then Search shows whole once the answers are released.
+     */
+    searchSettingsWaitingScenes() {
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const delayed = "window.crestAnswerDelay";
+        const palette = '[role="dialog"][aria-label="Command Palette"]';
+        const row = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const navRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const heading = `document.querySelector(${JSON.stringify(`${live} .settings-page-header h2`)})?.textContent?.trim()`;
+        return [
+            new Scene("settings-search-waiting", ColorScheme.light, async (page) => {
+                await this.dismissPalette(page);
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(palette)})`, 5000, "palette closed");
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForCondition(`Boolean(document.querySelector(${JSON.stringify(live)}))`, 10_000, "Settings shown");
+                await page.clickElement(navRow("Links"), 'settings nav "Links"');
+                await page.waitForCondition(
+                    `${heading} === "Links" && Boolean(${row("Open in")})`,
+                    10_000,
+                    "Links shown whole",
+                );
+                await page.waitUntilIdle();
+                await page.waitForCondition(`(window.crestRefreshCheck?.pending ?? 0) === 0`, 5000, "refresh checks done");
+                await page.evaluate(`(() => { window.crestRefreshCheck.enabled = false; ${delayed}.hold(); return true; })()`);
+                await page.clickElement(navRow("Search"), 'settings nav "Search"');
+                await page.waitForCondition(
+                    `${delayed}.heldAnswers > 0 || ${heading} === "Search"`,
+                    10_000,
+                    "Search asked or shown",
+                );
+                const held = await page.evaluate(`${delayed}.heldAnswers > 0`);
+                if (held) {
+                    const whole = await page.evaluate(`${heading} === "Links" && Boolean(${row("Open in")})`);
+                    if (!whole) throw new Error("Links did not stay whole while Search was asked");
+                } else {
+                    await page.waitUntilIdle();
+                }
+            }),
+
+            new Scene("settings-search-shown", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => { ${delayed}.release(); window.crestRefreshCheck.enabled = true; return true; })()`);
+                await page.waitForCondition(
+                    `${heading} === "Search" && Boolean(${row("Default search")}) && Boolean(${row("Layout")})`,
+                    10_000,
+                    "Search shown whole",
                 );
                 await page.waitUntilIdle();
             }),
