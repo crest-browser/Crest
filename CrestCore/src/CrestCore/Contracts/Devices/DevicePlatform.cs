@@ -49,7 +49,12 @@ public sealed class DevicePlatform {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true);
+        supportsExtensionSidePanels: true,
+        supportsKeyboardShortcuts: true,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -94,7 +99,12 @@ public sealed class DevicePlatform {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true);
+        supportsExtensionSidePanels: true,
+        supportsKeyboardShortcuts: false,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: false,
+        listsSpacesInSettings: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -137,7 +147,12 @@ public sealed class DevicePlatform {
         supportsPrinting: false,
         supportsPageQrCode: false,
         supportsExtensionPopupCycling: false,
-        supportsExtensionSidePanels: false);
+        supportsExtensionSidePanels: false,
+        supportsKeyboardShortcuts: true,
+        supportsCloudSync: false,
+        supportsAutofill: false,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -282,6 +297,24 @@ public sealed class DevicePlatform {
     /// Whether the platform hosts extension side panels in a window.
     public bool SupportsExtensionSidePanels { get; }
 
+    /// Whether the platform offers rebindable keyboard shortcuts in Settings.
+    public bool SupportsKeyboardShortcuts { get; }
+
+    /// Whether the platform syncs browsing data through iCloud.
+    public bool SupportsCloudSync { get; }
+
+    /// Whether the platform offers Crest's passwords, passkeys, addresses, and
+    /// payment cards autofill.
+    public bool SupportsAutofill { get; }
+
+    /// Whether the platform hosts an engine feature-flags settings page.
+    public bool SupportsFeatureFlags { get; }
+
+    /// Whether Settings lists each Space in its sidebar between the leading
+    /// and trailing destination groups and opens a Space on tabbed pages,
+    /// rather than listing Spaces and Extensions as rows in one destination list.
+    public bool ListsSpacesInSettings { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -306,7 +339,9 @@ public sealed class DevicePlatform {
         bool supportsDeveloperToolbar, bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
         bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar, bool supportsPrivateWindows, bool supportsLocalFiles,
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
-        bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels) {
+        bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
+        bool supportsKeyboardShortcuts, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
+        bool listsSpacesInSettings) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -347,6 +382,11 @@ public sealed class DevicePlatform {
         SupportsPageQrCode = supportsPageQrCode;
         SupportsExtensionPopupCycling = supportsExtensionPopupCycling;
         SupportsExtensionSidePanels = supportsExtensionSidePanels;
+        SupportsKeyboardShortcuts = supportsKeyboardShortcuts;
+        SupportsCloudSync = supportsCloudSync;
+        SupportsAutofill = supportsAutofill;
+        SupportsFeatureFlags = supportsFeatureFlags;
+        ListsSpacesInSettings = listsSpacesInSettings;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
