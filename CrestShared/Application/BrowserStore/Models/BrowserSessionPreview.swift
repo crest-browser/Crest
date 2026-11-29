@@ -75,6 +75,9 @@ extension BrowserSessionPreview {
 
 extension SpaceSettings {
     /// These settings with `customization`'s name, symbol, accent and look.
+    /// The paint the core resolved stays the settings' own: nothing on Apple
+    /// platforms draws from it yet, and a preview that does must ask the core
+    /// for the customized look's paint.
     fileprivate func wearing(_ customization: SpaceCustomization) -> SpaceSettings {
         SpaceSettings(
             name: customization.name, symbol: customization.symbol, accent: customization.accent,
@@ -83,7 +86,7 @@ extension SpaceSettings {
             isSavedTabsExpanded: isSavedTabsExpanded, savedTabsExpansionModifiedAt: savedTabsExpansionModifiedAt,
             credentialsEnabledModifiedAt: credentialsEnabledModifiedAt, accessPolicyModifiedAt: accessPolicyModifiedAt,
             separatesPinnedTabs: separatesPinnedTabs, separatesPinnedTabsModifiedAt: separatesPinnedTabsModifiedAt,
-            protectionModifiedAt: protectionModifiedAt, look: customization.branding,
+            protectionModifiedAt: protectionModifiedAt, look: customization.branding, paint: paint,
             requiresAuthentication: requiresAuthentication)
     }
 }
