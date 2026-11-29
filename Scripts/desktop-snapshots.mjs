@@ -228,6 +228,8 @@ class KeySpec {
     static altOne = new KeySpec("1", "Digit1", 0x31, 1);
     static altTwo = new KeySpec("2", "Digit2", 0x32, 1);
     static ctrlShiftC = new KeySpec("C", "KeyC", 0x43, 10);
+    static arrowDown = new KeySpec("ArrowDown", "ArrowDown", 0x28, 0);
+    static letterD = new KeySpec("d", "KeyD", 0x44, 0);
 
     // #endregion
 
@@ -1184,9 +1186,16 @@ class Page {
         throw new Error(`Could not locate visible element: ${label}`);
     }
 
-    async clickPoint(x, y, button = "left") {
+    async clickPoint(x, y, button = "left", modifiers = 0) {
         const buttons = button === "right" ? 2 : 1;
-        await this.client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none", buttons: 0 });
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x,
+            y,
+            button: "none",
+            buttons: 0,
+            modifiers,
+        });
         await this.client.send("Input.dispatchMouseEvent", {
             type: "mousePressed",
             x,
@@ -1194,6 +1203,7 @@ class Page {
             button,
             buttons,
             clickCount: 1,
+            modifiers,
         });
         await this.client.send("Input.dispatchMouseEvent", {
             type: "mouseReleased",
@@ -1202,6 +1212,7 @@ class Page {
             button,
             buttons: 0,
             clickCount: 1,
+            modifiers,
         });
     }
 
@@ -1213,6 +1224,15 @@ class Page {
     async rightClickElement(locatorExpression, label) {
         const point = await this.centerOf(locatorExpression, label);
         await this.clickPoint(point.x, point.y, "right");
+    }
+
+    /**
+     * Clicks the element while Shift is held, as a click that selects the sidebar's rows from the one
+     * selected to it. Ctrl would do on Windows, but a Ctrl click on the Mac is a right click.
+     */
+    async shiftClickElement(locatorExpression, label) {
+        const point = await this.centerOf(locatorExpression, label);
+        await this.clickPoint(point.x, point.y, "left", 8);
     }
 
     async clickSelector(selector) {
@@ -1546,6 +1566,7 @@ class SceneCatalog {
         );
 
         list.push(...this.commandScenes());
+        list.push(...this.menuScenes());
         return list;
     }
 
@@ -1719,6 +1740,118 @@ class SceneCatalog {
                     5000,
                     "second Space shown",
                 );
+            }),
+        ];
+    }
+
+    /**
+     * Scenes of the sidebar's menus, each from what the scene before left: a folder's, the
+     * selection's, a tab's Move to Space submenu, a split's header, the sidebar's empty area, a menu
+     * the arrows moved through, and a row chosen from the keyboard. They start back in the first
+     * Space, which the Space scenes before them left for the second.
+     */
+    menuScenes() {
+        const gamma = OfflineFixtures.pages[2];
+        const beta = OfflineFixtures.pages[1];
+        const folder = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const menuGone = `!document.querySelector('[role="menu"]')`;
+        const selectedRows = `document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row.unit-selected').length`;
+        return [
+            new Scene("folder-context-menu", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.altOne);
+                await page.waitForCondition(`Boolean(${this.sidebarTabLocator(beta.host)})`, 5000, "first Space shown");
+                await this.selectSidebarTab(page, gamma.host);
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, beta.host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Add to Current Tabs Folder");
+                await page.waitForMenu(2);
+                await page.clickMenuItem("New Folder");
+                await page.waitForCondition(`Boolean(${folder})`, 5000, "new folder");
+                await page.waitUntilIdle();
+                // The core names a new folder as it names a new group, so its name may be editing: leaving the
+                // field keeps the name, where a key would go on to headless Chrome once the field has gone.
+                await page.focusWindow();
+                await page.waitForCondition(`!${folder}.querySelector("input")`, 5000, "folder named");
+                await page.waitUntilIdle();
+                await page.rightClickElement(folder, "New Folder");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("selection-batch-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await this.selectSidebarTab(page, gamma.host);
+                await page.waitUntilIdle();
+                await page.shiftClickElement(this.sidebarTabLocator(beta.host), `tab "${beta.host}"`);
+                await page.waitForCondition(`${selectedRows} === 2`, 5000, "two tabs selected");
+                await this.rightClickSidebarTab(page, beta.host);
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("tab-move-to-space-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await this.selectSidebarTab(page, gamma.host);
+                await page.waitForCondition(`${selectedRows} === 0`, 5000, "selection let go");
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, gamma.host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Move to Space");
+                await page.waitForMenu(2);
+            }),
+
+            new Scene("split-group-context-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, beta.host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Split with Current Tab");
+                const header = `document.querySelector('.space-page:not([aria-hidden]) .split-header')`;
+                await page.waitForCondition(`Boolean(${header})`, 5000, "split made");
+                await page.waitUntilIdle();
+                await page.rightClickElement(header, "split header");
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("sidebar-background-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.waitUntilIdle();
+                await this.rightClickSidebarBackground(page);
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("menu-keyboard-navigation", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(menuGone, 5000, "menu dismissal");
+                await page.waitUntilIdle();
+                await this.rightClickSidebarTab(page, gamma.host);
+                await page.waitForMenu(1);
+                await page.press(KeySpec.arrowDown);
+                await page.press(KeySpec.arrowDown);
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('[role="menu"] .context-menu-item.highlighted'))`,
+                    5000,
+                    "highlighted row",
+                );
+            }),
+
+            new Scene("menu-keyboard-choose", ColorScheme.light, async (page) => {
+                const highlighted = `document.querySelector('[role="menu"] .context-menu-item.highlighted .context-menu-title')`;
+                const gammaRows = `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].filter((el) => el.textContent?.includes(${JSON.stringify(gamma.host)})).length`;
+                await page.press(KeySpec.letterD);
+                await page.waitForCondition(
+                    `${highlighted}?.textContent?.trim() === "Duplicate Tab"`,
+                    5000,
+                    "Duplicate Tab highlighted",
+                );
+                await page.press(KeySpec.enter);
+                await page.waitForCondition(`${menuGone} && ${gammaRows} === 2`, 5000, "tab duplicated");
             }),
         ];
     }
