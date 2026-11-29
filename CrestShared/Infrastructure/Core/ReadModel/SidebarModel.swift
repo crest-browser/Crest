@@ -49,8 +49,10 @@ final class SidebarModel {
     /// order. Reading it observes every list it names.
     func outline(folders: [FolderStateModel]) -> SidebarOutline {
         SidebarOutline(
-            lists: TabPlacement.all.map { SidebarList(section: $0, folderID: nil, rows: section($0).rows) }
-                + folders.map { SidebarList(section: $0.location, folderID: $0.id, rows: inside($0.id).rows) })
+            lists: TabPlacement.all.map { SidebarList(section: $0, folderID: nil, rows: section($0).rows, tabCount: 0) }
+                + folders.map {
+                    SidebarList(section: $0.location, folderID: $0.id, rows: inside($0.id).rows, tabCount: 0)
+                })
     }
 
     // MARK: - Actions - Changes

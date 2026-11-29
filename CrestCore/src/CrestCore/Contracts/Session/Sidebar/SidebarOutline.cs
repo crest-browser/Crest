@@ -47,7 +47,7 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
         ArgumentNullException.ThrowIfNull(folders);
         var nodes = FolderNodes(folders);
         var insides = new Dictionary<Guid, List<SidebarRow>>();
-        var lists = new List<SidebarList>(TabPlacement.All.Count + folders.Count);
+        var tops = new List<(TabPlacement Section, IReadOnlyList<SidebarRow> Rows)>(TabPlacement.All.Count);
         foreach (var section in TabPlacement.All) {
             var listed = new List<TabState>();
             foreach (var tab in tabs)
@@ -56,13 +56,45 @@ public sealed record SidebarOutline(IReadOnlyList<SidebarList> Lists) {
             IReadOnlyList<SidebarRow> top = section.HoldsFolders
                 ? [.. Nest(section, items, listed, nodes, insides)]
                 : [.. items.Select(item => item.Row(parentFolderId: null, depth: 0))];
-            lists.Add(new SidebarList(section, FolderId: null, top));
+            tops.Add((section, top));
         }
+        var counts = TabCounts(insides);
+        var lists = new List<SidebarList>(TabPlacement.All.Count + folders.Count);
+        foreach (var (section, top) in tops)
+            lists.Add(new SidebarList(section, FolderId: null, top) { DescendantTabCount = TabCount(top, counts) });
         var seen = new HashSet<Guid>();
         foreach (var folder in folders)
             if (seen.Add(folder.Id))
-                lists.Add(new SidebarList(folder.Location, folder.Id, insides.TryGetValue(folder.Id, out var rows) ? [.. rows] : []));
+                lists.Add(new SidebarList(folder.Location, folder.Id, insides.TryGetValue(folder.Id, out var rows) ? [.. rows] : []) {
+                    DescendantTabCount = counts.GetValueOrDefault(folder.Id)
+                });
         return new([.. lists]);
+    }
+
+    /// How many tabs the inside of each folder of `insides` holds, its own
+    /// folders' included, counted once each in one pass from the deepest up.
+    /// A folder met again on its own way down counts nothing there, so no
+    /// shape of folders can count forever.
+    private static Dictionary<Guid, int> TabCounts(Dictionary<Guid, List<SidebarRow>> insides) {
+        var counts = new Dictionary<Guid, int>(insides.Count);
+        int Count(Guid folderId) {
+            if (counts.TryGetValue(folderId, out int counted)) return counted;
+            counts[folderId] = 0;
+            int total = 0;
+            if (insides.TryGetValue(folderId, out var rows))
+                foreach (var row in rows) total += row.Kind.OpensList ? Count(row.Id) : row.Members.Count;
+            return counts[folderId] = total;
+        }
+        foreach (var folderId in insides.Keys) Count(folderId);
+        return counts;
+    }
+
+    /// How many tabs `rows` hold, with the inside of each folder among them
+    /// as `counts` holds it.
+    private static int TabCount(IReadOnlyList<SidebarRow> rows, Dictionary<Guid, int> counts) {
+        int total = 0;
+        foreach (var row in rows) total += row.Kind.OpensList ? counts.GetValueOrDefault(row.Id) : row.Members.Count;
+        return total;
     }
 
     /// The folders the sidebar can list, top-level folders first in the Space's order,

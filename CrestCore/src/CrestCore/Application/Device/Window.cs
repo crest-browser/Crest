@@ -102,7 +102,7 @@ internal sealed class Window {
     public WindowState State(SessionState session, bool isPrivate) {
         ArgumentNullException.ThrowIfNull(session);
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
-            .Select(candidate => Tab(candidate.Id) is { } tabId && Contains(candidate, tabId) ? Cards(candidate, tabId) : null)
+            .Select(candidate => Tab(candidate.Id) is { } tabId && Contains(candidate, tabId) ? Published(candidate, tabId) : null)
             .OfType<ShownCards>()];
         var facts = CommandFacts(session, isPrivate, cards);
         return new(Id, WorkspaceId, ShownSpaceId,
@@ -147,6 +147,17 @@ internal sealed class Window {
             foreach (var row in list.Rows)
                 if (row.Kind.GroupsTabs && row.Members.Contains(shown)) return new(space.Id, [.. row.Members], row.Id);
         return new(space.Id, [shown], null);
+    }
+
+    /// The cards `State` publishes for `shown` in `space`, as the Space's
+    /// sidebar shows it: with whether Clear Other Tabs has a tab to archive
+    /// there, and the deck of icons the split they show draws, if any.
+    private static ShownCards Published(SpaceState space, Guid shown) {
+        var cards = Cards(space, shown);
+        return cards with {
+            ClearsOthers = ClearCurrentTabs.ClearsOthers(space, shown),
+            Deck = cards.SplitGroupId is null ? [] : ShownCards.Decked(cards.TabIds, shown)
+        };
     }
 
     /// A copy a command reads while the device keeps editing the window.

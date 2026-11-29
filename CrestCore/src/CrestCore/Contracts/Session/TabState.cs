@@ -75,6 +75,14 @@ public sealed record TabState(
     /// or the one it shows when it has none. A current tab has none.</summary>
     public string? SavedAddress => Placement.IsDurable ? SavedUrl ?? Url : null;
 
+    /// What an address field or preview shows for the tab's own address, as
+    /// `WebAddress.Display` reads it, or null for a tab with none, as a native
+    /// view or a Start Page has none. Read once for each address the tab shows.
+    [Resolved]
+    public AddressLines? DisplayAddress => displayedAddress.Lines(Url);
+
+    private readonly DisplayedAddress displayedAddress = new();
+
     /// <summary>What the tab's surface shows: the Start Page, its native view or its web
     /// page.</summary>
     [Resolved]

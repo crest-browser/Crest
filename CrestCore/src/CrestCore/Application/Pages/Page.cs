@@ -73,7 +73,7 @@ internal sealed class Page {
     public PageLiveState Live => new(shown.Url, shown.PendingUrl, shown.Title, shown.IsLoading,
         History.CanGoBack || failure is { ReplacedDocument: false } && shown.Url is not null || OpenerTabId is not null,
         History.CanGoForward,
-        PageSecurity.Judging(shown.Security, shown.Url), failure, shown.Media);
+        PageSecurity.Judging(shown.Security, shown.Url), failure, shown.Media) { DisplayedAddress = displayedAddress };
 
     /// The page's back and forward history across the engines it moved
     /// through, as their reports and the page's moves left it.
@@ -85,6 +85,10 @@ internal sealed class Page {
     /// What the page's engine last reported it shows, with the address the
     /// core asked it to load since.
     private PageSnapshot shown = PageSnapshot.Blank;
+
+    /// What each state the page makes read last for the address it shows, so
+    /// a title, load or media change parses no address again.
+    private readonly DisplayedAddress displayedAddress = new();
 
     /// Why the page's latest navigation failed, until another commits a new
     /// document or the page is asked to load or leave the failure.
