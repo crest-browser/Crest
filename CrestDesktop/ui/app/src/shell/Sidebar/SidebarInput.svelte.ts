@@ -108,10 +108,9 @@ export class SidebarInput {
         }
         const picks = selection.pickedWith(item);
         if (!picks) selection.click(item, false, false, this.active);
-        this.liftRevision = selection.revision;
         const liftItem = SidebarItem.parts(item);
         const parts = picks?.map(SidebarItem.parts);
-        this.drag.press(
+        const tookPress = this.drag.press(
             parts
                 ? {
                       ...liftItem,
@@ -123,6 +122,7 @@ export class SidebarInput {
                 : liftItem,
             event,
         );
+        if (tookPress) this.liftRevision = selection.revision;
     }
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */

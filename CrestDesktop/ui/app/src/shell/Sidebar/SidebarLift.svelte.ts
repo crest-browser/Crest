@@ -142,10 +142,10 @@ export class SidebarLift {
 
     // #region Actions - Pressing
 
-    /** Prepares the pressed row's capture while the pointer is still on it. */
-    public press(item: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): void {
+    /** Prepares the pressed row's capture and reports whether it took the press. */
+    public press(item: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): boolean {
         const spaceId = this.sidebar.spaceId;
-        if (event.button !== 0 || this.pressScope || !spaceId) return;
+        if (event.button !== 0 || this.pressScope || !spaceId) return false;
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
         const own = ++this.gesture;
@@ -254,6 +254,7 @@ export class SidebarLift {
         window.addEventListener("keydown", key, true);
         window.addEventListener("contextmenu", cancel, true);
         void this.prepare(own, spaceId, item);
+        return true;
     }
 
     private async prepare(own: number, spaceId: string, item: LiftItem): Promise<void> {
