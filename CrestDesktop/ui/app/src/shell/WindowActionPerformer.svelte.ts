@@ -79,8 +79,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openPrivateWindow(_action: Actions.OpenPrivateWindow): void {
-        this.notBuilt();
+    public openPrivateWindow(action: Actions.OpenPrivateWindow): void {
+        this.neverOffered(action);
     }
 
     public closeHostWindow(_action: Actions.CloseHostWindow): void {
@@ -119,8 +119,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.settings.openSpaceAppearance(action.spaceId);
     }
 
-    public openLocalFile(_action: Actions.OpenLocalFile): void {
-        this.notBuilt();
+    public openLocalFile(action: Actions.OpenLocalFile): void {
+        this.neverOffered(action);
     }
 
     // #endregion
@@ -211,8 +211,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public startElementBlocking(_action: Actions.StartElementBlocking): void {
-        this.notBuilt();
+    public startElementBlocking(action: Actions.StartElementBlocking): void {
+        this.neverOffered(action);
     }
 
     public showWebInspector(action: Actions.ShowWebInspector): void {
@@ -223,8 +223,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.pages.inspect(action.pageId, action.panel);
     }
 
-    public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {
-        this.notBuilt();
+    public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
+        this.neverOffered(action);
     }
 
     public toggleTranslationToolbar(action: Actions.ToggleTranslationToolbar): void {
@@ -239,24 +239,24 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public exportPageAsPdf(_action: Actions.ExportPageAsPdf): void {
-        this.notBuilt();
+    public exportPageAsPdf(action: Actions.ExportPageAsPdf): void {
+        this.neverOffered(action);
     }
 
-    public savePageAsWebArchive(_action: Actions.SavePageAsWebArchive): void {
-        this.notBuilt();
+    public savePageAsWebArchive(action: Actions.SavePageAsWebArchive): void {
+        this.neverOffered(action);
     }
 
-    public printHostPage(_action: Actions.PrintHostPage): void {
-        this.notBuilt();
+    public printHostPage(action: Actions.PrintHostPage): void {
+        this.neverOffered(action);
     }
 
-    public togglePageCapture(_action: Actions.TogglePageCapture): void {
-        this.notBuilt();
+    public togglePageCapture(action: Actions.TogglePageCapture): void {
+        this.neverOffered(action);
     }
 
-    public showPageQrCode(_action: Actions.ShowPageQrCode): void {
-        this.notBuilt();
+    public showPageQrCode(action: Actions.ShowPageQrCode): void {
+        this.neverOffered(action);
     }
 
     public addPageToHomeScreen(action: Actions.AddPageToHomeScreen): void {
@@ -267,8 +267,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(_action: Actions.OpenNextExtension): void {
-        this.notBuilt();
+    public openNextExtension(action: Actions.OpenNextExtension): void {
+        this.neverOffered(action);
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {
@@ -424,8 +424,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.extensions.changedHere();
     }
 
-    public openExtensionSidePanel(_action: Actions.OpenExtensionSidePanel): void {
-        this.notBuilt();
+    public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
+        this.neverOffered(action);
     }
 
     // #endregion
