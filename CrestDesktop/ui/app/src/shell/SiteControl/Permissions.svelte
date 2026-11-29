@@ -1,24 +1,26 @@
 <script lang="ts">
-    import { type SiteOrigin, SitePermission, SitePermissionDecision } from "@crest/contracts";
+    import { type SiteOrigin, SitePermission, SitePermissionDecision, SitePermissionMenu } from "@crest/contracts";
 
     import type { Session } from "../../boot";
-    import { showContextMenu } from "../../menus";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { decide, permissionTitle, useSiteDecisions } from "../site-control.svelte";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import { permissionTitle, useSiteDecisions } from "../site-control.svelte";
 
     /**
      * The site's permissions in this Space, as the Mac's disclosure lists them,
      * open where it first appears: each says the choice that answers it, and
-     * opens a menu to ask, allow or block.
+     * opens the core's menu to ask, allow or block (`SitePermissionMenu`).
      */
     let {
         session,
+        menus,
         spaceId,
         origin,
         expanded,
         onToggle,
     }: {
         session: Session;
+        menus: CoreMenuPresenter;
         spaceId: string;
         origin: SiteOrigin;
         expanded: boolean;
@@ -26,27 +28,6 @@
     } = $props();
 
     const decisions = useSiteDecisions(() => ({ session, spaceId, origin }));
-    const choose = (
-        event: MouseEvent & { currentTarget: HTMLButtonElement },
-        permission: SitePermission,
-        current: SitePermissionDecision,
-    ) => {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        const choice = (title: string, icon: string, decision: SitePermissionDecision) => ({
-            title,
-            icon,
-            checked: current === decision,
-            run: () => decide(session.core, spaceId, origin, permission, decision),
-        });
-        void showContextMenu({ clientX: bounds.left, clientY: bounds.bottom }, [
-            choice(permission.askChoiceTitle, "questionmark.circle", SitePermissionDecision.ask),
-            // The system asks each time for some capabilities, so nothing allows a site ahead of that question.
-            ...(permission.isAskedBySystem
-                ? []
-                : [choice("Allow", "checkmark.circle", SitePermissionDecision.grantPersistently)]),
-            choice("Block", "nosign", SitePermissionDecision.denyPersistently),
-        ]);
-    };
 </script>
 
 <div class="site-permissions">
@@ -66,7 +47,8 @@
                     type="button"
                     class="site-permission-choice"
                     aria-label="{permission.title}: {permissionTitle(permission, decision)}"
-                    onclick={(event) => choose(event, permission, decision)}
+                    onclick={(event) =>
+                        menus.openBelow(event.currentTarget, SitePermissionMenu({ spaceId, origin, permission }))}
                 >
                     {permissionTitle(permission, decision)}
                     <SymbolIcon name="chevron.down" size={8} strokeWidth={3} />

@@ -2,10 +2,13 @@
     import type { SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 
     /** What each of Settings' pages is given. */
     export interface PaneProps {
         readonly session: Session;
+        /** The window's menus, which a page's own open on. */
+        readonly menus: CoreMenuPresenter;
         readonly spaces: readonly SpaceState[];
         readonly shownSpace: SpaceState;
     }
@@ -39,7 +42,7 @@
 {:else if name === "links"}
     <LinksPane {...props} />
 {:else if name === "shortcuts"}
-    <ShortcutsPane session={props.session} />
+    <ShortcutsPane session={props.session} menus={props.menus} />
 {:else if name === "privacy"}
     <PrivacyPane {...props} />
 {:else if name === "adBlocking"}

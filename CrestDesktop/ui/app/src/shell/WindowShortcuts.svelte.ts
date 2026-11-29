@@ -6,11 +6,11 @@ import type { ShellShortcut } from "@crest/core-client";
 import type { Session } from "../boot";
 import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
-import { isMenuOpen } from "../menus";
 import { notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { coreState } from "../use-core";
+import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -53,6 +53,7 @@ export class WindowShortcuts {
     private readonly palette: WindowPalette;
     private readonly peek: WindowPeek;
     private readonly recentTabs: RecentTabHold;
+    private readonly menuLayer: MenuLayer;
     private table: readonly ShellShortcut[] = [];
     private sent = "";
 
@@ -71,8 +72,10 @@ export class WindowShortcuts {
         palette: WindowPalette,
         peek: WindowPeek,
         recentTabs: RecentTabHold,
+        menuLayer: MenuLayer,
     ) {
         this.session = session;
+        this.menuLayer = menuLayer;
         this.commands = commands;
         this.palette = palette;
         this.peek = peek;
@@ -227,7 +230,7 @@ export class WindowShortcuts {
     }
 
     private recentTabKey(event: KeyboardEvent): void {
-        if (this.recentTabs.isHolding || event.repeat || KeyCapture.shared.isActive || isMenuOpen()) return;
+        if (this.recentTabs.isHolding || event.repeat || KeyCapture.shared.isActive || this.menuLayer.isOpen) return;
         const binding = this.bindings.find(
             (candidate) =>
                 candidate.command.recentTabDirection !== null &&

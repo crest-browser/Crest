@@ -4,7 +4,6 @@
     import { BrowsingDataRange, ClearHistory } from "@crest/contracts";
 
     import type { Session } from "../boot";
-    import { QuietIntent } from "../core/QuietIntent";
     import { coreState } from "../use-core";
     import { Sheet } from "./prompts/PromptSheet";
 
@@ -42,8 +41,7 @@
         warning
         destructive
         onPrimary={() => {
-            void QuietIntent.send(
-                session,
+            void session.core.sendQuietly(
                 ClearHistory({ workspaceId: session.workspaceId, spaceId, range: BrowsingDataRange.allTime }),
             );
             onDone();

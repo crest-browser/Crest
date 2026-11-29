@@ -3,6 +3,7 @@ import { untrack } from "svelte";
 import {
     type SpaceState,
     type UtilityFilter,
+    UtilityFilterMenu,
     UtilityLabel,
     UtilityList,
     type UtilityListAnswer,
@@ -13,7 +14,7 @@ import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
-import { type MenuEntry, showContextMenu } from "../menus";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { useCoreVersion } from "../use-core";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -43,7 +44,7 @@ export class UtilityListModel {
     private readonly presentation: UtilityPresentation;
     private readonly space: SpaceState;
     private readonly downloads: Downloads | null;
-    private readonly clearHistory: () => void;
+    private readonly menus: CoreMenuPresenter;
     private readonly answers: UtilityAnswerView;
     private readonly answer: CoreAnswer<UtilityList>;
     /** The list this one opened as, which it keeps showing while it closes. */
@@ -81,21 +82,21 @@ export class UtilityListModel {
 
     // #region Constructors
 
-    /** The list of `space` for `presentation`'s open list; `clearHistory` asks before the Space's history goes. */
+    /** The list of `space` for `presentation`'s open list, whose menus open on the window's `menus`. */
     public constructor(
         session: Session,
         presentation: UtilityPresentation,
         space: SpaceState,
         downloads: Downloads | null,
-        clearHistory: () => void,
+        menus: CoreMenuPresenter,
     ) {
         this.session = session;
         this.presentation = presentation;
         this.space = space;
         this.downloads = downloads;
-        this.clearHistory = clearHistory;
+        this.menus = menus;
         this.opened = presentation.surface ?? UtilitySurface.archive;
-        this.rows = new UtilityRowView(session, space, downloads);
+        this.rows = new UtilityRowView(session, space, downloads, menus);
         this.answers = new UtilityAnswerView(this);
         this.answer = new CoreAnswer(session, () => this.question());
         $effect(() => this.debounceSearch());
@@ -114,25 +115,19 @@ export class UtilityListModel {
         this.presentation.clearSearch();
     }
 
-    /** Offers the list's filters below `button`, and Clear History where the list has it. */
+    /** Offers the list's filters below `button`, and Clear History where the list has it, as the core answers them. */
     public openFilterMenu(button: HTMLButtonElement): void {
-        const bounds = button.getBoundingClientRect();
-        const surface = this.surface;
-        const active = this.activeFilter;
-        const entries: MenuEntry[] = surface.filters.map((option) => ({
-            title: option.title,
-            icon: option.symbol,
-            checked: option === active,
-            run: () => this.presentation.filterBy(option),
-        }));
-        if (surface.clearActionTitle !== null && surface.clearActionSymbol !== null) {
-            entries.push("separator", {
-                title: surface.clearActionTitle,
-                icon: surface.clearActionSymbol,
-                run: this.clearHistory,
-            });
-        }
-        void showContextMenu({ clientX: bounds.left, clientY: bounds.bottom }, entries);
+        const { workspaceId, windowId } = this.session;
+        this.menus.openBelow(
+            button,
+            UtilityFilterMenu({
+                workspaceId,
+                windowId,
+                spaceId: this.space.id,
+                surface: this.surface,
+                filter: this.activeFilter,
+            }),
+        );
     }
 
     // #endregion

@@ -81,6 +81,7 @@
     import type { Session } from "../boot";
     import { residentNativeTabs } from "../native-tabs";
     import AppIcon from "../shell/AppIcon.svelte";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { coreState } from "../use-core";
@@ -102,11 +103,14 @@
      */
     let {
         session,
+        menus,
         tabId,
         spaces,
         shownSpace,
     }: {
         session: Session;
+        /** The window's menus, which Settings' own open on. */
+        menus: CoreMenuPresenter;
         /** The Settings tab, whose page and scroll positions stay while it does. */
         tabId: string;
         spaces: readonly SpaceState[];
@@ -116,7 +120,7 @@
 
     const kept = $derived(tabState(tabId));
     let selection = $state.raw<SettingsSelection>(untrack(() => kept.selection));
-    const setSelection = (next: SettingsSelection) => {
+    const setSelection = (next: SettingsSelection): void => {
         kept.selection = next;
         selection = next;
     };
@@ -318,7 +322,7 @@
                 <h2>{destinations[selection.name].title}</h2>
             </header>
             {#if selection.name === "featureFlags"}
-                <FeatureFlagsPane {session} {spaces} {shownSpace} />
+                <FeatureFlagsPane {session} {menus} {spaces} {shownSpace} />
             {:else}
                 {#key selection.name}
                     <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.name)}>
@@ -326,6 +330,7 @@
                             <SettingsPane
                                 name={selection.name}
                                 {session}
+                                {menus}
                                 {spaces}
                                 {shownSpace}
                                 onFlags={offersFlags
@@ -339,6 +344,7 @@
         {:else if selectedSpace}
             <SpacePage
                 {session}
+                {menus}
                 space={selectedSpace}
                 {spaces}
                 scrolls={kept.scrolls}

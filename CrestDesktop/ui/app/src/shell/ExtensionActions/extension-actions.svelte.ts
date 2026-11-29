@@ -1,16 +1,9 @@
 import { untrack } from "svelte";
 
-import {
-    type ExtensionAction,
-    ExtensionChange,
-    PageExtensions,
-    PinnedExtensions,
-    type SpaceState,
-} from "@crest/contracts";
+import { type ExtensionAction, PageExtensions, PinnedExtensions } from "@crest/contracts";
 
 import type { Session } from "../../boot";
-import { change, extensionPages, extensions, openExtensionPage } from "../../extensions";
-import { showContextMenu } from "../../menus";
+import { extensions } from "../../extensions";
 import { notices } from "../../notices";
 import { reader } from "../../reactive";
 
@@ -152,50 +145,4 @@ export async function runExtensionAction(
         .catch(() => null);
     if (!result?.ran)
         notices.post({ message: `${action.name} can’t run on this page.`, symbol: "puzzlepiece.extension" });
-}
-
-/** An extension's menu, as the Mac's store presents it: pinning, its settings and page in Chromium, removal. */
-export function extensionMenu(
-    session: Session,
-    space: SpaceState,
-    action: ExtensionAction,
-    at: { clientX: number; clientY: number },
-) {
-    const installed = session.core.state.installedExtensions
-        .get(space.profileId)
-        ?.find((item) => item.id === action.id);
-    void showContextMenu(at, [
-        {
-            title: action.pinned ? "Unpin" : "Pin to Sidebar",
-            icon: action.pinned ? "pin.slash" : "pin",
-            run: () =>
-                void change(
-                    session,
-                    space.id,
-                    action.id,
-                    action.pinned ? ExtensionChange.Unpin : ExtensionChange.Pin,
-                ).then(() => extensions.changedHere()),
-        },
-        "separator",
-        ...(installed?.optionsUrl && installed.enabled
-            ? [
-                  {
-                      title: "Extension Settings",
-                      icon: "gearshape",
-                      run: () => openExtensionPage(session, space, installed.optionsUrl!),
-                  },
-              ]
-            : []),
-        {
-            title: "Manage Extension",
-            icon: "slider.horizontal.3",
-            run: () => openExtensionPage(session, space, extensionPages.details(action.id)),
-        },
-        ...(installed?.changeable === false
-            ? []
-            : [
-                  "separator" as const,
-                  { title: "Remove from Space…", icon: "trash", run: () => extensions.askRemoval(space.id, action.id) },
-              ]),
-    ]);
 }

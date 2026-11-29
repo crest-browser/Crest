@@ -61,6 +61,8 @@
     import { setSpaceStepper, spacePager } from "../spaces/space-pager";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
+    import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
+    import SpaceQuestionSheets from "../spaces/SpaceQuestionSheets.svelte";
     import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import { TabPictures } from "../switcher/tab-pictures";
@@ -70,7 +72,7 @@
     import { blockedPopups } from "./blocked-popups";
     import ChromeButton from "./ChromeButton.svelte";
     import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
-    import { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
+    import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
     import { HeldModifiers } from "./HeldModifiers.svelte";
     import { HostPages } from "./HostPages";
@@ -111,7 +113,7 @@
      * and the page card beside it. What the window shows is the core's window
      * state; the window opens a page for the tab it shows when none is open.
      */
-    let { session }: { session: Session } = $props();
+    let { session, menuLayer }: { session: Session; menuLayer: MenuLayer } = $props();
 
     const browsing = $derived(new Browsing(session));
     // The parts of the window: what it shows, its sidebar, lists, Settings,
@@ -128,6 +130,7 @@
     const windowPeek = new WindowPeek(opened, contents);
     const recentTabs = new RecentTabHold(opened);
     const pageZoom = new PageZoom(opened.core);
+    const spaceQuestions = new SpaceQuestions(opened);
     const commandContext = new WindowCommandContext(
         opened,
         contents,
@@ -148,12 +151,20 @@
         modifiers,
     );
     const palette = commands.palette;
-    const sidebarMenus = new SidebarMenus(
+    const windowMenus = new CoreMenuPresenter(
         opened,
-        windowSidebar,
-        new CoreMenuPresenter(opened, commandContext, MenuLayer.shared),
+        commandContext,
+        untrack(() => menuLayer),
     );
-    new WindowShortcuts(opened, commands, palette, windowPeek, recentTabs);
+    const sidebarMenus = new SidebarMenus(opened, windowSidebar, windowMenus);
+    new WindowShortcuts(
+        opened,
+        commands,
+        palette,
+        windowPeek,
+        recentTabs,
+        untrack(() => menuLayer),
+    );
     new WindowActionPerformer(opened, {
         window: new HostWindow(opened.shell),
         pages: new HostPages(opened),
@@ -162,6 +173,7 @@
         palette,
         utilities,
         settings: windowSettings,
+        spaces: spaceQuestions,
         peek: windowPeek,
         downloads,
         extensions,
@@ -330,7 +342,7 @@
     let sidebar = $state<SidebarPresentation>(restored.presented ? "docked" : "collapsed");
     let sidebarWidth = $state(restored.width);
     let committedWidth = restored.width;
-    const commitSidebarWidth = (width: number) => {
+    const commitSidebarWidth = (width: number): void => {
         if (width === committedWidth) return;
         committedWidth = width;
         captureSidebar(session.windowId, { width });
@@ -442,6 +454,8 @@
         get spaces() {
             return spaces;
         },
+        menus: windowMenus,
+        menuLayer: untrack(() => menuLayer),
     };
     // A press or the keyboard in a card makes it the one the chrome speaks
     // for, and so does the pointer arriving on it where the person asks focus
@@ -486,6 +500,7 @@
     <div class="page-address-host address-area">
         <PageAddress
             {session}
+            menus={windowMenus}
             {browsing}
             space={barSpace}
             page={barPage}
@@ -548,6 +563,7 @@
             {spaces}
             {shell}
             {edgeHost}
+            {menuLayer}
         >
             <Sidebar
                 {session}
@@ -610,13 +626,14 @@
                                     onDone={() => windowSidebar.answered()}
                                 />
                             {/if}
+                            <SpaceQuestionSheets questions={spaceQuestions} />
                             <Notices {shell} />
                         </div>
                     {/if}
                 {/snippet}
                 <!-- A locked Space's card holds its lock screen, and none of its pages, until it's unlocked. -->
                 {#if (useCoreVersion(session), isLocked(session.core, candidate))}
-                    <SpaceAccessView {session} space={candidate} {spaces} passive={!live}>
+                    <SpaceAccessView {session} menus={windowMenus} space={candidate} {spaces} passive={!live}>
                         {@render overlay()}
                     </SpaceAccessView>
                 {:else}
@@ -664,6 +681,7 @@
             {#each windowPeek.peek ? [windowPeek.peek] : [] as shownPeek (shownPeek.pageId)}
                 <PeekLayer
                     {session}
+                    menus={windowMenus}
                     peek={shownPeek}
                     {spaces}
                     hidden={!windowPeek.isShown}

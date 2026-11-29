@@ -40,6 +40,8 @@
     import { openHeldLaunch, type Session } from "../boot";
     import { openGettingStarted } from "../guide/guide";
     import { animatePose, reducesMotion } from "../motion";
+    import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+    import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
     import WindowControls from "../shell/WindowControls.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -57,6 +59,7 @@
         stepOf,
         stepPage,
     } from "./setup-walk";
+    import { SetupCommandContext } from "./SetupCommandContext";
     import SetupPreview, { usePreviewSpaces } from "./SetupPreview.svelte";
     import StepChips from "./StepChips.svelte";
     import { explanation } from "./use-setup-space.svelte";
@@ -81,6 +84,7 @@
         onOpened,
         onHandedOver,
         onCancel,
+        menuLayer,
     }: {
         session: Session;
         entry: SetupEntry;
@@ -92,7 +96,15 @@
         onHandedOver: () => void;
         /** Leaves Setup without finishing, or null where it can't be left. */
         onCancel: (() => void) | null;
+        /** The window's menu layer, which Setup's menus open on over it. */
+        menuLayer: MenuLayer;
     } = $props();
+
+    const menus = new CoreMenuPresenter(
+        untrack(() => session),
+        new SetupCommandContext(untrack(() => session)),
+        untrack(() => menuLayer),
+    );
 
     const draft = $derived.by(() => (useCoreVersion(session), session.core.state.setupDraft));
     // svelte-ignore state_referenced_locally
@@ -364,7 +376,7 @@
                             {:else if shown.step === "yourSpace"}
                                 <SpacePage {session} spaceId={firstSpaceId} title="Your Space" />
                             {:else if shown.step === "spaces"}
-                                <SpacesPage {session} onOpenSpace={openSpace} />
+                                <SpacesPage {session} {menus} onOpenSpace={openSpace} />
                             {:else if shown.step === "home"}
                                 <HomePage {session} />
                             {/if}

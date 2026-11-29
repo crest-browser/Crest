@@ -1,11 +1,15 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import { ExtensionChange, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import { change, extensions } from "../../extensions";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
-    import { extensionMenu, runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { ExtensionActionMenus } from "./ExtensionActionMenus";
 
     /**
      * The Mac's BrowserSiteExtensionsSection in Site Controls: every action the
@@ -14,6 +18,7 @@
      */
     let {
         session,
+        menus,
         space,
         pageId,
         pageKey,
@@ -21,6 +26,8 @@
         onManage,
     }: {
         session: Session;
+        /** The window's menus, which an action's own opens on. */
+        menus: CoreMenuPresenter;
         space: SpaceState;
         pageId: string;
         pageKey: string;
@@ -30,6 +37,10 @@
     } = $props();
 
     // A window's session is its own for as long as it is open.
+    const actionMenus = new ExtensionActionMenus(
+        untrack(() => session),
+        untrack(() => menus),
+    );
     // svelte-ignore state_referenced_locally
     const actions = useExtensionActions(
         session,
@@ -77,10 +88,7 @@
                                     } as Element),
                             );
                         }}
-                        oncontextmenu={(event) => {
-                            event.preventDefault();
-                            extensionMenu(session, space, action, event);
-                        }}
+                        oncontextmenu={(event) => actionMenus.open(event, space, action)}
                     >
                         <ActionArtwork {action} size={17} />
                     </button>

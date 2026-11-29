@@ -1,7 +1,6 @@
 import { type SelectedTabs, SelectionPreview } from "@crest/contracts";
 
 import type { Session } from "../boot";
-import { isMenuOpen } from "../menus";
 
 /** What a person selects in the sidebar: a tab or a folder, by kind and id. */
 export type SelectionItem = `tab:${string}` | `folder:${string}`;
@@ -226,10 +225,10 @@ export function registerSelectionTaker(take: SelectionTaker): () => void {
 
 /**
  * Whether the keys pressed now act on an engaged selection: neither a page, a
- * text field nor an open menu has them, as the Mac's `hasKeyboard` decides.
+ * text field nor an open menu (`menuShows`) has them, as the Mac's `hasKeyboard` decides.
  */
-export function selectionHasKeyboard(selection: SidebarSelection): boolean {
-    if (!selection.engaged || isMenuOpen()) return false;
+export function selectionHasKeyboard(selection: SidebarSelection, menuShows: boolean): boolean {
+    if (!selection.engaged || menuShows) return false;
     const active = document.activeElement;
     if (active instanceof HTMLEmbedElement) return false;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return false;

@@ -70,10 +70,16 @@ export class RegisteredEngine {
  * with and those the core starts itself.
  */
 export class CrestCore {
+    // #region Variables
+
     readonly state = new CoreState();
 
     #transport: CoreTransport;
     #engines = new Map<bigint, { engine: RegisteredEngine; handler: EngineBindingHandler }>();
+
+    // #endregion
+
+    // #region Constructors
 
     private constructor(transport: CoreTransport) {
         this.#transport = transport;
@@ -86,6 +92,10 @@ export class CrestCore {
         };
     }
 
+    // #endregion
+
+    // #region Actions - Starting
+
     static async start(transport: CoreTransport, configuration: AppConfiguration): Promise<CrestCore> {
         const core = new CrestCore(transport);
         const writer = new WireWriter();
@@ -96,11 +106,31 @@ export class CrestCore {
         return core;
     }
 
+    // #endregion
+
+    // #region Actions - Messages
+
     /** Sends an intent and answers the changes it published, which the read model already holds. */
     async send(intent: Intent): Promise<readonly Change[]> {
         const writer = new WireWriter();
         writeIntent(writer, intent);
         return this.#applyBatch(await this.#transport.dispatch(writer.toBytes()), intent.$kind);
+    }
+
+    /**
+     * Sends an intent whose refusal changes nothing, as the Mac's sidebar
+     * ignores one: what it asked of a tab or folder that went meanwhile simply
+     * does not happen. Answers whether the core took it; anything but a
+     * refusal is a fault worth seeing.
+     */
+    public async sendQuietly(intent: Intent): Promise<boolean> {
+        try {
+            await this.send(intent);
+            return true;
+        } catch (error) {
+            if (error instanceof CoreRejection) return false;
+            throw error;
+        }
     }
 
     async query<Q extends Query>(question: Q): Promise<AnswerOfQuery<Q>> {
@@ -125,6 +155,10 @@ export class CrestCore {
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, request.$kind);
         return readPageRequestAnswer(request, new WireReader(reply.bytes));
     }
+
+    // #endregion
+
+    // #region Actions - Engines
 
     async registerEngine(registration: EngineRegistration, handler: EngineBindingHandler): Promise<RegisteredEngine> {
         const writer = new WireWriter();
@@ -160,6 +194,10 @@ export class CrestCore {
         await this.#transport.endTurn();
     }
 
+    // #endregion
+
+    // #region Actions - Batches
+
     #applyBatch(reply: CoreReply, what: string): readonly Change[] {
         if (reply.status === CoreStatus.rejected) throw new CoreRejection(readRejection(new WireReader(reply.bytes)));
         if (reply.status !== CoreStatus.ok) throw new CoreFailure(reply.status, what);
@@ -169,4 +207,6 @@ export class CrestCore {
         this.state.apply(changes);
         return changes;
     }
+
+    // #endregion
 }

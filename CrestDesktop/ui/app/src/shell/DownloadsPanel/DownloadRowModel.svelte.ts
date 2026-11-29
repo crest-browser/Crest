@@ -1,21 +1,19 @@
-import { DownloadRowAction, type DownloadRowPresentation, type DownloadState } from "@crest/contracts";
+import type { DownloadRowPresentation, DownloadState } from "@crest/contracts";
 
-import type { Downloads } from "../../Downloads.svelte";
-import { type MenuEntry, showContextMenu } from "../../menus";
+import type { DownloadRowMenus } from "./DownloadRowMenus";
 import type { DownloadRowWidth } from "./DownloadRowWidth.svelte";
 
 /**
  * One download row in the Downloads list, matching the Mac's
  * `BrowserUtilityDownloadRow` and `BrowserDownloadRowPresentation`: lays the
- * core's presentation out inline or stacked by the row's width, offers the
- * finished file's destinations in a menu, and passes the row's actions on to
- * `Downloads`.
+ * core's presentation out inline or stacked by the row's width, and asks the
+ * core for its menus and its buttons' choices (`DownloadRowMenus`).
  */
 export class DownloadRowModel {
     // #region Variables
 
     public readonly presentation: DownloadRowPresentation;
-    private readonly downloads: Downloads;
+    private readonly menus: DownloadRowMenus;
     private readonly width: DownloadRowWidth;
 
     public get download(): DownloadState {
@@ -72,9 +70,9 @@ export class DownloadRowModel {
 
     // #region Constructors
 
-    public constructor(presentation: DownloadRowPresentation, downloads: Downloads, width: DownloadRowWidth) {
+    public constructor(presentation: DownloadRowPresentation, menus: DownloadRowMenus, width: DownloadRowWidth) {
         this.presentation = presentation;
-        this.downloads = downloads;
+        this.menus = menus;
         this.width = width;
     }
 
@@ -84,44 +82,24 @@ export class DownloadRowModel {
 
     public openPrimary(): void {
         const destination = this.presentation.primaryDestination;
-        if (destination) this.downloads.open(this.download, destination);
+        if (destination) this.menus.take(this.download, destination);
     }
 
     public runSecondaryAction(): void {
         const action = this.presentation.secondaryAction;
-        if (action) this.downloads.perform(this.download, action);
+        if (action) this.menus.perform(this.download, action);
     }
 
     public runPrimaryAction(): void {
-        this.downloads.perform(this.download, this.presentation.primaryAction);
+        this.menus.perform(this.download, this.presentation.primaryAction);
     }
 
     public openFinishedMenu(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
-        const bounds = event.currentTarget.getBoundingClientRect();
-        void showContextMenu({ clientX: bounds.left, clientY: bounds.bottom }, this.menuEntries());
+        this.menus.openFileMenu(event.currentTarget, this.download);
     }
 
     public openContextMenu(event: MouseEvent): void {
-        event.preventDefault();
-        const entries = this.menuEntries();
-        if (entries.length > 0) void showContextMenu(event, entries);
-    }
-
-    private menuEntries(): MenuEntry[] {
-        const entries: MenuEntry[] = this.presentation.finishedDestinations.map((destination) => ({
-            title: destination.title,
-            icon: destination.symbol,
-            run: () => this.downloads.open(this.download, destination),
-        }));
-        if (this.presentation.canRemove) {
-            if (entries.length > 0) entries.push("separator");
-            entries.push({
-                title: DownloadRowAction.remove.title,
-                icon: DownloadRowAction.remove.symbol,
-                run: () => this.downloads.perform(this.download, DownloadRowAction.remove),
-            });
-        }
-        return entries;
+        this.menus.openRowMenu(event, this.download);
     }
 
     // #endregion

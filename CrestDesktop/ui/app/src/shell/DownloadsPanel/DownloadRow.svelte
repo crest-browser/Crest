@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { DownloadRowPresentation } from "@crest/contracts";
 
-    import type { Downloads } from "../../Downloads.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { DownloadRowMenus } from "./DownloadRowMenus";
     import { DownloadRowModel } from "./DownloadRowModel.svelte";
     import { DownloadRowWidth } from "./DownloadRowWidth.svelte";
     import ProgressRing from "./ProgressRing.svelte";
@@ -11,10 +11,10 @@
      * One download as the sidebar's Downloads list shows it, matching the Mac's
      * BrowserUtilityDownloadRow: renders the core's DownloadRowPresentation.
      */
-    let { presentation, downloads }: { presentation: DownloadRowPresentation; downloads: Downloads } = $props();
+    let { presentation, menus }: { presentation: DownloadRowPresentation; menus: DownloadRowMenus } = $props();
 
     const width = new DownloadRowWidth();
-    const model = $derived(new DownloadRowModel(presentation, downloads, width));
+    const model = $derived(new DownloadRowModel(presentation, menus, width));
 </script>
 
 {#snippet rowButton(

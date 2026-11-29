@@ -1,9 +1,13 @@
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import type { SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
-    import { extensionMenu, runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { ExtensionActionMenus } from "./ExtensionActionMenus";
 
     /**
      * The Mac's BrowserPinnedExtensionStrip in the sidebar: the Space's pinned
@@ -12,17 +16,24 @@
      */
     let {
         session,
+        menus,
         space,
         pageId,
         pageKey,
     }: {
         session: Session;
+        /** The window's menus, which an action's own opens on. */
+        menus: CoreMenuPresenter;
         space: SpaceState;
         pageId: string | null;
         pageKey: string;
     } = $props();
 
     // A window's session is its own for as long as it is open.
+    const actionMenus = new ExtensionActionMenus(
+        untrack(() => session),
+        untrack(() => menus),
+    );
     // svelte-ignore state_referenced_locally
     const actions = useExtensionActions(
         session,
@@ -42,10 +53,7 @@
                 aria-label={action.name}
                 title={action.name}
                 onclick={(event) => void runExtensionAction(session, action, pageId, event.currentTarget)}
-                oncontextmenu={(event) => {
-                    event.preventDefault();
-                    extensionMenu(session, space, action, event);
-                }}
+                oncontextmenu={(event) => actionMenus.open(event, space, action)}
             >
                 <ActionArtwork {action} size={16} />
             </button>

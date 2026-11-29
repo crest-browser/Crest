@@ -7,9 +7,8 @@ export interface WindowFocus {
     readonly isFocused: boolean;
 }
 
-/** The window this document draws: its id, what performs its platform actions, and its focus. */
+/** A window this document draws: what performs its platform actions, and its focus. */
 interface AttachedWindow {
-    readonly windowId: string;
     readonly performer: PlatformActionPerformer;
     readonly focus: WindowFocus;
 }
@@ -20,16 +19,17 @@ interface AttachedWindow {
  * Hands each `PlatformActionRequested` the core publishes to the window that
  * must perform it, as the Mac's `PlatformActionRouter` does: once the batch
  * that carried it has been applied, so the window acts on the state the core
- * left. Each window is its own document with its own read model, so it holds
- * the one window it draws. A request for another window is that window's,
- * and one that names no window is performed only by the focused window, so
- * two windows never both perform it.
+ * left. A document draws its browser window, and may draw another inside it,
+ * as Getting Started draws its practice window, so it holds each window it
+ * draws by its id. A request for a window it does not draw is that window's
+ * document's, and one that names no window is performed only by a focused
+ * window, so two windows never both perform it.
  */
 export class PlatformActionDelivery {
     // #region Variables
 
     private readonly requested: PlatformActionRequested[] = [];
-    private window: AttachedWindow | null = null;
+    private readonly windows = new Map<string, AttachedWindow>();
 
     // #endregion
 
@@ -37,10 +37,10 @@ export class PlatformActionDelivery {
 
     /** Makes `performer` perform what the core asks of window `windowId`; answers the call that stops it. */
     public attach(windowId: string, performer: PlatformActionPerformer, focus: WindowFocus): () => void {
-        const attached: AttachedWindow = { windowId, performer, focus };
-        this.window = attached;
+        const attached: AttachedWindow = { performer, focus };
+        this.windows.set(windowId, attached);
         return (): void => {
-            if (this.window === attached) this.window = null;
+            if (this.windows.get(windowId) === attached) this.windows.delete(windowId);
         };
     }
 
@@ -54,26 +54,29 @@ export class PlatformActionDelivery {
     }
 
     /**
-     * Performs every request the batch just applied carried that is this
-     * window's. A performer that fails reports its error without keeping the
+     * Performs every request the batch just applied carried by the window it
+     * is for. A performer that fails reports its error without keeping the
      * rest of the batch's requests from their windows.
      */
     public deliver(): void {
-        const due = this.requested.splice(0);
-        const window = this.window;
-        if (!window) return;
-        for (const request of due) {
-            if (!this.isFor(window, request)) continue;
-            try {
-                performPlatformAction(request.action, window.performer);
-            } catch (error) {
-                globalThis.reportError(error);
+        for (const request of this.requested.splice(0)) {
+            for (const window of this.windowsFor(request)) {
+                try {
+                    performPlatformAction(request.action, window.performer);
+                } catch (error) {
+                    globalThis.reportError(error);
+                }
             }
         }
     }
 
-    private isFor(window: AttachedWindow, request: PlatformActionRequested): boolean {
-        return request.windowId === null ? window.focus.isFocused : request.windowId === window.windowId;
+    /** The window `request` names, if this document draws it, or for one that names none, the focused windows. */
+    private windowsFor(request: PlatformActionRequested): readonly AttachedWindow[] {
+        if (request.windowId !== null) {
+            const named = this.windows.get(request.windowId);
+            return named ? [named] : [];
+        }
+        return [...this.windows.values()].filter((window) => window.focus.isFocused);
     }
 
     // #endregion

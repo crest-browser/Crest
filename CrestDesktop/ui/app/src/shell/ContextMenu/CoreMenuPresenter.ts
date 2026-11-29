@@ -46,6 +46,11 @@ export class CoreMenuPresenter {
     private readonly layer: MenuLayer;
     private readonly lines: CoreMenuLines;
 
+    /** Whether one of the window's menus shows, which keeps a floating sidebar out and the window's keys away. */
+    public get showsMenu(): boolean {
+        return this.layer.isOpen;
+    }
+
     /** Which way the window reads, which a menu that steps left and right asks with. */
     public get layoutDirection(): InterfaceLayoutDirection {
         return this.context.current().layoutDirection;
@@ -79,10 +84,10 @@ export class CoreMenuPresenter {
         void this.open({ clientX: event.clientX, clientY: event.clientY }, question);
     }
 
-    /** Shows the menu `question` answers below `anchor`, a button that opens it. */
-    public openBelow(anchor: Element, question: MenuQuestion): void {
+    /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
+    public openBelow(anchor: Element, question: MenuQuestion, gap = 0): void {
         const bounds = anchor.getBoundingClientRect();
-        void this.open({ clientX: bounds.left, clientY: bounds.bottom }, question);
+        void this.open({ clientX: bounds.left, clientY: bounds.bottom + gap }, question);
     }
 
     // #endregion

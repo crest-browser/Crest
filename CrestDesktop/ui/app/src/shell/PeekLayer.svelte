@@ -75,13 +75,13 @@
 </script>
 
 <script lang="ts">
-    import type { SpaceState } from "@crest/contracts";
+    import { PeekDestinationMenu, type SpaceState } from "@crest/contracts";
 
     import { backgroundColor, css, toneOver } from "../branding";
-    import { showContextMenu, spaceMenuIcon } from "../menus";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
+    import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import { pageContentId } from "./PageCard.svelte";
 
     /**
@@ -91,10 +91,11 @@
      * area here since the page keeps where it was pressed to itself, and goes
      * back into it as it closes. Clicking outside the card closes it; Open In
      * keeps its page as a tab of the Space it came from, or of another Space
-     * its menu names.
+     * its menu, the core's (`PeekDestinationMenu`), names.
      */
     let {
         session,
+        menus,
         peek,
         spaces,
         hidden,
@@ -106,6 +107,8 @@
         exit,
     }: {
         session: Session;
+        /** The window's menus, which Open In's opens on. */
+        menus: CoreMenuPresenter;
         peek: Peek;
         spaces: readonly SpaceState[];
         /** Whether the Peek waits unseen while the window shows another tab than its link's. */
@@ -125,9 +128,10 @@
     // The page shows once it has committed something, a moment after, as the Mac's reveal does.
     const framed = $derived((useEngineVersion(session), session.engine?.pages.get(peek.pageId)?.url));
     const tint = $derived(space ? backgroundColor(space.settings.look) : null);
-    let menu = $state<HTMLButtonElement>();
+    // The Peek's page by its id alone, which is all that ends the Peek.
+    const peekPageId = $derived(peek.pageId);
     $effect(() => {
-        const pageId = peek.pageId;
+        const pageId = peekPageId;
         return () => exit?.onComplete(pageId);
     });
 
@@ -254,23 +258,12 @@
                 </button>
                 <span class="peek-destination-separator" aria-hidden="true"></span>
                 <button
-                    bind:this={menu}
                     class="peek-destination-menu"
                     aria-label="Choose Destination Space"
                     {...{ "aria-description": space?.settings.name ?? "Space" }}
                     title="Open in another Space"
-                    onclick={() => {
-                        const bounds = menu?.getBoundingClientRect();
-                        if (!bounds) return;
-                        void showContextMenu(
-                            { clientX: bounds.left, clientY: bounds.bottom },
-                            spaces.map((candidate) => ({
-                                title: candidate.settings.name,
-                                icon: spaceMenuIcon(candidate),
-                                run: () => onOpenIn(candidate.id),
-                            })),
-                        );
-                    }}
+                    onclick={(event) =>
+                        menus.openBelow(event.currentTarget, PeekDestinationMenu({ workspaceId: session.workspaceId }))}
                 >
                     <SymbolIcon name="chevron.down" size={13} strokeWidth={2.6} />
                 </button>

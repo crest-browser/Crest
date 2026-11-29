@@ -4,9 +4,10 @@ import { messageOfRejection, type PlatformActionPerformer } from "@crest/contrac
 import type { Session } from "../boot";
 import type { Downloads } from "../Downloads.svelte";
 import type { extensions as windowExtensions } from "../extensions";
-import { failureNotice, notices, unavailableNotice } from "../notices";
+import { failureNotice, notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
+import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import { DocumentFocus } from "./DocumentFocus";
@@ -27,6 +28,7 @@ export interface WindowParts {
     readonly palette: WindowPalette;
     readonly utilities: UtilityPresentation;
     readonly settings: WindowSettings;
+    readonly spaces: SpaceQuestions;
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: typeof windowExtensions;
@@ -39,8 +41,7 @@ export interface WindowParts {
  * Performs what the core asks of a desktop window (`PlatformAction`), as the
  * Mac's `BrowserCommandActions` performs it: each action goes to the part of
  * the window that does the work. An action the core never offers on Windows
- * says so if it ever arrives; one Windows offers but has not built yet shows
- * the notice the window shows for features not available yet.
+ * says so if it ever arrives.
  */
 export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Static Variables
@@ -104,7 +105,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public chooseUtilitySurface(action: Actions.ChooseUtilitySurface): void {
-        this.parts.utilities.choose(action.surface);
+        this.parts.utilities.choose(action.spaceId, action.surface);
     }
 
     public chooseUtilityFilter(action: Actions.ChooseUtilityFilter): void {
@@ -140,7 +141,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public showArtworkCredits(_action: Actions.ShowArtworkCredits): void {
-        this.notBuilt();
+        this.parts.spaces.showCredits();
     }
 
     public showAbout(action: Actions.ShowAbout): void {
@@ -301,7 +302,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     /** Windows names a Space on its own page of Settings, which opens with its name ready to edit. */
     public beginSpaceRename(action: Actions.BeginSpaceRename): void {
-        this.parts.settings.openSpaceAppearance(action.spaceId);
+        this.parts.settings.renameSpace(action.spaceId);
     }
 
     // #endregion
@@ -344,24 +345,24 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.sidebar.confirmClearHistory(action.spaceId);
     }
 
-    public confirmSeparateSpace(_action: Actions.ConfirmSeparateSpace): void {
-        this.notBuilt();
+    public confirmSeparateSpace(action: Actions.ConfirmSeparateSpace): void {
+        this.parts.spaces.confirmSeparation(action.spaceId);
     }
 
-    public confirmJoinSpaceGroup(_action: Actions.ConfirmJoinSpaceGroup): void {
-        this.notBuilt();
+    public confirmJoinSpaceGroup(action: Actions.ConfirmJoinSpaceGroup): void {
+        this.parts.spaces.confirmJoin(action.spaceId, action.destinationPrimaryId);
     }
 
-    public confirmDeleteSpace(_action: Actions.ConfirmDeleteSpace): void {
-        this.notBuilt();
+    public confirmDeleteSpace(action: Actions.ConfirmDeleteSpace): void {
+        this.parts.spaces.confirmDeletion(action.spaceId, false);
     }
 
-    public confirmDeleteSpaceWithSubSpaces(_action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {
-        this.notBuilt();
+    public confirmDeleteSpaceWithSubSpaces(action: Actions.ConfirmDeleteSpaceWithSubSpaces): void {
+        this.parts.spaces.confirmDeletion(action.spaceId, true);
     }
 
-    public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {
-        this.notBuilt();
+    public beginSpaceLockRemoval(action: Actions.BeginSpaceLockRemoval): void {
+        this.parts.spaces.removeLock(action.spaceId);
     }
 
     // #endregion
@@ -431,11 +432,6 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #endregion
 
     // #region Actions - Unavailable
-
-    /** An action Windows offers and has not built yet. */
-    private notBuilt(): void {
-        notices.post(unavailableNotice);
-    }
 
     /** An action the core never offers on Windows, which arriving means a rule changed underneath the window. */
     private neverOffered(action: Actions.PlatformAction): never {

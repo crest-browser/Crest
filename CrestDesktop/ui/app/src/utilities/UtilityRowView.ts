@@ -10,6 +10,8 @@ import {
 
 import type { Session } from "../boot";
 import type { Downloads } from "../Downloads.svelte";
+import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import { DownloadRowMenus } from "../shell/DownloadsPanel/DownloadRowMenus";
 import ArchiveRow from "./ArchiveRow.svelte";
 import { ArchiveRowModel } from "./ArchiveRowModel";
 import DownloadListRow from "./DownloadListRow.svelte";
@@ -28,15 +30,17 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     private readonly session: Session;
     private readonly space: SpaceState;
     private readonly downloads: Downloads | null;
+    private readonly menus: CoreMenuPresenter;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session, space: SpaceState, downloads: Downloads | null) {
+    public constructor(session: Session, space: SpaceState, downloads: Downloads | null, menus: CoreMenuPresenter) {
         this.session = session;
         this.space = space;
         this.downloads = downloads;
+        this.menus = menus;
     }
 
     // #endregion
@@ -57,7 +61,11 @@ export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     }
 
     public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {
-        return UtilityView.of(DownloadListRow, { row, downloads: this.downloads });
+        return UtilityView.of(DownloadListRow, {
+            row,
+            downloads: this.downloads,
+            menus: new DownloadRowMenus(this.session, this.space, this.menus),
+        });
     }
 
     // #endregion

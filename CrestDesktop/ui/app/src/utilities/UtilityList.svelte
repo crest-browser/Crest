@@ -5,6 +5,7 @@
 
     import type { Session } from "../boot";
     import type { Downloads } from "../Downloads.svelte";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { UtilityListModel } from "./UtilityListModel.svelte";
     import type { UtilityPresentation } from "./UtilityPresentation.svelte";
@@ -21,15 +22,15 @@
         presentation,
         space,
         downloads,
-        onClearHistory,
+        menus,
     }: {
         session: Session;
         /** The window's open list, and the search and filter its Spaces share. */
         presentation: UtilityPresentation;
         space: SpaceState;
         downloads: Downloads | null;
-        /** Asks the person before the Space's history is cleared. */
-        onClearHistory: () => void;
+        /** The window's menus, which the list's filter menu and its rows' open on. */
+        menus: CoreMenuPresenter;
     } = $props();
 
     const list = new UtilityListModel(
@@ -37,7 +38,7 @@
         untrack(() => presentation),
         untrack(() => space),
         untrack(() => downloads),
-        () => onClearHistory(),
+        untrack(() => menus),
     );
 </script>
 

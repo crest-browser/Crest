@@ -1,12 +1,13 @@
 <script lang="ts">
+    import type { MenuActionRow } from "@crest/contracts";
+
     import { ShortcutKeys } from "../../core/ShortcutKeys";
     import MenuIconView from "./MenuIconView.svelte";
     import MenuItemRow from "./MenuItemRow.svelte";
     import type { MenuPanel } from "./MenuPanel.svelte";
-    import type { ActionRowFace } from "./MenuRowFaces";
 
     /** A row that does something when chosen: its icon, its title, and the keys of the command it runs. */
-    let { row, panel, index }: { row: ActionRowFace; panel: MenuPanel; index: number } = $props();
+    let { row, panel, index }: { row: MenuActionRow; panel: MenuPanel; index: number } = $props();
 
     const keys = $derived(ShortcutKeys.menuText(row.keys));
 </script>

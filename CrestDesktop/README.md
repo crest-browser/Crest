@@ -569,7 +569,10 @@ The window's menus are drawn by the interface (`app/src/shell/ContextMenu/`) on
 Crest's flyout, inside the window: each row has its icon, as the Mac's menus
 do, a submenu opens beside its row, and the menu takes the keyboard (arrows,
 a row's first letter, Enter and Escape) with menu semantics for screen
-readers. Their items and wording are the Mac's (`app/src/shell/sidebar-menus.ts`). A folder's or
+readers. Each menu is the core's answer to a menu query, its items and
+wording the Mac's, and choosing a row sends the core that row's choice
+(`ChooseMenuEntry`); what only the window can do comes back as the platform
+action the core asks of it (`WindowActionPerformer`). A folder's or
 Split View's icon and color open the Mac's pickers in a popover
 (`app/src/shell/pickers/`). Tabs and folders rename in place, and a pinned tab, which has no room
 for a field, in a dialog. Rows lift and drop as on the Mac

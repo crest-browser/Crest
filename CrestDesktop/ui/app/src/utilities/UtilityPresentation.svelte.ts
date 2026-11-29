@@ -5,6 +5,7 @@ import {
     type SpaceState,
     UtilityFilter,
     UtilitySurface,
+    UtilitySurfaceMenu,
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
@@ -142,12 +143,22 @@ export class UtilityPresentation {
         this.startOver();
     }
 
-    /** Makes `surface` the list the Common Lists button opens in the shown Space. */
-    public choose(surface: UtilitySurface): void {
-        const space = this.space;
-        if (!space) return;
-        this.choices.choose(space.id, surface);
+    /** Makes `surface` the list the Common Lists button opens in the Space `spaceId`. */
+    public choose(spaceId: string, surface: UtilitySurface): void {
+        this.choices.choose(spaceId, surface);
         this.choiceRevision += 1;
+    }
+
+    // #endregion
+
+    // #region Actions - Menus
+
+    /** What the core is asked for the Common Lists button's menu in the shown Space, or null before it shows one. */
+    public surfaceMenu(): UtilitySurfaceMenu | null {
+        const space = this.space;
+        if (!space) return null;
+        const { workspaceId, windowId } = this.session;
+        return UtilitySurfaceMenu({ workspaceId, windowId, spaceId: space.id, chosen: this.chosenSurface });
     }
 
     // #endregion

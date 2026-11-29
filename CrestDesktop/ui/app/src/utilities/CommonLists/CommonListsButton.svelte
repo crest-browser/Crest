@@ -1,6 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import { CommonListsButtonModel } from "./CommonListsButtonModel.svelte";
@@ -14,12 +15,18 @@
      */
     let {
         presentation,
+        menus,
     }: {
         /** The window's open list, which the button opens and closes, and the badge it wears. */
         presentation: UtilityPresentation;
+        /** The window's menus, which the button's own opens on. */
+        menus: CoreMenuPresenter;
     } = $props();
 
-    const button = new CommonListsButtonModel(untrack(() => presentation));
+    const button = new CommonListsButtonModel(
+        untrack(() => presentation),
+        untrack(() => menus),
+    );
 </script>
 
 <button

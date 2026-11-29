@@ -1,25 +1,17 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import {
-        ChooseShortcutPreference,
-        type KeyCombination,
-        ResetShortcut,
-        type ShortcutBinding,
-        ShortcutModifiers,
-        ShortcutPreference,
-    } from "@crest/contracts";
+    import { type KeyCombination, type ShortcutBinding, ShortcutModifiers, ShortcutRowMenu } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import { KeyboardKey } from "../core/KeyboardKey";
     import { KeyCapture } from "../core/KeyCapture.svelte";
     import { ShortcutKeys } from "../core/ShortcutKeys";
     import { SpecialKey } from "../core/SpecialKey";
-    import { showContextMenu } from "../menus";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
 
     let {
-        session,
+        menus,
         binding,
         recording,
         onRecord,
@@ -27,7 +19,8 @@
         onClear,
         onInvalid,
     }: {
-        session: Session;
+        /** The window's menus, which the row's own, the core's `ShortcutRowMenu`, opens on. */
+        menus: CoreMenuPresenter;
         binding: ShortcutBinding;
         recording: boolean;
         onRecord: (on: boolean) => void;
@@ -46,44 +39,10 @@
             return KeyCapture.shared.begin();
         });
     });
-    const menu = (at: { clientX: number; clientY: number }) =>
-        void showContextMenu(at, [
-            { title: "Clear Shortcut", icon: "delete.left", enabled: binding.keys !== null, run: onClear },
-            {
-                title: "Reset to Default",
-                icon: "arrow.counterclockwise",
-                enabled: binding.isCustomized,
-                run: () => void session.core.send(ResetShortcut({ command })).catch(() => {}),
-            },
-            ...(binding.choosesPreference
-                ? [
-                      "separator" as const,
-                      {
-                          title: "When a Website Uses These Keys",
-                          icon: "keyboard",
-                          submenu: ShortcutPreference.all.map((preference) => ({
-                              title: preference.title,
-                              icon: preference.symbol,
-                              checked: binding.preference === preference,
-                              run: () =>
-                                  void session.core
-                                      .send(ChooseShortcutPreference({ command, preference }))
-                                      .catch(() => {}),
-                          })),
-                      },
-                  ]
-                : []),
-        ]);
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div
-    class="settings-row shortcut-row"
-    oncontextmenu={(event) => {
-        event.preventDefault();
-        menu(event);
-    }}
->
+<div class="settings-row shortcut-row" oncontextmenu={(event) => menus.openAt(event, ShortcutRowMenu({ command }))}>
     <span class="settings-row-title shortcut-title">{command.title}</span>
     {#if binding.isCustomized}<span class="shortcut-custom">Custom</span>{/if}
     <button
@@ -126,10 +85,7 @@
         class="shortcut-actions"
         aria-label="Shortcut Actions"
         title="Shortcut Actions"
-        onclick={(event) => {
-            const bounds = event.currentTarget.getBoundingClientRect();
-            menu({ clientX: bounds.left, clientY: bounds.bottom });
-        }}
+        onclick={(event) => menus.openBelow(event.currentTarget, ShortcutRowMenu({ command }))}
     >
         <SymbolIcon name="ellipsis" size={14} />
     </button>

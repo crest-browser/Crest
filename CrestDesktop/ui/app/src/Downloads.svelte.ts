@@ -4,13 +4,9 @@ import {
     AcknowledgeDownloads,
     AnswerDownloadApproval,
     AnswerDownloadDestination,
-    DownloadDestination,
     type DownloadDestinationAsked,
-    type DownloadRowAction,
     type DownloadState,
     type Intent,
-    performDownloadDestination,
-    PerformDownloadRowAction,
 } from "@crest/contracts";
 
 import type { Session } from "./boot";
@@ -19,9 +15,9 @@ import { useCoreVersion } from "./use-core";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
- * matching the Mac's `BrowserDownloadCenter` and `BrowserDownloadPrompts`: an
- * action chosen on a row goes to the core, which does what it does, and a
- * finished file goes to its destination through the shell.
+ * matching the Mac's `BrowserDownloadCenter` and `BrowserDownloadPrompts`: a
+ * finished file goes where the core asks the window to take it (`OpenDownloadFile`,
+ * `RevealDownloadInFolder`) through the shell.
  */
 export class Downloads {
     // #region Variables
@@ -51,31 +47,21 @@ export class Downloads {
 
     // #region Actions - Intents
 
-    /** The person chose `action` on `download`'s row. */
-    public perform(download: DownloadState, action: DownloadRowAction): void {
-        void this.send(PerformDownloadRowAction({ downloadId: download.id, action }));
-    }
-
-    /** Hands a finished `download`'s file to `destination`, when the shell is here to take it. */
-    public open(download: DownloadState, destination: DownloadDestination): void {
-        const shell = this.session.shell;
-        if (!shell || download.destination === null) return;
-        performDownloadDestination(destination, new DownloadedFile(shell, download.destination));
-    }
-
     /** Opens the finished file of the download `downloadId`. */
     public openFile(downloadId: string): void {
-        this.openById(downloadId, DownloadDestination.open);
+        this.file(downloadId)?.open();
     }
 
     /** Shows the finished file of the download `downloadId` in Explorer. */
     public revealFile(downloadId: string): void {
-        this.openById(downloadId, DownloadDestination.revealInExplorer);
+        this.file(downloadId)?.reveal();
     }
 
-    private openById(downloadId: string, destination: DownloadDestination): void {
-        const download = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId);
-        if (download) this.open(download, destination);
+    /** The saved file of the download `downloadId`, once it has one and the shell is here to take it. */
+    private file(downloadId: string): DownloadedFile | null {
+        const shell = this.session.shell;
+        const path = this.session.core.state.downloads.find((candidate) => candidate.id === downloadId)?.destination;
+        return shell && path ? new DownloadedFile(shell, path) : null;
     }
 
     /** The person saw a profile's downloads, so its badge clears. */

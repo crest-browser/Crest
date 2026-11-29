@@ -10,7 +10,7 @@
      * what it browsed. Ad blocking holds for every Space, so it has a pane of
      * its own.
      */
-    let { session, spaces, shownSpace }: PaneProps = $props();
+    let { session, menus, spaces, shownSpace }: PaneProps = $props();
 
     let picked = $state<string | null>(null);
     // A Space that left gives way to the one the window shows.
@@ -29,5 +29,5 @@
     />
 </Group>
 {#key space.id}
-    <SpacePrivacySections {session} {space} {spaces} />
+    <SpacePrivacySections {session} {menus} {space} {spaces} />
 {/key}

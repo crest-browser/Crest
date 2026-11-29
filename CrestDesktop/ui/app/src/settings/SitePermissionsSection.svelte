@@ -2,6 +2,7 @@
     import { ResetSpacePermissions, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { Sheet } from "../shell/prompts/PromptSheet";
     import { useCoreVersion } from "../use-core";
     import Confirmation from "./Confirmation.svelte";
@@ -10,7 +11,12 @@
     import { send } from "./space-privacy.svelte";
 
     /** BrowserSavedSitePermissionSection: each choice the Space saved for a site, which a menu changes or forgets. */
-    let { session, space, shared }: { session: Session; space: SpaceState; shared: boolean } = $props();
+    let {
+        session,
+        menus,
+        space,
+        shared,
+    }: { session: Session; menus: CoreMenuPresenter; space: SpaceState; shared: boolean } = $props();
 
     const records = $derived((useCoreVersion(session), session.core.state.sitePermissions.get(space.id) ?? []));
     let resetting = $state(false);
@@ -21,7 +27,7 @@
         <Row>{#snippet title()}<span class="settings-secondary-text">No saved permissions</span>{/snippet}</Row>
     {:else}
         {#each records as record (record.id)}
-            <SitePermissionRow {session} {record} />
+            <SitePermissionRow {menus} {record} />
         {/each}
         <div class="settings-row settings-actions-row">
             <span class="settings-actions-status"></span>

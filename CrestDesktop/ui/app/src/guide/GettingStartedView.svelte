@@ -24,6 +24,7 @@
 
     import type { Session } from "../boot";
     import { presence, reducesMotion, transitionStyle } from "../motion";
+    import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import Fits from "./Fits.svelte";
@@ -39,7 +40,16 @@
      * with the tabs chapter's lessons beside it; one window keeps its identity
      * as its place and width change between chapters.
      */
-    let { session, tabId }: { session: Session; tabId: string } = $props();
+    let {
+        session,
+        menuLayer,
+        tabId,
+    }: {
+        session: Session;
+        /** The window's menu layer, which the practice window's menus open on. */
+        menuLayer: MenuLayer;
+        tabId: string;
+    } = $props();
 
     const guide = $derived(guideFor(session, tabId));
     const chapter = $derived.by(() => (useGuideVersion(guide), guide.chapter));
@@ -208,7 +218,10 @@
                 )}"
             >
                 {#if practice}
-                    <PracticeWindow {practice} {chapter} width={windowWidth} transition={stage} />
+                    <!-- A practice started over is another window, with its own sidebar and menus. -->
+                    {#key practice}
+                        <PracticeWindow {practice} {menuLayer} {chapter} width={windowWidth} transition={stage} />
+                    {/key}
                 {/if}
             </div>
         </div>

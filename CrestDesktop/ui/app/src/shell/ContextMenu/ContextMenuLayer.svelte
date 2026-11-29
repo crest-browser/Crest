@@ -3,10 +3,10 @@
 
     import { portal } from "../../attachments";
     import { presence } from "../../motion";
-    import { MenuLayer } from "./MenuLayer.svelte";
+    import type { MenuLayer } from "./MenuLayer.svelte";
 
     /** The window's menus (`MenuLayer`): the layer that takes every press while one shows, and its panels. */
-    const layer = MenuLayer.shared;
+    let { layer }: { layer: MenuLayer } = $props();
 </script>
 
 {#if layer.isOpen}

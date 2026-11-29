@@ -8,6 +8,7 @@
     import { isLocked } from "../../spaces/space-access";
     import { coreState, useCoreVersion } from "../../use-core";
     import { blockedPopups, useBlockedPopups } from "../blocked-popups";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
     import { useCertificates } from "../site-control.svelte";
     import { SiteControlPanel } from "../SiteControl";
@@ -16,6 +17,7 @@
 
     let {
         session,
+        menus,
         browsing,
         space,
         page,
@@ -25,6 +27,8 @@
         activate,
     }: {
         session: Session;
+        /** The window's menus, which Site Controls' open on. */
+        menus: CoreMenuPresenter;
         browsing: Browsing;
         space: SpaceState;
         page: PageState | null;
@@ -89,6 +93,7 @@
 {#if siteControlPage && siteControlsOpen && !permission}
     <SiteControlPanel
         {session}
+        {menus}
         {browsing}
         page={siteControlPage}
         {space}

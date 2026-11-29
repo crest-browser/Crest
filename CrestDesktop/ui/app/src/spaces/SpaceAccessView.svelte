@@ -1,15 +1,14 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
-    import type { SpaceState } from "@crest/contracts";
+    import { LockedSpaceMenu, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { css, primaryColor } from "../branding";
-    import { showContextMenu, spaceMenuIcon } from "../menus";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
-    import { showSpace } from "./show-space";
     import { failureMessages, isAuthenticating, unlockSpace, useAccessFailure } from "./space-access";
     import { SpaceIdentityIcon } from "./SpaceIdentity";
 
@@ -17,17 +16,21 @@
      * BrowserSpaceAccessView as the page area's overlay: a locked Space's card
      * holds its crest with a lock, its name, "Space Locked", and Unlock, which
      * asks Windows Hello, with why the last try failed under it, and Switch
-     * Space while there is another. None of the Space's pages show. `children`
-     * layer over the row, as the window's notices do over its cards.
+     * Space, the core's menu of the others (`LockedSpaceMenu`), while there is
+     * another. None of the Space's pages show. `children` layer over the row,
+     * as the window's notices do over its cards.
      */
     let {
         session,
+        menus,
         space,
         spaces,
         passive,
         children,
     }: {
         session: Session;
+        /** The window's menus, which Switch Space opens on. */
+        menus: CoreMenuPresenter;
         space: SpaceState;
         spaces: readonly SpaceState[];
         passive: boolean;
@@ -80,18 +83,16 @@
                     class="space-access-switch"
                     data-testid="switch-private-space"
                     disabled={passive}
-                    onclick={(event) => {
-                        const bounds = event.currentTarget.getBoundingClientRect();
-                        void showContextMenu(
-                            { clientX: bounds.left, clientY: bounds.bottom + 4 },
-                            others.map((candidate) => ({
-                                title: candidate.settings.name,
-                                icon: spaceMenuIcon(candidate),
-                                run: () =>
-                                    void showSpace(session.core, session.windowId, candidate.id).catch(() => undefined),
-                            })),
-                        );
-                    }}
+                    onclick={(event) =>
+                        menus.openBelow(
+                            event.currentTarget,
+                            LockedSpaceMenu({
+                                workspaceId: session.workspaceId,
+                                windowId: session.windowId,
+                                spaceId: space.id,
+                            }),
+                            4,
+                        )}
                 >
                     <SymbolIcon name="square.grid.2x2" size={13} />Switch Space
                 </button>

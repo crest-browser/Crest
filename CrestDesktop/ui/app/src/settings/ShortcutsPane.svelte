@@ -28,6 +28,7 @@
     import type { Session } from "../boot";
     import { ShortcutKeys } from "../core/ShortcutKeys";
     import { presence } from "../motion";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { Sheet } from "../shell/prompts/PromptSheet";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
@@ -41,7 +42,7 @@
      * Click a recorder, then press the new keys: Esc cancels, Backspace alone
      * clears. Keys another command holds ask before they move.
      */
-    let { session }: { session: Session } = $props();
+    let { session, menus }: { session: Session; menus: CoreMenuPresenter } = $props();
 
     const shortcuts = $derived((useCoreVersion(session), session.core.state.shortcuts));
     let search = $state("");
@@ -107,7 +108,7 @@
                 <div class="settings-card">
                     {#each rows as binding (binding.command.name)}
                         <ShortcutRow
-                            {session}
+                            {menus}
                             {binding}
                             recording={recording === binding.command.name}
                             onRecord={(on) => {

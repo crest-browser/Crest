@@ -14,6 +14,7 @@ import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
 import { deletion, websiteData } from "../shell/site-control.svelte";
+import { useCoreVersion } from "../use-core";
 
 /**
  * What a Space's privacy sections share: sending what they change, naming
@@ -101,6 +102,17 @@ export function useWebsiteData(session: () => Session, space: () => SpaceState):
         void profileId;
         untrack(() => {
             removalFailed = false;
+            read();
+        });
+    });
+    // A deletion that ends, a site's Remove from its menu among them, changes what the sites keep.
+    const deletionsEnded = $derived((useCoreVersion(session()), session().core.state.deletionsEnded));
+    let deletionsSeen = untrack(() => deletionsEnded);
+    $effect(() => {
+        const ended = deletionsEnded;
+        untrack(() => {
+            if (ended === deletionsSeen) return;
+            deletionsSeen = ended;
             read();
         });
     });

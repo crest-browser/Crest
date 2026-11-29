@@ -18,19 +18,24 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import { PracticeTab, type TabState } from "@crest/contracts";
 
     import { Browsing } from "../browsing";
     import { ShortcutKeys } from "../core/ShortcutKeys";
     import type { Timing } from "../motion";
+    import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import PageColumns from "../shell/PageColumns.svelte";
     import { Sidebar, TabIcon } from "../shell/Sidebar";
+    import SidebarDialogLayer from "../shell/SidebarDialogs.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
     import Fits from "./Fits.svelte";
     import type { Chapter } from "./guide";
     import type { Practice } from "./practice";
+    import { PracticeWindowModel } from "./PracticeWindowModel.svelte";
 
     /**
      * BrowserGettingStartedPracticeWindow: a small window, three dots and a
@@ -39,17 +44,25 @@
      */
     let {
         practice,
+        menuLayer,
         chapter,
         width,
         transition,
     }: {
         practice: Practice;
+        /** The window's menu layer, which the practice sidebar's menus open on. */
+        menuLayer: MenuLayer;
         chapter: Chapter;
         width: number;
         transition: Timing;
     } = $props();
 
     const session = $derived(practice.session);
+    // The practice's own window: its sidebar, its menus, and what performs what the core asks of it.
+    const practiceParts = new PracticeWindowModel(
+        untrack(() => practice.session),
+        untrack(() => menuLayer),
+    );
     const browsing = $derived(new Browsing(session));
     const space = $derived.by(() => (useCoreVersion(session), practice.space));
     const practiceWindow = $derived.by(() => (useCoreVersion(session), practice.window));
@@ -238,6 +251,8 @@
                     permission={null}
                     downloads={null}
                     docked
+                    windowSidebar={practiceParts.sidebar}
+                    sidebarMenus={practiceParts.menus}
                     onToggleDock={() => {}}
                     practice={{ openExampleTab: () => practice.openExampleTab() }}
                 />
@@ -271,5 +286,13 @@
                 </div>
             {/if}
         </div>
+        <!-- What the practice sidebar asks, such as before a folder goes, over the practice window as over a real one. -->
+        {#if practiceParts.sidebar.dialog}
+            <SidebarDialogLayer
+                {session}
+                dialog={practiceParts.sidebar.dialog}
+                onDone={() => practiceParts.sidebar.answered()}
+            />
+        {/if}
     </div>
 {/if}

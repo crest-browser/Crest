@@ -12,8 +12,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
-import { CoreMenuPresenter, type MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
-import { MenuLayer } from "../ContextMenu/MenuLayer.svelte";
+import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
 import {
     folderItem,
     holds,
@@ -26,7 +25,6 @@ import {
     tabItem,
     unitsShown,
 } from "../sidebar-selection";
-import { SidebarCommandContext } from "./SidebarCommandContext";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /**
@@ -42,7 +40,9 @@ export class SidebarMenus {
 
     private readonly session: Session;
     private readonly sidebar: WindowSidebar;
-    private readonly presenter: CoreMenuPresenter;
+
+    /** What shows the window's menus, which the sidebar's lists, address field and extensions open theirs on too. */
+    public readonly presenter: CoreMenuPresenter;
 
     // #endregion
 
@@ -52,20 +52,6 @@ export class SidebarMenus {
         this.session = session;
         this.sidebar = sidebar;
         this.presenter = presenter;
-    }
-
-    // #endregion
-
-    // #region Actions - Making
-
-    /**
-     * The menus of a sidebar that stands in no browser window, as Getting
-     * Started's practice does: it asks under its own window, with its own
-     * selection's revision.
-     */
-    public static standalone(session: Session, sidebar: WindowSidebar): SidebarMenus {
-        const context = new SidebarCommandContext(session, sidebar);
-        return new SidebarMenus(session, sidebar, new CoreMenuPresenter(session, context, MenuLayer.shared));
     }
 
     // #endregion

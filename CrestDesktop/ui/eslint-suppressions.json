@@ -255,14 +255,6 @@
       "count": 1
     }
   },
-  "app/src/menus.ts": {
-    "crest/no-module-functions": {
-      "count": 4
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    }
-  },
   "app/src/motion.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -673,7 +665,7 @@
   },
   "app/src/settings/SettingsView.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
+      "count": 4
     },
     "crest/no-string-comparison": {
       "count": 12
@@ -686,11 +678,8 @@
     }
   },
   "app/src/settings/ShortcutRow.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
     "crest/thin-component": {
-      "count": 6
+      "count": 4
     }
   },
   "app/src/settings/ShortcutsPane.svelte": {
@@ -702,14 +691,6 @@
     },
     "crest/thin-component": {
       "count": 10
-    }
-  },
-  "app/src/settings/SitePermissionRow.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 1
     }
   },
   "app/src/settings/SitePermissionsSection.svelte": {
@@ -777,7 +758,7 @@
   },
   "app/src/settings/SpacePage.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
+      "count": 1
     },
     "crest/no-string-comparison": {
       "count": 6
@@ -786,15 +767,12 @@
       "count": 1
     },
     "crest/thin-component": {
-      "count": 22
-    },
-    "svelte/valid-each-key": {
-      "count": 2
+      "count": 5
     }
   },
   "app/src/settings/WebsiteDataSection.svelte": {
     "crest/thin-component": {
-      "count": 3
+      "count": 2
     },
     "svelte/no-useless-children-snippet": {
       "count": 1
@@ -941,10 +919,10 @@
   },
   "app/src/setup/pages/SpacesPage.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
+      "count": 2
     },
     "crest/thin-component": {
-      "count": 2
+      "count": 1
     }
   },
   "app/src/setup/paper/PaperRoom.svelte": {
@@ -984,7 +962,7 @@
   },
   "app/src/shell/BrowserWindow.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
+      "count": 2
     },
     "crest/no-string-comparison": {
       "count": 11
@@ -1049,25 +1027,17 @@
       "count": 1
     }
   },
-  "app/src/shell/ExtensionActions/PinnedExtensionStrip.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
   "app/src/shell/ExtensionActions/SiteExtensionsSection.svelte": {
     "crest/thin-component": {
-      "count": 2
+      "count": 1
     }
   },
   "app/src/shell/ExtensionActions/extension-actions.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
       "count": 1
     },
     "crest/no-module-functions": {
-      "count": 4
+      "count": 3
     }
   },
   "app/src/shell/FindBar.svelte": {
@@ -1161,7 +1131,7 @@
       "count": 3
     },
     "crest/thin-component": {
-      "count": 34
+      "count": 33
     },
     "svelte/no-unused-svelte-ignore": {
       "count": 2
@@ -1217,7 +1187,7 @@
       "count": 1
     },
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 26
+      "count": 24
     },
     "crest/no-string-comparison": {
       "count": 24
@@ -1301,14 +1271,6 @@
     },
     "crest/thin-component": {
       "count": 54
-    }
-  },
-  "app/src/shell/SiteControl/Permissions.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 1
     }
   },
   "app/src/shell/SiteControl/SiteControlPanel.svelte": {
@@ -1759,11 +1721,6 @@
       "count": 2
     }
   },
-  "app/src/spaces/SpaceAccessView.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
   "app/src/spaces/SpaceContentStrip/SpaceContentStrip.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 6
@@ -2066,7 +2023,7 @@
       "count": 16
     },
     "crest/class-regions": {
-      "count": 16
+      "count": 4
     },
     "crest/file-names": {
       "count": 1

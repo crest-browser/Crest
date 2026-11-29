@@ -4,13 +4,15 @@ import type { Session } from "../boot";
 import type { WindowContents } from "../shell/WindowContents.svelte";
 import type { SettingsPageName } from "./catalog";
 import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
+import { SpaceRename } from "./SpaceRename.svelte";
 
 /**
  * A window's Settings, as the Mac's Settings presentation: a tab of a Space,
  * one to a Space. Ctrl+, shows the shown Space's Settings tab, or opens one
  * beside the shown tab; a page of Settings, or a Space's own page there, is
  * asked of the tab as it shows. Windows edits a Space's name, icon and
- * profile on its page, as the Mac's Edit Space… opens its editor.
+ * profile on its page, as the Mac's Edit Space… opens its editor, and
+ * Rename edits the name there in place.
  */
 export class WindowSettings {
     // #region Static Variables
@@ -30,6 +32,9 @@ export class WindowSettings {
 
     private readonly session: Session;
     private readonly contents: WindowContents;
+
+    /** The Space whose page is asked to edit its name. */
+    public readonly rename = new SpaceRename();
 
     /**
      * The Settings tab being opened in each Space, until the core has it, so
@@ -84,6 +89,14 @@ export class WindowSettings {
     public openSpaceAppearance(spaceId: string): void {
         const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
         if (space) this.show(space, { kind: "space", spaceId, tab: "appearance" });
+    }
+
+    /** Shows a Space's own page of Settings, on the tab it shows, with its name ready to edit. */
+    public renameSpace(spaceId: string): void {
+        const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
+        if (!space) return;
+        this.show(space, { kind: "space", spaceId });
+        this.rename.request(spaceId);
     }
 
     /** Shows the shown Space's extensions in Settings. */

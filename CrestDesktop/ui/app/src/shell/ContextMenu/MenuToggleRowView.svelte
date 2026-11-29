@@ -1,12 +1,13 @@
 <script lang="ts">
+    import type { MenuToggleRow } from "@crest/contracts";
+
     import { ShortcutKeys } from "../../core/ShortcutKeys";
     import MenuIconView from "./MenuIconView.svelte";
     import MenuItemRow from "./MenuItemRow.svelte";
     import type { MenuPanel } from "./MenuPanel.svelte";
-    import type { ToggleRowFace } from "./MenuRowFaces";
 
     /** A row that is on or off, with the checkmark when it is on, before its icon and title. */
-    let { row, panel, index }: { row: ToggleRowFace; panel: MenuPanel; index: number } = $props();
+    let { row, panel, index }: { row: MenuToggleRow; panel: MenuPanel; index: number } = $props();
 
     const keys = $derived(ShortcutKeys.menuText(row.keys));
 </script>

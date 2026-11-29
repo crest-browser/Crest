@@ -1,8 +1,8 @@
 <script lang="ts">
-    import { AddSetupSpace, MoveSetupSpace, RemoveSetupSpace, type SetupDraftSpace } from "@crest/contracts";
+    import { AddSetupSpace, type SetupDraftSpace, SetupSpaceMenu } from "@crest/contracts";
 
     import type { Session } from "../../boot";
-    import { type MenuEntry, showContextMenu } from "../../menus";
+    import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { useCoreVersion } from "../../use-core";
@@ -11,9 +11,14 @@
     /**
      * BrowserSetupSpacesPage: the Spaces Setup will make, each followed by its
      * Sub-Spaces and an Add Sub-Space, then New Space. A row opens its Space's
-     * page; its menu moves a Space up or down, or removes one Setup added.
+     * page; its menu, the core's (`SetupSpaceMenu`), moves a Space up or
+     * down, or removes one Setup added.
      */
-    let { session, onOpenSpace }: { session: Session; onOpenSpace: (spaceId: string) => void } = $props();
+    let {
+        session,
+        menus,
+        onOpenSpace,
+    }: { session: Session; menus: CoreMenuPresenter; onOpenSpace: (spaceId: string) => void } = $props();
 
     let error = $state<string | null>(null);
     const draft = $derived.by(() => (useCoreVersion(session), session.core.state.setupDraft));
@@ -43,33 +48,6 @@
             adding = false;
         }
     };
-    const menu = (event: MouseEvent, space: SetupDraftSpace) => {
-        event.preventDefault();
-        const index = primaries.findIndex((primary) => primary.spaceId === space.spaceId);
-        const entries: MenuEntry[] = [];
-        if (index > 0)
-            entries.push({
-                title: "Move Up",
-                icon: "arrow.up",
-                run: () =>
-                    void run(MoveSetupSpace({ spaceId: space.spaceId, targetSpaceId: primaries[index - 1].spaceId })),
-            });
-        if (index >= 0 && index < primaries.length - 1) {
-            entries.push({
-                title: "Move Down",
-                icon: "arrow.down",
-                run: () =>
-                    void run(MoveSetupSpace({ spaceId: space.spaceId, targetSpaceId: primaries[index + 1].spaceId })),
-            });
-        }
-        if (space.isNew)
-            entries.push("separator", {
-                title: "Remove Space",
-                icon: "trash",
-                run: () => void run(RemoveSetupSpace({ spaceId: space.spaceId })),
-            });
-        void showContextMenu(event, entries);
-    };
 </script>
 
 {#snippet row(space: SetupDraftSpace, sub: boolean)}
@@ -78,7 +56,8 @@
         class={["setup-row setup-space-row", sub && "sub"]}
         aria-label={sub ? `${space.shownName}, Sub-Space` : space.shownName}
         onclick={() => onOpenSpace(space.spaceId)}
-        oncontextmenu={(event) => menu(event, space)}
+        oncontextmenu={(event) =>
+            menus.openAt(event, SetupSpaceMenu({ workspaceId: session.workspaceId, spaceId: space.spaceId }))}
     >
         {#if sub}
             <SymbolIcon name="arrow.turn.down.right" size={11} strokeWidth={2.5} class="setup-sub-arrow" />

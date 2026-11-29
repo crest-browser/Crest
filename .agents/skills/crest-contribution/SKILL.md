@@ -184,9 +184,11 @@ Windows Hello, it follows the platform.
   `animatePose` in `motion.ts`, and something that grows in place starts at
   `entranceScale`. Icons are SF Symbol names mapped in `symbols.ts`: add a
   mapping, never import an icon into a view.
-- **Menus and popovers.** Every menu goes through `showContextMenu`, each
-  entry with its `icon` (a symbol, a folder's tinted symbol, or a Space's
-  identity), drawn in the window. Popovers use `shell/pickers/Popover.svelte`.
+- **Menus and popovers.** Every menu is the core's answer to a menu query,
+  shown through the window's `CoreMenuPresenter` on its one `MenuLayer`, each
+  row with the icon the core gives it (a symbol, a folder's tinted symbol, or
+  a Space's crest); the interface never builds a menu's rows. Popovers use
+  `shell/pickers/Popover.svelte`.
 - **Drag regions.** A layer laid over the window takes
   `-webkit-app-region: initial` and marks only what can be pressed
   `no-drag`, as "The window" in `CrestDesktop/README.md` explains.

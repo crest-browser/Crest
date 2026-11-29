@@ -45,10 +45,10 @@
         readonly permission: PermissionAsked | null;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
-        /** The window's sidebar as the rest of the window reaches it; the practice's sidebar keeps its own. */
-        readonly windowSidebar?: WindowSidebar;
-        /** The window's sidebar menus, which the core answers; the practice's sidebar asks its own. */
-        readonly sidebarMenus?: WindowSidebarMenus;
+        /** The window's sidebar as the rest of the window reaches it, or the practice window's own. */
+        readonly windowSidebar: WindowSidebar;
+        /** The sidebar's menus, which the core answers, under the window the sidebar stands in. */
+        readonly sidebarMenus: WindowSidebarMenus;
         /** The window's utility lists; the practice's sidebar opens none. */
         readonly utilityPresentation?: WindowUtilities;
         /** Whether the sidebar is docked beside the page rather than floating over it. */
@@ -82,7 +82,6 @@
 
     import { portal } from "../../attachments";
     import { emojiOf } from "../../branding";
-    import { QuietIntent } from "../../core/QuietIntent";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
     import { isLocked } from "../../spaces/space-access";
@@ -97,7 +96,6 @@
     import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
     import ChromeButton from "../ChromeButton.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
-    import { HeldModifiers } from "../HeldModifiers.svelte";
     import NavigationButtons from "../NavigationButtons.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import { previewHandlers, tabPreview } from "../preview-state.svelte";
@@ -126,7 +124,6 @@
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
     import { WindowCommands } from "../WindowCommands";
-    import { WindowContents } from "../WindowContents.svelte";
     import CurrentTabsDivider from "./CurrentTabsDivider.svelte";
     import FolderRow from "./FolderRow.svelte";
     import LiftPreview from "./LiftPreview.svelte";
@@ -134,9 +131,7 @@
     import PinnedGrid from "./PinnedGrid.svelte";
     import PinnedTileFace from "./PinnedTileFace.svelte";
     import { folderTabCounts, useRowMotion } from "./sidebar-parts.svelte";
-    import { SidebarMenus } from "./SidebarMenus";
     import TabRow from "./TabRow.svelte";
-    import { WindowSidebar as OwnSidebar } from "./WindowSidebar.svelte";
 
     /**
      * The window's sidebar: navigation, the address field, the Space's pinned
@@ -165,10 +160,8 @@
         previews,
     }: SidebarProps = $props();
 
-    const owner = untrack(
-        () => windowSidebar ?? new OwnSidebar(session, new WindowContents(session), new HeldModifiers()),
-    );
-    const menus = untrack(() => sidebarMenus ?? SidebarMenus.standalone(session, owner));
+    const owner = untrack(() => windowSidebar);
+    const menus = untrack(() => sidebarMenus);
     const aside = $derived(owner.element);
     // Rows coming and going move the rest, as the Mac's sidebar list does: on disclosure as something opens or closes.
     const disclosure = useRowMotion(
@@ -188,7 +181,7 @@
     });
     const tabs = $derived(new Map(space.tabs.map((tab) => [tab.id, tab])));
     const folders = $derived(new Map(space.folders.map((folder) => [folder.id, folder])));
-    const show = (tabId: string) =>
+    const show = (tabId: string): void =>
         void session.core.send(ShowTab({ windowId: session.windowId, spaceId: space.id, tabId }));
     // A tab is resident without a page while one of Crest's own views holds it,
     // and every practice tab is, as the Mac's practice reads its tabs as loaded.
@@ -248,9 +241,9 @@
     const middleClick = (tab: TabState) => {
         const pageId = pagesByTab.get(tab.id);
         if (tab.placement === TabPlacement.current) close(tab.id);
-        else if (pageId) void QuietIntent.send(session, ReleasePage({ pageId, keepsState: true }));
+        else if (pageId) void session.core.sendQuietly(ReleasePage({ pageId, keepsState: true }));
     };
-    const toggleFolder = (folder: FolderState) => {
+    const toggleFolder = (folder: FolderState): void => {
         disclosure.prepare();
         void session.core.send(
             CollapseFolder({
@@ -357,7 +350,7 @@
             !active.isContentEditable &&
             !!aside?.contains(active) &&
             !!active.closest("[data-unit]");
-        if (!selectionHasKeyboard(current) && !onRow) return false;
+        if (!selectionHasKeyboard(current, menus.presenter.showsMenu) && !onRow) return false;
         if (current !== selection) select(current);
         if (key.code === keys.escape) {
             select(noSelection);
@@ -425,7 +418,7 @@
     /** Ctrl+W archives the selection while it has the keys, unless it is only the shown tab, as on the Mac. */
     const takeClose = (): boolean => {
         const { units, current } = selectionOverRows();
-        if (!selectionHasKeyboard(current) || !current.focused) return false;
+        if (!selectionHasKeyboard(current, menus.presenter.showsMenu) || !current.focused) return false;
         const picked = pickedWith(current, current.focused, units);
         if (!picked || (picked.length === 1 && picked[0] === activeItem)) return false;
         void menus.actOnSelection(picked, SelectionMenuAction.archive);
@@ -636,8 +629,7 @@
             canClearAll={view.canClearAll}
             canClearOthers={view.canClearOthers}
             onClear={(all) =>
-                void QuietIntent.send(
-                    session,
+                void session.core.sendQuietly(
                     ClearCurrentTabs({
                         workspaceId: session.workspaceId,
                         windowId: session.windowId,
@@ -785,6 +777,7 @@
         {#if !practice}
             <PinnedExtensionStrip
                 {session}
+                menus={menus.presenter}
                 space={pageSpace}
                 pageId={page?.id ?? null}
                 pageKey={`${page?.live.url ?? ""}|${page?.live.title ?? ""}`}
@@ -897,13 +890,7 @@
        and its tabs. Another Space's page a slide passes shows nothing. -->
     {#if utilities?.surface}
         {#if isLive}
-            <UtilityList
-                {session}
-                presentation={utilities}
-                space={pageSpace}
-                {downloads}
-                onClearHistory={() => owner.confirmClearHistory(pageSpace.id)}
-            />
+            <UtilityList {session} presentation={utilities} space={pageSpace} {downloads} menus={menus.presenter} />
         {/if}
     {:else if (useCoreVersion(session), isLocked(session.core, pageSpace))}
         <!-- A locked Space's page shows blurred and redacted, and takes nothing, as the Mac's. -->
@@ -930,6 +917,7 @@
         <div class="address-area">
             <PageAddress
                 {session}
+                menus={menus.presenter}
                 {browsing}
                 {space}
                 {page}
@@ -964,7 +952,7 @@
                 />
             {/snippet}
             {#snippet trailing()}
-                <CommonListsButton presentation={utilities} />
+                <CommonListsButton presentation={utilities} menus={menus.presenter} />
             {/snippet}
         </SpaceSwitcher>
     {/if}

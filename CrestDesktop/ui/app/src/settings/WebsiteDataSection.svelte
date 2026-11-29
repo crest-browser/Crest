@@ -1,21 +1,25 @@
 <script lang="ts">
-    import type { SpaceState } from "@crest/contracts";
+    import { type SpaceState, WebsiteDataMenu } from "@crest/contracts";
 
     import type { Session } from "../boot";
-    import { showContextMenu } from "../menus";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { Sheet } from "../shell/prompts/PromptSheet";
     import SymbolIcon from "../SymbolIcon.svelte";
     import Confirmation from "./Confirmation.svelte";
     import { Button, Group, Row } from "./controls";
-    import { listed, type WebsiteData } from "./space-privacy.svelte";
+    import { ephemeral, listed, type WebsiteData } from "./space-privacy.svelte";
 
     /** BrowserWebsiteDataSection: the sites that keep data, with Remove for one and Remove All. */
     let {
         session,
+        menus,
         space,
         sites,
         shared,
-    }: { session: Session; space: SpaceState; sites: WebsiteData; shared: boolean } = $props();
+    }: { session: Session; menus: CoreMenuPresenter; space: SpaceState; sites: WebsiteData; shared: boolean } =
+        $props();
+
+    const isEphemeral = $derived(ephemeral(session));
 
     let query = $state("");
     let removingAll = $state(false);
@@ -44,12 +48,11 @@
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div
                     class="settings-row"
-                    oncontextmenu={(event) => {
-                        event.preventDefault();
-                        void showContextMenu(event, [
-                            { title: "Remove", icon: "trash", run: () => sites.remove([site]) },
-                        ]);
-                    }}
+                    oncontextmenu={(event) =>
+                        menus.openAt(
+                            event,
+                            WebsiteDataMenu({ profileId: space.profileId, ephemeral: isEphemeral, site: site.site }),
+                        )}
                 >
                     <div class="settings-row-text">
                         <span class="settings-row-title settings-truncates">{site.site}</span>

@@ -4,7 +4,6 @@
     import { RenameTab, type TabState } from "@crest/contracts";
 
     import type { Session } from "../boot";
-    import { QuietIntent } from "../core/QuietIntent";
     import { Sheet } from "./prompts/PromptSheet";
 
     /** A pinned tile has no room for a field, so its rename asks in a dialog, as the Mac's does. */
@@ -28,7 +27,7 @@
     primary="Rename"
     secondary="Cancel"
     onPrimary={() => {
-        void QuietIntent.send(session, RenameTab({ workspaceId: session.workspaceId, spaceId, tabId: tab.id, title }));
+        void session.core.sendQuietly(RenameTab({ workspaceId: session.workspaceId, spaceId, tabId: tab.id, title }));
         onDone();
     }}
     onEscape={onDone}

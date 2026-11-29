@@ -1,12 +1,12 @@
 import { untrack } from "svelte";
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, UtilityLabel, UtilitySurface } from "@crest/contracts";
+import { type BrandColor, UtilityLabel, type UtilitySurface } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { KeyboardKey } from "../../core/KeyboardKey";
-import { showContextMenu } from "../../menus";
 import { animatePose, timed } from "../../motion";
+import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 /**
@@ -28,6 +28,7 @@ export class CommonListsButtonModel {
     // #region Variables
 
     private readonly presentation: UtilityPresentation;
+    private readonly menus: CoreMenuPresenter;
     private readonly pressed: Tween<number>;
 
     public get isExpanded(): boolean {
@@ -87,8 +88,9 @@ export class CommonListsButtonModel {
 
     // #region Constructors
 
-    public constructor(presentation: UtilityPresentation) {
+    public constructor(presentation: UtilityPresentation, menus: CoreMenuPresenter) {
         this.presentation = presentation;
+        this.menus = menus;
         const press = timed(tokens.press);
         this.pressed = new Tween(CommonListsButtonModel.restingScale, {
             duration: press.duration,
@@ -132,18 +134,11 @@ export class CommonListsButtonModel {
         this.pressed.target = CommonListsButtonModel.restingScale;
     }
 
+    /** Offers the lists the button can open, from the core (`UtilitySurfaceMenu`), in place of the system's menu. */
     public handleContextMenu(event: MouseEvent): void {
         event.preventDefault();
-        const chosen = this.presentation.chosenSurface;
-        void showContextMenu(
-            { clientX: event.clientX, clientY: event.clientY },
-            UtilitySurface.all.map((surface) => ({
-                title: surface.title,
-                icon: surface.symbol,
-                checked: surface === chosen,
-                run: () => this.presentation.choose(surface),
-            })),
-        );
+        const question = this.presentation.surfaceMenu();
+        if (question) this.menus.openAt(event, question);
     }
 
     /** Bounces the symbol when an unseen download arrives, as the Mac's symbol effect does. */

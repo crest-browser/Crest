@@ -113,9 +113,9 @@
 
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { portal } from "../attachments";
-    import { isMenuOpen } from "../menus";
     import { presentationPickup, reducesMotion } from "../motion";
     import { holdCards } from "./cards-snap";
+    import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import { holdLiveResize } from "./PageCard.svelte";
     import { tabPreview } from "./preview-state.svelte";
     import SidebarResizeHandle from "./SidebarResizeHandle.svelte";
@@ -148,6 +148,7 @@
         spaces,
         shell,
         edgeHost,
+        menuLayer,
         children,
     }: {
         appearance: WindowAppearance;
@@ -171,6 +172,8 @@
          * the page area's margin moves the window.
          */
         edgeHost: HTMLElement | null;
+        /** The window's menus, whose open menu keeps a floating sidebar out. */
+        menuLayer: MenuLayer;
         children?: Snippet;
     } = $props();
 
@@ -214,7 +217,7 @@
         const active = document.activeElement;
         return (
             tabPreview.shown !== null ||
-            isMenuOpen() ||
+            menuLayer.isOpen ||
             (active instanceof HTMLInputElement && !!slot?.contains(active))
         );
     };

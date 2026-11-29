@@ -4,9 +4,12 @@
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
     import type { BlockedPopupNotice } from "../blocked-popups";
+    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 
     interface SiteControlProps {
         readonly session: Session;
+        /** The window's menus, which the panel's own open on, and whose open menu keeps the panel up. */
+        readonly menus: CoreMenuPresenter;
         readonly browsing: Browsing;
         readonly page: PageState;
         readonly space: SpaceState;
@@ -40,7 +43,6 @@
     import { motion as tokens } from "@crest/design";
 
     import { extensions } from "../../extensions";
-    import { isMenuOpen } from "../../menus";
     import { presence } from "../../motion";
     import { WindowSettings } from "../../settings/WindowSettings";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -60,8 +62,18 @@
      * picked. What Windows has no surface for yet, such as region capture, Quick
      * Windows and extensions, waits for it.
      */
-    let { session, browsing, page, space, isPrivate, certificates, notice, onAllowPopups, onClose }: SiteControlProps =
-        $props();
+    let {
+        session,
+        menus,
+        browsing,
+        page,
+        space,
+        isPrivate,
+        certificates,
+        notice,
+        onAllowPopups,
+        onClose,
+    }: SiteControlProps = $props();
 
     let panel: HTMLDivElement;
     // The arrow points at the trigger the panel hangs from, wherever the
@@ -91,7 +103,7 @@
         return untrack(() => {
             const away = (event: PointerEvent) => {
                 const target = event.target as Element | null;
-                if (isMenuOpen() || target?.closest(".site-control-panel, .site-control-trigger")) return;
+                if (menus.showsMenu || target?.closest(".site-control-panel, .site-control-trigger")) return;
                 close();
             };
             const escape = (event: KeyboardEvent) => event.key === "Escape" && close();
@@ -235,6 +247,7 @@
             {#if session.shell && !isPrivate}
                 <SiteExtensionsSection
                     {session}
+                    {menus}
                     {space}
                     pageId={page.id}
                     pageKey="{page.live.url ?? ''}|{page.live.title}"
@@ -263,6 +276,7 @@
                 <div class="site-control-divider"></div>
                 <Permissions
                     {session}
+                    {menus}
                     spaceId={space.id}
                     {origin}
                     expanded={permissionsExpanded}

@@ -4,6 +4,8 @@
     import type { Session } from "../boot";
     import type { StartPageFocus } from "../palette/WindowPalette.svelte";
     import type { WindowClipboard } from "../WindowClipboard";
+    import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+    import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import type { WindowCommands } from "./WindowCommands";
 
     /** What the window lends each card it shows (BrowserWindow), read as it stands now. */
@@ -29,6 +31,10 @@
         readonly livePageIds: ReadonlySet<string>;
         /** The workspace's Spaces, which Settings lists. */
         readonly spaces: readonly SpaceState[];
+        /** The window's menus, which Settings' open on. */
+        readonly menus: CoreMenuPresenter;
+        /** The window's menu layer, which Getting Started's practice window opens its own menus on. */
+        readonly menuLayer: MenuLayer;
     }
 </script>
 
@@ -231,12 +237,12 @@
 
 {#snippet nativeContent()}
     {#if native === NativeView.settings}
-        <SettingsView session={host.session} {tabId} spaces={host.spaces} shownSpace={space} />
+        <SettingsView session={host.session} menus={host.menus} {tabId} spaces={host.spaces} shownSpace={space} />
     {:else if native === NativeView.gettingStarted}
         {#if passive}
             <div class="getting-started" aria-hidden="true"></div>
         {:else}
-            <GettingStartedView session={host.session} {tabId} />
+            <GettingStartedView session={host.session} menuLayer={host.menuLayer} {tabId} />
         {/if}
     {:else}
         {@render unknownNativeView()}

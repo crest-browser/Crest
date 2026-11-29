@@ -6,6 +6,7 @@
     import SetupWindow from "./setup/SetupWindow.svelte";
     import BrowserWindow from "./shell/BrowserWindow.svelte";
     import ContextMenuLayer from "./shell/ContextMenu/ContextMenuLayer.svelte";
+    import { MenuLayer } from "./shell/ContextMenu/MenuLayer.svelte";
 
     const systemDark = new MediaQuery("(prefers-color-scheme: dark)");
 
@@ -24,6 +25,8 @@
     // Setup over the window: a launch held for first-run Setup shows it until it finishes, then the window opens beneath it
     // and Setup fades into it; Settings opens it over the window that is already open.
     const launcher = SetupLauncher.shared;
+    // The window's menus, over Setup while it shows as over the browser window, which every part of either opens on.
+    const menuLayer = new MenuLayer();
     const setup = $derived(launcher.shown);
 
     boot(bridge).then(
@@ -45,7 +48,7 @@
     <div class="window-loading"></div>
 {:else}
     {#if !(setup?.held && !setup.handingOver)}
-        <BrowserWindow {session} />
+        <BrowserWindow {session} {menuLayer} />
     {/if}
     {#if setup}
         <SetupWindow
@@ -55,7 +58,8 @@
             onOpened={() => launcher.handOver()}
             onHandedOver={() => launcher.close()}
             onCancel={setup.held ? null : () => launcher.close()}
+            {menuLayer}
         />
     {/if}
-    <ContextMenuLayer />
+    <ContextMenuLayer layer={menuLayer} />
 {/if}

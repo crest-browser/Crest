@@ -1,13 +1,11 @@
-import type { DownloadDestinationPerformer } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
 
 /**
- * A finished download's saved file, which the desktop's shell hands to each
- * destination a row offers, as the Mac's `BrowserFileDestinationOpener` does:
- * one method for every `DownloadDestination`. A destination the desktop is
- * never offered is a fault in the core's offer, so its method throws.
+ * A finished download's saved file, which the desktop's shell opens or shows
+ * in its folder where the core asks the window to take it, as the Mac's
+ * `BrowserFileDestinationOpener` does.
  */
-export class DownloadedFile implements DownloadDestinationPerformer {
+export class DownloadedFile {
     // #region Variables
 
     private readonly shell: ShellTransport;
@@ -32,24 +30,8 @@ export class DownloadedFile implements DownloadDestinationPerformer {
     }
 
     /** Shows the file in its folder. */
-    public revealInExplorer(): void {
+    public reveal(): void {
         void this.shell.showDownload(this.path);
-    }
-
-    public revealInFinder(): void {
-        throw new Error("The desktop is never offered DownloadDestination.revealInFinder.");
-    }
-
-    public quickLook(): void {
-        throw new Error("The desktop is never offered DownloadDestination.quickLook.");
-    }
-
-    public share(): void {
-        throw new Error("The desktop is never offered DownloadDestination.share.");
-    }
-
-    public files(): void {
-        throw new Error("The desktop is never offered DownloadDestination.files.");
     }
 
     // #endregion

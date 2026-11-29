@@ -25,13 +25,11 @@ export interface MenuPoint {
  * and out of submenus, a letter goes to the next row it starts, Enter
  * chooses and Escape closes the innermost panel. The menu goes when the
  * window stops being the one in use, or changes size, as a system menu
- * does. Each window is its own document, so the document has one layer.
+ * does. The window makes one layer where it is built and hands it to
+ * whatever opens a menu in it.
  */
 export class MenuLayer {
     // #region Static Variables
-
-    /** The document's menu layer. */
-    public static readonly shared = new MenuLayer();
 
     /** How long the pointer rests on a row before its submenu opens, or another closes, as Windows waits. */
     private static readonly hoverDelay = 180;
@@ -61,10 +59,9 @@ export class MenuLayer {
 
     // #region Constructors
 
-    private constructor() {
-        $effect.root(() => {
-            $effect(() => this.listenWhileOpen());
-        });
+    /** The layer of the window the component that makes it draws, which it follows for as long as that component stays. */
+    public constructor() {
+        $effect(() => this.listenWhileOpen());
     }
 
     // #endregion

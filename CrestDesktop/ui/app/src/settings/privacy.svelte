@@ -20,6 +20,7 @@
     import { AdoptSitePermissions } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import ClearBrowsingDataSection from "./ClearBrowsingDataSection.svelte";
     import { Group, Row } from "./controls";
@@ -33,7 +34,12 @@
      * choices it saved for sites, the sites that keep data in it, and clearing
      * what it browsed, then a note when its group shares all of that.
      */
-    let { session, space, spaces }: { session: Session; space: SpaceState; spaces: readonly SpaceState[] } = $props();
+    let {
+        session,
+        menus,
+        space,
+        spaces,
+    }: { session: Session; menus: CoreMenuPresenter; space: SpaceState; spaces: readonly SpaceState[] } = $props();
 
     $effect(() => {
         void session;
@@ -60,8 +66,8 @@
     </Group>
 {:else}
     <RetentionSection {session} {space} />
-    <SitePermissionsSection {session} {space} {shared} />
-    <WebsiteDataSection {session} {space} {sites} {shared} />
+    <SitePermissionsSection {session} {menus} {space} {shared} />
+    <WebsiteDataSection {session} {menus} {space} {sites} {shared} />
     <ClearBrowsingDataSection {session} {space} didClear={sites.read} />
     {#if shared}<p class="settings-footer">Shared by {group.primary.settings.name}’s Sub-Spaces.</p>{/if}
 {/if}

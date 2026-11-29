@@ -130,6 +130,12 @@ export class CoreState {
     public websiteDataReads = new Map<string, WebsiteDataRead>();
     /** Whether each data deletion the core finished erased everything, by its request. */
     public deletions = new Map<string, boolean>();
+    /**
+     * How many data deletions have ended, whoever started them, which a list
+     * of what sites keep follows, since a deletion a menu chose names a
+     * request only the core knows.
+     */
+    public deletionsEnded = 0;
     /** The transient pages, a Peek's or a Quick Window's, kept as tabs, by page. */
     public promotedTransientPages = new Map<string, TransientPagePromoted>();
     /** The transient pages their page or engine closed. */
@@ -165,6 +171,12 @@ export class CoreState {
 
     public space(workspaceId: string, spaceId: string): SpaceState | undefined {
         return this.workspaces.get(workspaceId)?.spaces.get(spaceId);
+    }
+
+    /** Keeps whether the deletion `requestId` erased everything, and counts it as ended. */
+    public endDeletion(requestId: string, deleted: boolean): void {
+        this.deletions.set(requestId, deleted);
+        this.deletionsEnded += 1;
     }
 
     public replaceSpace(workspaceId: string, spaceId: string, edit: (space: SpaceState) => SpaceState): void {
@@ -341,7 +353,7 @@ const appliers: ChangeAppliers = {
         state.sitePermissionRevision++;
         state.sitePermissions.set(change.spaceId, change.records);
     },
-    DataDeleted: (state, change) => void state.deletions.set(change.requestId, change.deleted),
+    DataDeleted: (state, change) => state.endDeletion(change.requestId, change.deleted),
 
     AgentPreferencesChanged: unread,
     AgentSessionsChanged: unread,
