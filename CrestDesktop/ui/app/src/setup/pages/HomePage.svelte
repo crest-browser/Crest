@@ -19,7 +19,7 @@
     const searchId = $props.id();
     const catalog = $derived.by(() => (useCoreVersion(session), session.core.state.search));
     const lists = $derived.by(() => (useCoreVersion(session), session.core.state.filterLists));
-    const choices = $derived(catalog?.providers.filter((provider) => provider.kind.canBeDefault) ?? []);
+    const choices = $derived(catalog?.defaultChoices ?? []);
 </script>
 
 <div class="setup-page-content">
