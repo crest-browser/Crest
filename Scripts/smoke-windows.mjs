@@ -29,27 +29,42 @@ try {
     await delay(250);
   }
   if (!socket) throw new Error("Crest did not open its desktop WebUI");
-  const ready = await new Promise((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error("The installed interface did not finish opening")), 30_000);
-    socket.onopen = () => socket.send(JSON.stringify({
-      id: 1, method: "Runtime.evaluate", params: {
-        expression: `(async () => {
-          for (;;) {
-            const failure = document.querySelector(".boot-failure");
-            if (failure) return failure.textContent;
-            if (document.querySelector(".setup-window, .browser-window")) return true;
-            await new Promise(resolve => setTimeout(resolve, 100));
-          }
-        })()`, awaitPromise: true, returnByValue: true,
-      },
-    }));
-    socket.onerror = () => { clearTimeout(timer); reject(new Error("Could not connect to the installed window")); };
-    socket.onmessage = ({ data }) => {
-      const message = JSON.parse(data);
-      if (message.id === 1) { clearTimeout(timer); resolve(message.result?.result?.value); }
-    };
+  await new Promise((resolve, reject) => {
+    socket.onopen = resolve;
+    socket.onerror = () => reject(new Error("Could not connect to the installed window"));
   });
-  if (ready !== true) throw new Error(`The installed interface failed to open: ${ready}`);
+  const answers = new Map();
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data);
+    answers.get(message.id)?.(message);
+  };
+  let sent = 0;
+  const evaluate = expression => new Promise(resolve => {
+    const id = ++sent;
+    answers.set(id, resolve);
+    socket.send(JSON.stringify({ id, method: "Runtime.evaluate", params: { expression, awaitPromise: true, returnByValue: true } }));
+  });
+  // The window's page may still be loading, or load again, when the target first lists: the
+  // engine then answers with an error and no value, so ask again until it settles.
+  const settles = Date.now() + 30_000;
+  let ready, detail;
+  while (ready === undefined && Date.now() < settles) {
+    const message = await evaluate(`(async () => {
+      for (;;) {
+        const failure = document.querySelector(".boot-failure");
+        if (failure) return failure.textContent;
+        if (document.querySelector(".setup-window, .browser-window")) return true;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    })()`);
+    const value = message.result?.result?.value;
+    if (value === true || typeof value === "string") ready = value;
+    else {
+      detail = JSON.stringify(message.error ?? message.result?.exceptionDetails ?? message.result);
+      await delay(500);
+    }
+  }
+  if (ready !== true) throw new Error(`The installed interface failed to open: ${ready ?? detail ?? "it did not finish opening"}`);
   console.log("Installed Crest opened a core-backed window.");
 } finally {
   socket?.close();
