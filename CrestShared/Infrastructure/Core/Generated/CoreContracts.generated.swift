@@ -2401,6 +2401,17 @@ extension SettingsControl {
     }
 }
 
+/// A `SpaceLookEdit` value carried by the core.
+enum SpaceLookEdit: Equatable, Sendable {
+    case bannerPatternEdit(BannerPatternEdit)
+    case crestFinishEdit(CrestFinishEdit)
+    case crestLayerFillEdit(CrestLayerFillEdit)
+    case followSpaceColorsEdit(FollowSpaceColorsEdit)
+    case paletteEdit(PaletteEdit)
+    case shuffleEdit(ShuffleEdit)
+    case wellFillEdit(WellFillEdit)
+}
+
 /// A `UtilityListAnswer` value carried by the core.
 enum UtilityListAnswer: Equatable, Sendable {
     case utilityListEmpty(UtilityListEmpty)
@@ -3397,6 +3408,10 @@ struct AutomaticDownloadVerdict: Equatable, Sendable {
     let hasAllowedAutomaticDownload: Bool
 }
 
+struct BannerPatternEdit: Equatable, Sendable {
+    let pattern: SpaceBannerPattern
+}
+
 struct BeforeUnloadAnswered: EngineEvent, Equatable, Sendable {
     let pageID: UUID
     let proceeds: Bool
@@ -4184,28 +4199,13 @@ struct CollapseSplit: Intent, SessionIntent, Equatable, Sendable {
 }
 
 struct ColorFill: Equatable, Sendable {
+    static let minimumColors: Int = 1
     static let maximumColors: Int = 3
     static let sweepSamples: Int = 96
 
-    let colors: [BrandColor]
-    let kind: SpaceGradientKind
-    let degrees: Double
-    let isGradient: Bool
-    let canAddColor: Bool
-    let canRemoveColor: Bool
-
-    /// The fields of a `ColorFill` alone, as a platform builds one to send. The
-    /// core resolves the rest when it reads it.
-    struct Seed: Equatable, Sendable {
-        var colors: [BrandColor]
-        var kind: SpaceGradientKind
-        var degrees: Double
-    }
-
-    /// The record's fields alone, as a platform sends it back.
-    var seed: Seed {
-        Seed(colors: colors, kind: kind, degrees: degrees)
-    }
+    var colors: [BrandColor]
+    var kind: SpaceGradientKind
+    var degrees: Double
 }
 
 struct ColorPalette: Equatable, Sendable {
@@ -4664,6 +4664,24 @@ struct CrestCharge: Equatable, Sendable {
     var symbol: CrestSymbol?
     var text: String?
     var style: CrestMonogramStyle?
+}
+
+struct CrestFinishEdit: Equatable, Sendable {
+    let finish: CrestFinishChoice
+}
+
+struct CrestLayerFillEdit: Equatable, Sendable {
+    let layer: CrestLayer
+    let fill: ColorFill
+}
+
+struct CrestLayerPaint: Equatable, Sendable {
+    let layer: CrestLayer
+    let fill: DrawnFill
+    let isDrawn: Bool
+    let enablingStep: CrestStudioStep
+    let title: String
+    let enablingHint: String
 }
 
 struct CurrentTabsOnly: Equatable, Sendable {
@@ -5382,6 +5400,19 @@ struct EditLinkRoute: Intent, LinkIntent, Equatable, Sendable {
 
 struct EditSpaceCrest: Equatable, Sendable {
     let spaceID: UUID
+}
+
+struct EditSpaceLook: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let lookEdit: SpaceLookEdit
+}
+
+struct EditedLook: Query, Equatable, Sendable {
+    typealias Answer = SpaceBranding
+
+    let look: SpaceBranding
+    let lookEdit: SpaceLookEdit
 }
 
 struct ElementSelectorInvalid: Equatable, Sendable {
@@ -6128,6 +6159,9 @@ struct FoldersChanged: CoreChange, Equatable, Sendable {
     let order: [UUID]?
 }
 
+struct FollowSpaceColorsEdit: Equatable, Sendable {
+}
+
 struct ForgetAgent: Intent, AgentIntent, Equatable, Sendable {
     let identity: AgentIdentity
 }
@@ -6236,7 +6270,7 @@ struct GuideSpaceLocked: Equatable, Sendable {
 struct HarmonizedFill: Query, Equatable, Sendable {
     typealias Answer = ColorFill
 
-    let fill: ColorFill.Seed
+    let fill: ColorFill
     let crestPlacedSecond: Bool
 }
 
@@ -6305,6 +6339,11 @@ struct HoldPageRendering: PageRequest, Equatable, Sendable {
     let held: Bool
     let width: Double
     let height: Double
+}
+
+struct HouseTilePaint: Equatable, Sendable {
+    let house: SpaceHouse
+    let paint: SpacePaint
 }
 
 struct HoverPage: PageRequest, Equatable, Sendable {
@@ -7063,10 +7102,36 @@ struct LockedSpaceMenu: Query, Equatable, Sendable {
     let spaceID: UUID
 }
 
+struct LookChoices: Query, Equatable, Sendable {
+    typealias Answer = LookChoicesAnswer
+
+    let look: SpaceBranding
+}
+
+struct LookChoicesAnswer: Equatable, Sendable {
+    let wornHouse: SpaceHouse?
+    let wornPalette: SpacePalette?
+    let wornFinish: CrestFinishChoice?
+    let startingLook: SpaceBranding?
+    let crestFollowsSpace: Bool
+    let showsPattern: Bool
+    let crestLayers: [CrestLayerPaint]
+}
+
 struct LookPaint: Query, Equatable, Sendable {
     typealias Answer = SpacePaint
 
     let look: SpaceBranding
+}
+
+struct LookTiles: Query, Equatable, Sendable {
+    typealias Answer = LookTilesAnswer
+
+}
+
+struct LookTilesAnswer: Equatable, Sendable {
+    let houses: [HouseTilePaint]
+    let palettes: [PaletteTilePaint]
 }
 
 struct MainMenuBar: Query, Equatable, Sendable {
@@ -8195,6 +8260,10 @@ struct PaletteCommand: Equatable, Sendable {
     var sectionTitle: String
 }
 
+struct PaletteEdit: Equatable, Sendable {
+    let palette: SpacePalette
+}
+
 struct PaletteEntry: Equatable, Sendable {
     let provider: SearchProvider?
     let scope: PaletteScope?
@@ -8362,6 +8431,12 @@ struct PaletteSuggestions: Query, Equatable, Sendable {
     let allowsCompletion: Bool
     let pasteboard: String?
     let spaceID: UUID?
+}
+
+struct PaletteTilePaint: Equatable, Sendable {
+    let palette: SpacePalette
+    let background: DrawnFill
+    let accent: DrawnFill
 }
 
 struct ParseCodeSetup: Query, Equatable, Sendable {
@@ -10185,6 +10260,10 @@ struct ShownTab: Equatable, Sendable {
     var tabID: UUID?
 }
 
+struct ShuffleEdit: Equatable, Sendable {
+    let seed: Int
+}
+
 struct SidePanelRequested: Equatable, Sendable {
     let pageID: UUID
     let extensionID: String
@@ -11743,6 +11822,11 @@ struct WebsiteDataRead: CoreChange, Equatable, Sendable {
     let requestID: UUID
     let sites: [StoredSite]
     let complete: Bool
+}
+
+struct WellFillEdit: Equatable, Sendable {
+    let well: SpaceWell
+    let fill: ColorFill
 }
 
 struct WindowBroughtForward: CoreChange, Equatable, Sendable {
@@ -16356,6 +16440,7 @@ struct CrestBackplate: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var hasTeeth: Bool { facts.hasTeeth }
+    var isOffered: Bool { facts.isOffered }
     private let facts: Facts
 
     private init(
@@ -16364,10 +16449,18 @@ struct CrestBackplate: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        hasTeeth: Bool
+        hasTeeth: Bool,
+        isOffered: Bool
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, hasTeeth: hasTeeth)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            hasTeeth: hasTeeth,
+            isOffered: isOffered
+        )
     }
 
     static let none = CrestBackplate(
@@ -16376,7 +16469,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "none",
         title: LocalizedStringResource("None"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let circle = CrestBackplate(
         tag: 1,
@@ -16384,7 +16478,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "circle",
         title: LocalizedStringResource("Round"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let shield = CrestBackplate(
         tag: 2,
@@ -16392,7 +16487,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "shield",
         title: LocalizedStringResource("Shield"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let frenchShield = CrestBackplate(
         tag: 3,
@@ -16400,7 +16496,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "frenchShield",
         title: LocalizedStringResource("French Shield"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let diamond = CrestBackplate(
         tag: 4,
@@ -16408,7 +16505,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "diamond",
         title: LocalizedStringResource("Lozenge"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let seal = CrestBackplate(
         tag: 5,
@@ -16416,7 +16514,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "seal",
         title: LocalizedStringResource("Seal"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: true
+        hasTeeth: true,
+        isOffered: true
     )
     static let hexagon = CrestBackplate(
         tag: 6,
@@ -16424,7 +16523,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "hexagon",
         title: LocalizedStringResource("Hexagon"),
         drawnSince: CrestVocabulary.baseline,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let octagon = CrestBackplate(
         tag: 7,
@@ -16432,7 +16532,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "octagon",
         title: LocalizedStringResource("Octagon"),
         drawnSince: CrestVocabulary.customization,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let roundedSquare = CrestBackplate(
         tag: 8,
@@ -16440,7 +16541,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "roundedSquare",
         title: LocalizedStringResource("Rounded Square"),
         drawnSince: CrestVocabulary.customization,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let oval = CrestBackplate(
         tag: 9,
@@ -16448,7 +16550,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "oval",
         title: LocalizedStringResource("Oval"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let banner = CrestBackplate(
         tag: 10,
@@ -16456,7 +16559,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "banner",
         title: LocalizedStringResource("Banner"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: true
     )
     static let badge = CrestBackplate(
         tag: 11,
@@ -16464,7 +16568,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "badge",
         title: LocalizedStringResource("Badge"),
         drawnSince: CrestVocabulary.studio,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let softShield = CrestBackplate(
         tag: 12,
@@ -16472,7 +16577,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "softShield",
         title: LocalizedStringResource("Soft Shield"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let softHexagon = CrestBackplate(
         tag: 13,
@@ -16480,7 +16586,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "softHexagon",
         title: LocalizedStringResource("Soft Hexagon"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
     static let ribbon = CrestBackplate(
         tag: 14,
@@ -16488,7 +16595,8 @@ struct CrestBackplate: Hashable, Sendable {
         name: "ribbon",
         title: LocalizedStringResource("Ribbon"),
         drawnSince: CrestVocabulary.simple,
-        hasTeeth: false
+        hasTeeth: false,
+        isOffered: false
     )
 
     static let all: [CrestBackplate] = [
@@ -16527,13 +16635,22 @@ struct CrestBackplate: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let hasTeeth: Bool
+        let isOffered: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, hasTeeth: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            hasTeeth: Bool,
+            isOffered: Bool
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.hasTeeth = hasTeeth
+            self.isOffered = isOffered
         }
     }
 }
@@ -16649,11 +16766,19 @@ struct CrestChargeLayout: Hashable, Sendable {
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var isOffered: Bool { facts.isOffered }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        isOffered: Bool
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isOffered: isOffered)
     }
 
     static let single = CrestChargeLayout(
@@ -16661,35 +16786,40 @@ struct CrestChargeLayout: Hashable, Sendable {
         kind: .single,
         name: "single",
         title: LocalizedStringResource("One"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let paired = CrestChargeLayout(
         tag: 1,
         kind: .paired,
         name: "paired",
         title: LocalizedStringResource("Two"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let trio = CrestChargeLayout(
         tag: 2,
         kind: .trio,
         name: "trio",
         title: LocalizedStringResource("Three"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let quad = CrestChargeLayout(
         tag: 3,
         kind: .quad,
         name: "quad",
         title: LocalizedStringResource("Four"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
     static let ring = CrestChargeLayout(
         tag: 4,
         kind: .ring,
         name: "ring",
         title: LocalizedStringResource("Ring"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
 
     static let all: [CrestChargeLayout] = [single, paired, trio, quad, ring]
@@ -16711,12 +16841,14 @@ struct CrestChargeLayout: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let isOffered: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isOffered: Bool) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.isOffered = isOffered
         }
     }
 }
@@ -16893,6 +17025,7 @@ struct CrestFieldDivision: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var isCounted: Bool { facts.isCounted }
+    var isOffered: Bool { facts.isOffered }
     private let facts: Facts
 
     private init(
@@ -16901,10 +17034,18 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        isCounted: Bool
+        isCounted: Bool,
+        isOffered: Bool
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isCounted: isCounted)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            isCounted: isCounted,
+            isOffered: isOffered
+        )
     }
 
     static let plain = CrestFieldDivision(
@@ -16913,7 +17054,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "plain",
         title: LocalizedStringResource("Plain"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let perPale = CrestFieldDivision(
         tag: 1,
@@ -16921,7 +17063,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perPale",
         title: LocalizedStringResource("Vertical"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let perFess = CrestFieldDivision(
         tag: 2,
@@ -16929,7 +17072,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perFess",
         title: LocalizedStringResource("Horizontal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let perBend = CrestFieldDivision(
         tag: 3,
@@ -16937,7 +17081,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perBend",
         title: LocalizedStringResource("Diagonal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let perChevron = CrestFieldDivision(
         tag: 4,
@@ -16945,7 +17090,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perChevron",
         title: LocalizedStringResource("Chevron"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let quarterly = CrestFieldDivision(
         tag: 5,
@@ -16953,7 +17099,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "quarterly",
         title: LocalizedStringResource("Quartered"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let perSaltire = CrestFieldDivision(
         tag: 6,
@@ -16961,7 +17108,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "perSaltire",
         title: LocalizedStringResource("Crossed"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        isOffered: false
     )
     static let gyronny = CrestFieldDivision(
         tag: 7,
@@ -16969,7 +17117,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "gyronny",
         title: LocalizedStringResource("Wedges"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        isOffered: false
     )
     static let barry = CrestFieldDivision(
         tag: 8,
@@ -16977,7 +17126,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "barry",
         title: LocalizedStringResource("Bars"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        isOffered: true
     )
     static let paly = CrestFieldDivision(
         tag: 9,
@@ -16985,7 +17135,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "paly",
         title: LocalizedStringResource("Stripes"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        isOffered: false
     )
     static let checky = CrestFieldDivision(
         tag: 10,
@@ -16993,7 +17144,8 @@ struct CrestFieldDivision: Hashable, Sendable {
         name: "checky",
         title: LocalizedStringResource("Checks"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        isOffered: false
     )
 
     static let all: [CrestFieldDivision] = [
@@ -17028,13 +17180,22 @@ struct CrestFieldDivision: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let isCounted: Bool
+        let isOffered: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isCounted: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            isCounted: Bool,
+            isOffered: Bool
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.isCounted = isCounted
+            self.isOffered = isOffered
         }
     }
 }
@@ -17119,6 +17280,217 @@ struct CrestFinish: Hashable, Sendable {
             self.title = title
             self.drawnSince = drawnSince
             self.hasAngle = hasAngle
+        }
+    }
+}
+
+/// The members of the core's `CrestFinishChoice`. A member's wire tag is its index in `all`.
+struct CrestFinishChoice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var finish: CrestFinish { facts.finish }
+    var depth: CrestDepth { facts.depth }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, finish: CrestFinish, depth: CrestDepth) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, finish: finish, depth: depth)
+    }
+
+    static let flat = CrestFinishChoice(
+        tag: 0,
+        name: "flat",
+        title: LocalizedStringResource("Flat"),
+        finish: CrestFinish.flat,
+        depth: CrestDepth.none
+    )
+    static let shadow = CrestFinishChoice(
+        tag: 1,
+        name: "shadow",
+        title: LocalizedStringResource("Shadow"),
+        finish: CrestFinish.flat,
+        depth: CrestDepth.soft
+    )
+    static let sheen = CrestFinishChoice(
+        tag: 2,
+        name: "sheen",
+        title: LocalizedStringResource("Sheen"),
+        finish: CrestFinish.sheen,
+        depth: CrestDepth.lifted
+    )
+    static let embossed = CrestFinishChoice(
+        tag: 3,
+        name: "embossed",
+        title: LocalizedStringResource("Embossed"),
+        finish: CrestFinish.embossed,
+        depth: CrestDepth.soft
+    )
+
+    static let all: [CrestFinishChoice] = [flat, shadow, sheen, embossed]
+
+    static func named(_ name: String?) -> CrestFinishChoice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestFinishChoice, rhs: CrestFinishChoice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let finish: CrestFinish
+        let depth: CrestDepth
+
+        init(name: String, title: LocalizedStringResource, finish: CrestFinish, depth: CrestDepth) {
+            self.name = name
+            self.title = title
+            self.finish = finish
+            self.depth = depth
+        }
+    }
+}
+
+/// The members of the core's `CrestLayer`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `index`, `indexing`, `draws`.
+struct CrestLayer: Hashable, Sendable {
+    let tag: Int
+    var slot: Int { facts.slot }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var role: SpaceWell { facts.role }
+    var enablingStep: CrestStudioStep { facts.enablingStep }
+    var enablingHint: LocalizedStringResource { facts.enablingHint }
+    var isIconFigure: Bool { facts.isIconFigure }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        slot: Int,
+        name: String,
+        title: LocalizedStringResource,
+        role: SpaceWell,
+        enablingStep: CrestStudioStep,
+        enablingHint: LocalizedStringResource,
+        isIconFigure: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            slot: slot,
+            name: name,
+            title: title,
+            role: role,
+            enablingStep: enablingStep,
+            enablingHint: enablingHint,
+            isIconFigure: isIconFigure
+        )
+    }
+
+    static let field = CrestLayer(
+        tag: 0,
+        slot: 0,
+        name: "field",
+        title: LocalizedStringResource("Field"),
+        role: SpaceWell.pattern,
+        enablingStep: CrestStudioStep.shape,
+        enablingHint: LocalizedStringResource("Choose a shape to color its field"),
+        isIconFigure: false
+    )
+    static let secondField = CrestLayer(
+        tag: 1,
+        slot: 1,
+        name: "secondField",
+        title: LocalizedStringResource("Second field"),
+        role: SpaceWell.background,
+        enablingStep: CrestStudioStep.field,
+        enablingHint: LocalizedStringResource("Divide the field to use a second color"),
+        isIconFigure: false
+    )
+    static let band = CrestLayer(
+        tag: 2,
+        slot: 2,
+        name: "band",
+        title: LocalizedStringResource("Band"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.band,
+        enablingHint: LocalizedStringResource("Choose a band to color it"),
+        isIconFigure: false
+    )
+    static let emblem = CrestLayer(
+        tag: 3,
+        slot: 3,
+        name: "emblem",
+        title: LocalizedStringResource("Emblem"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.emblem,
+        enablingHint: LocalizedStringResource("Choose an emblem to color it"),
+        isIconFigure: true
+    )
+    static let border = CrestLayer(
+        tag: 4,
+        slot: 4,
+        name: "border",
+        title: LocalizedStringResource("Border"),
+        role: SpaceWell.accent,
+        enablingStep: CrestStudioStep.border,
+        enablingHint: LocalizedStringResource("Choose a border to color it"),
+        isIconFigure: false
+    )
+    static let edge = CrestLayer(
+        tag: 5,
+        slot: 5,
+        name: "edge",
+        title: LocalizedStringResource("Edge"),
+        role: SpaceWell.background,
+        enablingStep: CrestStudioStep.shape,
+        enablingHint: LocalizedStringResource("Give the shape an edge to color it"),
+        isIconFigure: false
+    )
+
+    static let all: [CrestLayer] = [field, secondField, band, emblem, border, edge]
+
+    static func named(_ name: String?) -> CrestLayer? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestLayer, rhs: CrestLayer) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let slot: Int
+        let name: String
+        let title: LocalizedStringResource
+        let role: SpaceWell
+        let enablingStep: CrestStudioStep
+        let enablingHint: LocalizedStringResource
+        let isIconFigure: Bool
+
+        init(
+            slot: Int,
+            name: String,
+            title: LocalizedStringResource,
+            role: SpaceWell,
+            enablingStep: CrestStudioStep,
+            enablingHint: LocalizedStringResource,
+            isIconFigure: Bool
+        ) {
+            self.slot = slot
+            self.name = name
+            self.title = title
+            self.role = role
+            self.enablingStep = enablingStep
+            self.enablingHint = enablingHint
+            self.isIconFigure = isIconFigure
         }
     }
 }
@@ -17341,11 +17713,19 @@ struct CrestOrdinary: Hashable, Sendable {
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
+    var isOffered: Bool { facts.isOffered }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        drawnSince: CrestVocabulary,
+        isOffered: Bool
+    ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince)
+        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isOffered: isOffered)
     }
 
     static let none = CrestOrdinary(
@@ -17353,91 +17733,104 @@ struct CrestOrdinary: Hashable, Sendable {
         kind: .none,
         name: "none",
         title: LocalizedStringResource("None"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let pale = CrestOrdinary(
         tag: 1,
         kind: .pale,
         name: "pale",
         title: LocalizedStringResource("Pale"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let fess = CrestOrdinary(
         tag: 2,
         kind: .fess,
         name: "fess",
         title: LocalizedStringResource("Fess"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let bend = CrestOrdinary(
         tag: 3,
         kind: .bend,
         name: "bend",
         title: LocalizedStringResource("Bend"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let chevron = CrestOrdinary(
         tag: 4,
         kind: .chevron,
         name: "chevron",
         title: LocalizedStringResource("Chevron"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let cross = CrestOrdinary(
         tag: 5,
         kind: .cross,
         name: "cross",
         title: LocalizedStringResource("Cross"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let saltire = CrestOrdinary(
         tag: 6,
         kind: .saltire,
         name: "saltire",
         title: LocalizedStringResource("Saltire"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let chief = CrestOrdinary(
         tag: 7,
         kind: .chief,
         name: "chief",
         title: LocalizedStringResource("Chief"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: true
     )
     static let bordure = CrestOrdinary(
         tag: 8,
         kind: .bordure,
         name: "bordure",
         title: LocalizedStringResource("Bordure"),
-        drawnSince: CrestVocabulary.baseline
+        drawnSince: CrestVocabulary.baseline,
+        isOffered: false
     )
     static let pall = CrestOrdinary(
         tag: 9,
         kind: .pall,
         name: "pall",
         title: LocalizedStringResource("Pall"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
     static let pile = CrestOrdinary(
         tag: 10,
         kind: .pile,
         name: "pile",
         title: LocalizedStringResource("Pile"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
     static let canton = CrestOrdinary(
         tag: 11,
         kind: .canton,
         name: "canton",
         title: LocalizedStringResource("Canton"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
     static let roundel = CrestOrdinary(
         tag: 12,
         kind: .roundel,
         name: "roundel",
         title: LocalizedStringResource("Roundel"),
-        drawnSince: CrestVocabulary.studio
+        drawnSince: CrestVocabulary.studio,
+        isOffered: false
     )
 
     static let all: [CrestOrdinary] = [
@@ -17473,12 +17866,100 @@ struct CrestOrdinary: Hashable, Sendable {
         let name: String
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
+        let isOffered: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary) {
+        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isOffered: Bool) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
+            self.isOffered = isOffered
+        }
+    }
+}
+
+/// The members of the core's `CrestStudioStep`. A member's wire tag is its index in `all`.
+struct CrestStudioStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var isCrestOnly: Bool { facts.isCrestOnly }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String, isCrestOnly: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, isCrestOnly: isCrestOnly)
+    }
+
+    static let shape = CrestStudioStep(
+        tag: 0,
+        name: "shape",
+        title: LocalizedStringResource("Shape"),
+        symbol: "shield",
+        isCrestOnly: true
+    )
+    static let field = CrestStudioStep(
+        tag: 1,
+        name: "field",
+        title: LocalizedStringResource("Field"),
+        symbol: "square.grid.2x2",
+        isCrestOnly: true
+    )
+    static let band = CrestStudioStep(
+        tag: 2,
+        name: "band",
+        title: LocalizedStringResource("Band"),
+        symbol: "rectangle.center.inset.filled",
+        isCrestOnly: true
+    )
+    static let emblem = CrestStudioStep(
+        tag: 3,
+        name: "emblem",
+        title: LocalizedStringResource("Emblem"),
+        symbol: "seal",
+        isCrestOnly: false
+    )
+    static let border = CrestStudioStep(
+        tag: 4,
+        name: "border",
+        title: LocalizedStringResource("Border"),
+        symbol: "square.dashed",
+        isCrestOnly: true
+    )
+    static let finish = CrestStudioStep(
+        tag: 5,
+        name: "finish",
+        title: LocalizedStringResource("Finish"),
+        symbol: "light.max",
+        isCrestOnly: true
+    )
+
+    static let all: [CrestStudioStep] = [shape, field, band, emblem, border, finish]
+
+    static func named(_ name: String?) -> CrestStudioStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: CrestStudioStep, rhs: CrestStudioStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let isCrestOnly: Bool
+
+        init(name: String, title: LocalizedStringResource, symbol: String, isCrestOnly: Bool) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.isCrestOnly = isCrestOnly
         }
     }
 }
@@ -18276,6 +18757,7 @@ struct CrestTrim: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var drawnSince: CrestVocabulary { facts.drawnSince }
     var isCounted: Bool { facts.isCounted }
+    var isOffered: Bool { facts.isOffered }
     private let facts: Facts
 
     private init(
@@ -18284,10 +18766,18 @@ struct CrestTrim: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         drawnSince: CrestVocabulary,
-        isCounted: Bool
+        isCounted: Bool,
+        isOffered: Bool
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, drawnSince: drawnSince, isCounted: isCounted)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            drawnSince: drawnSince,
+            isCounted: isCounted,
+            isOffered: isOffered
+        )
     }
 
     static let none = CrestTrim(
@@ -18296,7 +18786,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "none",
         title: LocalizedStringResource("None"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let shield = CrestTrim(
         tag: 1,
@@ -18304,7 +18795,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "shield",
         title: LocalizedStringResource("Shield"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: false
     )
     static let line = CrestTrim(
         tag: 2,
@@ -18312,7 +18804,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "line",
         title: LocalizedStringResource("Line"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let doubleLine = CrestTrim(
         tag: 3,
@@ -18320,7 +18813,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "doubleLine",
         title: LocalizedStringResource("Double Line"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let laurel = CrestTrim(
         tag: 4,
@@ -18328,7 +18822,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "laurel",
         title: LocalizedStringResource("Laurel"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let sunburst = CrestTrim(
         tag: 5,
@@ -18336,7 +18831,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "sunburst",
         title: LocalizedStringResource("Sunburst"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: true
+        isCounted: true,
+        isOffered: true
     )
     static let doubleRing = CrestTrim(
         tag: 6,
@@ -18344,7 +18840,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "doubleRing",
         title: LocalizedStringResource("Double Ring"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: true
     )
     static let seal = CrestTrim(
         tag: 7,
@@ -18352,7 +18849,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "seal",
         title: LocalizedStringResource("Seal"),
         drawnSince: CrestVocabulary.baseline,
-        isCounted: false
+        isCounted: false,
+        isOffered: false
     )
     static let beaded = CrestTrim(
         tag: 8,
@@ -18360,7 +18858,8 @@ struct CrestTrim: Hashable, Sendable {
         name: "beaded",
         title: LocalizedStringResource("Beaded"),
         drawnSince: CrestVocabulary.studio,
-        isCounted: true
+        isCounted: true,
+        isOffered: true
     )
 
     static let all: [CrestTrim] = [none, shield, line, doubleLine, laurel, sunburst, doubleRing, seal, beaded]
@@ -18383,13 +18882,22 @@ struct CrestTrim: Hashable, Sendable {
         let title: LocalizedStringResource
         let drawnSince: CrestVocabulary
         let isCounted: Bool
+        let isOffered: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, drawnSince: CrestVocabulary, isCounted: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            drawnSince: CrestVocabulary,
+            isCounted: Bool,
+            isOffered: Bool
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.drawnSince = drawnSince
             self.isCounted = isCounted
+            self.isOffered = isOffered
         }
     }
 }
@@ -36005,6 +36513,249 @@ struct SpaceMenuAction: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpacePalette`. A member's wire tag is its index in `all`.
+struct SpacePalette: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var background: [BrandColor] { facts.background }
+    var accent: [BrandColor] { facts.accent }
+    var degrees: Double { facts.degrees }
+    var texture: Double { facts.texture }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        background: [BrandColor],
+        accent: [BrandColor],
+        degrees: Double,
+        texture: Double
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            background: background,
+            accent: accent,
+            degrees: degrees,
+            texture: texture
+        )
+    }
+
+    static let crest = SpacePalette(
+        tag: 0,
+        name: "crest",
+        title: LocalizedStringResource("Crest"),
+        background: [
+            BrandColor(red: 0.09, green: 0.133, blue: 0.22, alpha: 1),
+            BrandColor(red: 0.18, green: 0.294, blue: 0.408, alpha: 1),
+            BrandColor(red: 0.353, green: 0.608, blue: 0.784, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.949, green: 0.757, blue: 0.306, alpha: 1)],
+        degrees: 75,
+        texture: 0
+    )
+    static let blossom = SpacePalette(
+        tag: 1,
+        name: "blossom",
+        title: LocalizedStringResource("Blossom"),
+        background: [
+            BrandColor(red: 0.997, green: 0.814, blue: 0.864, alpha: 1),
+            BrandColor(red: 1, green: 0.846, blue: 0.778, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.779, green: 0.382, blue: 0.455, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let lagoon = SpacePalette(
+        tag: 2,
+        name: "lagoon",
+        title: LocalizedStringResource("Lagoon"),
+        background: [
+            BrandColor(red: 0.752, green: 0.929, blue: 0.876, alpha: 1),
+            BrandColor(red: 0.73, green: 0.904, blue: 0.962, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0, green: 0.537, blue: 0.628, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let lilac = SpacePalette(
+        tag: 3,
+        name: "lilac",
+        title: LocalizedStringResource("Lilac"),
+        background: [
+            BrandColor(red: 0.876, green: 0.831, blue: 0.971, alpha: 1),
+            BrandColor(red: 0.799, green: 0.876, blue: 1, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.504, green: 0.409, blue: 0.747, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let linen = SpacePalette(
+        tag: 4,
+        name: "linen",
+        title: LocalizedStringResource("Linen"),
+        background: [
+            BrandColor(red: 0.965, green: 0.899, blue: 0.811, alpha: 1),
+            BrandColor(red: 0.991, green: 0.866, blue: 0.812, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.749, green: 0.433, blue: 0.244, alpha: 1)],
+        degrees: 90,
+        texture: 0.5
+    )
+    static let sunset = SpacePalette(
+        tag: 5,
+        name: "sunset",
+        title: LocalizedStringResource("Sunset"),
+        background: [
+            BrandColor(red: 0.963, green: 0.533, blue: 0.425, alpha: 1),
+            BrandColor(red: 0.953, green: 0.682, blue: 0.346, alpha: 1)
+        ],
+        accent: [BrandColor(red: 1, green: 0.97, blue: 0.922, alpha: 1)],
+        degrees: 90,
+        texture: 0.2
+    )
+    static let ocean = SpacePalette(
+        tag: 6,
+        name: "ocean",
+        title: LocalizedStringResource("Ocean"),
+        background: [
+            BrandColor(red: 0.207, green: 0.609, blue: 0.852, alpha: 1),
+            BrandColor(red: 0.211, green: 0.729, blue: 0.729, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.874, green: 0.987, blue: 0.992, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let orchid = SpacePalette(
+        tag: 7,
+        name: "orchid",
+        title: LocalizedStringResource("Orchid"),
+        background: [
+            BrandColor(red: 0.648, green: 0.39, blue: 0.821, alpha: 1),
+            BrandColor(red: 0.873, green: 0.415, blue: 0.651, alpha: 1)
+        ],
+        accent: [BrandColor(red: 1, green: 0.94, blue: 0.992, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let citrus = SpacePalette(
+        tag: 8,
+        name: "citrus",
+        title: LocalizedStringResource("Citrus"),
+        background: [
+            BrandColor(red: 0.707, green: 0.86, blue: 0.406, alpha: 1),
+            BrandColor(red: 0.93, green: 0.853, blue: 0.387, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.205, green: 0.386, blue: 0.164, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+    static let midnight = SpacePalette(
+        tag: 9,
+        name: "midnight",
+        title: LocalizedStringResource("Midnight"),
+        background: [
+            BrandColor(red: 0.092, green: 0.152, blue: 0.295, alpha: 1),
+            BrandColor(red: 0.211, green: 0.169, blue: 0.375, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.705, green: 0.834, blue: 0.971, alpha: 1)],
+        degrees: 90,
+        texture: 0.2
+    )
+    static let forest = SpacePalette(
+        tag: 10,
+        name: "forest",
+        title: LocalizedStringResource("Forest"),
+        background: [
+            BrandColor(red: 0.038, green: 0.215, blue: 0.138, alpha: 1),
+            BrandColor(red: 0, green: 0.268, blue: 0.257, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.727, green: 0.866, blue: 0.696, alpha: 1)],
+        degrees: 90,
+        texture: 0.25
+    )
+    static let ember = SpacePalette(
+        tag: 11,
+        name: "ember",
+        title: LocalizedStringResource("Ember"),
+        background: [
+            BrandColor(red: 0.321, green: 0.083, blue: 0.102, alpha: 1),
+            BrandColor(red: 0.434, green: 0.104, blue: 0.05, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.954, green: 0.786, blue: 0.595, alpha: 1)],
+        degrees: 90,
+        texture: 0.35
+    )
+    static let plum = SpacePalette(
+        tag: 12,
+        name: "plum",
+        title: LocalizedStringResource("Plum"),
+        background: [
+            BrandColor(red: 0.253, green: 0.102, blue: 0.243, alpha: 1),
+            BrandColor(red: 0.249, green: 0.168, blue: 0.372, alpha: 1)
+        ],
+        accent: [BrandColor(red: 0.923, green: 0.801, blue: 0.908, alpha: 1)],
+        degrees: 90,
+        texture: 0
+    )
+
+    static let all: [SpacePalette] = [
+        crest,
+        blossom,
+        lagoon,
+        lilac,
+        linen,
+        sunset,
+        ocean,
+        orchid,
+        citrus,
+        midnight,
+        forest,
+        ember,
+        plum
+    ]
+
+    static func named(_ name: String?) -> SpacePalette? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpacePalette, rhs: SpacePalette) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let background: [BrandColor]
+        let accent: [BrandColor]
+        let degrees: Double
+        let texture: Double
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            background: [BrandColor],
+            accent: [BrandColor],
+            degrees: Double,
+            texture: Double
+        ) {
+            self.name = name
+            self.title = title
+            self.background = background
+            self.accent = accent
+            self.degrees = degrees
+            self.texture = texture
+        }
+    }
+}
+
 /// The members of the core's `SpaceQuestionLabel`. A member's wire tag is its index in `all`.
 struct SpaceQuestionLabel: Hashable, Sendable {
     let tag: Int
@@ -36873,6 +37624,50 @@ struct StorageFailure: Hashable, Sendable {
         init(name: String, message: LocalizedStringResource) {
             self.name = name
             self.message = message
+        }
+    }
+}
+
+/// The members of the core's `StudioLabel`. A member's wire tag is its index in `all`.
+struct StudioLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let iconColor = StudioLabel(tag: 0, name: "iconColor", title: LocalizedStringResource("Color"))
+    static let chooseCrest = StudioLabel(
+        tag: 1,
+        name: "chooseCrest",
+        title: LocalizedStringResource("Choose Crest under Emblem to color the crest")
+    )
+
+    static let all: [StudioLabel] = [iconColor, chooseCrest]
+
+    static func named(_ name: String?) -> StudioLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: StudioLabel, rhs: StudioLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
         }
     }
 }
