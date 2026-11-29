@@ -3889,6 +3889,7 @@ struct ChooseUtilityFilter: Equatable, Sendable {
 }
 
 struct ChooseUtilitySurface: Equatable, Sendable {
+    let spaceID: UUID
     let surface: UtilitySurface
 }
 
@@ -5150,7 +5151,6 @@ struct DownloadRowPresentation: Equatable, Sendable {
     let primaryAction: DownloadRowAction
     let finishedDestinations: [DownloadDestination]
     let primaryDestination: DownloadDestination?
-    let canRemove: Bool
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -8385,11 +8385,6 @@ struct PendingUploads: Query, Equatable, Sendable {
 struct PerformCommand: Intent, Equatable, Sendable {
     let command: ShortcutCommand
     let context: CommandContext
-}
-
-struct PerformDownloadRowAction: Intent, Equatable, Sendable {
-    let downloadID: UUID
-    let action: DownloadRowAction
 }
 
 struct PerformMediaAction: PageRequest, Equatable, Sendable {
@@ -19073,33 +19068,6 @@ struct DownloadDestination: Hashable, Sendable {
             self.name = name
             self.title = title
             self.symbol = symbol
-        }
-    }
-}
-
-/// Performs each member of `DownloadDestination`, one method per member so a member added in
-/// the core fails to compile until every platform handles it.
-@MainActor
-protocol DownloadDestinationPerformer {
-    func open()
-    func revealInFinder()
-    func quickLook()
-    func share()
-    func files()
-    func revealInExplorer()
-}
-
-extension DownloadDestination {
-    /// Forwards this member to the matching method on `performer`.
-    @MainActor func perform(on performer: any DownloadDestinationPerformer) {
-        switch tag {
-        case Self.open.tag: performer.open()
-        case Self.revealInFinder.tag: performer.revealInFinder()
-        case Self.quickLook.tag: performer.quickLook()
-        case Self.share.tag: performer.share()
-        case Self.files.tag: performer.files()
-        case Self.revealInExplorer.tag: performer.revealInExplorer()
-        default: preconditionFailure("Unknown DownloadDestination tag \(tag)")
         }
     }
 }
