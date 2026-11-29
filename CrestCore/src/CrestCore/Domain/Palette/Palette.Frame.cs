@@ -23,7 +23,8 @@ public sealed partial class Palette {
             : answer.Entry?.Scope is { } scope ? PaletteProjection.Enter(scope, text) : null;
         return new(rows.Groups(answer.Groups), Continuation(answer.Completion), TabChoices(answer),
             [.. answer.MatchingProviders.Select(PaletteProjection.Chip)],
-            entry, answer.SuggestionAddress, FieldText(answer.Entry?.Provider ?? question.Provider, answer.Entry?.Scope ?? question.Scope));
+            entry, answer.SuggestionAddress, PaletteProjection.Field(answer.Entry?.Provider ?? question.Provider,
+                answer.Entry?.Scope ?? question.Scope));
     }
 
     /// Builds the three Tab moves using the current provider preference and the shared ranker's offers.
@@ -45,16 +46,6 @@ public sealed partial class Palette {
             : shown.StartsWith("http://", StringComparison.OrdinalIgnoreCase) ? "http://".Length : 0;
         int path = shown.IndexOf('/', host);
         return new(completion, path < 0 ? shown.Length : path);
-    }
-
-    /// Provides the current field's placeholder and leave-search names.
-    private static PaletteFieldText FieldText(SearchProvider? provider, PaletteScope? scope) {
-        if (provider is not null) {
-            string leave = $"Stop searching {provider.Title}";
-            return new($"{provider.Kind.RowTitle(provider.Title)}…", leave, leave);
-        }
-        if (scope is not null) return new($"Search {scope.Title}…", PaletteLabel.ShowAllResults.Text, $"Stop searching {scope.Title}");
-        return new(PaletteLabel.Placeholder.Text, null, null);
     }
 
     #endregion

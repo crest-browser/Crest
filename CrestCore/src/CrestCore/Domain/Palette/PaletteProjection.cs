@@ -99,10 +99,21 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
 
     /// Offers the provider with the text that remains after narrowing.
     internal static PaletteProviderMove Enter(SearchProvider provider, string remaining) =>
-        new(provider, remaining, $"Press Tab to {provider.Kind.RowTitle(provider.Title)}");
+        new(provider, remaining, $"Press Tab to {provider.Kind.RowTitle(provider.Title)}", Field(provider, scope: null));
 
     /// Offers the scope with the text that remains after narrowing.
-    internal static PaletteScopeMove Enter(PaletteScope scope, string remaining) => new(scope, remaining, $"Search {scope.Title}");
+    internal static PaletteScopeMove Enter(PaletteScope scope, string remaining) =>
+        new(scope, remaining, $"Search {scope.Title}", Field(provider: null, scope));
+
+    /// Names the field and leave control both in a narrowing move and after it ranks.
+    internal static PaletteFieldText Field(SearchProvider? provider, PaletteScope? scope) {
+        if (provider is not null) {
+            string leave = $"Stop searching {provider.Title}";
+            return new($"{provider.Kind.RowTitle(provider.Title)}…", leave, leave);
+        }
+        if (scope is not null) return new($"Search {scope.Title}…", PaletteLabel.ShowAllResults.Text, $"Stop searching {scope.Title}");
+        return new(PaletteLabel.Placeholder.Text, null, null);
+    }
 
     #endregion
 }

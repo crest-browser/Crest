@@ -68,6 +68,36 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<PaletteNextMove>(frame.Tab.WithoutCompletion);
     }
 
+    /// A provider or scope has its field words as soon as it is entered.
+    [Fact]
+    public void PaletteNarrowingMovesNameTheFieldBeforeRankingAgain() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var legacy = new PaletteSuggestions(window, "yt", [], [], [], Provider: null, Scope: null,
+            AllowsCompletion: false, Pasteboard: null);
+
+        var providerOffer = device.Query(Matching(origin, "yt"));
+        var provider = Assert.IsType<PaletteProviderMove>(providerOffer.Tab.WithoutCompletion);
+        Assert.Equal(device.Query(legacy).OfferedSearch?.Provider, provider.Provider);
+        Assert.Equal(provider, Assert.Single(providerOffer.ProviderChips).Enter);
+        Assert.Equal("Search YouTube…", provider.Field.Placeholder);
+        Assert.Equal("Stop searching YouTube", provider.Field.LeaveSearchLabel);
+        Assert.Equal(provider.Field, device.Query(Matching(origin, "") with {
+            Narrowing = new PaletteProviderFilter(provider.Provider.Name)
+        }).Field);
+
+        var scope = Assert.IsType<PaletteScopeMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
+        Assert.Equal(device.Query(legacy with { Text = "@history" }).OfferedScope, scope.Scope);
+        Assert.Equal("Search History…", scope.Field.Placeholder);
+        Assert.Equal("Show all results", scope.Field.LeaveSearchTitle);
+        Assert.Equal("Stop searching History", scope.Field.LeaveSearchLabel);
+        Assert.Equal(scope.Field, device.Query(Matching(origin, "") with {
+            Narrowing = new PaletteScopeFilter(scope.Scope)
+        }).Field);
+    }
+
     /// A preview ranks the Space's remembered card, and cannot activate or learn a result.
     [Fact]
     public void PalettePreviewRanksTheRememberedSpaceWithoutChangingIt() {

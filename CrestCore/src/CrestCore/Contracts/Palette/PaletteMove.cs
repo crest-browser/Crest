@@ -42,13 +42,15 @@ public sealed record PaletteNativeOpenMove(PaletteOrigin Origin, string Address,
 /// `Provider`: The provider to enter.
 /// `Text`: The text to leave in the field.
 /// `TabHint`: The hint for entering this provider.
-public sealed record PaletteProviderMove(SearchProvider Provider, string Text, string TabHint) : PaletteMove;
+/// `Field`: The words shown immediately when the field enters this provider.
+public sealed record PaletteProviderMove(SearchProvider Provider, string Text, string TabHint, PaletteFieldText Field) : PaletteMove;
 
 /// Narrows the field to one scope.
 /// `Scope`: The scope to enter.
 /// `Text`: The text to leave in the field.
 /// `AccessibleTitle`: The accessible name of the scope offer.
-public sealed record PaletteScopeMove(PaletteScope Scope, string Text, string AccessibleTitle) : PaletteMove;
+/// `Field`: The words shown immediately when the field enters this scope.
+public sealed record PaletteScopeMove(PaletteScope Scope, string Text, string AccessibleTitle, PaletteFieldText Field) : PaletteMove;
 
 /// Accepts the continuation the field shows.
 public sealed record PaletteAcceptMove() : PaletteMove;
