@@ -2023,6 +2023,16 @@ class SceneCatalog {
         const spaceMenuButton = `document.querySelector('[data-testid="space-settings-menu"]')`;
         return [
             new Scene("common-lists-menu", ColorScheme.light, async (page) => {
+                // The colour scenes before these leave the window on another Space; these lists are Practice's.
+                await page.clickElement(
+                    `document.querySelectorAll('.space-strip .space-segment')[0]`,
+                    "first Space in switcher",
+                );
+                await page.waitForCondition(
+                    `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === "Practice"`,
+                    10_000,
+                    "returned to Practice Space",
+                );
                 await page.waitForCondition(menuGone, 5000, "menu dismissal");
                 await page.waitUntilIdle();
                 await page.rightClickElement(commonLists, "Common Lists button");
