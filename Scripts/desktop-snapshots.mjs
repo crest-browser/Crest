@@ -1378,6 +1378,18 @@ class Page {
         await this.clickPoint(point.x, point.y, "right");
     }
 
+    /** Rests the pointer on the middle of the element, pressing nothing, as a person pointing at it does. */
+    async pointAt(locatorExpression, label) {
+        const point = await this.centerOf(locatorExpression, label);
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: point.x,
+            y: point.y,
+            button: "none",
+            buttons: 0,
+        });
+    }
+
     /**
      * Clicks the element while Shift is held, as a click that selects the sidebar's rows from the one
      * selected to it. Ctrl would do on Windows, but a Ctrl click on the Mac is a right click.
@@ -1920,13 +1932,12 @@ class SceneCatalog {
                     );
                     await page.waitUntilIdle();
                 },
+                /** Presses the row's reset; it goes, or stays in its place hidden, once the row is back at its standard. */
                 async reset(page, title) {
-                    await page.clickElement(
-                        `(${row(title)})?.querySelector('button[aria-label="Reset to Default"]')`,
-                        `reset "${title}"`,
-                    );
+                    const reset = `(${row(title)})?.querySelector(".settings-row-reset")`;
+                    await page.clickElement(reset, `reset "${title}"`);
                     await page.waitForCondition(
-                        `!(${row(title)})?.querySelector('button[aria-label="Reset to Default"]')`,
+                        `(() => { const reset = ${reset}; return !reset || reset.inert; })()`,
                         5000,
                         `"${title}" back at its standard`,
                     );
@@ -4283,7 +4294,9 @@ class SceneCatalog {
     /**
      * Scenes of Ad Blocking and Shortcuts, from the Search page the scenes before left:
      * Ad Blocking in light and dark, its level changed, a list toggled (showing Customized)
-     * and reset, blocking off (everything below waiting), a custom filter added and removed,
+     * with the pointer resting on the Blocking row and that row's menu open, the row reset
+     * with the pointer resting on it again, blocking off (everything below waiting), a custom
+     * filter added and removed,
      * a site added via Site Controls and removed from the blocking-off list; then Shortcuts,
      * a search, a recorder armed and cancelled, and a shortcut changed and reset.
      * The development bridge's engine does not register Feature Flags, so Feature Flags is
@@ -4302,8 +4315,12 @@ class SceneCatalog {
             `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
         const levelRadio = (title) =>
             `[...((${row("Blocking")})?.querySelectorAll('[role="radio"]') ?? [])].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
-        const isCustomized = `(Boolean((${row("Blocking")})?.querySelector('.settings-customized')?.style.opacity === "1") || Boolean((${row("Blocking")})?.querySelector('.settings-row-subtitle')?.textContent?.includes("Customized")))`;
+        const isCustomized = `(Boolean((${row("Blocking")})?.querySelector('.settings-customized')?.style.opacity === "1") || Boolean((${row("Blocking")})?.querySelector('.settings-row-subtitle')?.textContent?.includes("Customized")) || Boolean((${row("Blocking")})?.querySelector('.settings-row-note.shown')?.textContent?.includes("Customized")))`;
         const resetBlocking = `((${row("Blocking")})?.querySelector('.settings-row-reset') ?? ${button("Reset to Default")})`;
+        // The Blocking row's own reset, where the row offers one; a page whose reset is a separate row has none.
+        const blockingRowReset = `(${row("Blocking")})?.querySelector('.settings-row-reset')`;
+        const blockingRowText = `(${row("Blocking")})?.querySelector('.settings-row-text')`;
+        const menuShown = `Boolean(document.querySelector('.context-menu-layer [role="menu"]'))`;
         const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
         const sheetShown = `(Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1")`;
         const shortcutRow = (title) =>
@@ -4382,13 +4399,37 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
 
+            new Scene("settings-ad-blocking-customized-pointer", ColorScheme.light, async (page) => {
+                await page.pointAt(blockingRowText, 'row "Blocking"');
+                await page.waitUntilIdle();
+            }),
+
+            // The row's menu offers its reset where the row has one of its own, as the Mac's row does;
+            // a page whose reset is a separate row opens no menu here.
+            new Scene("settings-ad-blocking-customized-menu", ColorScheme.light, async (page) => {
+                await page.rightClickElement(blockingRowText, 'row "Blocking"');
+                const offersMenu = await page.evaluate(`Boolean(${blockingRowReset})`);
+                if (offersMenu) await page.waitForMenu(1);
+                await page.waitUntilIdle();
+            }),
+
             new Scene("settings-ad-blocking-reset", ColorScheme.light, async (page) => {
+                if (await page.evaluate(menuShown)) {
+                    await page.press(KeySpec.escape);
+                    await page.waitForCondition(`!${menuShown}`, 5000, "row menu closed");
+                    await page.waitUntilIdle();
+                }
                 await page.clickElement(resetBlocking, "reset blocking level");
                 await page.waitForCondition(
                     `!(${isCustomized}) && (${row("EasyList")})?.querySelector('button[role="switch"]')?.getAttribute("aria-checked") === "true"`,
                     5000,
                     "blocking level reset",
                 );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-reset-pointer", ColorScheme.light, async (page) => {
+                await page.pointAt(blockingRowText, 'row "Blocking"');
                 await page.waitUntilIdle();
             }),
 
