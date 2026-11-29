@@ -4,10 +4,9 @@
     import { SidebarLabel, TextFormat } from "@crest/contracts";
 
     import { presence, type Timing } from "../motion";
-    import { holdLiveResize } from "./PageCard.svelte";
-    import { holdPointer } from "./pointer-hold";
     import { liftOut } from "./row-motion";
-    import { splitMetrics } from "./shown-cards";
+    import { SplitColumnLayout } from "./SplitColumnLayout";
+    import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
 
     /**
      * BrowserSplitCardResizeHandle: the gap between two cards, which overhangs
@@ -20,34 +19,18 @@
         index,
         interactive,
         shows,
-        shares,
+        draft,
         transition,
-        resize,
-        commit,
     }: {
         index: number;
         interactive: boolean;
-        /** Whether the gap carries a divider, which none does while a gesture is in flight. */
         shows: boolean;
-        shares: readonly number[];
+        draft: SplitDividerDraft;
         transition: Timing;
-        resize: (delta: number, baseline: readonly number[]) => void;
-        commit: (shares: readonly number[]) => void;
     } = $props();
 
-    // Releasing lets go of the pointer and of the pages, which the drag resizes each move.
     const text = new TextFormat();
-    let drag: { pointerId: number; x: number; baseline: readonly number[]; release: () => void } | null = null;
-    let active = $state(false);
-    const finish = () => {
-        const begun = drag;
-        if (!begun) return;
-        drag = null;
-        active = false;
-        begun.release();
-        commit(shares);
-    };
-    $effect(() => () => drag?.release());
+    const active = $derived(draft.active === index);
 
     // A divider that goes fades on the row's motion as it last stood with it,
     // as a leaving child keeps the props it last had.
@@ -63,51 +46,19 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
             class={["split-divider-handle", active && "active"]}
-            style:width="{splitMetrics.handleHitWidth}px"
-            style:left="{(splitMetrics.gap - splitMetrics.handleHitWidth) / 2}px"
+            style:width="{SplitColumnLayout.handleHitWidth}px"
+            style:left="{(SplitColumnLayout.gap - SplitColumnLayout.handleHitWidth) / 2}px"
             role="separator"
             aria-orientation="vertical"
             aria-label={SidebarLabel.resizeColumns.text}
             aria-valuetext={text.format(SidebarLabel.dividerPosition.text, [index + 1])}
             tabindex={interactive ? 0 : -1}
-            onpointerdown={(event) => {
-                if (!interactive || event.button !== 0 || drag) return;
-                event.preventDefault();
-                event.stopPropagation();
-                event.currentTarget.setPointerCapture(event.pointerId);
-                const pointer = holdPointer();
-                const pages = holdLiveResize();
-                drag = {
-                    pointerId: event.pointerId,
-                    x: event.clientX,
-                    baseline: shares,
-                    release: () => {
-                        pointer();
-                        pages();
-                    },
-                };
-                active = true;
-            }}
-            onpointermove={(event) => {
-                const begun = drag;
-                if (begun && event.pointerId === begun.pointerId) resize(event.clientX - begun.x, begun.baseline);
-            }}
-            onpointerup={finish}
-            onpointercancel={finish}
-            onlostpointercapture={finish}
-            onkeydown={(event) => {
-                const step =
-                    event.key === "ArrowRight"
-                        ? splitMetrics.keyboardStep
-                        : event.key === "ArrowLeft"
-                          ? -splitMetrics.keyboardStep
-                          : 0;
-                if (!interactive || step === 0) return;
-                event.preventDefault();
-                resize(step, shares);
-                // Each step is its own resize, measured from the row on screen.
-                requestAnimationFrame(() => commit(shares));
-            }}
+            onpointerdown={(event) => interactive && draft.begin(index, event)}
+            onpointermove={(event) => draft.move(event)}
+            onpointerup={(event) => draft.release(event)}
+            onpointercancel={(event) => draft.cancel(event)}
+            onlostpointercapture={(event) => draft.cancel(event)}
+            onkeydown={(event) => interactive && draft.step(index, event)}
         >
             <span class="split-divider-indicator" aria-hidden="true"></span>
         </div>

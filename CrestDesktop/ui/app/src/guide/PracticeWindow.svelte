@@ -30,6 +30,7 @@
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import { Sidebar, TabIcon } from "../shell/Sidebar";
     import SidebarDialogLayer from "../shell/SidebarDialogs.svelte";
+    import { WindowSplitColumns } from "../shell/WindowSplitColumns";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
@@ -59,6 +60,7 @@
     } = $props();
 
     const session = $derived(practice.session);
+    const splitColumns = untrack(() => new WindowSplitColumns(session));
     // The practice's own window: its sidebar, its menus, and what performs what the core asks of it.
     const practiceParts = new PracticeWindowModel(
         untrack(() => practice.session),
@@ -273,13 +275,12 @@
                         </div>
                     {:else}
                         <PageColumns
-                            windowId={session.windowId}
+                            {splitColumns}
                             {cards}
                             focusedTabId={shownTabId}
                             accent={coral}
                             interactive
                             onFocus={(tabId: string, byPointer: boolean) => !byPointer && practice.focus(tabId)}
-                            onResize={(shares: readonly number[]) => practice.resize(shares)}
                         >
                             {#snippet renderCard(tabId: string)}
                                 {@const tab = space.tabs.find((candidate) => candidate.id === tabId)}

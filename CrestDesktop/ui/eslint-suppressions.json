@@ -190,10 +190,10 @@
       "count": 8
     },
     "@typescript-eslint/explicit-member-accessibility": {
-      "count": 16
+      "count": 15
     },
     "crest/class-regions": {
-      "count": 18
+      "count": 17
     },
     "crest/file-names": {
       "count": 1
@@ -565,7 +565,7 @@
       "count": 11
     },
     "crest/thin-component": {
-      "count": 33
+      "count": 32
     },
     "svelte/prefer-svelte-reactivity": {
       "count": 1
@@ -681,30 +681,21 @@
   },
   "app/src/shell/PageCard.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
+      "count": 3
     },
     "crest/no-string-comparison": {
       "count": 2
     },
     "crest/thin-component": {
-      "count": 30
+      "count": 25
     },
     "svelte/prefer-svelte-reactivity": {
       "count": 1
     }
   },
   "app/src/shell/PageColumns.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    },
     "crest/thin-component": {
-      "count": 14
+      "count": 9
     }
   },
   "app/src/shell/PeekLayer.svelte": {
@@ -875,13 +866,10 @@
   },
   "app/src/shell/SplitDivider.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 2
+      "count": 1
     },
     "crest/thin-component": {
-      "count": 7
+      "count": 1
     }
   },
   "app/src/shell/SplitGroupHeader.svelte": {
@@ -1161,20 +1149,6 @@
     },
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "app/src/shell/shown-cards.ts": {
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 2
-    },
-    "crest/class-regions": {
-      "count": 5
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 8
     }
   },
   "app/src/shell/sidebar-layout.ts": {

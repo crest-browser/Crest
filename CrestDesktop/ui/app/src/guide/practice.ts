@@ -9,7 +9,6 @@ import {
     OpenWindow,
     OpenWorkspace,
     PracticeTab,
-    ResizeSplitColumns,
     ShowTab,
     type SpaceState,
     TabPlacement,
@@ -20,7 +19,7 @@ import {
 
 import type { Session } from "../boot";
 import { bundledTabIcons } from "../page-icon.svelte";
-import { type SpaceCards, spaceCards } from "../shell/shown-cards";
+import { SpaceCards } from "../shell/SpaceCards";
 import { SpacePaints } from "../spaces/SpacePaints.svelte";
 
 /** The marks the practice's tabs wear, shared with the Mac, by asset name. */
@@ -137,7 +136,7 @@ export class Practice {
 
     /** The cards the practice shows: the split the shown tab is in, or the shown tab alone, or none. */
     get cards(): SpaceCards {
-        return spaceCards(this.window, this.space?.id ?? "", this.shownTabId);
+        return SpaceCards.inSpace(this.window, this.space?.id ?? "", this.shownTabId);
     }
 
     /** The identity `tab` has in this practice, while the practice still holds it. */
@@ -239,16 +238,6 @@ export class Practice {
         const space = this.space;
         if (space)
             void this.session.core.sendQuietly(ShowTab({ windowId: this.session.windowId, spaceId: space.id, tabId }));
-    }
-
-    /** Keeps the shares a drag between the split's cards chose, as the window's split does. */
-    resize(shares: readonly number[]): Promise<unknown> {
-        const { groupId } = this.cards;
-        return groupId
-            ? this.session.core.sendQuietly(
-                  ResizeSplitColumns({ windowId: this.session.windowId, groupId, shares, expectedMembers: null }),
-              )
-            : Promise.resolve();
     }
 
     /** Whether a split member can move `offset` places. */

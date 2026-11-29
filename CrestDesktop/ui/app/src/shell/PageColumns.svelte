@@ -9,17 +9,15 @@
         readonly transition: Timing;
     }
 
-    /** The row's slots, and the gaps between them, in the order they lie. */
-    type Entry =
-        | { readonly kind: "member"; readonly key: string; readonly tabId: string; readonly share: number }
-        | { readonly kind: "placeholder"; readonly key: "placeholder"; readonly share: number }
-        | { readonly kind: "divider"; readonly key: string; readonly divider: number | null };
-    type Member = Extract<Entry, { kind: "member" }>;
-    type Placeholder = Extract<Entry, { kind: "placeholder" }>;
-    type Gap = Extract<Entry, { kind: "divider" }>;
-
-    /** A change the row takes at once. */
-    const instant: Timing = { duration: 0 };
+    type Member = {
+        readonly key: string;
+        readonly tabId: string;
+        readonly fraction: number;
+        readonly width: number | undefined;
+    };
+    type Placeholder = { readonly key: string; readonly fraction: number; readonly width: number | undefined };
+    type Gap = { readonly key: string; readonly divider: number | null };
+    type Entry = Member | Placeholder | Gap;
 </script>
 
 <script lang="ts">
@@ -31,19 +29,16 @@
     import { css } from "../branding";
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { CardIdentities } from "./CardIdentities";
     import { useCardsSnap } from "./cards-snap";
     import { usePointerHeld } from "./pointer-hold";
     import { liftOut, RowMotion } from "./row-motion";
-    import {
-        CardIdentities,
-        sameMembers,
-        sharesAfterResize,
-        sharesDiffer,
-        sharesInserting,
-        type SpaceCards,
-    } from "./shown-cards";
+    import type { SpaceCards } from "./SpaceCards";
     import { useSplitDropIndex } from "./split-drop";
+    import { SplitColumnLayout } from "./SplitColumnLayout";
     import SplitDivider from "./SplitDivider.svelte";
+    import { SplitDividerDraft } from "./SplitDividerDraft.svelte";
+    import type { WindowSplitColumns } from "./WindowSplitColumns";
 
     /**
      * The Mac's BrowserSplitColumnsView: the cards a window shows for a Space in
@@ -58,18 +53,16 @@
      * more than one.
      */
     let {
-        windowId,
+        splitColumns,
         cards,
         focusedTabId,
         accent,
         interactive,
         onFocus,
-        onResize,
         renderCard,
         children,
     }: {
-        /** The window the row is in, whose sidebar's lift may draw a drop column in it. */
-        windowId: string;
+        splitColumns: WindowSplitColumns;
         cards: SpaceCards;
         focusedTabId: string | null;
         accent: BrandColor;
@@ -77,8 +70,6 @@
         interactive: boolean;
         /** Makes a card the focused one; `byPointer` when the pointer only moved onto it. */
         onFocus: (tabId: string, byPointer: boolean) => void;
-        /** Keeps the shares a divider drag settled on. */
-        onResize: (shares: readonly number[]) => Promise<unknown>;
         renderCard: Snippet<[tabId: string, card: ColumnCard]>;
         /** What layers over the whole row, such as the window's notices. */
         children?: Snippet;
@@ -93,57 +84,46 @@
     const snaps = $derived(useCardsSnap());
     let row = $state<HTMLDivElement>();
 
-    // The shares a drag is writing, and then the ones it kept until the core's arrive.
-    let dragged = $state.raw<readonly number[] | null>(null);
-    const storedShares = $derived(cards.shares.join());
-    const memberCount = $derived(cards.tabIds.length);
-    $effect(() => {
-        void storedShares;
-        void memberCount;
-        dragged = null;
-    });
-    const shares = $derived(dragged && dragged.length === cards.tabIds.length ? dragged : cards.shares);
+    let rowWidth = $state(0);
+    const draft = untrack(() => new SplitDividerDraft(splitColumns));
+    $effect.pre(() => draft.update(cards, rowWidth, interactive));
+    const dragged = $derived(draft.sharesFor(cards));
+    const shares = $derived(dragged ?? cards.shares);
 
     // Where a lift from the sidebar would join the cards: a column of the
     // width the card will have, drawn before it lands.
     const placeholder = $derived.by(() => {
-        const aimed = useSplitDropIndex(windowId);
+        const aimed = useSplitDropIndex(splitColumns.windowId);
         return interactive && aimed !== null && aimed <= cards.tabIds.length ? aimed : null;
     });
-    const slotShares = $derived(placeholder === null ? shares : sharesInserting(placeholder, shares));
+    const slotShares = $derived(placeholder === null ? shares : SplitColumnLayout.inserting(placeholder, shares));
+    const widths = $derived(rowWidth > 0 ? SplitColumnLayout.widths(rowWidth, slotShares) : []);
     const several = $derived(cards.tabIds.length > 1);
 
     // The row's slots: each member's card, and the drop column where a lift
     // aims; and between each two, the gap a divider stands in, which belongs
     // to the slot before it.
     const entries = $derived.by(() => {
-        type Slot =
-            | { readonly kind: "member"; readonly tabId: string; readonly member: number }
-            | { readonly kind: "placeholder" };
-        const slots: Slot[] = cards.tabIds.map((tabId, member) => ({ kind: "member", tabId, member }));
-        if (placeholder !== null) slots.splice(placeholder, 0, { kind: "placeholder" });
-        const slotKey = (slot: Slot) => (slot.kind === "member" ? identity.keys.get(slot.tabId)! : "placeholder");
+        const slots = cards.tabIds.map((id, member) => ({ id, member }));
+        if (placeholder !== null) slots.splice(placeholder, 0, { id: "", member: -1 });
         const drawn: Entry[] = [];
-        slots.forEach((slot, index) => {
-            if (index > 0) {
-                const before = slots[index - 1];
-                // A gesture in flight has no dividers: the pointer is the gesture's.
-                const divider =
-                    before.kind === "member" && slot.kind === "member" && placeholder === null ? before.member : null;
-                drawn.push({ kind: "divider", key: `divider-${slotKey(before)}`, divider });
-            }
-            drawn.push(
-                slot.kind === "member"
-                    ? { kind: "member", key: slotKey(slot), tabId: slot.tabId, share: slotShares[index] }
-                    : { kind: "placeholder", key: "placeholder", share: slotShares[index] },
-            );
-        });
+        for (let index = 0; index < slots.length; index++) {
+            const { id, member } = slots[index];
+            const last = drawn.at(-1);
+            if (last)
+                drawn.push({
+                    key: `divider-${last.key}`,
+                    divider: placeholder === null ? member - 1 : null,
+                });
+            const fraction = slotShares[index] ?? 1;
+            const width = widths[index];
+            if (id) drawn.push({ key: identity.keys.get(id) ?? id, tabId: id, fraction, width });
+            else drawn.push({ key: "placeholder", fraction, width });
+        }
         return drawn;
     });
-    /** What lays the row out: its slots, their widths, and whether it is a split. */
     const layout = $derived(
-        `${entries.map((entry) => `${entry.key} ${"share" in entry ? entry.share : ""}`).join()}` +
-            `${several ? " several" : ""}${placeholder !== null ? " split" : ""}`,
+        entries.map((entry) => `${entry.key} ${"width" in entry ? (entry.width ?? entry.fraction) : ""}`).join(),
     );
 
     // A change of members settles with the row's motion, or lands at once for a
@@ -154,6 +134,7 @@
     // The row settles its motion for each change before Svelte draws it, and
     // measures what the change moves, which it moves once drawn (`row-motion.ts`).
     let drawn: { members: readonly string[]; placeholder: number | null } = { members: [], placeholder: null };
+    const instant: Timing = { duration: 0 };
     let transition = $state.raw<Timing>(tokens.chrome);
     let measured = $state(0);
     const motion = new RowMotion();
@@ -166,7 +147,7 @@
         const { settles } = identity;
         void layout;
         untrack(() => {
-            const membersChanged = !sameMembers(drawn.members, members);
+            const membersChanged = !SplitColumnLayout.sameMembers(drawn.members, members);
             const placeholderChanged = drawn.placeholder !== aimed;
             drawn = { members, placeholder: aimed };
             transition = dragging
@@ -198,7 +179,8 @@
     <div
         class={`page-column${focused ? " focused" : ""}`}
         data-tab-id={slot.tabId}
-        style:flex-grow={slot.share}
+        style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
+        style:flex-grow={slot.width === undefined ? slot.fraction : 0}
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
         onpointerdowncapture={() => interactive && onFocus(slot.tabId, false)}
@@ -210,10 +192,12 @@
 {/snippet}
 
 {#snippet dropColumn(entry: Entry)}
+    {@const slot = entry as Placeholder}
     <!-- The drag that summoned it owns every event, so the column takes none. -->
     <div
         class="page-column page-placeholder"
-        style:flex-grow={(entry as Placeholder).share}
+        style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
+        style:flex-grow={slot.width === undefined ? slot.fraction : 0}
         aria-label="Add to Split View"
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
@@ -231,26 +215,15 @@
         index={divider ?? 0}
         interactive={interactive && !held && divider !== null}
         shows={divider !== null}
-        {shares}
+        {draft}
         {transition}
-        resize={(delta, baseline) => {
-            if (divider === null) return;
-            const width = row?.clientWidth ?? 0;
-            dragged = sharesAfterResize(baseline, divider, delta, width);
-        }}
-        commit={(next) => {
-            if (!cards.groupId || !sharesDiffer(next, cards.shares)) {
-                dragged = null;
-                return;
-            }
-            void onResize(next).finally(() => (dragged = null));
-        }}
     />
 {/snippet}
 
 <!-- The focused card's ring, in the Space's colour, is its outline (styles.css). -->
 <div
     bind:this={row}
+    bind:clientWidth={rowWidth}
     class={`page-columns${several || placeholder !== null ? " split" : ""}${several ? " several" : ""}`}
     style:--split-accent={css(accent, 0.9)}
     role={several ? "group" : undefined}
@@ -258,7 +231,7 @@
 >
     <!-- Each slot and gap is the row's own child, so what comes and goes with it plays as it does. -->
     {#each entries as entry (entry.key)}
-        {@render (entry.kind === "divider" ? gap : entry.kind === "placeholder" ? dropColumn : member)(entry)}
+        {@render ("divider" in entry ? gap : "tabId" in entry ? member : dropColumn)(entry)}
     {/each}
     {@render children?.()}
 </div>

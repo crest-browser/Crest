@@ -21,8 +21,8 @@ import { isLocked } from "../spaces/space-access";
 import { coreState, useCoreVersion } from "../use-core";
 import { firstPaintScript } from "./peek-paint";
 import { sampleAddress } from "./peek-sample";
-import { spaceCards } from "./shown-cards";
 import { ShownPage } from "./ShownPage";
+import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
 
 // #region Types
@@ -318,7 +318,7 @@ export class WindowPeek implements PeekExit {
     /** The live pages of the cards the window shows. */
     private liveCardPages(): Set<string> {
         const space = this.contents.space;
-        const cards = space ? spaceCards(this.contents.window, space.id, this.contents.tabId).tabIds : [];
+        const cards = space ? SpaceCards.inSpace(this.contents.window, space.id, this.contents.tabId).tabIds : [];
         return new Set(cards.flatMap((tabId) => this.contents.pageOf(tabId)?.id ?? []));
     }
 

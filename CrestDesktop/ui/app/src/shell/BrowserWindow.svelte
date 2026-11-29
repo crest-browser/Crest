@@ -1,10 +1,7 @@
 <script lang="ts" module>
     import { type PageState, type SpaceState, TabPlacement, TabSurface } from "@crest/contracts";
 
-    import type { SpaceCards } from "./shown-cards";
-
     /** The cards of a window that shows no Space yet. */
-    const noCards: SpaceCards = { tabIds: [], groupId: null, shares: [] };
 
     /**
      * The pinned tab each Space shows in this window, for the Spaces that show
@@ -36,7 +33,6 @@
         AppearanceNumber,
         PagePresentation,
         readEnginePresentation,
-        ResizeSplitColumns,
         ShowSpace,
         ShowStartPage,
         ShowTab,
@@ -91,7 +87,6 @@
     import { downloadApproval, permissionPrompt } from "./prompts/prompt-text";
     import QuestionSheets from "./questions/QuestionSheets.svelte";
     import { WindowQuestions } from "./questions/WindowQuestions.svelte";
-    import { spaceCards } from "./shown-cards";
     import { Sidebar } from "./Sidebar";
     import PageAddress from "./Sidebar/PageAddress.svelte";
     import { SidebarMenus } from "./Sidebar/SidebarMenus";
@@ -101,6 +96,7 @@
     import SidebarSlot, { type SidebarPresentation } from "./SidebarSlot.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
+    import { SpaceCards } from "./SpaceCards";
     import TitleBar from "./TitleBar.svelte";
     import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
     import { WindowCommandContext } from "./WindowCommandContext";
@@ -109,6 +105,7 @@
     import { useWindowIsCornerless } from "./WindowControls.svelte";
     import { WindowPeek } from "./WindowPeek.svelte";
     import { WindowShortcuts } from "./WindowShortcuts.svelte";
+    import { WindowSplitColumns } from "./WindowSplitColumns";
 
     /**
      * One Crest window: the Space's banner behind everything, the sidebar over it
@@ -296,7 +293,8 @@
 
     // The window's commands act on what it shows now, from the keys the core
     // binds them to on this device, for the commands the window can run now.
-    const cards = $derived(space ? spaceCards(window, space.id, shownTabId) : noCards);
+    const splitColumns = untrack(() => new WindowSplitColumns(session));
+    const cards = $derived(SpaceCards.inSpace(window, space?.id ?? "", shownTabId));
     const shownCards = $derived(cards.tabIds);
 
     // Pictures of the pages the window shows, for the recent-tab switcher:
@@ -616,7 +614,9 @@
             {/snippet}
             {#snippet render(candidate: SpaceState, live: boolean)}
                 <!-- Another Space's cards are its preview in passing, still, as the Mac's. -->
-                {@const rowCards = live ? cards : spaceCards(window, candidate.id, shownTabs.get(candidate.id) ?? null)}
+                {@const rowCards = live
+                    ? cards
+                    : SpaceCards.inSpace(window, candidate.id, shownTabs.get(candidate.id) ?? null)}
                 {#snippet overlay()}
                     {#if live}
                         <div class="page-row-overlay">
@@ -649,23 +649,12 @@
                     </SpaceAccessView>
                 {:else}
                     <PageColumns
-                        windowId={session.windowId}
+                        {splitColumns}
                         cards={rowCards}
                         focusedTabId={live ? shownTabId : (shownTabs.get(candidate.id) ?? null)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
                         onFocus={focusCard}
-                        onResize={(shares) =>
-                            rowCards.groupId
-                                ? session.core.send(
-                                      ResizeSplitColumns({
-                                          windowId: session.windowId,
-                                          groupId: rowCards.groupId,
-                                          shares,
-                                          expectedMembers: null,
-                                      }),
-                                  )
-                                : Promise.resolve()}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}
                             {#if topAddress && rowCards.tabIds.length > 1}
