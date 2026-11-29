@@ -1,6 +1,9 @@
 <script lang="ts">
+    import { SidebarLabel } from "@crest/contracts";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { HeldModifiers } from "../HeldModifiers.svelte";
+    import type { WindowSidebar } from "./WindowSidebar.svelte";
 
     /**
      * BrowserCurrentTabsDivider on a pointer shell: the line between the saved
@@ -13,13 +16,15 @@
         modifiers,
         canClearOthers,
         canClearAll,
-        onClear,
+        sidebar,
+        spaceId,
     }: {
         /** The modifier keys held in the window now. */
         modifiers: HeldModifiers;
         canClearOthers: boolean;
         canClearAll: boolean;
-        onClear: (all: boolean) => void;
+        sidebar: WindowSidebar;
+        spaceId: string;
     } = $props();
 
     const clearsAll = $derived(modifiers.alt);
@@ -33,15 +38,15 @@
             type="button"
             class="current-tabs-clear"
             data-testid="clear-current-tabs"
-            aria-label={clearsAll ? "Clear All Tabs" : "Clear Other Tabs"}
+            aria-label={clearsAll ? SidebarLabel.clearAllTitle.text : SidebarLabel.clearOthersTitle.text}
             {...{
                 "aria-description": clearsAll
-                    ? "Moves all open tabs to Archive"
-                    : "Moves the other open tabs to Archive",
+                    ? SidebarLabel.clearAllDescription.text
+                    : SidebarLabel.clearOthersDescription.text,
             }}
-            onclick={() => onClear(clearsAll)}
+            onclick={() => sidebar.clearCurrentTabs(spaceId, clearsAll)}
         >
-            <span>{clearsAll ? "Clear All" : "Clear"}</span>
+            <span>{clearsAll ? SidebarLabel.clearAll.text : SidebarLabel.clear.text}</span>
             <SymbolIcon name="archivebox" size={11} />
             <SymbolIcon name="arrow.down" size={11} />
         </button>

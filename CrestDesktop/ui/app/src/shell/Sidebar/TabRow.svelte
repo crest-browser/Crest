@@ -3,7 +3,7 @@
 
     import type { Session } from "../../boot";
     import type { PreviewState } from "../preview-state.svelte";
-    import type { SelectionItem } from "../sidebar-selection";
+    import type { SidebarElements } from "./SidebarElements";
 
     interface TabRowProps {
         readonly preview?: PreviewState;
@@ -20,8 +20,8 @@
         readonly renaming: boolean;
         /** The sidebar row this tab is, for a lift's aim; null for a split's member. */
         readonly row: { readonly id: string; readonly aroundTab: boolean } | null;
-        /** What a click selects on this row; null for a split's member, whose card is the unit. */
-        readonly unit: SelectionItem | null;
+        /** The row registry when this tab belongs to the sidebar outline. */
+        readonly elements?: SidebarElements;
         /** Whether the row draws itself selected for tab actions, and whether the selection holds it. */
         readonly marked: boolean;
         readonly held: boolean;
@@ -47,7 +47,8 @@
     import { previewHandlers } from "../preview-state.svelte";
     import { rowIconSize } from "../sidebar-layout";
     import RenameField from "./RenameField.svelte";
-    import { rowStyle } from "./sidebar-parts.svelte";
+    import { SidebarItem } from "./SidebarItem";
+    import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
     import TabIcon from "./TabIcon.svelte";
 
     let {
@@ -60,7 +61,7 @@
         selected,
         renaming,
         row,
-        unit,
+        elements,
         marked,
         held,
         lifted,
@@ -75,7 +76,6 @@
         onRenamed,
     }: TabRowProps = $props();
 
-    // The surface under the shown tab, which moves between the page's rows (sidebar-parts.svelte.ts).
     // A tab whose page isn't loaded reads dimmer, as the Mac's residency shows it.
     const loaded = $derived(
         resident || (pageId !== null && coreState(session).pages.get(pageId)?.phase.name === "live"),
@@ -87,11 +87,11 @@
     role="button"
     tabindex="0"
     class={`sidebar-row tab-row${selected ? " selected" : ""}${loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
-    style={rowStyle(depth, inSplit)}
+    style={SidebarRowMotion.placement(depth, inSplit)}
     data-row={row?.id}
     data-before-tab={row ? tab.id : undefined}
     data-around-tab={row?.aroundTab ? tab.id : undefined}
-    data-unit={unit ?? undefined}
+    {@attach elements?.mount(SidebarItem.tab(tab.id))}
     aria-selected={held}
     onpointerdown={onPress}
     onclick={renaming ? undefined : onSelect}

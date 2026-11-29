@@ -4,6 +4,7 @@
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { interpolate, type PagerFrame } from "./space-pager";
     import type { SpacePaints } from "./SpacePaints.svelte";
+    import type { SpacePickerPresentation as PickerGroups } from "./SpacePickerPresentation";
 
     // MARK: - Metrics
 
@@ -94,8 +95,7 @@
      * Where the pager stands among the picker's own order, as Snapshot.place:
      * a jump moves the pager along another order while the icons keep their places.
      */
-    function pickerPosition(frame: PagerFrame, spaces: readonly SpaceState[], selectedId: string): number {
-        const ids = spaces.map((space) => space.id);
+    function pickerPosition(frame: PagerFrame, ids: readonly string[], selectedId: string): number {
         const resting = Math.max(0, ids.indexOf(selectedId));
         if (frame.phase === "idle" || frame.order.length !== ids.length) return resting;
         if (frame.order.every((id, index) => id === ids[index])) return frame.position;
@@ -134,14 +134,6 @@
         };
     }
 
-    function union(frames: readonly Frame[]): Frame {
-        const left = Math.min(...frames.map((frame) => frame.x));
-        const top = Math.min(...frames.map((frame) => frame.y));
-        const right = Math.max(...frames.map((frame) => frame.x + frame.width));
-        const bottom = Math.max(...frames.map((frame) => frame.y + frame.height));
-        return { x: left, y: top, width: right - left, height: bottom - top };
-    }
-
     /** BrowserSpacePickerOverflow: the first Space hidden each way, if any. */
     function overflowEdges(lane: HTMLElement, geometry: TrackGeometry) {
         const left = lane.scrollLeft;
@@ -177,24 +169,21 @@
         geometry: TrackGeometry,
         position: number,
         paints: SpacePaints,
+        groups: PickerGroups,
     ): HighlightFrames | null {
-        const groups = groupRanges(spaces.map((space) => space.profileId));
-        const outlinesGroups = groups.some((group) => group.last > group.first) && new Set(groups).size > 1;
         const sample = interpolate(position, geometry.count);
         if (!sample) return null;
         const tone = toneAt(spaces, position, paints);
 
         let outline: { frame: Frame; opacity: number; background: string } | null = null;
-        if (outlinesGroups) {
+        if (groups.outlinesGroups) {
             const wrap = (index: number) => {
-                const group = groups[index];
-                return union(
-                    Array.from({ length: group.last - group.first + 1 }, (_, offset) =>
-                        segmentAt(geometry, group.first + offset),
-                    ),
-                );
+                const group = groups.at(index);
+                const first = segmentAt(geometry, group.first);
+                const last = segmentAt(geometry, group.last);
+                return { ...first, width: last.x + last.width - first.x };
             };
-            const grouped = (index: number) => (groups[index].last > groups[index].first ? 1 : 0);
+            const grouped = (index: number) => (groups.isGrouped(index) ? 1 : 0);
             outline = {
                 frame: lerpFrame(wrap(sample.lower), wrap(sample.upper), sample.fraction),
                 opacity: grouped(sample.lower) + (grouped(sample.upper) - grouped(sample.lower)) * sample.fraction,
@@ -257,29 +246,10 @@
         return style.cornerRadius + style.trackPadding;
     }
 
-    /** SpacePickerGroupOutline: each Space's group, the run of Spaces that browse with one profile. */
-    function groupRanges(profiles: readonly string[]): { first: number; last: number }[] {
-        const groups: { first: number; last: number }[] = [];
-        let first = 0;
-        profiles.forEach((profile, index) => {
-            if (index === profiles.length - 1 || profiles[index + 1] !== profile) {
-                const group = { first, last: index };
-                for (let member = first; member <= index; member++) groups[member] = group;
-                first = index + 1;
-            }
-        });
-        return groups;
-    }
-
     // MARK: - Segments
 
     /** BrowserSpaceDot.Field: the shown Space's dot brightest, its group's lighter, the rest dark, blended along the pager. */
-    function dotOpacity(
-        space: SpaceState,
-        spaces: readonly SpaceState[],
-        frame: PagerFrame,
-        selectedId: string,
-    ): number {
+    function dotOpacity(space: SpaceState, frame: PagerFrame, selectedId: string, groups: PickerGroups): number {
         let from = selectedId;
         let to = selectedId;
         let fraction = 0;
@@ -289,8 +259,7 @@
             to = frame.order[sample.upper];
             fraction = sample.fraction;
         }
-        const profileOf = (id: string) => spaces.find((candidate) => candidate.id === id)?.profileId;
-        const shares = (other: string) => profileOf(other) === space.profileId;
+        const shares = (other: string) => groups.sharesProfile(space, other);
         const shown = (space.id === from ? 1 - fraction : 0) + (space.id === to ? fraction : 0);
         const grouped = (shares(from) ? 1 - fraction : 0) + (shares(to) ? fraction : 0);
         return 0.18 + (0.45 - 0.18) * grouped + (1 - 0.45) * shown;
@@ -300,12 +269,14 @@
 <script lang="ts">
     import { type Snippet, untrack } from "svelte";
 
+    import { SidebarLabel } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import { presence, timed } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useSpacePagerFrames } from "./space-pager";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
+    import { SpacePickerPresentation } from "./SpacePickerPresentation";
 
     /**
      * The sidebar's Space switcher, as the Mac's compact strip
@@ -370,8 +341,10 @@
             ? frame.originId
             : selectedId,
     );
-    const position = $derived(pickerPosition(frame, spaces, restingId));
-    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position, paints));
+    const groupOrder = $derived(spaces.map((space) => `${space.id}:${space.profileId}`).join("|"));
+    const groups = $derived((void groupOrder, new SpacePickerPresentation(untrack(() => spaces))));
+    const position = $derived(pickerPosition(frame, groups.ids, restingId));
+    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position, paints, groups));
     let lane: HTMLDivElement | undefined;
     let edges = $state.raw({ previous: null as number | null, next: null as number | null });
 
@@ -449,7 +422,7 @@
     </button>
 {/snippet}
 
-<div bind:this={strip} class="space-strip" role="group" aria-label="Spaces">
+<div bind:this={strip} class="space-strip" role="group" aria-label={SidebarLabel.spaces.text}>
     <div class="space-strip-utilities">
         {@render leading?.()}
         <span class="space-strip-spacer"></span>
@@ -528,7 +501,7 @@
                                 out:presence={{ pose: { opacity: 0 }, timing: tokens.styleChange, pop: true }}
                                 style:width="{diameter}px"
                                 style:height="{diameter}px"
-                                style:opacity={dotOpacity(space, spaces, frame, restingId)}
+                                style:opacity={dotOpacity(space, frame, restingId, groups)}
                                 style:box-shadow={`inset 0 0 0 ${locked ? 1.5 : diameter / 2}px rgb(var(--primary-rgb))`}
                             ></span>
                         {:else}

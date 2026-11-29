@@ -771,19 +771,16 @@
       "count": 1
     },
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 23
+      "count": 11
     },
     "crest/no-string-comparison": {
-      "count": 24
+      "count": 11
     },
     "crest/thin-component": {
-      "count": 41
-    },
-    "no-restricted-syntax": {
-      "count": 2
+      "count": 21
     },
     "svelte/prefer-svelte-reactivity": {
-      "count": 2
+      "count": 1
     },
     "svelte/prefer-writable-derived": {
       "count": 1
@@ -800,17 +797,6 @@
     },
     "crest/thin-component": {
       "count": 2
-    }
-  },
-  "app/src/shell/Sidebar/sidebar-parts.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 9
-    },
-    "crest/no-string-comparison": {
-      "count": 1
     }
   },
   "app/src/shell/SidebarDialogs.svelte": {
@@ -928,7 +914,7 @@
       "count": 5
     },
     "crest/thin-component": {
-      "count": 7
+      "count": 4
     },
     "svelte/valid-each-key": {
       "count": 1
@@ -961,7 +947,7 @@
   },
   "app/src/shell/TabPreviewCard.svelte": {
     "crest/thin-component": {
-      "count": 4
+      "count": 2
     }
   },
   "app/src/shell/WindowControls.svelte": {
@@ -1241,20 +1227,6 @@
       "count": 8
     }
   },
-  "app/src/shell/sidebar-selection.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "crest/no-module-functions": {
-      "count": 15
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/no-string-union": {
-      "count": 1
-    }
-  },
   "app/src/shell/site-control.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 3
@@ -1355,7 +1327,7 @@
   },
   "app/src/spaces/SpaceSwitcher.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 12
+      "count": 11
     },
     "crest/no-string-comparison": {
       "count": 3
@@ -1364,7 +1336,7 @@
       "count": 1
     },
     "crest/thin-component": {
-      "count": 46
+      "count": 42
     }
   },
   "app/src/spaces/look-blend.svelte.ts": {

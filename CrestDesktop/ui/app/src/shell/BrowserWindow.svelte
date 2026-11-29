@@ -508,7 +508,7 @@
             space={barSpace}
             page={barPage}
             {focused}
-            tabUrl={barSpace.tabs.find((candidate) => candidate.id === barTab)?.url ?? ""}
+            tab={barSpace.tabs.find((candidate) => candidate.id === barTab)}
             permission={focused ? permissionPrompt(coreState(session), barPage?.id ?? null) : null}
             activate={barTab ? () => void editCardLocation(barTab) : undefined}
         />

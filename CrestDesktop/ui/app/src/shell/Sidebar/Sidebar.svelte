@@ -5,26 +5,9 @@
     import type { Browsing } from "../../browsing";
     import type { Downloads } from "../../Downloads.svelte";
     import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
-    import type { PracticeSidebar } from "./sidebar-parts.svelte";
     import type { SidebarMenus as WindowSidebarMenus } from "./SidebarMenus";
+    import type { PracticeSidebar } from "./WindowSidebar.svelte";
     import type { WindowSidebar } from "./WindowSidebar.svelte";
-
-    /** The virtual-key codes the selection answers. */
-    const keys = {
-        backspace: 0x08,
-        enter: 0x0d,
-        escape: 0x1b,
-        end: 0x23,
-        home: 0x24,
-        left: 0x25,
-        up: 0x26,
-        right: 0x27,
-        down: 0x28,
-        delete: 0x2e,
-        a: 0x41,
-        c: 0x43,
-        d: 0x44,
-    } as const;
 
     interface SidebarProps {
         readonly previews?: { pictures: import("../../switcher/tab-pictures").TabPictures; enabled: boolean };
@@ -65,15 +48,10 @@
 
     import {
         ChooseTabIcon,
-        ClearCurrentTabs,
-        CollapseFolder,
         ExpandSavedTabs,
         type FolderState,
-        ReleasePage,
-        SelectionMenuAction,
         SetFolderColor,
         SetFolderSymbol,
-        ShowTab,
         type SidebarList,
         TabIconMode,
         TabPlacement,
@@ -85,7 +63,6 @@
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
     import { isLocked } from "../../spaces/space-access";
-    import { spacePager } from "../../spaces/space-pager";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
@@ -99,27 +76,6 @@
     import NavigationButtons from "../NavigationButtons.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import { previewHandlers, tabPreview } from "../preview-state.svelte";
-    import { droppedJustNow, type LiftItem, useSidebarLift } from "../sidebar-drag.svelte";
-    import {
-        allSelected,
-        clicked,
-        folderItem,
-        holds,
-        inOtherSpace,
-        itemParts,
-        noSelection,
-        pickedWith,
-        preview,
-        reconciled,
-        registerSelectionTaker,
-        rootItems,
-        selectionHasKeyboard,
-        type SelectionItem,
-        type SelectionKey,
-        type SidebarSelection,
-        tabItem,
-        unitsShown,
-    } from "../sidebar-selection";
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
@@ -130,7 +86,8 @@
     import PageAddress from "./PageAddress.svelte";
     import PinnedGrid from "./PinnedGrid.svelte";
     import PinnedTileFace from "./PinnedTileFace.svelte";
-    import { folderTabCounts, useRowMotion } from "./sidebar-parts.svelte";
+    import { SidebarInput } from "./SidebarInput.svelte";
+    import { SidebarItem } from "./SidebarItem";
     import TabRow from "./TabRow.svelte";
 
     /**
@@ -163,12 +120,13 @@
     const owner = untrack(() => windowSidebar);
     const menus = untrack(() => sidebarMenus);
     const aside = $derived(owner.element);
-    // Rows coming and going move the rest, as the Mac's sidebar list does: on disclosure as something opens or closes.
-    const disclosure = useRowMotion(
-        () => aside?.querySelector(".space-page:not([aria-hidden])") ?? aside,
-        () => useCoreVersion(session),
-        () => lift !== null,
+    const input = new SidebarInput(
+        untrack(() => session),
+        owner,
+        menus,
+        untrack(() => browsing),
     );
+    const lift = $derived(input.drag.lift);
 
     // The window's utility lists, as the Mac's utility presentation: the list
     // open in place of the Space's tabs, if any, with its search and filter,
@@ -181,293 +139,40 @@
     });
     const tabs = $derived(new Map(space.tabs.map((tab) => [tab.id, tab])));
     const folders = $derived(new Map(space.folders.map((folder) => [folder.id, folder])));
-    const show = (tabId: string): void =>
-        void session.core.send(ShowTab({ windowId: session.windowId, spaceId: space.id, tabId }));
-    // A tab is resident without a page while one of Crest's own views holds it,
-    // and every practice tab is, as the Mac's practice reads its tabs as loaded.
-    // The views come and go beside the core's changes, so each change reads them again.
+    // Native views and practice tabs may hold a resident surface without an engine page.
     const residesWithoutPage = (tabId: string) => (
         useCoreVersion(session),
         !!practice || residentNativeTabs.has(tabId)
     );
-    const close = (tabId: string): void => void browsing.closeTab(space.id, tabId);
-    // The Space the sidebar shows, by its id alone, so what belongs to a Space
-    // ends when another shows, never when the core changes this one, as it
-    // does just before it asks the sidebar to rename or reselect something.
+    const shownLocked = $derived.by(() => (useCoreVersion(session), isLocked(session.core, space)));
+    const residents = $derived.by(() => {
+        useCoreVersion(session);
+        return new Set([
+            ...pagesByTab.keys(),
+            ...residentNativeTabs,
+            ...(practice ? space.tabs.map((tab) => tab.id) : []),
+        ]);
+    });
+    const projection = $derived(
+        owner.visibility.project(space, shownTabId, residents, !!practice || space.settings.isSavedTabsExpanded),
+    );
+    $effect.pre(() => {
+        const id = space.id;
+        const visible = projection;
+        const selectable = !shownLocked && !utilities?.surface;
+        untrack(() => owner.present(id, visible, selectable));
+    });
+    $effect(() => {
+        const visibleSpaces = spaces;
+        untrack(() => owner.visibility.prune(visibleSpaces));
+    });
     const spaceId = $derived(space.id);
-    // A rename belongs to the Space it started in.
     $effect(() => {
         void spaceId;
         untrack(() => owner.endRename());
     });
 
-    // The window's selection, which the Mac's sidebar keeps beside the shown
-    // tab and the core never sees. It belongs to the Space it was made in.
-    // Each change but the outline's own keeping advances its revision, so a
-    // batch action that ends later leaves a selection the person made meanwhile alone.
-    const selection = $derived(owner.selection.current);
-    const select = (next: SidebarSelection) => owner.selection.select(next);
-    $effect(() => {
-        void spaceId;
-        untrack(() => select(noSelection));
-    });
-    // A change to the outline keeps only what the sidebar still shows.
-    $effect(() => {
-        void space.sidebar;
-        void space.tabs;
-        void space.folders;
-        untrack(() => {
-            const next = reconciled(selection, unitsShown(aside));
-            if (next !== selection) owner.selection.keep(next);
-        });
-    });
-    // Pinned tabs a lift let go of shake, as the Mac's do.
-    let shaken = $state.raw<ReadonlySet<string>>(new Set());
-    $effect(() => {
-        if (shaken.size === 0) return;
-        const timer = setTimeout(() => {
-            shaken = new Set();
-        }, 360);
-        return () => clearTimeout(timer);
-    });
-    const activeItem = $derived(shownTabId ? tabItem(shownTabId) : null);
-    /** The units the sidebar shows, and the selection over them as of now. */
-    const selectionOverRows = () => {
-        const units = unitsShown(aside);
-        return { units, current: reconciled(selection, units) };
-    };
-
-    // A middle click closes a current tab and puts a saved or pinned tab's page away.
-    const middleClick = (tab: TabState) => {
-        const pageId = pagesByTab.get(tab.id);
-        if (tab.placement === TabPlacement.current) close(tab.id);
-        else if (pageId) void session.core.sendQuietly(ReleasePage({ pageId, keepsState: true }));
-    };
-    const toggleFolder = (folder: FolderState): void => {
-        disclosure.prepare();
-        void session.core.send(
-            CollapseFolder({
-                workspaceId: session.workspaceId,
-                spaceId: space.id,
-                folderId: folder.id,
-                collapsed: !folder.isCollapsed,
-            }),
-        );
-    };
-    /** Shows a tab from its row, which collapses the selection to the row, as the Mac's activation does. */
-    const activate = (tabId: string) => {
-        const { units, current } = selectionOverRows();
-        select(clicked(current, tabItem(tabId), units, { command: false, shift: false }, activeItem));
-        show(tabId);
-    };
-    /** Whether a click or key activates its row: not one the selection took, nor a drop's release. */
-    const activates = (event: MouseEvent | KeyboardEvent) => !event.ctrlKey && !event.shiftKey && !droppedJustNow();
-
-    // A lift hides what it carries and marks where it would land. A lift of
-    // the selection carries every pick, and the selection follows it there.
-    // svelte-ignore state_referenced_locally
-    const sidebarLift = useSidebarLift(
-        session,
-        () => space.id,
-        () => ({
-            releasePins: (pins) => {
-                const current = selection;
-                const released = (item: SelectionItem | null) =>
-                    item !== null && itemParts(item).kind === "tab" && pins.includes(itemParts(item).id);
-                const items = new Set([...current.items].filter((item) => !released(item)));
-                const first = [...items][0] ?? null;
-                select({
-                    ...current,
-                    items,
-                    rangeBase: null,
-                    anchor: released(current.anchor) ? first : current.anchor,
-                    focused: released(current.focused) ? first : current.focused,
-                });
-                shaken = new Set(pins);
-            },
-            landed: ({ leftSpace, selected: picks, copies }) =>
-                select(leftSpace ? noSelection : allSelected(rootItems(picks, copies))),
-        }),
-    );
-    const lift = $derived(sidebarLift.lift);
-    const press = sidebarLift.press;
-    // A drag in flight owns the horizontal axis, so the Space strip holds still under it.
-    const lifting = $derived(lift !== null);
-    $effect(() => {
-        const locked = lifting;
-        untrack(() => spacePager.setLocked(locked));
-    });
-    /**
-     * A press on a row, as the Mac's selection monitor sees it before the row:
-     * Ctrl or Shift selects and goes no further; a plain press selects a row
-     * the selection does not hold, quietly, and otherwise keeps the selection,
-     * so pulling the row lifts every pick.
-     */
-    const pressRow = (item: SelectionItem, lifted: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }) => {
-        if (event.button !== 0) return;
-        const { units, current } = selectionOverRows();
-        if (event.ctrlKey || event.shiftKey) {
-            select(clicked(current, item, units, { command: event.ctrlKey, shift: event.shiftKey }, activeItem));
-            return;
-        }
-        const picked = pickedWith(current, item, units);
-        if (!picked) {
-            select(clicked(current, item, units, { command: false, shift: false }, activeItem));
-            press(lifted, event);
-            return;
-        }
-        select(current);
-        const parts = picked.map(itemParts);
-        press(
-            {
-                ...lifted,
-                carried: {
-                    tabIds: parts.filter((part) => part.kind === "tab").map((part) => part.id),
-                    folderIds: parts.filter((part) => part.kind === "folder").map((part) => part.id),
-                },
-            },
-            event,
-        );
-    };
-
-    // What the selection does with the keys while it has them, as the Mac's
-    // selection monitor: Escape lets it go, Ctrl+A selects every row, Ctrl+C,
-    // Ctrl+D and Ctrl+Backspace copy, duplicate and delete it, the arrows,
-    // Home and End move it (Shift extends it), and Enter opens what it rests on.
-    const takeKey = (key: SelectionKey): boolean => {
-        if (key.alt) return false;
-        const { units, current } = selectionOverRows();
-        if (key.code === keys.escape && lift) {
-            select(noSelection);
-            return false;
-        }
-        // A row the person clicked has the keys too, as the Mac's selection view
-        // does once it is the window's first responder; a rename field in it keeps its own.
-        const active = document.activeElement;
-        const onRow =
-            active instanceof HTMLElement &&
-            !(active instanceof HTMLInputElement) &&
-            !active.isContentEditable &&
-            !!aside?.contains(active) &&
-            !!active.closest("[data-unit]");
-        if (!selectionHasKeyboard(current, menus.presenter.showsMenu) && !onRow) return false;
-        if (current !== selection) select(current);
-        if (key.code === keys.escape) {
-            select(noSelection);
-            return true;
-        }
-        if (key.control && key.code === keys.a) {
-            select(key.shift ? noSelection : allSelected(units));
-            return true;
-        }
-        if (key.control && !key.shift && current.focused) {
-            const picked = pickedWith(current, current.focused, units);
-            const action =
-                key.code === keys.c
-                    ? SelectionMenuAction.copyLinks
-                    : key.code === keys.d
-                      ? SelectionMenuAction.duplicate
-                      : key.code === keys.backspace || key.code === keys.delete
-                        ? SelectionMenuAction.delete
-                        : null;
-            if (picked && action) {
-                void menus.actOnSelection(picked, action);
-                return true;
-            }
-        }
-        const moves: readonly number[] = [keys.left, keys.up, keys.right, keys.down, keys.home, keys.end];
-        if (moves.includes(key.code) && units.length > 0) {
-            const from = current.focused ?? current.anchor ?? units[0][0];
-            const at = Math.max(
-                0,
-                units.findIndex((unit) => unit.includes(from)),
-            );
-            const backwards = key.code === keys.left || key.code === keys.up || key.code === keys.home;
-            const edge = key.control || key.code === keys.home || key.code === keys.end;
-            const index = edge
-                ? backwards
-                    ? 0
-                    : units.length - 1
-                : Math.min(Math.max(at + (backwards ? -1 : 1), 0), units.length - 1);
-            const target = units[index][0];
-            let next = clicked(current, target, units, { command: key.control && !edge, shift: key.shift }, activeItem);
-            if (!key.shift)
-                next = { ...clicked(next, target, units, { command: false, shift: false }, activeItem), engaged: true };
-            select(next);
-            // The keys' focus moves with the selection, so Enter opens the row the arrows reached.
-            const reached = [...(aside?.querySelectorAll<HTMLElement>("[data-unit]") ?? [])].filter(
-                (element) => element.offsetParent !== null && !inOtherSpace(element),
-            )[index];
-            (reached?.tabIndex === 0 ? reached : reached?.querySelector<HTMLElement>(".tab-row"))?.focus({
-                preventScroll: true,
-            });
-            reached?.scrollIntoView({ block: "nearest" });
-            return true;
-        }
-        // A row that has the keys opens itself on Enter or Space.
-        if (onRow && key.code === keys.enter) return false;
-        if (key.code === keys.enter && current.focused) {
-            const { kind, id } = itemParts(current.focused);
-            const folder = kind === "folder" ? folders.get(id) : undefined;
-            if (kind === "tab") activate(id);
-            else if (folder) toggleFolder(folder);
-            return true;
-        }
-        return false;
-    };
-    /** Ctrl+W archives the selection while it has the keys, unless it is only the shown tab, as on the Mac. */
-    const takeClose = (): boolean => {
-        const { units, current } = selectionOverRows();
-        if (!selectionHasKeyboard(current, menus.presenter.showsMenu) || !current.focused) return false;
-        const picked = pickedWith(current, current.focused, units);
-        if (!picked || (picked.length === 1 && picked[0] === activeItem)) return false;
-        void menus.actOnSelection(picked, SelectionMenuAction.archive);
-        return true;
-    };
-    $effect(() => {
-        const onKey = (event: KeyboardEvent) => {
-            const key = { code: event.keyCode, control: event.ctrlKey, shift: event.shiftKey, alt: event.altKey };
-            if (!takeKey(key)) return;
-            event.preventDefault();
-            event.stopPropagation();
-        };
-        // A press anywhere but a row lets the selection go, as does the page taking the keys.
-        const onPress = (event: PointerEvent) => {
-            if (event.target instanceof Element && event.target.closest("[data-unit]")) return;
-            if (selection !== noSelection) select(noSelection);
-        };
-        const onFocus = (event: FocusEvent) => {
-            if (event.target instanceof HTMLEmbedElement && selection.engaged) select(noSelection);
-        };
-        window.addEventListener("keydown", onKey, true);
-        window.addEventListener("pointerdown", onPress, true);
-        document.addEventListener("focusin", onFocus);
-        const unregister = registerSelectionTaker(
-            (command, key) => (command === "closeTabOrWindow" && takeClose()) || (key !== null && takeKey(key)),
-        );
-        return () => {
-            window.removeEventListener("keydown", onKey, true);
-            window.removeEventListener("pointerdown", onPress, true);
-            document.removeEventListener("focusin", onFocus);
-            unregister();
-        };
-    });
-
-    /** Whether a row draws itself selected for tab actions: the selection holds it and no selected folder around it. */
-    const marked = (item: SelectionItem) => {
-        if (!holds(selection, item)) return false;
-        const { kind, id } = itemParts(item);
-        const seen = new Set<string>();
-        for (
-            let parent = kind === "tab" ? (tabs.get(id)?.folderId ?? null) : (folders.get(id)?.parentId ?? null);
-            parent && !seen.has(parent);
-            parent = folders.get(parent)?.parentId ?? null
-        ) {
-            seen.add(parent);
-            if (selection.items.has(folderItem(parent))) return false;
-        }
-        return true;
-    };
+    const marked = (item: string) => owner.marked(item, tabs, folders);
 
     const liftedFolders = $derived.by(() => {
         const carried = lift?.item.carried;
@@ -494,10 +199,8 @@
         lift.aim.section === section &&
         lift.aim.folderId === folderId &&
         lift.aim.gapBefore === beforeRow;
-    // A locked Space's address field shows nothing of its tabs.
-    const shownLocked = $derived.by(() => (useCoreVersion(session), isLocked(session.core, space)));
     const toggleSavedTabs = (pageSpace: SpaceState) => {
-        disclosure.prepare();
+        input.motion.prepare();
         void session.core.send(
             ExpandSavedTabs({
                 workspaceId: session.workspaceId,
@@ -506,8 +209,7 @@
             }),
         );
     };
-    const isPinnedTop = (list: SidebarList) => list.section.name === "pinned" && list.folderId === null;
-    const isCurrentTop = (list: SidebarList) => list.folderId === null && list.section.name === "current";
+    const isCurrentTop = (list: SidebarList) => list.folderId === null && list.section === TabPlacement.current;
     const openNewTab = () => (practice ? practice.openExampleTab() : WindowCommands.of(session)?.palette.openNewTab());
     // The card says what the tile is, where the person keeps previews, which each change reads again.
     const tileTitle = (tab: TabState) =>
@@ -524,72 +226,37 @@
         const pageIsLifted = isLive ? isLifted : () => false;
         // The practice always shows its saved tabs, as the Mac's does.
         const savedTabsExpanded = !!practice || pageSpace.settings.isSavedTabsExpanded;
-        const pinned = pageSpace.sidebar.lists.filter(isPinnedTop);
-        // Clear on the line archives the open tabs but the one the window shows
-        // and the rest of its split, or every open tab.
-        // What it clears is what the open tabs' rows hold, at the top level and in folders, as the Mac's seam reads them.
-        const shownSplitId = pageShownTabId ? (pageTabs.get(pageShownTabId)?.splitGroupId ?? null) : null;
-        const openTabs = pageSpace.sidebar.lists
-            .filter((list) => list.section === TabPlacement.current)
-            .flatMap((list) =>
-                list.rows.flatMap((row) =>
-                    row.kind.name === "folder" ? [] : row.kind.groupsTabs ? row.members : [row.id],
-                ),
-            )
-            .flatMap((id) => pageTabs.get(id) ?? []);
+        const rows = isLive
+            ? projection
+            : owner.visibility.project(pageSpace, pageShownTabId, residents, savedTabsExpanded);
+        const pinned = rows.pinned?.rows ?? [];
+        const cards = coreState(session)
+            .windows.get(session.windowId)
+            ?.cards.find((candidate) => candidate.spaceId === pageSpace.id);
+        const canClearAll = isLive && !shownLocked && (rows.current?.tabCount ?? 0) > 0;
         return {
             tabs: pageTabs,
             folders: isLive ? folders : new Map(pageSpace.folders.map((folder) => [folder.id, folder])),
             shownTabId: pageShownTabId,
-            selection: isLive ? selection : noSelection,
+            rows,
+            live: isLive,
+            cards,
             lift: pageLift,
             renamedTab: isLive ? owner.renamedTab : null,
             renamedFolder: isLive ? owner.renamedFolder : null,
-            shaken: isLive ? shaken : new Set<string>(),
+            shaken: isLive ? input.shaken : new Set<string>(),
             liftedFolders: isLive ? liftedFolders : new Set<string>(),
             marked: isLive ? marked : () => false,
             isLifted: pageIsLifted,
             gapAt: isLive ? gapAt : () => false,
             savedTabsExpanded,
-            folderTabCounts: folderTabCounts(pageSpace),
-            pinnedTabs: pinned.flatMap((list) => list.rows).flatMap((row) => pageTabs.get(row.id) ?? []),
-            pinnedCount: pinned.reduce(
-                (count, list) =>
-                    count + list.rows.filter((row) => pageTabs.has(row.id) && !pageIsLifted(row.id)).length,
-                0,
-            ),
-            showsPins: pinned.some((list) => list.rows.length > 0) || !!pageLift,
-            // The saved tabs show while the header has them open.
-            rest: pageSpace.sidebar.lists.filter(
-                (list) => !isPinnedTop(list) && (savedTabsExpanded || list.section.name !== "saved"),
-            ),
-            canClearAll: isLive && openTabs.length > 0,
-            canClearOthers:
-                isLive &&
-                openTabs.some(
-                    (tab) => tab.id !== pageShownTabId && (shownSplitId === null || tab.splitGroupId !== shownSplitId),
-                ),
+            pinnedTabs: pinned.flatMap((row) => pageTabs.get(row.id) ?? []),
+            pinnedCount: pinned.filter((row) => pageTabs.has(row.id) && !pageIsLifted(row.id)).length,
+            showsPins: pinned.length > 0 || !!pageLift,
+            rest: rows.roots,
+            canClearAll,
+            canClearOthers: isLive && !shownLocked && (cards?.canClearOthers ?? canClearAll),
         };
-    };
-    type PageView = ReturnType<typeof pageView>;
-
-    /**
-     * A folder's own list follows its header, as the Mac draws it. A closed
-     * folder keeps only its loaded tabs on show, and a closed group only the
-     * tab the window shows.
-     */
-    const folderList = (view: PageView, folder: FolderState): SidebarList | null => {
-        const inside = view.rest.find((candidate) => candidate.folderId === folder.id);
-        if (!inside) return null;
-        if (!folder.isCollapsed) return inside;
-        const keeps = (id: string) =>
-            folder.isGroup
-                ? id === view.shownTabId
-                : pagesByTab.has(id) || residesWithoutPage(id) || id === view.shownTabId;
-        const rows = inside.rows.filter(
-            (candidate) => candidate.kind.name !== "folder" && candidate.members.concat(candidate.id).some(keeps),
-        );
-        return { ...inside, rows };
     };
 
     // The folder or tab whose look is being chosen, while it stands.
@@ -628,16 +295,8 @@
             modifiers={owner.modifiers}
             canClearAll={view.canClearAll}
             canClearOthers={view.canClearOthers}
-            onClear={(all) =>
-                void session.core.sendQuietly(
-                    ClearCurrentTabs({
-                        workspaceId: session.workspaceId,
-                        windowId: session.windowId,
-                        spaceId: pageSpace.id,
-                        clearId: crypto.randomUUID(),
-                        keepsShownTab: !all,
-                    }),
-                )}
+            sidebar={owner}
+            spaceId={pageSpace.id}
         />
     {/snippet}
     {#snippet renderList(list: SidebarList)}
@@ -652,38 +311,30 @@
             {/if}
             {#each list.rows as row (row.id)}
                 {@const insertsBefore = view.gapAt(list.section, list.folderId, row.id)}
-                {#if row.kind.name === "folder"}
+                {#if row.kind.opensList}
                     {@const folder = view.folders.get(row.id)}
                     {#if folder}
                         {@const renamesFolder = view.renamedFolder === folder.id}
-                        {@const inside = folderList(view, folder)}
+                        {@const inside = view.rows.insides.get(folder.id)}
                         <FolderRow
                             {folder}
-                            tabCount={view.folderTabCounts.get(folder.id) ?? 0}
+                            tabCount={view.rows.folderCounts.get(folder.id) ?? 0}
+                            expanded={view.rows.expanded.has(folder.id)}
+                            elements={owner.elements}
                             depth={row.depth}
                             renaming={renamesFolder}
-                            marked={view.marked(folderItem(folder.id))}
-                            held={holds(view.selection, folderItem(folder.id))}
+                            marked={view.marked(SidebarItem.folder(folder.id))}
+                            held={view.live && owner.selection.contains(SidebarItem.folder(folder.id))}
                             lifted={view.liftedFolders.has(folder.id)}
                             {insertsBefore}
                             aimedInto={view.lift?.aim?.kind === "folder" && view.lift.aim.folderId === folder.id}
                             onPress={(event) =>
                                 !renamesFolder &&
-                                pressRow(folderItem(folder.id), { kind: "folder", id: folder.id }, event)}
+                                input.press(SidebarItem.folder(folder.id), { kind: "folder", id: folder.id }, event)}
                             onToggle={(event) => {
-                                if (!activates(event)) return;
-                                // The click selects the folder quietly, as the Mac's header does, then opens or closes it.
-                                const { units, current } = selectionOverRows();
-                                select(
-                                    clicked(
-                                        current,
-                                        folderItem(folder.id),
-                                        units,
-                                        { command: false, shift: false },
-                                        activeItem,
-                                    ),
-                                );
-                                toggleFolder(folder);
+                                if (!input.activates(event)) return;
+                                owner.selectFolder(folder.id);
+                                input.toggleFolder(folder);
                             }}
                             onContextMenu={(event) => menus.folder(event, space.id, folder.id)}
                             onRenamed={(title) => owner.finishRename(title)}
@@ -724,29 +375,29 @@
                                           id: row.id,
                                           aroundTab: list.section === TabPlacement.current && list.folderId === null,
                                       }}
-                                marked={!row.kind.groupsTabs && view.marked(tabItem(tab.id))}
-                                held={holds(view.selection, tabItem(tab.id))}
+                                marked={!row.kind.groupsTabs && view.marked(SidebarItem.tab(tab.id))}
+                                held={view.live && owner.selection.contains(SidebarItem.tab(tab.id))}
                                 lifted={view.isLifted(tab.id)}
-                                unit={row.kind.groupsTabs ? null : tabItem(tab.id)}
+                                elements={owner.elements}
                                 insertsBefore={insertsBefore && !row.kind.groupsTabs}
                                 aimedAround={view.lift?.aim?.kind === "aroundTab" && view.lift.aim.tabId === tab.id}
                                 onPress={(event) =>
-                                    !renamesTab && pressRow(tabItem(tab.id), { kind: "tab", id: tab.id }, event)}
-                                onSelect={(event) => activates(event) && activate(tab.id)}
-                                onClose={() => close(tab.id)}
-                                onMiddleClick={() => middleClick(tab)}
+                                    !renamesTab &&
+                                    input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event)}
+                                onSelect={(event) => input.activates(event) && input.activate(tab.id)}
+                                onClose={() => input.close(tab.id)}
+                                onMiddleClick={() => input.middleClick(tab, pagesByTab.get(tab.id))}
                                 onContextMenu={(event) => menus.tab(event, space.id, tab.id)}
                                 onRenamed={(title) => owner.finishRename(title)}
                             />
                         {/each}
                     {/snippet}
                     {#if row.kind.groupsTabs}
-                        {@const splitMarked = row.members.some((id) => view.marked(tabItem(id)))}
+                        {@const splitMarked = row.members.some((id) => view.marked(SidebarItem.tab(id)))}
                         <div
                             class={`split-card${splitMarked ? " unit-selected" : ""}${insertsBefore ? " drop-before" : ""}`}
                             data-row={row.id}
                             data-before-tab={row.members[0]}
-                            data-unit={row.members.map(tabItem).join(" ")}
                         >
                             {#if groupId}
                                 <!-- Where the window's selection holds a member, the menu is the selection's. -->
@@ -757,11 +408,12 @@
                                     {group}
                                     members={memberTabs}
                                     focusedId={focusedMember}
+                                    focusedDeck={view.cards?.splitGroupId === groupId ? view.cards.focusedDeck : null}
                                     {pagesByTab}
                                     depth={row.depth}
                                     sidebar={owner}
                                     {menus}
-                                    onToggling={() => disclosure.prepare()}
+                                    motion={input.motion}
                                 />
                             {/if}
                             {@render tabRows()}
@@ -800,14 +452,15 @@
                     <!-- svelte-ignore a11y_role_supports_aria_props_implicit -->
                     <button
                         type="button"
-                        class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(tabItem(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}${view.gapAt(TabPlacement.pinned, null, tab.id) ? " drop-before" : ""}`}
+                        class={`pinned-tile${tab.id === view.shownTabId ? " selected" : ""}${loaded ? "" : " unloaded"}${view.marked(SidebarItem.tab(tab.id)) ? " unit-selected" : ""}${view.shaken.has(tab.id) ? " shaken" : ""}${view.isLifted(tab.id) ? " lifted" : ""}${view.gapAt(TabPlacement.pinned, null, tab.id) ? " drop-before" : ""}`}
                         data-row={tab.id}
                         data-before-tab={tab.id}
-                        data-unit={tabItem(tab.id)}
-                        aria-selected={holds(view.selection, tabItem(tab.id))}
-                        onpointerdown={(event) => pressRow(tabItem(tab.id), { kind: "tab", id: tab.id }, event)}
-                        onclick={(event) => activates(event) && activate(tab.id)}
-                        onauxclick={(event) => event.button === 1 && middleClick(tab)}
+                        {@attach owner.elements.mount(SidebarItem.tab(tab.id))}
+                        aria-selected={view.live && owner.selection.contains(SidebarItem.tab(tab.id))}
+                        onpointerdown={(event) =>
+                            input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event)}
+                        onclick={(event) => input.activates(event) && input.activate(tab.id)}
+                        onauxclick={(event) => event.button === 1 && input.middleClick(tab, pagesByTab.get(tab.id))}
                         oncontextmenu={(event) => menus.tab(event, space.id, tab.id)}
                         {...previewHandlers(tab.id)}
                         title={tileTitle(tab)}
@@ -923,7 +576,7 @@
                 {space}
                 {page}
                 {permission}
-                tabUrl={tabs.get(shownTabId ?? "")?.url ?? ""}
+                tab={tabs.get(shownTabId ?? "")}
             />
         </div>
     {/if}
@@ -1042,11 +695,12 @@
         {space}
         {tabs}
         {shownTabId}
+        folderMembers={projection.folderMembers}
         {pagesByTab}
         pictures={previews.pictures}
         enabled={previews.enabled && !shownLocked && !lift && !owner.isRenaming && !utilities?.surface}
         onSelect={(id) => {
-            if (!shownLocked) activate(id);
+            if (!shownLocked) input.activate(id);
         }}
     >
         {#snippet folderRow(tab, inner)}
@@ -1061,25 +715,24 @@
                 selected={tab.id === shownTabId}
                 renaming={false}
                 row={null}
-                unit={null}
                 marked={false}
                 held={false}
                 lifted={false}
                 insertsBefore={false}
                 aimedAround={false}
                 onPress={(event) => {
-                    if (!aside?.querySelector(`.space-page:not([aria-hidden]) [data-before-tab="${tab.id}"]`)) {
-                        pressRow(tabItem(tab.id), { kind: "tab", id: tab.id }, event);
+                    if (!owner.elements.row(SidebarItem.tab(tab.id))) {
+                        input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event);
                     }
                 }}
                 onSelect={(event) => {
-                    if (!shownLocked && activates(event)) {
+                    if (!shownLocked && input.activates(event)) {
                         tabPreview.dismiss();
-                        activate(tab.id);
+                        input.activate(tab.id);
                     }
                 }}
-                onClose={() => close(tab.id)}
-                onMiddleClick={() => middleClick(tab)}
+                onClose={() => input.close(tab.id)}
+                onMiddleClick={() => input.middleClick(tab, pagesByTab.get(tab.id))}
                 onContextMenu={(event) => {
                     tabPreview.dismiss();
                     menus.tab(event, space.id, tab.id);

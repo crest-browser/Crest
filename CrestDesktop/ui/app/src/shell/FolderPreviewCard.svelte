@@ -7,7 +7,6 @@
     import { reducesMotion, timed } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { type PreviewState, tabPreview } from "./preview-state.svelte";
-    import { addressPresentation } from "./Sidebar/sidebar-parts.svelte";
 
     let {
         tabs,
@@ -35,7 +34,7 @@
             ? tabs.filter(
                   (tab) =>
                       fold(tab.displayTitle).includes(needle) ||
-                      (tab.url && fold(addressPresentation(tab.url).domain).includes(needle)),
+                      (tab.displayAddress && fold(tab.displayAddress.domain).includes(needle)),
               )
             : tabs;
     });

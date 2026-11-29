@@ -1,10 +1,11 @@
 <script lang="ts">
+    import { type AddressLines, SidebarLabel } from "@crest/contracts";
+
     import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { BlockedPopupNotice } from "../blocked-popups";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
     import AddressSwap from "./AddressSwap.svelte";
-    import { addressPresentation } from "./sidebar-parts.svelte";
 
     /**
      * The shown tab's address, which opens the command palette to edit it, as
@@ -19,6 +20,7 @@
     let {
         space,
         address,
+        displayAddress,
         site,
         secure,
         resident,
@@ -30,6 +32,7 @@
         /** The Space the field shows, whose change swaps its parts. */
         space: string;
         address: string;
+        displayAddress: AddressLines | null;
         site: {
             readonly secure: boolean;
             readonly certificate: boolean;
@@ -48,7 +51,6 @@
     } = $props();
 
     const morph = PaletteMorph.withinWindow();
-    const shown = $derived(addressPresentation(address));
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
 </script>
@@ -80,9 +82,11 @@
         onclick={activate}
     >
         <AddressSwap {swap} shows>
-            <span class={`address-domain${address ? "" : " placeholder"}`}>{shown.domain}</span>
-            {#if shown.route}
-                <span class="address-route">{shown.route}</span>
+            <span class={`address-domain${address ? "" : " placeholder"}`}>
+                {displayAddress?.domain ?? SidebarLabel.addressPrompt.text}
+            </span>
+            {#if displayAddress?.route}
+                <span class="address-route">{displayAddress.route}</span>
             {/if}
         </AddressSwap>
     </button>

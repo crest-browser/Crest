@@ -1,16 +1,3 @@
-<script lang="ts" module>
-    /** The site a tab's address names, without its scheme or a leading www. */
-    function siteOf(url: string | null): string | null {
-        if (!url) return null;
-        try {
-            const host = new URL(url).hostname;
-            return host ? host.replace(/^www\./, "") : null;
-        } catch {
-            return null;
-        }
-    }
-</script>
-
 <script lang="ts">
     import type { TabState } from "@crest/contracts";
 
@@ -35,7 +22,7 @@
     $effect.pre(() => {
         if (!picture) aspect = 0.75;
     });
-    const domain = $derived(siteOf(tab.url));
+    const domain = $derived(tab.displayAddress?.domain);
     const pictureWidth = 280 - 8 * 2;
 </script>
 

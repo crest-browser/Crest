@@ -1,0 +1,69 @@
+import type { Attachment } from "svelte/attachments";
+
+/** The row elements through which a window applies keyboard focus and anchors popovers. */
+export class SidebarElements {
+    // #region Variables
+
+    private readonly elements: Map<string, Set<HTMLElement>>;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Starts before any rows are mounted. */
+    public constructor() {
+        this.elements = new Map();
+    }
+
+    // #endregion
+
+    // #region Actions - Reading
+
+    /** Whether a page is a neighbour retained by the Space pager. */
+    public static inOtherSpace(element: Element): boolean {
+        return element.closest(".space-page[aria-hidden]") !== null;
+    }
+
+    /** The shown row registered for this key, when it is drawn. */
+    public row(item: string): HTMLElement | undefined {
+        const elements = this.elements.get(item);
+        if (!elements) return undefined;
+        for (const element of elements) if (!SidebarElements.inOtherSpace(element)) return element;
+        return undefined;
+    }
+
+    /** Whether an element is inside a selectable row of this sidebar. */
+    public contains(target: Element): boolean {
+        return !!target.closest(".sidebar-row.tab-row, .sidebar-row.folder-row, .pinned-tile");
+    }
+
+    /** Puts browser focus on the row in the unit and scrolls it into view. */
+    public focus(unit: readonly string[]): void {
+        for (const item of unit) {
+            const row = this.row(item);
+            if (!row || row.tabIndex !== 0) continue;
+            row.focus({ preventScroll: true });
+            row.scrollIntoView({ block: "nearest" });
+            return;
+        }
+    }
+
+    // #endregion
+
+    // #region Actions - Mounting
+
+    /** Registers an element for this item while Svelte mounts it. */
+    public mount(item: string): Attachment<HTMLElement> {
+        return (element) => {
+            const rows = this.elements.get(item) ?? new Set();
+            rows.add(element);
+            this.elements.set(item, rows);
+            return () => {
+                rows.delete(element);
+                if (!rows.size) this.elements.delete(item);
+            };
+        };
+    }
+
+    // #endregion
+}

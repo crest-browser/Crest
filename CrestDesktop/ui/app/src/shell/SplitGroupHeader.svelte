@@ -1,22 +1,3 @@
-<script lang="ts" module>
-    import type { TabState } from "@crest/contracts";
-
-    /** BrowserSidebarSplitGroupRowMetrics.pointer: the stacked icons draw at a member favicon's size. */
-    const glyph = 18;
-
-    /** BrowserSidebarSplitGroupIconDeck: the first three members, the focused one among them and last. */
-    function deckMembers(members: readonly TabState[], focusedId: string | null): TabState[] {
-        const visible = members.slice(0, 3);
-        const focused = members.find((member) => member.id === focusedId);
-        if (!focused) return visible;
-        if (!visible.includes(focused)) {
-            if (visible.length === 0) visible.push(focused);
-            else visible[visible.length - 1] = focused;
-        }
-        return [...visible.filter((member) => member !== focused), focused];
-    }
-</script>
-
 <script lang="ts">
     import {
         type BrandColor,
@@ -24,6 +5,7 @@
         type SpaceState,
         type SplitGroupState,
         SplitGroupStateTexts,
+        type TabState,
     } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
@@ -33,8 +15,8 @@
     import DeckCard from "./DeckCard.svelte";
     import { ColorPicker, EmojiPicker, folderDefault, Popover } from "./pickers";
     import { TabIcon } from "./Sidebar";
-    import { rowStyle } from "./Sidebar/sidebar-parts.svelte";
     import type { SidebarMenus } from "./Sidebar/SidebarMenus";
+    import { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";
     import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
     import SplitNameField from "./SplitNameField.svelte";
 
@@ -55,11 +37,12 @@
         group,
         members,
         focusedId,
+        focusedDeck,
         pagesByTab,
         depth,
         sidebar,
         menus,
-        onToggling,
+        motion,
     }: {
         session: Session;
         space: SpaceState;
@@ -67,6 +50,7 @@
         group: SplitGroupState | null;
         members: readonly TabState[];
         focusedId: string | null;
+        focusedDeck: readonly string[] | null;
         pagesByTab: ReadonlyMap<string, string>;
         depth: number;
         /** The sidebar the header stands in, which renames it and chooses its look. */
@@ -74,7 +58,7 @@
         /** The sidebar's menus, which offer the selection's where it holds a member. */
         menus: SidebarMenus;
         /** Called just before the split opens or closes, so the rows around it can move as it does. */
-        onToggling?: () => void;
+        motion: SidebarRowMotion;
     } = $props();
 
     const title = $derived(group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text);
@@ -83,7 +67,7 @@
     const colorAnchor = $derived(sidebar.splitColorAnchor(groupId));
     const iconAnchor = $derived(sidebar.splitIconAnchor(groupId));
     const toggle = () => {
-        onToggling?.();
+        motion.prepare();
         void session.core
             .send(
                 CollapseSplit({
@@ -104,18 +88,21 @@
      * its foot, and lifted a little; the deck slides as focus moves, and the
      * focused icon hops.
      */
-    const deck = $derived(deckMembers(members, focusedId));
+    const glyph = 18;
+    const memberById = $derived(new Map(members.map((member) => [member.id, member])));
+    const deck = $derived(focusedDeck?.flatMap((id) => memberById.get(id) ?? []) ?? members.slice(0, 3));
     const front = $derived(Math.max(deck.length - 1, 0));
 </script>
 
 <div
     class="sidebar-row folder-row split-header"
-    style={rowStyle(depth, true)}
+    style={SidebarRowMotion.placement(depth, true)}
     role="button"
     tabindex="0"
     aria-expanded={!collapsed}
     aria-label={title}
     data-split-group={groupId}
+    {@attach sidebar.elements.mount(groupId)}
     {...{ "aria-description": collapsed ? "Expands this Split View" : "Collapses this Split View" }}
     onclick={(event) => {
         if (renaming || event.detail > 1) return;

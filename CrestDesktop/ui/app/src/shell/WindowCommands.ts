@@ -15,7 +15,7 @@ import { spacePager } from "../spaces/space-pager";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import type { HeldModifiers } from "./HeldModifiers.svelte";
-import { selectionTakes } from "./sidebar-selection";
+import { SidebarCommand } from "./Sidebar/SidebarCommand";
 import type { WindowCommandContext } from "./WindowCommandContext";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -121,7 +121,7 @@ export class WindowCommands {
     }
 
     private async perform(command: ShortcutCommand, keys: ShortcutKeys | null, fromPalette: boolean): Promise<boolean> {
-        if (selectionTakes(command.name, this.selectionKey(command))) return false;
+        if (!window.dispatchEvent(new SidebarCommand(command, this.selectionKey(command)))) return false;
         if (this.recentTabs.press(command, keys)) {
             this.palette.dismiss();
             return false;

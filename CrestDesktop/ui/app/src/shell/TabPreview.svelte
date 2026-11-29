@@ -10,7 +10,6 @@
     import FolderPreviewCard from "./FolderPreviewCard.svelte";
     import { PreviewState, tabPreview } from "./preview-state.svelte";
     import PreviewSurface from "./PreviewSurface.svelte";
-    import { folderTabIds } from "./Sidebar/sidebar-parts.svelte";
     import TabPreviewCard from "./TabPreviewCard.svelte";
 
     let {
@@ -21,6 +20,7 @@
         pagesByTab,
         pictures,
         enabled,
+        folderMembers,
         folderRow,
         onSelect,
     }: {
@@ -31,6 +31,7 @@
         pagesByTab: ReadonlyMap<string, string>;
         pictures: TabPictures;
         enabled: boolean;
+        folderMembers: ReadonlyMap<string, readonly string[]>;
         folderRow: Snippet<[TabState, PreviewState]>;
         onSelect: (id: string) => void;
     } = $props();
@@ -40,7 +41,7 @@
     const tab = $derived(shown?.kind === "tab" ? tabs.get(shown.id) : undefined);
     const folder = $derived(shown?.kind === "folder" ? space.folders.find((f) => f.id === shown.id) : undefined);
     const nested = $derived(inner.shown && folder ? tabs.get(inner.shown.id) : undefined);
-    const folderTabs = $derived(folder ? folderTabIds(space, folder.id).flatMap((id) => tabs.get(id) ?? []) : []);
+    const folderTabs = $derived(folder ? (folderMembers.get(folder.id) ?? []).flatMap((id) => tabs.get(id) ?? []) : []);
     const picture = (id: string) => (useTabPictures(pictures), pictures.picture(id));
     const close = () => {
         inner.dismiss();

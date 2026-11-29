@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { PageState, PermissionAsked, SpaceState } from "@crest/contracts";
+    import type { PageState, PermissionAsked, SpaceState, TabState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
@@ -21,7 +21,7 @@
         browsing,
         space,
         page,
-        tabUrl,
+        tab,
         permission,
         focused = true,
         activate,
@@ -32,7 +32,7 @@
         browsing: Browsing;
         space: SpaceState;
         page: PageState | null;
-        tabUrl: string;
+        tab: TabState | undefined;
         permission: PermissionAsked | null;
         focused?: boolean;
         activate?: () => void;
@@ -65,6 +65,7 @@
         if (!focused) untrack(closeSiteControls);
     });
     const live = $derived(shownLocked ? undefined : page?.live);
+    const tabUrl = $derived(tab?.url ?? "");
     // A live site's controls: its lock, which opens its certificate, and Site Controls.
     const addressSite = $derived(
         siteControlPage
@@ -86,6 +87,7 @@
     space={space.id}
     {focused}
     activate={activate ?? (() => WindowCommands.of(session)?.palette.openLocation(null))}
+    displayAddress={shownLocked ? null : (live?.displayAddress ?? tab?.displayAddress ?? null)}
     address={shownLocked ? "" : (live?.address ?? live?.url ?? tabUrl)}
     site={addressSite}
     secure={live ? live.security.isSecure : !shownLocked && tabUrl.toLowerCase().startsWith("https:")}

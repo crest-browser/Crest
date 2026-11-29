@@ -1,6 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
+    import { SidebarLabel, TextFormat } from "@crest/contracts";
+
     import { presence, type Timing } from "../motion";
     import { holdLiveResize } from "./PageCard.svelte";
     import { holdPointer } from "./pointer-hold";
@@ -34,6 +36,7 @@
     } = $props();
 
     // Releasing lets go of the pointer and of the pages, which the drag resizes each move.
+    const text = new TextFormat();
     let drag: { pointerId: number; x: number; baseline: readonly number[]; release: () => void } | null = null;
     let active = $state(false);
     const finish = () => {
@@ -64,8 +67,8 @@
             style:left="{(splitMetrics.gap - splitMetrics.handleHitWidth) / 2}px"
             role="separator"
             aria-orientation="vertical"
-            aria-label="Resize Split View Columns"
-            aria-valuetext={`Divider ${index + 1}`}
+            aria-label={SidebarLabel.resizeColumns.text}
+            aria-valuetext={text.format(SidebarLabel.dividerPosition.text, [index + 1])}
             tabindex={interactive ? 0 : -1}
             onpointerdown={(event) => {
                 if (!interactive || event.button !== 0 || drag) return;

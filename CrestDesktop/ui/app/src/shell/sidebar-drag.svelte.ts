@@ -22,7 +22,7 @@ import type { Session } from "../boot";
 import { reducesMotion } from "../motion";
 import { failureNotice, notices } from "../notices";
 import { holdPointer } from "./pointer-hold";
-import { inOtherSpace } from "./sidebar-selection";
+import { SidebarElements } from "./Sidebar/SidebarElements";
 import { splitDrop, splitInsertionIndex } from "./split-drop";
 
 /**
@@ -505,7 +505,7 @@ export function useSidebarLift(
         const scroll = () => {
             const now = current;
             const list = [...(scope.sidebar ?? document).querySelectorAll<HTMLElement>(".tab-list")].find(
-                (element) => !inOtherSpace(element),
+                (element) => !SidebarElements.inOtherSpace(element),
             );
             if (!now || !list) return;
             const bounds = list.getBoundingClientRect();
@@ -668,7 +668,7 @@ function aimUnder(
         under.map((element) => element.closest<HTMLElement>(selector)).find((element) => element) ?? null;
     const restingAt = (selector: string) =>
         [...(scope.sidebar ?? document).querySelectorAll<HTMLElement>(selector)].find((element) => {
-            if (element.offsetParent === null || inOtherSpace(element)) return false;
+            if (element.offsetParent === null || SidebarElements.inOtherSpace(element)) return false;
             const bounds = resting(element);
             return x >= bounds.left && x <= bounds.right && y >= bounds.top && y <= bounds.bottom;
         }) ?? null;
@@ -706,7 +706,7 @@ function aimUnder(
     if (!list) {
         // A pointer that strays past a list's top or bottom still reaches it.
         const lists = [...(scope.sidebar ?? document).querySelectorAll<HTMLElement>("[data-list-section]")].filter(
-            (element) => !inOtherSpace(element),
+            (element) => !SidebarElements.inOtherSpace(element),
         );
         let nearest: { element: HTMLElement; distance: number } | null = null;
         for (const candidate of lists) {

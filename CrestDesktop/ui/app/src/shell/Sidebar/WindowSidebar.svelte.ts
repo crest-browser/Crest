@@ -1,9 +1,12 @@
 import {
     type BrandColor,
+    ClearCurrentTabs,
+    type FolderState,
     NameSplit,
     RenameFolder,
     RenameTab,
     SetSplitIcon,
+    type SpaceState,
     TabPlacement,
     type TabState,
     TintSplit,
@@ -14,20 +17,11 @@ import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
 import { HistoryClearing } from "../HistoryClearing";
 import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
-import {
-    allSelected,
-    clicked,
-    folderItem,
-    inOtherSpace,
-    noSelection,
-    reconciled,
-    type SelectionItem,
-    type SelectionUnit,
-    tabItem,
-    unitsShown,
-} from "../sidebar-selection";
 import type { WindowContents } from "../WindowContents.svelte";
+import { SidebarElements } from "./SidebarElements";
+import { SidebarItem } from "./SidebarItem";
 import { SidebarMultiSelection } from "./SidebarMultiSelection.svelte";
+import { type SidebarProjection, VisibleSidebar } from "./VisibleSidebar.svelte";
 
 // #region Types
 
@@ -66,6 +60,11 @@ export interface SplitLookChoice {
     readonly anchor: DOMRect;
 }
 
+/** The Getting Started practice whose own window reuses the sidebar. */
+export interface PracticeSidebar {
+    openExampleTab(): void;
+}
+
 // #endregion
 
 /**
@@ -86,7 +85,18 @@ export class WindowSidebar {
     public readonly modifiers: HeldModifiers;
 
     /** The window's selection, which a command's context carries the revision of. */
-    public readonly selection = new SidebarMultiSelection();
+    public readonly selection: SidebarMultiSelection;
+
+    /** The rows and ordered units for this window. */
+    public readonly visibility: VisibleSidebar;
+
+    /** Mounted row elements for focus and popover placement. */
+    public readonly elements: SidebarElements;
+
+    /** The projection of the active Space. */
+    public projection: SidebarProjection | null;
+
+    private selectionSpace: string | null;
 
     /** The sidebar's motion between docked, floating and hidden, once it is on screen. */
     public readonly morph: { current: SidebarMotion | null } = { current: null };
@@ -125,6 +135,16 @@ export class WindowSidebar {
         return this.contents.space?.id ?? null;
     }
 
+    /** The Space and selected tab this window draws. */
+    public get space(): SpaceState | undefined {
+        return this.contents.space;
+    }
+
+    /** The tab shown in this Space. */
+    public get shownTabId(): string | null {
+        return this.contents.tabId;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -140,6 +160,11 @@ export class WindowSidebar {
         this.questions = questions;
         this.contents = contents;
         this.modifiers = modifiers;
+        this.visibility = new VisibleSidebar();
+        this.selection = new SidebarMultiSelection();
+        this.elements = new SidebarElements();
+        this.projection = $state.raw<SidebarProjection | null>(null);
+        this.selectionSpace = null;
     }
 
     // #endregion
@@ -219,20 +244,19 @@ export class WindowSidebar {
 
     /** Opens the popover that chooses a folder's colour, or its icon, beside its row. */
     public chooseFolderLook(spaceId: string, folderId: string, choosesColor: boolean): void {
-        const row = this.shows(spaceId) ? this.row(`[data-folder="${folderId}"]`) : undefined;
+        const row = this.shows(spaceId) ? this.elements.row(SidebarItem.folder(folderId)) : undefined;
         if (row) this.folderLook = { folderId, choosesColor, anchor: row.getBoundingClientRect() };
     }
 
     /** Opens the popover that chooses a tab's icon, beside its row or tile. */
     public chooseTabIcon(spaceId: string, tabId: string): void {
-        const selector = `[data-row="${tabId}"], [data-before-tab="${tabId}"], [data-unit~="${tabItem(tabId)}"]`;
-        const row = this.shows(spaceId) ? this.row(selector) : undefined;
+        const row = this.shows(spaceId) ? this.elements.row(SidebarItem.tab(tabId)) : undefined;
         if (row) this.tabLook = { tabId, anchor: row.getBoundingClientRect() };
     }
 
     /** Opens the popover that chooses a split's colour, or its icon, beside its header. */
     public chooseSplitLook(spaceId: string, groupId: string, choosesColor: boolean): void {
-        const header = this.shows(spaceId) ? this.row(`[data-split-group="${groupId}"]`) : undefined;
+        const header = this.shows(spaceId) ? this.elements.row(groupId) : undefined;
         if (header) this.splitLook = { groupId, choosesColor, anchor: header.getBoundingClientRect() };
     }
 
@@ -273,13 +297,6 @@ export class WindowSidebar {
         this.splitLook = null;
     }
 
-    /** The shown Space's row `selector` finds, never one of a neighbouring Space a slide keeps drawn. */
-    private row(selector: string): HTMLElement | undefined {
-        return [...(this.element ?? document).querySelectorAll<HTMLElement>(selector)].find(
-            (element) => !inOtherSpace(element),
-        );
-    }
-
     // #endregion
 
     // #region Actions - Questions
@@ -312,9 +329,58 @@ export class WindowSidebar {
 
     // #region Actions - Selection
 
+    /** Binds selection to this Space's projected rows, or no units while they are unavailable. */
+    public present(spaceId: string, projection: SidebarProjection, selectable: boolean): void {
+        if (this.selectionSpace !== spaceId) {
+            this.selectionSpace = spaceId;
+            this.selection.clear();
+        }
+        this.projection = projection;
+        this.selection.reconcile(selectable ? projection : null);
+    }
+
+    /** Archives the Current tabs from the seam, optionally keeping the shown tab and split. */
+    public clearCurrentTabs(spaceId: string, all: boolean): void {
+        if (!this.shows(spaceId)) return;
+        void this.session.core.sendQuietly(
+            ClearCurrentTabs({
+                workspaceId: this.session.workspaceId,
+                windowId: this.session.windowId,
+                spaceId,
+                clearId: crypto.randomUUID(),
+                keepsShownTab: !all,
+            }),
+        );
+    }
+
+    /** Selects this folder quietly before the disclosure starts. */
+    public selectFolder(folderId: string): void {
+        this.selection.click(SidebarItem.folder(folderId), false, false, null);
+    }
+
+    /** A held item draws a mark when no folder above it already draws one. */
+    public marked(
+        item: string,
+        tabs: ReadonlyMap<string, TabState>,
+        folders: ReadonlyMap<string, FolderState>,
+    ): boolean {
+        if (!this.selection.contains(item)) return false;
+        const { kind, id } = SidebarItem.parts(item);
+        const seen = new Set<string>();
+        for (
+            let parent = kind.opensList ? folders.get(id)?.parentId : tabs.get(id)?.folderId;
+            parent && !seen.has(parent);
+            parent = folders.get(parent)?.parentId
+        ) {
+            if (this.selection.contains(SidebarItem.folder(parent))) return false;
+            seen.add(parent);
+        }
+        return true;
+    }
+
     /** Selects every row the sidebar shows. */
     public selectAll(spaceId: string): void {
-        if (this.shows(spaceId)) this.selection.select(allSelected(this.units()));
+        if (this.shows(spaceId)) this.selection.selectAll();
     }
 
     /** Lets the selection go, unless it changed since revision `expected`. */
@@ -324,12 +390,12 @@ export class WindowSidebar {
 
     /** Adds a tab's row to the selection, as Ctrl-click does. */
     public addTabToSelection(spaceId: string, tabId: string): void {
-        if (this.shows(spaceId)) this.add(tabItem(tabId));
+        if (this.shows(spaceId)) this.add(SidebarItem.tab(tabId));
     }
 
     /** Adds a folder's row to the selection, as Ctrl-click does. */
     public addFolderToSelection(spaceId: string, folderId: string): void {
-        if (this.shows(spaceId)) this.add(folderItem(folderId));
+        if (this.shows(spaceId)) this.add(SidebarItem.folder(folderId));
     }
 
     /** Selects what an action left selected, unless the selection changed since revision `expected`. */
@@ -340,22 +406,17 @@ export class WindowSidebar {
         expected: number | null,
     ): void {
         if (!this.shows(spaceId) || this.selection.changedSince(expected)) return;
-        const units: SelectionUnit[] = [
-            ...folderIds.map((id) => [folderItem(id)]),
-            ...tabIds.map((id) => [tabItem(id)]),
+        const units: string[][] = [
+            ...folderIds.map((id) => [SidebarItem.folder(id)]),
+            ...tabIds.map((id) => [SidebarItem.tab(id)]),
         ];
-        this.selection.select(units.length > 0 ? allSelected(units) : noSelection);
+        if (units.length > 0) this.selection.selectAll(units);
+        else this.selection.clear();
     }
 
-    private add(item: SelectionItem): void {
-        const units = this.units();
-        const active = this.contents.tabId ? tabItem(this.contents.tabId) : null;
-        const current = reconciled(this.selection.current, units);
-        this.selection.select(clicked(current, item, units, { command: true, shift: false }, active));
-    }
-
-    private units(): SelectionUnit[] {
-        return unitsShown(this.element);
+    private add(item: string): void {
+        const active = this.contents.tabId ? SidebarItem.tab(this.contents.tabId) : null;
+        this.selection.click(item, true, false, active);
     }
 
     // #endregion

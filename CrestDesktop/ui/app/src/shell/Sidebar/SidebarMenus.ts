@@ -3,6 +3,7 @@ import {
     SelectionContextMenu,
     type SelectionMenuAction,
     SelectionMenuChoice,
+    SelectionPreview,
     SidebarBackgroundMenu,
     SpaceHeaderMenu,
     SplitGroupContextMenu,
@@ -13,18 +14,7 @@ import {
 
 import type { Session } from "../../boot";
 import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
-import {
-    folderItem,
-    holds,
-    itemParts,
-    noSelection,
-    pickedWith,
-    preview,
-    reconciled,
-    type SelectionItem,
-    tabItem,
-    unitsShown,
-} from "../sidebar-selection";
+import { SidebarItem } from "./SidebarItem";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /**
@@ -65,7 +55,7 @@ export class SidebarMenus {
         this.row(
             event,
             spaceId,
-            tabItem(tabId),
+            SidebarItem.tab(tabId),
             TabContextMenu({ workspaceId, windowId, spaceId, tabId, layoutDirection, isShared: false }),
         );
     }
@@ -73,7 +63,12 @@ export class SidebarMenus {
     /** The menu of a folder's or group's header, right-clicked. */
     public folder(event: MouseEvent, spaceId: string, folderId: string): void {
         const { workspaceId, windowId } = this.session;
-        this.row(event, spaceId, folderItem(folderId), FolderContextMenu({ workspaceId, windowId, spaceId, folderId }));
+        this.row(
+            event,
+            spaceId,
+            SidebarItem.folder(folderId),
+            FolderContextMenu({ workspaceId, windowId, spaceId, folderId }),
+        );
     }
 
     /**
@@ -83,7 +78,7 @@ export class SidebarMenus {
     public splitGroup(event: MouseEvent, spaceId: string, groupId: string, firstMemberId: string): void {
         const { workspaceId, windowId } = this.session;
         const question = SplitGroupContextMenu({ workspaceId, windowId, spaceId, groupId });
-        this.row(event, spaceId, tabItem(firstMemberId), question);
+        this.row(event, spaceId, SidebarItem.tab(firstMemberId), question);
     }
 
     /** The split's own menu, from the button at the end of its header. */
@@ -113,25 +108,22 @@ export class SidebarMenus {
      * menu when the engaged selection holds the row; a selection that does
      * not hold it goes.
      */
-    private row(event: MouseEvent, spaceId: string, item: SelectionItem, own: MenuQuestion): void {
-        const units = unitsShown(this.sidebar.element);
-        const current = reconciled(this.sidebar.selection.current, units);
-        const kept = holds(current, item) ? current : noSelection;
-        this.sidebar.selection.select(kept);
-        const picked = pickedWith(kept, item, units);
+    private row(event: MouseEvent, spaceId: string, item: string, own: MenuQuestion): void {
+        const picked = this.sidebar.selection.pickedWith(item);
+        if (!picked) this.sidebar.selection.clear();
         this.presenter.openAt(event, picked ? this.selectionQuestion(spaceId, picked) : own);
     }
 
     /** The selection's menu, over the tabs and folders `picked` names. */
-    private selectionQuestion(spaceId: string, picked: readonly SelectionItem[]): MenuQuestion {
-        const named = picked.map((item) => ({ item, id: itemParts(item).id }));
+    private selectionQuestion(spaceId: string, picked: readonly string[]): MenuQuestion {
+        const named = picked.map(SidebarItem.parts);
         const { workspaceId, windowId } = this.session;
         return SelectionContextMenu({
             workspaceId,
             windowId,
             spaceId,
-            tabIds: named.filter(({ item, id }) => item === tabItem(id)).map(({ id }) => id),
-            folderIds: named.filter(({ item, id }) => item === folderItem(id)).map(({ id }) => id),
+            tabIds: named.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
+            folderIds: named.filter(({ kind }) => kind.opensList).map(({ id }) => id),
         });
     }
 
@@ -145,12 +137,21 @@ export class SidebarMenus {
      * Ctrl+Backspace deletes and Ctrl+W archives the picks. The picks belong
      * to the Space they were made in; one the window left meanwhile lets them go.
      */
-    public async actOnSelection(picked: readonly SelectionItem[], action: SelectionMenuAction): Promise<void> {
+    public async actOnSelection(picked: readonly string[], action: SelectionMenuAction): Promise<void> {
         const spaceId = this.sidebar.spaceId;
         if (!spaceId) return;
-        const picks = await preview(this.session, spaceId, picked);
-        if (this.sidebar.spaceId !== spaceId) return;
+        const expected = this.sidebar.selection.revision;
         const { workspaceId } = this.session;
+        const parts = picked.map(SidebarItem.parts);
+        const picks = await this.session.core.query(
+            SelectionPreview({
+                workspaceId,
+                spaceId,
+                tabIds: parts.filter(({ kind }) => !kind.opensList).map(({ id }) => id),
+                folderIds: parts.filter(({ kind }) => kind.opensList).map(({ id }) => id),
+            }),
+        );
+        if (this.sidebar.spaceId !== spaceId || this.sidebar.selection.changedSince(expected)) return;
         this.presenter.choose(SelectionMenuChoice({ workspaceId, spaceId, selection: picks.selection, action }));
     }
 

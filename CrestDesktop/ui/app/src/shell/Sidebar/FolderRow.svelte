@@ -3,9 +3,10 @@
 
     import FolderArtwork from "../FolderArtwork.svelte";
     import { previewHandlers } from "../preview-state.svelte";
-    import { folderItem } from "../sidebar-selection";
     import RenameField from "./RenameField.svelte";
-    import { rowStyle } from "./sidebar-parts.svelte";
+    import type { SidebarElements } from "./SidebarElements";
+    import { SidebarItem } from "./SidebarItem";
+    import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
 
     /**
      * A folder or group header: a click opens or closes it, as the Mac's does. A
@@ -16,6 +17,8 @@
      */
     let {
         folder,
+        expanded,
+        elements,
         tabCount,
         depth,
         renaming,
@@ -30,6 +33,8 @@
         onRenamed,
     }: {
         folder: FolderState;
+        expanded: boolean;
+        elements: SidebarElements;
         tabCount: number;
         depth: number;
         renaming: boolean;
@@ -54,13 +59,13 @@
     role="button"
     tabindex="0"
     class={`sidebar-row folder-row${folder.isGroup ? " group-row" : ""}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedInto ? " drop-into" : ""}`}
-    style={rowStyle(depth, false)}
+    style={SidebarRowMotion.placement(depth, false)}
     data-row={folder.id}
     data-before-folder={folder.id}
     data-folder={folder.id}
-    data-collapsed={String(folder.isCollapsed)}
+    data-collapsed={String(!expanded)}
     data-location={folder.location.name}
-    data-unit={folderItem(folder.id)}
+    {@attach elements.mount(SidebarItem.folder(folder.id))}
     aria-selected={held}
     {...renaming ? {} : previewHandlers(folder.id, "folder")}
     onpointerdown={onPress}
@@ -78,7 +83,7 @@
             symbol={folder.displaySymbol}
             color={folder.displayColor}
             tone={folder.inkTone}
-            expanded={!folder.isCollapsed}
+            expanded={!!expanded}
         />
     {/if}
     {#if renaming}
