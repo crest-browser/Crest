@@ -25,10 +25,14 @@ public abstract record DownloadIntent : Intent {
 
     /// An engine's download settles on the engine first, then the ledger
     /// records it.
-    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
+    internal sealed override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => Run(app, changes));
+
+    /// Runs the intent in a turn already under way, on the engines and then
+    /// on the ledger, for an intent that chose it there.
+    internal void Run(CrestApp app, ChangeFeed changes) {
         app.EngineDownloads.Before(this, changes, app.Issue);
         app.Downloads.Handle(this, changes);
-    });
+    }
 
     #endregion
 }

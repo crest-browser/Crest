@@ -6,8 +6,8 @@ namespace CrestCore.Contracts;
 /// filtered by `Filter` and searched with `SearchText` against the person's
 /// local calendar (`Now`, `LocalMidnight`, `UtcOffsetMinutes`), newest first
 /// and grouped by time section. History includes the Space group's shared
-/// history. A locked Space or one pending deletion yields no rows. Refused with
-/// `UnknownSpace` for a Space the workspace does not hold.
+/// history. A locked Space or one pending deletion yields an empty answer.
+/// Refused with `UnknownSpace` for a Space the workspace does not hold.
 public sealed record UtilityList(
     Guid WorkspaceId,
     Guid SpaceId,
@@ -30,8 +30,9 @@ public sealed record UtilityList(
         string trimmed = SearchText.Trim();
         var calendar = new UtilityCalendar(Now, LocalMidnight, UtcOffsetMinutes);
 
-        if (authority.IsLocked(space) || session.PendingDeletion(space.Id) is not null)
-            return new(Surface, activeFilter, [], EmptyPresentation(Surface, activeFilter, trimmed));
+        if (authority.IsLocked(space) || session.PendingDeletion(space.Id) is not null) {
+            return EmptyAnswer(Surface, activeFilter, trimmed);
+        }
 
         var context = new UtilityListContext(session, space, app.Downloads.Ledger.Items, app.Device.Platform);
         var matched = Surface.Collect(context)
@@ -39,8 +40,10 @@ public sealed record UtilityList(
             .OrderByDescending(entry => entry.Date);
 
         var sections = GroupByTime(matched, calendar);
-        var empty = sections.Count == 0 ? EmptyPresentation(Surface, activeFilter, trimmed) : null;
-        return new(Surface, activeFilter, sections, empty);
+        if (sections.Count == 0) {
+            return EmptyAnswer(Surface, activeFilter, trimmed);
+        }
+        return new UtilityListSections(Surface, activeFilter, sections);
     }
 
     private static IReadOnlyList<UtilityListSection> GroupByTime(IEnumerable<UtilityEntry> entries, UtilityCalendar calendar) {
@@ -59,19 +62,23 @@ public sealed record UtilityList(
             heading.Id,
             heading.Section,
             heading.Title,
-            heading.Count,
-            heading.MonthDate,
             heading.SortDate,
             rowsById[heading.Id]))];
     }
 
-    private static UtilityEmptyState EmptyPresentation(UtilitySurface surface, UtilityFilter filter, string trimmedQuery) {
-        if (trimmedQuery.Length > 0)
-            return new("magnifyingglass", "No Results", surface.FormatNoResults(trimmedQuery));
-        string description = filter == UtilityFilter.Everything
-            ? surface.EmptyDescription
-            : "No items match the selected filter.";
-        return new(surface.Symbol, surface.EmptyTitle, description);
+    private static UtilityListEmpty EmptyAnswer(UtilitySurface surface, UtilityFilter filter, string trimmedQuery) {
+        if (trimmedQuery.Length > 0) {
+            return new UtilityListEmpty(
+                surface,
+                filter,
+                "magnifyingglass",
+                new UtilityLabelText(UtilityLabel.NoResults),
+                new UtilitySurfaceNoResultsText(surface, new UtilityLiteralText(trimmedQuery)));
+        }
+        UtilityText description = filter == UtilityFilter.Everything
+            ? new UtilitySurfaceEmptyDescriptionText(surface)
+            : new UtilityLabelText(UtilityLabel.NoFilteredItems);
+        return new UtilityListEmpty(surface, filter, surface.Symbol, new UtilitySurfaceEmptyTitleText(surface), description);
     }
 
     #endregion

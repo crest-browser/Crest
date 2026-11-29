@@ -22,7 +22,7 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
-        byteUnitBase: 1000,
+        byteSizeStyle: ByteSizeStyle.Decimal,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
@@ -56,7 +56,7 @@ public sealed class DevicePlatform {
         engineConditions: ["env_safari", "ext_ublock"],
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
-        byteUnitBase: 1000,
+        byteSizeStyle: ByteSizeStyle.Decimal,
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
@@ -88,7 +88,7 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
-        byteUnitBase: 1024,
+        byteSizeStyle: ByteSizeStyle.Binary,
         supportsBlankWindows: false,
         supportsQuickWindows: false,
         supportsSystemShare: false,
@@ -163,9 +163,9 @@ public sealed class DevicePlatform {
     /// Where clicking a finished download's row goes on this platform.
     public DownloadDestination PrimaryDownloadDestination { get; }
 
-    /// The byte-size unit divisor this platform uses for file sizes (1000 on
-    /// Apple platforms, 1024 on Windows). The core's own rule.
-    internal int ByteUnitBase { get; }
+    /// The byte-size unit convention this platform uses for file sizes
+    /// (decimal on Apple platforms, binary on Windows). The core's own rule.
+    internal ByteSizeStyle ByteSizeStyle { get; }
 
     /// Whether the platform opens temporary blank windows.
     public bool SupportsBlankWindows { get; }
@@ -232,7 +232,8 @@ public sealed class DevicePlatform {
         bool keepsSetupDraft, bool choosesLook, bool importsBrowsers, bool sharesPagesAcrossWindows,
         Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool showcaseOpensStartPage, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
-        IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination, int byteUnitBase,
+        IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
+        ByteSizeStyle byteSizeStyle,
         bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
         bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool supportsMenuBar,
         bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
@@ -250,7 +251,7 @@ public sealed class DevicePlatform {
         EngineConditions = engineConditions;
         DownloadDestinations = downloadDestinations;
         PrimaryDownloadDestination = primaryDownloadDestination;
-        ByteUnitBase = byteUnitBase;
+        ByteSizeStyle = byteSizeStyle;
         SupportsBlankWindows = supportsBlankWindows;
         SupportsQuickWindows = supportsQuickWindows;
         SupportsSystemShare = supportsSystemShare;

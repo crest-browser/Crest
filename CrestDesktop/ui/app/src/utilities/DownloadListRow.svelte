@@ -1,16 +1,18 @@
 <script lang="ts">
+    import type { DownloadUtilityRow } from "@crest/contracts";
+
+    import type { Downloads } from "../Downloads.svelte";
     import { DownloadRow } from "../shell/DownloadsPanel";
-    import type { UtilityRowProps } from "./UtilityRowView";
 
     /**
-     * One download row in the sidebar's Downloads list, delegating presentation
-     * to DownloadRow when the shell's Downloads coordinator is attached.
+     * One download's row in the sidebar's Downloads list, drawn by DownloadRow
+     * from the core's DownloadUtilityRow while the window has its downloads.
      */
-    let { row, downloads }: UtilityRowProps = $props();
+    let { row, downloads }: { row: DownloadUtilityRow; downloads: Downloads | null } = $props();
 </script>
 
-{#if row.download && downloads}
+{#if downloads}
     <div class="utility-row-download">
-        <DownloadRow presentation={row.download} {downloads} />
+        <DownloadRow presentation={row.presentation} {downloads} />
     </div>
 {/if}

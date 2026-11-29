@@ -5,18 +5,9 @@ namespace CrestCore.Contracts;
 /// collects its entries. Matches the Mac's `BrowserUtilitySurface`. `All` is
 /// append-only, since a surface travels as its index.
 public sealed class UtilitySurface {
-    #region Types
-
-    /// Each platform presents a surface's rows with its own view, so the one
-    /// pairing table keys on the kind.
-    public enum Kinds { Archive, History, Downloads }
-
-    #endregion
-
     #region Static Variables
 
     public static readonly UtilitySurface Archive = new(
-        Kinds.Archive,
         name: "archive",
         title: "Archive",
         symbol: "archivebox",
@@ -31,7 +22,6 @@ public sealed class UtilitySurface {
             .Select(UtilityEntry.FromArchive)]);
 
     public static readonly UtilitySurface History = new(
-        Kinds.History,
         name: "history",
         title: "History",
         symbol: "clock.arrow.circlepath",
@@ -46,7 +36,6 @@ public sealed class UtilitySurface {
         clearActionSymbol: "trash");
 
     public static readonly UtilitySurface Downloads = new(
-        Kinds.Downloads,
         name: "downloads",
         title: "Downloads",
         symbol: "arrow.down.circle",
@@ -70,7 +59,6 @@ public sealed class UtilitySurface {
 
     private readonly Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect;
 
-    public Kinds Kind { get; }
     public string Name { get; }
 
     [Localized]
@@ -112,11 +100,10 @@ public sealed class UtilitySurface {
 
     #region Constructors
 
-    private UtilitySurface(Kinds kind, string name, string title, string symbol, string searchPrompt, string emptyTitle,
+    private UtilitySurface(string name, string title, string symbol, string searchPrompt, string emptyTitle,
         string emptyDescription, string noResultsFormat, string filterLabel, IReadOnlyList<UtilityFilter> filters,
         Func<UtilityListContext, IReadOnlyList<UtilityEntry>> collect, string? clearActionTitle = null,
         string? clearActionSymbol = null) {
-        Kind = kind;
         Name = name;
         Title = title;
         Symbol = symbol;
@@ -147,9 +134,6 @@ public sealed class UtilitySurface {
 
     /// The entries this surface lists from `context`, before search and filters.
     internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);
-
-    /// The no-results description for a trimmed `query`.
-    internal string FormatNoResults(string query) => NoResultsFormat.Replace("%@", query, StringComparison.Ordinal);
 
     #endregion
 }

@@ -1,10 +1,11 @@
 <script lang="ts">
-    import type { BrandColor, DownloadBadgeState, UtilitySurface } from "@crest/contracts";
+    import { untrack } from "svelte";
 
     import { presence } from "../../motion";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import NotificationBadge from "./NotificationBadge.svelte";
-    import { UtilityFanController } from "./UtilityFanController.svelte";
+    import { UtilityFanModel } from "./UtilityFanModel.svelte";
 
     /**
      * The Mac's BrowserUtilityFanControl: Archive, History and Downloads
@@ -12,59 +13,39 @@
      * the shown list highlighted in the Space's colour.
      */
     let {
-        expanded,
-        trigger,
-        selected,
-        badgeColor,
-        badge,
-        onSelect,
+        presentation,
     }: {
-        expanded: boolean;
-        /** The lists button the fan comes out of. */
-        trigger: HTMLButtonElement | null;
-        selected: UtilitySurface | null;
-        badgeColor: BrandColor;
-        badge: DownloadBadgeState | null;
-        onSelect: (surface: UtilitySurface) => void;
+        /** The window's open list, which the fan shows and changes, and the button it comes out of. */
+        presentation: UtilityPresentation;
     } = $props();
 
-    const controller = new UtilityFanController(
-        () => expanded,
-        () => trigger,
-        () => selected,
-        () => badgeColor,
-        () => badge,
-    );
+    const fan = new UtilityFanModel(untrack(() => presentation));
 </script>
 
-<div class="utility-fan" aria-hidden={!expanded}>
-    {#each controller.surfaces as surface, index (surface.name)}
+<div class="utility-fan" aria-hidden={!fan.isExpanded}>
+    {#each fan.surfaces as surface, index (surface.name)}
         <button
-            class={["utility-fan-button", controller.isSelected(surface) && "selected"]}
+            class={["utility-fan-button", fan.isSelected(surface) && "selected"]}
             style:left="0px"
             style:top="0px"
-            style:background={controller.backgroundStyle(surface)}
-            style:transform={controller.transformStyle(index)}
-            style:transition={controller.transitionCss(index)}
+            style:background={fan.backgroundStyle(surface)}
+            style:transform={fan.transformStyle(index)}
+            style:transition={fan.transitionCss(index)}
             title={surface.title}
             aria-label={surface.title}
-            aria-pressed={controller.isSelected(surface)}
-            {...{ "aria-description": controller.ariaDescriptionFor(surface) }}
-            in:presence={controller.enterTransition(index)}
-            out:presence={controller.exitTransition(index)}
-            onclick={() => onSelect(surface)}
+            aria-pressed={fan.isSelected(surface)}
+            {...{ "aria-description": fan.ariaDescriptionFor(surface) }}
+            in:presence={fan.enterTransition(index)}
+            out:presence={fan.exitTransition(index)}
+            onclick={() => presentation.present(surface)}
         >
-            <SymbolIcon
-                name={controller.symbolFor(surface)}
-                size={18}
-                strokeWidth={controller.strokeWidthFor(surface)}
-            />
-            {#if controller.showsBadgeFor(surface)}
+            <SymbolIcon name={fan.symbolFor(surface)} size={18} strokeWidth={fan.strokeWidthFor(surface)} />
+            {#if fan.showsBadgeFor(surface)}
                 <NotificationBadge
-                    count={controller.badgeCount}
-                    usesDangerTint={controller.badgeUsesDangerTint}
-                    accent={badgeColor}
-                    progress={controller.badgeProgress}
+                    count={fan.badgeCount}
+                    usesDangerTint={fan.badgeUsesDangerTint}
+                    accent={fan.badgeColor}
+                    progress={fan.badgeProgress}
                 />
             {/if}
         </button>

@@ -56,60 +56,42 @@ internal sealed class UtilityEntry {
 
     public static UtilityEntry FromArchive(ArchivedTabState archived) {
         string? host = HostOf(archived.Tab.Url);
-        string subtitle = host is not null ? $"{archived.Reason.Title} · {host}" : archived.Reason.Title;
-        var row = new UtilityListRow(
-            UtilitySurface.Archive,
+        UtilityText reasonText = new UtilityArchiveReasonText(archived.Reason);
+        UtilityText subtitle = host is not null
+            ? new UtilityJoinedText(TextJoinStyle.MiddleDot, [reasonText, new UtilityLiteralText(host)])
+            : reasonText;
+        var row = new ArchiveUtilityRow(
             archived.Tab.Id,
             archived.ArchivedAt,
             archived.Tab.DisplayTitle,
             subtitle,
             archived.Reason.Symbol,
             archived.Reason.Tone,
-            $"Restore {archived.Tab.DisplayTitle}",
+            new UtilityFormattedText(UtilityLabel.RestoreTab, new UtilityLiteralText(archived.Tab.DisplayTitle)),
             "arrow.uturn.backward",
-            archived,
-            HistoryEntry: null,
-            Download: null);
+            archived);
         return new(row, archived.Tab.DisplayTitle, archived.Tab.Url, archiveFilterGroup: archived.Reason.FilterGroup);
     }
 
     public static UtilityEntry FromHistory(HistoryEntryState entry) {
         string host = HostOf(entry.Url) ?? entry.Url;
-        string subtitle = entry.VisitCount > 1
-            ? $"{host} · {entry.VisitCount.ToString(CultureInfo.InvariantCulture)} visits"
-            : host;
-        var row = new UtilityListRow(
-            UtilitySurface.History,
+        UtilityText subtitle = entry.VisitCount > 1
+            ? new UtilityNamedCountText(UtilityLabel.HistoryVisits, new UtilityLiteralText(host), entry.VisitCount)
+            : new UtilityLiteralText(host);
+        var row = new HistoryUtilityRow(
             entry.Id,
             entry.LastVisitedAt,
             entry.Title,
             subtitle,
-            SubtitleSymbol: null,
-            SubtitleTone: null,
-            $"Open {entry.Title}",
+            new UtilityFormattedText(UtilityLabel.OpenHistoryEntry, new UtilityLiteralText(entry.Title)),
             "arrow.up.forward",
-            ArchivedTab: null,
-            entry,
-            Download: null);
+            entry);
         return new(row, entry.Title, entry.Url, historyVisitedAt: entry.LastVisitedAt);
     }
 
     public static UtilityEntry FromDownload(DownloadState download, DevicePlatform platform) {
-        var presentation = DownloadRowPresentation.Of(download, platform);
-        var row = new UtilityListRow(
-            UtilitySurface.Downloads,
-            download.Id,
-            download.CreatedAt,
-            download.Filename,
-            presentation.StatusText,
-            SubtitleSymbol: null,
-            SubtitleTone: null,
-            presentation.PrimaryDestination?.Title ?? download.Filename,
-            TrailingSymbol: null,
-            ArchivedTab: null,
-            HistoryEntry: null,
-            presentation);
-        return new(row, download.Filename, DownloadRowPresentation.StatusOf(download), downloadPhase: download.Phase);
+        var row = new DownloadUtilityRow(download.Id, download.CreatedAt, DownloadRowPresentation.Of(download, platform));
+        return new(row, download.Filename, DownloadRowPresentation.SearchedStatusOf(download), downloadPhase: download.Phase);
     }
 
     #endregion

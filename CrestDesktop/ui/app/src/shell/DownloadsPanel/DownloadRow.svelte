@@ -3,7 +3,8 @@
 
     import type { Downloads } from "../../Downloads.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { DownloadRowController } from "./DownloadRowController.svelte";
+    import { DownloadRowModel } from "./DownloadRowModel.svelte";
+    import { DownloadRowWidth } from "./DownloadRowWidth.svelte";
     import ProgressRing from "./ProgressRing.svelte";
 
     /**
@@ -12,10 +13,8 @@
      */
     let { presentation, downloads }: { presentation: DownloadRowPresentation; downloads: Downloads } = $props();
 
-    const controller = new DownloadRowController(
-        () => presentation,
-        () => downloads,
-    );
+    const width = new DownloadRowWidth();
+    const model = $derived(new DownloadRowModel(presentation, downloads, width));
 </script>
 
 {#snippet rowButton(
@@ -35,72 +34,71 @@
 {/snippet}
 
 {#snippet downloadIcon()}
-    {#if controller.presentation.phaseSymbol}
-        <span class="download-icon" style:color={controller.phaseToneColor}>
-            <SymbolIcon name={controller.presentation.phaseSymbol} size={18} />
+    {#if model.presentation.phaseSymbol}
+        <span class="download-icon" style:color={model.phaseToneColor}>
+            <SymbolIcon name={model.presentation.phaseSymbol} size={18} />
         </span>
     {/if}
-    {#if controller.showsProgressRing}
+    {#if model.showsProgressRing}
         <span class="download-icon">
-            <ProgressRing value={controller.download.progress} size={26} />
-            <SymbolIcon name={controller.presentation.fileKind.symbol} size={11} class="download-ring-kind" />
+            <ProgressRing value={model.download.progress} size={26} />
+            <SymbolIcon name={model.presentation.fileKind.symbol} size={11} class="download-ring-kind" />
         </span>
     {/if}
-    {#if controller.showsFileIcon}
+    {#if model.showsFileIcon}
         <span class="download-icon">
-            <SymbolIcon name={controller.presentation.fileKind.symbol} size={18} />
+            <SymbolIcon name={model.presentation.fileKind.symbol} size={18} />
         </span>
     {/if}
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
-    class={["download-row", controller.needsAttention && "attention"]}
-    {@attach (element) => controller.observeWidth(element)}
-    oncontextmenu={(event) => controller.openContextMenu(event)}
+    class={["download-row", model.needsAttention && "attention"]}
+    {@attach (element) => width.observe(element)}
+    oncontextmenu={(event) => model.openContextMenu(event)}
 >
     <button
         class="download-label"
-        disabled={!controller.canOpenPrimary}
-        title={controller.primaryLabelTitle}
-        aria-label={controller.primaryAriaLabel}
-        {...{ "aria-description": controller.presentation.accessibilitySummary }}
-        onclick={() => controller.openPrimary()}
+        disabled={!model.canOpenPrimary}
+        aria-label={model.presentation.accessibilityLabel}
+        {...{ "aria-description": model.presentation.accessibilitySummary }}
+        onclick={() => model.openPrimary()}
     >
         {@render downloadIcon()}
         <span class="download-text">
-            <span class="download-name">{controller.download.filename}</span>
-            <span class={controller.detailsClass}>
-                <span class={controller.primaryTextClass}>{controller.presentation.primaryText}</span>
-                {#if controller.isInline}<span class="download-dot" aria-hidden="true">·</span>{/if}
-                {#if controller.presentation.secondaryText}
-                    <span class={controller.secondaryTextClass}>{controller.presentation.secondaryText}</span>
+            <span class="download-name">{model.download.filename}</span>
+            <span class={model.detailsClass}>
+                <span class={model.primaryTextClass}>{model.presentation.primaryText}</span>
+                {#if model.isInline}<span class="download-dot" aria-hidden="true">·</span>{/if}
+                {#if model.presentation.secondaryText}
+                    <span class={model.secondaryTextClass}>{model.presentation.secondaryText}</span>
                 {/if}
             </span>
         </span>
     </button>
-    {#if controller.presentation.secondaryAction}
+    {#if model.presentation.secondaryAction}
         {@render rowButton(
-            controller.presentation.secondaryAction.symbol,
-            controller.presentation.secondaryAction.title,
-            () => controller.runSecondaryAction(),
-            controller.presentation.secondaryAction.isDestructive,
+            model.presentation.secondaryAction.symbol,
+            model.presentation.secondaryAction.title,
+            () => model.runSecondaryAction(),
+            model.presentation.secondaryAction.isDestructive,
         )}
     {/if}
-    {#if controller.showsFinishedMenuButton}
+    {#if model.showsFinishedMenuButton}
         {@render rowButton(
-            controller.presentation.primaryAction.symbol,
-            controller.presentation.primaryAction.title,
-            (event) => controller.openFinishedMenu(event),
+            model.presentation.primaryAction.symbol,
+            model.presentation.primaryAction.title,
+            (event) => model.openFinishedMenu(event),
             false,
         )}
     {/if}
-    {#if controller.showsPrimaryActionButton}
+    {#if model.showsPrimaryActionButton}
         {@render rowButton(
-            controller.presentation.primaryAction.symbol,
-            controller.presentation.primaryAction.title,
-            () => controller.runPrimaryAction(),
-            controller.presentation.primaryAction.isDestructive,
+            model.presentation.primaryAction.symbol,
+            model.presentation.primaryAction.title,
+            () => model.runPrimaryAction(),
+            model.presentation.primaryAction.isDestructive,
         )}
     {/if}
 </div>

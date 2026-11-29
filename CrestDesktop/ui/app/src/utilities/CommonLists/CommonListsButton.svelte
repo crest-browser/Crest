@@ -1,8 +1,9 @@
 <script lang="ts">
-    import type { BrandColor, DownloadBadgeState, UtilitySurface } from "@crest/contracts";
+    import { untrack } from "svelte";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { CommonListsButtonController } from "./CommonListsButtonController.svelte";
+    import type { UtilityPresentation } from "../UtilityPresentation.svelte";
+    import { CommonListsButtonModel } from "./CommonListsButtonModel.svelte";
     import NotificationBadge from "./NotificationBadge.svelte";
 
     /**
@@ -12,58 +13,41 @@
      * downloads have finished unseen.
      */
     let {
-        button = $bindable(null),
-        expanded,
-        chosen,
-        badge,
-        badgeColor,
-        onToggle,
-        onChoose,
+        presentation,
     }: {
-        /** The button while it is on screen, bound for the fan that comes out of it. */
-        button?: HTMLButtonElement | null;
-        expanded: boolean;
-        chosen: UtilitySurface;
-        badge: DownloadBadgeState | null;
-        badgeColor: BrandColor;
-        onToggle: () => void;
-        onChoose: (surface: UtilitySurface) => void;
+        /** The window's open list, which the button opens and closes, and the badge it wears. */
+        presentation: UtilityPresentation;
     } = $props();
 
-    const controller = new CommonListsButtonController(
-        () => expanded,
-        () => chosen,
-        () => badge,
-        (surface) => onChoose(surface),
-    );
+    const button = new CommonListsButtonModel(untrack(() => presentation));
 </script>
 
 <button
-    bind:this={button}
-    class={["chrome-button common-lists-button", expanded && "expanded"]}
-    aria-label={controller.openedSurface.title}
-    {...{ "aria-description": controller.ariaDescription }}
-    aria-expanded={expanded}
-    title={controller.tooltip}
-    style:transform={controller.transformStyle}
-    onclick={onToggle}
-    onpointerdown={(event) => controller.handlePointerDown(event)}
-    onkeydown={(event) => controller.handleKeyDown(event)}
-    onkeyup={(event) => controller.handleKeyUp(event)}
-    onblur={() => controller.handleBlur()}
-    oncontextmenu={(event) => controller.handleContextMenu(event)}
+    {@attach (element) => presentation.attachTrigger(element)}
+    class={["chrome-button common-lists-button", button.isExpanded && "expanded"]}
+    aria-label={button.openedSurface.title}
+    {...{ "aria-description": button.ariaDescription }}
+    aria-expanded={button.isExpanded}
+    title={button.tooltip}
+    style:transform={button.transformStyle}
+    onclick={() => presentation.toggleLists()}
+    onpointerdown={(event) => button.handlePointerDown(event)}
+    onkeydown={(event) => button.handleKeyDown(event)}
+    onkeyup={(event) => button.handleKeyUp(event)}
+    onblur={() => button.handleBlur()}
+    oncontextmenu={(event) => button.handleContextMenu(event)}
 >
-    {#key controller.symbolKey}
-        <span class="common-lists-symbol" {@attach (node) => controller.attachBounce(node)}>
-            <SymbolIcon name={controller.openedSurface.symbol} size={16} strokeWidth={controller.symbolStrokeWidth} />
+    {#key button.symbolKey}
+        <span class="common-lists-symbol" {@attach (node) => button.attachBounce(node)}>
+            <SymbolIcon name={button.openedSurface.symbol} size={16} strokeWidth={button.symbolStrokeWidth} />
         </span>
     {/key}
-    {#if controller.showsBadge}
+    {#if button.showsBadge}
         <NotificationBadge
-            count={controller.badgeCount}
-            usesDangerTint={controller.badgeUsesDangerTint}
-            accent={badgeColor}
-            progress={controller.badgeProgress}
+            count={button.badgeCount}
+            usesDangerTint={button.badgeUsesDangerTint}
+            accent={button.badgeColor}
+            progress={button.badgeProgress}
         />
     {/if}
 </button>

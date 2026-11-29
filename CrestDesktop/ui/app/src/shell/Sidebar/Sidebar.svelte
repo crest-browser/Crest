@@ -64,11 +64,8 @@
         ChooseTabIcon,
         ClearCurrentTabs,
         CollapseFolder,
-        DownloadBadge,
         ExpandSavedTabs,
         type FolderState,
-        type HistoryEntryState,
-        OpenTab,
         ReleasePage,
         RenameFolder,
         RenameTab,
@@ -79,15 +76,12 @@
         TabIconMode,
         TabPlacement,
         type TabState,
-        UtilityFilter,
-        UtilitySurface,
     } from "@crest/contracts";
 
     import { previewTabs, sidebarOnRight } from "../../appearance.svelte";
     import { portal } from "../../attachments";
-    import { emojiOf, indigo } from "../../branding";
-    import { openPalette, toggleUtilityEvent } from "../../commands";
-    import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+    import { emojiOf } from "../../branding";
+    import { openPalette } from "../../commands";
     import { type MenuEntry, showContextMenu } from "../../menus";
     import { residentNativeTabs } from "../../native-tabs";
     import { showSpace } from "../../spaces/show-space";
@@ -100,7 +94,7 @@
     import { coreState, useCoreVersion } from "../../use-core";
     import { CommonListsButton, UtilityFan } from "../../utilities/CommonLists";
     import UtilityList from "../../utilities/UtilityList.svelte";
-    import { UtilitySurfaceChoice } from "../../utilities/UtilitySurfaceChoice";
+    import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
     import ChromeButton from "../ChromeButton.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
     import NavigationButtons from "../NavigationButtons.svelte";
@@ -184,78 +178,15 @@
         () => lift !== null,
     );
 
-    // The window's utility list, as the Mac's utility presentation: the list
-    // open in place of the Space's tabs, if any. The Common Lists button opens
-    // the list chosen for the Space, or Downloads while downloads finished
-    // unseen, and closes it; Show Downloads opens or closes Downloads.
-    const surfaceChoice = new UtilitySurfaceChoice();
-    let utility = $state.raw<UtilitySurface | null>(null);
-    let choices = $state(0);
-    let listsButton = $state<HTMLButtonElement | null>(null);
-    const chosen = $derived.by(() => {
-        void choices;
-        return surfaceChoice.forSpace(space.id);
-    });
-    const downloadBadge = new CoreAnswer(
-        untrack(() => session),
-        () => (practice ? null : DownloadBadge({ profileId: space.profileId })),
-    );
-    const toggleLists = () => {
-        utility = utility ? null : (downloadBadge.current?.newCount ?? 0) > 0 ? UtilitySurface.downloads : chosen;
-    };
-    $effect(() => {
-        // The practice's sidebar opens none of the window's lists.
-        if (practice) return;
-        const toggle = (event: Event) => {
-            const surface = (event as CustomEvent<UtilitySurface>).detail;
-            utility = utility === surface ? null : surface;
-        };
-        window.addEventListener(toggleUtilityEvent, toggle);
-        return () => window.removeEventListener(toggleUtilityEvent, toggle);
-    });
-    const dismissUtility = () => {
-        utility = null;
-    };
-    // The search and the filter are the window's, shared by its Spaces, and start over with each list.
-    let utilitySearch = $state("");
-    let utilityFilter = $state.raw<UtilityFilter>(UtilityFilter.everything);
-    $effect(() => {
-        void utility;
-        untrack(() => {
-            utilitySearch = "";
-            utilityFilter = UtilityFilter.everything;
-        });
-    });
-    // A click on the page puts the list away, as the Mac's web content interaction does.
-    $effect(() => {
-        if (!utility) return;
-        const onFocus = (event: FocusEvent) => {
-            if (event.target instanceof HTMLEmbedElement) utility = null;
-        };
-        document.addEventListener("focusin", onFocus);
-        return () => document.removeEventListener("focusin", onFocus);
-    });
+    // The window's utility lists, as the Mac's utility presentation: the list
+    // open in place of the Space's tabs, if any, with its search and filter,
+    // which the Common Lists button, its fan and Show Downloads open and close.
+    // The practice's sidebar opens none of the window's lists.
+    const utilities = untrack(() => (practice ? null : new UtilityPresentation(session)));
     let windowElement = $state<HTMLElement | null>(null);
     $effect(() => {
         windowElement = aside?.closest<HTMLElement>(".browser-window") ?? null;
     });
-    // A history entry opens in a new tab after the one on show, as the Mac's list opens it.
-    const openHistoryEntry = (entry: HistoryEntryState) =>
-        void send(
-            session,
-            OpenTab({
-                workspaceId: session.workspaceId,
-                windowId: session.windowId,
-                spaceId: space.id,
-                tabId: crypto.randomUUID(),
-                content: { address: entry.url, view: null, title: null },
-                placement: TabPlacement.current,
-                afterTabId: shownTabId,
-                shows: true,
-                placesAsNewTab: false,
-                savesInSavedFolder: false,
-            }),
-        );
     const tabs = $derived(new Map(space.tabs.map((tab) => [tab.id, tab])));
     const folders = $derived(new Map(space.folders.map((folder) => [folder.id, folder])));
     const show = (tabId: string) =>
@@ -1083,21 +1014,14 @@
     {/snippet}
     <!-- An open utility list takes the shown Space's page: its pins, its header
        and its tabs. Another Space's page a slide passes shows nothing. -->
-    {#if utility}
+    {#if utilities?.surface}
         {#if isLive}
             <UtilityList
                 {session}
-                surface={utility}
+                presentation={utilities}
                 space={pageSpace}
                 {downloads}
-                searchText={utilitySearch}
-                onSearchText={(text) => (utilitySearch = text)}
-                filter={utilityFilter}
-                onFilter={(next) => (utilityFilter = next)}
-                onOpenHistory={openHistoryEntry}
-                onRestored={show}
                 onClearHistory={() => onDialog({ kind: "clearHistory", spaceId: pageSpace.id })}
-                onDismiss={dismissUtility}
             />
         {/if}
     {:else if (useCoreVersion(session), isLocked(session.core, pageSpace))}
@@ -1121,7 +1045,7 @@
             <NavigationButtons {browsing} {page} />
         </div>
     {/if}
-    {#if !practice && addressInSidebar && !utility}
+    {#if !practice && addressInSidebar && !utilities?.surface}
         <div class="address-area">
             <PageAddress
                 {session}
@@ -1138,7 +1062,7 @@
         <SpacePageStrip {spaces} liveId={space.id} gestureArea={aside} render={renderPage} />
     {/if}
 
-    {#if !practice}
+    {#if utilities}
         <SpaceSwitcher
             {spaces}
             selectedId={space.id}
@@ -1152,32 +1076,14 @@
                 />
             {/snippet}
             {#snippet trailing()}
-                <CommonListsButton
-                    bind:button={listsButton}
-                    expanded={utility !== null}
-                    {chosen}
-                    badge={downloadBadge.current}
-                    badgeColor={space.settings.look.colors.colors[0] ?? indigo}
-                    onToggle={toggleLists}
-                    onChoose={(surface) => {
-                        surfaceChoice.choose(space.id, surface);
-                        choices += 1;
-                    }}
-                />
+                <CommonListsButton presentation={utilities} />
             {/snippet}
         </SpaceSwitcher>
     {/if}
     <!-- Over the page beside the sidebar, in the window's colours, whatever moves the sidebar's card. -->
-    {#if !practice && windowElement}
+    {#if utilities && windowElement}
         <div style:display="contents" {@attach portal(() => windowElement)}>
-            <UtilityFan
-                expanded={utility !== null}
-                trigger={listsButton}
-                selected={utility}
-                badgeColor={space.settings.look.colors.colors[0] ?? indigo}
-                badge={downloadBadge.current}
-                onSelect={(surface) => (utility = surface)}
-            />
+            <UtilityFan presentation={utilities} />
         </div>
     {/if}
     {#if folderLook?.kind === "color" && lookedFolder}
@@ -1266,7 +1172,7 @@
         {shownTabId}
         {pagesByTab}
         pictures={previews.pictures}
-        enabled={previews.enabled && !shownLocked && !lift && !renaming && !utility}
+        enabled={previews.enabled && !shownLocked && !lift && !renaming && !utilities?.surface}
         onSelect={(id) => {
             if (!shownLocked) activate(id);
         }}

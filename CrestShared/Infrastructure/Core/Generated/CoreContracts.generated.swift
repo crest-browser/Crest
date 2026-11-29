@@ -2264,6 +2264,59 @@ extension PlatformAction {
     }
 }
 
+/// A `UtilityListAnswer` value carried by the core.
+enum UtilityListAnswer: Equatable, Sendable {
+    case utilityListEmpty(UtilityListEmpty)
+    case utilityListSections(UtilityListSections)
+}
+
+/// Visits each case of `UtilityListAnswer` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UtilityListAnswerVisitor<Result> {
+    associatedtype Result
+    func utilityListEmpty(_ value: UtilityListEmpty) -> Result
+    func utilityListSections(_ value: UtilityListSections) -> Result
+}
+
+extension UtilityListAnswer {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: UtilityListAnswerVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .utilityListEmpty(let value): visitor.utilityListEmpty(value)
+        case .utilityListSections(let value): visitor.utilityListSections(value)
+        }
+    }
+}
+
+/// A `UtilityListRow` value carried by the core.
+enum UtilityListRow: Equatable, Sendable {
+    case archiveUtilityRow(ArchiveUtilityRow)
+    case downloadUtilityRow(DownloadUtilityRow)
+    case historyUtilityRow(HistoryUtilityRow)
+}
+
+/// Visits each case of `UtilityListRow` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UtilityListRowVisitor<Result> {
+    associatedtype Result
+    func archiveUtilityRow(_ value: ArchiveUtilityRow) -> Result
+    func downloadUtilityRow(_ value: DownloadUtilityRow) -> Result
+    func historyUtilityRow(_ value: HistoryUtilityRow) -> Result
+}
+
+extension UtilityListRow {
+    /// Forwards this value to the matching method on `visitor`.
+    @MainActor func visit<V: UtilityListRowVisitor>(with visitor: V) -> V.Result {
+        switch self {
+        case .archiveUtilityRow(let value): visitor.archiveUtilityRow(value)
+        case .downloadUtilityRow(let value): visitor.downloadUtilityRow(value)
+        case .historyUtilityRow(let value): visitor.historyUtilityRow(value)
+        }
+    }
+}
+
 extension Change {
     /// Applies the change to the read model, as its own `apply(to:)` does.
     @MainActor func apply(to state: CoreState) {
@@ -3023,6 +3076,18 @@ struct ArchiveTransientPage: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let pageID: UUID
     let spaceID: UUID
+}
+
+struct ArchiveUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let title: String
+    let subtitle: String
+    let subtitleSymbol: String
+    let subtitleTone: StatusTone?
+    let accessibilityLabel: String
+    let trailingSymbol: String
+    let archivedTab: ArchivedTabState
 }
 
 struct ArchivedPageHistory: Query, Equatable, Sendable {
@@ -4512,27 +4577,8 @@ struct DownloadBadgeState: Equatable, Sendable {
     let usesDangerTint: Bool
     let fanSymbol: String
     let downloadsCountLabel: String
-    let newDownloadsLabel: String?
-
-    var commonListsTooltip: LocalizedStringResource {
-        LocalizedStringResource("Archive, History, and Downloads")
-    }
-
-    var expandedLabel: LocalizedStringResource {
-        LocalizedStringResource("Expanded")
-    }
-
-    var collapsedLabel: LocalizedStringResource {
-        LocalizedStringResource("Collapsed")
-    }
-
-    var selectedLabel: LocalizedStringResource {
-        LocalizedStringResource("Selected")
-    }
-
-    var notSelectedLabel: LocalizedStringResource {
-        LocalizedStringResource("Not selected")
-    }
+    let expandedAccessibilityValue: String
+    let collapsedAccessibilityValue: String
 }
 
 struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
@@ -4603,16 +4649,13 @@ struct DownloadRowPresentation: Equatable, Sendable {
     let primaryNeedsAttention: Bool
     let secondaryNeedsAttention: Bool
     let allowsInlineLayout: Bool
+    let accessibilityLabel: String
     let accessibilitySummary: String
     let secondaryAction: DownloadRowAction?
     let primaryAction: DownloadRowAction
     let finishedDestinations: [DownloadDestination]
     let primaryDestination: DownloadDestination?
     let canRemove: Bool
-
-    var pausedLabel: LocalizedStringResource {
-        LocalizedStringResource("Paused")
-    }
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -4656,6 +4699,12 @@ struct DownloadTelemetry: Equatable, Sendable {
 struct DownloadUpdated: CoreChange, Equatable, Sendable {
     let download: DownloadState
     let position: Int
+}
+
+struct DownloadUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let presentation: DownloadRowPresentation
 }
 
 struct DownloadsRemoved: CoreChange, Equatable, Sendable {
@@ -5595,6 +5644,16 @@ struct HistoryEntryState: Equatable, Sendable, Identifiable {
     var firstVisitedAt: Date
     var lastVisitedAt: Date
     var visitCount: Int
+}
+
+struct HistoryUtilityRow: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let date: Date
+    let title: String
+    let subtitle: String
+    let accessibilityLabel: String
+    let trailingSymbol: String
+    let historyEntry: HistoryEntryState
 }
 
 struct HoldPageRendering: PageRequest, Equatable, Sendable {
@@ -7684,6 +7743,11 @@ struct PendingUploads: Query, Equatable, Sendable {
 struct PerformCommand: Intent, Equatable, Sendable {
     let command: ShortcutCommand
     let context: CommandContext
+}
+
+struct PerformDownloadRowAction: Intent, Equatable, Sendable {
+    let downloadID: UUID
+    let action: DownloadRowAction
 }
 
 struct PerformMediaAction: PageRequest, Equatable, Sendable {
@@ -10500,12 +10564,6 @@ struct UploadedRecord: Equatable, Sendable {
     var version: SyncVersion
 }
 
-struct UtilityEmptyState: Equatable, Sendable {
-    let symbol: String
-    let title: String
-    let description: String
-}
-
 struct UtilityList: Query, Equatable, Sendable {
     typealias Answer = UtilityListAnswer
 
@@ -10519,48 +10577,26 @@ struct UtilityList: Query, Equatable, Sendable {
     let utcOffsetMinutes: Int
 }
 
-struct UtilityListAnswer: Equatable, Sendable {
+struct UtilityListEmpty: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
-    let sections: [UtilityListSection]
-    let emptyState: UtilityEmptyState?
-
-    var noResultsTitle: LocalizedStringResource {
-        LocalizedStringResource("No Results")
-    }
-
-    var noFilteredItemsDescription: LocalizedStringResource {
-        LocalizedStringResource("No items match the selected filter.")
-    }
-
-    var clearSearchLabel: LocalizedStringResource {
-        LocalizedStringResource("Clear")
-    }
-}
-
-struct UtilityListRow: Equatable, Sendable, Identifiable {
-    let surface: UtilitySurface
-    let id: UUID
-    let date: Date
+    let symbol: String
     let title: String
-    let subtitle: String
-    let subtitleSymbol: String?
-    let subtitleTone: StatusTone?
-    let accessibilityLabel: String
-    let trailingSymbol: String?
-    let archivedTab: ArchivedTabState?
-    let historyEntry: HistoryEntryState?
-    let download: DownloadRowPresentation?
+    let description: String
 }
 
 struct UtilityListSection: Equatable, Sendable, Identifiable {
     let id: String
     let timeSection: UtilityTimeSection
     let title: String
-    let count: Int?
-    let monthDate: Date?
     let sortDate: Date
     let rows: [UtilityListRow]
+}
+
+struct UtilityListSections: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+    let sections: [UtilityListSection]
 }
 
 struct WatchPage: PageRequest, Equatable, Sendable {
@@ -17092,64 +17128,49 @@ struct DockMenuCommand: Hashable, Sendable {
 
 /// The members of the core's `DownloadDestination`. A member's wire tag is its index in `all`.
 struct DownloadDestination: Hashable, Sendable {
-    enum Kinds: Sendable {
-        case open
-        case reveal
-        case quickLook
-        case share
-        case files
-    }
-
     let tag: Int
-    var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var symbol: String { facts.symbol }
     private let facts: Facts
 
-    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, symbol: String) {
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, symbol: symbol)
+        facts = Facts(name: name, title: title, symbol: symbol)
     }
 
     static let open = DownloadDestination(
         tag: 0,
-        kind: .open,
         name: "open",
         title: LocalizedStringResource("Open"),
         symbol: "arrow.up.forward.square"
     )
     static let revealInFinder = DownloadDestination(
         tag: 1,
-        kind: .reveal,
         name: "revealInFinder",
         title: LocalizedStringResource("Show in Finder"),
         symbol: "magnifyingglass"
     )
     static let quickLook = DownloadDestination(
         tag: 2,
-        kind: .quickLook,
         name: "quickLook",
         title: LocalizedStringResource("Quick Look"),
         symbol: "eye"
     )
     static let share = DownloadDestination(
         tag: 3,
-        kind: .share,
         name: "share",
         title: LocalizedStringResource("Share…"),
         symbol: "square.and.arrow.up"
     )
     static let files = DownloadDestination(
         tag: 4,
-        kind: .files,
         name: "files",
         title: LocalizedStringResource("Save to Files…"),
         symbol: "folder.badge.plus"
     )
     static let revealInExplorer = DownloadDestination(
         tag: 5,
-        kind: .reveal,
         name: "revealInExplorer",
         title: LocalizedStringResource("Show in Explorer"),
         symbol: "magnifyingglass"
@@ -17170,16 +17191,41 @@ struct DownloadDestination: Hashable, Sendable {
     }
 
     private final class Facts: Sendable {
-        let kind: Kinds
         let name: String
         let title: LocalizedStringResource
         let symbol: String
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, symbol: String) {
-            self.kind = kind
+        init(name: String, title: LocalizedStringResource, symbol: String) {
             self.name = name
             self.title = title
             self.symbol = symbol
+        }
+    }
+}
+
+/// Performs each member of `DownloadDestination`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol DownloadDestinationPerformer {
+    func open()
+    func revealInFinder()
+    func quickLook()
+    func share()
+    func files()
+    func revealInExplorer()
+}
+
+extension DownloadDestination {
+    /// Forwards this member to the matching method on `performer`.
+    @MainActor func perform(on performer: any DownloadDestinationPerformer) {
+        switch tag {
+        case Self.open.tag: performer.open()
+        case Self.revealInFinder.tag: performer.revealInFinder()
+        case Self.quickLook.tag: performer.quickLook()
+        case Self.share.tag: performer.share()
+        case Self.files.tag: performer.files()
+        case Self.revealInExplorer.tag: performer.revealInExplorer()
+        default: preconditionFailure("Unknown DownloadDestination tag \(tag)")
         }
     }
 }
@@ -17651,6 +17697,7 @@ struct DownloadRiskReason: Hashable, Sendable {
 }
 
 /// The members of the core's `DownloadRowAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isOffered`, `intent`.
 struct DownloadRowAction: Hashable, Sendable {
     enum Kinds: Sendable {
         case retry
@@ -17667,6 +17714,7 @@ struct DownloadRowAction: Hashable, Sendable {
     var title: LocalizedStringResource { facts.title }
     var symbol: String { facts.symbol }
     var isDestructive: Bool { facts.isDestructive }
+    var opensDestinations: Bool { facts.opensDestinations }
     private let facts: Facts
 
     private init(
@@ -17675,10 +17723,18 @@ struct DownloadRowAction: Hashable, Sendable {
         name: String,
         title: LocalizedStringResource,
         symbol: String,
-        isDestructive: Bool
+        isDestructive: Bool,
+        opensDestinations: Bool
     ) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, symbol: symbol, isDestructive: isDestructive)
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            symbol: symbol,
+            isDestructive: isDestructive,
+            opensDestinations: opensDestinations
+        )
     }
 
     static let retry = DownloadRowAction(
@@ -17687,7 +17743,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "retry",
         title: LocalizedStringResource("Allow Download"),
         symbol: "arrow.clockwise",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let cancel = DownloadRowAction(
         tag: 1,
@@ -17695,7 +17752,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "cancel",
         title: LocalizedStringResource("Cancel Download"),
         symbol: "xmark",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let open = DownloadRowAction(
         tag: 2,
@@ -17703,7 +17761,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "open",
         title: LocalizedStringResource("Download Actions"),
         symbol: "square.and.arrow.up",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: true
     )
     static let remove = DownloadRowAction(
         tag: 3,
@@ -17711,7 +17770,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "remove",
         title: LocalizedStringResource("Remove Download"),
         symbol: "trash",
-        isDestructive: true
+        isDestructive: true,
+        opensDestinations: false
     )
     static let pause = DownloadRowAction(
         tag: 4,
@@ -17719,7 +17779,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "pause",
         title: LocalizedStringResource("Pause Download"),
         symbol: "pause",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
     static let resume = DownloadRowAction(
         tag: 5,
@@ -17727,7 +17788,8 @@ struct DownloadRowAction: Hashable, Sendable {
         name: "resume",
         title: LocalizedStringResource("Resume Download"),
         symbol: "play",
-        isDestructive: false
+        isDestructive: false,
+        opensDestinations: false
     )
 
     static let all: [DownloadRowAction] = [retry, cancel, open, remove, pause, resume]
@@ -17750,13 +17812,22 @@ struct DownloadRowAction: Hashable, Sendable {
         let title: LocalizedStringResource
         let symbol: String
         let isDestructive: Bool
+        let opensDestinations: Bool
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource, symbol: String, isDestructive: Bool) {
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            isDestructive: Bool,
+            opensDestinations: Bool
+        ) {
             self.kind = kind
             self.name = name
             self.title = title
             self.symbol = symbol
             self.isDestructive = isDestructive
+            self.opensDestinations = opensDestinations
         }
     }
 }
@@ -33037,17 +33108,129 @@ struct UtilityFilter: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `UtilityLabel`. A member's wire tag is its index in `all`.
+struct UtilityLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let noResults = UtilityLabel(tag: 0, name: "noResults", text: LocalizedStringResource("No Results"))
+    static let noFilteredItems = UtilityLabel(
+        tag: 1,
+        name: "noFilteredItems",
+        text: LocalizedStringResource("No items match the selected filter.")
+    )
+    static let clearSearch = UtilityLabel(tag: 2, name: "clearSearch", text: LocalizedStringResource("Clear"))
+    static let restoreTab = UtilityLabel(tag: 3, name: "restoreTab", text: LocalizedStringResource("Restore %@"))
+    static let openHistoryEntry = UtilityLabel(
+        tag: 4,
+        name: "openHistoryEntry",
+        text: LocalizedStringResource("Open %@")
+    )
+    static let historyVisits = UtilityLabel(
+        tag: 5,
+        name: "historyVisits",
+        text: LocalizedStringResource("%@ · %lld visits")
+    )
+    static let paused = UtilityLabel(tag: 6, name: "paused", text: LocalizedStringResource("Paused"))
+    static let transferRate = UtilityLabel(tag: 7, name: "transferRate", text: LocalizedStringResource("%@/s"))
+    static let timeRemaining = UtilityLabel(
+        tag: 8,
+        name: "timeRemaining",
+        text: LocalizedStringResource("%@ remaining")
+    )
+    static let transferRateAndTimeRemaining = UtilityLabel(
+        tag: 9,
+        name: "transferRateAndTimeRemaining",
+        text: LocalizedStringResource("%@/s · %@ remaining")
+    )
+    static let bytesDownloaded = UtilityLabel(
+        tag: 10,
+        name: "bytesDownloaded",
+        text: LocalizedStringResource("%@ downloaded")
+    )
+    static let bytesOfTotal = UtilityLabel(tag: 11, name: "bytesOfTotal", text: LocalizedStringResource("%@ of %@"))
+    static let transferRateSpoken = UtilityLabel(
+        tag: 12,
+        name: "transferRateSpoken",
+        text: LocalizedStringResource("%@ per second")
+    )
+    static let downloadsCount = UtilityLabel(
+        tag: 13,
+        name: "downloadsCount",
+        text: LocalizedStringResource("%lld downloads")
+    )
+    static let newDownloadsCount = UtilityLabel(
+        tag: 14,
+        name: "newDownloadsCount",
+        text: LocalizedStringResource("%lld new downloads")
+    )
+    static let commonListsTooltip = UtilityLabel(
+        tag: 15,
+        name: "commonListsTooltip",
+        text: LocalizedStringResource("Archive, History, and Downloads")
+    )
+    static let expanded = UtilityLabel(tag: 16, name: "expanded", text: LocalizedStringResource("Expanded"))
+    static let collapsed = UtilityLabel(tag: 17, name: "collapsed", text: LocalizedStringResource("Collapsed"))
+    static let selected = UtilityLabel(tag: 18, name: "selected", text: LocalizedStringResource("Selected"))
+    static let notSelected = UtilityLabel(tag: 19, name: "notSelected", text: LocalizedStringResource("Not selected"))
+
+    static let all: [UtilityLabel] = [
+        noResults,
+        noFilteredItems,
+        clearSearch,
+        restoreTab,
+        openHistoryEntry,
+        historyVisits,
+        paused,
+        transferRate,
+        timeRemaining,
+        transferRateAndTimeRemaining,
+        bytesDownloaded,
+        bytesOfTotal,
+        transferRateSpoken,
+        downloadsCount,
+        newDownloadsCount,
+        commonListsTooltip,
+        expanded,
+        collapsed,
+        selected,
+        notSelected
+    ]
+
+    static func named(_ name: String?) -> UtilityLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityLabel, rhs: UtilityLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `UtilitySurface`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `collect`.
 struct UtilitySurface: Hashable, Sendable {
-    enum Kinds: Sendable {
-        case archive
-        case history
-        case downloads
-    }
-
     let tag: Int
-    var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var symbol: String { facts.symbol }
@@ -33064,7 +33247,6 @@ struct UtilitySurface: Hashable, Sendable {
 
     private init(
         tag: Int,
-        kind: Kinds,
         name: String,
         title: LocalizedStringResource,
         symbol: String,
@@ -33080,7 +33262,6 @@ struct UtilitySurface: Hashable, Sendable {
     ) {
         self.tag = tag
         facts = Facts(
-            kind: kind,
             name: name,
             title: title,
             symbol: symbol,
@@ -33098,7 +33279,6 @@ struct UtilitySurface: Hashable, Sendable {
 
     static let archive = UtilitySurface(
         tag: 0,
-        kind: .archive,
         name: "archive",
         title: LocalizedStringResource("Archive"),
         symbol: "archivebox",
@@ -33120,7 +33300,6 @@ struct UtilitySurface: Hashable, Sendable {
     )
     static let history = UtilitySurface(
         tag: 1,
-        kind: .history,
         name: "history",
         title: LocalizedStringResource("History"),
         symbol: "clock.arrow.circlepath",
@@ -33141,7 +33320,6 @@ struct UtilitySurface: Hashable, Sendable {
     )
     static let downloads = UtilitySurface(
         tag: 2,
-        kind: .downloads,
         name: "downloads",
         title: LocalizedStringResource("Downloads"),
         symbol: "arrow.down.circle",
@@ -33176,7 +33354,6 @@ struct UtilitySurface: Hashable, Sendable {
     }
 
     private final class Facts: Sendable {
-        let kind: Kinds
         let name: String
         let title: LocalizedStringResource
         let symbol: String
@@ -33191,7 +33368,6 @@ struct UtilitySurface: Hashable, Sendable {
         let clearsHistory: Bool
 
         init(
-            kind: Kinds,
             name: String,
             title: LocalizedStringResource,
             symbol: String,
@@ -33205,7 +33381,6 @@ struct UtilitySurface: Hashable, Sendable {
             clearActionSymbol: String?,
             clearsHistory: Bool
         ) {
-            self.kind = kind
             self.name = name
             self.title = title
             self.symbol = symbol
@@ -33225,53 +33400,36 @@ struct UtilitySurface: Hashable, Sendable {
 /// The members of the core's `UtilityTimeSection`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `matches`, `describe`.
 struct UtilityTimeSection: Hashable, Sendable {
-    enum Kinds: Sendable {
-        case today
-        case daysAgo
-        case weeksAgo
-        case month
-    }
-
     let tag: Int
-    var kind: Kinds { facts.kind }
     var name: String { facts.name }
     var title: LocalizedStringResource? { facts.title }
     var titleFormat: LocalizedStringResource? { facts.titleFormat }
     private let facts: Facts
 
-    private init(
-        tag: Int,
-        kind: Kinds,
-        name: String,
-        title: LocalizedStringResource?,
-        titleFormat: LocalizedStringResource?
-    ) {
+    private init(tag: Int, name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
         self.tag = tag
-        facts = Facts(kind: kind, name: name, title: title, titleFormat: titleFormat)
+        facts = Facts(name: name, title: title, titleFormat: titleFormat)
     }
 
     static let today = UtilityTimeSection(
         tag: 0,
-        kind: .today,
         name: "today",
         title: LocalizedStringResource("Today"),
         titleFormat: nil
     )
     static let daysAgo = UtilityTimeSection(
         tag: 1,
-        kind: .daysAgo,
         name: "daysAgo",
         title: nil,
         titleFormat: LocalizedStringResource("%lld days ago")
     )
     static let weeksAgo = UtilityTimeSection(
         tag: 2,
-        kind: .weeksAgo,
         name: "weeksAgo",
         title: nil,
         titleFormat: LocalizedStringResource("%lld weeks ago")
     )
-    static let month = UtilityTimeSection(tag: 3, kind: .month, name: "month", title: nil, titleFormat: nil)
+    static let month = UtilityTimeSection(tag: 3, name: "month", title: nil, titleFormat: nil)
 
     static let all: [UtilityTimeSection] = [today, daysAgo, weeksAgo, month]
 
@@ -33288,13 +33446,11 @@ struct UtilityTimeSection: Hashable, Sendable {
     }
 
     private final class Facts: Sendable {
-        let kind: Kinds
         let name: String
         let title: LocalizedStringResource?
         let titleFormat: LocalizedStringResource?
 
-        init(kind: Kinds, name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
-            self.kind = kind
+        init(name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
             self.name = name
             self.title = title
             self.titleFormat = titleFormat

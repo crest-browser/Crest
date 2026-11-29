@@ -1,54 +1,77 @@
 namespace CrestCore.Contracts;
 
-/// What a utility list shows when `Sections` is empty: the SF Symbol, title and
-/// description for either no search results, no filtered items, or an empty list.
-/// Matches the Mac's `BrowserUtilityListEmptyPresentation`.
-public sealed record UtilityEmptyState(string Symbol, string Title, string Description);
+#region Rows
 
-/// One row of a utility list, carrying its resolved presentation and the
-/// underlying record for its surface.
-public sealed record UtilityListRow(
-    UtilitySurface Surface,
+/// One row of a utility list, `Id` naming what it lists and `Date` when it
+/// happened: an archived tab, a history visit or a download, each a case of
+/// its own. Matches the Mac's `BrowserUtilityListItem`, which
+/// `BrowserUtilityListRow` draws.
+[ContractUnion(HasVisitor = true)]
+public abstract record UtilityListRow(Guid Id, DateTimeOffset Date);
+
+/// An archived tab in the Archive list, which restores the tab: its title,
+/// why it was archived and from where, in the reason's symbol and tone.
+public sealed record ArchiveUtilityRow(
     Guid Id,
     DateTimeOffset Date,
     string Title,
-    string Subtitle,
-    string? SubtitleSymbol,
+    UtilityText Subtitle,
+    string SubtitleSymbol,
     StatusTone? SubtitleTone,
-    string AccessibilityLabel,
-    string? TrailingSymbol,
-    ArchivedTabState? ArchivedTab,
-    HistoryEntryState? HistoryEntry,
-    DownloadRowPresentation? Download);
+    UtilityText AccessibilityLabel,
+    string TrailingSymbol,
+    ArchivedTabState ArchivedTab) : UtilityListRow(Id, Date);
 
-/// One time-grouped section of rows in a utility list.
+/// A visit in the History list, which opens its page in a new tab: its title,
+/// and its host with how often it was visited.
+public sealed record HistoryUtilityRow(
+    Guid Id,
+    DateTimeOffset Date,
+    string Title,
+    UtilityText Subtitle,
+    UtilityText AccessibilityLabel,
+    string TrailingSymbol,
+    HistoryEntryState HistoryEntry) : UtilityListRow(Id, Date);
+
+/// A download in the Downloads list, as its presentation shows it.
+public sealed record DownloadUtilityRow(
+    Guid Id,
+    DateTimeOffset Date,
+    DownloadRowPresentation Presentation) : UtilityListRow(Id, Date);
+
+#endregion
+
+#region Answers
+
+/// One time-grouped section of rows in a utility list, under its heading.
 public sealed record UtilityListSection(
     string Id,
     UtilityTimeSection TimeSection,
-    string Title,
-    int? Count,
-    DateTimeOffset? MonthDate,
+    UtilityText Title,
     DateTimeOffset SortDate,
     IReadOnlyList<UtilityListRow> Rows);
 
-/// The core's answer for a Space's utility list: the resolved surface and
-/// normalized filter, the time-grouped rows newest first, and the empty-state
-/// presentation when no rows match.
-public sealed record UtilityListAnswer(
+/// The core's answer for a Space's utility list on `Surface` under the
+/// normalized `Filter`: the rows it lists in sections, or what it says when it
+/// lists none.
+[ContractUnion(HasVisitor = true)]
+public abstract record UtilityListAnswer(UtilitySurface Surface, UtilityFilter Filter);
+
+/// The rows a utility list shows, grouped by when, newest first.
+public sealed record UtilityListSections(
     UtilitySurface Surface,
     UtilityFilter Filter,
-    IReadOnlyList<UtilityListSection> Sections,
-    UtilityEmptyState? EmptyState) {
-    #region Variables
+    IReadOnlyList<UtilityListSection> Sections) : UtilityListAnswer(Surface, Filter);
 
-    [Localized]
-    public string NoResultsTitle => "No Results";
+/// What a utility list shows when nothing matches: the symbol, title and
+/// description for a search that matches nothing, a filter that leaves
+/// nothing, or a surface with nothing to list. Matches the Mac's
+/// `BrowserUtilityListEmptyPresentation`.
+public sealed record UtilityListEmpty(
+    UtilitySurface Surface,
+    UtilityFilter Filter,
+    string Symbol,
+    UtilityText Title,
+    UtilityText Description) : UtilityListAnswer(Surface, Filter);
 
-    [Localized]
-    public string NoFilteredItemsDescription => "No items match the selected filter.";
-
-    [Localized]
-    public string ClearSearchLabel => "Clear";
-
-    #endregion
-}
+#endregion

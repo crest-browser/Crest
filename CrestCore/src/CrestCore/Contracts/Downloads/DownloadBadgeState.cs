@@ -1,11 +1,11 @@
-using System.Globalization;
-
 namespace CrestCore.Contracts;
 
 /// What a Space's downloads badge and Common Lists button show, resolved from
 /// its profile's downloads: unseen count, aggregate transferring progress,
-/// danger tint, and the Downloads destination's dynamic symbol. Matches the
-/// Mac's `Sequence+DownloadBadge` and `BrowserUtilityFanDestinationButton`.
+/// danger tint, the Downloads destination's dynamic symbol, how many downloads
+/// there are, and the button's accessibility value open and closed. Matches
+/// the Mac's `Sequence+DownloadBadge`, `BrowserUtilityFanDestinationButton`
+/// and `BrowserSpaceSwitcherCommonListsButton`.
 public sealed record DownloadBadgeState(
     int TotalCount,
     int NewCount,
@@ -17,33 +17,15 @@ public sealed record DownloadBadgeState(
     double? Progress,
     bool UsesDangerTint,
     string FanSymbol,
-    string DownloadsCountLabel,
-    string? NewDownloadsLabel) {
+    UtilityText DownloadsCountLabel,
+    UtilityText ExpandedAccessibilityValue,
+    UtilityText CollapsedAccessibilityValue) {
     #region Static Variables
 
     private const int MaximumDisplayedCount = 99;
     private const string AttentionSymbol = "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90";
     private const string LiveSymbol = "arrow.down.circle";
     private const string IdleSymbol = "arrow.down.circle.fill";
-
-    #endregion
-
-    #region Variables
-
-    [Localized]
-    public string CommonListsTooltip => "Archive, History, and Downloads";
-
-    [Localized]
-    public string ExpandedLabel => "Expanded";
-
-    [Localized]
-    public string CollapsedLabel => "Collapsed";
-
-    [Localized]
-    public string SelectedLabel => "Selected";
-
-    [Localized]
-    public string NotSelectedLabel => "Not selected";
 
     #endregion
 
@@ -62,12 +44,9 @@ public sealed record DownloadBadgeState(
         bool needsAttention = items.Any(download => download.Phase.NeedsAttention);
 
         string fanSymbol = needsAttention ? AttentionSymbol : hasLive ? LiveSymbol : IdleSymbol;
-        string downloadsCountLabel = totalCount == 1
-            ? "1 download"
-            : $"{totalCount.ToString(CultureInfo.InvariantCulture)} downloads";
-        string? newDownloadsLabel = newCount == 0 ? null
-            : newCount == 1 ? "1 new download"
-            : $"{newCount.ToString(CultureInfo.InvariantCulture)} new downloads";
+        IReadOnlyList<UtilityText> unseen = newCount > 0
+            ? [new UtilityCountText(UtilityLabel.NewDownloadsCount, newCount)]
+            : [];
 
         return new(
             totalCount,
@@ -80,8 +59,11 @@ public sealed record DownloadBadgeState(
             AggregateProgress(items),
             UsesDangerTint: needsAttention,
             fanSymbol,
-            downloadsCountLabel,
-            newDownloadsLabel);
+            new UtilityCountText(UtilityLabel.DownloadsCount, totalCount),
+            ExpandedAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma,
+                [new UtilityLabelText(UtilityLabel.Expanded), .. unseen]),
+            CollapsedAccessibilityValue: new UtilityJoinedText(TextJoinStyle.Comma,
+                [new UtilityLabelText(UtilityLabel.Collapsed), .. unseen]));
     }
 
     /// How far the transferring downloads are together, to the nearest

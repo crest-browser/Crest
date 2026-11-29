@@ -1,70 +1,63 @@
-import type { Component } from "svelte";
-
 import {
-    type ArchivedTabState,
-    type HistoryEntryState,
+    type ArchiveUtilityRow,
+    type DownloadUtilityRow,
+    type HistoryUtilityRow,
+    type SpaceState,
     type UtilityListRow,
-    type UtilitySurface,
-    UtilitySurfaceKinds,
+    type UtilityListRowVisitor,
+    visitUtilityListRow,
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
 import type { Downloads } from "../Downloads.svelte";
 import ArchiveRow from "./ArchiveRow.svelte";
+import { ArchiveRowModel } from "./ArchiveRowModel";
 import DownloadListRow from "./DownloadListRow.svelte";
 import HistoryRow from "./HistoryRow.svelte";
-
-// #region Types
-
-/** Shared props accepted by every surface's row component inside `UtilityList`. */
-export interface UtilityRowProps {
-    readonly row: UtilityListRow;
-    readonly session: Session;
-    readonly downloads: Downloads | null;
-    readonly onRestore: (archived: ArchivedTabState) => void;
-    readonly onOpenHistory: (entry: HistoryEntryState) => void;
-}
-
-// #endregion
+import { HistoryRowModel } from "./HistoryRowModel";
+import { UtilityView } from "./UtilityView";
 
 /**
- * Pairs each `UtilitySurface` with the Svelte component that draws its rows so
- * `UtilityList` renders rows polymorphically without branching on surface kind.
+ * Chooses the component that draws each row of a Space's utility list through
+ * the core's `UtilityListRowVisitor`, and hands it its row in its exact type,
+ * as the Mac's `BrowserUtilityListRow` draws each kind of item.
  */
-export class UtilityRowView {
-    // #region Static Variables
-
-    public static readonly archive = new UtilityRowView(ArchiveRow);
-    public static readonly history = new UtilityRowView(HistoryRow);
-    public static readonly downloads = new UtilityRowView(DownloadListRow);
-
-    private static readonly byKind: Readonly<Record<UtilitySurfaceKinds, UtilityRowView>> = {
-        [UtilitySurfaceKinds.Archive]: UtilityRowView.archive,
-        [UtilitySurfaceKinds.History]: UtilityRowView.history,
-        [UtilitySurfaceKinds.Downloads]: UtilityRowView.downloads,
-    };
-
-    // #endregion
-
+export class UtilityRowView implements UtilityListRowVisitor<UtilityView> {
     // #region Variables
 
-    public readonly component: Component<UtilityRowProps>;
+    private readonly session: Session;
+    private readonly space: SpaceState;
+    private readonly downloads: Downloads | null;
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(component: Component<UtilityRowProps>) {
-        this.component = component;
+    public constructor(session: Session, space: SpaceState, downloads: Downloads | null) {
+        this.session = session;
+        this.space = space;
+        this.downloads = downloads;
     }
 
     // #endregion
 
-    // #region Actions - Lookup
+    // #region Actions - Rows
 
-    /** The row view pairing `surface` with its Svelte row component. */
-    public static of(surface: UtilitySurface): UtilityRowView {
-        return UtilityRowView.byKind[surface.kind];
+    /** The component that draws `row`, with its props. */
+    public of(row: UtilityListRow): UtilityView {
+        return visitUtilityListRow(row, this);
+    }
+
+    public archiveUtilityRow(row: ArchiveUtilityRow): UtilityView {
+        return UtilityView.of(ArchiveRow, { model: new ArchiveRowModel(this.session, this.space, row) });
+    }
+
+    public historyUtilityRow(row: HistoryUtilityRow): UtilityView {
+        return UtilityView.of(HistoryRow, { model: new HistoryRowModel(this.session, this.space, row) });
+    }
+
+    public downloadUtilityRow(row: DownloadUtilityRow): UtilityView {
+        return UtilityView.of(DownloadListRow, { row, downloads: this.downloads });
     }
 
     // #endregion

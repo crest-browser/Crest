@@ -4,48 +4,30 @@ import {
     AcknowledgeDownloads,
     AnswerDownloadApproval,
     AnswerDownloadDestination,
-    CancelDownload,
     type DownloadDestination,
     type DownloadDestinationAsked,
-    DownloadDestinationKinds,
     type DownloadRowAction,
-    DownloadRowActionKinds,
     type DownloadState,
     type Intent,
-    PauseDownload,
-    RemoveDownload,
-    RestartDownload,
-    ResumeDownload,
+    performDownloadDestination,
+    PerformDownloadRowAction,
 } from "@crest/contracts";
-import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./boot";
+import { DownloadedFile } from "./DownloadedFile";
 import { useCoreVersion } from "./use-core";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
- * matching the Mac's `BrowserDownloadCenter` and `BrowserDownloadPrompts`:
- * every state change is an intent to the core, and finished files open through
- * the shell.
+ * matching the Mac's `BrowserDownloadCenter` and `BrowserDownloadPrompts`: an
+ * action chosen on a row goes to the core, which does what it does, and a
+ * finished file goes to its destination through the shell.
  */
 export class Downloads {
-    // #region Static Variables
-
-    private static readonly canceledMessage = "Canceled.";
-
-    // #endregion
-
     // #region Variables
 
     private readonly session: Session;
     private readonly handledPrompts = new Set<string>();
-    private readonly actionHandlers: Readonly<Record<DownloadRowActionKinds, (download: DownloadState) => void>>;
-    private readonly destinationHandlers: Readonly<Record<DownloadDestinationKinds, (download: DownloadState) => void>>;
-
-    /** The shell that opens and shows finished files. */
-    public get shell(): ShellTransport | null {
-        return this.session.shell;
-    }
 
     // #endregion
 
@@ -53,21 +35,6 @@ export class Downloads {
 
     public constructor(session: Session) {
         this.session = session;
-        this.actionHandlers = {
-            [DownloadRowActionKinds.Retry]: (download) => this.retry(download),
-            [DownloadRowActionKinds.Cancel]: (download) => this.cancel(download),
-            [DownloadRowActionKinds.Open]: () => undefined,
-            [DownloadRowActionKinds.Remove]: (download) => this.remove(download),
-            [DownloadRowActionKinds.Pause]: (download) => this.pause(download),
-            [DownloadRowActionKinds.Resume]: (download) => this.resume(download),
-        };
-        this.destinationHandlers = {
-            [DownloadDestinationKinds.Open]: (download) => this.open(download),
-            [DownloadDestinationKinds.Reveal]: (download) => this.show(download),
-            [DownloadDestinationKinds.QuickLook]: () => undefined,
-            [DownloadDestinationKinds.Share]: () => undefined,
-            [DownloadDestinationKinds.Files]: () => undefined,
-        };
         $effect(() => this.answerDestinationPrompts());
     }
 
@@ -84,47 +51,16 @@ export class Downloads {
 
     // #region Actions - Intents
 
-    /** Performs a core `DownloadRowAction` on `download`. */
-    public performAction(download: DownloadState, action: DownloadRowAction): void {
-        this.actionHandlers[action.kind](download);
+    /** The person chose `action` on `download`'s row. */
+    public perform(download: DownloadState, action: DownloadRowAction): void {
+        void this.send(PerformDownloadRowAction({ downloadId: download.id, action }));
     }
 
-    /** Sends a finished `download` to a core `DownloadDestination`. */
-    public openDestination(download: DownloadState, destination: DownloadDestination): void {
-        this.destinationHandlers[destination.kind](download);
-    }
-
-    public pause(download: DownloadState): void {
-        if (download.canPause) void this.send(PauseDownload({ downloadId: download.id }));
-    }
-
-    public resume(download: DownloadState): void {
-        if (download.canResume) void this.send(ResumeDownload({ downloadId: download.id }));
-    }
-
-    public cancel(download: DownloadState): void {
-        if (download.phase.isLive) {
-            void this.send(CancelDownload({ downloadId: download.id, message: Downloads.canceledMessage }));
-        }
-    }
-
-    public retry(download: DownloadState): void {
-        if (download.phase.canRetry) void this.send(RestartDownload({ downloadId: download.id }));
-    }
-
-    /** Clears a record whose download ended; the engine's own list lets it go too. */
-    public remove(download: DownloadState): void {
-        if (!download.phase.isLive) void this.send(RemoveDownload({ downloadId: download.id }));
-    }
-
-    public open(download: DownloadState): void {
-        if (download.phase.isComplete && download.destination) {
-            void this.session.shell?.openDownload(download.destination);
-        }
-    }
-
-    public show(download: DownloadState): void {
-        if (download.destination) void this.session.shell?.showDownload(download.destination);
+    /** Hands a finished `download`'s file to `destination`, when the shell is here to take it. */
+    public open(download: DownloadState, destination: DownloadDestination): void {
+        const shell = this.session.shell;
+        if (!shell || download.destination === null) return;
+        performDownloadDestination(destination, new DownloadedFile(shell, download.destination));
     }
 
     /** The person saw a profile's downloads, so its badge clears. */

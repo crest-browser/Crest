@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xdf, 0x55, 0xee, 0x1d, 0x46, 0x95, 0x6a, 0x08, 0x00, 0x7a, 0xed, 0xdf, 0x96, 0xb7, 0x06, 0x89, 0xf8, 0xc7, 0x23, 0x4c, 0xc4, 0x74, 0x34, 0x3c, 0x31, 0xbb, 0x8d, 0x64, 0xa0, 0xae, 0x64, 0x36);
+export const fingerprint = Uint8Array.of(0x64, 0xa2, 0xd6, 0x6d, 0x1f, 0xec, 0xcc, 0x4e, 0x97, 0x7c, 0xb7, 0x1b, 0x36, 0x1a, 0x01, 0x97, 0x5e, 0x28, 0x5a, 0x7d, 0x8f, 0x68, 0xbc, 0x1b, 0x06, 0x41, 0x5a, 0x23, 0x0f, 0x19, 0xc3, 0x6c);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x13, 0xd2, 0xd2, 0x3e, 0x29, 0x6a, 0xd7, 0x91, 0x20, 0x7c, 0xd1, 0x23, 0x0c, 0xf8, 0x12, 0x38, 0xe5, 0xe6, 0xaa, 0x83, 0xb8, 0x2d, 0x50, 0x0e, 0x79, 0xf5, 0x6f, 0x21, 0xd3, 0xc7, 0x91, 0x0e);
 
@@ -2292,29 +2292,20 @@ export const DateTextStyle = Object.freeze({
     },
 });
 
-export enum DownloadDestinationKinds {
-    Open = "Open",
-    Reveal = "Reveal",
-    QuickLook = "QuickLook",
-    Share = "Share",
-    Files = "Files",
-}
-
 /** A member of the core's `DownloadDestination`. Its wire tag is its index in `all`. */
 export interface DownloadDestination {
     readonly tag: number;
-    readonly kind: DownloadDestinationKinds;
     readonly name: string;
     readonly title: string;
     readonly symbol: string;
 }
 
-const DownloadDestination_Open: DownloadDestination = Object.freeze({ tag: 0, kind: DownloadDestinationKinds.Open, name: "open", title: "Open", symbol: "arrow.up.forward.square" });
-const DownloadDestination_RevealInFinder: DownloadDestination = Object.freeze({ tag: 1, kind: DownloadDestinationKinds.Reveal, name: "revealInFinder", title: "Show in Finder", symbol: "magnifyingglass" });
-const DownloadDestination_QuickLook: DownloadDestination = Object.freeze({ tag: 2, kind: DownloadDestinationKinds.QuickLook, name: "quickLook", title: "Quick Look", symbol: "eye" });
-const DownloadDestination_Share: DownloadDestination = Object.freeze({ tag: 3, kind: DownloadDestinationKinds.Share, name: "share", title: "Share…", symbol: "square.and.arrow.up" });
-const DownloadDestination_Files: DownloadDestination = Object.freeze({ tag: 4, kind: DownloadDestinationKinds.Files, name: "files", title: "Save to Files…", symbol: "folder.badge.plus" });
-const DownloadDestination_RevealInExplorer: DownloadDestination = Object.freeze({ tag: 5, kind: DownloadDestinationKinds.Reveal, name: "revealInExplorer", title: "Show in Explorer", symbol: "magnifyingglass" });
+const DownloadDestination_Open: DownloadDestination = Object.freeze({ tag: 0, name: "open", title: "Open", symbol: "arrow.up.forward.square" });
+const DownloadDestination_RevealInFinder: DownloadDestination = Object.freeze({ tag: 1, name: "revealInFinder", title: "Show in Finder", symbol: "magnifyingglass" });
+const DownloadDestination_QuickLook: DownloadDestination = Object.freeze({ tag: 2, name: "quickLook", title: "Quick Look", symbol: "eye" });
+const DownloadDestination_Share: DownloadDestination = Object.freeze({ tag: 3, name: "share", title: "Share…", symbol: "square.and.arrow.up" });
+const DownloadDestination_Files: DownloadDestination = Object.freeze({ tag: 4, name: "files", title: "Save to Files…", symbol: "folder.badge.plus" });
+const DownloadDestination_RevealInExplorer: DownloadDestination = Object.freeze({ tag: 5, name: "revealInExplorer", title: "Show in Explorer", symbol: "magnifyingglass" });
 export const DownloadDestination = Object.freeze({
     open: DownloadDestination_Open,
     revealInFinder: DownloadDestination_RevealInFinder,
@@ -2327,6 +2318,31 @@ export const DownloadDestination = Object.freeze({
         return DownloadDestination.all.find(member => member.name === name);
     },
 });
+
+/** Performs each member of `DownloadDestination`, one method per member. */
+export interface DownloadDestinationPerformer {
+    open(): void;
+    revealInFinder(): void;
+    quickLook(): void;
+    share(): void;
+    files(): void;
+    revealInExplorer(): void;
+}
+const downloadDestinationPerformers: readonly ((performer: DownloadDestinationPerformer) => void)[] = Object.freeze([
+    (performer: DownloadDestinationPerformer): void => { performer.open(); },
+    (performer: DownloadDestinationPerformer): void => { performer.revealInFinder(); },
+    (performer: DownloadDestinationPerformer): void => { performer.quickLook(); },
+    (performer: DownloadDestinationPerformer): void => { performer.share(); },
+    (performer: DownloadDestinationPerformer): void => { performer.files(); },
+    (performer: DownloadDestinationPerformer): void => { performer.revealInExplorer(); },
+]);
+/** Forwards `value` to the matching method on `performer`. */
+export function performDownloadDestination(value: DownloadDestination, performer: DownloadDestinationPerformer): void {
+    const handler = downloadDestinationPerformers[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown DownloadDestination tag: ${value.tag}.`);
+    handler(performer);
+}
 
 /** A member of the core's `DevicePlatform`. Its wire tag is its index in `all`. */
 export interface DevicePlatform {
@@ -2882,14 +2898,15 @@ export interface DownloadRowAction {
     readonly title: string;
     readonly symbol: string;
     readonly isDestructive: boolean;
+    readonly opensDestinations: boolean;
 }
 
-const DownloadRowAction_Retry: DownloadRowAction = Object.freeze({ tag: 0, kind: DownloadRowActionKinds.Retry, name: "retry", title: "Allow Download", symbol: "arrow.clockwise", isDestructive: false });
-const DownloadRowAction_Cancel: DownloadRowAction = Object.freeze({ tag: 1, kind: DownloadRowActionKinds.Cancel, name: "cancel", title: "Cancel Download", symbol: "xmark", isDestructive: false });
-const DownloadRowAction_Open: DownloadRowAction = Object.freeze({ tag: 2, kind: DownloadRowActionKinds.Open, name: "open", title: "Download Actions", symbol: "square.and.arrow.up", isDestructive: false });
-const DownloadRowAction_Remove: DownloadRowAction = Object.freeze({ tag: 3, kind: DownloadRowActionKinds.Remove, name: "remove", title: "Remove Download", symbol: "trash", isDestructive: true });
-const DownloadRowAction_Pause: DownloadRowAction = Object.freeze({ tag: 4, kind: DownloadRowActionKinds.Pause, name: "pause", title: "Pause Download", symbol: "pause", isDestructive: false });
-const DownloadRowAction_Resume: DownloadRowAction = Object.freeze({ tag: 5, kind: DownloadRowActionKinds.Resume, name: "resume", title: "Resume Download", symbol: "play", isDestructive: false });
+const DownloadRowAction_Retry: DownloadRowAction = Object.freeze({ tag: 0, kind: DownloadRowActionKinds.Retry, name: "retry", title: "Allow Download", symbol: "arrow.clockwise", isDestructive: false, opensDestinations: false });
+const DownloadRowAction_Cancel: DownloadRowAction = Object.freeze({ tag: 1, kind: DownloadRowActionKinds.Cancel, name: "cancel", title: "Cancel Download", symbol: "xmark", isDestructive: false, opensDestinations: false });
+const DownloadRowAction_Open: DownloadRowAction = Object.freeze({ tag: 2, kind: DownloadRowActionKinds.Open, name: "open", title: "Download Actions", symbol: "square.and.arrow.up", isDestructive: false, opensDestinations: true });
+const DownloadRowAction_Remove: DownloadRowAction = Object.freeze({ tag: 3, kind: DownloadRowActionKinds.Remove, name: "remove", title: "Remove Download", symbol: "trash", isDestructive: true, opensDestinations: false });
+const DownloadRowAction_Pause: DownloadRowAction = Object.freeze({ tag: 4, kind: DownloadRowActionKinds.Pause, name: "pause", title: "Pause Download", symbol: "pause", isDestructive: false, opensDestinations: false });
+const DownloadRowAction_Resume: DownloadRowAction = Object.freeze({ tag: 5, kind: DownloadRowActionKinds.Resume, name: "resume", title: "Resume Download", symbol: "play", isDestructive: false, opensDestinations: false });
 export const DownloadRowAction = Object.freeze({
     retry: DownloadRowAction_Retry,
     cancel: DownloadRowAction_Cancel,
@@ -5663,16 +5680,63 @@ export const UtilityFilter = Object.freeze({
     },
 });
 
-export enum UtilitySurfaceKinds {
-    Archive = "Archive",
-    History = "History",
-    Downloads = "Downloads",
+/** A member of the core's `UtilityLabel`. Its wire tag is its index in `all`. */
+export interface UtilityLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
 }
+
+const UtilityLabel_NoResults: UtilityLabel = Object.freeze({ tag: 0, name: "noResults", text: "No Results" });
+const UtilityLabel_NoFilteredItems: UtilityLabel = Object.freeze({ tag: 1, name: "noFilteredItems", text: "No items match the selected filter." });
+const UtilityLabel_ClearSearch: UtilityLabel = Object.freeze({ tag: 2, name: "clearSearch", text: "Clear" });
+const UtilityLabel_RestoreTab: UtilityLabel = Object.freeze({ tag: 3, name: "restoreTab", text: "Restore %@" });
+const UtilityLabel_OpenHistoryEntry: UtilityLabel = Object.freeze({ tag: 4, name: "openHistoryEntry", text: "Open %@" });
+const UtilityLabel_HistoryVisits: UtilityLabel = Object.freeze({ tag: 5, name: "historyVisits", text: "%@ · %lld visits" });
+const UtilityLabel_Paused: UtilityLabel = Object.freeze({ tag: 6, name: "paused", text: "Paused" });
+const UtilityLabel_TransferRate: UtilityLabel = Object.freeze({ tag: 7, name: "transferRate", text: "%@/s" });
+const UtilityLabel_TimeRemaining: UtilityLabel = Object.freeze({ tag: 8, name: "timeRemaining", text: "%@ remaining" });
+const UtilityLabel_TransferRateAndTimeRemaining: UtilityLabel = Object.freeze({ tag: 9, name: "transferRateAndTimeRemaining", text: "%@/s · %@ remaining" });
+const UtilityLabel_BytesDownloaded: UtilityLabel = Object.freeze({ tag: 10, name: "bytesDownloaded", text: "%@ downloaded" });
+const UtilityLabel_BytesOfTotal: UtilityLabel = Object.freeze({ tag: 11, name: "bytesOfTotal", text: "%@ of %@" });
+const UtilityLabel_TransferRateSpoken: UtilityLabel = Object.freeze({ tag: 12, name: "transferRateSpoken", text: "%@ per second" });
+const UtilityLabel_DownloadsCount: UtilityLabel = Object.freeze({ tag: 13, name: "downloadsCount", text: "%lld downloads" });
+const UtilityLabel_NewDownloadsCount: UtilityLabel = Object.freeze({ tag: 14, name: "newDownloadsCount", text: "%lld new downloads" });
+const UtilityLabel_CommonListsTooltip: UtilityLabel = Object.freeze({ tag: 15, name: "commonListsTooltip", text: "Archive, History, and Downloads" });
+const UtilityLabel_Expanded: UtilityLabel = Object.freeze({ tag: 16, name: "expanded", text: "Expanded" });
+const UtilityLabel_Collapsed: UtilityLabel = Object.freeze({ tag: 17, name: "collapsed", text: "Collapsed" });
+const UtilityLabel_Selected: UtilityLabel = Object.freeze({ tag: 18, name: "selected", text: "Selected" });
+const UtilityLabel_NotSelected: UtilityLabel = Object.freeze({ tag: 19, name: "notSelected", text: "Not selected" });
+export const UtilityLabel = Object.freeze({
+    noResults: UtilityLabel_NoResults,
+    noFilteredItems: UtilityLabel_NoFilteredItems,
+    clearSearch: UtilityLabel_ClearSearch,
+    restoreTab: UtilityLabel_RestoreTab,
+    openHistoryEntry: UtilityLabel_OpenHistoryEntry,
+    historyVisits: UtilityLabel_HistoryVisits,
+    paused: UtilityLabel_Paused,
+    transferRate: UtilityLabel_TransferRate,
+    timeRemaining: UtilityLabel_TimeRemaining,
+    transferRateAndTimeRemaining: UtilityLabel_TransferRateAndTimeRemaining,
+    bytesDownloaded: UtilityLabel_BytesDownloaded,
+    bytesOfTotal: UtilityLabel_BytesOfTotal,
+    transferRateSpoken: UtilityLabel_TransferRateSpoken,
+    downloadsCount: UtilityLabel_DownloadsCount,
+    newDownloadsCount: UtilityLabel_NewDownloadsCount,
+    commonListsTooltip: UtilityLabel_CommonListsTooltip,
+    expanded: UtilityLabel_Expanded,
+    collapsed: UtilityLabel_Collapsed,
+    selected: UtilityLabel_Selected,
+    notSelected: UtilityLabel_NotSelected,
+    all: [UtilityLabel_NoResults, UtilityLabel_NoFilteredItems, UtilityLabel_ClearSearch, UtilityLabel_RestoreTab, UtilityLabel_OpenHistoryEntry, UtilityLabel_HistoryVisits, UtilityLabel_Paused, UtilityLabel_TransferRate, UtilityLabel_TimeRemaining, UtilityLabel_TransferRateAndTimeRemaining, UtilityLabel_BytesDownloaded, UtilityLabel_BytesOfTotal, UtilityLabel_TransferRateSpoken, UtilityLabel_DownloadsCount, UtilityLabel_NewDownloadsCount, UtilityLabel_CommonListsTooltip, UtilityLabel_Expanded, UtilityLabel_Collapsed, UtilityLabel_Selected, UtilityLabel_NotSelected] as readonly UtilityLabel[],
+    named(name: string | null | undefined): UtilityLabel | undefined {
+        return UtilityLabel.all.find(member => member.name === name);
+    },
+});
 
 /** A member of the core's `UtilitySurface`. Its wire tag is its index in `all`. */
 export interface UtilitySurface {
     readonly tag: number;
-    readonly kind: UtilitySurfaceKinds;
     readonly name: string;
     readonly title: string;
     readonly symbol: string;
@@ -5687,9 +5751,9 @@ export interface UtilitySurface {
     readonly clearsHistory: boolean;
 }
 
-const UtilitySurface_Archive: UtilitySurface = Object.freeze({ tag: 0, kind: UtilitySurfaceKinds.Archive, name: "archive", title: "Archive", symbol: "archivebox", searchPrompt: "Search Archive…", emptyTitle: "No Archived Tabs", emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.", noResultsFormat: "No archived tabs in this Space match “%@”.", filterLabel: "Filter Archive", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
-const UtilitySurface_History: UtilitySurface = Object.freeze({ tag: 1, kind: UtilitySurfaceKinds.History, name: "history", title: "History", symbol: "clock.arrow.circlepath", searchPrompt: "Search History…", emptyTitle: "No History", emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.", noResultsFormat: "No history entries in this Space match “%@”.", filterLabel: "Filter History", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true });
-const UtilitySurface_Downloads: UtilitySurface = Object.freeze({ tag: 2, kind: UtilitySurfaceKinds.Downloads, name: "downloads", title: "Downloads", symbol: "arrow.down.circle", searchPrompt: "Search Downloads…", emptyTitle: "No Downloads", emptyDescription: "Downloads from this Space appear here.", noResultsFormat: "No downloads in this Space match “%@”.", filterLabel: "Filter Downloads", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
+const UtilitySurface_Archive: UtilitySurface = Object.freeze({ tag: 0, name: "archive", title: "Archive", symbol: "archivebox", searchPrompt: "Search Archive…", emptyTitle: "No Archived Tabs", emptyDescription: "Closed and automatically cleaned tabs from this Space appear here.", noResultsFormat: "No archived tabs in this Space match “%@”.", filterLabel: "Filter Archive", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_ArchiveClosed, UtilityFilter_ArchiveAutomatic, UtilityFilter_ArchiveSynced, UtilityFilter_ArchiveQuickWindow]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
+const UtilitySurface_History: UtilitySurface = Object.freeze({ tag: 1, name: "history", title: "History", symbol: "clock.arrow.circlepath", searchPrompt: "Search History…", emptyTitle: "No History", emptyDescription: "Completed visits from this Space appear here and remain separate from every other Space.", noResultsFormat: "No history entries in this Space match “%@”.", filterLabel: "Filter History", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_HistoryToday, UtilityFilter_HistoryPastWeek, UtilityFilter_HistoryPastMonth]), clearActionTitle: "Clear History", clearActionSymbol: "trash", clearsHistory: true });
+const UtilitySurface_Downloads: UtilitySurface = Object.freeze({ tag: 2, name: "downloads", title: "Downloads", symbol: "arrow.down.circle", searchPrompt: "Search Downloads…", emptyTitle: "No Downloads", emptyDescription: "Downloads from this Space appear here.", noResultsFormat: "No downloads in this Space match “%@”.", filterLabel: "Filter Downloads", filters: Object.freeze([UtilityFilter_Everything, UtilityFilter_DownloadsInProgress, UtilityFilter_DownloadsFinished, UtilityFilter_DownloadsNeedsAttention]), clearActionTitle: null, clearActionSymbol: null, clearsHistory: false });
 export const UtilitySurface = Object.freeze({
     archive: UtilitySurface_Archive,
     history: UtilitySurface_History,
@@ -5700,26 +5764,18 @@ export const UtilitySurface = Object.freeze({
     },
 });
 
-export enum UtilityTimeSectionKinds {
-    Today = "Today",
-    DaysAgo = "DaysAgo",
-    WeeksAgo = "WeeksAgo",
-    Month = "Month",
-}
-
 /** A member of the core's `UtilityTimeSection`. Its wire tag is its index in `all`. */
 export interface UtilityTimeSection {
     readonly tag: number;
-    readonly kind: UtilityTimeSectionKinds;
     readonly name: string;
     readonly title: string | null;
     readonly titleFormat: string | null;
 }
 
-const UtilityTimeSection_Today: UtilityTimeSection = Object.freeze({ tag: 0, kind: UtilityTimeSectionKinds.Today, name: "today", title: "Today", titleFormat: null });
-const UtilityTimeSection_DaysAgo: UtilityTimeSection = Object.freeze({ tag: 1, kind: UtilityTimeSectionKinds.DaysAgo, name: "daysAgo", title: null, titleFormat: "%lld days ago" });
-const UtilityTimeSection_WeeksAgo: UtilityTimeSection = Object.freeze({ tag: 2, kind: UtilityTimeSectionKinds.WeeksAgo, name: "weeksAgo", title: null, titleFormat: "%lld weeks ago" });
-const UtilityTimeSection_Month: UtilityTimeSection = Object.freeze({ tag: 3, kind: UtilityTimeSectionKinds.Month, name: "month", title: null, titleFormat: null });
+const UtilityTimeSection_Today: UtilityTimeSection = Object.freeze({ tag: 0, name: "today", title: "Today", titleFormat: null });
+const UtilityTimeSection_DaysAgo: UtilityTimeSection = Object.freeze({ tag: 1, name: "daysAgo", title: null, titleFormat: "%lld days ago" });
+const UtilityTimeSection_WeeksAgo: UtilityTimeSection = Object.freeze({ tag: 2, name: "weeksAgo", title: null, titleFormat: "%lld weeks ago" });
+const UtilityTimeSection_Month: UtilityTimeSection = Object.freeze({ tag: 3, name: "month", title: null, titleFormat: null });
 export const UtilityTimeSection = Object.freeze({
     today: UtilityTimeSection_Today,
     daysAgo: UtilityTimeSection_DaysAgo,
@@ -6478,6 +6534,22 @@ export interface ArchiveTransientPage {
 }
 export function ArchiveTransientPage(fields: Omit<ArchiveTransientPage, "$kind">): ArchiveTransientPage {
     return { $kind: "ArchiveTransientPage", ...fields };
+}
+
+export interface ArchiveUtilityRow {
+    readonly $kind: "ArchiveUtilityRow";
+    readonly id: string;
+    readonly date: Date;
+    readonly title: string;
+    readonly subtitle: string;
+    readonly subtitleSymbol: string;
+    readonly subtitleTone: StatusTone | null;
+    readonly accessibilityLabel: string;
+    readonly trailingSymbol: string;
+    readonly archivedTab: ArchivedTabState;
+}
+export function ArchiveUtilityRow(fields: Omit<ArchiveUtilityRow, "$kind">): ArchiveUtilityRow {
+    return { $kind: "ArchiveUtilityRow", ...fields };
 }
 
 export interface ArchivedPageHistory {
@@ -8535,16 +8607,9 @@ export interface DownloadBadgeState {
     readonly usesDangerTint: boolean;
     readonly fanSymbol: string;
     readonly downloadsCountLabel: string;
-    readonly newDownloadsLabel: string | null;
+    readonly expandedAccessibilityValue: string;
+    readonly collapsedAccessibilityValue: string;
 }
-/** The English texts of a `DownloadBadgeState`; `%lld` stands for the field each names. */
-export const DownloadBadgeStateTexts = Object.freeze({
-    commonListsTooltip: Object.freeze({ text: "Archive, History, and Downloads" }),
-    expandedLabel: Object.freeze({ text: "Expanded" }),
-    collapsedLabel: Object.freeze({ text: "Collapsed" }),
-    selectedLabel: Object.freeze({ text: "Selected" }),
-    notSelectedLabel: Object.freeze({ text: "Not selected" }),
-});
 
 export interface DownloadDestinationAsked {
     readonly $kind: "DownloadDestinationAsked";
@@ -8631,6 +8696,7 @@ export interface DownloadRowPresentation {
     readonly primaryNeedsAttention: boolean;
     readonly secondaryNeedsAttention: boolean;
     readonly allowsInlineLayout: boolean;
+    readonly accessibilityLabel: string;
     readonly accessibilitySummary: string;
     readonly secondaryAction: DownloadRowAction | null;
     readonly primaryAction: DownloadRowAction;
@@ -8640,10 +8706,6 @@ export interface DownloadRowPresentation {
 }
 export const DownloadRowPresentationStatics = Object.freeze({
     inlineMinimumWidth: 360,
-});
-/** The English texts of a `DownloadRowPresentation`; `%lld` stands for the field each names. */
-export const DownloadRowPresentationTexts = Object.freeze({
-    pausedLabel: Object.freeze({ text: "Paused" }),
 });
 
 export interface DownloadStarted {
@@ -8690,6 +8752,16 @@ export interface DownloadUpdated {
 }
 export function DownloadUpdated(fields: Omit<DownloadUpdated, "$kind">): DownloadUpdated {
     return { $kind: "DownloadUpdated", ...fields };
+}
+
+export interface DownloadUtilityRow {
+    readonly $kind: "DownloadUtilityRow";
+    readonly id: string;
+    readonly date: Date;
+    readonly presentation: DownloadRowPresentation;
+}
+export function DownloadUtilityRow(fields: Omit<DownloadUtilityRow, "$kind">): DownloadUtilityRow {
+    return { $kind: "DownloadUtilityRow", ...fields };
 }
 
 export interface DownloadsRemoved {
@@ -9961,6 +10033,20 @@ export interface HistoryEntryState {
     readonly firstVisitedAt: Date;
     readonly lastVisitedAt: Date;
     readonly visitCount: number;
+}
+
+export interface HistoryUtilityRow {
+    readonly $kind: "HistoryUtilityRow";
+    readonly id: string;
+    readonly date: Date;
+    readonly title: string;
+    readonly subtitle: string;
+    readonly accessibilityLabel: string;
+    readonly trailingSymbol: string;
+    readonly historyEntry: HistoryEntryState;
+}
+export function HistoryUtilityRow(fields: Omit<HistoryUtilityRow, "$kind">): HistoryUtilityRow {
+    return { $kind: "HistoryUtilityRow", ...fields };
 }
 
 export interface HoldPageRendering {
@@ -12811,6 +12897,15 @@ export interface PerformCommand {
 }
 export function PerformCommand(fields: Omit<PerformCommand, "$kind">): PerformCommand {
     return { $kind: "PerformCommand", ...fields };
+}
+
+export interface PerformDownloadRowAction {
+    readonly $kind: "PerformDownloadRowAction";
+    readonly downloadId: string;
+    readonly action: DownloadRowAction;
+}
+export function PerformDownloadRowAction(fields: Omit<PerformDownloadRowAction, "$kind">): PerformDownloadRowAction {
+    return { $kind: "PerformDownloadRowAction", ...fields };
 }
 
 export interface PerformMediaAction {
@@ -16748,12 +16843,6 @@ export interface UploadedRecord {
     readonly version: SyncVersion;
 }
 
-export interface UtilityEmptyState {
-    readonly symbol: string;
-    readonly title: string;
-    readonly description: string;
-}
-
 export interface UtilityList {
     readonly $kind: "UtilityList";
     readonly workspaceId: string;
@@ -16769,42 +16858,34 @@ export function UtilityList(fields: Omit<UtilityList, "$kind">): UtilityList {
     return { $kind: "UtilityList", ...fields };
 }
 
-export interface UtilityListAnswer {
+export interface UtilityListEmpty {
+    readonly $kind: "UtilityListEmpty";
     readonly surface: UtilitySurface;
     readonly filter: UtilityFilter;
-    readonly sections: readonly UtilityListSection[];
-    readonly emptyState: UtilityEmptyState | null;
-}
-/** The English texts of a `UtilityListAnswer`; `%lld` stands for the field each names. */
-export const UtilityListAnswerTexts = Object.freeze({
-    noResultsTitle: Object.freeze({ text: "No Results" }),
-    noFilteredItemsDescription: Object.freeze({ text: "No items match the selected filter." }),
-    clearSearchLabel: Object.freeze({ text: "Clear" }),
-});
-
-export interface UtilityListRow {
-    readonly surface: UtilitySurface;
-    readonly id: string;
-    readonly date: Date;
+    readonly symbol: string;
     readonly title: string;
-    readonly subtitle: string;
-    readonly subtitleSymbol: string | null;
-    readonly subtitleTone: StatusTone | null;
-    readonly accessibilityLabel: string;
-    readonly trailingSymbol: string | null;
-    readonly archivedTab: ArchivedTabState | null;
-    readonly historyEntry: HistoryEntryState | null;
-    readonly download: DownloadRowPresentation | null;
+    readonly description: string;
+}
+export function UtilityListEmpty(fields: Omit<UtilityListEmpty, "$kind">): UtilityListEmpty {
+    return { $kind: "UtilityListEmpty", ...fields };
 }
 
 export interface UtilityListSection {
     readonly id: string;
     readonly timeSection: UtilityTimeSection;
     readonly title: string;
-    readonly count: number | null;
-    readonly monthDate: Date | null;
     readonly sortDate: Date;
     readonly rows: readonly UtilityListRow[];
+}
+
+export interface UtilityListSections {
+    readonly $kind: "UtilityListSections";
+    readonly surface: UtilitySurface;
+    readonly filter: UtilityFilter;
+    readonly sections: readonly UtilityListSection[];
+}
+export function UtilityListSections(fields: Omit<UtilityListSections, "$kind">): UtilityListSections {
+    return { $kind: "UtilityListSections", ...fields };
 }
 
 export interface WatchPage {
@@ -17171,6 +17252,7 @@ export type Intent =
     | OverwriteCloud
     | PauseDownload
     | PerformCommand
+    | PerformDownloadRowAction
     | PerformSiteControlAction
     | PlaceImportTab
     | PlaceSiteControlTopAction
@@ -18438,6 +18520,53 @@ export function performPlatformAction(value: PlatformAction, performer: Platform
     (platformActionPerformers[value.$kind] as (performer: PlatformActionPerformer, value: PlatformAction) => void)(performer, value);
 }
 
+export type UtilityListAnswer =
+    | UtilityListEmpty
+    | UtilityListSections;
+
+/** Visits each member of `UtilityListAnswer` and returns a value, one method per case. */
+export interface UtilityListAnswerVisitor<T> {
+    utilityListEmpty(value: UtilityListEmpty): T;
+    utilityListSections(value: UtilityListSections): T;
+}
+const utilityListAnswerVisitors: Readonly<{
+    [K in UtilityListAnswer["$kind"]]: <T>(visitor: UtilityListAnswerVisitor<T>, value: Extract<UtilityListAnswer, { $kind: K }>) => T;
+}> = Object.freeze({
+    UtilityListEmpty: (visitor, value) => visitor.utilityListEmpty(value),
+    UtilityListSections: (visitor, value) => visitor.utilityListSections(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitUtilityListAnswer<T>(value: UtilityListAnswer, visitor: UtilityListAnswerVisitor<T>): T {
+    if (!Object.hasOwn(utilityListAnswerVisitors, value.$kind))
+        throw new Error(`Unknown UtilityListAnswer kind: ${(value as { $kind: string }).$kind}.`);
+    return (utilityListAnswerVisitors[value.$kind] as (visitor: UtilityListAnswerVisitor<T>, value: UtilityListAnswer) => T)(visitor, value);
+}
+
+export type UtilityListRow =
+    | ArchiveUtilityRow
+    | DownloadUtilityRow
+    | HistoryUtilityRow;
+
+/** Visits each member of `UtilityListRow` and returns a value, one method per case. */
+export interface UtilityListRowVisitor<T> {
+    archiveUtilityRow(value: ArchiveUtilityRow): T;
+    downloadUtilityRow(value: DownloadUtilityRow): T;
+    historyUtilityRow(value: HistoryUtilityRow): T;
+}
+const utilityListRowVisitors: Readonly<{
+    [K in UtilityListRow["$kind"]]: <T>(visitor: UtilityListRowVisitor<T>, value: Extract<UtilityListRow, { $kind: K }>) => T;
+}> = Object.freeze({
+    ArchiveUtilityRow: (visitor, value) => visitor.archiveUtilityRow(value),
+    DownloadUtilityRow: (visitor, value) => visitor.downloadUtilityRow(value),
+    HistoryUtilityRow: (visitor, value) => visitor.historyUtilityRow(value),
+});
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitUtilityListRow<T>(value: UtilityListRow, visitor: UtilityListRowVisitor<T>): T {
+    if (!Object.hasOwn(utilityListRowVisitors, value.$kind))
+        throw new Error(`Unknown UtilityListRow kind: ${(value as { $kind: string }).$kind}.`);
+    return (utilityListRowVisitors[value.$kind] as (visitor: UtilityListRowVisitor<T>, value: UtilityListRow) => T)(visitor, value);
+}
+
 /** The members of `Intent` that derive from the core's `AgentIntent`. */
 export type AgentIntent =
     | AllowAgentSpace
@@ -18839,6 +18968,20 @@ const menuLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> 
     4: Object.freeze({ one: "1 tab selected", other: "%lld tabs selected" }),
 });
 
+const utilityLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
+    13: Object.freeze({ one: "%lld download", other: "%lld downloads" }),
+    14: Object.freeze({ one: "%lld new download", other: "%lld new downloads" }),
+});
+
+const utilityLabelTextTextAndCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
+    5: Object.freeze({ one: "%1$@ · %2$lld visit", other: "%1$@ · %2$lld visits" }),
+});
+
+const utilityTimeSectionTitleFormatCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
+    1: Object.freeze({ one: "%lld day ago", other: "%lld days ago" }),
+    2: Object.freeze({ one: "%lld week ago", other: "%lld weeks ago" }),
+});
+
 export function readIntent(reader: WireReader): Intent {
     const tag = reader.readTag();
     switch (tag) {
@@ -19016,129 +19159,130 @@ export function readIntent(reader: WireReader): Intent {
         case 171: return readOverwriteCloud(reader);
         case 172: return readPauseDownload(reader);
         case 173: return readPerformCommand(reader);
-        case 174: return readPerformSiteControlAction(reader);
-        case 175: return readPlaceImportTab(reader);
-        case 176: return readPlaceSiteControlTopAction(reader);
-        case 177: return readPrepareToClosePages(reader);
-        case 178: return readPrepareToCloseWindows(reader);
-        case 179: return readPrepareToQuit(reader);
-        case 180: return readPromoteTransientPage(reader);
-        case 181: return readPutAwayTabs(reader);
-        case 182: return readReadWebsiteData(reader);
-        case 183: return readReassignShortcut(reader);
-        case 184: return readRecordCloudFields(reader);
-        case 185: return readRecordDownloadTransfer(reader);
-        case 186: return readRecordPaletteChoice(reader);
-        case 187: return readRefreshFilterLists(reader);
-        case 188: return readRehostPage(reader);
-        case 189: return readReleasePage(reader);
-        case 190: return readRememberQuickWindowSpace(reader);
-        case 191: return readRememberWindowsForLaunch(reader);
-        case 192: return readRemoveCustomFilterList(reader);
-        case 193: return readRemoveDownload(reader);
-        case 194: return readRemoveHistoryAddress(reader);
-        case 195: return readRemoveLinkRoute(reader);
-        case 196: return readRemoveProfileDownloads(reader);
-        case 197: return readRemoveSearchProvider(reader);
-        case 198: return readRemoveSetupSpace(reader);
-        case 199: return readRemoveSiteControlTopAction(reader);
-        case 200: return readRenameFolder(reader);
-        case 201: return readRenameTab(reader);
-        case 202: return readReopenClosedTab(reader);
-        case 203: return readReorderSpaces(reader);
-        case 204: return readReplaceSavedAddress(reader);
-        case 205: return readReplaceSeedWithCloudRecords(reader);
-        case 206: return readReplaceWithCloudRecords(reader);
-        case 207: return readReportMemoryPressure(reader);
-        case 208: return readRequestCloudPull(reader);
-        case 209: return readRequestCloudSync(reader);
-        case 210: return readResetCloudTransport(reader);
-        case 211: return readResetPrivateBrowsing(reader);
-        case 212: return readResetSearchProviders(reader);
-        case 213: return readResetShortcut(reader);
-        case 214: return readResetShortcuts(reader);
-        case 215: return readResetSiteControlTopActions(reader);
-        case 216: return readResetSitePermission(reader);
-        case 217: return readResetSpacePermissions(reader);
-        case 218: return readResizeSplitColumns(reader);
-        case 219: return readRestartCloudSyncAfterAccountChange(reader);
-        case 220: return readRestartDownload(reader);
-        case 221: return readRestoreArchivedTab(reader);
-        case 222: return readRestoreClearedTabs(reader);
-        case 223: return readRestoreSearchCatalog(reader);
-        case 224: return readRestoreTabHistory(reader);
-        case 225: return readResumeDownload(reader);
-        case 226: return readRetryCloudSync(reader);
-        case 227: return readReturnToSavedAddress(reader);
-        case 228: return readReviewImport(reader);
-        case 229: return readSaveCloudEngineState(reader);
-        case 230: return readSaveSearchProvider(reader);
-        case 231: return readSelectDefaultEngine(reader);
-        case 232: return readSeparateImportSpace(reader);
-        case 233: return readSeparateSpace(reader);
-        case 234: return readSeparateSplits(reader);
-        case 235: return readSetAgentScripts(reader);
-        case 236: return readSetAgents(reader);
-        case 237: return readSetAppPreferences(reader);
-        case 238: return readSetBackgroundPageActivity(reader);
-        case 239: return readSetBrowsingPreferences(reader);
-        case 240: return readSetCloudSyncEnabled(reader);
-        case 241: return readSetContentBlockingLevel(reader);
-        case 242: return readSetCredentialPreferences(reader);
-        case 243: return readSetCustomFilterList(reader);
-        case 244: return readSetCustomFilters(reader);
-        case 245: return readSetDefaultPageZoom(reader);
-        case 246: return readSetDefaultSearch(reader);
-        case 247: return readSetDefaultSpace(reader);
-        case 248: return readSetDownloadDestination(reader);
-        case 249: return readSetFilterList(reader);
-        case 250: return readSetFolderColor(reader);
-        case 251: return readSetFolderGroup(reader);
-        case 252: return readSetFolderSymbol(reader);
-        case 253: return readSetHighFrameRate(reader);
-        case 254: return readSetLinkBehavior(reader);
-        case 255: return readSetPrivateSearch(reader);
-        case 256: return readSetSearchOption(reader);
-        case 257: return readSetSearchProviderEnabled(reader);
-        case 258: return readSetSearchShortcuts(reader);
-        case 259: return readSetSearchSuggestions(reader);
-        case 260: return readSetSeparatePinnedTabs(reader);
-        case 261: return readSetSiteContentBlocking(reader);
-        case 262: return readSetSiteZoom(reader);
-        case 263: return readSetSpaceAccess(reader);
-        case 264: return readSetSpaceBranding(reader);
-        case 265: return readSetSpaceDownloads(reader);
-        case 266: return readSetSpaceIdentity(reader);
-        case 267: return readSetSpaceSearch(reader);
-        case 268: return readSetSplitIcon(reader);
-        case 269: return readSetTranslationRule(reader);
-        case 270: return readSettleCloudOverwrite(reader);
-        case 271: return readShowAdjacentSpace(reader);
-        case 272: return readShowAdjacentTab(reader);
-        case 273: return readShowHistoryEntry(reader);
-        case 274: return readShowImportSpace(reader);
-        case 275: return readShowLeastRecentTab(reader);
-        case 276: return readShowMostRecentTab(reader);
-        case 277: return readShowSetupStep(reader);
-        case 278: return readShowSpace(reader);
-        case 279: return readShowStartPage(reader);
-        case 280: return readShowTab(reader);
-        case 281: return readSplitTabs(reader);
-        case 282: return readStageLink(reader);
-        case 283: return readStartCloudSync(reader);
-        case 284: return readStartSetup(reader);
-        case 285: return readStepHistory(reader);
-        case 286: return readStepSplitMember(reader);
-        case 287: return readStopAgentTab(reader);
-        case 288: return readStopAllAgents(reader);
-        case 289: return readSweepExpiredRecords(reader);
-        case 290: return readTakeReleaseNotes(reader);
-        case 291: return readTidyTabs(reader);
-        case 292: return readTintSplit(reader);
-        case 293: return readToggleImportSource(reader);
-        case 294: return readTogglePin(reader);
-        case 295: return readUnassignShortcut(reader);
-        case 296: return readUnblockElements(reader);
+        case 174: return readPerformDownloadRowAction(reader);
+        case 175: return readPerformSiteControlAction(reader);
+        case 176: return readPlaceImportTab(reader);
+        case 177: return readPlaceSiteControlTopAction(reader);
+        case 178: return readPrepareToClosePages(reader);
+        case 179: return readPrepareToCloseWindows(reader);
+        case 180: return readPrepareToQuit(reader);
+        case 181: return readPromoteTransientPage(reader);
+        case 182: return readPutAwayTabs(reader);
+        case 183: return readReadWebsiteData(reader);
+        case 184: return readReassignShortcut(reader);
+        case 185: return readRecordCloudFields(reader);
+        case 186: return readRecordDownloadTransfer(reader);
+        case 187: return readRecordPaletteChoice(reader);
+        case 188: return readRefreshFilterLists(reader);
+        case 189: return readRehostPage(reader);
+        case 190: return readReleasePage(reader);
+        case 191: return readRememberQuickWindowSpace(reader);
+        case 192: return readRememberWindowsForLaunch(reader);
+        case 193: return readRemoveCustomFilterList(reader);
+        case 194: return readRemoveDownload(reader);
+        case 195: return readRemoveHistoryAddress(reader);
+        case 196: return readRemoveLinkRoute(reader);
+        case 197: return readRemoveProfileDownloads(reader);
+        case 198: return readRemoveSearchProvider(reader);
+        case 199: return readRemoveSetupSpace(reader);
+        case 200: return readRemoveSiteControlTopAction(reader);
+        case 201: return readRenameFolder(reader);
+        case 202: return readRenameTab(reader);
+        case 203: return readReopenClosedTab(reader);
+        case 204: return readReorderSpaces(reader);
+        case 205: return readReplaceSavedAddress(reader);
+        case 206: return readReplaceSeedWithCloudRecords(reader);
+        case 207: return readReplaceWithCloudRecords(reader);
+        case 208: return readReportMemoryPressure(reader);
+        case 209: return readRequestCloudPull(reader);
+        case 210: return readRequestCloudSync(reader);
+        case 211: return readResetCloudTransport(reader);
+        case 212: return readResetPrivateBrowsing(reader);
+        case 213: return readResetSearchProviders(reader);
+        case 214: return readResetShortcut(reader);
+        case 215: return readResetShortcuts(reader);
+        case 216: return readResetSiteControlTopActions(reader);
+        case 217: return readResetSitePermission(reader);
+        case 218: return readResetSpacePermissions(reader);
+        case 219: return readResizeSplitColumns(reader);
+        case 220: return readRestartCloudSyncAfterAccountChange(reader);
+        case 221: return readRestartDownload(reader);
+        case 222: return readRestoreArchivedTab(reader);
+        case 223: return readRestoreClearedTabs(reader);
+        case 224: return readRestoreSearchCatalog(reader);
+        case 225: return readRestoreTabHistory(reader);
+        case 226: return readResumeDownload(reader);
+        case 227: return readRetryCloudSync(reader);
+        case 228: return readReturnToSavedAddress(reader);
+        case 229: return readReviewImport(reader);
+        case 230: return readSaveCloudEngineState(reader);
+        case 231: return readSaveSearchProvider(reader);
+        case 232: return readSelectDefaultEngine(reader);
+        case 233: return readSeparateImportSpace(reader);
+        case 234: return readSeparateSpace(reader);
+        case 235: return readSeparateSplits(reader);
+        case 236: return readSetAgentScripts(reader);
+        case 237: return readSetAgents(reader);
+        case 238: return readSetAppPreferences(reader);
+        case 239: return readSetBackgroundPageActivity(reader);
+        case 240: return readSetBrowsingPreferences(reader);
+        case 241: return readSetCloudSyncEnabled(reader);
+        case 242: return readSetContentBlockingLevel(reader);
+        case 243: return readSetCredentialPreferences(reader);
+        case 244: return readSetCustomFilterList(reader);
+        case 245: return readSetCustomFilters(reader);
+        case 246: return readSetDefaultPageZoom(reader);
+        case 247: return readSetDefaultSearch(reader);
+        case 248: return readSetDefaultSpace(reader);
+        case 249: return readSetDownloadDestination(reader);
+        case 250: return readSetFilterList(reader);
+        case 251: return readSetFolderColor(reader);
+        case 252: return readSetFolderGroup(reader);
+        case 253: return readSetFolderSymbol(reader);
+        case 254: return readSetHighFrameRate(reader);
+        case 255: return readSetLinkBehavior(reader);
+        case 256: return readSetPrivateSearch(reader);
+        case 257: return readSetSearchOption(reader);
+        case 258: return readSetSearchProviderEnabled(reader);
+        case 259: return readSetSearchShortcuts(reader);
+        case 260: return readSetSearchSuggestions(reader);
+        case 261: return readSetSeparatePinnedTabs(reader);
+        case 262: return readSetSiteContentBlocking(reader);
+        case 263: return readSetSiteZoom(reader);
+        case 264: return readSetSpaceAccess(reader);
+        case 265: return readSetSpaceBranding(reader);
+        case 266: return readSetSpaceDownloads(reader);
+        case 267: return readSetSpaceIdentity(reader);
+        case 268: return readSetSpaceSearch(reader);
+        case 269: return readSetSplitIcon(reader);
+        case 270: return readSetTranslationRule(reader);
+        case 271: return readSettleCloudOverwrite(reader);
+        case 272: return readShowAdjacentSpace(reader);
+        case 273: return readShowAdjacentTab(reader);
+        case 274: return readShowHistoryEntry(reader);
+        case 275: return readShowImportSpace(reader);
+        case 276: return readShowLeastRecentTab(reader);
+        case 277: return readShowMostRecentTab(reader);
+        case 278: return readShowSetupStep(reader);
+        case 279: return readShowSpace(reader);
+        case 280: return readShowStartPage(reader);
+        case 281: return readShowTab(reader);
+        case 282: return readSplitTabs(reader);
+        case 283: return readStageLink(reader);
+        case 284: return readStartCloudSync(reader);
+        case 285: return readStartSetup(reader);
+        case 286: return readStepHistory(reader);
+        case 287: return readStepSplitMember(reader);
+        case 288: return readStopAgentTab(reader);
+        case 289: return readStopAllAgents(reader);
+        case 290: return readSweepExpiredRecords(reader);
+        case 291: return readTakeReleaseNotes(reader);
+        case 292: return readTidyTabs(reader);
+        case 293: return readTintSplit(reader);
+        case 294: return readToggleImportSource(reader);
+        case 295: return readTogglePin(reader);
+        case 296: return readUnassignShortcut(reader);
+        case 297: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -19319,129 +19463,130 @@ export function writeIntent(writer: WireWriter, value: Intent): void {
         case "OverwriteCloud": writer.writeTag(171); writeOverwriteCloud(writer, value); break;
         case "PauseDownload": writer.writeTag(172); writePauseDownload(writer, value); break;
         case "PerformCommand": writer.writeTag(173); writePerformCommand(writer, value); break;
-        case "PerformSiteControlAction": writer.writeTag(174); writePerformSiteControlAction(writer, value); break;
-        case "PlaceImportTab": writer.writeTag(175); writePlaceImportTab(writer, value); break;
-        case "PlaceSiteControlTopAction": writer.writeTag(176); writePlaceSiteControlTopAction(writer, value); break;
-        case "PrepareToClosePages": writer.writeTag(177); writePrepareToClosePages(writer, value); break;
-        case "PrepareToCloseWindows": writer.writeTag(178); writePrepareToCloseWindows(writer, value); break;
-        case "PrepareToQuit": writer.writeTag(179); writePrepareToQuit(writer, value); break;
-        case "PromoteTransientPage": writer.writeTag(180); writePromoteTransientPage(writer, value); break;
-        case "PutAwayTabs": writer.writeTag(181); writePutAwayTabs(writer, value); break;
-        case "ReadWebsiteData": writer.writeTag(182); writeReadWebsiteData(writer, value); break;
-        case "ReassignShortcut": writer.writeTag(183); writeReassignShortcut(writer, value); break;
-        case "RecordCloudFields": writer.writeTag(184); writeRecordCloudFields(writer, value); break;
-        case "RecordDownloadTransfer": writer.writeTag(185); writeRecordDownloadTransfer(writer, value); break;
-        case "RecordPaletteChoice": writer.writeTag(186); writeRecordPaletteChoice(writer, value); break;
-        case "RefreshFilterLists": writer.writeTag(187); writeRefreshFilterLists(writer, value); break;
-        case "RehostPage": writer.writeTag(188); writeRehostPage(writer, value); break;
-        case "ReleasePage": writer.writeTag(189); writeReleasePage(writer, value); break;
-        case "RememberQuickWindowSpace": writer.writeTag(190); writeRememberQuickWindowSpace(writer, value); break;
-        case "RememberWindowsForLaunch": writer.writeTag(191); writeRememberWindowsForLaunch(writer, value); break;
-        case "RemoveCustomFilterList": writer.writeTag(192); writeRemoveCustomFilterList(writer, value); break;
-        case "RemoveDownload": writer.writeTag(193); writeRemoveDownload(writer, value); break;
-        case "RemoveHistoryAddress": writer.writeTag(194); writeRemoveHistoryAddress(writer, value); break;
-        case "RemoveLinkRoute": writer.writeTag(195); writeRemoveLinkRoute(writer, value); break;
-        case "RemoveProfileDownloads": writer.writeTag(196); writeRemoveProfileDownloads(writer, value); break;
-        case "RemoveSearchProvider": writer.writeTag(197); writeRemoveSearchProvider(writer, value); break;
-        case "RemoveSetupSpace": writer.writeTag(198); writeRemoveSetupSpace(writer, value); break;
-        case "RemoveSiteControlTopAction": writer.writeTag(199); writeRemoveSiteControlTopAction(writer, value); break;
-        case "RenameFolder": writer.writeTag(200); writeRenameFolder(writer, value); break;
-        case "RenameTab": writer.writeTag(201); writeRenameTab(writer, value); break;
-        case "ReopenClosedTab": writer.writeTag(202); writeReopenClosedTab(writer, value); break;
-        case "ReorderSpaces": writer.writeTag(203); writeReorderSpaces(writer, value); break;
-        case "ReplaceSavedAddress": writer.writeTag(204); writeReplaceSavedAddress(writer, value); break;
-        case "ReplaceSeedWithCloudRecords": writer.writeTag(205); writeReplaceSeedWithCloudRecords(writer, value); break;
-        case "ReplaceWithCloudRecords": writer.writeTag(206); writeReplaceWithCloudRecords(writer, value); break;
-        case "ReportMemoryPressure": writer.writeTag(207); writeReportMemoryPressure(writer, value); break;
-        case "RequestCloudPull": writer.writeTag(208); writeRequestCloudPull(writer, value); break;
-        case "RequestCloudSync": writer.writeTag(209); writeRequestCloudSync(writer, value); break;
-        case "ResetCloudTransport": writer.writeTag(210); writeResetCloudTransport(writer, value); break;
-        case "ResetPrivateBrowsing": writer.writeTag(211); writeResetPrivateBrowsing(writer, value); break;
-        case "ResetSearchProviders": writer.writeTag(212); writeResetSearchProviders(writer, value); break;
-        case "ResetShortcut": writer.writeTag(213); writeResetShortcut(writer, value); break;
-        case "ResetShortcuts": writer.writeTag(214); writeResetShortcuts(writer, value); break;
-        case "ResetSiteControlTopActions": writer.writeTag(215); writeResetSiteControlTopActions(writer, value); break;
-        case "ResetSitePermission": writer.writeTag(216); writeResetSitePermission(writer, value); break;
-        case "ResetSpacePermissions": writer.writeTag(217); writeResetSpacePermissions(writer, value); break;
-        case "ResizeSplitColumns": writer.writeTag(218); writeResizeSplitColumns(writer, value); break;
-        case "RestartCloudSyncAfterAccountChange": writer.writeTag(219); writeRestartCloudSyncAfterAccountChange(writer, value); break;
-        case "RestartDownload": writer.writeTag(220); writeRestartDownload(writer, value); break;
-        case "RestoreArchivedTab": writer.writeTag(221); writeRestoreArchivedTab(writer, value); break;
-        case "RestoreClearedTabs": writer.writeTag(222); writeRestoreClearedTabs(writer, value); break;
-        case "RestoreSearchCatalog": writer.writeTag(223); writeRestoreSearchCatalog(writer, value); break;
-        case "RestoreTabHistory": writer.writeTag(224); writeRestoreTabHistory(writer, value); break;
-        case "ResumeDownload": writer.writeTag(225); writeResumeDownload(writer, value); break;
-        case "RetryCloudSync": writer.writeTag(226); writeRetryCloudSync(writer, value); break;
-        case "ReturnToSavedAddress": writer.writeTag(227); writeReturnToSavedAddress(writer, value); break;
-        case "ReviewImport": writer.writeTag(228); writeReviewImport(writer, value); break;
-        case "SaveCloudEngineState": writer.writeTag(229); writeSaveCloudEngineState(writer, value); break;
-        case "SaveSearchProvider": writer.writeTag(230); writeSaveSearchProvider(writer, value); break;
-        case "SelectDefaultEngine": writer.writeTag(231); writeSelectDefaultEngine(writer, value); break;
-        case "SeparateImportSpace": writer.writeTag(232); writeSeparateImportSpace(writer, value); break;
-        case "SeparateSpace": writer.writeTag(233); writeSeparateSpace(writer, value); break;
-        case "SeparateSplits": writer.writeTag(234); writeSeparateSplits(writer, value); break;
-        case "SetAgentScripts": writer.writeTag(235); writeSetAgentScripts(writer, value); break;
-        case "SetAgents": writer.writeTag(236); writeSetAgents(writer, value); break;
-        case "SetAppPreferences": writer.writeTag(237); writeSetAppPreferences(writer, value); break;
-        case "SetBackgroundPageActivity": writer.writeTag(238); writeSetBackgroundPageActivity(writer, value); break;
-        case "SetBrowsingPreferences": writer.writeTag(239); writeSetBrowsingPreferences(writer, value); break;
-        case "SetCloudSyncEnabled": writer.writeTag(240); writeSetCloudSyncEnabled(writer, value); break;
-        case "SetContentBlockingLevel": writer.writeTag(241); writeSetContentBlockingLevel(writer, value); break;
-        case "SetCredentialPreferences": writer.writeTag(242); writeSetCredentialPreferences(writer, value); break;
-        case "SetCustomFilterList": writer.writeTag(243); writeSetCustomFilterList(writer, value); break;
-        case "SetCustomFilters": writer.writeTag(244); writeSetCustomFilters(writer, value); break;
-        case "SetDefaultPageZoom": writer.writeTag(245); writeSetDefaultPageZoom(writer, value); break;
-        case "SetDefaultSearch": writer.writeTag(246); writeSetDefaultSearch(writer, value); break;
-        case "SetDefaultSpace": writer.writeTag(247); writeSetDefaultSpace(writer, value); break;
-        case "SetDownloadDestination": writer.writeTag(248); writeSetDownloadDestination(writer, value); break;
-        case "SetFilterList": writer.writeTag(249); writeSetFilterList(writer, value); break;
-        case "SetFolderColor": writer.writeTag(250); writeSetFolderColor(writer, value); break;
-        case "SetFolderGroup": writer.writeTag(251); writeSetFolderGroup(writer, value); break;
-        case "SetFolderSymbol": writer.writeTag(252); writeSetFolderSymbol(writer, value); break;
-        case "SetHighFrameRate": writer.writeTag(253); writeSetHighFrameRate(writer, value); break;
-        case "SetLinkBehavior": writer.writeTag(254); writeSetLinkBehavior(writer, value); break;
-        case "SetPrivateSearch": writer.writeTag(255); writeSetPrivateSearch(writer, value); break;
-        case "SetSearchOption": writer.writeTag(256); writeSetSearchOption(writer, value); break;
-        case "SetSearchProviderEnabled": writer.writeTag(257); writeSetSearchProviderEnabled(writer, value); break;
-        case "SetSearchShortcuts": writer.writeTag(258); writeSetSearchShortcuts(writer, value); break;
-        case "SetSearchSuggestions": writer.writeTag(259); writeSetSearchSuggestions(writer, value); break;
-        case "SetSeparatePinnedTabs": writer.writeTag(260); writeSetSeparatePinnedTabs(writer, value); break;
-        case "SetSiteContentBlocking": writer.writeTag(261); writeSetSiteContentBlocking(writer, value); break;
-        case "SetSiteZoom": writer.writeTag(262); writeSetSiteZoom(writer, value); break;
-        case "SetSpaceAccess": writer.writeTag(263); writeSetSpaceAccess(writer, value); break;
-        case "SetSpaceBranding": writer.writeTag(264); writeSetSpaceBranding(writer, value); break;
-        case "SetSpaceDownloads": writer.writeTag(265); writeSetSpaceDownloads(writer, value); break;
-        case "SetSpaceIdentity": writer.writeTag(266); writeSetSpaceIdentity(writer, value); break;
-        case "SetSpaceSearch": writer.writeTag(267); writeSetSpaceSearch(writer, value); break;
-        case "SetSplitIcon": writer.writeTag(268); writeSetSplitIcon(writer, value); break;
-        case "SetTranslationRule": writer.writeTag(269); writeSetTranslationRule(writer, value); break;
-        case "SettleCloudOverwrite": writer.writeTag(270); writeSettleCloudOverwrite(writer, value); break;
-        case "ShowAdjacentSpace": writer.writeTag(271); writeShowAdjacentSpace(writer, value); break;
-        case "ShowAdjacentTab": writer.writeTag(272); writeShowAdjacentTab(writer, value); break;
-        case "ShowHistoryEntry": writer.writeTag(273); writeShowHistoryEntry(writer, value); break;
-        case "ShowImportSpace": writer.writeTag(274); writeShowImportSpace(writer, value); break;
-        case "ShowLeastRecentTab": writer.writeTag(275); writeShowLeastRecentTab(writer, value); break;
-        case "ShowMostRecentTab": writer.writeTag(276); writeShowMostRecentTab(writer, value); break;
-        case "ShowSetupStep": writer.writeTag(277); writeShowSetupStep(writer, value); break;
-        case "ShowSpace": writer.writeTag(278); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(279); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(280); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(281); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(282); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(283); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(284); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(285); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(286); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(287); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(288); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(289); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(290); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(291); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(292); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(293); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(294); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(295); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(296); writeUnblockElements(writer, value); break;
+        case "PerformDownloadRowAction": writer.writeTag(174); writePerformDownloadRowAction(writer, value); break;
+        case "PerformSiteControlAction": writer.writeTag(175); writePerformSiteControlAction(writer, value); break;
+        case "PlaceImportTab": writer.writeTag(176); writePlaceImportTab(writer, value); break;
+        case "PlaceSiteControlTopAction": writer.writeTag(177); writePlaceSiteControlTopAction(writer, value); break;
+        case "PrepareToClosePages": writer.writeTag(178); writePrepareToClosePages(writer, value); break;
+        case "PrepareToCloseWindows": writer.writeTag(179); writePrepareToCloseWindows(writer, value); break;
+        case "PrepareToQuit": writer.writeTag(180); writePrepareToQuit(writer, value); break;
+        case "PromoteTransientPage": writer.writeTag(181); writePromoteTransientPage(writer, value); break;
+        case "PutAwayTabs": writer.writeTag(182); writePutAwayTabs(writer, value); break;
+        case "ReadWebsiteData": writer.writeTag(183); writeReadWebsiteData(writer, value); break;
+        case "ReassignShortcut": writer.writeTag(184); writeReassignShortcut(writer, value); break;
+        case "RecordCloudFields": writer.writeTag(185); writeRecordCloudFields(writer, value); break;
+        case "RecordDownloadTransfer": writer.writeTag(186); writeRecordDownloadTransfer(writer, value); break;
+        case "RecordPaletteChoice": writer.writeTag(187); writeRecordPaletteChoice(writer, value); break;
+        case "RefreshFilterLists": writer.writeTag(188); writeRefreshFilterLists(writer, value); break;
+        case "RehostPage": writer.writeTag(189); writeRehostPage(writer, value); break;
+        case "ReleasePage": writer.writeTag(190); writeReleasePage(writer, value); break;
+        case "RememberQuickWindowSpace": writer.writeTag(191); writeRememberQuickWindowSpace(writer, value); break;
+        case "RememberWindowsForLaunch": writer.writeTag(192); writeRememberWindowsForLaunch(writer, value); break;
+        case "RemoveCustomFilterList": writer.writeTag(193); writeRemoveCustomFilterList(writer, value); break;
+        case "RemoveDownload": writer.writeTag(194); writeRemoveDownload(writer, value); break;
+        case "RemoveHistoryAddress": writer.writeTag(195); writeRemoveHistoryAddress(writer, value); break;
+        case "RemoveLinkRoute": writer.writeTag(196); writeRemoveLinkRoute(writer, value); break;
+        case "RemoveProfileDownloads": writer.writeTag(197); writeRemoveProfileDownloads(writer, value); break;
+        case "RemoveSearchProvider": writer.writeTag(198); writeRemoveSearchProvider(writer, value); break;
+        case "RemoveSetupSpace": writer.writeTag(199); writeRemoveSetupSpace(writer, value); break;
+        case "RemoveSiteControlTopAction": writer.writeTag(200); writeRemoveSiteControlTopAction(writer, value); break;
+        case "RenameFolder": writer.writeTag(201); writeRenameFolder(writer, value); break;
+        case "RenameTab": writer.writeTag(202); writeRenameTab(writer, value); break;
+        case "ReopenClosedTab": writer.writeTag(203); writeReopenClosedTab(writer, value); break;
+        case "ReorderSpaces": writer.writeTag(204); writeReorderSpaces(writer, value); break;
+        case "ReplaceSavedAddress": writer.writeTag(205); writeReplaceSavedAddress(writer, value); break;
+        case "ReplaceSeedWithCloudRecords": writer.writeTag(206); writeReplaceSeedWithCloudRecords(writer, value); break;
+        case "ReplaceWithCloudRecords": writer.writeTag(207); writeReplaceWithCloudRecords(writer, value); break;
+        case "ReportMemoryPressure": writer.writeTag(208); writeReportMemoryPressure(writer, value); break;
+        case "RequestCloudPull": writer.writeTag(209); writeRequestCloudPull(writer, value); break;
+        case "RequestCloudSync": writer.writeTag(210); writeRequestCloudSync(writer, value); break;
+        case "ResetCloudTransport": writer.writeTag(211); writeResetCloudTransport(writer, value); break;
+        case "ResetPrivateBrowsing": writer.writeTag(212); writeResetPrivateBrowsing(writer, value); break;
+        case "ResetSearchProviders": writer.writeTag(213); writeResetSearchProviders(writer, value); break;
+        case "ResetShortcut": writer.writeTag(214); writeResetShortcut(writer, value); break;
+        case "ResetShortcuts": writer.writeTag(215); writeResetShortcuts(writer, value); break;
+        case "ResetSiteControlTopActions": writer.writeTag(216); writeResetSiteControlTopActions(writer, value); break;
+        case "ResetSitePermission": writer.writeTag(217); writeResetSitePermission(writer, value); break;
+        case "ResetSpacePermissions": writer.writeTag(218); writeResetSpacePermissions(writer, value); break;
+        case "ResizeSplitColumns": writer.writeTag(219); writeResizeSplitColumns(writer, value); break;
+        case "RestartCloudSyncAfterAccountChange": writer.writeTag(220); writeRestartCloudSyncAfterAccountChange(writer, value); break;
+        case "RestartDownload": writer.writeTag(221); writeRestartDownload(writer, value); break;
+        case "RestoreArchivedTab": writer.writeTag(222); writeRestoreArchivedTab(writer, value); break;
+        case "RestoreClearedTabs": writer.writeTag(223); writeRestoreClearedTabs(writer, value); break;
+        case "RestoreSearchCatalog": writer.writeTag(224); writeRestoreSearchCatalog(writer, value); break;
+        case "RestoreTabHistory": writer.writeTag(225); writeRestoreTabHistory(writer, value); break;
+        case "ResumeDownload": writer.writeTag(226); writeResumeDownload(writer, value); break;
+        case "RetryCloudSync": writer.writeTag(227); writeRetryCloudSync(writer, value); break;
+        case "ReturnToSavedAddress": writer.writeTag(228); writeReturnToSavedAddress(writer, value); break;
+        case "ReviewImport": writer.writeTag(229); writeReviewImport(writer, value); break;
+        case "SaveCloudEngineState": writer.writeTag(230); writeSaveCloudEngineState(writer, value); break;
+        case "SaveSearchProvider": writer.writeTag(231); writeSaveSearchProvider(writer, value); break;
+        case "SelectDefaultEngine": writer.writeTag(232); writeSelectDefaultEngine(writer, value); break;
+        case "SeparateImportSpace": writer.writeTag(233); writeSeparateImportSpace(writer, value); break;
+        case "SeparateSpace": writer.writeTag(234); writeSeparateSpace(writer, value); break;
+        case "SeparateSplits": writer.writeTag(235); writeSeparateSplits(writer, value); break;
+        case "SetAgentScripts": writer.writeTag(236); writeSetAgentScripts(writer, value); break;
+        case "SetAgents": writer.writeTag(237); writeSetAgents(writer, value); break;
+        case "SetAppPreferences": writer.writeTag(238); writeSetAppPreferences(writer, value); break;
+        case "SetBackgroundPageActivity": writer.writeTag(239); writeSetBackgroundPageActivity(writer, value); break;
+        case "SetBrowsingPreferences": writer.writeTag(240); writeSetBrowsingPreferences(writer, value); break;
+        case "SetCloudSyncEnabled": writer.writeTag(241); writeSetCloudSyncEnabled(writer, value); break;
+        case "SetContentBlockingLevel": writer.writeTag(242); writeSetContentBlockingLevel(writer, value); break;
+        case "SetCredentialPreferences": writer.writeTag(243); writeSetCredentialPreferences(writer, value); break;
+        case "SetCustomFilterList": writer.writeTag(244); writeSetCustomFilterList(writer, value); break;
+        case "SetCustomFilters": writer.writeTag(245); writeSetCustomFilters(writer, value); break;
+        case "SetDefaultPageZoom": writer.writeTag(246); writeSetDefaultPageZoom(writer, value); break;
+        case "SetDefaultSearch": writer.writeTag(247); writeSetDefaultSearch(writer, value); break;
+        case "SetDefaultSpace": writer.writeTag(248); writeSetDefaultSpace(writer, value); break;
+        case "SetDownloadDestination": writer.writeTag(249); writeSetDownloadDestination(writer, value); break;
+        case "SetFilterList": writer.writeTag(250); writeSetFilterList(writer, value); break;
+        case "SetFolderColor": writer.writeTag(251); writeSetFolderColor(writer, value); break;
+        case "SetFolderGroup": writer.writeTag(252); writeSetFolderGroup(writer, value); break;
+        case "SetFolderSymbol": writer.writeTag(253); writeSetFolderSymbol(writer, value); break;
+        case "SetHighFrameRate": writer.writeTag(254); writeSetHighFrameRate(writer, value); break;
+        case "SetLinkBehavior": writer.writeTag(255); writeSetLinkBehavior(writer, value); break;
+        case "SetPrivateSearch": writer.writeTag(256); writeSetPrivateSearch(writer, value); break;
+        case "SetSearchOption": writer.writeTag(257); writeSetSearchOption(writer, value); break;
+        case "SetSearchProviderEnabled": writer.writeTag(258); writeSetSearchProviderEnabled(writer, value); break;
+        case "SetSearchShortcuts": writer.writeTag(259); writeSetSearchShortcuts(writer, value); break;
+        case "SetSearchSuggestions": writer.writeTag(260); writeSetSearchSuggestions(writer, value); break;
+        case "SetSeparatePinnedTabs": writer.writeTag(261); writeSetSeparatePinnedTabs(writer, value); break;
+        case "SetSiteContentBlocking": writer.writeTag(262); writeSetSiteContentBlocking(writer, value); break;
+        case "SetSiteZoom": writer.writeTag(263); writeSetSiteZoom(writer, value); break;
+        case "SetSpaceAccess": writer.writeTag(264); writeSetSpaceAccess(writer, value); break;
+        case "SetSpaceBranding": writer.writeTag(265); writeSetSpaceBranding(writer, value); break;
+        case "SetSpaceDownloads": writer.writeTag(266); writeSetSpaceDownloads(writer, value); break;
+        case "SetSpaceIdentity": writer.writeTag(267); writeSetSpaceIdentity(writer, value); break;
+        case "SetSpaceSearch": writer.writeTag(268); writeSetSpaceSearch(writer, value); break;
+        case "SetSplitIcon": writer.writeTag(269); writeSetSplitIcon(writer, value); break;
+        case "SetTranslationRule": writer.writeTag(270); writeSetTranslationRule(writer, value); break;
+        case "SettleCloudOverwrite": writer.writeTag(271); writeSettleCloudOverwrite(writer, value); break;
+        case "ShowAdjacentSpace": writer.writeTag(272); writeShowAdjacentSpace(writer, value); break;
+        case "ShowAdjacentTab": writer.writeTag(273); writeShowAdjacentTab(writer, value); break;
+        case "ShowHistoryEntry": writer.writeTag(274); writeShowHistoryEntry(writer, value); break;
+        case "ShowImportSpace": writer.writeTag(275); writeShowImportSpace(writer, value); break;
+        case "ShowLeastRecentTab": writer.writeTag(276); writeShowLeastRecentTab(writer, value); break;
+        case "ShowMostRecentTab": writer.writeTag(277); writeShowMostRecentTab(writer, value); break;
+        case "ShowSetupStep": writer.writeTag(278); writeShowSetupStep(writer, value); break;
+        case "ShowSpace": writer.writeTag(279); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(280); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(281); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(282); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(283); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(284); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(285); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(286); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(287); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(288); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(289); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(290); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(291); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(292); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(293); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(294); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(295); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(296); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(297); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -20596,9 +20741,7 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
             break;
         }
         case "DownloadBadge": {
-            const answer = value as QueryAnswers["DownloadBadge"];
-            writeDownloadBadgeState(writer, answer);
-            break;
+            throw new Error("DownloadBadge answer is receive-only and cannot be written.");
         }
         case "DownloadRisk": {
             const answer = value as QueryAnswers["DownloadRisk"];
@@ -21005,9 +21148,7 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
             break;
         }
         case "UtilityList": {
-            const answer = value as QueryAnswers["UtilityList"];
-            writeUtilityListAnswer(writer, answer);
-            break;
+            throw new Error("UtilityList answer is receive-only and cannot be written.");
         }
         case "WearHouseCrest": {
             const answer = value as QueryAnswers["WearHouseCrest"];
@@ -22009,6 +22150,135 @@ export function writePlatformAction(writer: WireWriter, value: PlatformAction): 
     }
 }
 
+export function readUtilityListAnswer(reader: WireReader): UtilityListAnswer {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readUtilityListEmpty(reader);
+        case 1: return readUtilityListSections(reader);
+        default: throw new Error(`Unknown UtilityListAnswer tag ${tag}.`);
+    }
+}
+
+export function readUtilityListRow(reader: WireReader): UtilityListRow {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readArchiveUtilityRow(reader);
+        case 1: return readDownloadUtilityRow(reader);
+        case 2: return readHistoryUtilityRow(reader);
+        default: throw new Error(`Unknown UtilityListRow tag ${tag}.`);
+    }
+}
+
+export function readUtilityText(reader: WireReader, depth = 0): string {
+    if (depth > 8)
+        throw new Error(`UtilityText nesting depth ${depth} exceeds maximum 8.`);
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readArchiveReason(reader).title;
+        case 1: {
+            const bytes = reader.readInt64();
+            const style = readByteSizeStyle(reader);
+            return textFormat.byteSize(bytes, style);
+        }
+        case 2: {
+            const value = readUtilityLabel(reader);
+            const count = reader.readInt32();
+            const forms = utilityLabelTextCountPlurals[value.tag];
+            if (forms === undefined)
+                throw new Error(`UtilityLabel ${value.name} does not take a count.`);
+            return textFormat.plural(forms, count, [count]);
+        }
+        case 3: {
+            const date = reader.readDate();
+            const style = readDateTextStyle(reader);
+            return textFormat.date(date, style);
+        }
+        case 4: return readDownloadDestination(reader).title;
+        case 5: return readDownloadFailure(reader).message;
+        case 6: {
+            const value = readDownloadPhase(reader);
+            const text = value.title;
+            if (text === null || text.includes("%lld") || text.includes("%@"))
+                throw new Error(`DownloadPhase ${value.name} has no plain title.`);
+            return text;
+        }
+        case 7: {
+            const duration = reader.readDuration();
+            const style = readDurationTextStyle(reader);
+            return textFormat.duration(duration, style);
+        }
+        case 8: {
+            const value = readUtilityLabel(reader);
+            const argument = readUtilityText(reader, depth + 1);
+            const template = value.text;
+            if (template.split("%@").length - 1 !== 1 || template.includes("%lld"))
+                throw new Error(`UtilityLabel ${value.name} does not take a text argument.`);
+            return textFormat.format(template, [argument]);
+        }
+        case 9: {
+            const style = readTextJoinStyle(reader);
+            const parts = reader.readList(() => readUtilityText(reader, depth + 1));
+            return textFormat.join(style, parts);
+        }
+        case 10: {
+            const value = readUtilityLabel(reader);
+            if (value.text.includes("%lld") || value.text.includes("%@"))
+                throw new Error(`UtilityLabel ${value.name} has no plain text.`);
+            return value.text;
+        }
+        case 11: return reader.readString();
+        case 12: {
+            const value = readUtilityLabel(reader);
+            const argument = readUtilityText(reader, depth + 1);
+            const count = reader.readInt32();
+            const forms = utilityLabelTextTextAndCountPlurals[value.tag];
+            if (forms === undefined)
+                throw new Error(`UtilityLabel ${value.name} does not take text and a count.`);
+            return textFormat.plural(forms, count, [argument, count]);
+        }
+        case 13: {
+            const value = reader.readDouble();
+            const style = readNumberTextStyle(reader);
+            return textFormat.number(value, style);
+        }
+        case 14: {
+            const value = readUtilityLabel(reader);
+            const first = readUtilityText(reader, depth + 1);
+            const second = readUtilityText(reader, depth + 1);
+            const template = value.text;
+            if (template.split("%@").length - 1 !== 2 || template.includes("%lld"))
+                throw new Error(`UtilityLabel ${value.name} does not take two text arguments.`);
+            return textFormat.format(template, [first, second]);
+        }
+        case 15: return readUtilitySurface(reader).emptyDescription;
+        case 16: return readUtilitySurface(reader).emptyTitle;
+        case 17: {
+            const value = readUtilitySurface(reader);
+            const argument = readUtilityText(reader, depth + 1);
+            const template = value.noResultsFormat;
+            if (template.split("%@").length - 1 !== 1 || template.includes("%lld"))
+                throw new Error(`UtilitySurface ${value.name} does not take a text argument.`);
+            return textFormat.format(template, [argument]);
+        }
+        case 18: {
+            const value = readUtilityTimeSection(reader);
+            const count = reader.readInt32();
+            const forms = utilityTimeSectionTitleFormatCountPlurals[value.tag];
+            if (forms === undefined)
+                throw new Error(`UtilityTimeSection ${value.name} does not take a count.`);
+            return textFormat.plural(forms, count, [count]);
+        }
+        case 19: {
+            const value = readUtilityTimeSection(reader);
+            const text = value.title;
+            if (text === null || text.includes("%lld") || text.includes("%@"))
+                throw new Error(`UtilityTimeSection ${value.name} has no plain title.`);
+            return text;
+        }
+        default: throw new Error(`Unknown UtilityText tag ${tag}.`);
+    }
+}
+
 export function readImportWorkspace(reader: WireReader): ImportWorkspace {
     const tag = reader.readTag();
     switch (tag) {
@@ -22076,41 +22346,41 @@ export function readSessionIntent(reader: WireReader): SessionIntent {
         case 164: return readOpenAddress(reader);
         case 166: return readOpenLinkInSplit(reader);
         case 168: return readOpenTab(reader);
-        case 180: return readPromoteTransientPage(reader);
-        case 181: return readPutAwayTabs(reader);
-        case 194: return readRemoveHistoryAddress(reader);
-        case 200: return readRenameFolder(reader);
-        case 201: return readRenameTab(reader);
-        case 202: return readReopenClosedTab(reader);
-        case 203: return readReorderSpaces(reader);
-        case 204: return readReplaceSavedAddress(reader);
-        case 211: return readResetPrivateBrowsing(reader);
-        case 221: return readRestoreArchivedTab(reader);
-        case 222: return readRestoreClearedTabs(reader);
-        case 227: return readReturnToSavedAddress(reader);
-        case 233: return readSeparateSpace(reader);
-        case 234: return readSeparateSplits(reader);
-        case 237: return readSetAppPreferences(reader);
-        case 239: return readSetBrowsingPreferences(reader);
-        case 242: return readSetCredentialPreferences(reader);
-        case 247: return readSetDefaultSpace(reader);
-        case 250: return readSetFolderColor(reader);
-        case 251: return readSetFolderGroup(reader);
-        case 252: return readSetFolderSymbol(reader);
-        case 260: return readSetSeparatePinnedTabs(reader);
-        case 263: return readSetSpaceAccess(reader);
-        case 264: return readSetSpaceBranding(reader);
-        case 266: return readSetSpaceIdentity(reader);
-        case 267: return readSetSpaceSearch(reader);
-        case 268: return readSetSplitIcon(reader);
-        case 269: return readSetTranslationRule(reader);
-        case 279: return readShowStartPage(reader);
-        case 281: return readSplitTabs(reader);
-        case 286: return readStepSplitMember(reader);
-        case 289: return readSweepExpiredRecords(reader);
-        case 291: return readTidyTabs(reader);
-        case 292: return readTintSplit(reader);
-        case 294: return readTogglePin(reader);
+        case 181: return readPromoteTransientPage(reader);
+        case 182: return readPutAwayTabs(reader);
+        case 195: return readRemoveHistoryAddress(reader);
+        case 201: return readRenameFolder(reader);
+        case 202: return readRenameTab(reader);
+        case 203: return readReopenClosedTab(reader);
+        case 204: return readReorderSpaces(reader);
+        case 205: return readReplaceSavedAddress(reader);
+        case 212: return readResetPrivateBrowsing(reader);
+        case 222: return readRestoreArchivedTab(reader);
+        case 223: return readRestoreClearedTabs(reader);
+        case 228: return readReturnToSavedAddress(reader);
+        case 234: return readSeparateSpace(reader);
+        case 235: return readSeparateSplits(reader);
+        case 238: return readSetAppPreferences(reader);
+        case 240: return readSetBrowsingPreferences(reader);
+        case 243: return readSetCredentialPreferences(reader);
+        case 248: return readSetDefaultSpace(reader);
+        case 251: return readSetFolderColor(reader);
+        case 252: return readSetFolderGroup(reader);
+        case 253: return readSetFolderSymbol(reader);
+        case 261: return readSetSeparatePinnedTabs(reader);
+        case 264: return readSetSpaceAccess(reader);
+        case 265: return readSetSpaceBranding(reader);
+        case 267: return readSetSpaceIdentity(reader);
+        case 268: return readSetSpaceSearch(reader);
+        case 269: return readSetSplitIcon(reader);
+        case 270: return readSetTranslationRule(reader);
+        case 280: return readShowStartPage(reader);
+        case 282: return readSplitTabs(reader);
+        case 287: return readStepSplitMember(reader);
+        case 290: return readSweepExpiredRecords(reader);
+        case 292: return readTidyTabs(reader);
+        case 293: return readTintSplit(reader);
+        case 295: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -23089,6 +23359,19 @@ export function writeArchiveTransientPage(writer: WireWriter, value: ArchiveTran
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.pageId);
     writer.writeGuid(value.spaceId);
+}
+
+export function readArchiveUtilityRow(reader: WireReader): ArchiveUtilityRow {
+    const id = reader.readGuid();
+    const date = reader.readDate();
+    const title = reader.readString();
+    const subtitle = readUtilityText(reader);
+    const subtitleSymbol = reader.readString();
+    const subtitleTone = (reader.readPresence() ? readStatusTone(reader) : null);
+    const accessibilityLabel = readUtilityText(reader);
+    const trailingSymbol = reader.readString();
+    const archivedTab = readArchivedTabState(reader);
+    return { $kind: "ArchiveUtilityRow", id, date, title, subtitle, subtitleSymbol, subtitleTone, accessibilityLabel, trailingSymbol, archivedTab };
 }
 
 export function readArchivedPageHistory(reader: WireReader): ArchivedPageHistory {
@@ -26300,38 +26583,10 @@ export function readDownloadBadgeState(reader: WireReader): DownloadBadgeState {
     const progress = (reader.readPresence() ? reader.readDouble() : null);
     const usesDangerTint = reader.readBool();
     const fanSymbol = reader.readString();
-    const downloadsCountLabel = reader.readString();
-    const newDownloadsLabel = (reader.readPresence() ? reader.readString() : null);
-    return { totalCount, newCount, displayedCount, newestUnacknowledgedId, isTransferring, hasLive, needsAttention, progress, usesDangerTint, fanSymbol, downloadsCountLabel, newDownloadsLabel };
-}
-export function writeDownloadBadgeState(writer: WireWriter, value: DownloadBadgeState): void {
-    writer.writeInt32(value.totalCount);
-    writer.writeInt32(value.newCount);
-    writer.writeInt32(value.displayedCount);
-    if (value.newestUnacknowledgedId !== null && value.newestUnacknowledgedId !== undefined) {
-        writer.writePresence(true);
-        writer.writeGuid(value.newestUnacknowledgedId);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.isTransferring);
-    writer.writeBool(value.hasLive);
-    writer.writeBool(value.needsAttention);
-    if (value.progress !== null && value.progress !== undefined) {
-        writer.writePresence(true);
-        writer.writeDouble(value.progress);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.usesDangerTint);
-    writer.writeString(value.fanSymbol);
-    writer.writeString(value.downloadsCountLabel);
-    if (value.newDownloadsLabel !== null && value.newDownloadsLabel !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.newDownloadsLabel);
-    } else {
-        writer.writePresence(false);
-    }
+    const downloadsCountLabel = readUtilityText(reader);
+    const expandedAccessibilityValue = readUtilityText(reader);
+    const collapsedAccessibilityValue = readUtilityText(reader);
+    return { totalCount, newCount, displayedCount, newestUnacknowledgedId, isTransferring, hasLive, needsAttention, progress, usesDangerTint, fanSymbol, downloadsCountLabel, expandedAccessibilityValue, collapsedAccessibilityValue };
 }
 
 export function readDownloadDestinationAsked(reader: WireReader): DownloadDestinationAsked {
@@ -26457,65 +26712,20 @@ export function readDownloadRowPresentation(reader: WireReader): DownloadRowPres
     const fileKind = readDownloadFileKind(reader);
     const phaseSymbol = (reader.readPresence() ? reader.readString() : null);
     const phaseTone = (reader.readPresence() ? readStatusTone(reader) : null);
-    const statusText = reader.readString();
-    const primaryText = reader.readString();
-    const secondaryText = (reader.readPresence() ? reader.readString() : null);
+    const statusText = readUtilityText(reader);
+    const primaryText = readUtilityText(reader);
+    const secondaryText = (reader.readPresence() ? readUtilityText(reader) : null);
     const primaryNeedsAttention = reader.readBool();
     const secondaryNeedsAttention = reader.readBool();
     const allowsInlineLayout = reader.readBool();
-    const accessibilitySummary = reader.readString();
+    const accessibilityLabel = readUtilityText(reader);
+    const accessibilitySummary = readUtilityText(reader);
     const secondaryAction = (reader.readPresence() ? readDownloadRowAction(reader) : null);
     const primaryAction = readDownloadRowAction(reader);
     const finishedDestinations = reader.readList(() => readDownloadDestination(reader));
     const primaryDestination = (reader.readPresence() ? readDownloadDestination(reader) : null);
     const canRemove = reader.readBool();
-    return { download, fileKind, phaseSymbol, phaseTone, statusText, primaryText, secondaryText, primaryNeedsAttention, secondaryNeedsAttention, allowsInlineLayout, accessibilitySummary, secondaryAction, primaryAction, finishedDestinations, primaryDestination, canRemove };
-}
-export function writeDownloadRowPresentation(writer: WireWriter, value: DownloadRowPresentation): void {
-    writeDownloadState(writer, value.download);
-    writeDownloadFileKind(writer, value.fileKind);
-    if (value.phaseSymbol !== null && value.phaseSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.phaseSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.phaseTone !== null && value.phaseTone !== undefined) {
-        writer.writePresence(true);
-        writeStatusTone(writer, value.phaseTone);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeString(value.statusText);
-    writer.writeString(value.primaryText);
-    if (value.secondaryText !== null && value.secondaryText !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.secondaryText);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.primaryNeedsAttention);
-    writer.writeBool(value.secondaryNeedsAttention);
-    writer.writeBool(value.allowsInlineLayout);
-    writer.writeString(value.accessibilitySummary);
-    if (value.secondaryAction !== null && value.secondaryAction !== undefined) {
-        writer.writePresence(true);
-        writeDownloadRowAction(writer, value.secondaryAction);
-    } else {
-        writer.writePresence(false);
-    }
-    writeDownloadRowAction(writer, value.primaryAction);
-    writer.writeCount(value.finishedDestinations.length);
-    for (const finishedDestinationsItem of value.finishedDestinations) {
-        writeDownloadDestination(writer, finishedDestinationsItem);
-    }
-    if (value.primaryDestination !== null && value.primaryDestination !== undefined) {
-        writer.writePresence(true);
-        writeDownloadDestination(writer, value.primaryDestination);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeBool(value.canRemove);
+    return { download, fileKind, phaseSymbol, phaseTone, statusText, primaryText, secondaryText, primaryNeedsAttention, secondaryNeedsAttention, allowsInlineLayout, accessibilityLabel, accessibilitySummary, secondaryAction, primaryAction, finishedDestinations, primaryDestination, canRemove };
 }
 
 export function readDownloadStarted(reader: WireReader): DownloadStarted {
@@ -26621,6 +26831,13 @@ export function readDownloadUpdated(reader: WireReader): DownloadUpdated {
 export function writeDownloadUpdated(writer: WireWriter, value: DownloadUpdated): void {
     writeDownloadState(writer, value.download);
     writer.writeInt32(value.position);
+}
+
+export function readDownloadUtilityRow(reader: WireReader): DownloadUtilityRow {
+    const id = reader.readGuid();
+    const date = reader.readDate();
+    const presentation = readDownloadRowPresentation(reader);
+    return { $kind: "DownloadUtilityRow", id, date, presentation };
 }
 
 export function readDownloadsRemoved(reader: WireReader): DownloadsRemoved {
@@ -28623,6 +28840,17 @@ export function writeHistoryEntryState(writer: WireWriter, value: HistoryEntrySt
     writer.writeDate(value.firstVisitedAt);
     writer.writeDate(value.lastVisitedAt);
     writer.writeInt32(value.visitCount);
+}
+
+export function readHistoryUtilityRow(reader: WireReader): HistoryUtilityRow {
+    const id = reader.readGuid();
+    const date = reader.readDate();
+    const title = reader.readString();
+    const subtitle = readUtilityText(reader);
+    const accessibilityLabel = readUtilityText(reader);
+    const trailingSymbol = reader.readString();
+    const historyEntry = readHistoryEntryState(reader);
+    return { $kind: "HistoryUtilityRow", id, date, title, subtitle, accessibilityLabel, trailingSymbol, historyEntry };
 }
 
 export function readHoldPageRendering(reader: WireReader): HoldPageRendering {
@@ -33103,6 +33331,16 @@ export function readPerformCommand(reader: WireReader): PerformCommand {
 export function writePerformCommand(writer: WireWriter, value: PerformCommand): void {
     writeShortcutCommand(writer, value.command);
     writeCommandContext(writer, value.context);
+}
+
+export function readPerformDownloadRowAction(reader: WireReader): PerformDownloadRowAction {
+    const downloadId = reader.readGuid();
+    const action = readDownloadRowAction(reader);
+    return { $kind: "PerformDownloadRowAction", downloadId, action };
+}
+export function writePerformDownloadRowAction(writer: WireWriter, value: PerformDownloadRowAction): void {
+    writer.writeGuid(value.downloadId);
+    writeDownloadRowAction(writer, value.action);
 }
 
 export function readPerformMediaAction(reader: WireReader): PerformMediaAction {
@@ -38674,18 +38912,6 @@ export function writeUploadedRecord(writer: WireWriter, value: UploadedRecord): 
     writeSyncVersion(writer, value.version);
 }
 
-export function readUtilityEmptyState(reader: WireReader): UtilityEmptyState {
-    const symbol = reader.readString();
-    const title = reader.readString();
-    const description = reader.readString();
-    return { symbol, title, description };
-}
-export function writeUtilityEmptyState(writer: WireWriter, value: UtilityEmptyState): void {
-    writer.writeString(value.symbol);
-    writer.writeString(value.title);
-    writer.writeString(value.description);
-}
-
 export function readUtilityList(reader: WireReader): UtilityList {
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
@@ -38713,119 +38939,29 @@ export function writeUtilityList(writer: WireWriter, value: UtilityList): void {
     writer.writeInt32(value.utcOffsetMinutes);
 }
 
-export function readUtilityListAnswer(reader: WireReader): UtilityListAnswer {
+export function readUtilityListEmpty(reader: WireReader): UtilityListEmpty {
     const surface = readUtilitySurface(reader);
     const filter = readUtilityFilter(reader);
-    const sections = reader.readList(() => readUtilityListSection(reader));
-    const emptyState = (reader.readPresence() ? readUtilityEmptyState(reader) : null);
-    return { surface, filter, sections, emptyState };
-}
-export function writeUtilityListAnswer(writer: WireWriter, value: UtilityListAnswer): void {
-    writeUtilitySurface(writer, value.surface);
-    writeUtilityFilter(writer, value.filter);
-    writer.writeCount(value.sections.length);
-    for (const sectionsItem of value.sections) {
-        writeUtilityListSection(writer, sectionsItem);
-    }
-    if (value.emptyState !== null && value.emptyState !== undefined) {
-        writer.writePresence(true);
-        writeUtilityEmptyState(writer, value.emptyState);
-    } else {
-        writer.writePresence(false);
-    }
-}
-
-export function readUtilityListRow(reader: WireReader): UtilityListRow {
-    const surface = readUtilitySurface(reader);
-    const id = reader.readGuid();
-    const date = reader.readDate();
-    const title = reader.readString();
-    const subtitle = reader.readString();
-    const subtitleSymbol = (reader.readPresence() ? reader.readString() : null);
-    const subtitleTone = (reader.readPresence() ? readStatusTone(reader) : null);
-    const accessibilityLabel = reader.readString();
-    const trailingSymbol = (reader.readPresence() ? reader.readString() : null);
-    const archivedTab = (reader.readPresence() ? readArchivedTabState(reader) : null);
-    const historyEntry = (reader.readPresence() ? readHistoryEntryState(reader) : null);
-    const download = (reader.readPresence() ? readDownloadRowPresentation(reader) : null);
-    return { surface, id, date, title, subtitle, subtitleSymbol, subtitleTone, accessibilityLabel, trailingSymbol, archivedTab, historyEntry, download };
-}
-export function writeUtilityListRow(writer: WireWriter, value: UtilityListRow): void {
-    writeUtilitySurface(writer, value.surface);
-    writer.writeGuid(value.id);
-    writer.writeDate(value.date);
-    writer.writeString(value.title);
-    writer.writeString(value.subtitle);
-    if (value.subtitleSymbol !== null && value.subtitleSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.subtitleSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.subtitleTone !== null && value.subtitleTone !== undefined) {
-        writer.writePresence(true);
-        writeStatusTone(writer, value.subtitleTone);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeString(value.accessibilityLabel);
-    if (value.trailingSymbol !== null && value.trailingSymbol !== undefined) {
-        writer.writePresence(true);
-        writer.writeString(value.trailingSymbol);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.archivedTab !== null && value.archivedTab !== undefined) {
-        writer.writePresence(true);
-        writeArchivedTabState(writer, value.archivedTab);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.historyEntry !== null && value.historyEntry !== undefined) {
-        writer.writePresence(true);
-        writeHistoryEntryState(writer, value.historyEntry);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.download !== null && value.download !== undefined) {
-        writer.writePresence(true);
-        writeDownloadRowPresentation(writer, value.download);
-    } else {
-        writer.writePresence(false);
-    }
+    const symbol = reader.readString();
+    const title = readUtilityText(reader);
+    const description = readUtilityText(reader);
+    return { $kind: "UtilityListEmpty", surface, filter, symbol, title, description };
 }
 
 export function readUtilityListSection(reader: WireReader): UtilityListSection {
     const id = reader.readString();
     const timeSection = readUtilityTimeSection(reader);
-    const title = reader.readString();
-    const count = (reader.readPresence() ? reader.readInt32() : null);
-    const monthDate = (reader.readPresence() ? reader.readDate() : null);
+    const title = readUtilityText(reader);
     const sortDate = reader.readDate();
     const rows = reader.readList(() => readUtilityListRow(reader));
-    return { id, timeSection, title, count, monthDate, sortDate, rows };
+    return { id, timeSection, title, sortDate, rows };
 }
-export function writeUtilityListSection(writer: WireWriter, value: UtilityListSection): void {
-    writer.writeString(value.id);
-    writeUtilityTimeSection(writer, value.timeSection);
-    writer.writeString(value.title);
-    if (value.count !== null && value.count !== undefined) {
-        writer.writePresence(true);
-        writer.writeInt32(value.count);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.monthDate !== null && value.monthDate !== undefined) {
-        writer.writePresence(true);
-        writer.writeDate(value.monthDate);
-    } else {
-        writer.writePresence(false);
-    }
-    writer.writeDate(value.sortDate);
-    writer.writeCount(value.rows.length);
-    for (const rowsItem of value.rows) {
-        writeUtilityListRow(writer, rowsItem);
-    }
+
+export function readUtilityListSections(reader: WireReader): UtilityListSections {
+    const surface = readUtilitySurface(reader);
+    const filter = readUtilityFilter(reader);
+    const sections = reader.readList(() => readUtilityListSection(reader));
+    return { $kind: "UtilityListSections", surface, filter, sections };
 }
 
 export function readWatchPage(reader: WireReader): WatchPage {
@@ -40492,6 +40628,13 @@ export function readUtilityFilter(reader: WireReader): UtilityFilter {
     return UtilityFilter.all[reader.readEnum(UtilityFilter.all.length)]!;
 }
 export function writeUtilityFilter(writer: WireWriter, value: UtilityFilter): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readUtilityLabel(reader: WireReader): UtilityLabel {
+    return UtilityLabel.all[reader.readEnum(UtilityLabel.all.length)]!;
+}
+export function writeUtilityLabel(writer: WireWriter, value: UtilityLabel): void {
     writer.writeEnum(value.tag);
 }
 

@@ -1,30 +1,22 @@
-import {
-    DownloadRowAction,
-    DownloadRowActionKinds,
-    type DownloadRowPresentation,
-    DownloadRowPresentationStatics,
-    type DownloadState,
-} from "@crest/contracts";
+import { DownloadRowAction, type DownloadRowPresentation, type DownloadState } from "@crest/contracts";
 
 import type { Downloads } from "../../Downloads.svelte";
 import { type MenuEntry, showContextMenu } from "../../menus";
+import type { DownloadRowWidth } from "./DownloadRowWidth.svelte";
 
 /**
- * Drives one download row in the Downloads list, matching the Mac's
- * `BrowserUtilityDownloadRow` and `BrowserDownloadRowPresentation`: measures
- * row width for inline vs. stacked details, builds finished-file menus from
- * core destinations, and forwards row actions to `Downloads`.
+ * One download row in the Downloads list, matching the Mac's
+ * `BrowserUtilityDownloadRow` and `BrowserDownloadRowPresentation`: lays the
+ * core's presentation out inline or stacked by the row's width, offers the
+ * finished file's destinations in a menu, and passes the row's actions on to
+ * `Downloads`.
  */
-export class DownloadRowController {
+export class DownloadRowModel {
     // #region Variables
 
-    private readonly readPresentation: () => DownloadRowPresentation;
-    private readonly readDownloads: () => Downloads;
-    private isWide = $state(false);
-
-    public get presentation(): DownloadRowPresentation {
-        return this.readPresentation();
-    }
+    public readonly presentation: DownloadRowPresentation;
+    private readonly downloads: Downloads;
+    private readonly width: DownloadRowWidth;
 
     public get download(): DownloadState {
         return this.presentation.download;
@@ -38,18 +30,8 @@ export class DownloadRowController {
         return this.presentation.primaryDestination !== null;
     }
 
-    public get primaryLabelTitle(): string | undefined {
-        const destination = this.presentation.primaryDestination;
-        return destination ? `${destination.title} ${this.download.filename}` : undefined;
-    }
-
-    public get primaryAriaLabel(): string {
-        const destination = this.presentation.primaryDestination;
-        return destination ? `${destination.title} ${this.download.filename}` : this.download.filename;
-    }
-
     public get isInline(): boolean {
-        return this.presentation.allowsInlineLayout && this.isWide;
+        return this.presentation.allowsInlineLayout && this.width.isWide;
     }
 
     public get detailsClass(): string {
@@ -79,36 +61,21 @@ export class DownloadRowController {
     }
 
     public get showsFinishedMenuButton(): boolean {
-        return (
-            this.presentation.primaryAction.kind === DownloadRowActionKinds.Open &&
-            this.presentation.finishedDestinations.length > 0
-        );
+        return this.presentation.primaryAction.opensDestinations && this.presentation.finishedDestinations.length > 0;
     }
 
     public get showsPrimaryActionButton(): boolean {
-        return this.presentation.primaryAction.kind !== DownloadRowActionKinds.Open;
+        return !this.presentation.primaryAction.opensDestinations;
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(readPresentation: () => DownloadRowPresentation, readDownloads: () => Downloads) {
-        this.readPresentation = readPresentation;
-        this.readDownloads = readDownloads;
-    }
-
-    // #endregion
-
-    // #region Actions - Layout
-
-    /** Observes the row element's width against `DownloadRowPresentationStatics.inlineMinimumWidth`. */
-    public observeWidth(element: HTMLDivElement): () => void {
-        const observer = new ResizeObserver(() => {
-            this.isWide = element.clientWidth >= DownloadRowPresentationStatics.inlineMinimumWidth;
-        });
-        observer.observe(element);
-        return () => observer.disconnect();
+    public constructor(presentation: DownloadRowPresentation, downloads: Downloads, width: DownloadRowWidth) {
+        this.presentation = presentation;
+        this.downloads = downloads;
+        this.width = width;
     }
 
     // #endregion
@@ -117,16 +84,16 @@ export class DownloadRowController {
 
     public openPrimary(): void {
         const destination = this.presentation.primaryDestination;
-        if (destination) this.readDownloads().openDestination(this.download, destination);
+        if (destination) this.downloads.open(this.download, destination);
     }
 
     public runSecondaryAction(): void {
         const action = this.presentation.secondaryAction;
-        if (action) this.readDownloads().performAction(this.download, action);
+        if (action) this.downloads.perform(this.download, action);
     }
 
     public runPrimaryAction(): void {
-        this.readDownloads().performAction(this.download, this.presentation.primaryAction);
+        this.downloads.perform(this.download, this.presentation.primaryAction);
     }
 
     public openFinishedMenu(event: MouseEvent & { currentTarget: HTMLButtonElement }): void {
@@ -141,19 +108,17 @@ export class DownloadRowController {
     }
 
     private menuEntries(): MenuEntry[] {
-        const downloads = this.readDownloads();
-        const download = this.download;
         const entries: MenuEntry[] = this.presentation.finishedDestinations.map((destination) => ({
             title: destination.title,
             icon: destination.symbol,
-            run: () => downloads.openDestination(download, destination),
+            run: () => this.downloads.open(this.download, destination),
         }));
         if (this.presentation.canRemove) {
             if (entries.length > 0) entries.push("separator");
             entries.push({
                 title: DownloadRowAction.remove.title,
                 icon: DownloadRowAction.remove.symbol,
-                run: () => downloads.remove(download),
+                run: () => this.downloads.perform(this.download, DownloadRowAction.remove),
             });
         }
         return entries;

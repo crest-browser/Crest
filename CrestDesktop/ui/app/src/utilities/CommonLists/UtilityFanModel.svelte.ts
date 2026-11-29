@@ -1,10 +1,11 @@
 import { untrack } from "svelte";
 
-import { type BrandColor, type DownloadBadgeState, DownloadBadgeStateTexts, UtilitySurface } from "@crest/contracts";
+import { type BrandColor, UtilityLabel, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { css } from "../../branding";
 import { type Pose, reducesMotion, type Timing, transitionStyle } from "../../motion";
+import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 // #region Types
 
@@ -27,11 +28,12 @@ interface FanTransition {
 // #endregion
 
 /**
- * Computes fan geometry, motion and destination presentation for the sidebar's
- * utility fan, matching the Mac's `BrowserUtilityFanControl` and
- * `BrowserUtilityFanDestinationButton`.
+ * The sidebar's utility fan, matching the Mac's `BrowserUtilityFanControl` and
+ * `BrowserUtilityFanDestinationButton`: where each list's button stands beside
+ * the Common Lists button and how it comes and goes, and how each says which
+ * list is open and how many downloads there are.
  */
-export class UtilityFanController {
+export class UtilityFanModel {
     // #region Static Variables
 
     /** CrestLayout.glassIconButtonDiameter. */
@@ -46,45 +48,39 @@ export class UtilityFanController {
 
     // #region Variables
 
-    private readonly isExpanded: () => boolean;
-    private readonly readTrigger: () => HTMLButtonElement | null;
-    private readonly readSelected: () => UtilitySurface | null;
-    private readonly readBadgeColor: () => BrandColor;
-    private readonly readBadge: () => DownloadBadgeState | null;
+    private readonly presentation: UtilityPresentation;
     private geometry = $state.raw<FanGeometry | null>(null);
 
+    public get isExpanded(): boolean {
+        return this.presentation.isExpanded;
+    }
+
     public get surfaces(): readonly UtilitySurface[] {
-        return this.isExpanded() && this.geometry !== null ? UtilitySurface.all : [];
+        return this.presentation.isExpanded && this.geometry !== null ? UtilitySurface.all : [];
     }
 
     public get badgeCount(): number {
-        return this.readBadge()?.displayedCount ?? 0;
+        return this.presentation.badge?.displayedCount ?? 0;
     }
 
     public get badgeUsesDangerTint(): boolean {
-        return this.readBadge()?.usesDangerTint ?? false;
+        return this.presentation.badge?.usesDangerTint ?? false;
     }
 
     public get badgeProgress(): number | null {
-        return this.readBadge()?.progress ?? null;
+        return this.presentation.badge?.progress ?? null;
+    }
+
+    public get badgeColor(): BrandColor {
+        return this.presentation.badgeColor;
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(
-        isExpanded: () => boolean,
-        readTrigger: () => HTMLButtonElement | null,
-        readSelected: () => UtilitySurface | null,
-        readBadgeColor: () => BrandColor,
-        readBadge: () => DownloadBadgeState | null,
-    ) {
-        this.isExpanded = isExpanded;
-        this.readTrigger = readTrigger;
-        this.readSelected = readSelected;
-        this.readBadgeColor = readBadgeColor;
-        this.readBadge = readBadge;
+    public constructor(presentation: UtilityPresentation) {
+        this.presentation = presentation;
         $effect(() => this.trackGeometry());
     }
 
@@ -93,16 +89,16 @@ export class UtilityFanController {
     // #region Actions - Layout
 
     public isSelected(surface: UtilitySurface): boolean {
-        return this.readSelected() === surface;
+        return this.presentation.surface === surface;
     }
 
     public backgroundStyle(surface: UtilitySurface): string | undefined {
-        return this.isSelected(surface) ? css(this.readBadgeColor()) : undefined;
+        return this.isSelected(surface) ? css(this.presentation.badgeColor) : undefined;
     }
 
     public transformStyle(index: number): string {
         const { at } = this.place(index);
-        const half = UtilityFanController.buttonSize / 2;
+        const half = UtilityFanModel.buttonSize / 2;
         return `translate(${at.x - half}px, ${at.y - half}px)`;
     }
 
@@ -127,7 +123,7 @@ export class UtilityFanController {
 
     public symbolFor(surface: UtilitySurface): string {
         if (surface !== UtilitySurface.downloads) return surface.symbol;
-        return this.readBadge()?.fanSymbol ?? surface.symbol;
+        return this.presentation.badge?.fanSymbol ?? surface.symbol;
     }
 
     public strokeWidthFor(surface: UtilitySurface): number {
@@ -135,27 +131,27 @@ export class UtilityFanController {
     }
 
     public ariaDescriptionFor(surface: UtilitySurface): string {
-        if (this.isSelected(surface)) return DownloadBadgeStateTexts.selectedLabel.text;
+        if (this.isSelected(surface)) return UtilityLabel.selected.text;
         if (surface === UtilitySurface.downloads) {
-            return this.readBadge()?.downloadsCountLabel ?? DownloadBadgeStateTexts.notSelectedLabel.text;
+            return this.presentation.badge?.downloadsCountLabel ?? UtilityLabel.notSelected.text;
         }
-        return DownloadBadgeStateTexts.notSelectedLabel.text;
+        return UtilityLabel.notSelected.text;
     }
 
     public showsBadgeFor(surface: UtilitySurface): boolean {
-        return surface === UtilitySurface.downloads && (this.readBadge()?.newCount ?? 0) > 0;
+        return surface === UtilitySurface.downloads && (this.presentation.badge?.newCount ?? 0) > 0;
     }
 
     private trackGeometry(): (() => void) | undefined {
-        const open = this.isExpanded();
-        const trigger = this.readTrigger();
+        const open = this.presentation.isExpanded;
+        const trigger = this.presentation.triggerButton;
         if (!open) return undefined;
         const measure = (): void => {
             const button = trigger?.getBoundingClientRect();
             if (!button) return;
             this.geometry = {
                 origin: { x: button.left + button.width / 2, y: button.top + button.height / 2 },
-                x: button.right + UtilityFanController.buttonSize / 2 + UtilityFanController.horizontalGap,
+                x: button.right + UtilityFanModel.buttonSize / 2 + UtilityFanModel.horizontalGap,
                 y: window.innerHeight / 2,
             };
         };
@@ -165,14 +161,14 @@ export class UtilityFanController {
     }
 
     private place(index: number): FanPlacement {
-        const shown = this.geometry ?? UtilityFanController.zeroGeometry;
-        const at = { x: shown.x, y: shown.y + (index - 1) * UtilityFanController.buttonSpacing };
+        const shown = this.geometry ?? UtilityFanModel.zeroGeometry;
+        const at = { x: shown.x, y: shown.y + (index - 1) * UtilityFanModel.buttonSpacing };
         return { at, fromTrigger: { x: shown.origin.x - at.x, y: shown.origin.y - at.y } };
     }
 
     private revealTiming(index: number): Timing {
         if (reducesMotion()) return { duration: 0 };
-        return { ...tokens.utilityFanReveal, delay: index * UtilityFanController.revealStepDelay };
+        return { ...tokens.utilityFanReveal, delay: index * UtilityFanModel.revealStepDelay };
     }
 
     // #endregion

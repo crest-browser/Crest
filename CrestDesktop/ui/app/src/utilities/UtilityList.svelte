@@ -1,13 +1,13 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { HistoryEntryState, SpaceState, UtilityFilter, UtilitySurface } from "@crest/contracts";
+    import type { SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import type { Downloads } from "../Downloads.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { UtilityListController } from "./UtilityListController.svelte";
-    import { UtilityRowView } from "./UtilityRowView";
+    import { UtilityListModel } from "./UtilityListModel.svelte";
+    import type { UtilityPresentation } from "./UtilityPresentation.svelte";
 
     /**
      * A Space's utility list in its sidebar page, in place of its tabs, as the
@@ -18,70 +18,51 @@
      */
     let {
         session,
-        surface,
+        presentation,
         space,
         downloads,
-        searchText,
-        onSearchText,
-        filter,
-        onFilter,
-        onOpenHistory,
-        onRestored,
         onClearHistory,
-        onDismiss,
     }: {
         session: Session;
-        surface: UtilitySurface;
+        /** The window's open list, and the search and filter its Spaces share. */
+        presentation: UtilityPresentation;
         space: SpaceState;
         downloads: Downloads | null;
-        /** The window's search, which every Space's list shares until the list changes. */
-        searchText: string;
-        onSearchText: (text: string) => void;
-        filter: UtilityFilter;
-        onFilter: (filter: UtilityFilter) => void;
-        onOpenHistory: (entry: HistoryEntryState) => void;
-        onRestored: (tabId: string) => void;
+        /** Asks the person before the Space's history is cleared. */
         onClearHistory: () => void;
-        onDismiss: () => void;
     } = $props();
 
-    const controller = new UtilityListController(
+    const list = new UtilityListModel(
         untrack(() => session),
-        () => surface,
-        () => space,
-        () => downloads,
-        () => searchText,
-        (text) => onSearchText(text),
-        () => filter,
-        (next) => onFilter(next),
-        (tabId) => onRestored(tabId),
+        untrack(() => presentation),
+        untrack(() => space),
+        untrack(() => downloads),
         () => onClearHistory(),
-        () => onDismiss(),
     );
 </script>
 
 <!-- The list and its toolbar come and go at once, as the Mac's presentation swaps them. -->
-<section class="utility-list" aria-label={surface.title}>
+<section class="utility-list" aria-label={list.surface.title}>
     <div class="utility-toolbar">
         <div class="utility-search">
             <SymbolIcon name="magnifyingglass" size={11} strokeWidth={2.25} class="utility-search-glyph" />
             <!-- svelte-ignore a11y_autofocus -->
             <input
                 class="utility-search-input"
-                placeholder={surface.searchPrompt}
-                aria-label={surface.searchPrompt}
-                value={searchText}
+                placeholder={list.surface.searchPrompt}
+                aria-label={list.surface.searchPrompt}
+                value={presentation.searchText}
                 spellcheck={false}
                 autofocus
-                oninput={(event) => controller.handleSearchInput(event)}
-                onkeydown={(event) => controller.handleSearchKeydown(event)}
+                oninput={(event) => presentation.search(event.currentTarget.value)}
+                onkeydown={(event) => list.handleSearchKeydown(event)}
             />
-            {#if controller.hasSearchText}
+            {#if presentation.hasSearchText}
                 <button
                     class="utility-search-clear"
-                    aria-label={controller.clearSearchLabel}
-                    title={controller.clearSearchLabel}
-                    onclick={() => controller.clearSearch()}
+                    aria-label={list.clearSearchLabel}
+                    title={list.clearSearchLabel}
+                    onclick={() => presentation.clearSearch()}
                 >
                     <SymbolIcon name="xmark.circle.fill" size={13} />
                 </button>
@@ -89,41 +70,16 @@
         </div>
         <button
             class="utility-filter"
-            aria-label={surface.filterLabel}
-            {...{ "aria-description": controller.activeFilter.title }}
-            title={surface.filterLabel}
-            onclick={(event) => controller.openFilterMenu(event.currentTarget)}
+            aria-label={list.surface.filterLabel}
+            {...{ "aria-description": list.activeFilter.title }}
+            title={list.surface.filterLabel}
+            onclick={(event) => list.openFilterMenu(event.currentTarget)}
         >
             <SymbolIcon name="line.3.horizontal.decrease" size={15} />
         </button>
     </div>
-    {#if controller.emptyState}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="utility-empty" onclick={(event) => controller.dismissIfBlank(event)}>
-            <SymbolIcon name={controller.emptyState.symbol} size={30} />
-            <strong>{controller.emptyState.title}</strong>
-            <span>{controller.emptyState.description}</span>
-        </div>
-    {/if}
-    {#if controller.sections.length > 0}
-        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-        <div class="utility-sections" onclick={(event) => controller.dismissIfBlank(event)}>
-            {#each controller.sections as section (section.id)}
-                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-                <section class="utility-section" onclick={(event) => controller.dismissIfBlank(event)}>
-                    <h3 class="utility-section-title">{section.title}</h3>
-                    {#each section.rows as row (row.id)}
-                        {@const RowComponent = UtilityRowView.of(row.surface).component}
-                        <RowComponent
-                            {row}
-                            {session}
-                            {downloads}
-                            onRestore={(archived) => void controller.restore(archived)}
-                            {onOpenHistory}
-                        />
-                    {/each}
-                </section>
-            {/each}
-        </div>
+    {#if list.body}
+        {@const body = list.body}
+        <body.component {...body.props} />
     {/if}
 </section>

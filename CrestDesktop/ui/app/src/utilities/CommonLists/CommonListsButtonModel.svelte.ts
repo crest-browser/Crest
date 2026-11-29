@@ -1,20 +1,22 @@
 import { untrack } from "svelte";
 import { Tween } from "svelte/motion";
 
-import { type DownloadBadgeState, DownloadBadgeStateTexts, UtilitySurface } from "@crest/contracts";
+import { type BrandColor, UtilityLabel, UtilitySurface } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { KeyboardKey } from "../../core/KeyboardKey";
 import { showContextMenu } from "../../menus";
 import { animatePose, timed } from "../../motion";
+import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 /**
- * Controls the sidebar's Common Lists button, matching the Mac's
- * `BrowserSpaceSwitcherCommonListsButton`: press spring feedback, download
- * arrival bounce, accessible labels from `DownloadBadgeState`, and surface
- * chooser context menu.
+ * The sidebar's Common Lists button, matching the Mac's
+ * `BrowserSpaceSwitcherCommonListsButton`: it wears the symbol of the list a
+ * press opens, springs as it is pressed, bounces as a download arrives, says
+ * whether the lists are open and how many downloads finished unseen, and
+ * offers the list it opens in its menu.
  */
-export class CommonListsButtonController {
+export class CommonListsButtonModel {
     // #region Static Variables
 
     private static readonly mousePointerType = "mouse";
@@ -25,74 +27,70 @@ export class CommonListsButtonController {
 
     // #region Variables
 
-    private readonly isExpanded: () => boolean;
-    private readonly readChosen: () => UtilitySurface;
-    private readonly readBadge: () => DownloadBadgeState | null;
-    private readonly onChoose: (surface: UtilitySurface) => void;
+    private readonly presentation: UtilityPresentation;
     private readonly pressed: Tween<number>;
 
+    public get isExpanded(): boolean {
+        return this.presentation.isExpanded;
+    }
+
     public get openedSurface(): UtilitySurface {
-        return (this.readBadge()?.newCount ?? 0) > 0 ? UtilitySurface.downloads : this.readChosen();
+        return this.presentation.openedSurface;
     }
 
     public get tooltip(): string {
-        return DownloadBadgeStateTexts.commonListsTooltip.text;
+        return UtilityLabel.commonListsTooltip.text;
     }
 
+    /** Whether the lists are open, and how many downloads finished unseen while there are any. */
     public get ariaDescription(): string {
-        const state = this.isExpanded()
-            ? DownloadBadgeStateTexts.expandedLabel.text
-            : DownloadBadgeStateTexts.collapsedLabel.text;
-        const label = this.readBadge()?.newDownloadsLabel;
-        return label ? `${state}, ${label}` : state;
+        const badge = this.presentation.badge;
+        if (this.presentation.isExpanded) return badge?.expandedAccessibilityValue ?? UtilityLabel.expanded.text;
+        return badge?.collapsedAccessibilityValue ?? UtilityLabel.collapsed.text;
     }
 
     public get symbolKey(): string {
-        return `${this.openedSurface.name}-${this.readBadge()?.newestUnacknowledgedId ?? ""}`;
+        return `${this.openedSurface.name}-${this.presentation.badge?.newestUnacknowledgedId ?? ""}`;
     }
 
     public get symbolStrokeWidth(): number {
-        return this.isExpanded() ? 2.25 : 1.75;
+        return this.presentation.isExpanded ? 2.25 : 1.75;
     }
 
     public get transformStyle(): string | undefined {
-        return this.pressed.current === CommonListsButtonController.restingScale
+        return this.pressed.current === CommonListsButtonModel.restingScale
             ? undefined
             : `scale(${this.pressed.current})`;
     }
 
     public get showsBadge(): boolean {
-        return (this.readBadge()?.newCount ?? 0) > 0;
+        return (this.presentation.badge?.newCount ?? 0) > 0;
     }
 
     public get badgeCount(): number {
-        return this.readBadge()?.displayedCount ?? 0;
+        return this.presentation.badge?.displayedCount ?? 0;
     }
 
     public get badgeUsesDangerTint(): boolean {
-        return this.readBadge()?.usesDangerTint ?? false;
+        return this.presentation.badge?.usesDangerTint ?? false;
     }
 
     public get badgeProgress(): number | null {
-        return this.readBadge()?.progress ?? null;
+        return this.presentation.badge?.progress ?? null;
+    }
+
+    public get badgeColor(): BrandColor {
+        return this.presentation.badgeColor;
     }
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(
-        isExpanded: () => boolean,
-        readChosen: () => UtilitySurface,
-        readBadge: () => DownloadBadgeState | null,
-        onChoose: (surface: UtilitySurface) => void,
-    ) {
-        this.isExpanded = isExpanded;
-        this.readChosen = readChosen;
-        this.readBadge = readBadge;
-        this.onChoose = onChoose;
+    public constructor(presentation: UtilityPresentation) {
+        this.presentation = presentation;
         const press = timed(tokens.press);
-        this.pressed = new Tween(CommonListsButtonController.restingScale, {
+        this.pressed = new Tween(CommonListsButtonModel.restingScale, {
             duration: press.duration,
             easing: press.easing,
         });
@@ -104,13 +102,13 @@ export class CommonListsButtonController {
 
     public handlePointerDown(event: PointerEvent): void {
         const primary =
-            event.pointerType === CommonListsButtonController.mousePointerType
+            event.pointerType === CommonListsButtonModel.mousePointerType
                 ? event.button <= 0
                 : event.isPrimary !== false;
         if (!primary) return;
-        this.pressed.target = CommonListsButtonController.pressedScale;
+        this.pressed.target = CommonListsButtonModel.pressedScale;
         const release = (): void => {
-            this.pressed.target = CommonListsButtonController.restingScale;
+            this.pressed.target = CommonListsButtonModel.restingScale;
             removeEventListener("pointerup", release);
             removeEventListener("pointercancel", release);
         };
@@ -120,37 +118,37 @@ export class CommonListsButtonController {
 
     public handleKeyDown(event: KeyboardEvent): void {
         if (KeyboardKey.enter.matches(event) && !event.repeat) {
-            this.pressed.target = CommonListsButtonController.pressedScale;
+            this.pressed.target = CommonListsButtonModel.pressedScale;
         }
     }
 
     public handleKeyUp(event: KeyboardEvent): void {
         if (KeyboardKey.enter.matches(event)) {
-            this.pressed.target = CommonListsButtonController.restingScale;
+            this.pressed.target = CommonListsButtonModel.restingScale;
         }
     }
 
     public handleBlur(): void {
-        this.pressed.target = CommonListsButtonController.restingScale;
+        this.pressed.target = CommonListsButtonModel.restingScale;
     }
 
     public handleContextMenu(event: MouseEvent): void {
         event.preventDefault();
-        const chosen = this.readChosen();
+        const chosen = this.presentation.chosenSurface;
         void showContextMenu(
             { clientX: event.clientX, clientY: event.clientY },
             UtilitySurface.all.map((surface) => ({
                 title: surface.title,
                 icon: surface.symbol,
                 checked: surface === chosen,
-                run: () => this.onChoose(surface),
+                run: () => this.presentation.choose(surface),
             })),
         );
     }
 
     /** Bounces the symbol when an unseen download arrives, as the Mac's symbol effect does. */
     public attachBounce(node: HTMLElement): void {
-        if (untrack(() => this.readBadge()?.newCount ?? 0) === 0) return;
+        if (untrack(() => this.presentation.badge?.newCount ?? 0) === 0) return;
         animatePose(node, { scale: 0.7 }, { scale: 1 }, { type: "spring", visualDuration: 0.35, bounce: 0.5 });
     }
 

@@ -4,11 +4,6 @@
       "count": 3
     }
   },
-  "app/src/Downloads.svelte.ts": {
-    "crest/no-closure-tables": {
-      "count": 2
-    }
-  },
   "app/src/SymbolIcon.svelte": {
     "crest/no-string-comparison": {
       "count": 3
@@ -1310,7 +1305,7 @@
       "count": 1
     },
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 37
+      "count": 32
     },
     "crest/no-string-comparison": {
       "count": 31
@@ -1319,7 +1314,7 @@
       "count": 2
     },
     "crest/thin-component": {
-      "count": 63
+      "count": 53
     },
     "no-restricted-syntax": {
       "count": 4
