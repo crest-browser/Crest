@@ -30,8 +30,9 @@ internal sealed class SwitchRowDescription : SettingsRowDescription {
     }
 
     /// The row of one of the device's on-or-off appearance choices.
-    internal SwitchRowDescription(SettingsItem item, AppearanceSwitch choice, Func<SettingsPageContext, bool>? offered = null)
-        : this(item, context => choice.IsOn(context.Appearance), (_, on) => new SetAppearanceSwitch(choice, on), offered) {
+    internal SwitchRowDescription(SettingsItem item, AppearanceSwitch choice, Func<SettingsPageContext, bool>? offered = null,
+        Func<SettingsPageContext, bool>? enabled = null)
+        : this(item, context => choice.IsOn(context.Appearance), (_, on) => new SetAppearanceSwitch(choice, on), offered, enabled) {
     }
 
     /// The row of one of the device's on-or-off link preferences.

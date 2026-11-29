@@ -179,6 +179,70 @@ public sealed class SettingsLabel {
     /// The accessibility name of a group's Reset, naming the group, as `CrestSettingsGroup` says it.
     public static readonly SettingsLabel ResetGroupToDefaults = new(name: "resetGroupToDefaults", text: "Reset %@ to defaults");
 
+    // Appearance
+
+    /// A point measurement, as `CrestSettingSliderReadout.points` writes it.
+    public static readonly SettingsLabel Points = new(name: "points", text: "%lld pt");
+
+    /// A window border of no width, as the Window border slider names its zero.
+    public static readonly SettingsLabel Borderless = new(name: "borderless", text: "Borderless");
+
+    /// No dimming at all, as Dim Space colors in dark names its zero.
+    public static readonly SettingsLabel Off = new(name: "off", text: "Off");
+
+    /// Dimming all the way, as Dim Space colors in dark names its end.
+    public static readonly SettingsLabel Full = new(name: "full", text: "Full");
+
+    /// A sidebar that slides in no time, as Sidebar slide time names its zero.
+    public static readonly SettingsLabel Snap = new(name: "snap", text: "Snap");
+
+    /// None of a color, as Pinned fill, Selected tab glow, Color fill and Border name their zero.
+    public static readonly SettingsLabel NoneOfColor = new(name: "noneOfColor", text: "None");
+
+    /// All of a color, as those sliders name their end.
+    public static readonly SettingsLabel Strong = new(name: "strong", text: "Strong");
+
+    /// A hover with no tint, as Hover tint names its zero.
+    public static readonly SettingsLabel Neutral = new(name: "neutral", text: "Neutral");
+
+    /// A hover tinted all the way to the accent, as Hover tint names its end.
+    public static readonly SettingsLabel Accent = new(name: "accent", text: "Accent");
+
+    /// The smallest tab size.
+    public static readonly SettingsLabel Thin = new(name: "thin", text: "Thin");
+
+    /// A tab size below the standard.
+    public static readonly SettingsLabel Compact = new(name: "compact", text: "Compact");
+
+    /// The standard tab size.
+    public static readonly SettingsLabel StandardSize = new(name: "standardSize", text: "Default");
+
+    /// A tab size above the standard.
+    public static readonly SettingsLabel Comfortable = new(name: "comfortable", text: "Comfortable");
+
+    /// The largest tab size.
+    public static readonly SettingsLabel Large = new(name: "large", text: "Large");
+
+    /// A selected tab's paper with nothing showing through, as Selected tab opacity names its end.
+    public static readonly SettingsLabel Opaque = new(name: "opaque", text: "Opaque");
+
+    /// Shown beside the corner radius presets while the radius matches none of them, as `BrowserAppearancePresetPicker` does.
+    public static readonly SettingsLabel CustomValue = new(name: "customValue", text: "Custom");
+
+    /// The accessible name of the accent row's color well, as `BrowserAppearanceAccentRow` names it.
+    public static readonly SettingsLabel CustomAccent = new(name: "customAccent", text: "Custom accent");
+
+    /// The question asked before every Appearance choice goes back, as `BrowserLookAndFeelResetFooter` asks it.
+    public static readonly SettingsLabel ResetLookAndFeelQuestion = new(name: "resetLookAndFeelQuestion",
+        text: "Reset all Look and Feel settings?");
+
+    /// What putting every Appearance choice back does, under that question.
+    public static readonly SettingsLabel ResetLookAndFeelMessage = new(name: "resetLookAndFeelMessage",
+        text: "Window, tab, address field, folder, and app icon choices return to their defaults.");
+
+    /// The button that confirms putting every Appearance choice back.
+    public static readonly SettingsLabel ResetAll = new(name: "resetAll", text: "Reset All");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -189,7 +253,9 @@ public sealed class SettingsLabel {
         ResetAllShortcutsMessage, ResetCrestShortcuts, ShortcutGuidance, InvalidShortcutWithCommand,
         InvalidShortcutWithCtrl, TypeShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
         ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags,
-        ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults
+        ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults, Points, Borderless, Off, Full, Snap, NoneOfColor,
+        Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,
+        ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll
     ];
 
     #endregion

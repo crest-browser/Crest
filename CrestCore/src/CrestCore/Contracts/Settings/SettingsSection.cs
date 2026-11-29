@@ -78,13 +78,38 @@ public sealed class SettingsSection {
     public static readonly SettingsSection Performance = new(name: "performance", title: "Performance");
     public static readonly SettingsSection EngineFeatureFlags = new(name: "engineFeatureFlags", title: null);
 
+    // Appearance
+
+    public static readonly SettingsSection LookAndFeelPreview = new(name: "lookAndFeelPreview", title: null);
+    public static readonly SettingsSection AddressBar = new(name: "addressBar", title: "Address bar");
+    public static readonly SettingsSection SpaceIcons = new(name: "spaceIcons", title: "Space icons");
+    public static readonly SettingsSection Window = new(name: "window", title: "Window");
+    public static readonly SettingsSection TabsAndPins = new(name: "tabsAndPins", title: "Tabs and pins");
+    public static readonly SettingsSection TabStatus = new(name: "tabStatus", title: "Tab status");
+    public static readonly SettingsSection AddressField = new(name: "addressField", title: "Address field");
+    public static readonly SettingsSection Folders = new(name: "folders", title: "Folders");
+    public static readonly SettingsSection Groups = new(name: "groups", title: "Groups");
+
+    /// Which sidebar rows preview themselves, where only the pointer resting on one does.
+    public static readonly SettingsSection HoverPreviews = new(name: "hoverPreviews", title: "Preview hover");
+
+    /// Which sidebar rows preview themselves, where a finger holding one does too.
+    public static readonly SettingsSection HoldPreviews = new(name: "holdPreviews", title: "Previews");
+
+    public static readonly SettingsSection Page = new(name: "page", title: "Page");
+    public static readonly SettingsSection AppIcon = new(name: "appIcon", title: "App icon");
+    public static readonly SettingsSection MoreCustomization = new(name: "moreCustomization", title: null);
+    public static readonly SettingsSection LookAndFeelReset = new(name: "lookAndFeelReset", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
         AppIdentity, SoftwareUpdates, ReleaseNotes, CommunityAndSupport, Setup, FeatureFlags, ImportAndExport,
         Search, Results, PaletteSections, AlsoShow, Typing, SearchProviders,
         ContentBlockingLevel, AdsAndTrackers, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
-        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags
+        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags,
+        LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
+        HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset
     ];
 
     #endregion

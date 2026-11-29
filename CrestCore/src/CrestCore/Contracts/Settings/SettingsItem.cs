@@ -309,6 +309,183 @@ public sealed class SettingsItem {
     /// The default engine's runtime feature flags list or embedded flags page.
     public static readonly SettingsItem EngineFeatureFlags = new(name: "engineFeatureFlags", title: "Feature Flags");
 
+    // Appearance
+
+    /// The window Appearance's choices change, drawn where Settings has no live sidebar beside it.
+    public static readonly SettingsItem LookAndFeelPreview = new(name: "lookAndFeelPreview", title: "Appearance");
+
+    /// Where the windows show a page's address, as one preview card for each place.
+    public static readonly SettingsItem AddressBarPlacement = new(name: "addressBarPlacement", title: "Address bar",
+        accessibilityIdentifier: "address-bar-placement");
+
+    /// How the Space switcher shows every Space, as one preview card for icons and one for dots.
+    public static readonly SettingsItem SpaceIconDisplay = new(name: "spaceIconDisplay", title: "Space icons");
+
+    public static readonly SettingsItem SidebarOnRight = new(name: "sidebarOnRight", title: "Sidebar on right",
+        accessibilityIdentifier: "sidebar-on-right");
+
+    /// Whether tabs and the address field wear each Space's accent, and the color they wear instead.
+    public static readonly SettingsItem FollowsSpaceAccent = new(name: "followsSpaceAccent", title: "Follow Space accent",
+        accessibilityIdentifier: "follows-space-accent");
+
+    /// Light, dark, or as the system is.
+    public static readonly SettingsItem AppearanceMode = new(name: "appearanceMode", title: "Appearance",
+        accessibilityIdentifier: "appearance-mode");
+
+    public static readonly SettingsItem AnimatesSpacePages = new(name: "animatesSpacePages",
+        title: "Animate pages when switching Spaces", accessibilityIdentifier: "animate-space-pages");
+
+    public static readonly SettingsItem SidebarRevealDelay = new(name: "sidebarRevealDelay", title: "Sidebar hover delay",
+        accessibilityIdentifier: "sidebar-reveal-delay");
+
+    public static readonly SettingsItem SidebarSlideLength = new(name: "sidebarSlideLength", title: "Sidebar slide time",
+        accessibilityIdentifier: "sidebar-slide-time");
+
+    public static readonly SettingsItem RevealsSidebarInFullScreen = new(name: "revealsSidebarInFullScreen",
+        title: "Show sidebar on hover in full screen", accessibilityIdentifier: "sidebar-fullscreen-reveal");
+
+    public static readonly SettingsItem RevealsSidebarOnSpaceShortcut = new(name: "revealsSidebarOnSpaceShortcut",
+        title: "Show sidebar when switching Spaces with shortcuts", accessibilityIdentifier: "sidebar-space-shortcut-reveal");
+
+    /// The zoom every page starts at.
+    public static readonly SettingsItem DefaultPageZoom = new(name: "defaultPageZoom", title: "Default page zoom",
+        accessibilityIdentifier: "default-page-zoom-slider");
+
+    /// How round tabs, pins and the sidebar's other rows are, as named presets.
+    public static readonly SettingsItem CornerRadius = new(name: "cornerRadius", title: "Corner radius",
+        accessibilityIdentifier: "tab-corner-radius");
+
+    public static readonly SettingsItem TabSize = new(name: "tabSize", title: "Tab size", accessibilityIdentifier: "tab-scale");
+
+    /// The room the sidebar keeps between its rows, bars and sections.
+    public static readonly SettingsItem SidebarSpacing = new(name: "sidebarSpacing", title: "Spacing",
+        accessibilityIdentifier: "sidebar-spacing");
+
+    public static readonly SettingsItem PinLayout = new(name: "pinLayout", title: "Pin layout");
+
+    public static readonly SettingsItem UsesWebsitePinColor = new(name: "usesWebsitePinColor", title: "Website colors for pins");
+
+    public static readonly SettingsItem DimsUnloadedTabs = new(name: "dimsUnloadedTabs", title: "Dim unloaded tabs");
+
+    /// How tabs show what their pages are doing.
+    public static readonly SettingsItem TabStatusStyle = new(name: "tabStatusStyle", title: "Status");
+
+    /// How much of the address the address field shows.
+    public static readonly SettingsItem AddressDisplay = new(name: "addressDisplay", title: "Address");
+
+    public static readonly SettingsItem TintsPaletteWithSpaceAccent = new(name: "tintsPaletteWithSpaceAccent",
+        title: "Space accent in command palette");
+
+    public static readonly SettingsItem ShowsCopyUrlButton = new(name: "showsCopyUrlButton", title: "Copy URL button");
+
+    /// Whether copying or sharing a link leaves out its trackers.
+    public static readonly SettingsItem CleansCopiedLinks = new(name: "cleansCopiedLinks", title: "Super Copy");
+
+    public static readonly SettingsItem FoldersIconOnly = new(name: "foldersIconOnly", title: "Icon Only Folders",
+        accessibilityIdentifier: "folder-icon-only");
+
+    public static readonly SettingsItem FoldersShowTabCounts = new(name: "foldersShowTabCounts", title: "Show folder tab counts",
+        accessibilityIdentifier: "folder-show-tab-counts");
+
+    public static readonly SettingsItem GroupsShowTabCounts = new(name: "groupsShowTabCounts", title: "Show group tab counts",
+        accessibilityIdentifier: "group-show-tab-counts");
+
+    /// Whether a sidebar tab or pin shows its preview card.
+    public static readonly SettingsItem PreviewsTabsOnHover = new(name: "previewsTabsOnHover", title: "Tabs");
+
+    /// Whether a sidebar folder shows a card of its tabs.
+    public static readonly SettingsItem PreviewsFoldersOnHover = new(name: "previewsFoldersOnHover", title: "Folders");
+
+    /// The app's icon, chosen from Crest's and the houses'.
+    public static readonly SettingsItem AppIcon = new(name: "appIcon", title: "App icon");
+
+    /// The fine tuning most people leave as it is, on a page of its own.
+    public static readonly SettingsItem MoreCustomization = new(name: "moreCustomization", title: "More Customization",
+        accessibilityIdentifier: "more-customization");
+
+    /// Puts every Appearance choice back, once the person confirms.
+    public static readonly SettingsItem ResetLookAndFeel = new(name: "resetLookAndFeel", title: "Reset All…",
+        accessibilityIdentifier: "reset-look-and-feel");
+
+    // More Customization
+
+    public static readonly SettingsItem FitsSpaceIcons = new(name: "fitsSpaceIcons", title: "Fit Space icons to sidebar",
+        accessibilityIdentifier: "space-icons-fit-sidebar");
+
+    public static readonly SettingsItem SpaceIconScale = new(name: "spaceIconScale", title: "Space icon size",
+        accessibilityIdentifier: "space-icon-size");
+
+    public static readonly SettingsItem WindowBorderWidth = new(name: "windowBorderWidth", title: "Window border",
+        accessibilityIdentifier: "window-border-width");
+
+    /// How thick the sidebar's material is, from Ultra Thin to Ultra Thick.
+    public static readonly SettingsItem SurfaceMaterial = new(name: "surfaceMaterial", title: "Material",
+        accessibilityIdentifier: "surface-material");
+
+    /// Whether the material and the text on it read light or dark.
+    public static readonly SettingsItem SurfaceTone = new(name: "surfaceTone", title: "Material color",
+        accessibilityIdentifier: "surface-material-color");
+
+    public static readonly SettingsItem DarkSpaceDimming = new(name: "darkSpaceDimming", title: "Dim Space colors in dark",
+        accessibilityIdentifier: "dark-space-dimming");
+
+    public static readonly SettingsItem SidebarRevealWidth = new(name: "sidebarRevealWidth", title: "Sidebar hover area",
+        accessibilityIdentifier: "sidebar-reveal-width");
+
+    public static readonly SettingsItem PinsFillRow = new(name: "pinsFillRow", title: "Stretch pins to fill the row");
+
+    /// Which tabs and pins wear a border in their color.
+    public static readonly SettingsItem TabBorders = new(name: "tabBorders", title: "Color borders");
+
+    public static readonly SettingsItem OutlinesSelectedTabs = new(name: "outlinesSelectedTabs",
+        title: "Accent outline on selected tabs");
+
+    /// Whether the selected tab lies on white paper or on the material.
+    public static readonly SettingsItem SelectedTabStyle = new(name: "selectedTabStyle", title: "Selected tab",
+        accessibilityIdentifier: "selected-tab-style");
+
+    public static readonly SettingsItem SelectedTabOpacity = new(name: "selectedTabOpacity", title: "Selected tab opacity",
+        accessibilityIdentifier: "selected-tab-opacity");
+
+    public static readonly SettingsItem TintsSelectedPins = new(name: "tintsSelectedPins", title: "Tint selected pins",
+        accessibilityIdentifier: "selected-pin-tint");
+
+    public static readonly SettingsItem PinFill = new(name: "pinFill", title: "Pinned fill");
+
+    public static readonly SettingsItem PinGlow = new(name: "pinGlow", title: "Selected tab glow");
+
+    public static readonly SettingsItem HoverFill = new(name: "hoverFill", title: "Hover tint");
+
+    public static readonly SettingsItem ShowsAudioVisualizer = new(name: "showsAudioVisualizer", title: "Audio visualizer");
+
+    public static readonly SettingsItem AddressFill = new(name: "addressFill", title: "Color fill");
+
+    public static readonly SettingsItem AddressBorder = new(name: "addressBorder", title: "Border");
+
+    public static readonly SettingsItem UsesAccentWhenEditing = new(name: "usesAccentWhenEditing",
+        title: "Accent outline while editing");
+
+    public static readonly SettingsItem AnimatesIntoCommandPalette = new(name: "animatesIntoCommandPalette",
+        title: "Animate into command palette");
+
+    public static readonly SettingsItem FoldersTintTitle = new(name: "foldersTintTitle", title: "Tint Folder Title",
+        accessibilityIdentifier: "folder-tint-title");
+
+    public static readonly SettingsItem FoldersAlwaysVisible = new(name: "foldersAlwaysVisible",
+        title: "Always show folder highlights", accessibilityIdentifier: "folder-always-show-highlights");
+
+    public static readonly SettingsItem FoldersShowBorders = new(name: "foldersShowBorders", title: "Show folder color borders",
+        accessibilityIdentifier: "folder-show-color-borders");
+
+    public static readonly SettingsItem GroupsTintTitle = new(name: "groupsTintTitle", title: "Tint Group Name",
+        accessibilityIdentifier: "group-tint-title");
+
+    public static readonly SettingsItem GroupsAlwaysVisible = new(name: "groupsAlwaysVisible",
+        title: "Always show group highlights", accessibilityIdentifier: "group-always-show-highlights");
+
+    public static readonly SettingsItem GroupsShowBorders = new(name: "groupsShowBorders", title: "Show group color borders",
+        accessibilityIdentifier: "group-show-color-borders");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -325,7 +502,16 @@ public sealed class SettingsItem {
         ClearLearnedChoices, SearchProviders,
         ContentBlockingLevel, AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists,
         FilterListUpdates, CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, BackgroundTabActivity, AllowsHighFrameRate,
-        EngineFeatureFlags
+        EngineFeatureFlags, LookAndFeelPreview, AddressBarPlacement, SpaceIconDisplay, SidebarOnRight, FollowsSpaceAccent,
+        AppearanceMode, AnimatesSpacePages, SidebarRevealDelay, SidebarSlideLength, RevealsSidebarInFullScreen,
+        RevealsSidebarOnSpaceShortcut, DefaultPageZoom, CornerRadius, TabSize, SidebarSpacing, PinLayout, UsesWebsitePinColor,
+        DimsUnloadedTabs, TabStatusStyle, AddressDisplay, TintsPaletteWithSpaceAccent, ShowsCopyUrlButton, CleansCopiedLinks,
+        FoldersIconOnly, FoldersShowTabCounts, GroupsShowTabCounts, PreviewsTabsOnHover, PreviewsFoldersOnHover, AppIcon,
+        MoreCustomization, ResetLookAndFeel, FitsSpaceIcons, SpaceIconScale, WindowBorderWidth, SurfaceMaterial, SurfaceTone,
+        DarkSpaceDimming, SidebarRevealWidth, PinsFillRow, TabBorders, OutlinesSelectedTabs, SelectedTabStyle, SelectedTabOpacity,
+        TintsSelectedPins, PinFill, PinGlow, HoverFill, ShowsAudioVisualizer, AddressFill, AddressBorder, UsesAccentWhenEditing,
+        AnimatesIntoCommandPalette, FoldersTintTitle, FoldersAlwaysVisible, FoldersShowBorders, GroupsTintTitle,
+        GroupsAlwaysVisible, GroupsShowBorders
     ];
 
     #endregion

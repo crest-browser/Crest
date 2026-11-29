@@ -3,8 +3,9 @@ namespace CrestCore.Contracts;
 /// A Settings row the platform draws by hand, because what it shows comes from
 /// the system or changes faster than a page is asked for: the default browser
 /// status, the downloaded translation languages, the picture-in-picture
-/// preview, Tidy, the sidebar's widgets, the link routes, the palette's sections
-/// and the search providers. Each platform draws every member
+/// preview, Tidy, the sidebar's widgets, the link routes, the palette's sections,
+/// the search providers, and Appearance's preview, cards, accent well and app
+/// icons. Each platform draws every member
 /// through its visitor, so a member added here fails to compile until each
 /// platform draws it. A surface travels as its index in `All`, so `All` is
 /// append-only.
@@ -85,11 +86,34 @@ public sealed class SettingsSurface {
     /// The default engine's feature flag surface (WebKit's flag list on the Mac, Chromium's embedded flags page).
     public static readonly SettingsSurface EngineFeatureFlags = new(name: "engineFeatureFlags");
 
+    /// The window Appearance's choices change, beside the form or in each
+    /// group where there is no room, where Settings has no live sidebar beside
+    /// it.
+    public static readonly SettingsSurface LookAndFeelPreview = new(name: "lookAndFeelPreview");
+
+    /// One preview card for each place the windows show a page's address,
+    /// the chosen one marked, each choosing its place.
+    public static readonly SettingsSurface AddressBarPlacement = new(name: "addressBarPlacement");
+
+    /// One preview card for each way the Space switcher shows Spaces, the
+    /// chosen one marked, each choosing its way.
+    public static readonly SettingsSurface SpaceIconDisplay = new(name: "spaceIconDisplay");
+
+    /// Whether tabs and the address field follow each Space's accent, and the
+    /// color well that picks the one they wear instead, which keeps its place
+    /// while the Space's accent is in charge.
+    public static readonly SettingsSurface AppearanceAccent = new(name: "appearanceAccent");
+
+    /// The app's icons to choose from, Crest's and the houses', as the system
+    /// draws them.
+    public static readonly SettingsSurface AppIcon = new(name: "appIcon");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
-        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags
+        CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
+        AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon
     ];
 
     #endregion

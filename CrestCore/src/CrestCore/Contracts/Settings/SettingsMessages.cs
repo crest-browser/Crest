@@ -67,10 +67,11 @@ public sealed record SettingsNumberControl(double Value, double Minimum, double 
     SettingsText Readout, double ReadoutInterval, IReadOnlyList<SettingsText> Readouts, SettingsNumberTarget Target) : SettingsControl;
 
 /// A button that does something: its `Title`, the SF Symbol drawn beside it
-/// where it has one, whether it is drawn as destructive, and what pressing it
-/// commits.
-public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action)
-    : SettingsControl;
+/// where it has one, whether it is drawn as destructive, what pressing it
+/// commits, and whether it stands at the row's end, as Appearance's Reset
+/// All does, rather than at its start.
+public sealed record SettingsActionControl(SettingsText Title, string? Symbol, bool IsDestructive, SettingsCommit Action,
+    bool StandsAtEnd) : SettingsControl;
 
 /// A row that opens another Settings page, `Destination`, as Settings opens
 /// any destination.

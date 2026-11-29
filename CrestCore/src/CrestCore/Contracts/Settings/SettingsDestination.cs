@@ -60,7 +60,8 @@ public sealed class SettingsDestination {
         searchTerms: "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic",
         symbol: "paintpalette.fill",
         color: Coral,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new LookAndFeelSettingsPage());
 
     public static readonly SettingsDestination Links = new(
         name: "links",
@@ -196,11 +197,25 @@ public sealed class SettingsDestination {
         placement: SettingsSidebarPlacement.Trailing,
         page: new AboutSettingsPage());
 
+    /// Appearance's fine tuning, the fills, borders and highlights most people
+    /// leave as they are, on a page of its own that Appearance opens.
+    public static readonly SettingsDestination MoreCustomization = new(
+        name: "moreCustomization",
+        title: "More Customization",
+        subtitle: "Fills, borders and highlights",
+        searchTerms: "fine tune window border material color dim sidebar hover area stretch pins color borders accent outline selected tab opacity tint glow hover fill address field folder group highlights",
+        symbol: "slider.horizontal.3",
+        color: Coral,
+        placement: SettingsSidebarPlacement.Subpage,
+        parent: LookAndFeel,
+        page: new MoreCustomizationSettingsPage());
+
     /// Every destination, in sidebar catalog order (with `FeatureFlags`
-    /// declared after its parent `Advanced`).
+    /// declared after its parent `Advanced`), then those added since, as
+    /// `All` only grows at its end.
     public static IReadOnlyList<SettingsDestination> All { get; } = [
         General, Tabs, Search, LookAndFeel, Links, Engines, Shortcuts, Spaces, Sync, Privacy, AdBlocking, Passwords,
-        Extensions, Agents, Advanced, FeatureFlags, About
+        Extensions, Agents, Advanced, FeatureFlags, About, MoreCustomization
     ];
 
     #endregion

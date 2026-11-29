@@ -37,9 +37,9 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
 
     /// The row of one of the device's appearance numbers.
     internal NumberRowDescription(SettingsItem item, AppearanceNumber number, SettingsReadout readout,
-        Func<SettingsPageContext, bool>? offered = null)
+        Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null)
         : this(item, context => number.Value(context.Appearance), number.Minimum, number.Maximum, number.Step, number.Standard, readout,
-            new SettingsAppearanceNumberTarget(number), offered) {
+            new SettingsAppearanceNumberTarget(number), offered, enabled) {
     }
 
     #endregion

@@ -52,7 +52,8 @@ public sealed class SettingsCatalogTests {
             SettingsDestination.Agents,
             SettingsDestination.Advanced,
             SettingsDestination.FeatureFlags,
-            SettingsDestination.About
+            SettingsDestination.About,
+            SettingsDestination.MoreCustomization
         ], catalog.Offered);
         Assert.Equal([
             SettingsSpaceTab.Appearance,
@@ -84,7 +85,7 @@ public sealed class SettingsCatalogTests {
             SettingsDestination.About
         ], catalog.Leading);
         Assert.Empty(catalog.Trailing);
-        Assert.Equal(catalog.Leading, catalog.Offered);
+        Assert.Equal([.. catalog.Leading, SettingsDestination.MoreCustomization], catalog.Offered);
         Assert.Empty(catalog.SpaceTabs);
     }
 
@@ -121,7 +122,8 @@ public sealed class SettingsCatalogTests {
             SettingsDestination.Extensions,
             SettingsDestination.Advanced,
             SettingsDestination.FeatureFlags,
-            SettingsDestination.About
+            SettingsDestination.About,
+            SettingsDestination.MoreCustomization
         ], catalog.Offered);
         Assert.Equal([
             SettingsSpaceTab.Appearance,

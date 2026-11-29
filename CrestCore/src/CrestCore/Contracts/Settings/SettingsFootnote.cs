@@ -81,12 +81,21 @@ public sealed class SettingsFootnote {
         text: "Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device.",
         platforms: [DevicePlatform.Windows]);
 
+    /// What Super Copy does, under the Address field group that offers it.
+    public static readonly SettingsFootnote SuperCopy = new(name: "superCopy",
+        text: "With Super Copy, copying or sharing a link leaves out its trackers, using AdGuard's URL Tracking filter. Copying the selected address keeps everything.",
+        platforms: DevicePlatform.All);
+
+    /// That Appearance's choices are this device's alone, under Reset All.
+    public static readonly SettingsFootnote LookAndFeelStaysOnDevice = new(name: "lookAndFeelStaysOnDevice",
+        text: "Applies to every Space on this device. Doesn’t sync.", platforms: DevicePlatform.All);
+
     public static IReadOnlyList<SettingsFootnote> All { get; } = [
         SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp,
         PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes, RedditIsPublic, DataPortabilityExclusions,
         DefaultSearchPerDevice, DragsPaletteSections, MovesPaletteSectionsWithArrows, LearnedChoicesStay,
         CustomFilterListsSubscribe, CustomFiltersWithBlockElement, CustomFiltersPlain,
-        BlockingSitesFromPageMenu, BlockingSitesFromSiteControls
+        BlockingSitesFromPageMenu, BlockingSitesFromSiteControls, SuperCopy, LookAndFeelStaysOnDevice
     ];
 
     #endregion

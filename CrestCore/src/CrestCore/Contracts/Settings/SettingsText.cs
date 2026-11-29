@@ -101,6 +101,36 @@ public sealed record SettingsBackgroundPageActivityText(BackgroundPageActivity A
 /// Words from `SettingsLabel` that spell two `%@` placeholders for `First` and `Second`.
 public sealed record SettingsLabelPairText(SettingsLabel Label, string First, string Second) : SettingsText;
 
+/// Light, dark or as the system is, `AppearanceMode.Title`.
+public sealed record SettingsAppearanceModeText(AppearanceMode Mode) : SettingsText;
+
+/// How thick the sidebar's material is, `SurfaceMaterial.Title`.
+public sealed record SettingsSurfaceMaterialText(SurfaceMaterial Material) : SettingsText;
+
+/// Whether the material reads light or dark, `SurfaceTone.Title`.
+public sealed record SettingsSurfaceToneText(SurfaceTone Tone) : SettingsText;
+
+/// A named corner radius, `CornerRadiusPreset.Title`.
+public sealed record SettingsCornerRadiusPresetText(CornerRadiusPreset Preset) : SettingsText;
+
+/// The room the sidebar keeps, `SidebarSpacing.Title`.
+public sealed record SettingsSidebarSpacingText(SidebarSpacing Spacing) : SettingsText;
+
+/// How many pins a row holds, `PinLayout.Title`, its count spelled in.
+public sealed record SettingsPinLayoutText(PinLayout Layout) : SettingsText;
+
+/// Which tabs and pins wear a border, `TabBorderScope.Title`.
+public sealed record SettingsTabBorderScopeText(TabBorderScope Scope) : SettingsText;
+
+/// What the selected tab lies on, `SelectedTabStyle.Title`.
+public sealed record SettingsSelectedTabStyleText(SelectedTabStyle Style) : SettingsText;
+
+/// How tabs show what their pages are doing, `TabStatusStyle.Title`.
+public sealed record SettingsTabStatusStyleText(TabStatusStyle Style) : SettingsText;
+
+/// How much of the address the address field shows, `AddressDisplay.Title`.
+public sealed record SettingsAddressDisplayText(AddressDisplay Display) : SettingsText;
+
 #endregion
 
 #region Values

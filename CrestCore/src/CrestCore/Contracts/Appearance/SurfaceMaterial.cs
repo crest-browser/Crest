@@ -30,6 +30,10 @@ public sealed class SurfaceMaterial {
     [Localized]
     public string Title { get; }
 
+    /// Where the material stands from the thinnest, as the Mac's
+    /// `CrestSurfaceMaterial.position` counts it for its slider.
+    internal int Position => All.ToList().IndexOf(this);
+
     #endregion
 
     #region Constructors
@@ -44,6 +48,12 @@ public sealed class SurfaceMaterial {
     #region Actions - Lookup
 
     public static SurfaceMaterial? Named(string? name) => All.FirstOrDefault(material => material.Name == name);
+
+    /// The material at the position nearest `position`, held between the
+    /// thinnest and the thickest, as the Mac's `CrestSurfaceMaterial.at(position:)`.
+    internal static SurfaceMaterial AtPosition(double position) => double.IsFinite(position)
+        ? All[(int)Math.Clamp(Math.Round(position, MidpointRounding.AwayFromZero), 0, All.Count - 1)]
+        : Regular;
 
     #endregion
 }
