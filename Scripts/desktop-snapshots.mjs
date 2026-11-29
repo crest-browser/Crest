@@ -1715,7 +1715,9 @@ class SceneCatalog {
 
     buildScenes() {
         const list = [
+            ...this.sidebarFactScenes(),
             new Scene("browser-initial", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
                 await page.waitForSelector('button[aria-label="Space Actions"]');
             }),
 
@@ -3151,6 +3153,310 @@ class SceneCatalog {
                 const width = await page.evaluate('document.querySelector(".space-pages").getBoundingClientRect().width');
                 await page.evaluate(`window.crestPaletteSnapshotFixture.holdSwipe(${width * 0.65})`);
                 await page.waitForSelector(`.space-content.moving ${neighbor}`);
+            }),
+        ];
+    }
+
+    /**
+     * Sidebar facts and selection, in fresh bridge sessions so residency and
+     * selection from the other scenes cannot affect the results.
+     */
+    sidebarFactScenes() {
+        const live = ".space-page:not([aria-hidden])";
+        const current = `${live} .current-tabs`;
+        const row = (title) =>
+            `[...document.querySelectorAll('${live} .tab-row')].find((row) => row.querySelector(".row-title")?.textContent === ${JSON.stringify(title)})`;
+        const tabRow = (id) => `document.querySelector('${live} .tab-row[data-row="${id}"]')`;
+        const folder = (id) => `document.querySelector('${live} [data-folder="${id}"]')`;
+        const clear = `document.querySelector('${current} [data-testid="clear-current-tabs"]')`;
+        const marks = `document.querySelectorAll('${live} .unit-selected').length`;
+        const split = `document.querySelector('${live} .split-card')`;
+        const alt = new KeySpec("Alt", "AltLeft", 0x12, 1);
+        const ctrlA = new KeySpec("a", "KeyA", 0x41, 2);
+        const shiftDown = new KeySpec("ArrowDown", "ArrowDown", 0x28, 8);
+        const shiftUp = new KeySpec("ArrowUp", "ArrowUp", 0x26, 8);
+        const ids = Array.from({ length: 40 }, (_, index) => `872ae020-46a9-445f-aba8-${String(index).padStart(12, "0")}`);
+        const [spaceId, outer, inner, resident, cold, shown, group, groupTab, first, second, third, fourth, last] = ids;
+        const currentPlacement = { tag: 2 };
+        const send = (page, intents) =>
+            page.callInSession(`async ({core, workspaceId, windowId}) => {
+                for (const intent of ${JSON.stringify(intents)}) {
+                    await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+                }
+                return true;
+            }`);
+        const tab = (tabId, host, options = {}) => ({
+            $kind: "OpenTab",
+            tabId,
+            content: { address: `https://${host}.crest.test/`, view: null, title: host },
+            placement: currentPlacement,
+            afterTabId: null,
+            shows: false,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+            ...options,
+        });
+        const openFolder = (folderId, title, tabIds, parentId = null, isGroup = false) => ({
+            $kind: "CreateFolder",
+            folderId,
+            title,
+            tabIds,
+            parentId,
+            placement: currentPlacement,
+            color: null,
+            symbol: null,
+            leavesSplits: false,
+            isGroup,
+        });
+        const activate = (tabId) => ({ $kind: "ShowTab", tabId });
+        const join = (tabId, targetTabId) => ({ $kind: "JoinSplit", tabId, targetTabId, index: null });
+        const chooseIcon = (tabId, emoji) => ({ $kind: "ChooseTabIcon", tabId, mode: { tag: 2 }, emoji, accent: null });
+        const settled = async (page, expression, label) => {
+            await page.waitForCondition(expression, 10_000, label);
+            await page.waitUntilIdle();
+        };
+        const fresh = async (page) => {
+            await this.restartInterface(page, []);
+            await send(page, [{ $kind: "CreateSpace", spaceId }]);
+            await settled(
+                page,
+                `Boolean(document.querySelector('[data-space-content="${spaceId}"].live')) &&
+                    !document.querySelector('.space-page[aria-hidden], .space-content-page[aria-hidden]')`,
+                "fixture Space shown and the pager finished",
+            );
+        };
+        const scene = (name, arrange) => new Scene(`sidebar-${name}`, ColorScheme.light, arrange);
+        const altHeld = (page, held) =>
+            page.client.send("Input.dispatchKeyEvent", {
+                type: held ? "rawKeyDown" : "keyUp",
+                key: alt.key,
+                code: alt.code,
+                windowsVirtualKeyCode: alt.virtualKeyCode,
+                modifiers: held ? alt.modifiers : 0,
+            });
+        const clickTab = async (page, id, title) => {
+            await page.clickElement(tabRow(id), title);
+            await settled(page, `(${tabRow(id)})?.classList.contains("selected")`, `${title} shown`);
+        };
+        const controlClick = async (page, locator, title, shift = false) => {
+            const point = await page.centerOf(locator, title);
+            // Native Mac Ctrl-click also sends a contextmenu event. The Windows
+            // sidebar receives the modified press and click without that event.
+            await page.evaluate(`window.addEventListener("contextmenu", window.snapshotControlClick =
+                (event) => event.stopImmediatePropagation(), true)`);
+            try {
+                await page.clickPoint(point.x, point.y, "left", shift ? 10 : 2);
+            } finally {
+                await page.evaluate(`window.removeEventListener("contextmenu", window.snapshotControlClick, true);
+                    delete window.snapshotControlClick;`);
+            }
+        };
+
+        return [
+            scene("closed-nested-resident", async (page) => {
+                await fresh(page);
+                await send(page, [
+                    tab(resident, "resident"),
+                    tab(cold, "cold"),
+                    tab(shown, "outside"),
+                    tab(groupTab, "grouped"),
+                    openFolder(outer, "Outer folder", [resident, cold]),
+                    openFolder(inner, "Nested folder", [resident], outer),
+                    openFolder(group, "Group", [groupTab], null, true),
+                ]);
+                await clickTab(page, resident, "resident");
+                await clickTab(page, shown, "outside");
+                await page.clickElement(folder(outer), "Outer folder");
+                await settled(page, `(${folder(outer)})?.dataset.collapsed === "true"`, "outer folder closed");
+            }),
+            scene("closed-folder-shown-change", async (page) => {
+                await send(page, [activate(cold)]);
+                await settled(page, `Boolean(${row("cold.crest.test")})`, "cold tab shown inside closed folder");
+            }),
+            scene("closed-group-shown", async (page) => {
+                await clickTab(page, groupTab, "grouped");
+                await page.clickElement(folder(group), "Group");
+                await settled(page, `(${folder(group)})?.dataset.collapsed === "true"`, "group closed with its tab shown");
+            }),
+            scene("selection-plain-press", async (page) => {
+                await fresh(page);
+                await send(page, [
+                    tab(first, "first"),
+                    tab(resident, "filed", { afterTabId: first }),
+                    tab(second, "second", { afterTabId: resident }),
+                    tab(third, "third", { afterTabId: second }),
+                    tab(last, "last", { afterTabId: third }),
+                    chooseIcon(second, "🍋"),
+                    chooseIcon(third, "🥝"),
+                    openFolder(outer, "Range folder", [resident]),
+                    join(third, second),
+                ]);
+                await settled(page, `Boolean(${split})`, "split in the range");
+                await clickTab(page, first, "first");
+                await settled(page, `${marks} === 0`, "plain press selects quietly");
+            }),
+            scene("selection-shift-range", async (page) => {
+                await page.shiftClickElement(row("last"), "last");
+                await settled(page, `${marks} >= 4`, "range covers the folder and split");
+            }),
+            scene("selection-control-toggle", async (page) => {
+                await controlClick(page, tabRow(last), "last");
+                await settled(page, `(${tabRow(last)})?.getAttribute("aria-selected") === "false" &&
+                    (${tabRow(first)})?.getAttribute("aria-selected") === "true"`, "only the last tab toggled off");
+            }),
+            scene("selection-select-all", async (page) => {
+                await page.press(ctrlA);
+                await settled(page, `(${row("last")})?.getAttribute("aria-selected") === "true"`, "all rows selected");
+            }),
+            scene("selection-shift-arrow-extend", async (page) => {
+                await page.press(KeySpec.escape);
+                await page.clickElement(row("first.crest.test"), "first");
+                await page.press(shiftDown);
+                await page.press(shiftDown);
+                await page.press(shiftDown);
+                await settled(page, `(${split})?.classList.contains("unit-selected")`, "range extended to the split");
+            }),
+            scene("selection-shift-arrow-reverse", async (page) => {
+                await page.press(shiftUp);
+                await settled(page, `!(${split})?.classList.contains("unit-selected") && ${marks} >= 2`, "range reversed off the split");
+            }),
+            scene("selection-escape", async (page) => {
+                await page.press(KeySpec.escape);
+                await settled(page, `${marks} === 0`, "selection dismissed");
+            }),
+            scene("selection-partial-split", async (page) => {
+                await controlClick(page, tabRow(first), "first");
+                await controlClick(page, tabRow(last), "last");
+                await controlClick(page, tabRow(last), "last", true);
+                await send(page, [join(first, second)]);
+                await settled(page, `(${split})?.querySelectorAll(".tab-row").length === 3`, "split membership changed");
+                await page.press(shiftDown);
+                await page.waitUntilIdle();
+            }),
+            scene("clear-start-page", async (page) => {
+                await send(page, [
+                    { $kind: "ClearCurrentTabs", clearId: ids[24], keepsShownTab: false },
+                    { $kind: "ShowStartPage", tabId: ids[25], outsideSplits: true, placesAsNewTab: false },
+                ]);
+                await settled(
+                    page,
+                    `document.querySelector(".address-summary .address-domain")?.classList.contains("placeholder") &&
+                        !document.querySelector('${current} .tab-row')`,
+                    "only the Start Page remains in Current",
+                );
+                await page.pointAt(`document.querySelector('${current} .new-tab-row')`, "New Tab");
+                await settled(page, `!(${clear})`, "no Clear on the Start Page");
+            }),
+            scene("clear-listed-tab-and-start-page", async (page) => {
+                await send(page, [tab(shown, "only", { shows: true })]);
+                await settled(page, `(${tabRow(shown)})?.classList.contains("selected")`, "listed tab shown beside the Start Page");
+            }),
+            scene("clear-one-tab", async (page) => {
+                const startPageId = await page.callInSession(`({core, workspaceId}) =>
+                    core.state.space(workspaceId, ${JSON.stringify(spaceId)}).tabs.find((tab) => tab.surface.name === "startPage")?.id ?? null`);
+                if (startPageId) await send(page, [{ $kind: "CloseTab", returnTabId: null, tabId: startPageId }]);
+                await settled(page, `!(${clear}) && Boolean(${row("only.crest.test")})`, "no Clear for the only listed tab");
+            }),
+            scene("clear-several-tabs", async (page) => {
+                await send(page, [tab(last, "another")]);
+                await settled(page, `(${clear})?.getAttribute("aria-label") === "Clear Other Tabs"`, "Clear Others with several tabs");
+            }),
+            scene("clear-alt-held", async (page) => {
+                await altHeld(page, true);
+                await settled(page, `(${clear})?.getAttribute("aria-label") === "Clear All Tabs"`, "Clear All with Alt held");
+            }),
+            ...[
+                ["host-case-port", "https://WWW.Example.COM:443/a%20b?x=%2F#x"],
+                ["unicode-host", "https://bücher.example/é"],
+                ["idna-host", "https://xn--bcher-kva.example/a"],
+                ["dot-segments", "https://example.org/a/../b"],
+                ["scheme-relative", "//www.example.org/p"],
+                ["ipv6-port", "https://[::1]:443/"],
+                ["www-host", "https://www.example.org/"],
+                ["escaped-path", "https://example.org/a%20b#frag%20x"],
+                ["preview-port", "https://example.org:8181/a"],
+            ].map(([name, address], index) =>
+                scene(`address-${name}`, async (page) => {
+                    if (index === 0) {
+                        await altHeld(page, false);
+                        await fresh(page);
+                    }
+                    const tabId = ids[13 + index];
+                    if (name === "scheme-relative") {
+                        // A scheme-relative spelling arrived in the stored tab. Hold its first
+                        // navigation so the field keeps showing the tab's spelling for capture.
+                        await page.callInSession(`({core}) => {
+                            const send = core.send;
+                            core.send = (intent) => {
+                                if (intent.$kind !== "Navigate" || intent.input !== ${JSON.stringify(address)})
+                                    return send.call(core, intent);
+                                delete core.send;
+                                return Promise.resolve([]);
+                            };
+                        }`);
+                    }
+                    await send(page, [tab(tabId, name, { content: { address, view: null, title: name }, shows: true })]);
+                    await settled(
+                        page,
+                        `Boolean(document.querySelector('${live} [data-row="${tabId}"].selected')) &&
+                            document.querySelector('.address-summary')?.getAttribute("aria-label") === ${JSON.stringify(`Address, ${address}`)}`,
+                        `row and address for ${name}`,
+                    );
+                }),
+            ),
+            scene("address-port-preview", async (page) => {
+                const tabId = ids[21];
+                await send(page, [activate(ids[20])]);
+                await page.pointAt(`document.querySelector('${live} [data-row="${tabId}"]')`, "tab with a port");
+                await page.waitForSelector(".tab-preview .tab-preview-site");
+                await page.waitUntilIdle();
+            }),
+            ...[first, second, third, fourth].map((tabId, index) =>
+                scene(`four-member-deck-${index + 1}`, async (page) => {
+                    if (index === 0) {
+                        await fresh(page);
+                        await send(page, [
+                            tab(first, "alpha"),
+                            tab(second, "beta"),
+                            tab(third, "gamma"),
+                            tab(fourth, "delta"),
+                            chooseIcon(first, "🍎"),
+                            chooseIcon(second, "🍋"),
+                            chooseIcon(third, "🥝"),
+                            chooseIcon(fourth, "🍇"),
+                            join(second, first),
+                            join(third, first),
+                            join(fourth, first),
+                        ]);
+                    }
+                    await send(page, [activate(tabId)]);
+                    await settled(
+                        page,
+                        `(${split})?.querySelectorAll(".tab-row").length === 4 &&
+                            (${split})?.querySelectorAll(".split-deck > *").length === 3 &&
+                            (${split})?.querySelector(".tab-row.selected")?.textContent?.includes(${JSON.stringify(["alpha", "beta", "gamma", "delta"][index])})`,
+                        `member ${index + 1} focused and three icons drawn`,
+                    );
+                    await page.evaluate(`Promise.all(document.querySelector(".split-deck")
+                        .getAnimations({subtree: true}).map((animation) => animation.finished))`);
+                    await page.waitUntilIdle();
+                }),
+            ),
+            scene("space-picker-group-outline", async (page) => {
+                await fresh(page);
+                const [left, right] = ids.slice(22, 24);
+                await send(page, [
+                    { $kind: "CreateSpace", spaceId: left },
+                    { $kind: "CreateSpace", spaceId: right },
+                    { $kind: "JoinSpace", spaceId: left, groupSpaceId: spaceId },
+                    { $kind: "JoinSpace", spaceId: right, groupSpaceId: spaceId },
+                ]);
+                await settled(
+                    page,
+                    `document.querySelectorAll(".space-strip .space-segment").length === 4 &&
+                        Boolean(document.querySelector(".space-strip .space-picker-outline"))`,
+                    "group of three Spaces and one outside it",
+                );
             }),
         ];
     }
