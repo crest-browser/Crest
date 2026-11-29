@@ -229,6 +229,7 @@ class KeySpec {
     static altTwo = new KeySpec("2", "Digit2", 0x32, 1);
     static ctrlShiftC = new KeySpec("C", "KeyC", 0x43, 10);
     static arrowDown = new KeySpec("ArrowDown", "ArrowDown", 0x28, 0);
+    static arrowRight = new KeySpec("ArrowRight", "ArrowRight", 0x27, 0);
     static letterD = new KeySpec("d", "KeyD", 0x44, 0);
 
     // #endregion
@@ -1567,6 +1568,7 @@ class SceneCatalog {
 
         list.push(...this.commandScenes());
         list.push(...this.menuScenes());
+        list.push(...this.appearanceScenes());
         return list;
     }
 
@@ -1856,6 +1858,69 @@ class SceneCatalog {
         ];
     }
 
+    /**
+     * Scenes that change appearance settings through the Appearance pane and capture the browser
+     * window after each change: dark mode, sidebar on the right, larger tab size, and a switch.
+     */
+    appearanceScenes() {
+        const gamma = OfflineFixtures.pages[2];
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        return [
+            new Scene("appearance-mode-dark", ColorScheme.light, async (page) => {
+                await this.openAppearanceSettings(page);
+                const darkRadio = `[...document.querySelectorAll('${liveSettings} [role="radiogroup"][aria-label="Appearance"] [role="radio"]')].find((el) => el.textContent?.trim() === "Dark")`;
+                await page.clickElement(darkRadio, 'Appearance "Dark" radio');
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    5000,
+                    "dark appearance mode",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+
+            new Scene("appearance-sidebar-right", ColorScheme.light, async (page) => {
+                await this.openAppearanceSettings(page);
+                await this.toggleSettingsSwitch(page, "Sidebar on right");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('.browser-window')?.classList.contains("sidebar-right"))`,
+                    5000,
+                    "sidebar moved to right",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+
+            new Scene("appearance-tab-size", ColorScheme.light, async (page) => {
+                await this.openAppearanceSettings(page);
+                await page.evaluate(`(() => {
+                    const slider = document.querySelector('${liveSettings} [data-testid="tab-scale"]');
+                    if (slider instanceof HTMLElement) {
+                        slider.scrollIntoView({ block: "nearest" });
+                        slider.focus();
+                    }
+                })()`);
+                await page.press(KeySpec.arrowRight);
+                await page.press(KeySpec.arrowRight);
+                await page.waitForCondition(
+                    `document.querySelector('.browser-window')?.style.getPropertyValue("--tab-scale") === "1.2"`,
+                    5000,
+                    "tab size increased to 120%",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+
+            new Scene("appearance-dim-unloaded-off", ColorScheme.light, async (page) => {
+                await this.openAppearanceSettings(page);
+                await this.toggleSettingsSwitch(page, "Dim unloaded tabs");
+                await page.waitForCondition(
+                    `!document.querySelector('.browser-window')?.classList.contains("dim-unloaded")`,
+                    5000,
+                    "dim unloaded tabs turned off",
+                );
+                await this.closeSettingsToTab(page, gamma.host);
+            }),
+        ];
+    }
+
     selectPlan(onlyNames) {
         if (!onlyNames || onlyNames.length === 0) {
             return { scenes: this.scenes, captureSet: new Set(this.scenes.map((scene) => scene.name)) };
@@ -1988,6 +2053,35 @@ class SceneCatalog {
             5000,
             `settings page "${title}" selected`,
         );
+    }
+
+    async openAppearanceSettings(page) {
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        await page.focusWindow();
+        await page.press(KeySpec.ctrlComma);
+        await page.waitForSelector(liveSettings);
+        const nav = `[...document.querySelectorAll('${liveSettings} aside[aria-label="Settings"] nav button')].find((el) => el.textContent?.trim() === "Appearance")`;
+        await page.clickElement(nav, 'settings nav "Appearance"');
+        await page.waitForCondition(
+            `(${nav})?.getAttribute("aria-current") === "true"`,
+            5000,
+            'settings page "Appearance" selected',
+        );
+        await page.waitForSelector(`${liveSettings} [data-testid="tab-scale"]`);
+    }
+
+    async closeSettingsToTab(page, host) {
+        await this.selectSidebarTab(page, host);
+        await page.waitForCondition(
+            `!document.querySelector('.space-content-page.live [data-testid="settings"]')`,
+            5000,
+            "settings hidden",
+        );
+    }
+
+    async toggleSettingsSwitch(page, title) {
+        const locator = `[...document.querySelectorAll('.space-content-page.live [data-testid="settings"] .settings-row')].find((row) => row.querySelector('.settings-row-title')?.textContent?.trim() === ${JSON.stringify(title)})?.querySelector('button[role="switch"]')`;
+        await page.clickElement(locator, `switch "${title}"`);
     }
 
     /**
