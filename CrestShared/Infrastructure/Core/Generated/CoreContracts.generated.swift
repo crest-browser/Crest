@@ -8637,7 +8637,7 @@ struct PaletteFrame: Equatable, Sendable {
     let groups: [PaletteRankedGroup]
     let continuation: AddressContinuation?
     let tab: PaletteTabChoices
-    let matchingProviders: [SearchProvider]
+    let providerChips: [PaletteProviderChip]
     let entry: PaletteMove?
     let suggestionAddress: String?
     let field: PaletteFieldText
@@ -8757,6 +8757,12 @@ struct PalettePreferences: Equatable, Sendable {
     var prefersSitesOverSearch: Bool
 }
 
+struct PaletteProviderChip: Equatable, Sendable {
+    let provider: SearchProvider
+    let title: String
+    let enter: PaletteProviderMove
+}
+
 struct PaletteProviderFilter: Equatable, Sendable {
     let name: String
 }
@@ -8765,6 +8771,7 @@ struct PaletteProviderMove: Equatable, Sendable {
     let provider: SearchProvider
     let text: String
     let tabHint: String
+    let field: PaletteFieldText
 }
 
 struct PaletteProviderUnavailable: Equatable, Sendable {
@@ -8855,6 +8862,7 @@ struct PaletteScopeMove: Equatable, Sendable {
     let scope: PaletteScope
     let text: String
     let accessibleTitle: String
+    let field: PaletteFieldText
 }
 
 struct PaletteSectionMove: Query, Equatable, Sendable {
@@ -26286,8 +26294,17 @@ struct PaletteSurface: Hashable, Sendable {
         offersSettings: true,
         offersAlternateOpenings: false
     )
+    static let preview = PaletteSurface(
+        tag: 5,
+        name: "preview",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: false,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
 
-    static let all: [PaletteSurface] = [newTab, location, embedded, detached, compact]
+    static let all: [PaletteSurface] = [newTab, location, embedded, detached, compact, preview]
 
     static func named(_ name: String?) -> PaletteSurface? {
         all.first { $0.name == name }

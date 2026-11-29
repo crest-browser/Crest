@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39);
+export const fingerprint = Uint8Array.of(0x7e, 0x45, 0x9a, 0x06, 0x83, 0x61, 0x54, 0x4f, 0x77, 0xa0, 0x34, 0x63, 0xf4, 0xc7, 0xab, 0x83, 0x35, 0x57, 0xc9, 0xf3, 0x4a, 0x6e, 0x42, 0x17, 0x38, 0xd6, 0x0e, 0x47, 0x38, 0x66, 0xc0, 0x73);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -5236,13 +5236,15 @@ const PaletteSurface_Location: PaletteSurface = Object.freeze({ tag: 1, name: "l
 const PaletteSurface_Embedded: PaletteSurface = Object.freeze({ tag: 2, name: "embedded", startsNewTab: false, offersCommands: true, offersRestingCommands: false, offersSettings: true, offersAlternateOpenings: false });
 const PaletteSurface_Detached: PaletteSurface = Object.freeze({ tag: 3, name: "detached", startsNewTab: false, offersCommands: false, offersRestingCommands: false, offersSettings: false, offersAlternateOpenings: false });
 const PaletteSurface_Compact: PaletteSurface = Object.freeze({ tag: 4, name: "compact", startsNewTab: false, offersCommands: true, offersRestingCommands: true, offersSettings: true, offersAlternateOpenings: false });
+const PaletteSurface_Preview: PaletteSurface = Object.freeze({ tag: 5, name: "preview", startsNewTab: false, offersCommands: true, offersRestingCommands: false, offersSettings: true, offersAlternateOpenings: false });
 export const PaletteSurface = Object.freeze({
     newTab: PaletteSurface_NewTab,
     location: PaletteSurface_Location,
     embedded: PaletteSurface_Embedded,
     detached: PaletteSurface_Detached,
     compact: PaletteSurface_Compact,
-    all: [PaletteSurface_NewTab, PaletteSurface_Location, PaletteSurface_Embedded, PaletteSurface_Detached, PaletteSurface_Compact] as readonly PaletteSurface[],
+    preview: PaletteSurface_Preview,
+    all: [PaletteSurface_NewTab, PaletteSurface_Location, PaletteSurface_Embedded, PaletteSurface_Detached, PaletteSurface_Compact, PaletteSurface_Preview] as readonly PaletteSurface[],
     named(name: string | null | undefined): PaletteSurface | undefined {
         return PaletteSurface.all.find(member => member.name === name);
     },
@@ -16055,7 +16057,7 @@ export interface PaletteFrame {
     readonly groups: readonly PaletteRankedGroup[];
     readonly continuation: AddressContinuation | null;
     readonly tab: PaletteTabChoices;
-    readonly matchingProviders: readonly SearchProvider[];
+    readonly providerChips: readonly PaletteProviderChip[];
     readonly entry: PaletteMove | null;
     readonly suggestionAddress: string | null;
     readonly field: PaletteFieldText;
@@ -16174,6 +16176,12 @@ export const PalettePreferencesStatics = Object.freeze({
     default: Object.freeze({ layout: PaletteLayout_Sections, sources: Object.freeze([Object.freeze({ source: PaletteSource_RecentTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_OpenTabs, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Saved, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_History, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Actions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Spaces, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_ArchivedTabs, isEnabled: false, limit: null }), Object.freeze({ source: PaletteSource_Suggestions, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_SettingsPages, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Scopes, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_Calculator, isEnabled: true, limit: null }), Object.freeze({ source: PaletteSource_PasteAndGo, isEnabled: false, limit: null })]), showsTopHit: true, prefersOpenTabs: true, completesInline: true, learnsChoices: true, searchesSitesWithTab: true, showsReasons: false, providerSpaceTrigger: SearchProviderSpaceTrigger_PrefixedShortcut, prefersSitesOverSearch: false }),
 });
 
+export interface PaletteProviderChip {
+    readonly provider: SearchProvider;
+    readonly title: string;
+    readonly enter: PaletteProviderMove;
+}
+
 export interface PaletteProviderFilter {
     readonly $kind: "PaletteProviderFilter";
     readonly name: string;
@@ -16187,6 +16195,7 @@ export interface PaletteProviderMove {
     readonly provider: SearchProvider;
     readonly text: string;
     readonly tabHint: string;
+    readonly field: PaletteFieldText;
 }
 export function PaletteProviderMove(fields: Omit<PaletteProviderMove, "$kind">): PaletteProviderMove {
     return { $kind: "PaletteProviderMove", ...fields };
@@ -16267,6 +16276,7 @@ export interface PaletteScopeMove {
     readonly scope: PaletteScope;
     readonly text: string;
     readonly accessibleTitle: string;
+    readonly field: PaletteFieldText;
 }
 export function PaletteScopeMove(fields: Omit<PaletteScopeMove, "$kind">): PaletteScopeMove {
     return { $kind: "PaletteScopeMove", ...fields };
@@ -39915,11 +39925,11 @@ export function readPaletteFrame(reader: WireReader): PaletteFrame {
     const groups = reader.readList(() => readPaletteRankedGroup(reader));
     const continuation = (reader.readPresence() ? readAddressContinuation(reader) : null);
     const tab = readPaletteTabChoices(reader);
-    const matchingProviders = reader.readList(() => readSearchProvider(reader));
+    const providerChips = reader.readList(() => readPaletteProviderChip(reader));
     const entry = (reader.readPresence() ? readPaletteMove(reader) : null);
     const suggestionAddress = (reader.readPresence() ? reader.readString() : null);
     const field = readPaletteFieldText(reader);
-    return { groups, continuation, tab, matchingProviders, entry, suggestionAddress, field };
+    return { groups, continuation, tab, providerChips, entry, suggestionAddress, field };
 }
 export function writePaletteFrame(writer: WireWriter, value: PaletteFrame): void {
     writer.writeCount(value.groups.length);
@@ -39933,9 +39943,9 @@ export function writePaletteFrame(writer: WireWriter, value: PaletteFrame): void
         writer.writePresence(false);
     }
     writePaletteTabChoices(writer, value.tab);
-    writer.writeCount(value.matchingProviders.length);
-    for (const matchingProvidersItem of value.matchingProviders) {
-        writeSearchProvider(writer, matchingProvidersItem);
+    writer.writeCount(value.providerChips.length);
+    for (const providerChipsItem of value.providerChips) {
+        writePaletteProviderChip(writer, providerChipsItem);
     }
     if (value.entry !== null && value.entry !== undefined) {
         writer.writePresence(true);
@@ -40154,6 +40164,18 @@ export function writePalettePreferences(writer: WireWriter, value: PalettePrefer
     writer.writeBool(value.prefersSitesOverSearch);
 }
 
+export function readPaletteProviderChip(reader: WireReader): PaletteProviderChip {
+    const provider = readSearchProvider(reader);
+    const title = reader.readString();
+    const enter = readPaletteProviderMove(reader);
+    return { provider, title, enter };
+}
+export function writePaletteProviderChip(writer: WireWriter, value: PaletteProviderChip): void {
+    writeSearchProvider(writer, value.provider);
+    writer.writeString(value.title);
+    writePaletteProviderMove(writer, value.enter);
+}
+
 export function readPaletteProviderFilter(reader: WireReader): PaletteProviderFilter {
     const name = reader.readString();
     return { $kind: "PaletteProviderFilter", name };
@@ -40166,12 +40188,14 @@ export function readPaletteProviderMove(reader: WireReader): PaletteProviderMove
     const provider = readSearchProvider(reader);
     const text = reader.readString();
     const tabHint = reader.readString();
-    return { $kind: "PaletteProviderMove", provider, text, tabHint };
+    const field = readPaletteFieldText(reader);
+    return { $kind: "PaletteProviderMove", provider, text, tabHint, field };
 }
 export function writePaletteProviderMove(writer: WireWriter, value: PaletteProviderMove): void {
     writeSearchProvider(writer, value.provider);
     writer.writeString(value.text);
     writer.writeString(value.tabHint);
+    writePaletteFieldText(writer, value.field);
 }
 
 export function readPaletteProviderUnavailable(reader: WireReader): PaletteProviderUnavailable {
@@ -40412,12 +40436,14 @@ export function readPaletteScopeMove(reader: WireReader): PaletteScopeMove {
     const scope = readPaletteScope(reader);
     const text = reader.readString();
     const accessibleTitle = reader.readString();
-    return { $kind: "PaletteScopeMove", scope, text, accessibleTitle };
+    const field = readPaletteFieldText(reader);
+    return { $kind: "PaletteScopeMove", scope, text, accessibleTitle, field };
 }
 export function writePaletteScopeMove(writer: WireWriter, value: PaletteScopeMove): void {
     writePaletteScope(writer, value.scope);
     writer.writeString(value.text);
     writer.writeString(value.accessibleTitle);
+    writePaletteFieldText(writer, value.field);
 }
 
 export function readPaletteSectionMove(reader: WireReader): PaletteSectionMove {

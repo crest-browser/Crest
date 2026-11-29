@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39
+        0x7e, 0x45, 0x9a, 0x06, 0x83, 0x61, 0x54, 0x4f, 0x77, 0xa0, 0x34, 0x63, 0xf4, 0xc7, 0xab, 0x83, 0x35, 0x57, 0xc9, 0xf3, 0x4a, 0x6e, 0x42, 0x17, 0x38, 0xd6, 0x0e, 0x47, 0x38, 0x66, 0xc0, 0x73
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -22743,12 +22743,12 @@ extension PaletteFrame {
             continuation = nil
         }
         let tab = try PaletteTabChoices(from: &reader)
-        let matchingProvidersCount = try reader.readCount()
-        var matchingProviders: [SearchProvider] = []
-        matchingProviders.reserveCapacity(matchingProvidersCount)
-        for _ in 0..<matchingProvidersCount {
-            let matchingProvidersElement = try SearchProvider(from: &reader)
-            matchingProviders.append(matchingProvidersElement)
+        let providerChipsCount = try reader.readCount()
+        var providerChips: [PaletteProviderChip] = []
+        providerChips.reserveCapacity(providerChipsCount)
+        for _ in 0..<providerChipsCount {
+            let providerChipsElement = try PaletteProviderChip(from: &reader)
+            providerChips.append(providerChipsElement)
         }
         let entry: PaletteMove?
         if try reader.readPresence() {
@@ -22765,7 +22765,7 @@ extension PaletteFrame {
             suggestionAddress = nil
         }
         let field = try PaletteFieldText(from: &reader)
-        self.init(groups: groups, continuation: continuation, tab: tab, matchingProviders: matchingProviders, entry: entry, suggestionAddress: suggestionAddress, field: field)
+        self.init(groups: groups, continuation: continuation, tab: tab, providerChips: providerChips, entry: entry, suggestionAddress: suggestionAddress, field: field)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -22780,8 +22780,8 @@ extension PaletteFrame {
             writer.writePresence(false)
         }
         tab.encode(into: &writer)
-        writer.writeCount(matchingProviders.count)
-        for element0 in matchingProviders {
+        writer.writeCount(providerChips.count)
+        for element0 in providerChips {
             element0.encode(into: &writer)
         }
         if let present0 = entry {
@@ -23131,6 +23131,21 @@ extension PalettePreferences {
     }
 }
 
+extension PaletteProviderChip {
+    init(from reader: inout WireReader) throws(WireError) {
+        let provider = try SearchProvider(from: &reader)
+        let title = try reader.readString()
+        let enter = try PaletteProviderMove(from: &reader)
+        self.init(provider: provider, title: title, enter: enter)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        provider.encode(into: &writer)
+        writer.writeString(title)
+        enter.encode(into: &writer)
+    }
+}
+
 extension PaletteProviderFilter {
     init(from reader: inout WireReader) throws(WireError) {
         let name = try reader.readString()
@@ -23147,13 +23162,15 @@ extension PaletteProviderMove {
         let provider = try SearchProvider(from: &reader)
         let text = try reader.readString()
         let tabHint = try reader.readString()
-        self.init(provider: provider, text: text, tabHint: tabHint)
+        let field = try PaletteFieldText(from: &reader)
+        self.init(provider: provider, text: text, tabHint: tabHint, field: field)
     }
 
     func encode(into writer: inout WireWriter) {
         provider.encode(into: &writer)
         writer.writeString(text)
         writer.writeString(tabHint)
+        field.encode(into: &writer)
     }
 }
 
@@ -23561,13 +23578,15 @@ extension PaletteScopeMove {
         let scope = try PaletteScope(from: &reader)
         let text = try reader.readString()
         let accessibleTitle = try reader.readString()
-        self.init(scope: scope, text: text, accessibleTitle: accessibleTitle)
+        let field = try PaletteFieldText(from: &reader)
+        self.init(scope: scope, text: text, accessibleTitle: accessibleTitle, field: field)
     }
 
     func encode(into writer: inout WireWriter) {
         scope.encode(into: &writer)
         writer.writeString(text)
         writer.writeString(accessibleTitle)
+        field.encode(into: &writer)
     }
 }
 

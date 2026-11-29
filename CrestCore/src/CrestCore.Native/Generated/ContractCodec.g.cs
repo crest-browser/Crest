@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x97, 0xd6, 0xfb, 0x1b, 0x28, 0x10, 0x01, 0x69, 0xf9, 0xa4, 0x9e, 0x4a, 0x2c, 0xf6, 0x5a, 0x04, 0x45, 0x98, 0xc0, 0x16, 0xb9, 0x52, 0x74, 0x77, 0xc5, 0x58, 0x22, 0x47, 0x28, 0x7c, 0x0f, 0x39
+        0x7e, 0x45, 0x9a, 0x06, 0x83, 0x61, 0x54, 0x4f, 0x77, 0xa0, 0x34, 0x63, 0xf4, 0xc7, 0xab, 0x83, 0x35, 0x57, 0xc9, 0xf3, 0x4a, 0x6e, 0x42, 0x17, 0x38, 0xd6, 0x0e, 0x47, 0x38, 0x66, 0xc0, 0x73
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -21138,7 +21138,7 @@ public static class ContractCodec {
             reader.ReadList(() => ReadPaletteRankedGroup(reader)),
             reader.ReadPresence() ? (AddressContinuation?)ReadAddressContinuation(reader) : null,
             ReadPaletteTabChoices(reader),
-            reader.ReadList(() => ReadSearchProvider(reader)),
+            reader.ReadList(() => ReadPaletteProviderChip(reader)),
             reader.ReadPresence() ? (PaletteMove?)ReadPaletteMove(reader) : null,
             reader.ReadPresence() ? (string?)reader.ReadString() : null,
             ReadPaletteFieldText(reader));
@@ -21158,9 +21158,9 @@ public static class ContractCodec {
             writer.WritePresence(false);
         }
         WritePaletteTabChoices(writer, value.Tab);
-        writer.WriteCount(value.MatchingProviders.Count);
-        foreach (var itemMatchingProviders in value.MatchingProviders) {
-            WriteSearchProvider(writer, itemMatchingProviders);
+        writer.WriteCount(value.ProviderChips.Count);
+        foreach (var itemProviderChips in value.ProviderChips) {
+            WritePaletteProviderChip(writer, itemProviderChips);
         }
         if (value.Entry is { } presentEntry) {
             writer.WritePresence(true);
@@ -21431,6 +21431,22 @@ public static class ContractCodec {
         writer.WriteBool(value.PrefersSitesOverSearch);
     }
 
+    public static PaletteProviderChip ReadPaletteProviderChip(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new PaletteProviderChip(
+            ReadSearchProvider(reader),
+            reader.ReadString(),
+            ReadPaletteProviderMove(reader));
+    }
+
+    public static void WritePaletteProviderChip(WireWriter writer, PaletteProviderChip value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WriteSearchProvider(writer, value.Provider);
+        writer.WriteString(value.Title);
+        WritePaletteProviderMove(writer, value.Enter);
+    }
+
     public static PaletteProviderFilter ReadPaletteProviderFilter(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new PaletteProviderFilter(
@@ -21448,7 +21464,8 @@ public static class ContractCodec {
         return new PaletteProviderMove(
             ReadSearchProvider(reader),
             reader.ReadString(),
-            reader.ReadString());
+            reader.ReadString(),
+            ReadPaletteFieldText(reader));
     }
 
     public static void WritePaletteProviderMove(WireWriter writer, PaletteProviderMove value) {
@@ -21457,6 +21474,7 @@ public static class ContractCodec {
         WriteSearchProvider(writer, value.Provider);
         writer.WriteString(value.Text);
         writer.WriteString(value.TabHint);
+        WritePaletteFieldText(writer, value.Field);
     }
 
     public static PaletteProviderUnavailable ReadPaletteProviderUnavailable(WireReader reader) {
@@ -21726,7 +21744,8 @@ public static class ContractCodec {
         return new PaletteScopeMove(
             ReadPaletteScope(reader),
             reader.ReadString(),
-            reader.ReadString());
+            reader.ReadString(),
+            ReadPaletteFieldText(reader));
     }
 
     public static void WritePaletteScopeMove(WireWriter writer, PaletteScopeMove value) {
@@ -21735,6 +21754,7 @@ public static class ContractCodec {
         WritePaletteScope(writer, value.Scope);
         writer.WriteString(value.Text);
         writer.WriteString(value.AccessibleTitle);
+        WritePaletteFieldText(writer, value.Field);
     }
 
     public static PaletteSectionMove ReadPaletteSectionMove(WireReader reader) {
