@@ -2629,6 +2629,14 @@ extension ShortcutAssignment {
     }
 }
 
+/// A `SidebarLandingPlace` value carried by the core.
+enum SidebarLandingPlace: Equatable, Sendable {
+    case sidebarListGap(SidebarListGap)
+    case sidebarSpaceTile(SidebarSpaceTile)
+    case sidebarSplitSlot(SidebarSplitSlot)
+    case sidebarTabCentre(SidebarTabCentre)
+}
+
 /// A `SpaceLookEdit` value carried by the core.
 enum SpaceLookEdit: Equatable, Sendable {
     case bannerPatternEdit(BannerPatternEdit)
@@ -5102,6 +5110,13 @@ struct DeleteTabs: Intent, SessionIntent, Equatable, Sendable {
     let selection: TabSelection
 }
 
+struct DescribeFindCompletion: Query, Equatable, Sendable {
+    typealias Answer = FindBarReading
+
+    let matches: Int?
+    let activeMatch: Int
+}
+
 struct DetachedSession: Query, Equatable, Sendable {
     typealias Answer = SessionState
 
@@ -6217,6 +6232,16 @@ struct FilterLists: Equatable, Sendable {
 
 struct FilterListsChanged: CoreChange, Equatable, Sendable {
     let lists: FilterLists
+}
+
+struct FindBarCount: Equatable, Sendable {
+    let ordinal: Int
+    let total: Int
+}
+
+struct FindBarReading: Equatable, Sendable {
+    let status: FindBarStatus
+    let count: FindBarCount?
 }
 
 struct FindChromiumBrowsers: Query, Equatable, Sendable {
@@ -9154,6 +9179,14 @@ struct PlaceImportTab: Intent, SetupFlowIntent, Equatable, Sendable {
     let placement: TabPlacement
 }
 
+struct PlaceSidebarLift: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let selection: TabSelection
+    let destination: SidebarLandingPlace
+}
+
 struct PlaceSiteControlTopAction: Intent, DevicePreferenceIntent, Equatable, Sendable {
     let action: SiteControlAction
     let slot: Int
@@ -9169,6 +9202,17 @@ struct PopupBlocked: Equatable, Sendable {
     let pageURL: String
 }
 
+struct PrepareSidebarLift: Query, Equatable, Sendable {
+    typealias Answer = PreparedSidebarLift
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let pressedRowID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
+}
+
 struct PrepareToClosePages: Intent, CloseIntent, Equatable, Sendable {
     let requestID: UUID
     let pageIDs: [UUID]
@@ -9181,6 +9225,12 @@ struct PrepareToCloseWindows: Intent, CloseIntent, Equatable, Sendable {
 
 struct PrepareToQuit: Intent, CloseIntent, Equatable, Sendable {
     let requestID: UUID
+}
+
+struct PreparedSidebarLift: Equatable, Sendable {
+    let picks: SelectedTabs
+    let releasedPinIDs: [UUID]
+    let targets: DropTargetList
 }
 
 struct PresentFindInPage: Equatable, Sendable {
@@ -9660,6 +9710,7 @@ struct ResizeSplitColumns: Intent, WindowIntent, Equatable, Sendable {
     let windowID: UUID
     let groupID: UUID
     let shares: [Double]
+    let expectedMembers: [UUID]?
 }
 
 struct ResolveAddress: Query, Equatable, Sendable {
@@ -10914,6 +10965,7 @@ struct ShownCards: Equatable, Sendable {
     let splitGroupID: UUID?
     let canClearOthers: Bool
     let focusedDeck: [UUID]
+    let columnShares: [Double]
 }
 
 struct ShownTab: Equatable, Sendable {
@@ -10953,6 +11005,12 @@ struct SidebarList: Equatable, Sendable {
     let tabCount: Int
 }
 
+struct SidebarListGap: Equatable, Sendable {
+    let section: TabPlacement
+    let folderID: UUID?
+    let beforeRowID: UUID?
+}
+
 struct SidebarOutline: Equatable, Sendable {
     let lists: [SidebarList]
 }
@@ -10963,6 +11021,19 @@ struct SidebarRow: Equatable, Sendable, Identifiable {
     let parentFolderID: UUID?
     let depth: Int
     let members: [UUID]
+}
+
+struct SidebarSpaceTile: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct SidebarSplitSlot: Equatable, Sendable {
+    let targetTabID: UUID
+    let index: Int
+}
+
+struct SidebarTabCentre: Equatable, Sendable {
+    let tabID: UUID
 }
 
 struct SignInForm: Equatable, Sendable {
@@ -22198,6 +22269,168 @@ struct FilterListGroup: Hashable, Sendable {
         init(name: String, title: LocalizedStringResource) {
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `FindBarStatus`. A member's wire tag is its index in `all`.
+struct FindBarStatus: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var label: LocalizedStringResource? { facts.label }
+    var symbol: String? { facts.symbol }
+    var showsProgress: Bool { facts.showsProgress }
+    var readsAsSuccess: Bool { facts.readsAsSuccess }
+    var readsAsFailure: Bool { facts.readsAsFailure }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        label: LocalizedStringResource?,
+        symbol: String?,
+        showsProgress: Bool,
+        readsAsSuccess: Bool,
+        readsAsFailure: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            label: label,
+            symbol: symbol,
+            showsProgress: showsProgress,
+            readsAsSuccess: readsAsSuccess,
+            readsAsFailure: readsAsFailure
+        )
+    }
+
+    static let idle = FindBarStatus(
+        tag: 0,
+        name: "idle",
+        label: nil,
+        symbol: nil,
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+    static let searching = FindBarStatus(
+        tag: 1,
+        name: "searching",
+        label: LocalizedStringResource("Searching"),
+        symbol: nil,
+        showsProgress: true,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+    static let found = FindBarStatus(
+        tag: 2,
+        name: "found",
+        label: LocalizedStringResource("Match found"),
+        symbol: "checkmark.circle.fill",
+        showsProgress: false,
+        readsAsSuccess: true,
+        readsAsFailure: false
+    )
+    static let noMatch = FindBarStatus(
+        tag: 3,
+        name: "noMatch",
+        label: LocalizedStringResource("No match"),
+        symbol: "exclamationmark.circle.fill",
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: true
+    )
+    static let unavailable = FindBarStatus(
+        tag: 4,
+        name: "unavailable",
+        label: LocalizedStringResource("Find unavailable"),
+        symbol: "exclamationmark.circle",
+        showsProgress: false,
+        readsAsSuccess: false,
+        readsAsFailure: false
+    )
+
+    static let all: [FindBarStatus] = [idle, searching, found, noMatch, unavailable]
+
+    static func named(_ name: String?) -> FindBarStatus? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FindBarStatus, rhs: FindBarStatus) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let label: LocalizedStringResource?
+        let symbol: String?
+        let showsProgress: Bool
+        let readsAsSuccess: Bool
+        let readsAsFailure: Bool
+
+        init(
+            name: String,
+            label: LocalizedStringResource?,
+            symbol: String?,
+            showsProgress: Bool,
+            readsAsSuccess: Bool,
+            readsAsFailure: Bool
+        ) {
+            self.name = name
+            self.label = label
+            self.symbol = symbol
+            self.showsProgress = showsProgress
+            self.readsAsSuccess = readsAsSuccess
+            self.readsAsFailure = readsAsFailure
+        }
+    }
+}
+
+/// The members of the core's `FindLabel`. A member's wire tag is its index in `all`.
+struct FindLabel: Hashable, Sendable {
+    static let matchPosition = "%lld of %lld"
+    static let matchPositionSpoken = "Match %lld of %lld"
+
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let findPrompt = FindLabel(tag: 0, name: "findPrompt", text: LocalizedStringResource("Find in Page"))
+    static let previousMatch = FindLabel(tag: 1, name: "previousMatch", text: LocalizedStringResource("Previous Match"))
+    static let nextMatch = FindLabel(tag: 2, name: "nextMatch", text: LocalizedStringResource("Next Match"))
+    static let closeFind = FindLabel(tag: 3, name: "closeFind", text: LocalizedStringResource("Close Find"))
+
+    static let all: [FindLabel] = [findPrompt, previousMatch, nextMatch, closeFind]
+
+    static func named(_ name: String?) -> FindLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: FindLabel, rhs: FindLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
