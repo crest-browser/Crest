@@ -146,12 +146,15 @@ export class UtilityFanModel {
         const open = this.presentation.isExpanded;
         const trigger = this.presentation.triggerButton;
         if (!open) return undefined;
+        // Measured from the button's centre and its own width, which its press scale leaves alone, since a
+        // list opens once the core has answered for it, while the button may still be springing back.
         const measure = (): void => {
             const button = trigger?.getBoundingClientRect();
-            if (!button) return;
+            if (!trigger || !button) return;
+            const centre = { x: button.left + button.width / 2, y: button.top + button.height / 2 };
             this.geometry = {
-                origin: { x: button.left + button.width / 2, y: button.top + button.height / 2 },
-                x: button.right + UtilityFanModel.buttonSize / 2 + UtilityFanModel.horizontalGap,
+                origin: centre,
+                x: centre.x + trigger.offsetWidth / 2 + UtilityFanModel.buttonSize / 2 + UtilityFanModel.horizontalGap,
                 y: window.innerHeight / 2,
             };
         };

@@ -124,9 +124,10 @@ export class MenuLayer {
 
     /**
      * Places `panel` inside the window once it is drawn. The panel takes the
-     * focus, as it takes the keys. Both wait for the frame after the one that
-     * mounts it, before it paints: by then the layer has moved into the
-     * window, a move that would take the focus back, and the panel has its size.
+     * focus, as it takes the keys. Both wait until the turn that mounts it has
+     * finished, before the frame paints: by then the layer has moved into the
+     * window, a move that would take the focus back, and the panel has its
+     * size, so the menu's first frame shows it where it belongs.
      */
     public place(panel: MenuPanel): Attachment<HTMLDivElement> {
         return (element) =>
@@ -134,11 +135,10 @@ export class MenuLayer {
                 panel.element = element;
                 const origin = this.origin;
                 const parent = this.panels[panel.depth - 1] ?? null;
-                const frame = requestAnimationFrame(() => {
+                queueMicrotask(() => {
                     if (origin && panel.element === element && element.isConnected) panel.arrange(origin, parent);
                 });
                 return () => {
-                    cancelAnimationFrame(frame);
                     if (panel.element === element) panel.element = null;
                 };
             });
