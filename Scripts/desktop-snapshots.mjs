@@ -1530,6 +1530,195 @@ class SceneCatalog {
             );
         }
 
+        // Scenes of General and Tabs as the core describes them, from the About page the scenes above
+        // left: a menu open on each, rows changed, the sidebar's search, the palette's Settings pages,
+        // another Default Space, and a change that stays while the person leaves Settings and comes
+        // back. They put back what they changed, but for the last switch, which no scene after them
+        // reads, and the Space they made, which stays with no tab open.
+        {
+            const live = '.space-content-page.live [data-testid="settings"]';
+            const shown = `document.querySelector(${JSON.stringify(live)})`;
+            const row = (title) =>
+                `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+            const navRow = (title) =>
+                `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+            const palette = '[role="dialog"][aria-label="Command Palette"]';
+            const searchField = `${live} input[aria-label="Search settings"]`;
+            const settingsPage = {
+                async show(page, title) {
+                    await page.clickElement(navRow(title), `settings nav "${title}"`);
+                    await page.waitForCondition(
+                        `(${navRow(title)})?.getAttribute("aria-current") === "true"`,
+                        5000,
+                        `settings page "${title}" selected`,
+                    );
+                    await page.waitUntilIdle();
+                },
+                async openMenu(page, title) {
+                    await page.evaluate(`(${row(title)})?.querySelector("select")?.focus()`);
+                    await page.waitForCondition(
+                        `document.activeElement === (${row(title)})?.querySelector("select")`,
+                        5000,
+                        `menu "${title}" open`,
+                    );
+                },
+                async closeMenu(page) {
+                    await page.evaluate(
+                        `document.activeElement instanceof HTMLElement && document.activeElement.blur()`,
+                    );
+                },
+                /**
+                 * Chooses the option of the row's menu it doesn't show now, and answers its title. The
+                 * row shows it once the core takes it; one the core refuses goes back.
+                 */
+                async chooseOther(page, title) {
+                    const chosen = await page.evaluate(`(() => {
+                        const select = (${row(title)})?.querySelector("select");
+                        if (!select) return null;
+                        const other = [...select.options].findIndex((option) => !option.selected);
+                        select.value = String(other);
+                        select.dispatchEvent(new Event("change", { bubbles: true }));
+                        return select.options[other].textContent.trim();
+                    })()`);
+                    if (!chosen) throw new Error(`No menu in row "${title}"`);
+                    await page.waitUntilIdle();
+                    return chosen;
+                },
+                async shows(page, title, option) {
+                    await page.waitForCondition(
+                        `(${row(title)})?.querySelector("select")?.selectedOptions[0]?.textContent?.trim() === ${JSON.stringify(option)}`,
+                        5000,
+                        `"${title}" shows "${option}"`,
+                    );
+                },
+                async toggle(page, title) {
+                    const control = `(${row(title)})?.querySelector('button[role="switch"]')`;
+                    const was = await page.evaluate(`${control}?.getAttribute("aria-checked")`);
+                    await page.clickElement(control, `switch "${title}"`);
+                    await page.waitForCondition(
+                        `${control}?.getAttribute("aria-checked") !== ${JSON.stringify(was)}`,
+                        5000,
+                        `switch "${title}" turned`,
+                    );
+                },
+                async search(page, text) {
+                    await page.evaluate(`(() => {
+                        const field = document.querySelector(${JSON.stringify(searchField)});
+                        field.focus();
+                        field.select();
+                    })()`);
+                    await page.type(text);
+                    await page.waitForCondition(
+                        `document.querySelector(${JSON.stringify(searchField)})?.value === ${JSON.stringify(text)}`,
+                        5000,
+                        `settings search "${text}"`,
+                    );
+                },
+            };
+
+            list.push(
+                new Scene("settings-general-startup-menu", ColorScheme.light, async (page) => {
+                    await settingsPage.show(page, "General");
+                    await settingsPage.openMenu(page, "When Crest opens");
+                }),
+
+                new Scene("settings-tabs-saved-close-menu", ColorScheme.light, async (page) => {
+                    await settingsPage.closeMenu(page);
+                    await settingsPage.show(page, "Tabs");
+                    await settingsPage.openMenu(page, "After closing");
+                }),
+
+                new Scene("settings-tabs-changed", ColorScheme.light, async (page) => {
+                    await settingsPage.closeMenu(page);
+                    await settingsPage.toggle(page, "Follow tabs moved to another Space");
+                    await settingsPage.chooseOther(page, "Open new tabs at");
+                }),
+
+                new Scene("settings-search-terms", ColorScheme.light, async (page) => {
+                    await settingsPage.search(page, "localhost");
+                    await page.waitForCondition(
+                        `document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button.settings-nav-row`)}).length === 1`,
+                        5000,
+                        "one destination found",
+                    );
+                }),
+
+                new Scene("settings-search-none", ColorScheme.light, async (page) => {
+                    await settingsPage.search(page, "qqzzxx");
+                    await page.waitForCondition(
+                        `document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button.settings-nav-row`)}).length === 0`,
+                        5000,
+                        "no destination found",
+                    );
+                }),
+
+                new Scene("palette-settings-page", ColorScheme.light, async (page) => {
+                    await page.clickSelector(`${live} .settings-search button[aria-label="Clear"]`);
+                    await page.waitForCondition(
+                        `document.querySelector(${JSON.stringify(searchField)})?.value === ""`,
+                        5000,
+                        "settings search cleared",
+                    );
+                    await page.focusWindow();
+                    await page.press(KeySpec.ctrlT);
+                    await page.waitForSelector(`${palette} input[role="combobox"]`);
+                    await page.clickSelector(`${palette} input[role="combobox"]`);
+                    await page.type("Shortcuts");
+                    await page.waitForCondition(
+                        `[...document.querySelectorAll('${palette} [role="option"]')].some((option) => option.textContent?.includes("Shortcuts Settings"))`,
+                        5000,
+                        "Shortcuts settings page in the palette",
+                    );
+                }),
+
+                new Scene("settings-general-default-space", ColorScheme.light, async (page) => {
+                    await this.dismissPalette(page);
+                    await page.clickSelector(`${live} button[aria-label="Add Space"]`);
+                    await page.waitForCondition(
+                        `document.querySelectorAll(".space-page").length === 2 && Boolean(document.querySelector(${JSON.stringify(`${live} .settings-page-header.space`)}))`,
+                        10_000,
+                        "second Space made",
+                    );
+                    await page.waitUntilIdle();
+                    await settingsPage.show(page, "General");
+                    const chosen = await settingsPage.chooseOther(page, "Default Space");
+                    await settingsPage.shows(page, "Default Space", chosen);
+                }),
+
+                new Scene("settings-tabs-change-everywhere", ColorScheme.light, async (page) => {
+                    // Back to the first Space as the default, and to the first Space, with the second
+                    // Space's Settings tab closed: the development bridge never finishes deleting a
+                    // Space, and a Space beside the shown one keeps its page drawn in the content strip.
+                    const chosen = await settingsPage.chooseOther(page, "Default Space");
+                    await settingsPage.shows(page, "Default Space", chosen);
+                    await this.rightClickSidebarTab(page, "Settings");
+                    await page.waitForMenu(1);
+                    await page.clickMenuItem("Close Tab");
+                    await page.waitForCondition(`!${shown}`, 5000, "second Space's Settings closed");
+                    await page.waitUntilIdle();
+                    await page.focusWindow();
+                    await page.press(KeySpec.altOne);
+                    await page.waitForCondition(`Boolean(${shown})`, 5000, "first Space's Settings shown");
+                    await page.waitUntilIdle();
+                    // The switch the scenes before turned off, back on and off again, kept while Settings
+                    // is left. The development bridge's practice workspace keeps no app preferences, so
+                    // the core refuses those rows' changes there, the new-tab position's among them; a
+                    // link preference is the device's own.
+                    await settingsPage.toggle(page, "Follow tabs moved to another Space");
+                    await settingsPage.toggle(page, "Follow tabs moved to another Space");
+                    await this.closeSettingsToTab(page, OfflineFixtures.pages[2].host);
+                    await page.waitUntilIdle();
+                    await page.focusWindow();
+                    await page.press(KeySpec.ctrlComma);
+                    await page.waitForCondition(
+                        `(${row("Follow tabs moved to another Space")})?.querySelector('button[role="switch"]')?.getAttribute("aria-checked") === "false"`,
+                        5000,
+                        "the switch still off after coming back",
+                    );
+                }),
+            );
+        }
+
         list.push(
             new Scene("find-bar", ColorScheme.light, async (page) => {
                 await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
