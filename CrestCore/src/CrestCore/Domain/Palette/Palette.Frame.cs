@@ -21,7 +21,8 @@ public sealed partial class Palette {
         var rows = new PaletteProjection(origin, platform, context, text);
         PaletteMove? entry = answer.Entry?.Provider is { } provider ? PaletteProjection.Enter(provider, text)
             : answer.Entry?.Scope is { } scope ? PaletteProjection.Enter(scope, text) : null;
-        return new(rows.Groups(answer.Groups), Continuation(answer.Completion), TabChoices(answer), answer.MatchingProviders,
+        return new(rows.Groups(answer.Groups), Continuation(answer.Completion), TabChoices(answer),
+            [.. answer.MatchingProviders.Select(PaletteProjection.Chip)],
             entry, answer.SuggestionAddress, FieldText(answer.Entry?.Provider ?? question.Provider, answer.Entry?.Scope ?? question.Scope));
     }
 

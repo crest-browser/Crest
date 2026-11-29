@@ -93,6 +93,10 @@ internal sealed class PaletteProjection(PaletteOrigin origin, DevicePlatform pla
     internal static (PaletteKeyChoice Primary, IReadOnlyList<PaletteKeyChoice> Alternates) Primary(PaletteMove move) =>
         (new(ShortcutModifiers.None, PaletteOpening.Here, move), []);
 
+    /// Offers a matching provider as a chip that clears the field and narrows the search.
+    internal static PaletteProviderChip Chip(SearchProvider provider) =>
+        new(provider, provider.Kind.RowTitle(provider.Title), Enter(provider, ""));
+
     /// Offers the provider with the text that remains after narrowing.
     internal static PaletteProviderMove Enter(SearchProvider provider, string remaining) =>
         new(provider, remaining, $"Press Tab to {provider.Kind.RowTitle(provider.Title)}");

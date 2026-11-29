@@ -9,7 +9,7 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Typed palette
 
     /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
-    /// and a weaker match after it, while the provider Space trigger alone does not take Tab.
+    /// and a weaker match after it.
     [Fact]
     public void PaletteMatchesKeepsTheLeadAndChoosesTabForTheCurrentEdit() {
         var shown = Guid.NewGuid();
@@ -35,11 +35,36 @@ public sealed partial class BrowserContractsTests {
         var preferences = AppPreferences.Default with { Palette = PalettePreferences.Default with { SearchesSitesWithTab = false } };
         device.Send(new SetAppPreferences(device.Workspace, preferences));
         var tabOff = device.Query(Matching(origin, "yt"));
-        Assert.NotEmpty(tabOff.MatchingProviders);
+        Assert.NotEmpty(tabOff.ProviderChips);
         Assert.IsType<PaletteAcceptMove>(tabOff.Tab.WithCompletion);
         Assert.IsType<PaletteNextMove>(tabOff.Tab.WithoutCompletion);
         var entry = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "$yt cats")).Entry);
         Assert.Equal("cats", entry.Text);
+    }
+
+    /// A provider chip retains its action when the Space trigger is on and Tab does not enter it.
+    [Fact]
+    public void PaletteProviderChipNamesItsActionWhenTabIsOff() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session, platform: DevicePlatform.Windows);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var preferences = AppPreferences.Default with {
+            Palette = PalettePreferences.Default with {
+                SearchesSitesWithTab = false,
+                ProviderSpaceTrigger = SearchProviderSpaceTrigger.Shortcut
+            }
+        };
+        device.Send(new SetAppPreferences(device.Workspace, preferences));
+
+        var frame = device.Query(Matching(origin, "yt"));
+
+        var chip = Assert.Single(frame.ProviderChips);
+        Assert.Equal(BuiltInSearchProvider.YouTube, chip.Provider.BuiltIn);
+        Assert.Equal("Search YouTube", chip.Title);
+        Assert.Equal(chip.Provider, chip.Enter.Provider);
+        Assert.Empty(chip.Enter.Text);
+        Assert.IsType<PaletteNextMove>(frame.Tab.WithoutCompletion);
     }
 
     /// A move to another Space learns in the Space that ranked the row.

@@ -6,12 +6,18 @@ namespace CrestCore.Contracts;
 /// `Groups`: The ordered result groups.
 /// `Continuation`: The inline completion, if offered.
 /// `Tab`: The moves Tab can take.
-/// `MatchingProviders`: The providers offered as chips.
+/// `ProviderChips`: The provider chips offered above the results.
 /// `Entry`: The narrowing named in the typed text, if any.
 /// `SuggestionAddress`: The address the host may ask for suggestions.
 /// `Field`: The text for the current field and narrowing.
 public sealed record PaletteFrame(IReadOnlyList<PaletteRankedGroup> Groups, AddressContinuation? Continuation, PaletteTabChoices Tab,
-    IReadOnlyList<SearchProvider> MatchingProviders, PaletteMove? Entry, string? SuggestionAddress, PaletteFieldText Field);
+    IReadOnlyList<PaletteProviderChip> ProviderChips, PaletteMove? Entry, string? SuggestionAddress, PaletteFieldText Field);
+
+/// A search provider the typed text matches, offered as a chip above the results.
+/// `Provider`: The provider whose shortcut and icon the chip displays.
+/// `Title`: The action's tooltip and accessible name.
+/// `Enter`: The move pressing the chip performs.
+public sealed record PaletteProviderChip(SearchProvider Provider, string Title, PaletteProviderMove Enter);
 
 /// One group in the order it ranked.
 /// `Section`: The section the rows belong to.
