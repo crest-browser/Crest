@@ -1,13 +1,16 @@
 import { tick, untrack } from "svelte";
 
 import {
+    type DropTargetList,
     messageOfRejection,
     PlaceSidebarLift,
     type PreparedSidebarLift,
     PrepareSidebarLift,
     type Rejection,
     type SelectedTabs,
+    type SidebarOutline,
     type SidebarRowKind,
+    type SpaceState,
     TabPlacement,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -61,6 +64,20 @@ export interface Lift {
 
 type RowPositions = ReturnType<typeof SidebarLiftGeometry.layoutOf>;
 
+interface LiftSource {
+    readonly placement: TabPlacement;
+    readonly folderId: string | null;
+    readonly splitId: string | null;
+}
+
+interface LiftPress {
+    readonly spaceId: string;
+    readonly item: LiftItem;
+    readonly source: LiftSource;
+    readonly outline: SidebarOutline;
+    readonly shownTabId: string | null;
+}
+
 // #endregion
 
 /** A sidebar's lift, from one prepared selection to one typed drop. */
@@ -85,7 +102,9 @@ export class SidebarLift {
     private released: boolean;
     private placing: boolean;
     private cleanup: (() => void) | null;
-    private pressScope: { spaceId: string; item: LiftItem } | null;
+    private pressScope: LiftPress | null;
+    private observedOutline: SidebarOutline | undefined;
+    private observedTabId: string | null;
     private scope: SidebarLiftScope;
     private roomy: HTMLElement[];
     private quietUntil: number;
@@ -119,6 +138,8 @@ export class SidebarLift {
         this.placing = false;
         this.cleanup = null;
         this.pressScope = null;
+        this.observedOutline = undefined;
+        this.observedTabId = null;
         this.scope = { sidebar: null, practice: null };
         this.roomy = [];
         this.quietUntil = 0;
@@ -130,10 +151,9 @@ export class SidebarLift {
         });
         $effect(() => {
             useCoreVersion(session);
-            void sidebar.space;
-            untrack(() => {
-                if (this.pressScope && !this.placing && !this.sourceIsPresent()) void this.putBack();
-            });
+            const outline = sidebar.space?.sidebar;
+            const shownTabId = sidebar.shownTabId;
+            untrack(() => this.reconcile(outline, shownTabId));
         });
         $effect(() => () => this.end());
     }
@@ -144,12 +164,15 @@ export class SidebarLift {
 
     /** Prepares the pressed row's capture and reports whether it took the press. */
     public press(item: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): boolean {
-        const spaceId = this.sidebar.spaceId;
-        if (event.button !== 0 || this.pressScope || !spaceId) return false;
+        const space = this.sidebar.space;
+        if (event.button !== 0 || this.pressScope || !space) return false;
+        const source = this.sourceOf(space, item);
+        if (!source) return false;
+        const spaceId = space.id;
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
         const own = ++this.gesture;
-        this.pressScope = { spaceId, item };
+        this.pressScope = { spaceId, item, source, outline: space.sidebar, shownTabId: this.sidebar.shownTabId };
         this.scope = {
             sidebar: element.closest<HTMLElement>(".sidebar"),
             practice: element.closest<HTMLElement>("[data-practice-window]"),
@@ -318,8 +341,43 @@ export class SidebarLift {
         const { space } = this.sidebar;
         if (!pressScope || !space || space.id !== pressScope.spaceId || isLocked(this.session.core, space))
             return false;
-        const { id, kind } = pressScope.item;
-        return (kind.opensList ? space.folders : space.tabs).some((row) => row.id === id);
+        const before = pressScope.source;
+        const now = this.sourceOf(space, pressScope.item);
+        return (
+            !!now &&
+            now.placement === before.placement &&
+            now.folderId === before.folderId &&
+            now.splitId === before.splitId
+        );
+    }
+
+    private sourceOf(space: SpaceState, item: LiftItem): LiftSource | null {
+        if (item.kind.opensList) {
+            const folder = space.folders.find((row) => row.id === item.id);
+            return folder ? { placement: folder.location, folderId: folder.parentId, splitId: null } : null;
+        }
+        const tab = space.tabs.find((row) => row.id === item.id);
+        return tab ? { placement: tab.placement, folderId: tab.folderId, splitId: tab.splitGroupId } : null;
+    }
+
+    private reconcile(outline: SidebarOutline | undefined, shownTabId: string | null): void {
+        const changed = outline !== this.observedOutline || shownTabId !== this.observedTabId;
+        this.observedOutline = outline;
+        this.observedTabId = shownTabId;
+        if (!this.pressScope || this.placing) return;
+        if (!this.sourceIsPresent()) {
+            void this.putBack();
+            return;
+        }
+        const now = this.current;
+        if (changed && now && !this.released) this.aimAt(now.pointer.x, now.pointer.y);
+    }
+
+    private currentTargets(): DropTargetList | null {
+        const press = this.pressScope;
+        return press && press.outline === this.sidebar.space?.sidebar && press.shownTabId === this.sidebar.shownTabId
+            ? (this.plan?.targets ?? null)
+            : null;
     }
 
     // #endregion
@@ -329,9 +387,9 @@ export class SidebarLift {
     private aimAt(x: number, y: number): void {
         const now = this.current;
         if (!now) return;
-        const targets = this.plan?.targets ?? null;
+        const targets = this.currentTargets();
         const aim = SidebarLiftGeometry.aimUnder(x, y, now.item, targets, this.sidebar.shownTabId, this.scope);
-        const refusal = targets?.refusal ?? (aim?.split ? targets?.split?.refusal : null);
+        const refusal = this.plan?.targets.refusal ?? (aim?.split ? targets?.split?.refusal : null);
         this.update({ ...now, pointer: { x, y }, aim, refusal: refusal ? this.message(refusal) : null });
     }
 
@@ -339,7 +397,7 @@ export class SidebarLift {
         const { current, plan, pressScope, gesture } = this;
         if (!current || !plan || !pressScope) return;
         const { aim } = current;
-        const refusal = plan.targets.refusal ?? (aim?.split ? plan.targets.split?.refusal : null);
+        const refusal = plan.targets.refusal ?? (aim?.split ? this.currentTargets()?.split?.refusal : null);
         if (refusal) this.tell(refusal);
         if (!aim || refusal || !this.sourceIsPresent()) return this.putBack();
 
