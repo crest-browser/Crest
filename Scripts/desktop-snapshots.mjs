@@ -1807,6 +1807,107 @@ class SceneCatalog {
                     );
                 }),
             );
+
+            // Scenes of Links: the page, its Peek key menu open, a link switch turned off, the sample Peek,
+            // and both Peek sliders dragged by the pointer with their readouts following, then put back.
+            // They leave Settings as they found it, on Links with nothing changed.
+            const slider = (title) => `(${row(title)})?.querySelector('input[type="range"]')`;
+            const readout = (title) => `(${row(title)})?.querySelector(".forge-readout")?.textContent?.trim() ?? null`;
+            const peek = '[role="dialog"].peek-stack';
+            const links = {
+                /**
+                 * Opens the row's menu where it is the core-described page's listbox; the hand-drawn page's
+                 * native menu opens outside the page, where no capture sees it, so that page is left as it is.
+                 */
+                async openMenu(page, title) {
+                    const listbox = await page.evaluate(`Boolean((${row(title)})?.querySelector(".settings-select-trigger"))`);
+                    if (listbox) return settingsPage.openMenu(page, title);
+                    await page.waitUntilIdle();
+                },
+                async closeMenu(page) {
+                    const open = await page.evaluate(`Boolean(document.querySelector('.settings-select-menu[role="listbox"]'))`);
+                    if (!open) return;
+                    await page.press(KeySpec.escape);
+                    await page.waitForCondition(
+                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
+                        5000,
+                        "menu closed",
+                    );
+                    await page.waitUntilIdle();
+                },
+                /** Drags the slider's thumb from where it rests to `fraction` of its track, as a pointer does. */
+                async drag(page, title, fraction) {
+                    const before = await page.evaluate(readout(title));
+                    const box = await page.boundsOf(slider(title), `slider "${title}"`);
+                    const at = await page.evaluate(`(() => {
+                        const input = ${slider(title)};
+                        return (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+                    })()`);
+                    const inset = 8;
+                    const x = (share) => Math.round(box.left + inset + (box.width - 2 * inset) * share);
+                    const y = Math.round(box.top + box.height / 2);
+                    await page.dragPoints(x(at), y, x(fraction), y, 16);
+                    await page.waitForCondition(
+                        `(${readout(title)}) !== ${JSON.stringify(before)}`,
+                        5000,
+                        `slider "${title}" readout follows the drag`,
+                    );
+                    await page.waitUntilIdle();
+                },
+                async reset(page, title) {
+                    await page.clickElement(
+                        `(${row(title)})?.querySelector('button[aria-label="Reset to Default"]')`,
+                        `reset "${title}"`,
+                    );
+                    await page.waitForCondition(
+                        `!(${row(title)})?.querySelector('button[aria-label="Reset to Default"]')`,
+                        5000,
+                        `"${title}" back at its standard`,
+                    );
+                },
+            };
+
+            list.push(
+                new Scene("settings-links-page", ColorScheme.light, async (page) => {
+                    await settingsPage.show(page, "Links");
+                }),
+
+                new Scene("settings-links-peek-key-menu", ColorScheme.light, async (page) => {
+                    await links.openMenu(page, "Open Peek with");
+                }),
+
+                new Scene("settings-links-switch-off", ColorScheme.light, async (page) => {
+                    await links.closeMenu(page);
+                    await settingsPage.toggle(page, "Open cross-site links from pinned and saved tabs in Peek");
+                    await page.waitUntilIdle();
+                }),
+
+                new Scene("settings-links-test-peek", ColorScheme.light, async (page) => {
+                    await settingsPage.toggle(page, "Open cross-site links from pinned and saved tabs in Peek");
+                    await page.waitUntilIdle();
+                    const test = `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === "Test Peek")`;
+                    await page.clickElement(test, 'button "Test Peek"');
+                    await page.waitForSelector(peek);
+                    await page.waitUntilIdle();
+                }),
+
+                new Scene("settings-links-peek-size-dragged", ColorScheme.light, async (page) => {
+                    await page.clickSelector(`${peek} button[aria-label="Close Peek"]`);
+                    await page.waitForCondition(`!document.querySelector(${JSON.stringify(peek)})`, 5000, "Peek closed");
+                    await page.waitUntilIdle();
+                    await links.drag(page, "Peek size", 0.35);
+                }),
+
+                new Scene("settings-links-peek-time-dragged", ColorScheme.light, async (page) => {
+                    await links.drag(page, "Peek animation time", 0.7);
+                }),
+
+                new Scene("settings-links-sliders-reset", ColorScheme.light, async (page) => {
+                    await links.reset(page, "Peek size");
+                    await links.reset(page, "Peek animation time");
+                    await page.waitUntilIdle();
+                }),
+            );
         }
 
         list.push(
