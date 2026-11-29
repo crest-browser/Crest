@@ -3314,13 +3314,14 @@ class SceneCatalog {
                 await this.restartInterface(page, [["answerDelay", "150"]]);
                 await send(page, [
                     { $kind: "CreateSpace", spaceId },
-                    tab(first, "anchor"),
                     tab(second, "lifted"),
+                    tab(first, "anchor"),
                     activate(first),
                 ]);
                 await settled(
                     page,
-                    `Boolean(${tabRow(second)}) && Boolean(document.querySelector('[data-space-content="${spaceId}"].live'))`,
+                    `document.querySelector('${current} .tab-row')?.dataset.row === "${first}" &&
+                        Boolean(${tabRow(second)}) && Boolean(document.querySelector('[data-space-content="${spaceId}"].live'))`,
                     "lift and anchor rows in the shown Space",
                 );
                 await page.evaluate("globalThis.crestAnswerDelay.hold()");
