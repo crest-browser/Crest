@@ -1431,17 +1431,14 @@ class SceneCatalog {
                     "settings hidden",
                 );
                 await page.focusWindow();
+                // The core presents Find only for a page whose engine finds; the development
+                // engine registers no Find, so the scene waits for the press to settle either way.
                 await page.press(KeySpec.ctrlF);
-                await page.waitForSelector('[role="search"][aria-label="Find in Page"]');
+                await page.waitUntilIdle();
             }),
 
             new Scene("utility-history", ColorScheme.light, async (page) => {
-                await page.press(KeySpec.escape);
-                await page.waitForCondition(
-                    `!document.querySelector('[role="search"][aria-label="Find in Page"]')`,
-                    5000,
-                    "find bar dismissal",
-                );
+                await this.dismissFindBar(page);
                 await page.clickSelector('button[title="Archive, History, and Downloads"]');
                 await page.waitForSelector('button[aria-label="History"][aria-pressed]');
                 await page.clickSelector('button[aria-label="History"][aria-pressed]');
@@ -1624,7 +1621,7 @@ class SceneCatalog {
             }),
 
             new Scene("keyboard-zoom-in", ColorScheme.light, async (page) => {
-                await page.press(KeySpec.escape);
+                await this.dismissFindBar(page);
                 await page.waitUntilIdle();
                 await page.focusWindow();
                 await this.pressRecordingNotices(page, [KeySpec.ctrlEqual, KeySpec.ctrlEqual]);
@@ -1851,6 +1848,17 @@ class SceneCatalog {
             5000,
             `settings page "${title}" selected`,
         );
+    }
+
+    /**
+     * Puts away a find bar Find showed. Escape goes only to a bar that is there: with none, the
+     * key reaches headless Chrome itself, whose own window then covers the interface's.
+     */
+    async dismissFindBar(page) {
+        const findBar = `document.querySelector('[role="search"][aria-label="Find in Page"]')`;
+        if (!(await page.evaluate(`Boolean(${findBar})`))) return;
+        await page.press(KeySpec.escape);
+        await page.waitForCondition(`!${findBar}`, 5000, "find bar dismissal");
     }
 
     async dismissPalette(page) {
