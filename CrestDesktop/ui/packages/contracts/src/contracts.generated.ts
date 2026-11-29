@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x05, 0x66, 0x7e, 0xaf, 0x46, 0xf2, 0xd5, 0x23, 0x85, 0xdd, 0x99, 0xc6, 0x73, 0x6e, 0x03, 0x5f, 0x7d, 0x23, 0x0c, 0x1e, 0xfb, 0xa7, 0x4c, 0xa7, 0x33, 0xf0, 0x4f, 0xf2, 0xbc, 0xa0, 0x25, 0xeb);
+export const fingerprint = Uint8Array.of(0xc9, 0xc3, 0xae, 0x62, 0xf7, 0xd0, 0xa8, 0xfd, 0x91, 0x7b, 0x5a, 0xac, 0x39, 0x43, 0x5d, 0x58, 0x76, 0xcb, 0x01, 0x97, 0xf8, 0xf6, 0xf1, 0x8b, 0xa1, 0x95, 0x91, 0x57, 0x52, 0x45, 0x2e, 0x22);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -4456,15 +4456,16 @@ export interface LinkPeekModifier {
     readonly tag: number;
     readonly name: string;
     readonly title: string;
+    readonly keyTitle: string;
     readonly clickTitle: string;
     readonly peekKey: ShortcutModifiers;
     readonly newTabKey: ShortcutModifiers;
     readonly yieldsToNewTabKey: boolean;
 }
 
-const LinkPeekModifier_Option: LinkPeekModifier = Object.freeze({ tag: 0, name: "option", title: "Option (⌥)", clickTitle: "Option-click", peekKey: ShortcutModifiers.Option, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: false });
-const LinkPeekModifier_Command: LinkPeekModifier = Object.freeze({ tag: 1, name: "command", title: "Command (⌘)", clickTitle: "Command-click", peekKey: ShortcutModifiers.Command, newTabKey: ShortcutModifiers.Option, yieldsToNewTabKey: false });
-const LinkPeekModifier_Shift: LinkPeekModifier = Object.freeze({ tag: 2, name: "shift", title: "Shift (⇧)", clickTitle: "Shift-click", peekKey: ShortcutModifiers.Shift, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: true });
+const LinkPeekModifier_Option: LinkPeekModifier = Object.freeze({ tag: 0, name: "option", title: "Option (⌥)", keyTitle: "Alt", clickTitle: "Option-click", peekKey: ShortcutModifiers.Option, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: false });
+const LinkPeekModifier_Command: LinkPeekModifier = Object.freeze({ tag: 1, name: "command", title: "Command (⌘)", keyTitle: "Ctrl", clickTitle: "Command-click", peekKey: ShortcutModifiers.Command, newTabKey: ShortcutModifiers.Option, yieldsToNewTabKey: false });
+const LinkPeekModifier_Shift: LinkPeekModifier = Object.freeze({ tag: 2, name: "shift", title: "Shift (⇧)", keyTitle: "Shift", clickTitle: "Shift-click", peekKey: ShortcutModifiers.Shift, newTabKey: ShortcutModifiers.Command, yieldsToNewTabKey: true });
 export const LinkPeekModifier = Object.freeze({
     option: LinkPeekModifier_Option,
     command: LinkPeekModifier_Command,
@@ -5586,12 +5587,20 @@ const SettingsFootnote_SpellingAppliesAfterRestart: SettingsFootnote = Object.fr
 const SettingsFootnote_LocalPages: SettingsFootnote = Object.freeze({ tag: 1, name: "localPages", text: "Local pages are localhost, private network addresses, .local, .test and files." });
 const SettingsFootnote_TranslationLanguagesInSystemSettings: SettingsFootnote = Object.freeze({ tag: 2, name: "translationLanguagesInSystemSettings", text: "Add languages in System Settings › General › Language & Region." });
 const SettingsFootnote_TranslationLanguagesInTranslateApp: SettingsFootnote = Object.freeze({ tag: 3, name: "translationLanguagesInTranslateApp", text: "Download languages in the Translate app." });
+const SettingsFootnote_PeekClicksAndDrags: SettingsFootnote = Object.freeze({ tag: 4, name: "peekClicksAndDrags", text: "Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself." });
+const SettingsFootnote_PeekClicks: SettingsFootnote = Object.freeze({ tag: 5, name: "peekClicks", text: "Command-click opens a new tab, or Option-click when Command opens Peek." });
+const SettingsFootnote_PeekClicksWithCtrl: SettingsFootnote = Object.freeze({ tag: 6, name: "peekClicksWithCtrl", text: "Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek." });
+const SettingsFootnote_LinkRoutes: SettingsFootnote = Object.freeze({ tag: 7, name: "linkRoutes", text: "Routes apply to links from other apps. The first matching route wins." });
 export const SettingsFootnote = Object.freeze({
     spellingAppliesAfterRestart: SettingsFootnote_SpellingAppliesAfterRestart,
     localPages: SettingsFootnote_LocalPages,
     translationLanguagesInSystemSettings: SettingsFootnote_TranslationLanguagesInSystemSettings,
     translationLanguagesInTranslateApp: SettingsFootnote_TranslationLanguagesInTranslateApp,
-    all: [SettingsFootnote_SpellingAppliesAfterRestart, SettingsFootnote_LocalPages, SettingsFootnote_TranslationLanguagesInSystemSettings, SettingsFootnote_TranslationLanguagesInTranslateApp] as readonly SettingsFootnote[],
+    peekClicksAndDrags: SettingsFootnote_PeekClicksAndDrags,
+    peekClicks: SettingsFootnote_PeekClicks,
+    peekClicksWithCtrl: SettingsFootnote_PeekClicksWithCtrl,
+    linkRoutes: SettingsFootnote_LinkRoutes,
+    all: [SettingsFootnote_SpellingAppliesAfterRestart, SettingsFootnote_LocalPages, SettingsFootnote_TranslationLanguagesInSystemSettings, SettingsFootnote_TranslationLanguagesInTranslateApp, SettingsFootnote_PeekClicksAndDrags, SettingsFootnote_PeekClicks, SettingsFootnote_PeekClicksWithCtrl, SettingsFootnote_LinkRoutes] as readonly SettingsFootnote[],
     named(name: string | null | undefined): SettingsFootnote | undefined {
         return SettingsFootnote.all.find(member => member.name === name);
     },
@@ -5637,6 +5646,18 @@ const SettingsItem_SplitFocusFollowsMouse: SettingsItem = Object.freeze({ tag: 2
 const SettingsItem_ShowsRecentTabs: SettingsItem = Object.freeze({ tag: 28, name: "showsRecentTabs", title: "Show recent tabs while switching", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_TabTidying: SettingsItem = Object.freeze({ tag: 29, name: "tabTidying", title: "Offer Tidy for open tabs", subtitle: null, accessibilityIdentifier: "offer-tab-tidying-toggle" });
 const SettingsItem_SidebarWidgets: SettingsItem = Object.freeze({ tag: 30, name: "sidebarWidgets", title: "Sidebar widgets", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_ExternalLinkDestination: SettingsItem = Object.freeze({ tag: 31, name: "externalLinkDestination", title: "Open in", subtitle: null, accessibilityIdentifier: "external-link-destination" });
+const SettingsItem_ExternalLinkSpace: SettingsItem = Object.freeze({ tag: 32, name: "externalLinkSpace", title: "Space", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_QuickWindowArchivePolicy: SettingsItem = Object.freeze({ tag: 33, name: "quickWindowArchivePolicy", title: "Auto-archive", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_RemembersSpaceBySite: SettingsItem = Object.freeze({ tag: 34, name: "remembersSpaceBySite", title: "Remember the chosen Space for each site", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_OpensPeekAutomatically: SettingsItem = Object.freeze({ tag: 35, name: "opensPeekAutomatically", title: "Open cross-site links from pinned and saved tabs in Peek", subtitle: null, accessibilityIdentifier: "automatic-peek" });
+const SettingsItem_PeekModifier: SettingsItem = Object.freeze({ tag: 36, name: "peekModifier", title: "Open Peek with", subtitle: null, accessibilityIdentifier: "peek-click-modifier" });
+const SettingsItem_DragsLinksToPeek: SettingsItem = Object.freeze({ tag: 37, name: "dragsLinksToPeek", title: "Drag links to Peek", subtitle: null, accessibilityIdentifier: "drag-links-to-peek-toggle" });
+const SettingsItem_DimsPageBehindPeek: SettingsItem = Object.freeze({ tag: 38, name: "dimsPageBehindPeek", title: "Dim the page behind Peek", subtitle: null, accessibilityIdentifier: "dim-page-behind-peek-toggle" });
+const SettingsItem_PeekSize: SettingsItem = Object.freeze({ tag: 39, name: "peekSize", title: "Peek size", subtitle: null, accessibilityIdentifier: "peek-size" });
+const SettingsItem_PeekOpenLength: SettingsItem = Object.freeze({ tag: 40, name: "peekOpenLength", title: "Peek animation time", subtitle: null, accessibilityIdentifier: "peek-animation-time" });
+const SettingsItem_TestPeek: SettingsItem = Object.freeze({ tag: 41, name: "testPeek", title: "Test Peek", subtitle: null, accessibilityIdentifier: "test-peek" });
+const SettingsItem_LinkRoutes: SettingsItem = Object.freeze({ tag: 42, name: "linkRoutes", title: "Routing", subtitle: null, accessibilityIdentifier: null });
 export const SettingsItem = Object.freeze({
     defaultBrowser: SettingsItem_DefaultBrowser,
     startupBehavior: SettingsItem_StartupBehavior,
@@ -5669,9 +5690,39 @@ export const SettingsItem = Object.freeze({
     showsRecentTabs: SettingsItem_ShowsRecentTabs,
     tabTidying: SettingsItem_TabTidying,
     sidebarWidgets: SettingsItem_SidebarWidgets,
-    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets] as readonly SettingsItem[],
+    externalLinkDestination: SettingsItem_ExternalLinkDestination,
+    externalLinkSpace: SettingsItem_ExternalLinkSpace,
+    quickWindowArchivePolicy: SettingsItem_QuickWindowArchivePolicy,
+    remembersSpaceBySite: SettingsItem_RemembersSpaceBySite,
+    opensPeekAutomatically: SettingsItem_OpensPeekAutomatically,
+    peekModifier: SettingsItem_PeekModifier,
+    dragsLinksToPeek: SettingsItem_DragsLinksToPeek,
+    dimsPageBehindPeek: SettingsItem_DimsPageBehindPeek,
+    peekSize: SettingsItem_PeekSize,
+    peekOpenLength: SettingsItem_PeekOpenLength,
+    testPeek: SettingsItem_TestPeek,
+    linkRoutes: SettingsItem_LinkRoutes,
+    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes] as readonly SettingsItem[],
     named(name: string | null | undefined): SettingsItem | undefined {
         return SettingsItem.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SettingsLabel`. Its wire tag is its index in `all`. */
+export interface SettingsLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SettingsLabel_Instant: SettingsLabel = Object.freeze({ tag: 0, name: "instant", text: "Instant" });
+const SettingsLabel_Milliseconds: SettingsLabel = Object.freeze({ tag: 1, name: "milliseconds", text: "%lld ms" });
+export const SettingsLabel = Object.freeze({
+    instant: SettingsLabel_Instant,
+    milliseconds: SettingsLabel_Milliseconds,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds] as readonly SettingsLabel[],
+    named(name: string | null | undefined): SettingsLabel | undefined {
+        return SettingsLabel.all.find(member => member.name === name);
     },
 });
 
@@ -5697,6 +5748,10 @@ const SettingsSection_SplitView: SettingsSection = Object.freeze({ tag: 11, name
 const SettingsSection_Switching: SettingsSection = Object.freeze({ tag: 12, name: "switching", title: "Switching" });
 const SettingsSection_Tidy: SettingsSection = Object.freeze({ tag: 13, name: "tidy", title: "Tidy" });
 const SettingsSection_SidebarWidgets: SettingsSection = Object.freeze({ tag: 14, name: "sidebarWidgets", title: "Sidebar widgets" });
+const SettingsSection_ExternalLinks: SettingsSection = Object.freeze({ tag: 15, name: "externalLinks", title: "Links from other apps" });
+const SettingsSection_QuickWindow: SettingsSection = Object.freeze({ tag: 16, name: "quickWindow", title: "Quick Window" });
+const SettingsSection_Peek: SettingsSection = Object.freeze({ tag: 17, name: "peek", title: "Peek" });
+const SettingsSection_Routing: SettingsSection = Object.freeze({ tag: 18, name: "routing", title: "Routing" });
 export const SettingsSection = Object.freeze({
     defaultBrowser: SettingsSection_DefaultBrowser,
     startup: SettingsSection_Startup,
@@ -5713,7 +5768,11 @@ export const SettingsSection = Object.freeze({
     switching: SettingsSection_Switching,
     tidy: SettingsSection_Tidy,
     sidebarWidgets: SettingsSection_SidebarWidgets,
-    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets] as readonly SettingsSection[],
+    externalLinks: SettingsSection_ExternalLinks,
+    quickWindow: SettingsSection_QuickWindow,
+    peek: SettingsSection_Peek,
+    routing: SettingsSection_Routing,
+    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets, SettingsSection_ExternalLinks, SettingsSection_QuickWindow, SettingsSection_Peek, SettingsSection_Routing] as readonly SettingsSection[],
     named(name: string | null | undefined): SettingsSection | undefined {
         return SettingsSection.all.find(member => member.name === name);
     },
@@ -5755,13 +5814,15 @@ const SettingsSurface_TranslationLanguages: SettingsSurface = Object.freeze({ ta
 const SettingsSurface_PictureInPicturePreview: SettingsSurface = Object.freeze({ tag: 2, name: "pictureInPicturePreview" });
 const SettingsSurface_TabTidying: SettingsSurface = Object.freeze({ tag: 3, name: "tabTidying" });
 const SettingsSurface_SidebarWidgets: SettingsSurface = Object.freeze({ tag: 4, name: "sidebarWidgets" });
+const SettingsSurface_LinkRoutes: SettingsSurface = Object.freeze({ tag: 5, name: "linkRoutes" });
 export const SettingsSurface = Object.freeze({
     defaultBrowser: SettingsSurface_DefaultBrowser,
     translationLanguages: SettingsSurface_TranslationLanguages,
     pictureInPicturePreview: SettingsSurface_PictureInPicturePreview,
     tabTidying: SettingsSurface_TabTidying,
     sidebarWidgets: SettingsSurface_SidebarWidgets,
-    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets] as readonly SettingsSurface[],
+    linkRoutes: SettingsSurface_LinkRoutes,
+    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets, SettingsSurface_LinkRoutes] as readonly SettingsSurface[],
     named(name: string | null | undefined): SettingsSurface | undefined {
         return SettingsSurface.all.find(member => member.name === name);
     },
@@ -5774,6 +5835,7 @@ export interface SettingsSurfaceVisitor<T> {
     pictureInPicturePreview(): T;
     tabTidying(): T;
     sidebarWidgets(): T;
+    linkRoutes(): T;
 }
 const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>) => T)[] = Object.freeze([
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.defaultBrowser(),
@@ -5781,6 +5843,7 @@ const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>)
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.pictureInPicturePreview(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.tabTidying(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.sidebarWidgets(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.linkRoutes(),
 ]);
 /** Forwards `value` to the matching method on `visitor`. */
 export function visitSettingsSurface<T>(value: SettingsSurface, visitor: SettingsSurfaceVisitor<T>): T {
@@ -15706,6 +15769,13 @@ export function PresentPage(fields: Omit<PresentPage, "$kind">): PresentPage {
     return { $kind: "PresentPage", ...fields };
 }
 
+export interface PresentSamplePeek {
+    readonly $kind: "PresentSamplePeek";
+}
+export function PresentSamplePeek(): PresentSamplePeek {
+    return { $kind: "PresentSamplePeek" };
+}
+
 export interface PressKeyInPage {
     readonly $kind: "PressKeyInPage";
     readonly pageId: string;
@@ -17374,6 +17444,15 @@ export function SetSeparatePinnedTabs(fields: Omit<SetSeparatePinnedTabs, "$kind
     return { $kind: "SetSeparatePinnedTabs", ...fields };
 }
 
+export interface SetSettingsNumber {
+    readonly $kind: "SetSettingsNumber";
+    readonly target: SettingsNumberTarget;
+    readonly value: number;
+}
+export function SetSettingsNumber(fields: Omit<SetSettingsNumber, "$kind">): SetSettingsNumber {
+    return { $kind: "SetSettingsNumber", ...fields };
+}
+
 export interface SetSiteContentBlocking {
     readonly $kind: "SetSiteContentBlocking";
     readonly spaceId: string;
@@ -17477,6 +17556,25 @@ export function SetTranslationRule(fields: Omit<SetTranslationRule, "$kind">): S
     return { $kind: "SetTranslationRule", ...fields };
 }
 
+export interface SettingsActionControl {
+    readonly $kind: "SettingsActionControl";
+    readonly title: string;
+    readonly symbol: string | null;
+    readonly isDestructive: boolean;
+    readonly action: SettingsCommit;
+}
+export function SettingsActionControl(fields: Omit<SettingsActionControl, "$kind">): SettingsActionControl {
+    return { $kind: "SettingsActionControl", ...fields };
+}
+
+export interface SettingsAppearanceNumberTarget {
+    readonly $kind: "SettingsAppearanceNumberTarget";
+    readonly number: AppearanceNumber;
+}
+export function SettingsAppearanceNumberTarget(fields: Omit<SettingsAppearanceNumberTarget, "$kind">): SettingsAppearanceNumberTarget {
+    return { $kind: "SettingsAppearanceNumberTarget", ...fields };
+}
+
 export interface SettingsCatalog {
     readonly $kind: "SettingsCatalog";
 }
@@ -17517,6 +17615,22 @@ export interface SettingsMenuControl {
 }
 export function SettingsMenuControl(fields: Omit<SettingsMenuControl, "$kind">): SettingsMenuControl {
     return { $kind: "SettingsMenuControl", ...fields };
+}
+
+export interface SettingsNumberControl {
+    readonly $kind: "SettingsNumberControl";
+    readonly value: number;
+    readonly minimum: number;
+    readonly maximum: number;
+    readonly step: number | null;
+    readonly standard: number;
+    readonly readout: string;
+    readonly readoutInterval: number;
+    readonly readouts: readonly string[];
+    readonly target: SettingsNumberTarget;
+}
+export function SettingsNumberControl(fields: Omit<SettingsNumberControl, "$kind">): SettingsNumberControl {
+    return { $kind: "SettingsNumberControl", ...fields };
 }
 
 export interface SettingsOption {
@@ -18009,6 +18123,13 @@ export interface ShowRejectionNotice {
 }
 export function ShowRejectionNotice(fields: Omit<ShowRejectionNotice, "$kind">): ShowRejectionNotice {
     return { $kind: "ShowRejectionNotice", ...fields };
+}
+
+export interface ShowSamplePeek {
+    readonly $kind: "ShowSamplePeek";
+}
+export function ShowSamplePeek(): ShowSamplePeek {
+    return { $kind: "ShowSamplePeek" };
 }
 
 export interface ShowSetupStep {
@@ -20484,6 +20605,7 @@ export type Intent =
     | SetSearchShortcuts
     | SetSearchSuggestions
     | SetSeparatePinnedTabs
+    | SetSettingsNumber
     | SetSiteContentBlocking
     | SetSiteZoom
     | SetSpaceAccess
@@ -20500,6 +20622,7 @@ export type Intent =
     | ShowImportSpace
     | ShowLeastRecentTab
     | ShowMostRecentTab
+    | ShowSamplePeek
     | ShowSetupStep
     | ShowSpace
     | ShowStartPage
@@ -21757,6 +21880,7 @@ export type PlatformAction =
     | PickSplitGroupIcon
     | PickTabIcon
     | PresentFindInPage
+    | PresentSamplePeek
     | PrintHostPage
     | PromotePeekToSpace
     | RefreshExtensionActions
@@ -21842,6 +21966,7 @@ export interface PlatformActionPerformer {
     pickSplitGroupIcon(value: PickSplitGroupIcon): void;
     pickTabIcon(value: PickTabIcon): void;
     presentFindInPage(value: PresentFindInPage): void;
+    presentSamplePeek(value: PresentSamplePeek): void;
     printHostPage(value: PrintHostPage): void;
     promotePeekToSpace(value: PromotePeekToSpace): void;
     refreshExtensionActions(value: RefreshExtensionActions): void;
@@ -21928,6 +22053,7 @@ const platformActionPerformers: Readonly<{
     PickSplitGroupIcon: (performer, value) => { performer.pickSplitGroupIcon(value); },
     PickTabIcon: (performer, value) => { performer.pickTabIcon(value); },
     PresentFindInPage: (performer, value) => { performer.presentFindInPage(value); },
+    PresentSamplePeek: (performer, value) => { performer.presentSamplePeek(value); },
     PrintHostPage: (performer, value) => { performer.printHostPage(value); },
     PromotePeekToSpace: (performer, value) => { performer.promotePeekToSpace(value); },
     RefreshExtensionActions: (performer, value) => { performer.refreshExtensionActions(value); },
@@ -21990,20 +22116,26 @@ export function performSettingsCommit(value: SettingsCommit, performer: Settings
 }
 
 export type SettingsControl =
+    | SettingsActionControl
     | SettingsMenuControl
+    | SettingsNumberControl
     | SettingsSurfaceControl
     | SettingsSwitchControl;
 
 /** Visits each member of `SettingsControl` and returns a value, one method per case. */
 export interface SettingsControlVisitor<T> {
+    settingsActionControl(value: SettingsActionControl): T;
     settingsMenuControl(value: SettingsMenuControl): T;
+    settingsNumberControl(value: SettingsNumberControl): T;
     settingsSurfaceControl(value: SettingsSurfaceControl): T;
     settingsSwitchControl(value: SettingsSwitchControl): T;
 }
 const settingsControlVisitors: Readonly<{
     [K in SettingsControl["$kind"]]: <T>(visitor: SettingsControlVisitor<T>, value: Extract<SettingsControl, { $kind: K }>) => T;
 }> = Object.freeze({
+    SettingsActionControl: (visitor, value) => visitor.settingsActionControl(value),
     SettingsMenuControl: (visitor, value) => visitor.settingsMenuControl(value),
+    SettingsNumberControl: (visitor, value) => visitor.settingsNumberControl(value),
     SettingsSurfaceControl: (visitor, value) => visitor.settingsSurfaceControl(value),
     SettingsSwitchControl: (visitor, value) => visitor.settingsSwitchControl(value),
 });
@@ -22013,6 +22145,9 @@ export function visitSettingsControl<T>(value: SettingsControl, visitor: Setting
         throw new Error(`Unknown SettingsControl kind: ${(value as { $kind: string }).$kind}.`);
     return (settingsControlVisitors[value.$kind] as (visitor: SettingsControlVisitor<T>, value: SettingsControl) => T)(visitor, value);
 }
+
+export type SettingsNumberTarget =
+    | SettingsAppearanceNumberTarget;
 
 export type SpaceLookEdit =
     | BannerPatternEdit
@@ -22507,6 +22642,10 @@ const menuLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> 
     71: Object.freeze({ one: "Delete %lld Tab", other: "Delete %lld Tabs" }),
 });
 
+const settingsLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
+    1: Object.freeze({ other: "%lld ms" }),
+});
+
 const spaceQuestionLabelTextTextAndCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
     12: Object.freeze({ one: "Delete “%1$@” and its Sub-Space?", other: "Delete “%1$@” and its %2$lld Sub-Spaces?" }),
 });
@@ -22816,42 +22955,44 @@ export function readIntent(reader: WireReader): Intent {
         case 285: return readSetSearchShortcuts(reader);
         case 286: return readSetSearchSuggestions(reader);
         case 287: return readSetSeparatePinnedTabs(reader);
-        case 288: return readSetSiteContentBlocking(reader);
-        case 289: return readSetSiteZoom(reader);
-        case 290: return readSetSpaceAccess(reader);
-        case 291: return readSetSpaceBranding(reader);
-        case 292: return readSetSpaceDownloads(reader);
-        case 293: return readSetSpaceIdentity(reader);
-        case 294: return readSetSpaceSearch(reader);
-        case 295: return readSetSplitIcon(reader);
-        case 296: return readSetTranslationRule(reader);
-        case 297: return readSettleCloudOverwrite(reader);
-        case 298: return readShowAdjacentSpace(reader);
-        case 299: return readShowAdjacentTab(reader);
-        case 300: return readShowHistoryEntry(reader);
-        case 301: return readShowImportSpace(reader);
-        case 302: return readShowLeastRecentTab(reader);
-        case 303: return readShowMostRecentTab(reader);
-        case 304: return readShowSetupStep(reader);
-        case 305: return readShowSpace(reader);
-        case 306: return readShowStartPage(reader);
-        case 307: return readShowTab(reader);
-        case 308: return readSplitTabs(reader);
-        case 309: return readStageLink(reader);
-        case 310: return readStartCloudSync(reader);
-        case 311: return readStartSetup(reader);
-        case 312: return readStepHistory(reader);
-        case 313: return readStepSplitMember(reader);
-        case 314: return readStopAgentTab(reader);
-        case 315: return readStopAllAgents(reader);
-        case 316: return readSweepExpiredRecords(reader);
-        case 317: return readTakeReleaseNotes(reader);
-        case 318: return readTidyTabs(reader);
-        case 319: return readTintSplit(reader);
-        case 320: return readToggleImportSource(reader);
-        case 321: return readTogglePin(reader);
-        case 322: return readUnassignShortcut(reader);
-        case 323: return readUnblockElements(reader);
+        case 288: return readSetSettingsNumber(reader);
+        case 289: return readSetSiteContentBlocking(reader);
+        case 290: return readSetSiteZoom(reader);
+        case 291: return readSetSpaceAccess(reader);
+        case 292: return readSetSpaceBranding(reader);
+        case 293: return readSetSpaceDownloads(reader);
+        case 294: return readSetSpaceIdentity(reader);
+        case 295: return readSetSpaceSearch(reader);
+        case 296: return readSetSplitIcon(reader);
+        case 297: return readSetTranslationRule(reader);
+        case 298: return readSettleCloudOverwrite(reader);
+        case 299: return readShowAdjacentSpace(reader);
+        case 300: return readShowAdjacentTab(reader);
+        case 301: return readShowHistoryEntry(reader);
+        case 302: return readShowImportSpace(reader);
+        case 303: return readShowLeastRecentTab(reader);
+        case 304: return readShowMostRecentTab(reader);
+        case 305: return readShowSamplePeek(reader);
+        case 306: return readShowSetupStep(reader);
+        case 307: return readShowSpace(reader);
+        case 308: return readShowStartPage(reader);
+        case 309: return readShowTab(reader);
+        case 310: return readSplitTabs(reader);
+        case 311: return readStageLink(reader);
+        case 312: return readStartCloudSync(reader);
+        case 313: return readStartSetup(reader);
+        case 314: return readStepHistory(reader);
+        case 315: return readStepSplitMember(reader);
+        case 316: return readStopAgentTab(reader);
+        case 317: return readStopAllAgents(reader);
+        case 318: return readSweepExpiredRecords(reader);
+        case 319: return readTakeReleaseNotes(reader);
+        case 320: return readTidyTabs(reader);
+        case 321: return readTintSplit(reader);
+        case 322: return readToggleImportSource(reader);
+        case 323: return readTogglePin(reader);
+        case 324: return readUnassignShortcut(reader);
+        case 325: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -23146,42 +23287,44 @@ export function writeIntent(writer: WireWriter, value: Intent): void {
         case "SetSearchShortcuts": writer.writeTag(285); writeSetSearchShortcuts(writer, value); break;
         case "SetSearchSuggestions": writer.writeTag(286); writeSetSearchSuggestions(writer, value); break;
         case "SetSeparatePinnedTabs": writer.writeTag(287); writeSetSeparatePinnedTabs(writer, value); break;
-        case "SetSiteContentBlocking": writer.writeTag(288); writeSetSiteContentBlocking(writer, value); break;
-        case "SetSiteZoom": writer.writeTag(289); writeSetSiteZoom(writer, value); break;
-        case "SetSpaceAccess": writer.writeTag(290); writeSetSpaceAccess(writer, value); break;
-        case "SetSpaceBranding": writer.writeTag(291); writeSetSpaceBranding(writer, value); break;
-        case "SetSpaceDownloads": writer.writeTag(292); writeSetSpaceDownloads(writer, value); break;
-        case "SetSpaceIdentity": writer.writeTag(293); writeSetSpaceIdentity(writer, value); break;
-        case "SetSpaceSearch": writer.writeTag(294); writeSetSpaceSearch(writer, value); break;
-        case "SetSplitIcon": writer.writeTag(295); writeSetSplitIcon(writer, value); break;
-        case "SetTranslationRule": writer.writeTag(296); writeSetTranslationRule(writer, value); break;
-        case "SettleCloudOverwrite": writer.writeTag(297); writeSettleCloudOverwrite(writer, value); break;
-        case "ShowAdjacentSpace": writer.writeTag(298); writeShowAdjacentSpace(writer, value); break;
-        case "ShowAdjacentTab": writer.writeTag(299); writeShowAdjacentTab(writer, value); break;
-        case "ShowHistoryEntry": writer.writeTag(300); writeShowHistoryEntry(writer, value); break;
-        case "ShowImportSpace": writer.writeTag(301); writeShowImportSpace(writer, value); break;
-        case "ShowLeastRecentTab": writer.writeTag(302); writeShowLeastRecentTab(writer, value); break;
-        case "ShowMostRecentTab": writer.writeTag(303); writeShowMostRecentTab(writer, value); break;
-        case "ShowSetupStep": writer.writeTag(304); writeShowSetupStep(writer, value); break;
-        case "ShowSpace": writer.writeTag(305); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(306); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(307); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(308); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(309); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(310); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(311); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(312); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(313); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(314); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(315); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(316); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(317); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(318); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(319); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(320); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(321); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(322); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(323); writeUnblockElements(writer, value); break;
+        case "SetSettingsNumber": writer.writeTag(288); writeSetSettingsNumber(writer, value); break;
+        case "SetSiteContentBlocking": writer.writeTag(289); writeSetSiteContentBlocking(writer, value); break;
+        case "SetSiteZoom": writer.writeTag(290); writeSetSiteZoom(writer, value); break;
+        case "SetSpaceAccess": writer.writeTag(291); writeSetSpaceAccess(writer, value); break;
+        case "SetSpaceBranding": writer.writeTag(292); writeSetSpaceBranding(writer, value); break;
+        case "SetSpaceDownloads": writer.writeTag(293); writeSetSpaceDownloads(writer, value); break;
+        case "SetSpaceIdentity": writer.writeTag(294); writeSetSpaceIdentity(writer, value); break;
+        case "SetSpaceSearch": writer.writeTag(295); writeSetSpaceSearch(writer, value); break;
+        case "SetSplitIcon": writer.writeTag(296); writeSetSplitIcon(writer, value); break;
+        case "SetTranslationRule": writer.writeTag(297); writeSetTranslationRule(writer, value); break;
+        case "SettleCloudOverwrite": writer.writeTag(298); writeSettleCloudOverwrite(writer, value); break;
+        case "ShowAdjacentSpace": writer.writeTag(299); writeShowAdjacentSpace(writer, value); break;
+        case "ShowAdjacentTab": writer.writeTag(300); writeShowAdjacentTab(writer, value); break;
+        case "ShowHistoryEntry": writer.writeTag(301); writeShowHistoryEntry(writer, value); break;
+        case "ShowImportSpace": writer.writeTag(302); writeShowImportSpace(writer, value); break;
+        case "ShowLeastRecentTab": writer.writeTag(303); writeShowLeastRecentTab(writer, value); break;
+        case "ShowMostRecentTab": writer.writeTag(304); writeShowMostRecentTab(writer, value); break;
+        case "ShowSamplePeek": writer.writeTag(305); writeShowSamplePeek(writer, value); break;
+        case "ShowSetupStep": writer.writeTag(306); writeShowSetupStep(writer, value); break;
+        case "ShowSpace": writer.writeTag(307); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(308); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(309); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(310); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(311); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(312); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(313); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(314); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(315); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(316); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(317); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(318); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(319); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(320); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(321); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(322); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(323); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(324); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(325); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -25879,37 +26022,38 @@ export function readPlatformAction(reader: WireReader): PlatformAction {
         case 48: return readPickSplitGroupIcon(reader);
         case 49: return readPickTabIcon(reader);
         case 50: return readPresentFindInPage(reader);
-        case 51: return readPrintHostPage(reader);
-        case 52: return readPromotePeekToSpace(reader);
-        case 53: return readRefreshExtensionActions(reader);
-        case 54: return readRefreshHostPageIcon(reader);
-        case 55: return readReloadHostPage(reader);
-        case 56: return readReloadHostPageFromOrigin(reader);
-        case 57: return readReselectSidebarItems(reader);
-        case 58: return readRevealDownloadInFolder(reader);
-        case 59: return readSavePageAsWebArchive(reader);
-        case 60: return readSelectAllSidebarItems(reader);
-        case 61: return readShareHostPage(reader);
-        case 62: return readShowAbout(reader);
-        case 63: return readShowArtworkCredits(reader);
-        case 64: return readShowDownloadPreview(reader);
-        case 65: return readShowPageQrCode(reader);
-        case 66: return readShowPasswords(reader);
-        case 67: return readShowRejectionNotice(reader);
-        case 68: return readShowWebInspector(reader);
-        case 69: return readShowWebInspectorPanel(reader);
-        case 70: return readStartElementBlocking(reader);
-        case 71: return readStopHostPage(reader);
-        case 72: return readStopHostTabSharing(reader);
-        case 73: return readTidyOpenTabs(reader);
-        case 74: return readToggleDeveloperToolbar(reader);
-        case 75: return readTogglePageCapture(reader);
-        case 76: return readToggleReaderMode(reader);
-        case 77: return readToggleSidebar(reader);
-        case 78: return readToggleTranslationToolbar(reader);
-        case 79: return readToggleUtility(reader);
-        case 80: return readTranslateHostPage(reader);
-        case 81: return readUnloadHostTabs(reader);
+        case 51: return readPresentSamplePeek(reader);
+        case 52: return readPrintHostPage(reader);
+        case 53: return readPromotePeekToSpace(reader);
+        case 54: return readRefreshExtensionActions(reader);
+        case 55: return readRefreshHostPageIcon(reader);
+        case 56: return readReloadHostPage(reader);
+        case 57: return readReloadHostPageFromOrigin(reader);
+        case 58: return readReselectSidebarItems(reader);
+        case 59: return readRevealDownloadInFolder(reader);
+        case 60: return readSavePageAsWebArchive(reader);
+        case 61: return readSelectAllSidebarItems(reader);
+        case 62: return readShareHostPage(reader);
+        case 63: return readShowAbout(reader);
+        case 64: return readShowArtworkCredits(reader);
+        case 65: return readShowDownloadPreview(reader);
+        case 66: return readShowPageQrCode(reader);
+        case 67: return readShowPasswords(reader);
+        case 68: return readShowRejectionNotice(reader);
+        case 69: return readShowWebInspector(reader);
+        case 70: return readShowWebInspectorPanel(reader);
+        case 71: return readStartElementBlocking(reader);
+        case 72: return readStopHostPage(reader);
+        case 73: return readStopHostTabSharing(reader);
+        case 74: return readTidyOpenTabs(reader);
+        case 75: return readToggleDeveloperToolbar(reader);
+        case 76: return readTogglePageCapture(reader);
+        case 77: return readToggleReaderMode(reader);
+        case 78: return readToggleSidebar(reader);
+        case 79: return readToggleTranslationToolbar(reader);
+        case 80: return readToggleUtility(reader);
+        case 81: return readTranslateHostPage(reader);
+        case 82: return readUnloadHostTabs(reader);
         default: throw new Error(`Unknown PlatformAction tag ${tag}.`);
     }
 }
@@ -25926,37 +26070,77 @@ export function readSettingsCommit(reader: WireReader): SettingsCommit {
 export function readSettingsControl(reader: WireReader): SettingsControl {
     const tag = reader.readTag();
     switch (tag) {
-        case 0: return readSettingsMenuControl(reader);
-        case 1: return readSettingsSurfaceControl(reader);
-        case 2: return readSettingsSwitchControl(reader);
+        case 0: return readSettingsActionControl(reader);
+        case 1: return readSettingsMenuControl(reader);
+        case 2: return readSettingsNumberControl(reader);
+        case 3: return readSettingsSurfaceControl(reader);
+        case 4: return readSettingsSwitchControl(reader);
         default: throw new Error(`Unknown SettingsControl tag ${tag}.`);
+    }
+}
+
+export function readSettingsNumberTarget(reader: WireReader): SettingsNumberTarget {
+    const tag = reader.readTag();
+    switch (tag) {
+        case 0: return readSettingsAppearanceNumberTarget(reader);
+        default: throw new Error(`Unknown SettingsNumberTarget tag ${tag}.`);
+    }
+}
+
+export function writeSettingsNumberTarget(writer: WireWriter, value: SettingsNumberTarget): void {
+    switch (value.$kind) {
+        case "SettingsAppearanceNumberTarget": writer.writeTag(0); writeSettingsAppearanceNumberTarget(writer, value); break;
+        default: throw new Error(`Not a contract SettingsNumberTarget: ${(value as { $kind: string }).$kind}.`);
     }
 }
 
 export function readSettingsText(reader: WireReader): string {
     const tag = reader.readTag();
     switch (tag) {
-        case 0: return readSavedTabClosePolicy(reader).title;
-        case 1: return readSettingsDestination(reader).title;
-        case 2: return readSettingsFootnote(reader).text;
-        case 3: {
+        case 0: return readQuickWindowArchivePolicy(reader).title;
+        case 1: return readSavedTabClosePolicy(reader).title;
+        case 2: {
+            const value = readSettingsLabel(reader);
+            const count = reader.readInt32();
+            const forms = settingsLabelTextCountPlurals[value.tag];
+            if (forms === undefined)
+                throw new Error(`SettingsLabel ${value.name} does not take a count.`);
+            return textFormat.plural(forms, count, [count]);
+        }
+        case 3: return readSettingsDestination(reader).title;
+        case 4: return readExternalLinkDestination(reader).title;
+        case 5: return readSettingsFootnote(reader).text;
+        case 6: {
             const value = readSettingsItem(reader);
             const text = value.subtitle;
             if (text === null || text.includes("%lld") || text.includes("%@"))
                 throw new Error(`SettingsItem ${value.name} has no plain subtitle.`);
             return text;
         }
-        case 4: return readSettingsItem(reader).title;
-        case 5: return reader.readString();
-        case 6: return readNewTabPosition(reader).title;
-        case 7: {
+        case 7: return readSettingsItem(reader).title;
+        case 8: {
+            const value = readSettingsLabel(reader);
+            if (value.text.includes("%lld") || value.text.includes("%@"))
+                throw new Error(`SettingsLabel ${value.name} has no plain text.`);
+            return value.text;
+        }
+        case 9: return reader.readString();
+        case 10: return readNewTabPosition(reader).title;
+        case 11: {
+            const value = reader.readDouble();
+            const style = readNumberTextStyle(reader);
+            return textFormat.number(value, style);
+        }
+        case 12: return readLinkPeekModifier(reader).keyTitle;
+        case 13: return readLinkPeekModifier(reader).title;
+        case 14: {
             const value = readSettingsSection(reader);
             const text = value.title;
             if (text === null || text.includes("%lld") || text.includes("%@"))
                 throw new Error(`SettingsSection ${value.name} has no plain title.`);
             return text;
         }
-        case 8: {
+        case 15: {
             const value = readSpaceQuestionLabel(reader);
             const argument = reader.readString();
             const count = reader.readInt32();
@@ -25965,7 +26149,7 @@ export function readSettingsText(reader: WireReader): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take text and a count.`);
             return textFormat.plural(forms, count, [argument, count]);
         }
-        case 9: {
+        case 16: {
             const value = readSpaceQuestionLabel(reader);
             const argument = reader.readString();
             const template = value.text;
@@ -25973,7 +26157,7 @@ export function readSettingsText(reader: WireReader): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take a text argument.`);
             return textFormat.format(template, [argument]);
         }
-        case 10: {
+        case 17: {
             const value = readSpaceQuestionLabel(reader);
             const first = reader.readString();
             const second = reader.readString();
@@ -25982,13 +26166,13 @@ export function readSettingsText(reader: WireReader): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take two text arguments.`);
             return textFormat.format(template, [first, second]);
         }
-        case 11: {
+        case 18: {
             const value = readSpaceQuestionLabel(reader);
             if (value.text.includes("%lld") || value.text.includes("%@"))
                 throw new Error(`SpaceQuestionLabel ${value.name} has no plain text.`);
             return value.text;
         }
-        case 12: return readStartupBehavior(reader).title;
+        case 19: return readStartupBehavior(reader).title;
         default: throw new Error(`Unknown SettingsText tag ${tag}.`);
     }
 }
@@ -26255,19 +26439,19 @@ export function readSessionIntent(reader: WireReader): SessionIntent {
         case 278: return readSetFolderGroup(reader);
         case 279: return readSetFolderSymbol(reader);
         case 287: return readSetSeparatePinnedTabs(reader);
-        case 290: return readSetSpaceAccess(reader);
-        case 291: return readSetSpaceBranding(reader);
-        case 293: return readSetSpaceIdentity(reader);
-        case 294: return readSetSpaceSearch(reader);
-        case 295: return readSetSplitIcon(reader);
-        case 296: return readSetTranslationRule(reader);
-        case 306: return readShowStartPage(reader);
-        case 308: return readSplitTabs(reader);
-        case 313: return readStepSplitMember(reader);
-        case 316: return readSweepExpiredRecords(reader);
-        case 318: return readTidyTabs(reader);
-        case 319: return readTintSplit(reader);
-        case 321: return readTogglePin(reader);
+        case 291: return readSetSpaceAccess(reader);
+        case 292: return readSetSpaceBranding(reader);
+        case 294: return readSetSpaceIdentity(reader);
+        case 295: return readSetSpaceSearch(reader);
+        case 296: return readSetSplitIcon(reader);
+        case 297: return readSetTranslationRule(reader);
+        case 308: return readShowStartPage(reader);
+        case 310: return readSplitTabs(reader);
+        case 315: return readStepSplitMember(reader);
+        case 318: return readSweepExpiredRecords(reader);
+        case 320: return readTidyTabs(reader);
+        case 321: return readTintSplit(reader);
+        case 323: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -38412,6 +38596,12 @@ export function writePresentPage(writer: WireWriter, value: PresentPage): void {
     writer.writeBool(value.restoresUnloaded);
 }
 
+export function readPresentSamplePeek(reader: WireReader): PresentSamplePeek {
+    return { $kind: "PresentSamplePeek" };
+}
+export function writePresentSamplePeek(writer: WireWriter, _value: PresentSamplePeek): void {
+}
+
 export function readPressKeyInPage(reader: WireReader): PressKeyInPage {
     const pageId = reader.readGuid();
     const inputId = reader.readGuid();
@@ -40585,6 +40775,16 @@ export function writeSetSeparatePinnedTabs(writer: WireWriter, value: SetSeparat
     writer.writeBool(value.separates);
 }
 
+export function readSetSettingsNumber(reader: WireReader): SetSettingsNumber {
+    const target = readSettingsNumberTarget(reader);
+    const value = reader.readDouble();
+    return { $kind: "SetSettingsNumber", target, value };
+}
+export function writeSetSettingsNumber(writer: WireWriter, value: SetSettingsNumber): void {
+    writeSettingsNumberTarget(writer, value.target);
+    writer.writeDouble(value.value);
+}
+
 export function readSetSiteContentBlocking(reader: WireReader): SetSiteContentBlocking {
     const spaceId = reader.readGuid();
     const origin = readSiteOrigin(reader);
@@ -40736,6 +40936,22 @@ export function writeSetTranslationRule(writer: WireWriter, value: SetTranslatio
     writer.writeBool(value.isEnabled);
 }
 
+export function readSettingsActionControl(reader: WireReader): SettingsActionControl {
+    const title = readSettingsText(reader);
+    const symbol = (reader.readPresence() ? reader.readString() : null);
+    const isDestructive = reader.readBool();
+    const action = readSettingsCommit(reader);
+    return { $kind: "SettingsActionControl", title, symbol, isDestructive, action };
+}
+
+export function readSettingsAppearanceNumberTarget(reader: WireReader): SettingsAppearanceNumberTarget {
+    const number = readAppearanceNumber(reader);
+    return { $kind: "SettingsAppearanceNumberTarget", number };
+}
+export function writeSettingsAppearanceNumberTarget(writer: WireWriter, value: SettingsAppearanceNumberTarget): void {
+    writeAppearanceNumber(writer, value.number);
+}
+
 export function readSettingsCatalog(reader: WireReader): SettingsCatalog {
     return { $kind: "SettingsCatalog" };
 }
@@ -40788,6 +41004,19 @@ export function writeSettingsImmediateCommit(writer: WireWriter, value: Settings
 export function readSettingsMenuControl(reader: WireReader): SettingsMenuControl {
     const options = reader.readList(() => readSettingsOption(reader));
     return { $kind: "SettingsMenuControl", options };
+}
+
+export function readSettingsNumberControl(reader: WireReader): SettingsNumberControl {
+    const value = reader.readDouble();
+    const minimum = reader.readDouble();
+    const maximum = reader.readDouble();
+    const step = (reader.readPresence() ? reader.readDouble() : null);
+    const standard = reader.readDouble();
+    const readout = readSettingsText(reader);
+    const readoutInterval = reader.readDouble();
+    const readouts = reader.readList(() => readSettingsText(reader));
+    const target = readSettingsNumberTarget(reader);
+    return { $kind: "SettingsNumberControl", value, minimum, maximum, step, standard, readout, readoutInterval, readouts, target };
 }
 
 export function readSettingsOption(reader: WireReader): SettingsOption {
@@ -41582,6 +41811,12 @@ export function readShowRejectionNotice(reader: WireReader): ShowRejectionNotice
 }
 export function writeShowRejectionNotice(writer: WireWriter, value: ShowRejectionNotice): void {
     writeRejection(writer, value.rejection);
+}
+
+export function readShowSamplePeek(reader: WireReader): ShowSamplePeek {
+    return { $kind: "ShowSamplePeek" };
+}
+export function writeShowSamplePeek(writer: WireWriter, _value: ShowSamplePeek): void {
 }
 
 export function readShowSetupStep(reader: WireReader): ShowSetupStep {
@@ -46067,6 +46302,13 @@ export function readSettingsItem(reader: WireReader): SettingsItem {
     return SettingsItem.all[reader.readEnum(SettingsItem.all.length)]!;
 }
 export function writeSettingsItem(writer: WireWriter, value: SettingsItem): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSettingsLabel(reader: WireReader): SettingsLabel {
+    return SettingsLabel.all[reader.readEnum(SettingsLabel.all.length)]!;
+}
+export function writeSettingsLabel(writer: WireWriter, value: SettingsLabel): void {
     writer.writeEnum(value.tag);
 }
 

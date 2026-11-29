@@ -20,7 +20,7 @@ import { presentationPickup } from "../motion";
 import { isLocked } from "../spaces/space-access";
 import { coreState, useCoreVersion } from "../use-core";
 import { firstPaintScript } from "./peek-paint";
-import { sampleAddress, setSamplePeek } from "./peek-sample";
+import { sampleAddress } from "./peek-sample";
 import { spaceCards } from "./shown-cards";
 import { ShownPage } from "./ShownPage";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -111,7 +111,6 @@ export class WindowPeek implements PeekExit {
     public constructor(session: Session, contents: WindowContents) {
         this.session = session;
         this.contents = contents;
-        setSamplePeek(() => this.presentSample());
         $effect(() => this.closeWhenGone());
     }
 
@@ -147,7 +146,8 @@ export class WindowPeek implements PeekExit {
         return this.paintedPage === pageId || this.session.guests?.painted.has(pageId) === true;
     }
 
-    private presentSample(): void {
+    /** Floats the sample Peek over the Settings tab the window shows, as the Mac's Test Peek does. */
+    public presentSample(): void {
         const space = this.contents.space;
         const tab = this.contents.tab;
         if (space && tab?.nativeView === NativeView.settings && !isLocked(this.session.core, space)) {

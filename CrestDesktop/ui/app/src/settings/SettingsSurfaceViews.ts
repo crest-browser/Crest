@@ -4,6 +4,8 @@ import type { Session } from "../boot";
 import { DefaultBrowserCheck } from "../default-browser";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
+import { LinkRoutes } from "./LinkRoutes";
+import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { SettingsControlView } from "./SettingsControlView";
 
 /**
@@ -12,12 +14,13 @@ import { SettingsControlView } from "./SettingsControlView";
  * Windows draws for it, or, for a surface the core never offers Windows, a
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
- * browser check.
+ * browser check and the link routes.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
 
     private readonly defaultBrowserCheck: DefaultBrowserCheck;
+    private readonly routes: LinkRoutes;
 
     // #endregion
 
@@ -25,6 +28,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public constructor(session: Session) {
         this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell);
+        this.routes = new LinkRoutes(session);
     }
 
     // #endregion
@@ -55,6 +59,10 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
 
     public sidebarWidgets(): SettingsControlView {
         return this.neverOffered(SettingsSurface.sidebarWidgets);
+    }
+
+    public linkRoutes(): SettingsControlView {
+        return SettingsControlView.row(LinkRoutesSurface, { routes: this.routes });
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

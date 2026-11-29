@@ -431,6 +431,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     // #endregion
 
+    // #region Actions - Settings
+
+    public presentSamplePeek(_action: Actions.PresentSamplePeek): void {
+        this.parts.peek.presentSample();
+    }
+
+    // #endregion
+
     // #region Actions - Unavailable
 
     /** An action the core never offers on Windows, which arriving means a rule changed underneath the window. */

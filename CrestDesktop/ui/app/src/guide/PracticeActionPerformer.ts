@@ -165,6 +165,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public presentFindInPage(_action: Actions.PresentFindInPage): void {}
 
+    public presentSamplePeek(_action: Actions.PresentSamplePeek): void {}
+
     public promotePeekToSpace(_action: Actions.PromotePeekToSpace): void {}
 
     public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {}

@@ -600,14 +600,6 @@
       "count": 3
     }
   },
-  "app/src/settings/LinksPane.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
   "app/src/settings/SearchPane.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 4

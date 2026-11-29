@@ -31,6 +31,7 @@ export class SettingsPageModel {
     private static readonly described: readonly SettingsDestination[] = [
         SettingsDestination.general,
         SettingsDestination.tabs,
+        SettingsDestination.links,
     ];
 
     /** The features an operating system offers only from a version of its own that Windows has: none of them. */

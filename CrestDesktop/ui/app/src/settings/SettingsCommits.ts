@@ -1,10 +1,12 @@
 import {
     type Intent,
     performSettingsCommit,
+    SetSettingsNumber,
     type SettingsCommit,
     type SettingsCommitPerformer,
     type SettingsConfirmedCommit,
     type SettingsImmediateCommit,
+    type SettingsNumberTarget,
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
@@ -47,6 +49,20 @@ export class SettingsCommits implements SettingsCommitPerformer {
 
     public settingsConfirmedCommit(change: SettingsConfirmedCommit): void {
         WindowQuestions.of(this.session)?.ask(new IntentQuestion(this.session, change, change.intent));
+    }
+
+    /**
+     * Sends what a slider sets (`SetSettingsNumber`), the target as the core
+     * named it and the number the person picked, and answers whether the
+     * core took it.
+     */
+    public async setNumber(target: SettingsNumberTarget, value: number): Promise<boolean> {
+        try {
+            await this.session.core.send(SetSettingsNumber({ target, value }));
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     private send(intent: Intent): void {

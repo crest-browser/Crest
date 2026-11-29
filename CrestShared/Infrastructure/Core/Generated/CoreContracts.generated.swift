@@ -2138,6 +2138,7 @@ enum PlatformAction: Sendable {
     case pickSplitGroupIcon(PickSplitGroupIcon)
     case pickTabIcon(PickTabIcon)
     case presentFindInPage(PresentFindInPage)
+    case presentSamplePeek(PresentSamplePeek)
     case printHostPage(PrintHostPage)
     case promotePeekToSpace(PromotePeekToSpace)
     case refreshExtensionActions(RefreshExtensionActions)
@@ -2226,6 +2227,7 @@ protocol PlatformActionPerformer {
     func pickSplitGroupIcon(_ value: PickSplitGroupIcon)
     func pickTabIcon(_ value: PickTabIcon)
     func presentFindInPage(_ value: PresentFindInPage)
+    func presentSamplePeek(_ value: PresentSamplePeek)
     func printHostPage(_ value: PrintHostPage)
     func promotePeekToSpace(_ value: PromotePeekToSpace)
     func refreshExtensionActions(_ value: RefreshExtensionActions)
@@ -2314,6 +2316,7 @@ extension PlatformAction {
         case .pickSplitGroupIcon(let value): performer.pickSplitGroupIcon(value)
         case .pickTabIcon(let value): performer.pickTabIcon(value)
         case .presentFindInPage(let value): performer.presentFindInPage(value)
+        case .presentSamplePeek(let value): performer.presentSamplePeek(value)
         case .printHostPage(let value): performer.printHostPage(value)
         case .promotePeekToSpace(let value): performer.promotePeekToSpace(value)
         case .refreshExtensionActions(let value): performer.refreshExtensionActions(value)
@@ -2375,7 +2378,9 @@ extension SettingsCommit {
 
 /// A `SettingsControl` value carried by the core.
 enum SettingsControl: Sendable {
+    case settingsActionControl(SettingsActionControl)
     case settingsMenuControl(SettingsMenuControl)
+    case settingsNumberControl(SettingsNumberControl)
     case settingsSurfaceControl(SettingsSurfaceControl)
     case settingsSwitchControl(SettingsSwitchControl)
 }
@@ -2385,7 +2390,9 @@ enum SettingsControl: Sendable {
 @MainActor
 protocol SettingsControlVisitor<Result> {
     associatedtype Result
+    func settingsActionControl(_ value: SettingsActionControl) -> Result
     func settingsMenuControl(_ value: SettingsMenuControl) -> Result
+    func settingsNumberControl(_ value: SettingsNumberControl) -> Result
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> Result
 }
@@ -2394,11 +2401,18 @@ extension SettingsControl {
     /// Forwards this value to the matching method on `visitor`.
     @MainActor func visit<V: SettingsControlVisitor>(with visitor: V) -> V.Result {
         switch self {
+        case .settingsActionControl(let value): visitor.settingsActionControl(value)
         case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
+        case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
         case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
         case .settingsSwitchControl(let value): visitor.settingsSwitchControl(value)
         }
     }
+}
+
+/// A `SettingsNumberTarget` value carried by the core.
+enum SettingsNumberTarget: Equatable, Sendable {
+    case settingsAppearanceNumberTarget(SettingsAppearanceNumberTarget)
 }
 
 /// A `SpaceLookEdit` value carried by the core.
@@ -8686,6 +8700,9 @@ struct PresentPage: Query, Equatable, Sendable {
     let restoresUnloaded: Bool
 }
 
+struct PresentSamplePeek: Equatable, Sendable {
+}
+
 struct PressKeyInPage: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
@@ -9776,6 +9793,11 @@ struct SetSeparatePinnedTabs: Intent, SessionIntent, Equatable, Sendable {
     let separates: Bool
 }
 
+struct SetSettingsNumber: Intent, Equatable, Sendable {
+    let target: SettingsNumberTarget
+    let value: Double
+}
+
 struct SetSiteContentBlocking: Intent, Equatable, Sendable {
     let spaceID: UUID
     let origin: SiteOrigin
@@ -9841,6 +9863,17 @@ struct SetTranslationRule: Intent, SessionIntent, Equatable, Sendable {
     let isEnabled: Bool
 }
 
+struct SettingsActionControl: Sendable {
+    let title: String
+    let symbol: String?
+    let isDestructive: Bool
+    let action: SettingsCommit
+}
+
+struct SettingsAppearanceNumberTarget: Equatable, Sendable {
+    let number: AppearanceNumber
+}
+
 struct SettingsCatalog: Query, Equatable, Sendable {
     typealias Answer = SettingsCatalogAnswer
 
@@ -9867,6 +9900,18 @@ struct SettingsImmediateCommit: Sendable {
 
 struct SettingsMenuControl: Sendable {
     let options: [SettingsOption]
+}
+
+struct SettingsNumberControl: Equatable, Sendable {
+    let value: Double
+    let minimum: Double
+    let maximum: Double
+    let step: Double?
+    let standard: Double
+    let readout: String
+    let readoutInterval: Double
+    let readouts: [String]
+    let target: SettingsNumberTarget
 }
 
 struct SettingsOption: Sendable {
@@ -10214,6 +10259,9 @@ struct ShowPasswords: Equatable, Sendable {
 
 struct ShowRejectionNotice: Equatable, Sendable {
     let rejection: Rejection
+}
+
+struct ShowSamplePeek: Intent, Equatable, Sendable {
 }
 
 struct ShowSetupStep: Intent, SetupFlowIntent, Equatable, Sendable {
@@ -21128,7 +21176,7 @@ struct ExtensionMenuAction: Hashable, Sendable {
 }
 
 /// The members of the core's `ExternalLinkDestination`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `space`.
+/// Core-only behavior, not emitted: `space`, `withoutQuickWindows`.
 struct ExternalLinkDestination: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -22803,6 +22851,7 @@ struct LinkPeekModifier: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var keyTitle: LocalizedStringResource { facts.keyTitle }
     var clickTitle: LocalizedStringResource { facts.clickTitle }
     var peekKey: ShortcutModifiers { facts.peekKey }
     var newTabKey: ShortcutModifiers { facts.newTabKey }
@@ -22813,6 +22862,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: Int,
         name: String,
         title: LocalizedStringResource,
+        keyTitle: LocalizedStringResource,
         clickTitle: LocalizedStringResource,
         peekKey: ShortcutModifiers,
         newTabKey: ShortcutModifiers,
@@ -22822,6 +22872,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         facts = Facts(
             name: name,
             title: title,
+            keyTitle: keyTitle,
             clickTitle: clickTitle,
             peekKey: peekKey,
             newTabKey: newTabKey,
@@ -22833,6 +22884,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 0,
         name: "option",
         title: LocalizedStringResource("Option (⌥)"),
+        keyTitle: LocalizedStringResource("Alt"),
         clickTitle: LocalizedStringResource("Option-click"),
         peekKey: [.option],
         newTabKey: [.command],
@@ -22842,6 +22894,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 1,
         name: "command",
         title: LocalizedStringResource("Command (⌘)"),
+        keyTitle: LocalizedStringResource("Ctrl"),
         clickTitle: LocalizedStringResource("Command-click"),
         peekKey: [.command],
         newTabKey: [.option],
@@ -22851,6 +22904,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         tag: 2,
         name: "shift",
         title: LocalizedStringResource("Shift (⇧)"),
+        keyTitle: LocalizedStringResource("Shift"),
         clickTitle: LocalizedStringResource("Shift-click"),
         peekKey: [.shift],
         newTabKey: [.command],
@@ -22874,6 +22928,7 @@ struct LinkPeekModifier: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let keyTitle: LocalizedStringResource
         let clickTitle: LocalizedStringResource
         let peekKey: ShortcutModifiers
         let newTabKey: ShortcutModifiers
@@ -22882,6 +22937,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         init(
             name: String,
             title: LocalizedStringResource,
+            keyTitle: LocalizedStringResource,
             clickTitle: LocalizedStringResource,
             peekKey: ShortcutModifiers,
             newTabKey: ShortcutModifiers,
@@ -22889,6 +22945,7 @@ struct LinkPeekModifier: Hashable, Sendable {
         ) {
             self.name = name
             self.title = title
+            self.keyTitle = keyTitle
             self.clickTitle = clickTitle
             self.peekKey = peekKey
             self.newTabKey = newTabKey
@@ -27954,12 +28011,36 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "translationLanguagesInTranslateApp",
         text: LocalizedStringResource("Download languages in the Translate app.")
     )
+    static let peekClicksAndDrags = SettingsFootnote(
+        tag: 4,
+        name: "peekClicksAndDrags",
+        text: LocalizedStringResource("Command-click opens a new tab, or Option-click when Command opens Peek. Hold Option to drag the link itself.")
+    )
+    static let peekClicks = SettingsFootnote(
+        tag: 5,
+        name: "peekClicks",
+        text: LocalizedStringResource("Command-click opens a new tab, or Option-click when Command opens Peek.")
+    )
+    static let peekClicksWithCtrl = SettingsFootnote(
+        tag: 6,
+        name: "peekClicksWithCtrl",
+        text: LocalizedStringResource("Ctrl-click opens a new tab, or Alt-click when Ctrl opens Peek.")
+    )
+    static let linkRoutes = SettingsFootnote(
+        tag: 7,
+        name: "linkRoutes",
+        text: LocalizedStringResource("Routes apply to links from other apps. The first matching route wins.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
         localPages,
         translationLanguagesInSystemSettings,
-        translationLanguagesInTranslateApp
+        translationLanguagesInTranslateApp,
+        peekClicksAndDrags,
+        peekClicks,
+        peekClicksWithCtrl,
+        linkRoutes
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -28222,6 +28303,90 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let externalLinkDestination = SettingsItem(
+        tag: 31,
+        name: "externalLinkDestination",
+        title: LocalizedStringResource("Open in"),
+        subtitle: nil,
+        accessibilityIdentifier: "external-link-destination"
+    )
+    static let externalLinkSpace = SettingsItem(
+        tag: 32,
+        name: "externalLinkSpace",
+        title: LocalizedStringResource("Space"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let quickWindowArchivePolicy = SettingsItem(
+        tag: 33,
+        name: "quickWindowArchivePolicy",
+        title: LocalizedStringResource("Auto-archive"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let remembersSpaceBySite = SettingsItem(
+        tag: 34,
+        name: "remembersSpaceBySite",
+        title: LocalizedStringResource("Remember the chosen Space for each site"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let opensPeekAutomatically = SettingsItem(
+        tag: 35,
+        name: "opensPeekAutomatically",
+        title: LocalizedStringResource("Open cross-site links from pinned and saved tabs in Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "automatic-peek"
+    )
+    static let peekModifier = SettingsItem(
+        tag: 36,
+        name: "peekModifier",
+        title: LocalizedStringResource("Open Peek with"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-click-modifier"
+    )
+    static let dragsLinksToPeek = SettingsItem(
+        tag: 37,
+        name: "dragsLinksToPeek",
+        title: LocalizedStringResource("Drag links to Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "drag-links-to-peek-toggle"
+    )
+    static let dimsPageBehindPeek = SettingsItem(
+        tag: 38,
+        name: "dimsPageBehindPeek",
+        title: LocalizedStringResource("Dim the page behind Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "dim-page-behind-peek-toggle"
+    )
+    static let peekSize = SettingsItem(
+        tag: 39,
+        name: "peekSize",
+        title: LocalizedStringResource("Peek size"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-size"
+    )
+    static let peekOpenLength = SettingsItem(
+        tag: 40,
+        name: "peekOpenLength",
+        title: LocalizedStringResource("Peek animation time"),
+        subtitle: nil,
+        accessibilityIdentifier: "peek-animation-time"
+    )
+    static let testPeek = SettingsItem(
+        tag: 41,
+        name: "testPeek",
+        title: LocalizedStringResource("Test Peek"),
+        subtitle: nil,
+        accessibilityIdentifier: "test-peek"
+    )
+    static let linkRoutes = SettingsItem(
+        tag: 42,
+        name: "linkRoutes",
+        title: LocalizedStringResource("Routing"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -28254,7 +28419,19 @@ struct SettingsItem: Hashable, Sendable {
         splitFocusFollowsMouse,
         showsRecentTabs,
         tabTidying,
-        sidebarWidgets
+        sidebarWidgets,
+        externalLinkDestination,
+        externalLinkSpace,
+        quickWindowArchivePolicy,
+        remembersSpaceBySite,
+        opensPeekAutomatically,
+        peekModifier,
+        dragsLinksToPeek,
+        dimsPageBehindPeek,
+        peekSize,
+        peekOpenLength,
+        testPeek,
+        linkRoutes
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -28285,6 +28462,46 @@ struct SettingsItem: Hashable, Sendable {
             self.title = title
             self.subtitle = subtitle
             self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// The members of the core's `SettingsLabel`. A member's wire tag is its index in `all`.
+struct SettingsLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let instant = SettingsLabel(tag: 0, name: "instant", text: LocalizedStringResource("Instant"))
+    static let milliseconds = SettingsLabel(tag: 1, name: "milliseconds", text: LocalizedStringResource("%lld ms"))
+
+    static let all: [SettingsLabel] = [instant, milliseconds]
+
+    static func named(_ name: String?) -> SettingsLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsLabel, rhs: SettingsLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -28332,6 +28549,18 @@ struct SettingsSection: Hashable, Sendable {
         name: "sidebarWidgets",
         title: LocalizedStringResource("Sidebar widgets")
     )
+    static let externalLinks = SettingsSection(
+        tag: 15,
+        name: "externalLinks",
+        title: LocalizedStringResource("Links from other apps")
+    )
+    static let quickWindow = SettingsSection(
+        tag: 16,
+        name: "quickWindow",
+        title: LocalizedStringResource("Quick Window")
+    )
+    static let peek = SettingsSection(tag: 17, name: "peek", title: LocalizedStringResource("Peek"))
+    static let routing = SettingsSection(tag: 18, name: "routing", title: LocalizedStringResource("Routing"))
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -28348,7 +28577,11 @@ struct SettingsSection: Hashable, Sendable {
         splitView,
         switching,
         tidy,
-        sidebarWidgets
+        sidebarWidgets,
+        externalLinks,
+        quickWindow,
+        peek,
+        routing
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -28529,13 +28762,15 @@ struct SettingsSurface: Hashable, Sendable {
     static let pictureInPicturePreview = SettingsSurface(tag: 2, name: "pictureInPicturePreview")
     static let tabTidying = SettingsSurface(tag: 3, name: "tabTidying")
     static let sidebarWidgets = SettingsSurface(tag: 4, name: "sidebarWidgets")
+    static let linkRoutes = SettingsSurface(tag: 5, name: "linkRoutes")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
         translationLanguages,
         pictureInPicturePreview,
         tabTidying,
-        sidebarWidgets
+        sidebarWidgets,
+        linkRoutes
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -28569,6 +28804,7 @@ protocol SettingsSurfaceVisitor<Result> {
     func pictureInPicturePreview() -> Result
     func tabTidying() -> Result
     func sidebarWidgets() -> Result
+    func linkRoutes() -> Result
 }
 
 extension SettingsSurface {
@@ -28580,6 +28816,7 @@ extension SettingsSurface {
         case Self.pictureInPicturePreview.tag: visitor.pictureInPicturePreview()
         case Self.tabTidying.tag: visitor.tabTidying()
         case Self.sidebarWidgets.tag: visitor.sidebarWidgets()
+        case Self.linkRoutes.tag: visitor.linkRoutes()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }

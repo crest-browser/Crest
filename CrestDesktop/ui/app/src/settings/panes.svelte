@@ -21,7 +21,6 @@
     import { AdBlockingPane } from "./AdBlockingPane";
     import AdvancedPane from "./AdvancedPane.svelte";
     import AppearancePane from "./AppearancePane.svelte";
-    import LinksPane from "./LinksPane.svelte";
     import PrivacyPane from "./PrivacyPane.svelte";
     import SearchPane from "./SearchPane.svelte";
     import ShortcutsPane from "./ShortcutsPane.svelte";
@@ -35,8 +34,6 @@
     <SearchPane {...props} />
 {:else if destination === SettingsDestination.lookAndFeel}
     <AppearancePane {...props} />
-{:else if destination === SettingsDestination.links}
-    <LinksPane {...props} />
 {:else if destination === SettingsDestination.shortcuts}
     <ShortcutsPane session={props.session} menus={props.menus} />
 {:else if destination === SettingsDestination.privacy}

@@ -1,14 +1,18 @@
 import {
+    type SettingsActionControl,
     type SettingsControl,
     type SettingsControlVisitor,
     type SettingsMenuControl,
+    type SettingsNumberControl,
     type SettingsSurfaceControl,
     type SettingsSwitchControl,
     visitSettingsControl,
 } from "@crest/contracts";
 
+import SettingsActionRow from "./SettingsActionRow.svelte";
 import { SettingsControlView } from "./SettingsControlView";
 import SettingsMenuRow from "./SettingsMenuRow.svelte";
+import SettingsNumberRow from "./SettingsNumberRow.svelte";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
 import SettingsSurfaceRow from "./SettingsSurfaceRow.svelte";
 import SettingsSwitchRow from "./SettingsSwitchRow.svelte";
@@ -16,8 +20,8 @@ import SettingsSwitchRow from "./SettingsSwitchRow.svelte";
 /**
  * Chooses the component that draws each row of a Settings page through the
  * core's `SettingsControlVisitor`, and hands it its control in its exact
- * type, as each row of the Mac's settings forms is a switch, a menu or a
- * control drawn by hand: the one place each kind of control meets its
+ * type, as each row of the Mac's settings forms is a switch, a menu, a
+ * slider, a button or a control drawn by hand: the one place each kind of control meets its
  * component, so a kind the core gains fails to compile until it is drawn.
  */
 export class SettingsControlViews implements SettingsControlVisitor<SettingsControlView> {
@@ -48,6 +52,14 @@ export class SettingsControlViews implements SettingsControlVisitor<SettingsCont
 
     public settingsMenuControl(control: SettingsMenuControl): SettingsControlView {
         return SettingsControlView.row(SettingsMenuRow, { control, page: this.page });
+    }
+
+    public settingsNumberControl(control: SettingsNumberControl): SettingsControlView {
+        return SettingsControlView.row(SettingsNumberRow, { control, page: this.page });
+    }
+
+    public settingsActionControl(control: SettingsActionControl): SettingsControlView {
+        return SettingsControlView.row(SettingsActionRow, { control, page: this.page });
     }
 
     public settingsSurfaceControl(control: SettingsSurfaceControl): SettingsControlView {
