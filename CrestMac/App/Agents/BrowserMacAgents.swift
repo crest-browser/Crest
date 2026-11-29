@@ -43,6 +43,10 @@ final class BrowserMacAgents {
         /// When the agent last gave each tab input, which may start a load a
         /// moment later.
         var lastInput: [UUID: ContinuousClock.Instant] = [:]
+        /// The sites, by Space, whose sign-in the person didn't let the
+        /// agent have, which Crest doesn't ask about again until it
+        /// disconnects.
+        var declinedSignIns: [UUID: Set<CredentialOrigin>] = [:]
 
         init(connection: BrowserAgentConnection) {
             self.connection = connection

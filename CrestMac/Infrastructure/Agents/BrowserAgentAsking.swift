@@ -22,11 +22,12 @@ struct BrowserAgentWindowOpening: Equatable, Sendable {
 
 /// An agent asking Crest to fill a login saved for `site` into its sign-in
 /// form, as the person is asked: by the name they allowed the agent under,
-/// with the logins that may fill, which the person chooses among. The agent
-/// never learns which.
+/// with the Space the logins that may fill are saved in, which the person
+/// chooses among. The agent never learns which.
 struct BrowserAgentSignIn: Equatable, Sendable {
     let agentName: String
     let site: String
+    let spaceName: String
     let logins: [CredentialDescriptor]
 }
 

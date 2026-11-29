@@ -4,7 +4,8 @@ import Foundation
 /// which Crest fills itself, so the agent never reads the password. Crest
 /// focuses the sign-in field the agent named, which raises a fill request
 /// only this sign-in fills and that opens no popup for the person, and fills
-/// the login the person chooses, asking every time. It works only while the
+/// the login the person chooses, asking every time, though not again for a
+/// site they declined until the agent disconnects. It works only while the
 /// person lets agents sign in and doesn't let them run scripts in pages,
 /// which could read what was filled, and only on a page Crest shows as
 /// secure, in its own form that sends the password back to it by POST, in a
@@ -52,6 +53,11 @@ extension BrowserMacAgents {
             // A tab or uid the agent can't use gets the answer every tool
             // gives; every refusal before the person is asked is one answer.
             let page = try await self.settledPage(for: signIn.tab, call)
+            // A site the person declined in this Space isn't asked about
+            // again until the agent disconnects, nor is its page touched.
+            if let origin = Self.origin(of: page), call.link.declinedSignIns[page.spaceID]?.contains(origin) == true {
+                throw .signInDeclined
+            }
             guard try await self.run(BrowserAgentPageScript.locate(signIn.uid), on: page)["error"] == nil else {
                 throw .unknownElement(signIn.uid)
             }
@@ -66,9 +72,17 @@ extension BrowserMacAgents {
             let logins = await self.savedLogins(for: request, on: page)
             guard !logins.isEmpty else { throw .signInUnavailable }
             let agentName = try self.allowedName(of: try self.connectedSession(call))
-            let chosen = try await self.approvals.approve(
-                BrowserAgentSignIn(agentName: agentName, site: request.origin.host, logins: logins),
-                for: ObjectIdentifier(call.link))
+            guard let spaceName = try self.reach(call).spaces.first(where: { $0.spaceID == page.spaceID })?.name
+            else { throw .signInUnavailable }
+            guard
+                let chosen = try await self.approvals.approve(
+                    BrowserAgentSignIn(
+                        agentName: agentName, site: request.origin.host, spaceName: spaceName, logins: logins),
+                    for: ObjectIdentifier(call.link))
+            else {
+                call.link.declinedSignIns[page.spaceID, default: []].insert(request.origin)
+                throw .signInDeclined
+            }
             // The person may stop allowing it, lock the Space or use the form
             // themselves while asked.
             try self.allowsSignIn()

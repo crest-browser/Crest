@@ -36,7 +36,7 @@ When the program is a general interpreter, such as node or python, allowing it c
 - **Settings > Agents** lists the agents connected now, with what each did lately, such as the tabs it opened and closed. Choose **Disconnect** to end one's connection.
 - Choose **Stop All Agents** in the Crest menu, or in **Settings > Agents**, to disconnect every agent and keep agents out of the tabs they used until Crest quits.
 - Before an agent deletes history, Crest asks you, naming the agent, the address and the Space.
-- Before Crest fills a saved password for an agent, Crest asks you, naming the agent, the site and the login. When several logins match, you choose which one.
+- Before Crest fills a saved password for an agent, Crest asks you, naming the agent, the site, the Space and the login. When several logins match, you choose which one. If you choose **Don’t Allow**, Crest doesn't ask again about that site in that Space until the agent reconnects.
 - Turning agents off disconnects every agent.
 
 ## What agents can reach
@@ -63,7 +63,7 @@ It speaks protocol version 2026-07-28 and the earlier versions that open with `i
 
 `read_page_text` answers a page's readable text as Markdown, without any form field's value. `handle_dialog` answers a page's alert, confirm or prompt, but never a question about leaving the page. `wait_for` also takes `url`, to wait until the tab's address contains it. Tools that open a window wait while Crest asks the person.
 
-`fill_credential` takes the `uid` of a sign-in form's username or password field from `take_snapshot`, and has Crest fill the login the person saved for the page, once they agree. It answers only whether the login was filled, never with the password; the agent submits the form itself. Before the person is asked, it gives one answer for every reason it can't fill, so an agent can't learn why or whether a login is saved; once they're asked, it says whether they declined or the form changed.
+`fill_credential` takes the `uid` of a sign-in form's username or password field from `take_snapshot`, and has Crest fill the login the person saved for the page, once they agree. It answers only whether the login was filled, never with the password; the agent submits the form itself. Before the person is asked, it gives one answer for every reason it can't fill, so an agent can't learn why or whether a login is saved; once they're asked, it says whether they declined or the form changed. After they decline, it answers the same for that site in that Space, without asking again, until the agent reconnects.
 
 When a page runs on WebKit, input reaches it as script events, which some pages ignore, and its network requests show their address, type and timing without their method, status or headers.
 

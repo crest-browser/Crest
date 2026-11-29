@@ -5003,11 +5003,18 @@
         }
       }
     },
-    "Crest fills the saved password you choose without giving it to the agent." : {
+    "Crest fills the password you choose from the %@ Space without giving it to the agent." : {
 
     },
-    "Crest fills your saved password for %@ without giving it to the agent." : {
-
+    "Crest fills your password for %@ from the %@ Space without giving it to the agent." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Crest fills your password for %1$@ from the %2$@ Space without giving it to the agent."
+          }
+        }
+      }
     },
     "Crest hit a problem applying these records." : {
 

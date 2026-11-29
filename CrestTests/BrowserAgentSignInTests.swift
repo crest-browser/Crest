@@ -96,17 +96,6 @@ final class BrowserAgentSignInTests: XCTestCase {
             .rejected(.agentTabUnavailable(AgentTabUnavailable(tabID: privateTab.id))))
         XCTAssertTrue(fixture.answers.signIns.isEmpty, "Nothing out of bounds asks the person.")
 
-        // The person is asked, naming the agent, the site and the login, and
-        // may decline.
-        fixture.answers.signsIn = false
-        await assertRefused(fixture, arguments, .signInDeclined)
-        let asked = try XCTUnwrap(fixture.answers.signIns.last)
-        XCTAssertEqual(asked.agentName, "Test")
-        XCTAssertEqual(asked.site, "login.crest.test")
-        XCTAssertEqual(asked.logins.map(\.username), [Self.username])
-        XCTAssertNil(page.credentialFillRequest, "A declined fill leaves no popup behind.")
-        try await assertFields(of: page, hold: ["", ""])
-
         // A form that would send the password to another site or put it in
         // an address is never filled or asked about: one without a method,
         // one that posts elsewhere, or one whose button does either.
@@ -123,7 +112,25 @@ final class BrowserAgentSignInTests: XCTestCase {
             await assertRefused(
                 fixture, ["tab": .string(tab.uuidString), "uid": .string(field)], .signInUnavailable)
         }
-        XCTAssertEqual(fixture.answers.signIns.count, 1, "No form that sends the password elsewhere asks the person.")
+        XCTAssertTrue(fixture.answers.signIns.isEmpty, "No form that sends the password elsewhere asks the person.")
+
+        // The person is asked, naming the agent, the site, the Space and the
+        // login, and may decline; the agent isn't asked about again on that
+        // site in that Space until it disconnects.
+        let password = try await show(Self.signInDocument, in: page, tab: tab, fixture)
+        let signIn: [String: AgentJSON] = ["tab": .string(tab.uuidString), "uid": .string(password)]
+        fixture.answers.signsIn = false
+        await assertRefused(fixture, signIn, .signInDeclined)
+        let asked = try XCTUnwrap(fixture.answers.signIns.last)
+        XCTAssertEqual(asked.agentName, "Test")
+        XCTAssertEqual(asked.site, "login.crest.test")
+        XCTAssertEqual(asked.spaceName, fixture.space.value.settings.name)
+        XCTAssertEqual(asked.logins.map(\.username), [Self.username])
+        XCTAssertNil(page.credentialFillRequest, "A declined fill leaves no popup behind.")
+        try await assertFields(of: page, hold: ["", ""])
+        fixture.answers.signsIn = true
+        await assertRefused(fixture, signIn, .signInDeclined)
+        XCTAssertEqual(fixture.answers.signIns.count, 1)
     }
 
     // MARK: - Actions - Filling
