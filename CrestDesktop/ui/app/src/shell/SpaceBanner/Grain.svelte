@@ -1,28 +1,7 @@
-<script lang="ts" module>
-    /** The Mac's particles, as unit positions and point diameters (SplitMix64, seed 0xC2E57A11). */
-    export const grainSamples: readonly (readonly [number, number, number])[] = (() => {
-        const mask = (1n << 64n) - 1n;
-        let state = 0xc2e5_7a11n;
-        const next = () => {
-            state = (state + 0x9e37_79b9_7f4a_7c15n) & mask;
-            let value = state;
-            value = ((value ^ (value >> 30n)) * 0xbf58_476d_1ce4_e5b9n) & mask;
-            value = ((value ^ (value >> 27n)) * 0x94d0_49bb_1331_11ebn) & mask;
-            value ^= value >> 31n;
-            return Number(value) / Number(mask);
-        };
-        const samples: (readonly [number, number, number])[] = [];
-        for (let index = 0; index < 20_000; index++) {
-            const x = next();
-            const y = next();
-            samples.push([x, y, 0.85 + next() * 1.5]);
-        }
-        return samples;
-    })();
-</script>
-
 <script lang="ts">
     import { untrack } from "svelte";
+
+    import { GrainTexture } from "./GrainTexture";
 
     /**
      * BrowserSpaceThemeTexture: the same grain the Mac lays over the banner, one
@@ -43,7 +22,8 @@
             element.height = Math.round(drawnHeight * scale);
             context.setTransform(scale, 0, 0, scale, 0, 0);
             context.clearRect(0, 0, drawnWidth, drawnHeight);
-            const count = Math.min(grainSamples.length, Math.max(800, Math.floor((drawnWidth * drawnHeight) / 24)));
+            const samples = GrainTexture.samples;
+            const count = Math.min(samples.length, Math.max(800, Math.floor((drawnWidth * drawnHeight) / 24)));
             for (const [light, fill] of [
                 [true, "rgb(255 255 255 / 0.46)"],
                 [false, "rgb(0 0 0 / 0.38)"],
@@ -51,7 +31,7 @@
                 context.fillStyle = fill;
                 context.beginPath();
                 for (let index = light ? 0 : 1; index < count; index += 2) {
-                    const [x, y, diameter] = grainSamples[index];
+                    const [x, y, diameter] = samples[index];
                     const radius = diameter / 2;
                     context.moveTo(x * drawnWidth + diameter, y * drawnHeight + radius);
                     context.arc(x * drawnWidth + radius, y * drawnHeight + radius, radius, 0, Math.PI * 2);

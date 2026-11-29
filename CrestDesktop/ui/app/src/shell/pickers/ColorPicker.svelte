@@ -1,12 +1,11 @@
 <script lang="ts" module>
     import { type BrandColor, Tincture } from "@crest/contracts";
 
-    /** The Mac's folderDefault (Slate), the colour a folder or split wears until one is chosen. */
-    export const folderDefault: BrandColor = { red: 0.43, green: 0.48, blue: 0.54, alpha: 1 };
+    import { FolderColorPalette } from "./FolderColorPalette";
 
     /** BrowserFolderColorPalette: Slate, then the core's tinctures. */
     const colorChoices: readonly { readonly title: string; readonly value: BrandColor }[] = [
-        { title: "Slate", value: folderDefault },
+        { title: "Slate", value: FolderColorPalette.folderDefault },
         ...["ink", "indigo", "ocean", "sky", "teal", "sage", "gold", "ember", "rose", "sand"].map((name) => {
             const tincture = Tincture.named(name)!;
             return { title: tincture.title, value: tincture.color };

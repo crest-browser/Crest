@@ -5,6 +5,8 @@ import noStringComparison from "./rules/no-string-comparison.js";
 import noStringUnion from "./rules/no-string-union.js";
 import thinComponent from "./rules/thin-component.js";
 
+export { default as tseslint } from "typescript-eslint";
+
 /** @type {import("eslint").ESLint.Plugin} */
 export default {
     meta: {

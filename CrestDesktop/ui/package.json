@@ -5,7 +5,8 @@
   "type": "module",
   "workspaces": [
     "packages/*",
-    "app"
+    "app",
+    "lint"
   ],
   "scripts": {
     "dev": "npm run dev --workspace app",
@@ -15,7 +16,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:prune": "eslint . --prune-suppressions",
-    "lint:test": "node --test \"lint/**/*.test.js\""
+    "lint:test": "node --test \"lint/rules/*.test.js\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
@@ -26,7 +27,9 @@
     "prettier": "3.10.1",
     "prettier-plugin-svelte": "4.2.0",
     "svelte-eslint-parser": "1.13.0",
-    "typescript": "5.9.3",
-    "typescript-eslint": "8.74.0"
+    "typescript": "7.1.0-beta"
+  },
+  "overrides": {
+    "svelte": "5.57.3"
   }
 }

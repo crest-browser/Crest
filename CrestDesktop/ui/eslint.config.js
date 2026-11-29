@@ -3,9 +3,8 @@ import simpleImportSort from "eslint-plugin-simple-import-sort";
 import svelte from "eslint-plugin-svelte";
 import globals from "globals";
 import svelteParser from "svelte-eslint-parser";
-import tseslint from "typescript-eslint";
 
-import crest from "./lint/index.js";
+import crest, { tseslint } from "./lint/index.js";
 
 const TS_SOURCE_FILES = [
     "app/src/**/*.ts",
@@ -60,7 +59,7 @@ const sharedRules = {
 
 export default [
     {
-        ignores: ["**/dist/**", "node_modules/**", "packages/contracts/src/contracts.generated.ts", "**/*.d.ts"],
+        ignores: ["**/dist/**", "**/node_modules/**", "packages/contracts/src/contracts.generated.ts", "**/*.d.ts"],
     },
     {
         files: ["eslint.config.js", "app/svelte.config.js", "lint/**/*.js"],

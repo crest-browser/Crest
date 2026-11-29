@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "../node_modules/.cache/tsc/app",
+    "tsBuildInfoFile": "../node_modules/.cache/tsc/app.tsbuildinfo",
+    "emitDeclarationOnly": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vite/client", "svelte"]
+  },
+  "include": ["src/**/*.ts"],
+  "references": [
+    { "path": "../packages/contracts" },
+    { "path": "../packages/core-client" },
+    { "path": "../packages/design" }
+  ]
+}
