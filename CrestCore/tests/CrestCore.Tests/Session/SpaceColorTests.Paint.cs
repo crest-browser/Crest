@@ -125,11 +125,11 @@ public sealed partial class SpaceColorTests {
 
     #region Actions - Comparing
 
-    /// Compares each fill a look draws with the fixture's row for it, and the first time a row is
-    /// named, how the fill draws.
+    /// Compares each fill a look draws with the row for it in the fixture's `table`, and the first time
+    /// a row is named, how the fill draws.
     private static void CompareFills(RuleTally tally, RuleTally drawnTally, HashSet<int> compared, int[] expected,
-        IReadOnlyList<DrawnFill> actual, string where) {
-        var fills = Rows("fills");
+        IReadOnlyList<DrawnFill> actual, string where, string table = "fills") {
+        var fills = Rows(table);
         tally.Case().Same(expected.Length, actual.Count, $"{where} count");
         for (int index = 0; index < Math.Min(expected.Length, actual.Count); index++) {
             var row = fills[expected[index]]!.AsArray();
