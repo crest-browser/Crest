@@ -8,9 +8,8 @@ extension BrowserMacCustomAppIcon {
     /// The icon a person starts from: Crest's own banners, butter, coral and
     /// sky.
     static let starting = BrowserMacCustomAppIcon(colors: [
-        BrandColor(red: 0.94902, green: 0.75686, blue: 0.30588, alpha: 1),
-        BrandColor(red: 0.91373, green: 0.37647, blue: 0.29412, alpha: 1),
-        BrandColor(red: 0.38431, green: 0.66275, blue: 0.84706, alpha: 1),
+        CrestBrandPalette.butterComponents.brandColor, CrestBrandPalette.coralComponents.brandColor,
+        CrestBrandPalette.skyComponents.brandColor,
     ])
 
     // MARK: - Variables
@@ -20,50 +19,32 @@ extension BrowserMacCustomAppIcon {
         [picked.top, picked.middle, picked.bottom].map(Self.brandColor)
     }
 
-    /// The harmony that last arranged the banners, nil when none did.
-    var harmony: BrowserMacAppIconHarmony? {
-        BrowserMacAppIconHarmony.named(harmonyName)
-    }
-
     // MARK: - Initializers
 
     /// The icon whose banners wear the first three of `colors` from the top
     /// down, or Crest's own banners without three. On the light tile a
     /// banner stays a step darker than the cream, so it never washes into it,
     /// and on the dark tile each steps lighter, as the palettes' do, so it
-    /// keeps clear of the near-black. `harmony` is the harmony that arranged
-    /// them, if one did.
-    init(colors: [BrandColor], harmony: BrowserMacAppIconHarmony? = nil) {
+    /// keeps clear of the near-black.
+    init(colors: [BrandColor]) {
         let banners = colors.count >= 3 ? Array(colors.prefix(3)) : Self.starting.colors
         self.init(
             picked: Self.face(banners), light: Self.face(banners.map(Self.clearedOfLightTile)),
-            dark: Self.face(banners.map(Self.liftedForDark)), harmonyName: harmony?.name)
+            dark: Self.face(banners.map(Self.liftedForDark)))
     }
 
-    // MARK: - Actions - Changing
+    // MARK: - Actions - Shuffling
 
-    /// The icon with its banners in `colors`, still arranged by its harmony
-    /// when they move together, or by none once they move one by one.
-    func recolored(_ colors: [BrandColor], movingTogether: Bool = true) -> BrowserMacCustomAppIcon {
-        BrowserMacCustomAppIcon(colors: colors, harmony: movingTogether ? harmony : nil)
-    }
-
-    /// The icon with its lower banners arranged around its top one by
-    /// `harmony`.
-    func arranged(by harmony: BrowserMacAppIconHarmony) -> BrowserMacCustomAppIcon {
-        BrowserMacCustomAppIcon(colors: harmony.arranged(beside: colors[0]), harmony: harmony)
-    }
-
-    /// A fresh icon, by one of the harmonies or by none, at random: a
-    /// random top banner with the harmony's arranged around it, or three
-    /// random banners, each on its own.
-    static func shuffled() -> BrowserMacCustomAppIcon {
-        let choices: [BrowserMacAppIconHarmony?] = BrowserMacAppIconHarmony.all + [nil]
-        guard let harmony = choices.randomElement() ?? nil else {
-            return BrowserMacCustomAppIcon(colors: BrowserMacAppIconHarmony.randomBanners())
-        }
-        return BrowserMacCustomAppIcon(
-            colors: harmony.arranged(beside: BrowserMacAppIconHarmony.randomTop()), harmony: harmony)
+    /// A fresh icon, as a Space's crest shuffles its colors: a top banner in
+    /// one of the light tinctures, as Crest's own and the houses' icons start
+    /// light at the top, never the one this icon has, and the two lower ones
+    /// Crest's color harmony runs on from it.
+    func shuffled() -> BrowserMacCustomAppIcon {
+        let top =
+            Tincture.all.map(\.color)
+            .filter { $0.luminance > BrowserMacCustomAppIconColorMetrics.leastTopLuminance && $0 != colors[0] }
+            .randomElement() ?? Self.starting.colors[0]
+        return BrowserMacCustomAppIcon(colors: [top] + CrestColorHarmony.run(beside: top))
     }
 
     // MARK: - Actions - Colors
@@ -106,6 +87,9 @@ extension BrowserMacCustomAppIcon {
 /// banner, a step of 0.10 below; the dark variants lift each banner clear of
 /// the near-black.
 private enum BrowserMacCustomAppIconColorMetrics {
+    /// The least luminance a shuffled top banner has: the tinctures a
+    /// Space's crest shuffles its light colors from.
+    static let leastTopLuminance = 0.42
     static let lightestOnLight = 0.85
     static let darkLift = 0.05
     static let darkestOnDark = 0.48

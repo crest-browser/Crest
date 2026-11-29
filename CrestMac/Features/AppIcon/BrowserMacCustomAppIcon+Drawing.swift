@@ -10,9 +10,12 @@ import SwiftUI
 extension BrowserMacCustomAppIcon {
     // MARK: - Static Variables
 
-    /// The images drawn, by the banners they wear and the tile they lie on.
-    /// Settings and the Dock ask for the same few on every pass, and a person
-    /// picking colors makes a new one for each step.
+    /// The size the Dock and its plug-in show the icon at, as the palettes'
+    /// exports are, which its pixels fill twice over.
+    static let dockSide: CGFloat = 512
+    /// The images drawn, by the banners they wear, the tile they lie on and
+    /// their size. Settings and the Dock ask for the same few on every pass,
+    /// and a person picking colors makes a new one for each step.
     @MainActor private static var drawnImages: [Drawn: NSImage] = [:]
 
     // MARK: - Types
@@ -21,59 +24,66 @@ extension BrowserMacCustomAppIcon {
     private struct Drawn: Hashable {
         let face: Face
         let colorScheme: ColorScheme
+        let side: CGFloat
     }
 
     // MARK: - Actions - Drawing
 
-    /// The icon on the tile for a light or a dark Dock, at the palettes'
-    /// size.
+    /// The icon on the tile for a light or a dark Dock, `side` points
+    /// across: the Dock's size, or the size a view shows it at, which costs
+    /// far less to draw while a person picks colors.
     @MainActor
-    func image(for colorScheme: ColorScheme) -> NSImage {
-        let drawn = Drawn(face: colorScheme == .dark ? dark : light, colorScheme: colorScheme)
+    func image(for colorScheme: ColorScheme, side: CGFloat = dockSide) -> NSImage {
+        let drawn = Drawn(face: colorScheme == .dark ? dark : light, colorScheme: colorScheme, side: side)
         if let image = Self.drawnImages[drawn] { return image }
         if Self.drawnImages.count >= BrowserMacCustomAppIconMetrics.keptImages {
             Self.drawnImages.removeAll(keepingCapacity: true)
         }
-        let image = Self.draw(drawn.face, on: colorScheme == .dark ? .dark : .light)
+        let image = Self.draw(drawn.face, on: colorScheme == .dark ? .dark : .light, side: side)
         Self.drawnImages[drawn] = image
         return image
     }
 
-    /// `face`'s banners on `tile`.
-    private static func draw(_ face: Face, on tile: BrowserMacCustomAppIconTile) -> NSImage {
+    /// `face`'s banners on `tile`, `side` points across at twice as many
+    /// pixels. The artwork is drawn on its 1024-point canvas, scaled to fit.
+    private static func draw(_ face: Face, on tile: BrowserMacCustomAppIconTile, side: CGFloat) -> NSImage {
         let metrics = BrowserMacCustomAppIconMetrics.self
-        let side = Int(metrics.canvas)
+        let pixels = max(Int((side * metrics.pixelsPerPoint).rounded()), 1)
+        let scale = CGFloat(pixels) / metrics.canvas
         guard let space = CGColorSpace(name: CGColorSpace.sRGB),
             let context = CGContext(
-                data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0, space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return NSImage() }
         // The artwork's coordinates run down from the top, as its SVGs do.
+        context.scaleBy(x: scale, y: scale)
         context.translateBy(x: 0, y: metrics.canvas)
         context.scaleBy(x: 1, y: -1)
-        drawTile(tile, in: context)
+        drawTile(tile, scale: scale, in: context)
         context.saveGState()
         context.translateBy(x: metrics.tile.minX, y: metrics.tile.minY)
         context.scaleBy(x: metrics.tile.width / metrics.canvas, y: metrics.tile.height / metrics.canvas)
         // The top banner lies over the rest, so each lower one shows as the
         // chevron below the one above it.
         for (index, swatch) in [face.top, face.middle, face.bottom].enumerated().reversed() {
-            drawBanner(bannerPath(lowered: CGFloat(index) * metrics.bannerStep), swatch, on: tile, in: context)
+            drawBanner(
+                bannerPath(lowered: CGFloat(index) * metrics.bannerStep), swatch, on: tile, scale: scale, in: context)
         }
         context.restoreGState()
         guard let cgImage = context.makeImage() else { return NSImage() }
-        return NSImage(cgImage: cgImage, size: NSSize(width: metrics.pointSize, height: metrics.pointSize))
+        return NSImage(cgImage: cgImage, size: NSSize(width: side, height: side))
     }
 
     /// The rounded tile from its top color to its bottom one, with its
-    /// shadow and its rim.
-    private static func drawTile(_ tile: BrowserMacCustomAppIconTile, in context: CGContext) {
+    /// shadow and its rim. Shadows are measured in pixels, whatever the
+    /// drawing's scale, so they take `scale` themselves.
+    private static func drawTile(_ tile: BrowserMacCustomAppIconTile, scale: CGFloat, in context: CGContext) {
         let metrics = BrowserMacCustomAppIconMetrics.self
         let shape = RoundedRectangle(cornerRadius: metrics.tileCorner, style: .continuous).path(in: metrics.tile)
             .cgPath
         context.saveGState()
         context.setShadow(
-            offset: CGSize(width: 0, height: -metrics.tileShadowDrop), blur: metrics.tileShadowBlur,
+            offset: CGSize(width: 0, height: -metrics.tileShadowDrop * scale), blur: metrics.tileShadowBlur * scale,
             color: CGColor(gray: 0, alpha: metrics.tileShadowOpacity))
         context.addPath(shape)
         context.setFillColor(tile.bottom)
@@ -93,15 +103,15 @@ extension BrowserMacCustomAppIcon {
     /// One banner: its shadow, its color, and the light along its upper
     /// edges.
     private static func drawBanner(
-        _ path: CGPath, _ swatch: Swatch, on tile: BrowserMacCustomAppIconTile, in context: CGContext
+        _ path: CGPath, _ swatch: Swatch, on tile: BrowserMacCustomAppIconTile, scale: CGFloat, in context: CGContext
     ) {
         let metrics = BrowserMacCustomAppIconMetrics.self
         let color = CGColor(srgbRed: swatch.red, green: swatch.green, blue: swatch.blue, alpha: 1)
         let bounds = path.boundingBoxOfPath
         context.saveGState()
         context.setShadow(
-            offset: CGSize(width: 0, height: -metrics.bannerShadowDrop), blur: metrics.bannerShadowBlur,
-            color: tile.bannerShadow(under: color))
+            offset: CGSize(width: 0, height: -metrics.bannerShadowDrop * scale),
+            blur: metrics.bannerShadowBlur * scale, color: tile.bannerShadow(under: color))
         context.addPath(path)
         context.setFillColor(color)
         context.fillPath()
@@ -153,8 +163,8 @@ extension BrowserMacCustomAppIcon {
 /// The custom icon's measures, on its 1024-point canvas.
 private enum BrowserMacCustomAppIconMetrics {
     static let canvas: CGFloat = 1024
-    /// The size the image takes, which its pixels fill twice over.
-    static let pointSize: CGFloat = 512
+    /// How many pixels each point of the image holds.
+    static let pixelsPerPoint: CGFloat = 2
     /// The tile inside macOS's icon margin, and its corner.
     static let tile = CGRect(x: 100, y: 100, width: 824, height: 824)
     static let tileCorner: CGFloat = 185

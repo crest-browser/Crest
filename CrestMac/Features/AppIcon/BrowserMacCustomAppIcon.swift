@@ -36,15 +36,12 @@ struct BrowserMacCustomAppIcon: Codable, Hashable, Sendable {
     let picked: Face
     let light: Face
     let dark: Face
-    /// The name of the harmony that last arranged the banners, nil when
-    /// none did. Kept by name, which the app reads back as the harmony, as
-    /// the Dock tile plug-in has no harmonies.
-    let harmonyName: String?
 
     // MARK: - Actions - Persistence
 
     /// The icon kept in `defaults`, or nil when there is none or it can't be
-    /// read.
+    /// read. One kept with fields this icon no longer has, such as the
+    /// harmony an earlier build kept, reads as the same banners.
     static func stored(in defaults: UserDefaults) -> BrowserMacCustomAppIcon? {
         decoded(from: defaults.data(forKey: preferenceKey))
     }
