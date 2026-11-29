@@ -62,6 +62,11 @@ internal sealed partial class Device {
         lock (gate) return open.TryGetValue(windowId, out var window) ? window : throw new Rejected(new WindowNotOpen(windowId));
     }
 
+    /// The open window `windowId` names, or null when no such window is open.
+    internal Window? OpenWindow(Guid windowId) {
+        lock (gate) return open.GetValueOrDefault(windowId);
+    }
+
     /// What `window` switches between in `space` (see `Window.RecentItems`):
     /// the shown item and the others whose pages `pages` holds loaded or that
     /// show a native view, which has nothing to load. While

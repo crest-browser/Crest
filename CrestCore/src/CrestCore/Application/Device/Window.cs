@@ -101,19 +101,34 @@ internal sealed class Window {
     /// nothing, which its commands read.
     public WindowState State(SessionState session, bool isPrivate) {
         ArgumentNullException.ThrowIfNull(session);
-        var space = Showable(session).FirstOrDefault(candidate => candidate.Id == ShownSpaceId);
-        var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
         IReadOnlyList<ShownCards> cards = [.. session.Spaces.OrderBy(candidate => candidate.Id).Select(session.Viewed)
             .Select(candidate => Tab(candidate.Id) is { } tabId && Contains(candidate, tabId) ? Cards(candidate, tabId) : null)
             .OfType<ShownCards>()];
-        int shownCards = shown is null ? 0 : cards.First(candidate => candidate.SpaceId == ShownSpaceId).TabIds.Count;
-        var facts = new WindowCommandFacts(space is not null, isPrivate, shown, space?.ArchivedTabs.Count > 0,
-            space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null, shownCards,
-            space?.Folders.Any(folder => folder.CollapsesWithAll) == true);
+        var facts = CommandFacts(session, isPrivate, cards);
         return new(Id, WorkspaceId, ShownSpaceId,
             [.. tabs.OrderBy(entry => entry.Key).Select(entry => new ShownTab(entry.Key, entry.Value))],
             [.. shares.OrderBy(entry => entry.Key).Select(entry => new SplitColumnShares(entry.Key, entry.Value))],
             cards, [.. ShortcutCommand.All.Where(command => !command.IsAvailable(facts))]);
+    }
+
+    /// What the window shows over `session`, as commands judge availability.
+    public WindowCommandFacts CommandFacts(SessionState session, bool isPrivate) {
+        ArgumentNullException.ThrowIfNull(session);
+        var space = Showable(session).FirstOrDefault(candidate => candidate.Id == ShownSpaceId);
+        var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
+        int shownCards = space is not null && shown is not null ? Cards(space, shown.Id).TabIds.Count : 0;
+        return new(space is not null, isPrivate, shown, space?.ArchivedTabs.Count > 0,
+            space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null, shownCards,
+            space?.Folders.Any(folder => folder.CollapsesWithAll) == true);
+    }
+
+    private WindowCommandFacts CommandFacts(SessionState session, bool isPrivate, IReadOnlyList<ShownCards> cards) {
+        var space = Showable(session).FirstOrDefault(candidate => candidate.Id == ShownSpaceId);
+        var shown = space is not null && Tab(space.Id) is { } tabId ? space.Tabs.FirstOrDefault(tab => tab.Id == tabId) : null;
+        int shownCards = shown is null ? 0 : cards.First(candidate => candidate.SpaceId == ShownSpaceId).TabIds.Count;
+        return new(space is not null, isPrivate, shown, space?.ArchivedTabs.Count > 0,
+            space is not null && shown is not null && space.SplitCandidate(shown.Id) is not null, shownCards,
+            space?.Folders.Any(folder => folder.CollapsesWithAll) == true);
     }
 
     /// The tabs the window's content shows on screen over `session`: the cards

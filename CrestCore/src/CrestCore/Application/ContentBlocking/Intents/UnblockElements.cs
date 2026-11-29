@@ -7,12 +7,16 @@ namespace CrestCore.Contracts;
 public sealed record UnblockElements(string PageUrl) : Intent {
     #region Actions - Content blocking
 
-    internal override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => {
+    internal override IReadOnlyList<Change> Route(CrestApp app) => app.ChangeFilters(() => RemoveFilters(app));
+
+    /// Removes the person's element-hiding filters for `PageUrl`'s host and
+    /// schedules a filter-list rebuild when any line went.
+    internal bool RemoveFilters(CrestApp app) {
         if (ElementRule.HostOf(PageUrl) is not { } host
             || !app.Device.RemoveCustomFilters(line => ElementRule.Hides(line, host))) return false;
         app.Filters.SubscriptionsChanged();
         return true;
-    });
+    }
 
     #endregion
 }

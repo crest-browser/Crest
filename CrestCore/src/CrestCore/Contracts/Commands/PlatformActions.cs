@@ -35,6 +35,15 @@ public sealed record OpenLocationPalette(string? InitialAddress) : PlatformActio
 /// Toggles visibility of the window's sidebar.
 public sealed record ToggleSidebar() : PlatformAction;
 
+/// Opens the `Surface` utility list, or closes it when it is already shown.
+public sealed record ToggleUtility(UtilitySurface Surface) : PlatformAction;
+
+/// Switches the utility list to `Surface`.
+public sealed record ChooseUtilitySurface(UtilitySurface Surface) : PlatformAction;
+
+/// Applies `Filter` to the `Surface` utility list.
+public sealed record ChooseUtilityFilter(UtilitySurface Surface, UtilityFilter Filter) : PlatformAction;
+
 /// Opens the application's Settings surface.
 public sealed record OpenSettings() : PlatformAction;
 
@@ -72,6 +81,14 @@ public sealed record OpenGettingStarted() : PlatformAction;
 #endregion
 
 #region Clipboard and Notices
+
+/// Copies each link's Super Copy address in `Links` to the system clipboard
+/// and announces the copy.
+public sealed record CopyLinkUrls(IReadOnlyList<CopiedLink> Links) : PlatformAction;
+
+/// Copies `Link`'s core-escaped Markdown to the system clipboard and announces
+/// the copy.
+public sealed record CopyLinkMarkdown(CopiedLink Link) : PlatformAction;
 
 /// Copies plain `Text` to the system clipboard and announces the copy.
 public sealed record CopyPlainText(string Text) : PlatformAction;
@@ -131,6 +148,9 @@ public sealed record ToggleTranslationToolbar() : PlatformAction;
 /// Translates `PageId`.
 public sealed record TranslateHostPage(Guid PageId) : PlatformAction;
 
+/// Presents the system share sheet for `PageId` using its Super Copy `Link`.
+public sealed record ShareHostPage(Guid PageId, CopiedLink Link) : PlatformAction;
+
 /// Exports `PageId` as a PDF document.
 public sealed record ExportPageAsPdf(Guid PageId) : PlatformAction;
 
@@ -142,6 +162,15 @@ public sealed record PrintHostPage(Guid PageId) : PlatformAction;
 
 /// Toggles region capture on `PageId`.
 public sealed record TogglePageCapture(Guid PageId) : PlatformAction;
+
+/// Shows the QR code for `PageId` encoding its Super Copy `Link`.
+public sealed record ShowPageQrCode(Guid PageId, CopiedLink Link) : PlatformAction;
+
+/// Presents Add to Home Screen for `PageId` on platforms that support it.
+public sealed record AddPageToHomeScreen(Guid PageId) : PlatformAction;
+
+/// Hides the compact mobile page toolbar.
+public sealed record HideCompactToolbar() : PlatformAction;
 
 /// Opens the next extension popup in the toolbar.
 public sealed record OpenNextExtension() : PlatformAction;

@@ -271,12 +271,17 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
     /// The live state of the page that shows `tabId` of a workspace in
     /// `windowId`, or in another window of the workspace when that window
     /// hosts none, or null when no page shows the tab.
-    public PageLiveState? Showing(Guid workspaceId, Guid windowId, Guid tabId) {
-        PageLiveState? elsewhere = null;
+    public PageLiveState? Showing(Guid workspaceId, Guid windowId, Guid tabId) => PageShowing(workspaceId, windowId, tabId)?.Live;
+
+    /// The hosted page that shows `tabId` of a workspace in `windowId`, or in
+    /// another window of the workspace when that window hosts none, or null
+    /// when no page shows the tab.
+    internal Page? PageShowing(Guid workspaceId, Guid windowId, Guid tabId) {
+        Page? elsewhere = null;
         foreach (var page in open.Values) {
             if (page.WorkspaceId != workspaceId || page.TabId != tabId || !page.Phase.HoldsEnginePage) continue;
-            if (page.WindowId == windowId) return page.Live;
-            elsewhere ??= page.Live;
+            if (page.WindowId == windowId) return page;
+            elsewhere ??= page;
         }
         return elsewhere;
     }

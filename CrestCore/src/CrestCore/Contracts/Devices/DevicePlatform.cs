@@ -22,7 +22,23 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
-        byteUnitBase: 1000);
+        byteUnitBase: 1000,
+        supportsBlankWindows: true,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTabSharing: true,
+        supportsTabTidying: true,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        supportsMenuBar: true,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: true,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -40,7 +56,23 @@ public sealed class DevicePlatform {
         engineConditions: ["env_safari", "ext_ublock"],
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
-        byteUnitBase: 1000);
+        byteUnitBase: 1000,
+        supportsBlankWindows: false,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTabSharing: false,
+        supportsTabTidying: false,
+        supportsMultipleWindows: true,
+        supportsSplitView: false,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: true,
+        supportsDeveloperTools: false,
+        supportsPageCapture: false,
+        supportsHardReload: false,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: true,
+        supportsCollapsibleToolbar: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -56,7 +88,23 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
-        byteUnitBase: 1024);
+        byteUnitBase: 1024,
+        supportsBlankWindows: false,
+        supportsQuickWindows: false,
+        supportsSystemShare: false,
+        supportsTabSharing: false,
+        supportsTabTidying: false,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: true,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -119,6 +167,55 @@ public sealed class DevicePlatform {
     /// Apple platforms, 1024 on Windows). The core's own rule.
     internal int ByteUnitBase { get; }
 
+    /// Whether the platform opens temporary blank windows.
+    public bool SupportsBlankWindows { get; }
+
+    /// Whether the platform opens floating Quick Windows.
+    public bool SupportsQuickWindows { get; }
+
+    /// Whether the platform offers the system share sheet for pages.
+    public bool SupportsSystemShare { get; }
+
+    /// Whether the platform offers live tab sharing.
+    public bool SupportsTabSharing { get; }
+
+    /// Whether the platform offers on-device tab tidying.
+    public bool SupportsTabTidying { get; }
+
+    /// Whether the platform opens more than one browser window at a time.
+    public bool SupportsMultipleWindows { get; }
+
+    /// Whether the platform offers side-by-side Split View controls.
+    public bool SupportsSplitView { get; }
+
+    /// Whether the platform has an application menu bar.
+    public bool SupportsMenuBar { get; }
+
+    /// Whether context menus include explicit sidebar multi-selection actions.
+    public bool SupportsMenuSelectionActions { get; }
+
+    /// Whether the Space header menu carries compact actions such as New
+    /// Window, Close Private Tabs, and Settings.
+    public bool SupportsCompactHeaderActions { get; }
+
+    /// Whether the platform offers developer toolbar and inspector controls.
+    public bool SupportsDeveloperTools { get; }
+
+    /// Whether the platform offers viewport region capture controls.
+    public bool SupportsPageCapture { get; }
+
+    /// Whether Site Controls offer Reload (Ignore Cache).
+    public bool SupportsHardReload { get; }
+
+    /// Whether the platform can host pages on more than one browsing engine.
+    public bool SupportsMultipleEngines { get; }
+
+    /// Whether the platform offers Add to Home Screen for web pages.
+    public bool SupportsHomeScreenShortcuts { get; }
+
+    /// Whether the platform offers a collapsible compact page toolbar.
+    public bool SupportsCollapsibleToolbar { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -135,7 +232,12 @@ public sealed class DevicePlatform {
         bool keepsSetupDraft, bool choosesLook, bool importsBrowsers, bool sharesPagesAcrossWindows,
         Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool showcaseOpensStartPage, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
-        IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination, int byteUnitBase) {
+        IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination, int byteUnitBase,
+        bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
+        bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool supportsMenuBar,
+        bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
+        bool supportsPageCapture, bool supportsHardReload, bool supportsMultipleEngines,
+        bool supportsHomeScreenShortcuts, bool supportsCollapsibleToolbar) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -149,6 +251,22 @@ public sealed class DevicePlatform {
         DownloadDestinations = downloadDestinations;
         PrimaryDownloadDestination = primaryDownloadDestination;
         ByteUnitBase = byteUnitBase;
+        SupportsBlankWindows = supportsBlankWindows;
+        SupportsQuickWindows = supportsQuickWindows;
+        SupportsSystemShare = supportsSystemShare;
+        SupportsTabSharing = supportsTabSharing;
+        SupportsTabTidying = supportsTabTidying;
+        SupportsMultipleWindows = supportsMultipleWindows;
+        SupportsSplitView = supportsSplitView;
+        SupportsMenuBar = supportsMenuBar;
+        SupportsMenuSelectionActions = supportsMenuSelectionActions;
+        SupportsCompactHeaderActions = supportsCompactHeaderActions;
+        SupportsDeveloperTools = supportsDeveloperTools;
+        SupportsPageCapture = supportsPageCapture;
+        SupportsHardReload = supportsHardReload;
+        SupportsMultipleEngines = supportsMultipleEngines;
+        SupportsHomeScreenShortcuts = supportsHomeScreenShortcuts;
+        SupportsCollapsibleToolbar = supportsCollapsibleToolbar;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
