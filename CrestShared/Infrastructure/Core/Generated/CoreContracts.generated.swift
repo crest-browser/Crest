@@ -1949,6 +1949,9 @@ enum EnginePresentation: Equatable, Sendable {
 /// A `MenuChoice` value carried by the core.
 enum MenuChoice: Equatable, Sendable {
     case appMenuChoice(AppMenuChoice)
+    case clearHistoryMenuChoice(ClearHistoryMenuChoice)
+    case downloadDestinationChoice(DownloadDestinationChoice)
+    case downloadMenuChoice(DownloadMenuChoice)
     case extensionMenuChoice(ExtensionMenuChoice)
     case folderMenuChoice(FolderMenuChoice)
     case folderToFolderChoice(FolderToFolderChoice)
@@ -1972,6 +1975,8 @@ enum MenuChoice: Equatable, Sendable {
     case tabMenuChoice(TabMenuChoice)
     case tabToFolderChoice(TabToFolderChoice)
     case tabToSpaceChoice(TabToSpaceChoice)
+    case utilityFilterMenuChoice(UtilityFilterMenuChoice)
+    case utilitySurfaceMenuChoice(UtilitySurfaceMenuChoice)
     case websiteDataChoice(WebsiteDataChoice)
 }
 
@@ -2046,6 +2051,8 @@ enum PlatformAction: Equatable, Sendable {
     case addPageToHomeScreen(AddPageToHomeScreen)
     case addTabToSidebarSelection(AddTabToSidebarSelection)
     case applyPageZoom(ApplyPageZoom)
+    case beginDownloadSaveToFiles(BeginDownloadSaveToFiles)
+    case beginDownloadShare(BeginDownloadShare)
     case beginFolderRename(BeginFolderRename)
     case beginSpaceLockRemoval(BeginSpaceLockRemoval)
     case beginSpaceRename(BeginSpaceRename)
@@ -2104,6 +2111,7 @@ enum PlatformAction: Equatable, Sendable {
     case shareHostPage(ShareHostPage)
     case showAbout(ShowAbout)
     case showArtworkCredits(ShowArtworkCredits)
+    case showDownloadPreview(ShowDownloadPreview)
     case showPageQrCode(ShowPageQrCode)
     case showPasswords(ShowPasswords)
     case showRejectionNotice(ShowRejectionNotice)
@@ -2131,6 +2139,8 @@ protocol PlatformActionPerformer {
     func addPageToHomeScreen(_ value: AddPageToHomeScreen)
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection)
     func applyPageZoom(_ value: ApplyPageZoom)
+    func beginDownloadSaveToFiles(_ value: BeginDownloadSaveToFiles)
+    func beginDownloadShare(_ value: BeginDownloadShare)
     func beginFolderRename(_ value: BeginFolderRename)
     func beginSpaceLockRemoval(_ value: BeginSpaceLockRemoval)
     func beginSpaceRename(_ value: BeginSpaceRename)
@@ -2189,6 +2199,7 @@ protocol PlatformActionPerformer {
     func shareHostPage(_ value: ShareHostPage)
     func showAbout(_ value: ShowAbout)
     func showArtworkCredits(_ value: ShowArtworkCredits)
+    func showDownloadPreview(_ value: ShowDownloadPreview)
     func showPageQrCode(_ value: ShowPageQrCode)
     func showPasswords(_ value: ShowPasswords)
     func showRejectionNotice(_ value: ShowRejectionNotice)
@@ -2216,6 +2227,8 @@ extension PlatformAction {
         case .addPageToHomeScreen(let value): performer.addPageToHomeScreen(value)
         case .addTabToSidebarSelection(let value): performer.addTabToSidebarSelection(value)
         case .applyPageZoom(let value): performer.applyPageZoom(value)
+        case .beginDownloadSaveToFiles(let value): performer.beginDownloadSaveToFiles(value)
+        case .beginDownloadShare(let value): performer.beginDownloadShare(value)
         case .beginFolderRename(let value): performer.beginFolderRename(value)
         case .beginSpaceLockRemoval(let value): performer.beginSpaceLockRemoval(value)
         case .beginSpaceRename(let value): performer.beginSpaceRename(value)
@@ -2274,6 +2287,7 @@ extension PlatformAction {
         case .shareHostPage(let value): performer.shareHostPage(value)
         case .showAbout(let value): performer.showAbout(value)
         case .showArtworkCredits(let value): performer.showArtworkCredits(value)
+        case .showDownloadPreview(let value): performer.showDownloadPreview(value)
         case .showPageQrCode(let value): performer.showPageQrCode(value)
         case .showPasswords(let value): performer.showPasswords(value)
         case .showRejectionNotice(let value): performer.showRejectionNotice(value)
@@ -3294,6 +3308,14 @@ struct BeginDownload: Intent, DownloadIntent, Equatable, Sendable {
     let isAcknowledged: Bool
 }
 
+struct BeginDownloadSaveToFiles: Equatable, Sendable {
+    let downloadID: UUID
+}
+
+struct BeginDownloadShare: Equatable, Sendable {
+    let downloadID: UUID
+}
+
 struct BeginFolderRename: Equatable, Sendable {
     let spaceID: UUID
     let folderID: UUID
@@ -3701,6 +3723,12 @@ struct ClearHistory: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID?
     let range: BrowsingDataRange
+}
+
+struct ClearHistoryMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
 }
 
 struct ClearPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
@@ -4633,10 +4661,26 @@ struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
     let forcesPrompt: Bool
 }
 
+struct DownloadDestinationChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
+    let destination: DownloadDestination
+}
+
 struct DownloadExtension: Equatable, Sendable {
     let installID: UUID
     let profileID: UUID
     let extensionID: String
+}
+
+struct DownloadFileMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
 }
 
 struct DownloadFolder: Equatable, Sendable {
@@ -4646,6 +4690,13 @@ struct DownloadFolder: Equatable, Sendable {
 
 struct DownloadLimitReached: Equatable, Sendable {
     let limit: Int
+}
+
+struct DownloadMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
+    let action: DownloadRowAction
 }
 
 struct DownloadPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -4678,6 +4729,15 @@ struct DownloadRiskFacts: Equatable, Sendable {
 struct DownloadRiskVerdict: Equatable, Sendable {
     let assessment: DownloadRiskAssessment
     let requiresConfirmation: Bool
+}
+
+struct DownloadRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let downloadID: UUID
 }
 
 struct DownloadRowPresentation: Equatable, Sendable {
@@ -9431,6 +9491,10 @@ struct ShowBlockedPopups: PageRequest, Equatable, Sendable {
     let pageID: UUID
 }
 
+struct ShowDownloadPreview: Equatable, Sendable {
+    let downloadID: UUID
+}
+
 struct ShowHistoryEntry: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let entryID: UUID
@@ -10909,6 +10973,23 @@ struct UploadedRecord: Equatable, Sendable {
     var version: SyncVersion
 }
 
+struct UtilityFilterMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
+struct UtilityFilterMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
 struct UtilityList: Query, Equatable, Sendable {
     typealias Answer = UtilityListAnswer
 
@@ -10942,6 +11023,21 @@ struct UtilityListSections: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
     let sections: [UtilityListSection]
+}
+
+struct UtilitySurfaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let chosen: UtilitySurface
+}
+
+struct UtilitySurfaceMenuChoice: Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
 }
 
 struct WatchPage: PageRequest, Equatable, Sendable {
@@ -17573,6 +17669,7 @@ struct DockMenuCommand: Hashable, Sendable {
 }
 
 /// The members of the core's `DownloadDestination`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `request`.
 struct DownloadDestination: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }

@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A filter of a utility list. Archive filters mirror `ArchiveFilterGroup`,
@@ -96,6 +98,23 @@ public sealed class UtilityFilter {
         title: title,
         symbol: symbol,
         passes: (entry, _) => entry.DownloadPhase is { } phase && matches(phase));
+
+    #endregion
+
+    #region Actions - Menus
+
+    /// The row of `surface`'s filter menu in `scope`'s Space that shows only
+    /// what this filter keeps, checked while it is `current`, the filter the
+    /// list shows.
+    internal MenuRow Row(MenuSpace scope, UtilitySurface surface, UtilityFilter current) => new MenuToggleRow(
+        new MenuUtilityFilterTitle(this), new SymbolMenuIcon(Symbol),
+        new UtilityFilterMenuChoice(scope.WorkspaceId, scope.Space.Id, surface, this), IsChecked: this == current);
+
+    /// Asks the platform to show only what this filter keeps in `surface`'s
+    /// list, while the surface offers it.
+    internal void Run(UtilitySurface surface, MenuTurn turn) {
+        if (surface.Filters.Contains(this)) turn.Request(new ChooseUtilityFilter(surface, this));
+    }
 
     #endregion
 }

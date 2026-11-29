@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using CrestCore.Application;
 using CrestCore.Contracts;
 
 using Xunit;
@@ -11,14 +12,16 @@ namespace CrestCore.Tests;
 /// workspace is never offered what it may not do and ignores it when sent; a
 /// row the core marks enabled runs, and one it dims changes nothing or says
 /// why; only the rows that announce a refusal do; a row acting on a sidebar
-/// selection asks the window to select exactly what it leaves; and a row a
-/// platform capability gates is absent where the platform lacks it.
+/// selection asks the window to select exactly what it leaves; a download's
+/// menu does what the row's own controls do; and a row a platform capability
+/// gates is absent where the platform lacks it.
 public sealed partial class BrowserContractsTests {
     #region Types
 
     /// A device showing a Space with open, pinned and saved tabs, a split, a
     /// folder and a group of the open tabs, a saved folder, a loaded page, a
-    /// saved site permission, a second Space and a manual setup, in one window.
+    /// saved site permission, downloads preparing, blocked and finished, a
+    /// second Space and a manual setup, in one window.
     private sealed class MenuFixture : IDisposable {
         public required TestDevice Device { get; init; }
         public required Guid Window { get; init; }
@@ -39,6 +42,9 @@ public sealed partial class BrowserContractsTests {
         public required Guid Page { get; init; }
         public required Guid PermissionRecord { get; init; }
         public required Guid SetupSpace { get; init; }
+        public required Guid Preparing { get; init; }
+        public required Guid Blocked { get; init; }
+        public required Guid Finished { get; init; }
 
         public Guid Workspace => Device.Workspace;
 
@@ -76,6 +82,17 @@ public sealed partial class BrowserContractsTests {
             device.Send(new StartSetup(device.Workspace, SetupEntry.ManualSetup));
             var added = device.Send(new AddSetupSpace());
             var current = device.Authority.Current.Space(space)!;
+            Guid Download(string name) {
+                var downloadId = Guid.NewGuid();
+                device.Send(new BeginDownload(downloadId, current.ProfileId, name, DateTimeOffset.UnixEpoch, IsAcknowledged: false));
+                return downloadId;
+            }
+            var preparing = Download("preparing.pdf");
+            var blocked = Download("blocked.pdf");
+            device.Send(new BlockAutomaticDownload(blocked));
+            var finished = Download("finished.pdf");
+            device.Send(new SetDownloadDestination(finished, Path.Combine(Path.GetTempPath(), "finished.pdf"), "finished.pdf"));
+            device.Send(new FinishDownload(finished, FinalByteCount: 1024));
             return new() {
                 Device = device,
                 Window = window,
@@ -95,7 +112,10 @@ public sealed partial class BrowserContractsTests {
                 Split = current.Tabs.Single(tab => tab.Id == second).SplitGroupId!.Value,
                 Page = page,
                 PermissionRecord = decided.OfType<SitePermissionsChanged>().First().Records.Single().Id,
-                SetupSpace = added.OfType<SetupDraftChanged>().Last().Draft!.Spaces.Single(candidate => candidate.IsNew).SpaceId
+                SetupSpace = added.OfType<SetupDraftChanged>().Last().Draft!.Spaces.Single(candidate => candidate.IsNew).SpaceId,
+                Preparing = preparing,
+                Blocked = blocked,
+                Finished = finished
             };
         }
 
@@ -153,7 +173,14 @@ public sealed partial class BrowserContractsTests {
         ("back", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Back)),
         ("forward", fixture => new NavigationHistoryMenu(fixture.Window, fixture.Page, HistoryMenuDirection.Forward)),
         ("extension", fixture => new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader")),
-        ("menu bar", fixture => new MainMenuBar(fixture.Window, fixture.Page))
+        ("menu bar", fixture => new MainMenuBar(fixture.Window, fixture.Page)),
+        ("preparing download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Preparing)),
+        ("blocked download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked)),
+        ("finished download", fixture => new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
+        ("finished file", fixture => new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished)),
+        .. UtilitySurface.All.Select(surface => ($"{surface.Name} filters", (Func<MenuFixture, Query<MenuAnswer>>)(fixture =>
+            new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, surface, surface.Filters[^1])))),
+        ("common lists", fixture => new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History))
     ];
 
     #endregion
@@ -190,11 +217,12 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
-    /// A locked Space's sidebar menus answer nothing, its Settings rows leave
-    /// out what needs it unlocked, and every choice it was offered unlocked
-    /// changes nothing once it locks. A private workspace is offered no lock,
-    /// no Sub-Space, no group to join and no extension change, and ignores
-    /// each when sent anyway.
+    /// A locked Space's sidebar and utility list menus answer nothing, its
+    /// Settings rows leave out what needs it unlocked, and every choice it was
+    /// offered unlocked changes nothing once it locks. A private workspace is
+    /// offered no lock, no Sub-Space, no group to join, no extension change
+    /// and nothing of another profile's downloads, and ignores each when sent
+    /// anyway.
     [Fact]
     public void ALockedSpaceOrPrivateWorkspaceIsOfferedNothingItMayNotChooseAndIgnoresItWhenSent() {
         using var fixture = MenuFixture.Build();
@@ -205,7 +233,12 @@ public sealed partial class BrowserContractsTests {
             new SplitGroupContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Split),
             new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space),
             new SidebarBackgroundMenu(fixture.Workspace, fixture.Window, fixture.Space),
-            new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader")
+            new ExtensionActionMenu(fixture.Window, fixture.Space, EngineKind.Chromium, "reader"),
+            new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Blocked),
+            new DownloadRowMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
+            new DownloadFileMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Finished),
+            new UtilityFilterMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.History, UtilityFilter.Everything),
+            new UtilitySurfaceMenu(fixture.Workspace, fixture.Window, fixture.Space, UtilitySurface.Archive)
         ];
         // A command's row runs as the command does, by the command's own rules, so
         // only the menus' own rows are the Space's to refuse.
@@ -242,13 +275,17 @@ public sealed partial class BrowserContractsTests {
             fixture.Answer(new ExtensionActionMenu(privateWindow, privateSpace, EngineKind.Chromium, "reader")), choice => choice.Action);
         Assert.DoesNotContain(ExtensionMenuAction.PinToToolbar, privateExtension);
         Assert.DoesNotContain(ExtensionMenuAction.RemoveExtension, privateExtension);
+        Assert.Empty(fixture.Answer(new DownloadRowMenu(privateWorkspace, privateWindow, privateSpace, fixture.Finished)).Rows);
+        Assert.Empty(fixture.Answer(new DownloadFileMenu(privateWorkspace, privateWindow, privateSpace, fixture.Finished)).Rows);
         var context = new CommandContext(privateWindow, PageId: null, InterfaceLayoutDirection.LeftToRight);
         IReadOnlyList<MenuChoice> forbidden = [
             new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.TurnLockOn),
             new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.NewSubSpace),
             new SpaceMenuChoice(privateWorkspace, privateSpace, SpaceMenuAction.NewSubSpaceHere),
             new JoinSpaceGroupChoice(privateWorkspace, privateSpace, privateSpace),
-            new ExtensionMenuChoice(privateSpace, EngineKind.Chromium, "reader", ExtensionMenuAction.PinToToolbar)
+            new ExtensionMenuChoice(privateSpace, EngineKind.Chromium, "reader", ExtensionMenuAction.PinToToolbar),
+            new DownloadMenuChoice(privateWorkspace, privateSpace, fixture.Blocked, DownloadRowAction.Remove),
+            new DownloadDestinationChoice(privateWorkspace, privateSpace, fixture.Finished, DownloadDestination.Open)
         ];
         foreach (var choice in forbidden) Assert.Empty(fixture.Device.Send(new ChooseMenuEntry(choice, context)));
     }
@@ -323,9 +360,9 @@ public sealed partial class BrowserContractsTests {
 
     /// The sidebar's own selection rows show only where the platform's menus
     /// select, Stop Sharing only where it shares tabs, splitting only where
-    /// it splits, a compact header's settings only on a compact shell, and
-    /// the menu bar only where there is one; a gated row sent anyway changes
-    /// nothing.
+    /// it splits, a compact header's settings only on a compact shell, the
+    /// menu bar only where there is one, and a finished file goes only where
+    /// the platform takes files; a gated row sent anyway changes nothing.
     [Fact]
     public void RowsACapabilityGatesAreAbsentOnAPlatformWithoutIt() {
         IReadOnlyList<TabMenuAction> TabActions(MenuFixture fixture) => Actions<TabMenuChoice, TabMenuAction>(fixture.Answer(
@@ -335,6 +372,14 @@ public sealed partial class BrowserContractsTests {
             fixture.Answer(new FolderContextMenu(fixture.Workspace, fixture.Window, fixture.Space, fixture.Folder)), choice => choice.Action);
         IReadOnlyList<SpaceMenuAction> HeaderActions(MenuFixture fixture) => Actions<SpaceMenuChoice, SpaceMenuAction>(
             fixture.Answer(new SpaceHeaderMenu(fixture.Workspace, fixture.Window, fixture.Space)), choice => choice.Action);
+        IReadOnlyList<DownloadDestination> Destinations(MenuFixture fixture) => [
+            .. Actions<DownloadDestinationChoice, DownloadDestination>(fixture.Answer(new DownloadRowMenu(fixture.Workspace,
+                fixture.Window, fixture.Space, fixture.Finished)), choice => choice.Destination),
+            .. Actions<DownloadDestinationChoice, DownloadDestination>(fixture.Answer(new DownloadFileMenu(fixture.Workspace,
+                fixture.Window, fixture.Space, fixture.Finished)), choice => choice.Destination)
+        ];
+        MenuChoice Destination(MenuFixture fixture, DownloadDestination destination) =>
+            new DownloadDestinationChoice(fixture.Workspace, fixture.Space, fixture.Finished, destination);
 
         using (var mac = MenuFixture.Build()) {
             var tab = TabActions(mac);
@@ -346,6 +391,10 @@ public sealed partial class BrowserContractsTests {
             Assert.DoesNotContain(SpaceMenuAction.OpenSettings, HeaderActions(mac));
             Assert.NotEmpty(mac.Answer(new MainMenuBar(mac.Window, mac.Page)).Rows);
             Assert.Empty(mac.Choose(new TabMenuChoice(mac.Workspace, mac.Space, mac.Shown, TabMenuAction.AddToSelection)));
+            Assert.Contains(DownloadDestination.RevealInFinder, Destinations(mac));
+            Assert.DoesNotContain(DownloadDestination.RevealInExplorer, Destinations(mac));
+            Assert.DoesNotContain(DownloadDestination.QuickLook, Destinations(mac));
+            Assert.Empty(mac.Choose(Destination(mac, DownloadDestination.RevealInExplorer)));
         }
         using (var windows = MenuFixture.Build(DevicePlatform.Windows)) {
             var tab = TabActions(windows);
@@ -356,10 +405,82 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(FolderMenuAction.SelectAllItems, FolderActions(windows));
             Assert.Empty(windows.Answer(new MainMenuBar(windows.Window, windows.Page)).Rows);
             Assert.Empty(windows.Choose(new TabMenuChoice(windows.Workspace, windows.Space, windows.Shown, TabMenuAction.StopSharing)));
+            Assert.Contains(DownloadDestination.RevealInExplorer, Destinations(windows));
+            Assert.DoesNotContain(DownloadDestination.RevealInFinder, Destinations(windows));
+            Assert.Empty(windows.Choose(Destination(windows, DownloadDestination.RevealInFinder)));
         }
         using (var mobile = MenuFixture.Build(DevicePlatform.Mobile)) {
             Assert.DoesNotContain(TabMenuAction.SplitWithCurrentTab, TabActions(mobile));
             Assert.Contains(SpaceMenuAction.OpenSettings, HeaderActions(mobile));
+            Assert.Contains(DownloadDestination.QuickLook, Destinations(mobile));
+            Assert.Contains(DownloadDestination.Share, Destinations(mobile));
+            Assert.Contains(DownloadDestination.Files, Destinations(mobile));
+            Assert.DoesNotContain(DownloadDestination.Open, Destinations(mobile));
+            Assert.Empty(mobile.Choose(Destination(mobile, DownloadDestination.Open)));
+        }
+    }
+
+    /// Each action a download's menu offers, chosen there, does what the
+    /// row's own button does with it: the same change to the download and
+    /// the same command to its engine, for a transfer that can pause, a
+    /// failed one its engine can recover, a blocked automatic download and a
+    /// finished file.
+    [Fact]
+    public void EachDownloadActionChosenFromItsMenuDoesWhatTheRowsButtonDoes() {
+        IReadOnlyList<(string Name, Func<CrestApp, Engine, Guid, Guid, Guid> Download)> downloads = [
+            ("transferring", (app, engine, profile, page) => Reported(app, engine, Transfer(profile, page,
+                EngineDownloadState.Downloading, received: 40) with { Path = Path.Combine(Path.GetTempPath(), "report.pdf"), CanPause = true })),
+            ("failed", (app, engine, profile, page) => Reported(app, engine, Transfer(profile, page, EngineDownloadState.Failed,
+                interruption: EngineDownloadInterruption.Network) with { CanResume = true })),
+            ("blocked", (app, _, profile, _) => {
+                var downloadId = Guid.NewGuid();
+                app.Send(new BeginDownload(downloadId, profile, "automatic.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
+                app.Send(new BlockAutomaticDownload(downloadId));
+                return downloadId;
+            }),
+            ("finished", (app, _, profile, _) => {
+                var downloadId = Guid.NewGuid();
+                app.Send(new BeginDownload(downloadId, profile, "done.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
+                app.Send(new SetDownloadDestination(downloadId, Path.Combine(Path.GetTempPath(), "done.pdf"), "done.pdf"));
+                app.Send(new FinishDownload(downloadId, FinalByteCount: 1024));
+                return downloadId;
+            })
+        ];
+        // What choosing does on a page's engine with the download made fresh:
+        // the download's phases and messages, what was removed and the commands
+        // its engine received, which name the profile each app makes anew.
+        IReadOnlyList<string> Effect(Func<CrestApp, Engine, Guid, Guid, Guid> download,
+            Func<CrestApp, Guid, Guid, Guid, Guid, IReadOnlyList<Change>> choose) {
+            var (app, engine, binding, page, workspace, window, space, _) = LivePage();
+            using var disposal = app;
+            var profile = ProfileOf(app, workspace, space);
+            var downloadId = download(app, engine, profile, page);
+            int issued = binding.Commands.Count;
+            var changes = choose(app, workspace, window, space, downloadId);
+            return [
+                .. changes.OfType<DownloadUpdated>().Select(update => $"{update.Download.Phase.Name}: {update.Download.Message}"),
+                .. changes.OfType<DownloadsRemoved>().Select(removed => $"removed {removed.DownloadIds.Count}"),
+                .. binding.Commands.Skip(issued).Select(command => $"{command}".Replace($"{profile}", "profile", StringComparison.Ordinal))
+            ];
+        }
+
+        foreach (var (name, download) in downloads) {
+            IReadOnlyList<DownloadMenuChoice> offered = [];
+            Effect(download, (app, workspace, window, space, downloadId) => {
+                offered = [.. Choosable(app.Query(new DownloadRowMenu(workspace, window, space, downloadId)).Rows)
+                    .Select(row => row.Choice).OfType<DownloadMenuChoice>()];
+                return [];
+            });
+            Assert.True(offered.Count > 0, $"the {name} download's menu offers its actions");
+            foreach (var choice in offered) {
+                var button = Effect(download, (app, _, _, _, downloadId) =>
+                    app.Send(new PerformDownloadRowAction(downloadId, choice.Action)));
+                var menu = Effect(download, (app, workspace, window, space, downloadId) => app.Send(new ChooseMenuEntry(
+                    choice with { WorkspaceId = workspace, SpaceId = space, DownloadId = downloadId },
+                    new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight))));
+                Assert.True(button.Count > 0, $"the {name} download's {choice.Action.Name} button does something");
+                Assert.Equal(button, menu);
+            }
         }
     }
 
@@ -378,6 +499,12 @@ public sealed partial class BrowserContractsTests {
     /// The members of the rows of `answer` whose choices are `TChoice`.
     private static IReadOnlyList<TAction> Actions<TChoice, TAction>(MenuAnswer answer, Func<TChoice, TAction> action) =>
         [.. Choosable(answer.Rows).Select(row => row.Choice).OfType<TChoice>().Select(action)];
+
+    /// The download the engine `engine` of `app` reports as `download` now is.
+    private static Guid Reported(CrestApp app, Engine engine, EngineDownload download) {
+        app.Report(engine, new EngineDownloadChanged(download));
+        return app.Drain().OfType<DownloadUpdated>().Last().Download.Id;
+    }
 
     /// Whether `change` only asks a window to say why the core refused a row.
     private static bool Announces(Change change) => change is PlatformActionRequested { Action: ShowRejectionNotice };

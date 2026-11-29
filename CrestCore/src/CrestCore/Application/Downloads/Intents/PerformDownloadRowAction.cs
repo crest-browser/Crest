@@ -17,7 +17,7 @@ public sealed record PerformDownloadRowAction(Guid DownloadId, DownloadRowAction
         return app.Turn(changes => {
             var download = app.Downloads.Ledger.Items.FirstOrDefault(item => item.Id == DownloadId);
             if (download is not null) {
-                Action.IntentFor(download)?.Run(app, changes);
+                Action.Run(download, app, changes);
             }
         });
     }

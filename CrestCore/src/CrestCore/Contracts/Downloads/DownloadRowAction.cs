@@ -111,5 +111,30 @@ public sealed class DownloadRowAction {
     /// row no longer offers it or the platform carries it out itself.
     internal DownloadIntent? IntentFor(DownloadState download) => IsOfferedFor(download) ? intent?.Invoke(download) : null;
 
+    /// Carries this action out on `download` in a turn already under way, as
+    /// its row's button and its menu ask: nothing when the row no longer
+    /// offers it or the platform carries it out itself.
+    internal void Run(DownloadState download, CrestApp app, ChangeFeed changes) => IntentFor(download)?.Run(app, changes);
+
+    #endregion
+
+    #region Actions - Menus
+
+    /// The actions `download`'s menu offers, in the order the Mac's
+    /// `BrowserDownloadRowAction` lays its buttons out: pause or recovery,
+    /// then the phase's own action, then removing a record that may go. A
+    /// finished file's destinations stand in for opening it.
+    internal static IReadOnlyList<DownloadRowAction> MenuActions(DownloadState download) => [
+        .. new[] { Beside.FirstOrDefault(action => action.IsOfferedFor(download)), download.Phase.PrimaryAction, Remove }
+            .OfType<DownloadRowAction>()
+            .Distinct()
+            .Where(action => action.IsOfferedFor(download) && !action.OpensDestinations)
+    ];
+
+    /// The row that carries this action out on `subject`'s download.
+    internal MenuRow Row(DownloadMenuSubject subject) => new MenuActionRow(new MenuDownloadActionTitle(this),
+        new SymbolMenuIcon(Symbol), new DownloadMenuChoice(subject.WorkspaceId, subject.SpaceId, subject.Download.Id, this),
+        IsDestructive: IsDestructive);
+
     #endregion
 }

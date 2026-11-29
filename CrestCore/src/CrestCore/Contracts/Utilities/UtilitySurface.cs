@@ -1,3 +1,5 @@
+using CrestCore.Application;
+
 namespace CrestCore.Contracts;
 
 /// A utility list a Space shows: its archive, its history or its downloads.
@@ -134,6 +136,32 @@ public sealed class UtilitySurface {
 
     /// The entries this surface lists from `context`, before search and filters.
     internal IReadOnlyList<UtilityEntry> Collect(UtilityListContext context) => collect(context);
+
+    #endregion
+
+    #region Actions - Menus
+
+    /// The row of the Common Lists button's menu in `scope`'s Space that makes
+    /// this surface the list the button opens, checked while it is `chosen`.
+    internal MenuRow ChooserRow(MenuSpace scope, UtilitySurface chosen) => new MenuToggleRow(new MenuUtilitySurfaceTitle(this),
+        new SymbolMenuIcon(Symbol), new UtilitySurfaceMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsChecked: this == chosen);
+
+    /// Asks the platform to make this surface the list the Common Lists button
+    /// opens.
+    internal void Choose(MenuTurn turn) => turn.Request(new ChooseUtilitySurface(this));
+
+    /// The destructive row this surface's filter menu appends in `scope`'s
+    /// Space, or null where it appends none.
+    internal MenuRow? ClearHistoryRow(MenuSpace scope) => ClearsHistory && ClearActionSymbol is { } symbol
+        ? new MenuActionRow(new MenuUtilityClearTitle(this), new SymbolMenuIcon(symbol),
+            new ClearHistoryMenuChoice(scope.WorkspaceId, scope.Space.Id, this), IsDestructive: true)
+        : null;
+
+    /// Asks the platform to confirm clearing the history of `scope`'s Space,
+    /// where this surface's filter menu offers it.
+    internal void ClearHistory(MenuSpace scope, MenuTurn turn) {
+        if (ClearsHistory) turn.Request(new ConfirmClearHistory(scope.Space.Id));
+    }
 
     #endregion
 }

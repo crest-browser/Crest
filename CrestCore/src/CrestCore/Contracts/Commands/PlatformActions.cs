@@ -290,6 +290,20 @@ public sealed record OpenDownloadFile(Guid DownloadId) : PlatformAction;
 /// Reveals the downloaded file for `DownloadId` in the platform file manager.
 public sealed record RevealDownloadInFolder(Guid DownloadId) : PlatformAction;
 
+/// Shows the downloaded file for `DownloadId` in Quick Look, as the Mac's
+/// `BrowserFileDestinationOpener.previewFile` does.
+public sealed record ShowDownloadPreview(Guid DownloadId) : PlatformAction;
+
+/// Offers the downloaded file for `DownloadId` in the system share sheet, as
+/// the Mac's `BrowserFileDestinationOpener.shareFile` does; the person
+/// finishes the share there.
+public sealed record BeginDownloadShare(Guid DownloadId) : PlatformAction;
+
+/// Offers to save a copy of the downloaded file for `DownloadId` with the
+/// Files picker, as the Mac's `BrowserFileDestinationOpener.saveFileToFiles`
+/// does; the person picks where it goes.
+public sealed record BeginDownloadSaveToFiles(Guid DownloadId) : PlatformAction;
+
 /// Promotes the active Peek page into a tab in `SpaceId`.
 public sealed record PromotePeekToSpace(Guid SpaceId) : PlatformAction;
 

@@ -73,7 +73,7 @@ public sealed record DownloadRowPresentation(
             summary.Add(remainingLine);
         }
 
-        bool isFinished = phase.IsComplete && download.Destination is not null;
+        bool isFinished = DownloadDestination.Reaches(download);
         var primaryDestination = isFinished ? platform.PrimaryDownloadDestination : null;
 
         return new(
@@ -93,7 +93,7 @@ public sealed record DownloadRowPresentation(
             new UtilityJoinedText(TextJoinStyle.Comma, summary),
             DownloadRowAction.Beside.FirstOrDefault(action => action.IsOfferedFor(download)),
             phase.PrimaryAction,
-            isFinished ? platform.DownloadDestinations : [],
+            DownloadDestination.Offered(download, platform),
             primaryDestination,
             CanRemove: DownloadRowAction.Remove.IsOfferedFor(download));
     }
