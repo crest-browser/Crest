@@ -4437,6 +4437,12 @@ class SceneCatalog {
                 const background = `document.querySelector('${stage} button[aria-label="Background"]')`;
                 await page.clickElement(background, 'stage "Background" swatch');
                 await this.waitForColourPopover(page, "Background");
+                // The popover has every gradient run straight, as the Mac's does, and the well takes it.
+                await page.waitForCondition(
+                    `!document.querySelector('${stage} .space-banner-field radialGradient')`,
+                    10_000,
+                    "the radial Background run straight",
+                );
                 await settle(page);
             }),
 
@@ -4452,6 +4458,11 @@ class SceneCatalog {
                 const background = `document.querySelector('${stage} button[aria-label="Background"]')`;
                 await page.clickElement(background, 'stage "Background" swatch');
                 await this.waitForColourPopover(page, "Background");
+                await page.waitForCondition(
+                    `document.querySelectorAll('${stage} .space-banner-field pattern polygon').length < 96`,
+                    10_000,
+                    "the angular Background run straight",
+                );
                 await settle(page);
             }),
 

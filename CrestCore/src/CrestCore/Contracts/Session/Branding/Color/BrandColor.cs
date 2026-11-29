@@ -14,8 +14,9 @@ public sealed record BrandColor(double Red, double Green, double Blue, double Al
     private const double DimmedSaturation = 0.8;
 
     /// How far apart two colors' components may be and still look the same,
-    /// allowing for rounding.
-    private const double MatchTolerance = 0.004;
+    /// allowing for rounding. A platform reads it to mark the swatch a color
+    /// already wears, as the Mac's color popover marks its spectrum.
+    public const double MatchTolerance = 0.004;
 
     #endregion
 

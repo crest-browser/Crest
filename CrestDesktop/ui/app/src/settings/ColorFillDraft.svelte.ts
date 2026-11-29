@@ -1,6 +1,14 @@
 import { untrack } from "svelte";
 
-import { type BrandColor, type ColorFill, ColorFillStatics, HarmonizedFill, type SpectrumHue } from "@crest/contracts";
+import {
+    type BrandColor,
+    BrandColorStatics,
+    type ColorFill,
+    ColorFillStatics,
+    HarmonizedFill,
+    SpaceGradientKind,
+    type SpectrumHue,
+} from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import type { CoreConnection } from "../boot";
@@ -16,8 +24,9 @@ import type { EditedFill } from "./SpaceAppearance/EditedFill";
  * moved since; and, while the colors are linked, the shape they had when a
  * move began, which every linked move turns and scales as a whole. A color
  * Crest adds is the core's (`HarmonizedFill`); taking one out, moving one and
- * turning the gradient are changes to this copy. The fill keeps its kind and
- * its direction through every change.
+ * turning the gradient are changes to this copy. Every gradient the popover
+ * edits runs straight: one of another kind takes a line as the popover opens,
+ * as the Mac's popover makes it (`CrestColorPopover`), and keeps its colors.
  *
  * The copy reaches the well at most `commitInterval` apart, and further
  * apart while the window is still drawing the last one; `flush` hands over
@@ -134,6 +143,7 @@ export class ColorFillDraft {
         $effect(() => this.followWell(this.well.drawn?.picked ?? null, this.well.isSettled));
         flush.current = () => this.flush();
         $effect(() => () => this.release(flush));
+        this.straighten();
     }
 
     // #endregion
@@ -179,9 +189,15 @@ export class ColorFillDraft {
         this.move(hue.color, this.chosenIndex, true);
     }
 
-    /** Whether the chosen color is `hue`'s. */
+    /** Whether the chosen color looks the same as `hue`'s, allowing for rounding, as the core's colors match. */
     public isPicked(hue: SpectrumHue): boolean {
-        return this.sameColor(this.chosenColor, hue.color);
+        const chosen = this.chosenColor;
+        const within = BrandColorStatics.matchTolerance;
+        return (
+            Math.abs(chosen.red - hue.color.red) < within &&
+            Math.abs(chosen.green - hue.color.green) < within &&
+            Math.abs(chosen.blue - hue.color.blue) < within
+        );
     }
 
     /** Adds a color where Crest's harmony puts it, as the core places it, and chooses it. */
@@ -252,6 +268,12 @@ export class ColorFillDraft {
     private release(flush: { current: (() => void) | null }): void {
         this.flush();
         flush.current = null;
+    }
+
+    /** Has a gradient of another kind run straight, which the well then takes as any change. */
+    private straighten(): void {
+        if (!this.isGradient || this.current.kind === SpaceGradientKind.linear) return;
+        this.edit({ ...this.current, kind: SpaceGradientKind.linear }, false);
     }
 
     private edit(next: ColorFill, springs: boolean): void {

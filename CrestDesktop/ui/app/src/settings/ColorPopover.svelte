@@ -20,7 +20,7 @@
      * and the link at either end once there are two colors; the chosen color's
      * Brightness; the Texture where the well has one; and the core's spectrum
      * (`SpectrumHue`). It edits its own copy of the well's fill
-     * (`ColorFillDraft`), which keeps the fill's kind and direction and reaches
+     * (`ColorFillDraft`), in which every gradient runs straight, and which reaches
      * the well at most every 33 ms; `flush` hands over what is pending at once,
      * as the popover closes.
      */
