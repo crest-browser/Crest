@@ -71,6 +71,7 @@ export class Practice {
         const session: Session = {
             core: base.core,
             appearance: base.appearance,
+            faviconColors: base.faviconColors,
             workspaceId: opened.workspaceId,
             windowId,
             engine: null,

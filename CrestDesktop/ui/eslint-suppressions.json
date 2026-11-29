@@ -130,17 +130,6 @@
       "count": 2
     }
   },
-  "app/src/favicon-palette.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 8
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 11
-    }
-  },
   "app/src/filter-lists.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 3

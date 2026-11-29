@@ -39,6 +39,7 @@ import { DevEngine } from "./dev-engine/DevEngine";
 import { startFilterListUpdates } from "./filter-lists";
 import { registerPracticeTabs } from "./guide/practice";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
+import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { softwareUpdates } from "./software-update";
 import { touchpadPhases } from "./spaces/space-pager";
 
@@ -47,6 +48,8 @@ export interface Session {
     readonly core: CrestCore;
     /** This device's appearance, kept current from the core's `DeviceAppearanceChanged`. */
     readonly appearance: WindowAppearance;
+    /** Cached favicon and site-theme colors answered by the core for pinned tiles. */
+    readonly faviconColors: FaviconColorReader;
     readonly workspaceId: string;
     readonly windowId: string;
     /** The development engine's frames, outside Crest's Chromium. */
@@ -180,6 +183,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     // Carry any legacy desktop appearance keys once and receive the device's appearance from the core.
     await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
     const appearance = new WindowAppearance(core);
+    const faviconColors = new FaviconColorReader(core);
     // A launch restores the search catalog for the person's language and
     // region once the session that keeps the device's preferences is open, as
     // the Mac's launch does before any window shows.
@@ -254,6 +258,7 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     return {
         core,
         appearance,
+        faviconColors,
         engine,
         guests,
         shell,
