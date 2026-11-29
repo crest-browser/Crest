@@ -562,7 +562,7 @@
       "count": 1
     },
     "crest/no-string-comparison": {
-      "count": 11
+      "count": 10
     },
     "crest/thin-component": {
       "count": 32
@@ -625,17 +625,8 @@
     }
   },
   "app/src/shell/FindBar.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 5
-    },
     "crest/thin-component": {
       "count": 4
-    },
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "app/src/shell/FlyingFile.svelte": {
@@ -963,29 +954,6 @@
   "app/src/shell/page-presentation.svelte.ts": {
     "crest/no-module-functions": {
       "count": 2
-    }
-  },
-  "app/src/shell/page-tools.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 9
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 9
-    },
-    "crest/class-regions": {
-      "count": 16
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    },
-    "crest/no-string-union": {
-      "count": 1
     }
   },
   "app/src/shell/pickers/ColorPicker.svelte": {

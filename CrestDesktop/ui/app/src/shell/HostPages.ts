@@ -9,8 +9,8 @@ import {
 
 import type { Session } from "../boot";
 import { Browsing } from "../browsing";
-import { pageTools } from "./page-tools";
 import type { WindowContents } from "./WindowContents.svelte";
+import type { WindowFindPages } from "./WindowFindPages.svelte";
 
 /**
  * The work a window asks a page's engine for once the core has decided it:
@@ -24,14 +24,16 @@ export class HostPages {
     private readonly session: Session;
     private readonly contents: WindowContents;
     private readonly browsing: Browsing;
+    private readonly finds: WindowFindPages;
 
     // #endregion
 
     // #region Constructors
 
-    public constructor(session: Session, contents: WindowContents) {
+    public constructor(session: Session, contents: WindowContents, finds: WindowFindPages) {
         this.session = session;
         this.contents = contents;
+        this.finds = finds;
         this.browsing = new Browsing(session);
     }
 
@@ -67,12 +69,12 @@ export class HostPages {
 
     /** Shows the page's find bar and gives it the keyboard. */
     public presentFind(pageId: string): void {
-        pageTools.present(pageId, true);
+        this.finds.present(pageId);
     }
 
     /** Moves to the next or previous match of the query there is to find again on the page. */
     public findAgain(pageId: string, backwards: boolean): void {
-        pageTools.findAgain(this.session.core, pageId, backwards, true);
+        this.finds.findAgain(pageId, backwards);
     }
 
     // #endregion

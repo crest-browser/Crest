@@ -1,0 +1,104 @@
+import { untrack } from "svelte";
+import { SvelteMap } from "svelte/reactivity";
+
+import type { EnginePresentation, FindFinished, PageState } from "@crest/contracts";
+
+import type { Session } from "../boot";
+import { useCoreVersion } from "../use-core";
+import { PageFindSession } from "./PageFindSession.svelte";
+
+/** The find sessions of the pages this window has opened a find bar on. */
+export class WindowFindPages {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly pages: SvelteMap<string, PageFindSession>;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Follows the window's page navigation and lifetime. */
+    public constructor(session: Session) {
+        this.session = session;
+        this.pages = new SvelteMap();
+        $effect(() => {
+            useCoreVersion(session);
+            untrack(() => this.reconcile());
+        });
+        $effect(() => {
+            const fixture = session.engine?.findFixture;
+            fixture?.attach(this);
+            return () => {
+                fixture?.detach(this);
+                for (const page of this.pages.values()) page.reset();
+                this.pages.clear();
+            };
+        });
+    }
+
+    // #endregion
+
+    // #region Actions - Commands
+
+    /** The session for a page that has used Find in this window, if any. */
+    public read(pageId: string): PageFindSession | undefined {
+        return this.pages.get(pageId);
+    }
+
+    /** Whether the page can step to another match. */
+    public canFindAgain(pageId: string): boolean {
+        return this.pages.get(pageId)?.canFindAgain ?? false;
+    }
+
+    /** Gives an existing page a find bar and focuses its input. */
+    public present(pageId: string): void {
+        const page = this.hosted(pageId);
+        if (!page?.live.url) return;
+        let find = this.pages.get(pageId);
+        if (!find) {
+            find = new PageFindSession(this.session.core, pageId, page.live);
+            this.pages.set(pageId, find);
+        }
+        find.present();
+    }
+
+    /** Steps a page's search, preserving that page's keyboard focus. */
+    public findAgain(pageId: string, backwards: boolean): void {
+        if (this.hosted(pageId)?.live.url) this.pages.get(pageId)?.findAgain(backwards);
+    }
+
+    private hosted(pageId: string): PageState | undefined {
+        const page = this.session.core.state.pages.get(pageId);
+        return page?.workspaceId === this.session.workspaceId && page.phase.holdsEnginePage ? page : undefined;
+    }
+
+    // #endregion
+
+    // #region Actions - Engine reports
+
+    /** Delivers the native engine's completion or document commit to its own page. */
+    public presented(report: EnginePresentation): void {
+        if ("activeMatch" in report) this.finished(report);
+        if ("isLoading" in report && "url" in report) this.pages.get(report.pageId)?.reset();
+    }
+
+    /** Delivers a completion to the page which issued the search. */
+    public finished(report: FindFinished): void {
+        this.pages.get(report.pageId)?.finished(report);
+    }
+
+    private reconcile(): void {
+        for (const [id, find] of this.pages) {
+            const page = this.hosted(id);
+            if (page) {
+                find.observe(page.live);
+                continue;
+            }
+            find.reset();
+            this.pages.delete(id);
+        }
+    }
+
+    // #endregion
+}

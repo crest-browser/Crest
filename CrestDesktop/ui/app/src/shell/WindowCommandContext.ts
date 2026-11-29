@@ -2,10 +2,10 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 
 import type { Session } from "../boot";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
-import type { PageTools } from "./page-tools";
 import type { PageZoom } from "./PageZoom";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
+import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
 
 /**
@@ -23,7 +23,7 @@ export class WindowCommandContext {
     private readonly peek: WindowPeek;
     private readonly sidebar: WindowSidebar;
     private readonly utilities: UtilityPresentation;
-    private readonly pageTools: PageTools;
+    private readonly finds: WindowFindPages;
     private readonly zoom: PageZoom;
 
     /** Which way the window reads, as its document's direction says. */
@@ -43,7 +43,7 @@ export class WindowCommandContext {
         peek: WindowPeek,
         sidebar: WindowSidebar,
         utilities: UtilityPresentation,
-        pageTools: PageTools,
+        finds: WindowFindPages,
         zoom: PageZoom,
     ) {
         this.session = session;
@@ -51,7 +51,7 @@ export class WindowCommandContext {
         this.peek = peek;
         this.sidebar = sidebar;
         this.utilities = utilities;
-        this.pageTools = pageTools;
+        this.finds = finds;
         this.zoom = zoom;
     }
 
@@ -85,7 +85,7 @@ export class WindowCommandContext {
             currentZoom: pageId ? this.zoom.factor(pageId) : null,
             canToggleReaderMode: false,
             isReaderModeActive: false,
-            canFindAgain: pageId !== null && this.pageTools.canFindAgain(pageId),
+            canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
             canSearchUtility: this.utilities.hasSearch,
             hasDeveloperViewport: false,
             isDeveloperModeEnabled: false,

@@ -91,8 +91,8 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Actions - Pages
 
     /** The engine cannot read a sandboxed frame's text, so it cannot search the page. */
-    public FindInPage(_request: FindInPage): boolean {
-        return false;
+    public FindInPage(request: FindInPage): boolean {
+        return this.engine.findFixture?.search(request) ?? false;
     }
 
     /** A frame moves between windows as it is, since every window of the document draws the engine's frames. */

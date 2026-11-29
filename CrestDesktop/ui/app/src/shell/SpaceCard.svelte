@@ -6,10 +6,13 @@
     import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import type { WindowCommands } from "./WindowCommands";
+    import type { WindowFindPages } from "./WindowFindPages.svelte";
 
     /** What the window lends each card it shows (BrowserWindow), read as it stands now. */
     export interface CardHost {
         readonly session: Session;
+        /** The window's per-page find sessions. */
+        readonly finds: WindowFindPages;
         /** The tabs whose pages are being opened, and the pages whose first load has been asked for. */
         readonly opening: Set<string>;
         readonly loading: Set<string>;
@@ -250,7 +253,10 @@
     startPage={showsNative ? nativeContent : showsStartPage ? startPage : null}
 >
     {#if !passive && page && !showsStartPage}
-        <FindBar core={host.session.core} pageId={page.id} />
+        {@const find = host.finds.read(page.id)}
+        {#if find}
+            <FindBar session={find} />
+        {/if}
     {/if}
     {#if !passive}
         <PromptSheet

@@ -76,7 +76,6 @@
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
     import { usePagePresentation } from "./page-presentation.svelte";
-    import { pageTools } from "./page-tools";
     import { focusShownPage } from "./PageCard.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import { PageZoom } from "./PageZoom";
@@ -103,6 +102,7 @@
     import { WindowCommands } from "./WindowCommands";
     import { WindowContents } from "./WindowContents.svelte";
     import { useWindowIsCornerless } from "./WindowControls.svelte";
+    import { WindowFindPages } from "./WindowFindPages.svelte";
     import { WindowPeek } from "./WindowPeek.svelte";
     import { WindowShortcuts } from "./WindowShortcuts.svelte";
     import { WindowSplitColumns } from "./WindowSplitColumns";
@@ -129,6 +129,7 @@
     const windowSettings = new WindowSettings(opened, contents);
     const windowPeek = new WindowPeek(opened, contents);
     const recentTabs = new RecentTabHold(opened);
+    const pageFinds = new WindowFindPages(opened);
     const pageZoom = new PageZoom(opened.core);
     const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
     const commandContext = new WindowCommandContext(
@@ -137,7 +138,7 @@
         windowPeek,
         windowSidebar,
         utilities,
-        pageTools,
+        pageFinds,
         pageZoom,
     );
     const commands = new WindowCommands(
@@ -167,7 +168,7 @@
     );
     new WindowActionPerformer(opened, {
         window: new HostWindow(opened.shell),
-        pages: new HostPages(opened, contents),
+        pages: new HostPages(opened, contents, pageFinds),
         zoom: pageZoom,
         sidebar: windowSidebar,
         palette,
@@ -365,7 +366,7 @@
         if (!shell) return;
         shell.onPresentation = (bytes) => {
             const presentation = readEnginePresentation(new WireReader(bytes));
-            if (presentation.$kind === "FindFinished") pageTools.finished(presentation);
+            pageFinds.presented(presentation);
             if (presentation.$kind === "PageNavigationCommitted") windowPeek.committed(presentation.pageId);
             if (
                 presentation.$kind === "ContentMessagePosted" &&
@@ -426,6 +427,7 @@
         ),
     );
     const host: CardHost = {
+        finds: pageFinds,
         get session() {
             return session;
         },

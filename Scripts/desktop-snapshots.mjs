@@ -3283,7 +3283,7 @@ class SceneCatalog {
             await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
             await page.focusWindow();
             await page.press(KeySpec.ctrlF);
-            await page.waitForSelector(".find-bar input");
+            await settled(page, `document.activeElement?.matches(".find-bar input")`, "find field focused");
         };
         const findResult = `document.querySelector('[data-testid="find-result"]')`;
         const completeFind = async (page, matches, activeMatch) => {
@@ -3303,18 +3303,29 @@ class SceneCatalog {
                 const result = await page.client.send("Runtime.callFunctionOn", {
                     objectId: objects.objectId,
                     functionDeclaration: `function () {
-                        const session = this.find((value) => value?.paints && value.core && value.workspaceId);
-                        const find = this.find((value) => typeof value?.findAgain === "function" && typeof value?.finished === "function");
-                        if (!session || !find) throw Error("The baseline Find owner is missing.");
-                        const request = session.core.request;
-                        session.core.request = function (ask) {
-                            if (ask.$kind !== "FindInPage" || !ask.query) return request.call(this, ask);
-                            delete session.core.request;
-                            queueMicrotask(() => find.finished({
-                                $kind: "FindFinished", pageId: ask.pageId, matches: ${matches}, activeMatch: ${activeMatch}
-                            }));
-                            return Promise.resolve(true);
-                        };
+                        const cores = new Set(this.filter((value) => value?.paints && value.core && value.workspaceId)
+                            .map((value) => value.core));
+                        const finds = this.filter((value) => typeof value?.findAgain === "function" &&
+                            typeof value?.find === "function" && typeof value?.finished === "function");
+                        if (!cores.size || !finds.length) throw Error("The baseline Find owner is missing.");
+                        const restore = new Map();
+                        for (const core of cores) {
+                            const request = core.request;
+                            restore.set(core, Object.getOwnPropertyDescriptor(core, "request"));
+                            core.request = function (ask) {
+                                if (ask.$kind !== "FindInPage" || !ask.query) return request.call(this, ask);
+                                for (const [owner, original] of restore) {
+                                    if (original) Object.defineProperty(owner, "request", original);
+                                    else delete owner.request;
+                                }
+                                queueMicrotask(() => {
+                                    for (const find of finds) find.finished({
+                                        $kind: "FindFinished", pageId: ask.pageId, matches: ${matches}, activeMatch: ${activeMatch}
+                                    });
+                                });
+                                return Promise.resolve(true);
+                            };
+                        }
                         return true;
                     }`,
                     returnByValue: true,
@@ -4851,7 +4862,7 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 await page.type("Notes");
                 await page.waitForCondition(
-                    `document.querySelector('[data-testid="find-result"]')?.classList.contains("failure")`,
+                    `document.querySelector('[data-testid="find-result"]')?.textContent.trim() === "Find unavailable"`,
                     10_000,
                     "a search the engine cannot count",
                 );

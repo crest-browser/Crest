@@ -1,9 +1,9 @@
 <script lang="ts">
-    import type { CrestCore } from "@crest/core-client";
+    import { FindLabel, TextFormat } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { type FindSession, pageTools, usePageTools } from "./page-tools";
     import { focusShownPage } from "./PageCard.svelte";
+    import type { PageFindSession } from "./PageFindSession.svelte";
 
     /**
      * Find in page, as the Mac's BrowserFindBar floats it over the page's top
@@ -13,9 +13,9 @@
      * the page. Return finds the next match and Shift+Return the previous;
      * Escape closes the bar and gives the page the keyboard back.
      */
-    let { core, pageId }: { core: CrestCore; pageId: string } = $props();
+    let { session }: { session: PageFindSession } = $props();
 
-    const session = $derived(usePageTools().find(pageId));
+    const text = new TextFormat();
     const presented = $derived(session.presented);
     const focusRequest = $derived(session.focusRequest);
     const focusesQueryField = $derived(session.focusesQueryField);
@@ -29,91 +29,98 @@
         input?.select();
     });
 
-    const close = () => {
-        pageTools.dismiss(core, pageId);
+    const close = (): void => {
+        session.dismiss();
         requestAnimationFrame(focusShownPage);
     };
     // A key that composes text, as an input method's Enter does, is the field's.
-    const onKeyDown = (event: KeyboardEvent) => {
+    const onKeyDown = (event: KeyboardEvent): void => {
         if (event.isComposing) return;
-        if (event.key === "Escape") {
+        if (event.keyCode === 0x1b) {
             event.preventDefault();
             close();
-        } else if (
-            event.key === "Enter" &&
-            event.target === field &&
-            !event.ctrlKey &&
-            !event.altKey &&
-            !event.metaKey
-        ) {
+            return;
+        }
+        if (event.keyCode === 0x0d && event.target === field && !event.ctrlKey && !event.altKey && !event.metaKey) {
             event.preventDefault();
-            pageTools.search(core, pageId, session.query, event.shiftKey);
+            session.search(session.query, event.shiftKey);
         }
     };
-    const hasQuery = $derived(session.query !== "");
+    const hasQuery = $derived(session.query.length > 0);
+    const status = $derived(session.reading.status);
+    const count = $derived(session.reading.count);
 </script>
 
-<!--
-  What the page can say about the search, in words, as the Mac's pointer
-  shells spell it: "3 of 12" where the engine counts, else the state, red
-  only where the page has nothing to show; nothing before a search.
--->
-{#snippet matchStatus(session: FindSession)}
-    {@const counted = session.matchState === "found" ? session.matches : null}
-    {@const label = { idle: null, searching: "Searching", found: "Match found", notFound: "No match" }[
-        session.matchState
-    ]}
-    {#if counted}
-        <span class="find-status" aria-label={`Match ${counted.active} of ${counted.total}`} data-testid="find-result">
-            {counted.active} of {counted.total}
+{#snippet matchStatus()}
+    {#if count}
+        {@const matches = [count.ordinal, count.total]}
+        <span
+            class="find-status"
+            aria-label={text.format(FindLabel.matchPositionSpoken, matches)}
+            data-testid="find-result"
+        >
+            {text.format(FindLabel.matchPosition, matches)}
         </span>
-    {:else if !label}
-        <span class="find-status"></span>
     {:else}
-        <span class={`find-status${session.matchState === "notFound" ? " failure" : ""}`} data-testid="find-result">
-            {label}
+        <span
+            class="find-status"
+            class:failure={status.readsAsFailure}
+            data-testid={status.label === null ? undefined : "find-result"}
+        >
+            {status.label}
         </span>
     {/if}
 {/snippet}
 
 {#if presented}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="find-bar" role="search" aria-label="Find in Page" data-testid="find-bar" onkeydown={onKeyDown}>
+    <div
+        class="find-bar"
+        role="search"
+        aria-label={FindLabel.findPrompt.text}
+        data-testid="find-bar"
+        onkeydown={onKeyDown}
+    >
         <!-- Typing searches; the same text written back does not. -->
         <input
             bind:this={field}
             class="find-field"
-            placeholder="Find in Page"
-            aria-label="Find in Page"
+            placeholder={FindLabel.findPrompt.text}
+            aria-label={FindLabel.findPrompt.text}
             spellcheck={false}
             autocomplete="off"
             value={session.query}
             oninput={(event) =>
-                event.currentTarget.value !== session.query &&
-                pageTools.search(core, pageId, event.currentTarget.value)}
+                event.currentTarget.value !== session.query && session.search(event.currentTarget.value)}
         />
-        {@render matchStatus(session)}
+        {@render matchStatus()}
         <button
             type="button"
             class="find-control"
-            title="Previous Match"
-            aria-label="Previous Match"
+            title={FindLabel.previousMatch.text}
+            aria-label={FindLabel.previousMatch.text}
             disabled={!hasQuery}
-            onclick={() => pageTools.search(core, pageId, session.query, true)}
+            onclick={() => session.search(session.query, true)}
         >
             <SymbolIcon name="chevron.up" size={13} />
         </button>
         <button
             type="button"
             class="find-control"
-            title="Next Match"
-            aria-label="Next Match"
+            title={FindLabel.nextMatch.text}
+            aria-label={FindLabel.nextMatch.text}
             disabled={!hasQuery}
-            onclick={() => pageTools.search(core, pageId, session.query)}
+            onclick={() => session.search(session.query)}
         >
             <SymbolIcon name="chevron.down" size={13} />
         </button>
-        <button type="button" class="find-control" title="Close Find" aria-label="Close Find" onclick={close}>
+        <button
+            type="button"
+            class="find-control"
+            title={FindLabel.closeFind.text}
+            aria-label={FindLabel.closeFind.text}
+            onclick={close}
+        >
             <SymbolIcon name="xmark" size={12} />
         </button>
     </div>

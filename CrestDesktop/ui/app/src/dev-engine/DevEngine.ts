@@ -17,6 +17,7 @@ import { DevEngineCommands } from "./DevEngineCommands";
 import { DevPage } from "./DevPage.svelte";
 import { DevPageRequests } from "./DevPageRequests";
 import { DevTransport } from "./DevTransport";
+import { FindSnapshotFixture } from "./FindSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
 
 /**
@@ -64,6 +65,9 @@ export class DevEngine implements EngineBindingHandler {
     private readonly requests: DevPageRequests;
     private changes = 0;
 
+    /** Controlled searches, present only in an isolated snapshot run. */
+    public readonly findFixture: FindSnapshotFixture | null;
+
     /** The pages the engine holds, by identity, which page cards show as frames. */
     public get pages(): ReadonlyMap<string, DevPage> {
         return this.held;
@@ -84,6 +88,9 @@ export class DevEngine implements EngineBindingHandler {
     // #region Constructors
 
     public constructor() {
+        this.findFixture = new URLSearchParams(location.search).has("findSnapshotFixture")
+            ? new FindSnapshotFixture()
+            : null;
         this.commands = new DevEngineCommands(this);
         this.requests = new DevPageRequests(this);
     }
