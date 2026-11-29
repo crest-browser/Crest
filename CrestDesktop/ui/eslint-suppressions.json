@@ -321,54 +321,6 @@
       "count": 1
     }
   },
-  "app/src/setup/SetupPreview.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 9
-    }
-  },
-  "app/src/setup/pages/HomePage.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/setup/pages/SpacePage.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
-  "app/src/setup/pages/SpacesPage.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/setup/paper/TiledGrain.svelte": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 4
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/setup/use-setup-space.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
   "app/src/shell/BrowserWindow.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1

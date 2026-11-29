@@ -1,81 +1,53 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { SpaceIconStyle } from "@crest/contracts";
+    import { SetupLabel } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
     import ColorPopoverContent from "../../settings/ColorPopover.svelte";
     import { Group, Row } from "../../settings/controls";
     import { ColorWell, IconPicker, PalettePicker } from "../../settings/SpaceAppearance";
-    import type { EditedFill } from "../../settings/SpaceAppearance/EditedFill";
-    import { SetupLookEditor } from "../../settings/SpaceAppearance/SetupLookEditor.svelte";
     import { Popover } from "../../shell/pickers";
-    import { useSetupSpace } from "../use-setup-space.svelte";
+    import { SetupSpacePageModel, type SetupSpacePageProps } from "./SetupSpacePageModel.svelte";
 
     /**
      * BrowserSetupSpacePage: a draft Space's name, its two colors and the
      * palettes, and its icon. Your Space edits the first Space; a Space's own
      * page under Spaces edits that one, titled with its name as it is typed.
      */
-    let { session, spaceId, title }: { session: Session; spaceId: string | null; title: string | null } = $props();
+    let props: SetupSpacePageProps = $props();
 
-    // svelte-ignore state_referenced_locally
-    const setup = useSetupSpace(session, () => spaceId);
-    const { space, customization, customize, error } = $derived(setup.current);
-    const editor = new SetupLookEditor(
-        untrack(() => session),
-        setup,
-    );
-    let well = $state.raw<{ fill: EditedFill; anchor: DOMRect; element: HTMLElement } | null>(null);
-    const flush: { current: (() => void) | null } = { current: null };
+    const page = new SetupSpacePageModel(untrack(() => props));
+    const editor = page.editor;
     const nameId = $props.id();
-
-    const closeWell = () => {
-        flush.current?.();
-        well = null;
-    };
-    const toggle = (fill: EditedFill, element: HTMLElement) => {
-        if (well?.element === element) {
-            closeWell();
-            return;
-        }
-        if (well) closeWell();
-        well = { fill, anchor: element.getBoundingClientRect(), element };
-    };
 </script>
 
-{#if !space || !customization}
-    <div class="setup-page-content"><p class="setup-unavailable">No Space to Edit</p></div>
-{:else}
+{#if page.editing}
     <div class="setup-page-content">
-        <h2 class="setup-page-heading">{title ?? (customization.name.trim() || "Untitled Space")}</h2>
+        <h2 class="setup-page-heading">{page.heading}</h2>
         <div class="settings-group">
             <div class="settings-card">
-                <Row title="Name" htmlFor={nameId}>
+                <Row title={SetupLabel.spaceName.text} htmlFor={nameId}>
                     <input
                         id={nameId}
                         class="setup-name-field"
                         data-testid="setup-space-name"
-                        value={customization.name}
-                        placeholder="Name"
+                        value={page.editing.name}
+                        placeholder={SetupLabel.spaceName.text}
                         spellcheck={false}
-                        oninput={(event) => {
-                            const name = event.currentTarget.value;
-                            customize((current) => ({ ...current, name }));
-                        }}
+                        oninput={(event) => page.rename(event.currentTarget.value)}
                     />
                 </Row>
             </div>
         </div>
-        <Group title="Colors">
+        <Group title={SetupLabel.spaceColors.text}>
             <div class="setup-wells" data-testid="space-color-wells">
                 {#each editor.wells as fill (fill)}
                     <span class="setup-well">
                         <ColorWell
                             title={fill.title}
                             fill={fill.drawn}
-                            selected={well?.fill === fill}
-                            onToggle={(element: HTMLElement) => toggle(fill, element)}
+                            selected={page.well?.fill === fill}
+                            onToggle={(element: HTMLElement) => page.toggle(fill, element)}
                         />
                         <span class="setup-well-title">{fill.title}</span>
                     </span>
@@ -84,31 +56,13 @@
             <PalettePicker className="setup-palettes" {editor} />
         </Group>
         <section class="settings-group">
-            <div class="settings-group-header"><h3>Icon</h3></div>
-            <IconPicker
-                {editor}
-                symbol={customization.symbol}
-                onWear={(symbol: string) => {
-                    // A symbol and the icon style it needs go in one change, which the core takes whole.
-                    customize((current) => ({
-                        ...current,
-                        symbol,
-                        branding:
-                            current.branding.iconStyle === SpaceIconStyle.simpleSymbol
-                                ? current.branding
-                                : {
-                                      ...current.branding,
-                                      iconStyle: SpaceIconStyle.simpleSymbol,
-                                      hasCustomAppearance: true,
-                                  },
-                    }));
-                }}
-            />
+            <div class="settings-group-header"><h3>{SetupLabel.spaceIcon.text}</h3></div>
+            <IconPicker {editor} symbol={page.editing.symbol} onWear={(symbol: string) => page.wear(symbol)} />
         </section>
-        {#if error}
-            <p class="setup-error" role="alert">{error}</p>
+        {#if page.draft.error}
+            <p class="setup-error" role="alert">{page.draft.error}</p>
         {/if}
-        {#each well ? [well] : [] as shown (`${shown.fill.title}-${shown.anchor.x}-${shown.anchor.y}`)}
+        {#each page.shownWells as shown (shown.key)}
             {#if shown.fill.drawn}
                 <Popover
                     anchor={shown.anchor}
@@ -116,11 +70,13 @@
                     edge="bottom"
                     ignore={shown.element}
                     className="color-popover"
-                    onClose={closeWell}
+                    onClose={() => page.closeWell()}
                 >
-                    <ColorPopoverContent {session} well={shown.fill} {flush} />
+                    <ColorPopoverContent session={props.session} well={shown.fill} flush={page.flush} />
                 </Popover>
             {/if}
         {/each}
     </div>
+{:else}
+    <div class="setup-page-content"><p class="setup-unavailable">{SetupLabel.noSpaceToEdit.text}</p></div>
 {/if}

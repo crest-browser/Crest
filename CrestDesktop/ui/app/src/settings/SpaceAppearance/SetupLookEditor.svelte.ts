@@ -10,7 +10,7 @@ import {
 
 import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
-import type { SetupSpace } from "../../setup/use-setup-space.svelte";
+import type { SetupSpace } from "../../setup/SetupSpaceDraft.svelte";
 import { LookEditor } from "./LookEditor.svelte";
 import { PacedSend } from "./PacedSend.svelte";
 import { SpaceWellFill } from "./SpaceWellFill";

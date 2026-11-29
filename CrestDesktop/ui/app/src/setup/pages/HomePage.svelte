@@ -1,5 +1,7 @@
 <script lang="ts">
-    import { SetDefaultSearch } from "@crest/contracts";
+    import { untrack } from "svelte";
+
+    import { SettingsDestination, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import { ProviderIcon } from "../../palette/CommandPalette";
@@ -7,7 +9,7 @@
     import { Group, Row } from "../../settings/controls";
     import DefaultBrowserGroup from "../../settings/DefaultBrowserGroup.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { useCoreVersion } from "../../use-core";
+    import { SetupHomePageModel } from "./SetupHomePageModel.svelte";
 
     /**
      * BrowserSetupHomePage: what makes Crest home, each choice taking effect at
@@ -16,31 +18,25 @@
      */
     let { session }: { session: Session } = $props();
 
+    const page = untrack(() => new SetupHomePageModel(session));
     const searchId = $props.id();
-    const catalog = $derived.by(() => (useCoreVersion(session), session.core.state.search));
-    const lists = $derived.by(() => (useCoreVersion(session), session.core.state.filterLists));
-    const choices = $derived(catalog?.defaultChoices ?? []);
 </script>
 
 <div class="setup-page-content">
-    <h2 class="setup-page-heading">Make It Home</h2>
+    <h2 class="setup-page-heading">{SetupWalkStep.home.title}</h2>
     <DefaultBrowserGroup {session} />
-    {#if catalog}
-        <Group title="Search">
-            <Row title="Search with" htmlFor={searchId}>
+    {#if page.catalog}
+        <Group title={SettingsDestination.search.title}>
+            <Row title={SetupLabel.searchWith.text} htmlFor={searchId}>
                 <span class="setup-search-choice" data-testid="setup-default-search">
-                    <ProviderIcon provider={catalog.default} size={20} />
+                    <ProviderIcon provider={page.catalog.default} size={20} />
                     <span class="settings-select">
                         <select
                             id={searchId}
-                            value={catalog.default.name}
-                            onchange={(event) => {
-                                const provider = choices.find((each) => each.name === event.currentTarget.value);
-                                if (provider)
-                                    void session.core.send(SetDefaultSearch({ provider })).catch(() => undefined);
-                            }}
+                            value={page.catalog.default.name}
+                            onchange={(event) => page.chooseSearch(event.currentTarget.value)}
                         >
-                            {#each choices as provider (provider.name)}
+                            {#each page.choices as provider (provider.name)}
                                 <option value={provider.name}>{provider.title}</option>
                             {/each}
                         </select>
@@ -50,7 +46,7 @@
             </Row>
         </Group>
     {/if}
-    {#if lists}
-        <LevelSection {session} {lists} title="Ad Blocking" />
+    {#if page.lists}
+        <LevelSection {session} lists={page.lists} title={SettingsDestination.adBlocking.title} />
     {/if}
 </div>

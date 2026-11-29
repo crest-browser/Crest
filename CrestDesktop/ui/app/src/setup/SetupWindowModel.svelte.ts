@@ -25,7 +25,7 @@ import { animatePose, reducesMotion, timed, type Timing, transitionStyle } from 
 import { useCoreVersion } from "../use-core";
 import { SetupHandOver } from "./SetupHandOver";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
-import { explanation } from "./use-setup-space.svelte";
+import { SetupRefusal } from "./SetupRefusal";
 
 /** Setup's published walk and moves, as the Mac's BrowserSetupStepsPanel and BrowserOnboardingFlow take them. */
 export class SetupWindowModel implements SetupMovePerformer {
@@ -203,7 +203,7 @@ export class SetupWindowModel implements SetupMovePerformer {
                 }),
             );
         } catch (failure) {
-            this.error = explanation(failure);
+            this.error = SetupRefusal.of(failure).message;
             this.finishing = false;
         }
     }
@@ -215,7 +215,7 @@ export class SetupWindowModel implements SetupMovePerformer {
             this.error = null;
             return true;
         } catch (failure) {
-            this.error = explanation(failure);
+            this.error = SetupRefusal.of(failure).message;
             return false;
         } finally {
             this.moving = false;

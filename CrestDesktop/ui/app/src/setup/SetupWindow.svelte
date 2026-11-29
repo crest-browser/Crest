@@ -14,7 +14,8 @@
     import { SetupCommandContext } from "./SetupCommandContext";
     import type { SetupLauncher } from "./SetupLauncher.svelte";
     import { SetupPages } from "./SetupPages";
-    import SetupPreview, { usePreviewSpaces } from "./SetupPreview.svelte";
+    import SetupPreview from "./SetupPreview.svelte";
+    import { SetupPreviewSpaces } from "./SetupPreviewSpaces.svelte";
     import { SetupWindowModel } from "./SetupWindowModel.svelte";
     import StepChips from "./StepChips.svelte";
     import "../settings/settings.css";
@@ -37,7 +38,7 @@
     const menus = untrack(() => new CoreMenuPresenter(session, new SetupCommandContext(session), menuLayer));
     const pages = untrack(() => new SetupPages(session, model, menus));
     // svelte-ignore state_referenced_locally
-    const previewSpaces = usePreviewSpaces(session);
+    const previewSpaces = new SetupPreviewSpaces(session);
 
     const { keepOnSheet, previewInset, slide, transitions } = SetupWindowModel;
     const flow = $derived(model.flow);

@@ -1,65 +1,13 @@
-<script lang="ts" module>
-    import { untrack } from "svelte";
-
-    import { ApplyManualSetup, ImportPreview, type SpaceState } from "@crest/contracts";
-
-    import type { Session } from "../boot";
-    import { useCoreVersion } from "../use-core";
-
-    /** BrowserSetupLiveSessionMetrics.changeInterval: the preview takes the newest draft at most this often. */
-    const changeInterval = 66;
-
-    /**
-     * The Spaces Setup will make, as the core would open them once it applies
-     * the draft (ImportPreview of ApplyManualSetup), asked again as the draft
-     * changes, the first change at once and the newest at most every 66 ms.
-     * Call during a component's initialization, and read `.current`.
-     */
-    export function usePreviewSpaces(session: Session): { readonly current: readonly SpaceState[] } {
-        const draft = $derived.by(() => (useCoreVersion(session), session.core.state.setupDraft));
-        let spaces = $state.raw<readonly SpaceState[]>([]);
-        let last = 0;
-        let timer: number | null = null;
-        $effect(() => {
-            if (!draft) return;
-            untrack(() => {
-                const ask = () => {
-                    timer = null;
-                    last = performance.now();
-                    session.core
-                        .query(
-                            ImportPreview({
-                                import: ApplyManualSetup({
-                                    workspaceId: session.workspaceId,
-                                    windowId: session.windowId,
-                                }),
-                            }),
-                        )
-                        .then(
-                            (preview) => {
-                                spaces = preview.session.spaces;
-                            },
-                            () => undefined,
-                        );
-                };
-                if (timer !== null) return;
-                const wait = Math.max(0, changeInterval - (performance.now() - last));
-                if (wait === 0) ask();
-                else timer = window.setTimeout(ask, wait);
-            });
-        });
-        $effect(() => () => {
-            if (timer !== null) clearTimeout(timer);
-        });
-        return {
-            get current() {
-                return spaces;
-            },
-        };
-    }
-</script>
-
 <script lang="ts">
+    import {
+        SetupLabel,
+        ShortcutCommand,
+        SidebarLabel,
+        SiteControlAction,
+        type SpaceState,
+        UtilitySurface,
+    } from "@crest/contracts";
+
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import ChromeButton from "../shell/ChromeButton.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
@@ -94,11 +42,11 @@
 {#if space}
     {@const look = space.settings.look}
     <div
+        aria-label={SetupLabel.preview.text}
         class="browser-window with-title-bar {paints.toneOf(space).readsLight
             ? 'reads-light'
             : 'reads-dark'} sidebar-docked setup-preview-window"
         role="img"
-        aria-label="Preview of Crest"
     >
         <SpaceBanner {spaces} spaceId={space.id} {paints} />
         <div class="sidebar-slot docked">
@@ -107,7 +55,7 @@
                     <div class="address-field">
                         <span class="address-progress" aria-hidden="true"></span>
                         <span class="address-summary">
-                            <span class="address-domain placeholder">Search or enter website</span>
+                            <span class="address-domain placeholder">{SidebarLabel.addressPrompt.text}</span>
                         </span>
                     </div>
                 </div>
@@ -127,24 +75,32 @@
                                 </span>
                                 <span class="space-name">{space.settings.name}</span>
                             </span>
-                            <ChromeButton symbol="ellipsis" label="Space Actions" className="space-header-actions" />
+                            <ChromeButton
+                                symbol="ellipsis"
+                                label={SetupLabel.previewSpaceActions.text}
+                                className="space-header-actions"
+                            />
                         </div>
                         <div class="tab-list">
                             <section class="tab-section current-tabs">
                                 <span class="sidebar-row new-tab-row">
                                     <span class="row-glyph"><SymbolIcon name="plus" size={14} /></span>
-                                    <span class="row-title">New Tab</span>
+                                    <span class="row-title">{ShortcutCommand.newTab.title}</span>
                                 </span>
                             </section>
                         </div>
                     </div>
                 </div>
-                <SpaceSwitcher {spaces} selectedId={space.id} {appearance} {paints} onSelect={() => {}}>
+                <SpaceSwitcher {spaces} selectedId={space.id} {appearance} {paints} onSelect={() => undefined}>
                     {#snippet leading()}
-                        <ChromeButton symbol="sidebar.left" label="Hide Sidebar" />
+                        <ChromeButton symbol="sidebar.left" label={SetupLabel.previewHideSidebar.text} />
                     {/snippet}
                     {#snippet trailing()}
-                        <ChromeButton symbol="archivebox" label="Archive" className="common-lists-button" />
+                        <ChromeButton
+                            symbol="archivebox"
+                            label={UtilitySurface.archive.title}
+                            className="common-lists-button"
+                        />
                     {/snippet}
                 </SpaceSwitcher>
             </aside>
@@ -169,11 +125,23 @@
         </div>
         <header class="title-bar">
             <div class="title-bar-navigation">
-                <ChromeButton symbol="chevron.left" label="Back" disabled className="navigation-button" size={23} />
-                <ChromeButton symbol="chevron.right" label="Forward" disabled className="navigation-button" size={23} />
+                <ChromeButton
+                    symbol="chevron.left"
+                    label={ShortcutCommand.back.title}
+                    disabled
+                    className="navigation-button"
+                    size={23}
+                />
+                <ChromeButton
+                    symbol="chevron.right"
+                    label={ShortcutCommand.forward.title}
+                    disabled
+                    className="navigation-button"
+                    size={23}
+                />
                 <ChromeButton
                     symbol="arrow.clockwise"
-                    label="Reload"
+                    label={SiteControlAction.reloadPage.shortTitle}
                     disabled
                     className="navigation-button"
                     size={18}
