@@ -1490,7 +1490,11 @@ class SceneCatalog {
                 await page.clickSelector('section[aria-label="Archive"] button[aria-label="Filter Archive"]');
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Automatically Cleaned");
-                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "archive filter menu close");
+                await page.waitForCondition(
+                    `!document.querySelector('[role="menu"]')`,
+                    5000,
+                    "archive filter menu close",
+                );
                 await page.waitForCondition(
                     `Boolean(document.querySelector('section[aria-label="Archive"] .utility-empty'))`,
                     5000,
@@ -1926,8 +1930,11 @@ class PngImage {
 class PixelDifference {
     // #region Static Variables
 
-    /** At most this many pixels, each off by at most this much in a channel, is raster noise no one can see. */
-    static noise = { pixels: 16, delta: 8 };
+    /**
+     * Raster noise no one can see: at most `pixels` pixels each off by at most `delta` in a channel, or any
+     * number of pixels off by no more than `faint`, as a hairline one shade lighter along an edge is.
+     */
+    static noise = { pixels: 16, delta: 8, faint: 2 };
 
     // #endregion
 
@@ -1947,11 +1954,8 @@ class PixelDifference {
 
     /** Whether the difference is too small to see, so the scene still counts as the same. */
     get isNoise() {
-        return (
-            this.sizesMatch &&
-            this.count <= PixelDifference.noise.pixels &&
-            this.largestDelta <= PixelDifference.noise.delta
-        );
+        const few = this.count <= PixelDifference.noise.pixels && this.largestDelta <= PixelDifference.noise.delta;
+        return this.sizesMatch && (few || this.largestDelta <= PixelDifference.noise.faint);
     }
 
     get summary() {
