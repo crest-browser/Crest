@@ -925,42 +925,6 @@
       "count": 2
     }
   },
-  "app/src/shell/pickers/ColorPicker.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 8
-    }
-  },
-  "app/src/shell/pickers/EmojiPicker.svelte": {
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
-  "app/src/shell/pickers/Popover.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/no-string-union": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 16
-    },
-    "no-restricted-syntax": {
-      "count": 5
-    }
-  },
   "app/src/shell/pointer-hold.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
