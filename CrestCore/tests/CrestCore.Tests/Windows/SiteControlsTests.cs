@@ -256,7 +256,7 @@ public sealed partial class BrowserContractsTests {
 
         host.App.Report(host.Engine, new NavigationFailed(PageId: host.Page, Failure: new PageFailure(
             Error: NavigationError.CannotFindServer, Url: failedAddress, ReplacedDocument: true, Domain: "net", Code: -105)));
-        var published = Assert.Single(host.App.Drain().OfType<PageChanged>()).Page.SiteControlDocument;
+        var published = host.App.Drain().OfType<PageChanged>().Last().Page.SiteControlDocument;
         var error = host.App.Query(host.Question with { HasCertificate = true });
 
         Assert.True(published!.IsErrorPage);
@@ -285,6 +285,40 @@ public sealed partial class BrowserContractsTests {
         host.Navigate("https://news.example/");
         Assert.Equal(old.Origin, host.Read().Target.Origin);
         Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+    }
+
+    /// An HTTPS replacement failure revokes the old target before its HTTP retry can commit.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReplacementErrorRevokesTheTargetEvenWhenHttpsRetriesOverHttp(bool commits) {
+        using var host = new SiteControlsHost();
+        var old = host.Read().Target;
+        var page = host.App.Pages.Hosted(host.Page)!;
+        var revision = page.Documents;
+        const string https = "https://retry.example/";
+        const string http = "http://retry.example";
+
+        host.App.Send(new Navigate(PageId: host.Page, Input: "retry.example"));
+        host.App.Report(host.Engine, new NavigationFailed(PageId: host.Page, Failure: new PageFailure(
+            Error: NavigationError.SecureConnectionFailed, Url: https, ReplacedDocument: true, Domain: "net", Code: -113)));
+        var published = host.App.Drain().OfType<PageChanged>().Last().Page;
+
+        Assert.Equal(new LoadPage(PageId: host.Page, Url: http), host.Binding.Commands[^1]);
+        Assert.Null(published.Live.Failure);
+        Assert.Equal(revision, page.Documents);
+        Assert.Equal(old.Documents + 1, published.SiteControlDocument!.Revision);
+        Assert.Null(published.SiteControlDocument.Origin);
+        Assert.Null(host.Read().Target.Origin);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+        Assert.IsType<UnknownPage>(Refusal(host.App, new AllowPagePopups(Target: old)));
+
+        if (commits) host.Navigate(http);
+        else host.ReportSnapshot(https);
+        Assert.Equal(revision + (commits ? 1 : 0), page.Documents);
+        Assert.Equal(commits ? new WebAddress(http).Origin : null, host.Read().Target.Origin);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+        Assert.IsType<UnknownPage>(Refusal(host.App, new AllowPagePopups(Target: old)));
     }
 
     /// A different origin never inherits the last snapshot's connection or certificate.

@@ -386,13 +386,12 @@ internal sealed class Page {
         isRecorded = true;
         record = null;
         failure = reason;
-        NoteSiteControlFailure(reason);
         httpFallback = null;
         shown = shown with { PendingUrl = null };
     }
 
     /// Invalidates Windows Site Controls when an error replaces its document.
-    private void NoteSiteControlFailure(PageFailure reason) {
+    internal void NoteSiteControlFailure(PageFailure reason) {
         if (!PublishesSiteControlDocument || !reason.ReplacedDocument) return;
         siteControlRevision++;
         SiteControlShowsError = true;
