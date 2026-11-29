@@ -98,6 +98,7 @@
     import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
     import ChromeButton from "../ChromeButton.svelte";
     import { PinnedExtensionStrip } from "../ExtensionActions";
+    import { HeldModifiers } from "../HeldModifiers.svelte";
     import NavigationButtons from "../NavigationButtons.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
     import { previewHandlers, tabPreview } from "../preview-state.svelte";
@@ -165,7 +166,9 @@
         previews,
     }: SidebarProps = $props();
 
-    const owner = untrack(() => windowSidebar ?? new OwnSidebar(session, new WindowContents(session)));
+    const owner = untrack(
+        () => windowSidebar ?? new OwnSidebar(session, new WindowContents(session), new HeldModifiers()),
+    );
     const menus = untrack(() => sidebarMenus ?? SidebarMenus.standalone(session, owner));
     const aside = $derived(owner.element);
     // Rows coming and going move the rest, as the Mac's sidebar list does: on disclosure as something opens or closes.
@@ -629,6 +632,7 @@
     {/snippet}
     {#snippet clearLine()}
         <CurrentTabsDivider
+            modifiers={owner.modifiers}
             canClearAll={view.canClearAll}
             canClearOthers={view.canClearOthers}
             onClear={(all) =>

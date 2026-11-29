@@ -92,11 +92,7 @@
         return () => document.removeEventListener("selectionchange", selectionMoved);
     });
 
-    const held = (event: KeyboardEvent) =>
-        model.setHeld({ control: event.ctrlKey, shift: event.shiftKey, alt: event.altKey });
-
     const onKeyDown = (event: KeyboardEvent & { currentTarget: HTMLInputElement }) => {
-        held(event);
         if (composing || event.isComposing) return;
         const field = event.currentTarget;
         const handled = (() => {
@@ -271,17 +267,10 @@
                 onKeyDown(event);
                 selectionMoved();
             }}
-            onkeyup={(event) => {
-                held(event);
-                selectionMoved();
-            }}
+            onkeyup={selectionMoved}
             onmouseup={selectionMoved}
             onfocusin={() => {
                 lastSelection = null;
-            }}
-            onfocusout={() => {
-                // The field loses focus as the palette closes too, when the model may already be gone.
-                (model as PaletteModel | null)?.setHeld({ control: false, shift: false, alt: false });
             }}
             oncompositionstart={() => {
                 composing = true;

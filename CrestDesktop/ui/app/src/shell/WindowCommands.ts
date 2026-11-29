@@ -15,6 +15,7 @@ import type { WindowSettings } from "../settings/WindowSettings";
 import { spacePager } from "../spaces/space-pager";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
+import type { HeldModifiers } from "./HeldModifiers.svelte";
 import { selectionTakes } from "./sidebar-selection";
 import type { WindowCommandContext } from "./WindowCommandContext";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -76,13 +77,14 @@ export class WindowCommands {
         settings: WindowSettings,
         recentTabs: RecentTabHold,
         clipboard: WindowClipboard,
+        modifiers: HeldModifiers,
     ) {
         this.session = session;
         this.context = context;
         this.peek = peek;
         this.settings = settings;
         this.recentTabs = recentTabs;
-        this.palette = new WindowPalette(session, contents, settings, this, clipboard);
+        this.palette = new WindowPalette(session, contents, settings, this, clipboard, modifiers);
         WindowCommands.windows.set(session, this);
     }
 

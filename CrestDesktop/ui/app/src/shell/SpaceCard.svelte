@@ -190,6 +190,8 @@
                         return shown.commands.paletteCommands;
                     },
                     runCommand: (command) => shown.commands.run(command),
+                    // The page's palette opens only in its own tab, whatever keys are held.
+                    heldKeys: { control: false, shift: false, alt: false },
                     copy: (text) => clipboard.copyText(text),
                     // The page's palette stays where it is.
                     dismiss: () => {},

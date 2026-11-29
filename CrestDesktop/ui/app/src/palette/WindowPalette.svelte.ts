@@ -6,11 +6,12 @@ import type { CrestCore } from "@crest/core-client";
 import type { Session } from "../boot";
 import type { SettingsPageName } from "../settings/catalog";
 import type { WindowSettings } from "../settings/WindowSettings";
+import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { ShownPage } from "../shell/ShownPage";
 import type { WindowCommands } from "../shell/WindowCommands";
 import type { WindowContents } from "../shell/WindowContents.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
-import { type PaletteHost, PaletteModel } from "./palette-model";
+import { type HeldKeys, type PaletteHost, PaletteModel } from "./palette-model";
 import { suggestionFetcher } from "./suggestions";
 
 // #region Types
@@ -39,6 +40,7 @@ export class WindowPalette implements PaletteHost {
     private readonly settings: WindowSettings;
     private readonly windowCommands: WindowCommands;
     private readonly clipboard: WindowClipboard;
+    private readonly modifiers: HeldModifiers;
     private opensNewTab = false;
     private openedSpaceId = "";
     private openedTabId: string | null = null;
@@ -80,6 +82,11 @@ export class WindowPalette implements PaletteHost {
         return this.openedPageId;
     }
 
+    /** The modifier keys held in the window now, which the palette reads as it opens, a moment after its keys. */
+    public get heldKeys(): HeldKeys {
+        return this.modifiers;
+    }
+
     /** The commands the palette lists, as the window offers them. */
     public get commands(): readonly PaletteCommand[] {
         return this.windowCommands.paletteCommands;
@@ -98,12 +105,14 @@ export class WindowPalette implements PaletteHost {
         settings: WindowSettings,
         commands: WindowCommands,
         clipboard: WindowClipboard,
+        modifiers: HeldModifiers,
     ) {
         this.session = session;
         this.contents = contents;
         this.settings = settings;
         this.windowCommands = commands;
         this.clipboard = clipboard;
+        this.modifiers = modifiers;
         // Crest's Chromium fetches the search engine's suggestions, as the Mac app does.
         this.fetchSuggestions = suggestionFetcher(session.shell);
         $effect(() => this.dismissWhenMoved());

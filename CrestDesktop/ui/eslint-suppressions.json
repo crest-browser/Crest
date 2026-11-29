@@ -338,13 +338,13 @@
   },
   "app/src/palette/CommandPalette/SearchField.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
+      "count": 3
     },
     "crest/no-string-comparison": {
       "count": 2
     },
     "crest/thin-component": {
-      "count": 22
+      "count": 20
     },
     "no-restricted-syntax": {
       "count": 1
@@ -377,13 +377,13 @@
   },
   "app/src/palette/palette-model.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 23
+      "count": 22
     },
     "@typescript-eslint/explicit-member-accessibility": {
-      "count": 39
+      "count": 37
     },
     "crest/class-regions": {
-      "count": 57
+      "count": 56
     },
     "crest/file-names": {
       "count": 1
@@ -1275,10 +1275,10 @@
   },
   "app/src/shell/Sidebar/sidebar-parts.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
+      "count": 1
     },
     "crest/no-module-functions": {
-      "count": 10
+      "count": 9
     },
     "crest/no-string-comparison": {
       "count": 1

@@ -86,6 +86,7 @@
     import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
+    import { HeldModifiers } from "./HeldModifiers.svelte";
     import { HostPages } from "./HostPages";
     import { HostWindow } from "./HostWindow";
     import NavigationButtons from "./NavigationButtons.svelte";
@@ -134,7 +135,8 @@
     const downloads = new Downloads(opened);
     const contents = new WindowContents(opened);
     const clipboard = new WindowClipboard(opened.shell);
-    const windowSidebar = new WindowSidebar(opened, contents);
+    const modifiers = new HeldModifiers();
+    const windowSidebar = new WindowSidebar(opened, contents, modifiers);
     const utilities = new UtilityPresentation(opened);
     const windowSettings = new WindowSettings(opened, contents);
     const windowPeek = new WindowPeek(opened, contents);
@@ -157,6 +159,7 @@
         windowSettings,
         recentTabs,
         clipboard,
+        modifiers,
     );
     const palette = commands.palette;
     const sidebarMenus = new SidebarMenus(

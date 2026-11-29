@@ -11,6 +11,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
+import type { HeldModifiers } from "../HeldModifiers.svelte";
 import {
     allSelected,
     clicked,
@@ -77,6 +78,9 @@ export class WindowSidebar {
     private readonly session: Session;
     private readonly contents: WindowContents;
 
+    /** The modifier keys held in the window now, which Clear beside the open tabs reads. */
+    public readonly modifiers: HeldModifiers;
+
     /** The window's selection, which a command's context carries the revision of. */
     public readonly selection = new SidebarMultiSelection();
 
@@ -121,9 +125,10 @@ export class WindowSidebar {
 
     // #region Constructors
 
-    public constructor(session: Session, contents: WindowContents) {
+    public constructor(session: Session, contents: WindowContents, modifiers: HeldModifiers) {
         this.session = session;
         this.contents = contents;
+        this.modifiers = modifiers;
     }
 
     // #endregion

@@ -129,34 +129,6 @@ function faviconFor(url: string): string | null {
     }
 }
 
-/** Whether Alt is held, which the keys and the pointer both report. Call during a component's initialization. */
-export function useAltHeld(): { readonly current: boolean } {
-    let held = $state(false);
-    $effect(() => {
-        const follow = (event: KeyboardEvent | PointerEvent) => {
-            held = event.altKey;
-        };
-        const letGo = () => {
-            held = false;
-        };
-        window.addEventListener("keydown", follow, true);
-        window.addEventListener("keyup", follow, true);
-        window.addEventListener("pointermove", follow, true);
-        window.addEventListener("blur", letGo);
-        return () => {
-            window.removeEventListener("keydown", follow, true);
-            window.removeEventListener("keyup", follow, true);
-            window.removeEventListener("pointermove", follow, true);
-            window.removeEventListener("blur", letGo);
-        };
-    });
-    return {
-        get current() {
-            return held;
-        },
-    };
-}
-
 // MARK: - Rows moving
 
 /**

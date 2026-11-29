@@ -98,6 +98,8 @@ export interface PaletteHost {
     runCommand(command: ShortcutCommand): void;
     /** Copies an answer the palette gives, such as the calculator's. */
     copy(text: string): void;
+    /** The modifier keys held now, which choose where Return opens a row. */
+    readonly heldKeys: HeldKeys;
     /** Fetches search suggestions from the address the core names, or none where this host cannot. */
     fetchSuggestions?(address: string): Promise<readonly string[]>;
     /** Puts the palette away. */
@@ -135,7 +137,6 @@ export class PaletteModel {
     keyboardRevision = 0;
     activeProvider: SearchProvider | null = null;
     activeScope: PaletteScope | null = null;
-    held: HeldKeys = { control: false, shift: false, alt: false };
     field: PaletteField | null = null;
 
     readonly editing = new CompletionEditing();
@@ -272,18 +273,17 @@ export class PaletteModel {
 
     pressReturn() {
         // Return opens where the keys held as it was pressed choose, even when they change while it waits for the answer.
-        const held = this.held;
-        this.#waitForAnswer(() => this.activateSelected(held));
+        const { control, shift, alt } = this.held;
+        this.#waitForAnswer(() => this.activateSelected({ control, shift, alt }));
     }
 
     pressDown() {
         this.#waitForAnswer(() => this.moveSelection(1));
     }
 
-    setHeld(held: HeldKeys) {
-        if (held.control === this.held.control && held.shift === this.held.shift && held.alt === this.held.alt) return;
-        this.held = held;
-        this.#changed();
+    /** The modifier keys held now, as the window knows them, which choose where Return opens a row. */
+    public get held(): HeldKeys {
+        return this.host.heldKeys;
     }
 
     #waitForAnswer(key: () => void) {

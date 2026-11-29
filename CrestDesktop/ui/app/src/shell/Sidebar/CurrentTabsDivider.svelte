@@ -1,6 +1,6 @@
 <script lang="ts">
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { useAltHeld } from "./sidebar-parts.svelte";
+    import type { HeldModifiers } from "../HeldModifiers.svelte";
 
     /**
      * BrowserCurrentTabsDivider on a pointer shell: the line between the saved
@@ -10,17 +10,19 @@
      * the Mac, makes it Clear All. The line stops short of the control.
      */
     let {
+        modifiers,
         canClearOthers,
         canClearAll,
         onClear,
     }: {
+        /** The modifier keys held in the window now. */
+        modifiers: HeldModifiers;
         canClearOthers: boolean;
         canClearAll: boolean;
         onClear: (all: boolean) => void;
     } = $props();
 
-    const alt = useAltHeld();
-    const clearsAll = $derived(alt.current);
+    const clearsAll = $derived(modifiers.alt);
     const canClear = $derived(clearsAll ? canClearAll : canClearOthers);
 </script>
 
