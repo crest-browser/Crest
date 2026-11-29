@@ -35,9 +35,19 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Emitting
 
-    public static string Emit(ContractSchema schema) {
+    public static string Emit(ContractSchema schema, StringCatalog? catalog = null) {
         ArgumentNullException.ThrowIfNull(schema);
+        var resolvedCatalog = catalog ?? StringCatalog.Empty;
+        var pluralAccessors = schema.PluralAccessors();
+        bool usesTextFormat = schema.Roots.Where(root => root.ResolvesToText)
+            .SelectMany(schema.TextCases)
+            .Any(textCase => textCase is not LiteralTextCase and not PlainSetTextCase);
         var code = new StringBuilder(Header);
+        if (usesTextFormat) {
+            code.Append(pluralAccessors.Count > 0
+                ? "import { type PluralForms, TextFormat } from \"./TextFormat\";\n"
+                : "import { TextFormat } from \"./TextFormat\";\n");
+        }
         code.Append('\n').Append("/** SHA-256 of the canonical contract schema, which the core refuses any other than. */\n");
         code.Append($"export const fingerprint = Uint8Array.of({Bytes(schema.Fingerprint)});\n");
         code.Append("/** SHA-256 of the engine contract alone, which an engine binding registers with. */\n");
@@ -55,7 +65,11 @@ internal static class TypeScriptEmitter {
         }
 
         if (schema.Sets.Count > 0) code.Append("\n// Fixed sets\n");
-        foreach (var set in Ordered(schema.Sets)) EmitSet(code, set, members);
+        foreach (var set in Ordered(schema.Sets)) {
+            EmitSet(code, set, members);
+            if (set.HasPerformer) EmitSetPerformer(code, set);
+            if (set.HasVisitor) EmitSetVisitor(code, set);
+        }
 
         code.Append("\n// Records\n");
         foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type)))
@@ -71,6 +85,10 @@ internal static class TypeScriptEmitter {
             EmitFamily(code, schema, family);
 
         code.Append("\n// Codec\n");
+        if (usesTextFormat) {
+            code.Append("\nconst textFormat = new TextFormat();\n");
+        }
+        EmitPluralTables(code, pluralAccessors, resolvedCatalog);
         foreach (var root in schema.Roots) {
             if (root.ResolvesToText) EmitTextRootCodec(code, schema, root);
             else EmitRootCodec(code, schema, root);
@@ -122,6 +140,50 @@ internal static class TypeScriptEmitter {
             code.Append($"    named(name: string | null | undefined): {set.Name} | undefined {{\n"
                 + $"        return {set.Name}.all.find(member => member.name === name);\n    }},\n");
         code.Append("});\n");
+    }
+
+    /// Emits a performer interface and frozen table-driven forwarding function
+    /// typed over every member of closed fixed set `set`.
+    private static void EmitSetPerformer(StringBuilder code, ContractSet set) {
+        string table = $"{Member(set.Name)}Performers";
+        code.Append('\n').Append($"/** Performs each member of `{set.Name}`, one method per member. */\n");
+        code.Append($"export interface {set.Name}Performer {{\n");
+        foreach (var member in set.Members)
+            code.Append($"    {Member(member.Name)}(): void;\n");
+        code.Append("}\n");
+        code.Append($"const {table}: readonly ((performer: {set.Name}Performer) => void)[] = Object.freeze([\n");
+        foreach (var member in set.Members)
+            code.Append($"    (performer: {set.Name}Performer): void => {{ performer.{Member(member.Name)}(); }},\n");
+        code.Append("]);\n");
+        code.Append($"/** Forwards `value` to the matching method on `performer`. */\n");
+        code.Append($"export function perform{set.Name}(value: {set.Name}, performer: {set.Name}Performer): void {{\n");
+        code.Append($"    const handler = {table}[value.tag];\n");
+        code.Append("    if (handler === undefined)\n");
+        code.Append($"        throw new Error(`Unknown {set.Name} tag: ${{value.tag}}.`);\n");
+        code.Append("    handler(performer);\n");
+        code.Append("}\n");
+    }
+
+    /// Emits a generic visitor interface and frozen table-driven forwarding
+    /// function typed over every member of closed fixed set `set`.
+    private static void EmitSetVisitor(StringBuilder code, ContractSet set) {
+        string table = $"{Member(set.Name)}Visitors";
+        code.Append('\n').Append($"/** Visits each member of `{set.Name}` and returns a value, one method per member. */\n");
+        code.Append($"export interface {set.Name}Visitor<T> {{\n");
+        foreach (var member in set.Members)
+            code.Append($"    {Member(member.Name)}(): T;\n");
+        code.Append("}\n");
+        code.Append($"const {table}: readonly (<T>(visitor: {set.Name}Visitor<T>) => T)[] = Object.freeze([\n");
+        foreach (var member in set.Members)
+            code.Append($"    <T>(visitor: {set.Name}Visitor<T>): T => visitor.{Member(member.Name)}(),\n");
+        code.Append("]);\n");
+        code.Append($"/** Forwards `value` to the matching method on `visitor`. */\n");
+        code.Append($"export function visit{set.Name}<T>(value: {set.Name}, visitor: {set.Name}Visitor<T>): T {{\n");
+        code.Append($"    const handler = {table}[value.tag];\n");
+        code.Append("    if (handler === undefined)\n");
+        code.Append($"        throw new Error(`Unknown {set.Name} tag: ${{value.tag}}.`);\n");
+        code.Append("    return handler(visitor);\n");
+        code.Append("}\n");
     }
 
     private static void EmitRecord(StringBuilder code, ContractSchema schema, ContractRecord record,
@@ -271,22 +333,75 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Codec
 
+    /// Emits frozen English plural-form maps read from the String Catalog for
+    /// every counted fixed-set source used by this schema's text unions.
+    private static void EmitPluralTables(StringBuilder code, IReadOnlyList<LocalizedAccessor> accessors, StringCatalog catalog) {
+        foreach (var accessor in accessors) {
+            var set = accessor.Set;
+            int propertyIndex = set.Properties.ToList().FindIndex(property => property.Name == accessor.Property);
+            string table = PluralTableName(set, accessor.Property, accessor.Format);
+            code.Append('\n').Append($"const {table}: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({{\n");
+            foreach (var member in set.Members) {
+                if (member.Values[propertyIndex] is not LocalizedText text || text.Format != accessor.Format) continue;
+                code.Append($"    {member.Tag}: {PluralFormsLiteral(text.Text, catalog)},\n");
+            }
+            code.Append("});\n");
+        }
+    }
+
+    private static string PluralTableName(ContractSet set, string property, LocalizedFormat format) =>
+        $"{Member(set.Name)}{property}{format}Plurals";
+
+    private static string PluralFormsLiteral(string text, StringCatalog catalog) {
+        var forms = catalog.EnglishPlurals(text);
+        if (forms is null || forms.Count == 0) {
+            return $"Object.freeze({{ other: {StringLiteral(text)} }})";
+        }
+        var entries = new List<string>();
+        foreach (string category in StringCatalog.PluralCategories) {
+            if (forms.TryGetValue(category, out string? value)) {
+                entries.Add($"{category}: {StringLiteral(value)}");
+            }
+        }
+        if (!forms.ContainsKey("other")) {
+            entries.Add($"other: {StringLiteral(text)}");
+        }
+        return $"Object.freeze({{ {string.Join(", ", entries)} }})";
+    }
+
     /// Decodes a text-resolving union directly into English text.
     private static void EmitTextRootCodec(StringBuilder code, ContractSchema schema, ContractRoot root) {
-        code.Append('\n').Append($"export function read{root.Name}(reader: WireReader): string {{\n");
+        bool recursive = schema.IsRecursiveTextUnion(root);
+        if (recursive) {
+            code.Append('\n').Append($"export function read{root.Name}(reader: WireReader, depth = 0): string {{\n");
+            code.Append($"    if (depth > {ContractSchema.MaxTextDepth})\n");
+            code.Append($"        throw new Error(`{root.Name} nesting depth ${{depth}} exceeds maximum {ContractSchema.MaxTextDepth}.`);\n");
+        } else {
+            code.Append('\n').Append($"export function read{root.Name}(reader: WireReader): string {{\n");
+        }
         code.Append("    const tag = reader.readTag();\n    switch (tag) {\n");
         foreach (var textCase in schema.TextCases(root)) {
             switch (textCase) {
                 case LiteralTextCase literal:
                     code.Append($"        case {literal.Member.Tag}: return reader.readString();\n");
                     break;
-                case PlainSetTextCase { ChecksMember: true } plain:
-                    code.Append($"        case {plain.Member.Tag}: {{\n");
-                    code.Append($"            const value = read{plain.Set.Name}(reader);\n");
-                    code.Append($"            if (value.{Member(plain.Property)}.includes(\"{ContractSchema.CountPlaceholder}\") || value.{Member(plain.Property)}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                    code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {Member(plain.Property)}.`);\n");
-                    code.Append($"            return value.{Member(plain.Property)};\n        }}\n");
-                    break;
+                case PlainSetTextCase { ChecksMember: true } plain: {
+                        string prop = Member(plain.Property);
+                        bool nullable = IsPropertyNullable(plain.Set, plain.Property);
+                        code.Append($"        case {plain.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{plain.Set.Name}(reader);\n");
+                        if (nullable) {
+                            code.Append($"            const text = value.{prop};\n");
+                            code.Append($"            if (text === null || text.includes(\"{ContractSchema.CountPlaceholder}\") || text.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
+                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
+                            code.Append("            return text;\n        }\n");
+                        } else {
+                            code.Append($"            if (value.{prop}.includes(\"{ContractSchema.CountPlaceholder}\") || value.{prop}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
+                            code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {prop}.`);\n");
+                            code.Append($"            return value.{prop};\n        }}\n");
+                        }
+                        break;
+                    }
                 case PlainSetTextCase { Fallback: { } fallback } plain:
                     code.Append($"        case {plain.Member.Tag}: {{\n");
                     code.Append($"            const value = read{plain.Set.Name}(reader);\n");
@@ -295,21 +410,95 @@ internal static class TypeScriptEmitter {
                 case PlainSetTextCase plain:
                     code.Append($"        case {plain.Member.Tag}: return read{plain.Set.Name}(reader).{Member(plain.Property)};\n");
                     break;
-                case CountSetTextCase count:
-                    code.Append($"        case {count.Member.Tag}: {{\n");
-                    code.Append($"            const value = read{count.Set.Name}(reader);\n");
-                    code.Append("            const count = reader.readInt32();\n");
-                    code.Append($"            if (!value.{Member(count.Property)}.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
-                    code.Append($"                throw new Error(`{count.Set.Name} ${{value.name}} does not take a count.`);\n");
-                    code.Append($"            return value.{Member(count.Property)}.replace(\"{ContractSchema.CountPlaceholder}\", () => count.toLocaleString());\n        }}\n");
+                case CountSetTextCase count: {
+                        string table = PluralTableName(count.Set, count.Property, LocalizedFormat.Count);
+                        code.Append($"        case {count.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{count.Set.Name}(reader);\n");
+                        code.Append("            const count = reader.readInt32();\n");
+                        code.Append($"            const forms = {table}[value.tag];\n");
+                        code.Append("            if (forms === undefined)\n");
+                        code.Append($"                throw new Error(`{count.Set.Name} ${{value.name}} does not take a count.`);\n");
+                        code.Append("            return textFormat.plural(forms, count, [count]);\n        }\n");
+                        break;
+                    }
+                case OneTextSetTextCase one: {
+                        string prop = Member(one.Property);
+                        string nullGuard = IsPropertyNullable(one.Set, one.Property) ? "template === null || " : "";
+                        code.Append($"        case {one.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{one.Set.Name}(reader);\n");
+                        code.Append($"            const argument = {ReadTypeScriptTextArgument(one.Argument, root)};\n");
+                        code.Append($"            const template = value.{prop};\n");
+                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 1 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"                throw new Error(`{one.Set.Name} ${{value.name}} does not take a text argument.`);\n");
+                        code.Append("            return textFormat.format(template, [argument]);\n        }\n");
+                        break;
+                    }
+                case TwoTextSetTextCase two: {
+                        string prop = Member(two.Property);
+                        string nullGuard = IsPropertyNullable(two.Set, two.Property) ? "template === null || " : "";
+                        code.Append($"        case {two.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{two.Set.Name}(reader);\n");
+                        code.Append($"            const first = {ReadTypeScriptTextArgument(two.First, root)};\n");
+                        code.Append($"            const second = {ReadTypeScriptTextArgument(two.Second, root)};\n");
+                        code.Append($"            const template = value.{prop};\n");
+                        code.Append($"            if ({nullGuard}template.split(\"{ContractSchema.TextPlaceholder}\").length - 1 !== 2 || template.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                        code.Append($"                throw new Error(`{two.Set.Name} ${{value.name}} does not take two text arguments.`);\n");
+                        code.Append("            return textFormat.format(template, [first, second]);\n        }\n");
+                        break;
+                    }
+                case TextAndCountSetTextCase textAndCount: {
+                        string table = PluralTableName(textAndCount.Set, textAndCount.Property, LocalizedFormat.TextAndCount);
+                        code.Append($"        case {textAndCount.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{textAndCount.Set.Name}(reader);\n");
+                        code.Append($"            const argument = {ReadTypeScriptTextArgument(textAndCount.Argument, root)};\n");
+                        code.Append("            const count = reader.readInt32();\n");
+                        code.Append($"            const forms = {table}[value.tag];\n");
+                        code.Append("            if (forms === undefined)\n");
+                        code.Append($"                throw new Error(`{textAndCount.Set.Name} ${{value.name}} does not take text and a count.`);\n");
+                        code.Append("            return textFormat.plural(forms, count, [argument, count]);\n        }\n");
+                        break;
+                    }
+                case CountAndTextSetTextCase countAndText: {
+                        string table = PluralTableName(countAndText.Set, countAndText.Property, LocalizedFormat.CountAndText);
+                        code.Append($"        case {countAndText.Member.Tag}: {{\n");
+                        code.Append($"            const value = read{countAndText.Set.Name}(reader);\n");
+                        code.Append("            const count = reader.readInt32();\n");
+                        code.Append($"            const argument = {ReadTypeScriptTextArgument(countAndText.Argument, root)};\n");
+                        code.Append($"            const forms = {table}[value.tag];\n");
+                        code.Append("            if (forms === undefined)\n");
+                        code.Append($"                throw new Error(`{countAndText.Set.Name} ${{value.name}} does not take a count and text.`);\n");
+                        code.Append("            return textFormat.plural(forms, count, [count, argument]);\n        }\n");
+                        break;
+                    }
+                case DateTextCase date:
+                    code.Append($"        case {date.Member.Tag}: {{\n");
+                    code.Append("            const date = reader.readDate();\n");
+                    code.Append($"            const style = read{date.StyleSet.Name}(reader);\n");
+                    code.Append("            return textFormat.date(date, style);\n        }\n");
                     break;
-                case NamedSetTextCase named:
-                    code.Append($"        case {named.Member.Tag}: {{\n");
-                    code.Append($"            const value = read{named.Set.Name}(reader);\n");
-                    code.Append("            const argument = reader.readString();\n");
-                    code.Append($"            if (!value.{Member(named.Property)}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
-                    code.Append($"                throw new Error(`{named.Set.Name} ${{value.name}} does not take a text argument.`);\n");
-                    code.Append($"            return value.{Member(named.Property)}.replace(\"{ContractSchema.TextPlaceholder}\", () => argument);\n        }}\n");
+                case ByteSizeTextCase size:
+                    code.Append($"        case {size.Member.Tag}: {{\n");
+                    code.Append("            const bytes = reader.readInt64();\n");
+                    code.Append($"            const style = read{size.StyleSet.Name}(reader);\n");
+                    code.Append("            return textFormat.byteSize(bytes, style);\n        }\n");
+                    break;
+                case DurationTextCase duration:
+                    code.Append($"        case {duration.Member.Tag}: {{\n");
+                    code.Append("            const duration = reader.readDuration();\n");
+                    code.Append($"            const style = read{duration.StyleSet.Name}(reader);\n");
+                    code.Append("            return textFormat.duration(duration, style);\n        }\n");
+                    break;
+                case NumberTextCase number:
+                    code.Append($"        case {number.Member.Tag}: {{\n");
+                    code.Append("            const value = reader.readDouble();\n");
+                    code.Append($"            const style = read{number.StyleSet.Name}(reader);\n");
+                    code.Append("            return textFormat.number(value, style);\n        }\n");
+                    break;
+                case JoinedTextCase joined:
+                    code.Append($"        case {joined.Member.Tag}: {{\n");
+                    code.Append($"            const style = read{joined.StyleSet.Name}(reader);\n");
+                    code.Append($"            const parts = reader.readList(() => read{root.Name}(reader, depth + 1));\n");
+                    code.Append("            return textFormat.join(style, parts);\n        }\n");
                     break;
                 default:
                     throw new ContractSchemaException($"Unknown text case {textCase}.");
@@ -317,6 +506,13 @@ internal static class TypeScriptEmitter {
         }
         code.Append($"        default: throw new Error(`Unknown {root.Name} tag ${{tag}}.`);\n    }}\n}}\n");
     }
+
+    private static string ReadTypeScriptTextArgument(TextArgument argument, ContractRoot root) => argument.IsRecursive
+        ? $"read{root.Name}(reader, depth + 1)"
+        : "reader.readString()";
+
+    private static bool IsPropertyNullable(ContractSet set, string property) =>
+        set.Properties.First(candidate => candidate.Name == property).Type is OptionalField;
 
     private static void EmitRootCodec(StringBuilder code, ContractSchema schema, ContractRoot root) {
         var members = schema.Members(root);
@@ -355,9 +551,14 @@ internal static class TypeScriptEmitter {
         code.Append("    switch (question.$kind) {\n");
         foreach (var member in members) {
             code.Append($"        case \"{member.Name}\": {{\n");
-            code.Append($"            const answer = value as {root.Name}Answers[\"{member.Name}\"];\n");
-            code.Append(Write(member.Answer!, "answer", "            ", "answer", null, seeds: false));
-            code.Append("            break;\n        }\n");
+            if (schema.IsReceiveOnly(member.Answer!)) {
+                code.Append($"            throw new Error(\"{member.Name} answer is receive-only and cannot be written.\");\n");
+            } else {
+                code.Append($"            const answer = value as {root.Name}Answers[\"{member.Name}\"];\n");
+                code.Append(Write(member.Answer!, "answer", "            ", "answer", null, seeds: false));
+                code.Append("            break;\n");
+            }
+            code.Append("        }\n");
         }
         code.Append($"        default: throw new Error(`Not a contract {root.Name}: ${{(question as {{ $kind: string }}).$kind}}.`);\n    }}\n}}\n");
     }

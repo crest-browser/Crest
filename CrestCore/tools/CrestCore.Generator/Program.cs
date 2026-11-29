@@ -4,7 +4,7 @@ namespace CrestCore.Generator;
 
 /// Generates the contract codecs and models from the C# contract records.
 ///
-/// `dotnet run --project CrestCore/tools/CrestCore.Generator [-- --check] [--root PATH]`
+/// `dotnet run --project CrestCore/tools/CrestCore.Generator [-- --check] [--root PATH] [--catalog PATH]`
 /// writes the C# codec, the two Swift files, the C tag header, the C++
 /// engine codec and the desktop interface's TypeScript models and codec. With `--check` it writes nothing and fails when any output is
 /// stale. Either way it fails when a Swift source other than its own calls a
@@ -15,6 +15,7 @@ internal static class Program {
 
     private const string CheckOption = "--check";
     private const string RootOption = "--root";
+    private const string CatalogOption = "--catalog";
 
     #endregion
 
@@ -24,6 +25,7 @@ internal static class Program {
         bool check = args.Contains(CheckOption);
         try {
             string root = RepositoryRoot(args);
+            var catalog = StringCatalog.Load(CatalogPath(args, root));
             var schema = ContractSchema.Load(typeof(Intent).Assembly);
             var outputs = new Dictionary<string, string> {
                 ["CrestCore/src/CrestCore.Native/Generated/ContractCodec.g.cs"] = CSharpCodecEmitter.Emit(schema),
@@ -31,7 +33,7 @@ internal static class Program {
                 ["CrestShared/Infrastructure/Core/Generated/CoreCodec.generated.swift"] = SwiftEmitter.EmitCodec(schema),
                 ["CrestContracts/include/crest_contracts.h"] = CHeaderEmitter.Emit(schema),
                 ["CrestContracts/include/crest_engine_contract.h"] = CppCodecEmitter.Emit(schema.Engine),
-                ["CrestDesktop/ui/packages/contracts/src/contracts.generated.ts"] = TypeScriptEmitter.Emit(schema)
+                ["CrestDesktop/ui/packages/contracts/src/contracts.generated.ts"] = TypeScriptEmitter.Emit(schema, catalog)
             };
             int result = check ? Check(root, outputs) : Write(root, outputs);
             var sources = SwiftSources(root, outputs.Keys).ToList();
@@ -90,6 +92,14 @@ internal static class Program {
         for (var directory = new DirectoryInfo(Environment.CurrentDirectory); directory is not null; directory = directory.Parent)
             if (Directory.Exists(Path.Combine(directory.FullName, "CrestContracts", "include"))) return directory.FullName;
         throw new ContractSchemaException("Cannot find the repository root; pass --root.");
+    }
+
+    /// The `--catalog` argument, or the repository's `Localizable.xcstrings`.
+    private static string CatalogPath(string[] args, string root) {
+        int index = Array.IndexOf(args, CatalogOption);
+        if (index < 0) return Path.Combine(root, "CrestShared", "Resources", "Localizable.xcstrings");
+        if (index + 1 >= args.Length) throw new ContractSchemaException("Missing path after --catalog.");
+        return Path.GetFullPath(args[index + 1]);
     }
 
     #endregion

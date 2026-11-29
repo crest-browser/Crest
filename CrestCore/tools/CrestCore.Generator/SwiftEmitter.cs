@@ -160,7 +160,11 @@ internal static class SwiftEmitter {
         }
 
         if (schema.Sets.Count > 0) code.Append("\n// MARK: - Fixed sets\n");
-        foreach (var set in schema.Sets) EmitSet(code, set);
+        foreach (var set in schema.Sets) {
+            EmitSet(code, set);
+            if (set.HasPerformer) EmitSetPerformer(code, set);
+            if (set.HasVisitor) EmitSetVisitor(code, set);
+        }
 
         var observed = schema.Records.Where(record => record.IsObserved).ToList();
         if (observed.Count > 0) code.Append("\n// MARK: - Observed models\n");
@@ -436,6 +440,48 @@ internal static class SwiftEmitter {
         code.Append("        }\n    }\n}\n");
     }
 
+    /// Emits a main-actor performer protocol and exhaustive forwarding method
+    /// for a closed fixed set, with no default branch that hides a member.
+    private static void EmitSetPerformer(StringBuilder code, ContractSet set) {
+        code.Append('\n').Append($"/// Performs each member of `{set.Name}`, one method per member so a member added in\n");
+        code.Append("/// the core fails to compile until every platform handles it.\n");
+        code.Append("@MainActor\n");
+        code.Append($"protocol {set.Name}Performer {{\n");
+        foreach (var member in set.Members)
+            code.Append($"    func {Local(member.Name)}()\n");
+        code.Append("}\n");
+        code.Append('\n').Append($"extension {set.Name} {{\n");
+        code.Append("    /// Forwards this member to the matching method on `performer`.\n");
+        code.Append($"    @MainActor func perform(on performer: any {set.Name}Performer) {{\n");
+        code.Append("        switch tag {\n");
+        foreach (var member in set.Members)
+            code.Append($"        case Self.{Local(member.Name)}.tag: performer.{Local(member.Name)}()\n");
+        code.Append($"        default: preconditionFailure(\"Unknown {set.Name} tag \\(tag)\")\n");
+        code.Append("        }\n    }\n}\n");
+    }
+
+    /// Emits a generic main-actor visitor protocol and exhaustive forwarding
+    /// method for a closed fixed set, returning the visitor's result with no
+    /// default branch that hides a member.
+    private static void EmitSetVisitor(StringBuilder code, ContractSet set) {
+        code.Append('\n').Append($"/// Visits each member of `{set.Name}` and returns a value, one method per member so\n");
+        code.Append("/// a member added in the core fails to compile until every platform handles it.\n");
+        code.Append("@MainActor\n");
+        code.Append($"protocol {set.Name}Visitor<Result> {{\n");
+        code.Append("    associatedtype Result\n");
+        foreach (var member in set.Members)
+            code.Append($"    func {Local(member.Name)}() -> Result\n");
+        code.Append("}\n");
+        code.Append('\n').Append($"extension {set.Name} {{\n");
+        code.Append("    /// Forwards this member to the matching method on `visitor`.\n");
+        code.Append($"    @MainActor func visit<V: {set.Name}Visitor>(with visitor: V) -> V.Result {{\n");
+        code.Append("        switch tag {\n");
+        foreach (var member in set.Members)
+            code.Append($"        case Self.{Local(member.Name)}.tag: visitor.{Local(member.Name)}()\n");
+        code.Append($"        default: preconditionFailure(\"Unknown {set.Name} tag \\(tag)\")\n");
+        code.Append("        }\n    }\n}\n");
+    }
+
     /// A record that holds a password, itself or through its fields, names none
     /// when it is printed, logged or dumped: its text shows its name and each
     /// list's count and nothing else of its values, and its mirror has no
@@ -621,12 +667,21 @@ internal static class SwiftEmitter {
             code.Append("    }\n\n    func encode(into writer: inout WireWriter) {\n        writer.writeEnum(tag)\n    }\n}\n");
         }
         EmitLocalizedAccessors(code, schema);
+        EmitTextStyleHelpers(code, schema);
         return code.ToString();
     }
 
     /// Decodes a text-resolving union directly into a localized `String`.
     private static void EmitTextDecoder(StringBuilder code, ContractSchema schema, ContractRoot root) {
-        code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader) throws(WireError) -> String {{\n");
+        bool recursive = schema.IsRecursiveTextUnion(root);
+        if (recursive) {
+            code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader, depth: Int = 0) throws(WireError) -> String {{\n");
+            code.Append($"        guard depth <= {ContractSchema.MaxTextDepth} else {{\n");
+            code.Append($"            throw WireError.malformed(\"{root} nesting depth \\(depth) exceeds maximum {ContractSchema.MaxTextDepth}\")\n");
+            code.Append("        }\n");
+        } else {
+            code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader) throws(WireError) -> String {{\n");
+        }
         code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
         foreach (var textCase in schema.TextCases(root)) {
             switch (textCase) {
@@ -653,11 +708,70 @@ internal static class SwiftEmitter {
                     code.Append("            let count = try reader.readInt()\n");
                     code.Append($"            return try value.localized{count.Property}(count: count)\n");
                     break;
-                case NamedSetTextCase named:
-                    code.Append($"        case {named.Member.Tag}:\n");
-                    code.Append($"            let value = try {named.Set.Name}(from: &reader)\n");
-                    code.Append("            let argument = try reader.readString()\n");
-                    code.Append($"            return try value.localized{named.Property}(argument: argument)\n");
+                case OneTextSetTextCase one:
+                    code.Append($"        case {one.Member.Tag}:\n");
+                    code.Append($"            let value = try {one.Set.Name}(from: &reader)\n");
+                    code.Append($"            let argument = {ReadSwiftTextArgument(one.Argument, root)}\n");
+                    code.Append($"            return try value.localized{one.Property}(argument: argument)\n");
+                    break;
+                case TwoTextSetTextCase two:
+                    code.Append($"        case {two.Member.Tag}:\n");
+                    code.Append($"            let value = try {two.Set.Name}(from: &reader)\n");
+                    code.Append($"            let first = {ReadSwiftTextArgument(two.First, root)}\n");
+                    code.Append($"            let second = {ReadSwiftTextArgument(two.Second, root)}\n");
+                    code.Append($"            return try value.localized{two.Property}(first: first, second: second)\n");
+                    break;
+                case TextAndCountSetTextCase textAndCount:
+                    code.Append($"        case {textAndCount.Member.Tag}:\n");
+                    code.Append($"            let value = try {textAndCount.Set.Name}(from: &reader)\n");
+                    code.Append($"            let argument = {ReadSwiftTextArgument(textAndCount.Argument, root)}\n");
+                    code.Append("            let count = try reader.readInt()\n");
+                    code.Append($"            return try value.localized{textAndCount.Property}(argument: argument, count: count)\n");
+                    break;
+                case CountAndTextSetTextCase countAndText:
+                    code.Append($"        case {countAndText.Member.Tag}:\n");
+                    code.Append($"            let value = try {countAndText.Set.Name}(from: &reader)\n");
+                    code.Append("            let count = try reader.readInt()\n");
+                    code.Append($"            let argument = {ReadSwiftTextArgument(countAndText.Argument, root)}\n");
+                    code.Append($"            return try value.localized{countAndText.Property}(count: count, argument: argument)\n");
+                    break;
+                case DateTextCase date:
+                    code.Append($"        case {date.Member.Tag}:\n");
+                    code.Append("            let date = try reader.readDate()\n");
+                    code.Append($"            let style = try {date.StyleSet.Name}(from: &reader)\n");
+                    code.Append("            return style.format(date)\n");
+                    break;
+                case ByteSizeTextCase size:
+                    code.Append($"        case {size.Member.Tag}:\n");
+                    code.Append("            let bytes = try reader.readInt64()\n");
+                    code.Append($"            let style = try {size.StyleSet.Name}(from: &reader)\n");
+                    code.Append("            return bytes.formatted(.byteCount(style: style.isBinary ? .binary : .file))\n");
+                    break;
+                case DurationTextCase duration:
+                    code.Append($"        case {duration.Member.Tag}:\n");
+                    code.Append("            let duration = try reader.readDouble()\n");
+                    code.Append("            guard duration.isFinite else {\n");
+                    code.Append("                throw WireError.malformed(\"a duration is not finite\")\n");
+                    code.Append("            }\n");
+                    code.Append($"            let style = try {duration.StyleSet.Name}(from: &reader)\n");
+                    code.Append("            return style.format(duration)\n");
+                    break;
+                case NumberTextCase number:
+                    code.Append($"        case {number.Member.Tag}:\n");
+                    code.Append("            let value = try reader.readDouble()\n");
+                    code.Append($"            let style = try {number.StyleSet.Name}(from: &reader)\n");
+                    code.Append("            return style.format(value)\n");
+                    break;
+                case JoinedTextCase joined:
+                    code.Append($"        case {joined.Member.Tag}:\n");
+                    code.Append($"            let style = try {joined.StyleSet.Name}(from: &reader)\n");
+                    code.Append("            let partsCount = try reader.readCount()\n");
+                    code.Append("            var parts: [String] = []\n");
+                    code.Append("            parts.reserveCapacity(partsCount)\n");
+                    code.Append("            for _ in 0..<partsCount {\n");
+                    code.Append($"                parts.append(try decode{root}(from: &reader, depth: depth + 1))\n");
+                    code.Append("            }\n");
+                    code.Append("            return try style.join(parts)\n");
                     break;
                 default:
                     throw new ContractSchemaException($"Unknown text case {textCase}.");
@@ -665,6 +779,10 @@ internal static class SwiftEmitter {
         }
         code.Append($"        default:\n            throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n");
     }
+
+    private static string ReadSwiftTextArgument(TextArgument argument, ContractRoot root) => argument.IsRecursive
+        ? $"try decode{root}(from: &reader, depth: depth + 1)"
+        : "try reader.readString()";
 
     /// Emits `String(localized:)` accessors on each fixed set that carries
     /// formatted or mixed-format sources for a text-resolving union, so Xcode
@@ -687,7 +805,7 @@ internal static class SwiftEmitter {
                         code.Append($"    func localizedPlain{accessor.Property}() throws(WireError) -> String {{\n");
                         code.Append("        switch tag {\n");
                         foreach (var (member, text) in matching)
-                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, null)}\n");
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [])}\n");
                         code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) has no plain {Naming.SwiftMember(accessor.Property)}\")\n");
                         code.Append("        }\n    }\n");
                         break;
@@ -695,7 +813,7 @@ internal static class SwiftEmitter {
                         code.Append($"    func localized{accessor.Property}(count: Int) throws(WireError) -> String {{\n");
                         code.Append("        switch tag {\n");
                         foreach (var (member, text) in matching)
-                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, ("count", ContractSchema.CountPlaceholder))}\n");
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("count", ContractSchema.CountPlaceholder)])}\n");
                         code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take a count\")\n");
                         code.Append("        }\n    }\n");
                         break;
@@ -703,8 +821,32 @@ internal static class SwiftEmitter {
                         code.Append($"    func localized{accessor.Property}(argument: String) throws(WireError) -> String {{\n");
                         code.Append("        switch tag {\n");
                         foreach (var (member, text) in matching)
-                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, ("argument", ContractSchema.TextPlaceholder))}\n");
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("argument", ContractSchema.TextPlaceholder)])}\n");
                         code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take a text argument\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.TextPair:
+                        code.Append($"    func localized{accessor.Property}(first: String, second: String) throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("first", ContractSchema.TextPlaceholder), ("second", ContractSchema.TextPlaceholder)])}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take two text arguments\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.TextAndCount:
+                        code.Append($"    func localized{accessor.Property}(argument: String, count: Int) throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("argument", ContractSchema.TextPlaceholder), ("count", ContractSchema.CountPlaceholder)])}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take text and a count\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.CountAndText:
+                        code.Append($"    func localized{accessor.Property}(count: Int, argument: String) throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("count", ContractSchema.CountPlaceholder), ("argument", ContractSchema.TextPlaceholder)])}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take a count and text\")\n");
                         code.Append("        }\n    }\n");
                         break;
                 }
@@ -713,13 +855,107 @@ internal static class SwiftEmitter {
         }
     }
 
-    private static string LocalizedStringCall(LocalizedText text, (string Variable, string Placeholder)? interpolation) {
+    /// Emits Foundation format-style helpers on the text style fixed sets used
+    /// by this schema's text-resolving unions.
+    private static void EmitTextStyleHelpers(StringBuilder code, ContractSchema schema) {
+        var cases = schema.Roots.Where(root => root.ResolvesToText).SelectMany(schema.TextCases).ToList();
+        if (cases.OfType<DateTextCase>().Any()) {
+            code.Append("""
+
+                extension DateTextStyle {
+                    func format(_ date: Date) -> String {
+                        var style = Date.FormatStyle.dateTime
+                        if includesYear {
+                            style = style.year()
+                        }
+                        switch month {
+                        case .none:
+                            break
+                        case .wide:
+                            style = style.month(.wide)
+                        case .abbreviated:
+                            style = style.month(.abbreviated)
+                        case .numeric:
+                            style = style.month(.defaultDigits)
+                        }
+                        if includesDay {
+                            style = style.day()
+                        }
+                        if includesTime {
+                            style = style.hour().minute()
+                        }
+                        return date.formatted(style)
+                    }
+                }
+
+                """);
+        }
+        if (cases.OfType<DurationTextCase>().Any()) {
+            code.Append("""
+
+                extension DurationTextStyle {
+                    func format(_ seconds: TimeInterval) -> String {
+                        Duration.seconds(seconds).formatted(
+                            .units(allowed: [.hours, .minutes, .seconds], width: .abbreviated, maximumUnitCount: maximumUnitCount)
+                        )
+                    }
+                }
+
+                """);
+        }
+        if (cases.OfType<NumberTextCase>().Any()) {
+            code.Append("""
+
+                extension NumberTextStyle {
+                    func format(_ value: Double) -> String {
+                        if isPercent {
+                            return value.formatted(.percent.precision(.fractionLength(0...maximumFractionDigits)))
+                        }
+                        return value.formatted(.number.precision(.fractionLength(0...maximumFractionDigits)))
+                    }
+                }
+
+                """);
+        }
+        if (cases.OfType<JoinedTextCase>().Any()) {
+            code.Append("""
+
+                extension TextJoinStyle {
+                    func join(_ parts: [String]) throws(WireError) -> String {
+                        let nonEmpty = parts.filter { !$0.isEmpty }
+                        guard let first = nonEmpty.first else {
+                            return ""
+                        }
+                        if nonEmpty.count == 1 {
+                            return first
+                        }
+                        if isConjunction {
+                            return nonEmpty.formatted(.list(type: .and))
+                        }
+                        var result = first
+                        for part in nonEmpty.dropFirst() {
+                            result = try localizedSeparatorFormat(first: result, second: part)
+                        }
+                        return result
+                    }
+                }
+
+                """);
+        }
+    }
+
+    private static string LocalizedStringCall(LocalizedText text, IReadOnlyList<(string Variable, string Placeholder)> interpolations) {
         string literal = StringLiteral(text.Text);
-        if (interpolation is { } slot)
-            literal = literal.Replace(slot.Placeholder, $"\\({slot.Variable})", StringComparison.Ordinal);
+        foreach (var (variable, placeholder) in interpolations)
+            literal = ReplaceFirst(literal, placeholder, $"\\({variable})");
         return text.Comment is { } comment
             ? $"String(localized: {literal}, comment: {StringLiteral(comment)})"
             : $"String(localized: {literal})";
+    }
+
+    private static string ReplaceFirst(string text, string search, string replacement) {
+        int index = text.IndexOf(search, StringComparison.Ordinal);
+        return index < 0 ? text : string.Concat(text.AsSpan(0, index), replacement, text.AsSpan(index + search.Length));
     }
 
     /// A seed crosses the wire as its fields alone, with seeds in them.
