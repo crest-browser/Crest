@@ -29,7 +29,13 @@ import {
     WorkspaceKind,
     type WorkspaceOpened,
 } from "@crest/contracts";
-import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@crest/core-client";
+import {
+    CoreRejection,
+    CrestCore,
+    DevSocketTransport,
+    type EngineBindingHandler,
+    ShellTransport,
+} from "@crest/core-client";
 
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
@@ -161,14 +167,24 @@ export async function boot(bridgeUrl: string): Promise<Session> {
     } else {
         windowId = crypto.randomUUID();
         bridge = new DevSocketTransport(bridgeUrl);
-        const binding = guests ?? (engine = new DevEngine());
+        let binding: EngineBindingHandler = guests ?? (engine = new DevEngine());
+        const address = new URLSearchParams(location.search);
+        development = engine && DevelopmentWorkspace.chosenBy(address);
+        // Only the snapshot harness loads the stand-in that raises engine prompts.
+        if (engine && address.has("promptSnapshotFixture")) {
+            const { PromptSnapshotFixture } = await import("./dev-engine/PromptSnapshotFixture");
+            binding = PromptSnapshotFixture.install(engine);
+            if (address.has("promptSnapshotPrivate")) {
+                development = null;
+                workspaceKind = WorkspaceKind.private;
+            }
+        }
         // The development engine answers what the interface asks its pages
         // directly, opens the workspace the address asks for, and holds back
         // what the core sends by the delay the address asks for; the
         // comparison's guests do none of these.
-        const delay = AnswerDelay.chosenBy(new URLSearchParams(location.search));
+        const delay = AnswerDelay.chosenBy(address);
         core = await CrestCore.start(engine?.carrying(bridge, delay) ?? bridge, configuration);
-        development = engine && DevelopmentWorkspace.chosenBy(new URLSearchParams(location.search));
         await core.registerEngine(
             {
                 kind: EngineKind.chromium,
