@@ -403,11 +403,6 @@
       "count": 1
     }
   },
-  "app/src/settings/SoftwareUpdateGroup.svelte": {
-    "crest/no-string-comparison": {
-      "count": 6
-    }
-  },
   "app/src/settings/SpaceAppearance/IconPicker.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -998,32 +993,6 @@
   "app/src/shell/split-drop.ts": {
     "crest/no-module-functions": {
       "count": 4
-    }
-  },
-  "app/src/software-update.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 11
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 12
-    },
-    "crest/class-regions": {
-      "count": 23
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 6
-    },
-    "crest/no-string-comparison": {
-      "count": 13
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "app/src/spaces/SpaceContentStrip/SpaceContentStrip.svelte": {

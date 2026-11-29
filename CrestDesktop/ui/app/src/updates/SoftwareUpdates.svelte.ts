@@ -1,0 +1,329 @@
+import {
+    ChooseUpdateCandidate,
+    DevicePlatform,
+    TextFormat,
+    ToastNotice,
+    UpdateChannel,
+    UpdateChannels,
+    type UpdateChannelSelection,
+    UpdateCommand,
+    UpdateFailure,
+    UpdateIsNewer,
+    UpdateLabel,
+} from "@crest/contracts";
+import type { CrestCore, ShellTransport, ShellUpdateSettings } from "@crest/core-client";
+
+import { notices } from "../notices";
+import type { Choice } from "../settings/controls";
+import { Appcast, type UpdateRelease } from "./Appcast";
+import { UpdateFeed } from "./UpdateFeed";
+import { UpdatePhase } from "./UpdatePhase";
+import { UpdatePreferences } from "./UpdatePreferences";
+
+// #region Types
+
+/** What the updates read from the shell: the installed build's settings, its feeds, and the installer. */
+export type UpdateShell = Pick<ShellTransport, "updateSettings" | "updateFeed" | "installUpdate" | "onUpdateProgress">;
+
+/** The installed build and what reads its updates, once the shell has said it is installed. */
+interface InstalledUpdates {
+    readonly shell: UpdateShell;
+    readonly core: CrestCore;
+    readonly settings: ShellUpdateSettings;
+    readonly channels: UpdateChannelSelection;
+}
+
+// #endregion
+
+/**
+ * The updates of an installed Crest for Windows, as BrowserSoftwareUpdateService
+ * keeps the Mac's: whether it checks by itself, the channel it follows, and
+ * where an update stands. The core decides the channel (`UpdateChannels`),
+ * which release a feed offers (`ChooseUpdateCandidate`) and, asked again
+ * just before an install, whether it is still newer (`UpdateIsNewer`); this
+ * keeps the transport, the feed's parser, the schedule and the bytes. The
+ * feed is the one the installed build's update.json names, read through the
+ * shell; the shell downloads a release, checks it is as long as the feed
+ * said and carries the signature of the key Crest's releases are signed
+ * with, and only then runs its installer, which opens Crest again.
+ */
+export class SoftwareUpdates {
+    // #region Static Variables
+
+    /** Sparkle's scheduled check, as the Mac's SUScheduledCheckInterval sets it. */
+    private static readonly checkInterval = 60 * 60 * 1000;
+
+    /** A launch checks once it has settled, unless a check ran within the interval. */
+    private static readonly launchDelay = 30 * 1000;
+
+    /** A scheduled check that found another check or an update under way tries again after this long. */
+    private static readonly skippedCheckDelay = 5 * 60 * 1000;
+
+    private static readonly platform = DevicePlatform.windows;
+    private static readonly textFormat = new TextFormat();
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly preferences: UpdatePreferences;
+    private readonly announced: Set<bigint>;
+    private installed = $state.raw<InstalledUpdates | null>(null);
+    private current = $state.raw<UpdatePhase>(UpdatePhase.idle);
+    private automatic = $state(true);
+    private timer: ReturnType<typeof setTimeout> | null;
+
+    /**
+     * Advances when the channel changes or an install starts, so a check that
+     * was asking the feed or the core then applies nothing it finds.
+     */
+    private generation: number;
+
+    /** Whether this Crest is installed, so it can update. */
+    public get isEnabled(): boolean {
+        return this.installed !== null;
+    }
+
+    public get phase(): UpdatePhase {
+        return this.current;
+    }
+
+    public get checksAutomatically(): boolean {
+        return this.automatic;
+    }
+
+    /** The channel the updates follow, or null where nothing is followed. */
+    public get channel(): UpdateChannel | null {
+        return this.installed?.channels.followed ?? null;
+    }
+
+    /** The channels the picker offers. */
+    public get channels(): readonly UpdateChannel[] {
+        return this.installed?.channels.offered ?? [];
+    }
+
+    /** The picker's choices, each offered channel by its title. */
+    public get channelChoices(): readonly Choice<UpdateChannel | null>[] {
+        return this.channels.map((channel) => ({ value: channel, label: channel.title }));
+    }
+
+    /** Whether there is a channel to choose: with one offered, the picker is left out. */
+    public get offersChoice(): boolean {
+        return this.channels.length > 1;
+    }
+
+    /** The note under the group: the followed channel's guidance, or why a copy never installed cannot update. */
+    public get guidance(): string {
+        return this.channel?.guidance ?? UpdateLabel.uninstalled.text;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    public constructor() {
+        this.preferences = new UpdatePreferences();
+        this.announced = new Set();
+        this.timer = null;
+        this.generation = 0;
+        this.automatic = this.preferences.checksAutomatically;
+    }
+
+    // #endregion
+
+    // #region Actions - Launch
+
+    /**
+     * Reads this build's update settings from the shell and asks the core
+     * which channel it follows; `automatic` starts the scheduled checks.
+     */
+    public async start(shell: UpdateShell, core: CrestCore, automatic: boolean): Promise<void> {
+        const settings = await shell.updateSettings().catch(() => null);
+        shell.onUpdateProgress = (received, total): void => {
+            this.current = this.current.progressed(received, total);
+        };
+        if (settings) {
+            const packaged = UpdateChannel.named(settings.channel) ?? null;
+            const channels = await core.query(
+                UpdateChannels({
+                    platform: SoftwareUpdates.platform,
+                    published: UpdateFeed.published,
+                    packaged,
+                    previouslyPackaged: this.preferences.packagedChannel,
+                    saved: this.preferences.channel,
+                    fallback: UpdateChannel.development,
+                }),
+            );
+            this.preferences.setPackagedChannel(packaged);
+            if (channels.forgetsSaved) this.preferences.setChannel(null);
+            this.installed = { shell, core, settings, channels };
+        }
+        if (automatic) this.schedule(SoftwareUpdates.launchDelay);
+    }
+
+    // #endregion
+
+    // #region Actions - Choices
+
+    public setChecksAutomatically(checks: boolean): void {
+        this.preferences.setChecksAutomatically(checks);
+        this.automatic = checks;
+        this.schedule(0);
+    }
+
+    /** Follows `channel`, as the Update channel picker chooses it. */
+    public async setChannel(channel: UpdateChannel | null): Promise<void> {
+        const installed = this.installed;
+        if (!installed || !channel || !installed.channels.offered.includes(channel)) return;
+        this.preferences.setChannel(channel);
+        // An update found on another channel is no longer this one's, nor is what a check still asking that channel finds.
+        const generation = ++this.generation;
+        if (!this.current.isInstalling) this.current = UpdatePhase.idle;
+        const packaged = UpdateChannel.named(installed.settings.channel) ?? null;
+        const channels = await installed.core.query(
+            UpdateChannels({
+                platform: SoftwareUpdates.platform,
+                published: UpdateFeed.published,
+                packaged,
+                previouslyPackaged: packaged,
+                saved: channel,
+                fallback: UpdateChannel.development,
+            }),
+        );
+        if (generation !== this.generation) return;
+        this.installed = { ...installed, channels };
+    }
+
+    // #endregion
+
+    // #region Actions - Commands
+
+    /** Puts a settled outcome away, as the Mac's Dismiss does. */
+    public dismiss(): void {
+        if (this.current.step.offers.includes(UpdateCommand.dismiss)) this.current = UpdatePhase.idle;
+    }
+
+    /**
+     * Asks the feed for an update, as the person's Check for Updates… does.
+     * Answers whether it asked: none does while another check or an update is under way.
+     */
+    public async check(automatic = false): Promise<boolean> {
+        const installed = this.installed;
+        const channel = installed?.channels.followed;
+        if (!installed || !channel || this.current.step.isWorking) return false;
+        if (!automatic) this.current = UpdatePhase.checking;
+        this.preferences.setLastCheck(Date.now());
+        const generation = this.generation;
+        const feed = await installed.shell.updateFeed(UpdateFeed.of(channel).name).catch(() => null);
+        // Another channel, or an install that started meanwhile, has made this answer stale.
+        if (generation !== this.generation) return true;
+        const releases = feed === null ? null : Appcast.releasesIn(feed);
+        if (releases === null) {
+            if (!automatic) this.current = UpdatePhase.failed(UpdateFailure.unreachable);
+            return true;
+        }
+        const release = await this.newest(installed, channel, releases);
+        if (generation !== this.generation) return true;
+        if (!release) {
+            if (!automatic) this.current = UpdatePhase.upToDate;
+            return true;
+        }
+        this.current = UpdatePhase.available(release);
+        if (automatic && !this.announced.has(release.build)) {
+            this.announced.add(release.build);
+            notices.post({
+                message: SoftwareUpdates.textFormat.format(ToastNotice.updateAvailable.text, [release.version]),
+                symbol: ToastNotice.updateAvailable.symbol,
+            });
+        }
+        return true;
+    }
+
+    /**
+     * Downloads the offered release, which the shell checks against the key
+     * Crest's releases are signed with, then installs it: Crest quits for the
+     * installer, which opens it again. The core is asked once more, with the
+     * build the shell reads now, whether the release is newer; the shell is
+     * asked to install nothing the core refused.
+     */
+    public async install(): Promise<void> {
+        const installed = this.installed;
+        const release = this.current.release;
+        if (!installed || !release || !this.current.step.offers.includes(UpdateCommand.install)) return;
+        // Downloading offers no Install, so a second press asks nothing; a check still out applies nothing.
+        this.generation += 1;
+        this.current = UpdatePhase.downloading(release);
+        const settings = (await installed.shell.updateSettings().catch(() => null)) ?? installed.settings;
+        const newer = await installed.core.query(
+            UpdateIsNewer({
+                platform: SoftwareUpdates.platform,
+                runningBuild: BigInt(settings.build),
+                runningVersion: settings.version,
+                offeredBuild: release.build,
+                offeredVersion: release.version,
+            }),
+        );
+        if (!newer) {
+            this.current = UpdatePhase.upToDate;
+            return;
+        }
+        const outcome = await installed.shell
+            .installUpdate(release.url, release.length, release.signature)
+            .catch(() => ({ result: "failed", reason: "unavailable" }) as const);
+        this.current =
+            "reason" in outcome
+                ? UpdatePhase.failed(UpdateFailure.named(outcome.reason) ?? UpdateFailure.unavailable)
+                : UpdatePhase.installing(release);
+    }
+
+    /** The release the core offers of `releases`, or null when none is newer. */
+    private async newest(
+        installed: InstalledUpdates,
+        channel: UpdateChannel,
+        releases: readonly UpdateRelease[],
+    ): Promise<UpdateRelease | null> {
+        const choice = await installed.core.query(
+            ChooseUpdateCandidate({
+                platform: SoftwareUpdates.platform,
+                channel,
+                runningBuild: BigInt(installed.settings.build),
+                runningVersion: installed.settings.version,
+                candidates: releases.map((release) => ({
+                    build: release.build,
+                    version: release.version,
+                    tag: release.tag,
+                })),
+            }),
+        );
+        return choice.index === null ? null : (releases[choice.index] ?? null);
+    }
+
+    // #endregion
+
+    // #region Actions - Schedule
+
+    /** Schedules the next automatic check, an interval after the last one and no sooner than `soonest`. */
+    private schedule(soonest: number): void {
+        if (this.timer) clearTimeout(this.timer);
+        this.timer = null;
+        if (!this.automatic || !this.installed) return;
+        const due = Math.max(this.preferences.lastCheck + SoftwareUpdates.checkInterval - Date.now(), soonest);
+        this.timer = setTimeout(
+            () => {
+                // A check that didn't ask leaves the last check overdue, so it waits a while rather than asking again at once.
+                let asked = true;
+                void this.check(true)
+                    .then((checked) => {
+                        asked = checked;
+                    })
+                    .finally(() => this.schedule(asked ? 0 : SoftwareUpdates.skippedCheckDelay));
+            },
+            Math.min(due, SoftwareUpdates.checkInterval),
+        );
+    }
+
+    // #endregion
+}
+
+/** This window's updates. */
+export const softwareUpdates = new SoftwareUpdates();
