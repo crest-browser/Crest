@@ -288,6 +288,9 @@ public sealed partial class BrowserContractsTests {
     [InlineData("https://chromewebstore.google.com/detail/name/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", null)]
     [InlineData("https://CHROMEWEBSTORE.GOOGLE.COM/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
     [InlineData("http://chromewebstore.google.com/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null)]
+    [InlineData("https://chromewebstore.google.com:444/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", null)]
+    [InlineData("https://chromewebstore.google.com:443/detail/name/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")]
+    [InlineData("https://chromewebstore.google.com/detail/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb")]
     public void StoreListingsReadTheListingId(string address, string? extensionId) {
         using var app = new CrestApp();
         Assert.Equal(extensionId, app.Query(new StoreListingExtension(Address: address)).ExtensionId);

@@ -20,6 +20,7 @@ public sealed record StoreListingExtension(string Address) : StandaloneQuery<Sto
     internal string? Recognize() {
         if (!Uri.TryCreate(Address, UriKind.Absolute, out var url)
             || WebScheme.Named(url.Scheme)?.IsSecure != true
+            || !url.IsDefaultPort
             || !string.Equals(url.Host, StoreHost, StringComparison.OrdinalIgnoreCase)) return null;
         var parts = url.AbsolutePath.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(Uri.UnescapeDataString).ToArray();
         if (parts.Length < 2 || !string.Equals(parts[0], ListingDirectory, StringComparison.Ordinal)) return null;
