@@ -438,6 +438,51 @@
     min-width: 0;
 }
 
+/* A menu the core describes draws its trigger as the native menu above
+   draws itself: the chosen option in the accent at the row's trailing edge,
+   with the option's icon where it has one. */
+.settings-select-trigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    max-width: min(260px, 38vw);
+    height: 26px;
+    padding: 0 28px 0 6px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--settings-accent);
+    font: inherit;
+    text-align: end;
+}
+
+.settings-select-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Its menu is the window's: the flyout every menu wears, over the window.
+   The layer around it takes the menu's own stacking. */
+.settings-select-layer {
+    -webkit-app-region: no-drag;
+}
+
+.settings-select-menu.context-menu {
+    position: relative;
+    z-index: 80;
+}
+
+.settings-select-menu .context-menu-item[data-highlighted] {
+    background: var(--site-tile-hover);
+}
+
+.settings-select-menu .context-menu-item[data-highlighted]:active {
+    background: color-mix(in srgb, var(--site-tile-hover), var(--prompt-ink) 6%);
+}
+
 .settings-select option {
     background: var(--settings-canvas);
     color: var(--settings-ink);

@@ -1555,16 +1555,22 @@ class SceneCatalog {
                     await page.waitUntilIdle();
                 },
                 async openMenu(page, title) {
-                    await page.evaluate(`(${row(title)})?.querySelector("select")?.focus()`);
+                    await page.clickElement(`(${row(title)})?.querySelector(".settings-select-trigger")`, `menu "${title}"`);
                     await page.waitForCondition(
-                        `document.activeElement === (${row(title)})?.querySelector("select")`,
+                        `(() => {
+                            const menu = document.querySelector('.settings-select-menu[role="listbox"]');
+                            return Boolean(menu) && menu.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+                        })()`,
                         5000,
                         `menu "${title}" open`,
                     );
                 },
                 async closeMenu(page) {
-                    await page.evaluate(
-                        `document.activeElement instanceof HTMLElement && document.activeElement.blur()`,
+                    await page.press(KeySpec.escape);
+                    await page.waitForCondition(
+                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
+                        5000,
+                        "menu closed",
                     );
                 },
                 /**
@@ -1572,21 +1578,27 @@ class SceneCatalog {
                  * row shows it once the core takes it; one the core refuses goes back.
                  */
                 async chooseOther(page, title) {
-                    const chosen = await page.evaluate(`(() => {
-                        const select = (${row(title)})?.querySelector("select");
-                        if (!select) return null;
-                        const other = [...select.options].findIndex((option) => !option.selected);
-                        select.value = String(other);
-                        select.dispatchEvent(new Event("change", { bubbles: true }));
-                        return select.options[other].textContent.trim();
-                    })()`);
-                    if (!chosen) throw new Error(`No menu in row "${title}"`);
+                    await settingsPage.openMenu(page, title);
+                    const option = `[...document.querySelectorAll('.settings-select-menu [role="option"]')].find((candidate) => candidate.getAttribute("aria-selected") !== "true")`;
+                    const chosen = await page.evaluate(`(${option})?.textContent?.trim() ?? null`);
+                    if (!chosen) throw new Error(`No other option in menu "${title}"`);
+                    await page.clickElement(option, `option "${chosen}"`);
+                    await page.waitForCondition(
+                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
+                        5000,
+                        "menu closed",
+                    );
                     await page.waitUntilIdle();
                     return chosen;
                 },
+                async shown(page, title) {
+                    return page.evaluate(
+                        `(${row(title)})?.querySelector(".settings-select-title")?.textContent?.trim() ?? null`,
+                    );
+                },
                 async shows(page, title, option) {
                     await page.waitForCondition(
-                        `(${row(title)})?.querySelector("select")?.selectedOptions[0]?.textContent?.trim() === ${JSON.stringify(option)}`,
+                        `(${row(title)})?.querySelector(".settings-select-title")?.textContent?.trim() === ${JSON.stringify(option)}`,
                         5000,
                         `"${title}" shows "${option}"`,
                     );
@@ -1625,13 +1637,17 @@ class SceneCatalog {
                 new Scene("settings-tabs-saved-close-menu", ColorScheme.light, async (page) => {
                     await settingsPage.closeMenu(page);
                     await settingsPage.show(page, "Tabs");
-                    await settingsPage.openMenu(page, "After closing");
+                    await settingsPage.openMenu(page, "Saved tabs after closing");
                 }),
 
                 new Scene("settings-tabs-changed", ColorScheme.light, async (page) => {
                     await settingsPage.closeMenu(page);
                     await settingsPage.toggle(page, "Follow tabs moved to another Space");
+                    // The practice workspace keeps no app preferences, so the core refuses the choice and
+                    // the menu shows the position it still has.
+                    const kept = await settingsPage.shown(page, "Open new tabs at");
                     await settingsPage.chooseOther(page, "Open new tabs at");
+                    await settingsPage.shows(page, "Open new tabs at", kept);
                 }),
 
                 new Scene("settings-search-terms", ColorScheme.light, async (page) => {

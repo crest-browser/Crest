@@ -13,6 +13,7 @@ import {
     type PaletteRow,
     type PaletteScope,
     type PaletteSection,
+    type PaletteSettingsPage,
     PaletteSuggestions,
     RecordPaletteChoice,
     RemoveHistoryAddress,
@@ -25,7 +26,6 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import { settingsPages } from "../settings/catalog";
 import { showSpace } from "../spaces/show-space";
 import { completedText, CompletionEditing, continued } from "./completion";
 
@@ -106,6 +106,8 @@ export interface PaletteHost {
     dismiss(): void;
     /** Opens Settings at the page the core names, where this host has Settings. */
     openSettings?(page: string): void;
+    /** The pages of Settings the palette finds, where this host has Settings. */
+    readonly settingsPages?: readonly PaletteSettingsPage[];
 }
 
 /** The field the model edits: what it shows, and where the caret goes. */
@@ -531,7 +533,7 @@ export class PaletteModel {
             windowId: this.host.windowId,
             text,
             commands,
-            settingsPages: this.host.openSettings ? settingsPages : [],
+            settingsPages: this.host.openSettings ? (this.host.settingsPages ?? []) : [],
             remote,
             provider: this.activeProvider,
             scope: this.activeScope,

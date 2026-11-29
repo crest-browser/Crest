@@ -1,8 +1,15 @@
-import { NativeView, OpenTab, ShowTab, type SpaceState, TabPlacement } from "@crest/contracts";
+import {
+    NativeView,
+    OpenTab,
+    type SettingsDestination as SettingsPageDestination,
+    SettingsSpaceTab,
+    ShowTab,
+    type SpaceState,
+    TabPlacement,
+} from "@crest/contracts";
 
 import type { Session } from "../boot";
 import type { WindowContents } from "../shell/WindowContents.svelte";
-import type { SettingsPageName } from "./catalog";
 import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";
 
@@ -19,12 +26,6 @@ export class WindowSettings {
 
     /** Each window's Settings, by the session it is open over: each window is its own document. */
     private static readonly windows = new WeakMap<Session, WindowSettings>();
-
-    /** The pages of Settings that are a Space's own, with the tab of its page each opens on. */
-    private static readonly spacePages: Readonly<Partial<Record<SettingsPageName, string | null>>> = {
-        spaces: null,
-        extensions: "extensions",
-    };
 
     // #endregion
 
@@ -72,16 +73,18 @@ export class WindowSettings {
         if (space) this.show(space, null);
     }
 
-    /** Shows Settings on the page the palette's Settings Pages named. */
-    public openPage(name: SettingsPageName): void {
+    /**
+     * Shows Settings on the page the palette's Settings Pages named: a page
+     * whose subject a Space holds opens on the tab of the shown Space's page
+     * that holds it (`SettingsSpaceTab.destination`), as the Mac's do.
+     */
+    public openPage(destination: SettingsPageDestination): void {
         const space = this.contents.space;
         if (!space) return;
-        const spaceTab = WindowSettings.spacePages[name];
+        const spaceTab = SettingsSpaceTab.all.find((tab) => tab.destination === destination);
         this.show(
             space,
-            spaceTab === undefined
-                ? { kind: "page", name }
-                : { kind: "space", spaceId: space.id, tab: spaceTab ?? undefined },
+            spaceTab ? { kind: "space", spaceId: space.id, tab: spaceTab.name } : { kind: "page", destination },
         );
     }
 

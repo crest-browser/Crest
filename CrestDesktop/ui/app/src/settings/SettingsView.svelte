@@ -1,10 +1,11 @@
 <script lang="ts" module>
-    import type { SettingsPageName } from "./catalog";
+    import { SettingsDestination } from "@crest/contracts";
+
     import type { SpacePageTab } from "./SpacePage.svelte";
 
     /** What Settings shows: one of its pages, or a Space's page. */
     export type SettingsSelection =
-        | { readonly kind: "page"; readonly name: SettingsPageName }
+        | { readonly kind: "page"; readonly destination: SettingsDestination }
         | { readonly kind: "space"; readonly spaceId: string; readonly tab?: SpacePageTab };
 
     /**
@@ -26,7 +27,7 @@
         let state = tabStates.get(tabId);
         if (!state) {
             state = {
-                selection: { kind: "page", name: "general" },
+                selection: { kind: "page", destination: SettingsDestination.general },
                 spaceTab: "appearance",
                 taken: 0,
                 scrolls: new Map(),
@@ -76,7 +77,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { CreateSpace, EngineCapability, ReorderSpaces, type SpaceState } from "@crest/contracts";
+    import { CreateSpace, ReorderSpaces, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { residentNativeTabs } from "../native-tabs";
@@ -84,13 +85,16 @@
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { coreState } from "../use-core";
-    import { destinations, leadingRows, matches, sidebarTint, trailingRows } from "./catalog";
     import { keptScroll } from "./controls";
     import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
     import SettingsPane from "./panes.svelte";
     import { send } from "./preferences.svelte";
+    import { SettingsDestinations } from "./SettingsDestinations.svelte";
+    import { SettingsGlyphTint } from "./SettingsGlyphTint";
+    import SettingsPage from "./SettingsPage.svelte";
+    import { SettingsPageModel } from "./SettingsPageModel.svelte";
     import { SettingsRequests } from "./SettingsRequests.svelte";
+    import { SettingsSearch } from "./SettingsSearch";
     import SpacePage, { movedOrder } from "./SpacePage.svelte";
     import { WindowSettings } from "./WindowSettings";
     import "./settings.css";
@@ -126,6 +130,8 @@
     };
     let spaceTab = $state<SpacePageTab>(untrack(() => kept.spaceTab));
     let search = $state("");
+    const query = $derived(new SettingsSearch(search));
+    const destinations = new SettingsDestinations(untrack(() => session));
     $effect(() => {
         const asked = SettingsRequests.shared.current;
         const id = tabId;
@@ -160,15 +166,9 @@
     });
     $effect(() => {
         if (selection.kind === "space" && !selectedSpace)
-            untrack(() => setSelection({ kind: "page", name: "general" }));
+            untrack(() => setSelection({ kind: "page", destination: SettingsDestination.general }));
     });
-    const rowsFor = (names: readonly SettingsPageName[]) => names.filter((name) => matches(destinations[name], search));
-    const offersFlags = $derived(
-        !!session.shell &&
-            !!coreState(session).engines?.engines.some(
-                (engine) => engine.isDefault && engine.capabilities.includes(EngineCapability.featureFlags),
-            ),
-    );
+    const offersFlags = $derived(destinations.offers(SettingsDestination.featureFlags));
     let arranging = $state(false);
     async function addSpace() {
         const spaceId = crypto.randomUUID();
@@ -185,30 +185,25 @@
         const order = movedOrder(spaces, id, step);
         if (order) send(session, ReorderSpaces({ workspaceId: session.workspaceId, spaceIds: order }));
     }
-    const leading = $derived(rowsFor(leadingRows));
-    const trailing = $derived(rowsFor(trailingRows));
-    const spaceMatches = (space: SpaceState) =>
-        !search.trim() ||
-        matches(destinations.spaces, search) ||
-        space.settings.name.toLowerCase().includes(search.trim().toLowerCase());
-    const listedSpaces = $derived(spaces.filter(spaceMatches));
+    const leading = $derived(destinations.leading(query));
+    const trailing = $derived(destinations.trailing(query));
+    const listedSpaces = $derived(spaces.filter((space) => query.findsSpace(space.settings.name)));
     const credit = useEngineCredit();
 </script>
 
-{#snippet pageRow(name: SettingsPageName)}
-    {@const destination = destinations[name]}
+{#snippet pageRow(destination: SettingsDestination)}
     {@const selected =
         selection.kind === "page" &&
-        (selection.name === name || (name === "advanced" && selection.name === "featureFlags"))}
+        (selection.destination === destination || selection.destination.parent === destination)}
     <button
         type="button"
         class={["settings-nav-row", selected && "selected"]}
         aria-current={selected || undefined}
-        onclick={() => setSelection({ kind: "page", name })}
+        onclick={() => setSelection({ kind: "page", destination })}
     >
         <span
             class="settings-nav-symbol"
-            style:--nav-tint={sidebarTint(destination.color, session.appearance.readsDark)}
+            style:--nav-tint={SettingsGlyphTint.of(destination.color, session.appearance.readsDark)}
         >
             <SymbolIcon name={destination.symbol} size={18} strokeWidth={2.4} />
         </span>
@@ -236,11 +231,11 @@
             {/if}
         </div>
         <nav class="settings-nav">
-            {#each leading as name (name)}{@render pageRow(name)}{/each}
+            {#each leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
             {#if listedSpaces.length > 0}
                 <div class="settings-nav-heading">
                     <span>Spaces</span>
-                    {#if !search.trim()}
+                    {#if query.isEmpty}
                         <button
                             type="button"
                             class="settings-icon-button"
@@ -279,7 +274,7 @@
                                     class="settings-nav-lock"
                                 />{/if}
                         </button>
-                        {#if arranging && !search.trim()}
+                        {#if arranging && query.isEmpty}
                             <button
                                 type="button"
                                 class="settings-icon-button"
@@ -303,40 +298,49 @@
                 {/each}
             {/if}
             {#if trailing.length > 0}<div class="settings-nav-gap"></div>{/if}
-            {#each trailing as name (name)}{@render pageRow(name)}{/each}
+            {#each trailing as destination (destination.tag)}{@render pageRow(destination)}{/each}
         </nav>
     </aside>
     <div class="settings-divider"></div>
     <main class="settings-page">
         {#if selection.kind === "page"}
+            {@const parent = selection.destination.parent}
             <header class="settings-page-header">
-                {#if selection.name === "featureFlags"}
+                {#if parent}
                     <button
                         class="settings-icon-button"
-                        aria-label="Back to Advanced"
-                        onclick={() => setSelection({ kind: "page", name: "advanced" })}
+                        aria-label={`Back to ${parent.title}`}
+                        onclick={() => setSelection({ kind: "page", destination: parent })}
                     >
                         <SymbolIcon name="chevron.left" size={16} />
                     </button>
                 {/if}
-                <h2>{destinations[selection.name].title}</h2>
+                <h2>{selection.destination.title}</h2>
             </header>
-            {#if selection.name === "featureFlags"}
+            {#if selection.destination === SettingsDestination.featureFlags}
                 <FeatureFlagsPane {session} {menus} {spaces} {shownSpace} />
             {:else}
-                {#key selection.name}
-                    <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.name)}>
+                {#key selection.destination}
+                    <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
                         <div class="settings-column">
-                            <SettingsPane
-                                name={selection.name}
-                                {session}
-                                {menus}
-                                {spaces}
-                                {shownSpace}
-                                onFlags={offersFlags
-                                    ? () => setSelection({ kind: "page", name: "featureFlags" })
-                                    : undefined}
-                            />
+                            {#if SettingsPageModel.describes(selection.destination)}
+                                <SettingsPage {session} destination={selection.destination} />
+                            {:else}
+                                <SettingsPane
+                                    destination={selection.destination}
+                                    {session}
+                                    {menus}
+                                    {spaces}
+                                    {shownSpace}
+                                    onFlags={offersFlags
+                                        ? () =>
+                                              setSelection({
+                                                  kind: "page",
+                                                  destination: SettingsDestination.featureFlags,
+                                              })
+                                        : undefined}
+                                />
+                            {/if}
                         </div>
                     </div>
                 {/key}
@@ -348,6 +352,7 @@
                 space={selectedSpace}
                 {spaces}
                 scrolls={kept.scrolls}
+                tabs={destinations.spaceTabs}
                 tab={spaceTab}
                 onOpenSpace={(spaceId) => setSelection({ kind: "space", spaceId })}
                 onTab={(next) => {

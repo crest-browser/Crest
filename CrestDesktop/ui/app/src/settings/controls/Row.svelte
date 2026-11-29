@@ -17,6 +17,7 @@
         onReset,
         children,
         htmlFor,
+        testId,
     }: {
         title: string | Snippet;
         subtitle?: string | Snippet;
@@ -24,6 +25,8 @@
         children?: Snippet;
         /** The control the title labels. */
         htmlFor?: string;
+        /** The row's handle for tests, the accessibility identifier the Mac's control ships with. */
+        testId?: string | null;
     } = $props();
 </script>
 
@@ -31,7 +34,7 @@
     {#if typeof content === "string"}{content}{:else}{@render content()}{/if}
 {/snippet}
 
-<div class="settings-row">
+<div class="settings-row" data-testid={testId ?? undefined}>
     <div class="settings-row-text">
         <span class="settings-row-title">
             {#if htmlFor}<label for={htmlFor}>{@render text(title)}</label>{:else}{@render text(title)}{/if}

@@ -37,7 +37,7 @@
 </script>
 
 <script lang="ts">
-    import { SetSpaceIdentity, SpaceGroupCrestMenu, SpacePageMenu } from "@crest/contracts";
+    import { SetSpaceIdentity, type SettingsSpaceTab, SpaceGroupCrestMenu, SpacePageMenu } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
@@ -71,6 +71,7 @@
         onTab,
         onOpenSpace,
         scrolls,
+        tabs,
     }: {
         session: Session;
         /** The window's menus, which the page's, and its crests', open on. */
@@ -83,6 +84,8 @@
         onOpenSpace: (spaceId: string) => void;
         /** Where each of the Settings tab's pages was scrolled. */
         scrolls: Map<string, number>;
+        /** The tabs a Space's page offers on this device, as the core's catalog lists them. */
+        tabs: readonly SettingsSpaceTab[];
     } = $props();
 
     let name = $state.raw<{ spaceId: string; draft: string } | null>(null);
@@ -249,12 +252,7 @@
             label="Space settings"
             value={tab}
             onChange={onTab}
-            choices={[
-                { value: "appearance", label: "Appearance" },
-                { value: "browsing", label: "Browsing" },
-                { value: "privacy", label: "Privacy" },
-                { value: "extensions", label: "Extensions" },
-            ]}
+            choices={tabs.map((spaceTab) => ({ value: spaceTab.name as SpacePageTab, label: spaceTab.title }))}
         />
     </div>
     {#key `${space.id}:${tab}`}

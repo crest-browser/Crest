@@ -1,10 +1,16 @@
 import { untrack } from "svelte";
 
-import { type PaletteCommand, type ShortcutCommand, TabSurface } from "@crest/contracts";
+import {
+    type PaletteCommand,
+    type PaletteSettingsPage,
+    SettingsDestination,
+    type ShortcutCommand,
+    TabSurface,
+} from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import type { SettingsPageName } from "../settings/catalog";
+import { SettingsDestinations } from "../settings/SettingsDestinations.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { ShownPage } from "../shell/ShownPage";
@@ -41,6 +47,7 @@ export class WindowPalette implements PaletteHost {
     private readonly windowCommands: WindowCommands;
     private readonly clipboard: WindowClipboard;
     private readonly modifiers: HeldModifiers;
+    private readonly destinations: SettingsDestinations;
     private opensNewTab = false;
     private openedSpaceId = "";
     private openedTabId: string | null = null;
@@ -92,6 +99,11 @@ export class WindowPalette implements PaletteHost {
         return this.windowCommands.paletteCommands;
     }
 
+    /** The pages of Settings the palette finds, as the core's catalog offers them here. */
+    public get settingsPages(): readonly PaletteSettingsPage[] {
+        return this.destinations.palettePages;
+    }
+
     /** Fetches the search engine's suggestions, where Crest's Chromium can; a development window has none. */
     public readonly fetchSuggestions: ((address: string) => Promise<readonly string[]>) | undefined;
 
@@ -113,6 +125,7 @@ export class WindowPalette implements PaletteHost {
         this.windowCommands = commands;
         this.clipboard = clipboard;
         this.modifiers = modifiers;
+        this.destinations = new SettingsDestinations(session);
         // Crest's Chromium fetches the search engine's suggestions, as the Mac app does.
         this.fetchSuggestions = suggestionFetcher(session.shell);
         $effect(() => this.dismissWhenMoved());
@@ -199,7 +212,8 @@ export class WindowPalette implements PaletteHost {
     /** Opens Settings at the page the palette's Settings Pages named. */
     public openSettings(page: string): void {
         this.dismiss();
-        this.settings.openPage(page as SettingsPageName);
+        const destination = SettingsDestination.named(page);
+        if (destination) this.settings.openPage(destination);
     }
 
     /** Another Space or tab puts the palette away. */
