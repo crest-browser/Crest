@@ -17,18 +17,10 @@ import {
     RestartDownload,
     ResumeDownload,
 } from "@crest/contracts";
-import type { DownloadPrompt, ShellTransport } from "@crest/core-client";
+import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./boot";
 import { useCoreVersion } from "./use-core";
-
-// #region Types
-
-type DownloadPromptHandlers = {
-    readonly [K in DownloadPrompt["$kind"]]: (prompt: Extract<DownloadPrompt, { $kind: K }>) => void;
-};
-
-// #endregion
 
 /**
  * What a person does with downloads and how destination prompts are answered,
@@ -47,7 +39,6 @@ export class Downloads {
 
     private readonly session: Session;
     private readonly handledPrompts = new Set<string>();
-    private readonly promptHandlers: DownloadPromptHandlers;
     private readonly actionHandlers: Readonly<Record<DownloadRowActionKinds, (download: DownloadState) => void>>;
     private readonly destinationHandlers: Readonly<Record<DownloadDestinationKinds, (download: DownloadState) => void>>;
 
@@ -62,10 +53,6 @@ export class Downloads {
 
     public constructor(session: Session) {
         this.session = session;
-        this.promptHandlers = {
-            DownloadDestinationAsked: (prompt) => this.answerDestination(prompt),
-            DownloadApprovalAsked: () => undefined,
-        };
         this.actionHandlers = {
             [DownloadRowActionKinds.Retry]: (download) => this.retry(download),
             [DownloadRowActionKinds.Cancel]: (download) => this.cancel(download),
@@ -81,7 +68,7 @@ export class Downloads {
             [DownloadDestinationKinds.Share]: () => undefined,
             [DownloadDestinationKinds.Files]: () => undefined,
         };
-        $effect(() => this.syncDestinationPrompts());
+        $effect(() => this.answerDestinationPrompts());
     }
 
     // #endregion
@@ -145,6 +132,7 @@ export class Downloads {
         void this.send(AcknowledgeDownloads({ profileId }));
     }
 
+    /** Answers the approval prompt `promptId`, which `DownloadApproval` asks. */
     public approve(promptId: string, approved: boolean): void {
         void this.send(AnswerDownloadApproval({ promptId, approved }));
     }
@@ -158,19 +146,14 @@ export class Downloads {
 
     // #region Actions - Destination prompts
 
-    private syncDestinationPrompts(): void {
+    private answerDestinationPrompts(): void {
         useCoreVersion(this.session);
         untrack(() => {
             if (!this.session.shell) return;
-            for (const prompt of this.session.core.state.downloadPrompts.values()) {
-                this.dispatchPrompt(prompt);
+            for (const prompt of this.session.core.state.downloadDestinationPrompts.values()) {
+                this.answerDestination(prompt);
             }
         });
-    }
-
-    private dispatchPrompt<P extends DownloadPrompt>(prompt: P): void {
-        const handler = this.promptHandlers[prompt.$kind] as (value: P) => void;
-        handler(prompt);
     }
 
     private answerDestination(prompt: DownloadDestinationAsked): void {

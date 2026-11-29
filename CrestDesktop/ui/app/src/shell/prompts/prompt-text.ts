@@ -42,10 +42,7 @@ export function sheetPrompt(state: CoreState, pageId: string | null): PagePrompt
 
 /** The oldest risky download that waits on the person's approval. */
 export function downloadApproval(state: CoreState): DownloadApprovalAsked | null {
-    for (const prompt of state.downloadPrompts.values()) {
-        if (prompt.$kind === "DownloadApprovalAsked") return prompt;
-    }
-    return null;
+    return state.downloadApprovalPrompts.values().next().value ?? null;
 }
 
 /** The oldest permission request about `pageId`, which the address field asks. */

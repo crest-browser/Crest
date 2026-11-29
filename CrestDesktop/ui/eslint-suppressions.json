@@ -6,7 +6,7 @@
   },
   "app/src/Downloads.svelte.ts": {
     "crest/no-closure-tables": {
-      "count": 3
+      "count": 2
     }
   },
   "app/src/SymbolIcon.svelte": {
@@ -1738,7 +1738,7 @@
       "count": 6
     },
     "crest/no-string-comparison": {
-      "count": 5
+      "count": 4
     }
   },
   "app/src/shell/row-motion.ts": {
@@ -2201,12 +2201,6 @@
   "packages/core-client/src/core-state.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 30
-    },
-    "crest/class-regions": {
-      "count": 31
     },
     "crest/file-names": {
       "count": 1

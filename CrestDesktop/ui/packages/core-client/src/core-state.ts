@@ -54,9 +54,6 @@ export interface WorkspaceModel {
 /** A question about a page that waits on the person until the core settles it. */
 export type PagePrompt = ScriptDialogAsked | AuthenticationAsked | PermissionAsked;
 
-/** A question about a download that waits until the core settles it. */
-export type DownloadPrompt = DownloadApprovalAsked | DownloadDestinationAsked;
-
 type ChangeOf<K extends Change["$kind"]> = Extract<Change, { $kind: K }>;
 
 /**
@@ -75,61 +72,69 @@ const unread = () => {};
  * value it rendered, and `version` advances once for each batch applied.
  */
 export class CoreState {
-    workspaces = new Map<string, WorkspaceModel>();
-    windows = new Map<string, WindowState>();
-    pages = new Map<string, PageState>();
+    // #region Variables
+
+    public workspaces = new Map<string, WorkspaceModel>();
+    public windows = new Map<string, WindowState>();
+    public pages = new Map<string, PageState>();
     /**
      * Each Space's access as the core last published it, by Space: whether
      * this process holds the grant that shows it, and whether a request to
      * unlock it waits on the device's owner. A Space that asks for
      * authentication and has none here is locked.
      */
-    spaceAccess = new Map<string, SpaceLockChanged>();
+    public spaceAccess = new Map<string, SpaceLockChanged>();
     /** The questions about pages that wait on the person, by prompt, in the order asked. */
-    prompts = new Map<string, PagePrompt>();
+    public prompts = new Map<string, PagePrompt>();
     /** Every profile's downloads, in the core's order, newest first. */
-    downloads: readonly DownloadState[] = [];
-    /** The questions about downloads that wait, by prompt, in the order asked. */
-    downloadPrompts = new Map<string, DownloadPrompt>();
-    engines: EngineRoster | null = null;
+    public downloads: readonly DownloadState[] = [];
+    /** The risky downloads that wait on the person's approval, by prompt, in the order asked. */
+    public downloadApprovalPrompts = new Map<string, DownloadApprovalAsked>();
+    /** The downloads that wait for a place for their file, by prompt, in the order asked. */
+    public downloadDestinationPrompts = new Map<string, DownloadDestinationAsked>();
+    public engines: EngineRoster | null = null;
     /** The keys each command this device offers answers to, in catalog order. */
-    shortcuts: ShortcutsChanged | null = null;
+    public shortcuts: ShortcutsChanged | null = null;
     /** The search providers the device offers and the defaults its Spaces follow. */
-    search: SearchCatalogChanged | null = null;
+    public search: SearchCatalogChanged | null = null;
     /** How links open on this device: Peek, Quick Windows, routes and the link behaviours Settings shows. */
-    links: LinkPreferences | null = null;
+    public links: LinkPreferences | null = null;
     /** Advances with every change to any Space's site permission choices, which the core answers by question. */
-    sitePermissionRevision = 0;
+    public sitePermissionRevision = 0;
     /** The extensions each profile's engine lists, by profile, as the core last published them. */
-    installedExtensions = new Map<string, readonly InstalledExtension[]>();
+    public installedExtensions = new Map<string, readonly InstalledExtension[]>();
     /** Each extension install, by install, as it last moved on. */
-    extensionInstalls = new Map<string, ExtensionInstallState>();
+    public extensionInstalls = new Map<string, ExtensionInstallState>();
     /** The questions about installs that wait on the person, by prompt. */
-    extensionPrompts = new Map<string, ExtensionInstallAsked>();
+    public extensionPrompts = new Map<string, ExtensionInstallAsked>();
     /** Ad blocking's level, its filter lists, the person's own lists and filters, as the core last published them. */
-    filterLists: FilterLists | null = null;
+    public filterLists: FilterLists | null = null;
     /** The sites where ad blocking blocks nothing, with the Space that turned each off. */
-    blockingSites: readonly SiteContentBlocking[] = [];
+    public blockingSites: readonly SiteContentBlocking[] = [];
     /** Setup under way: its entry, step and phase, as the core last published it, or null with none open. */
-    setupFlow: SetupFlowState | null = null;
+    public setupFlow: SetupFlowState | null = null;
     /** The Spaces Setup is shaping, which take effect when it finishes, or null with no draft. */
-    setupDraft: SetupDraft | null = null;
+    public setupDraft: SetupDraft | null = null;
     /** Whether this device has finished setup, once the core has said. */
-    setupCompleted: boolean | null = null;
+    public setupCompleted: boolean | null = null;
     /** The choices each Space keeps for sites, by Space, as the core last published them. */
-    sitePermissions = new Map<string, readonly SitePermissionRecordState[]>();
+    public sitePermissions = new Map<string, readonly SitePermissionRecordState[]>();
     /** The sites each read of website data found, by its request. */
-    websiteDataReads = new Map<string, WebsiteDataRead>();
+    public websiteDataReads = new Map<string, WebsiteDataRead>();
     /** Whether each data deletion the core finished erased everything, by its request. */
-    deletions = new Map<string, boolean>();
+    public deletions = new Map<string, boolean>();
     /** How each transient page, a Peek's or a Quick Window's, ended: kept as a tab, or closed by its page or engine. */
-    transientOutcomes = new Map<string, TransientPagePromoted | TransientPageClosed>();
-    version = 0;
+    public transientOutcomes = new Map<string, TransientPagePromoted | TransientPageClosed>();
+    public version = 0;
 
     #listeners = new Set<() => void>();
 
+    // #endregion
+
+    // #region Actions - Read model
+
     /** Applies a batch the core published, in order, then tells the listeners once. */
-    apply(changes: readonly Change[]): void {
+    public apply(changes: readonly Change[]): void {
         if (changes.length === 0) return;
         for (const change of changes)
             (appliers[change.$kind] as (state: CoreState, change: Change) => void)(this, change);
@@ -137,16 +142,16 @@ export class CoreState {
         for (const listener of this.#listeners) listener();
     }
 
-    subscribe(listener: () => void): () => void {
+    public subscribe(listener: () => void): () => void {
         this.#listeners.add(listener);
         return () => this.#listeners.delete(listener);
     }
 
-    space(workspaceId: string, spaceId: string): SpaceState | undefined {
+    public space(workspaceId: string, spaceId: string): SpaceState | undefined {
         return this.workspaces.get(workspaceId)?.spaces.get(spaceId);
     }
 
-    replaceSpace(workspaceId: string, spaceId: string, edit: (space: SpaceState) => SpaceState): void {
+    public replaceSpace(workspaceId: string, spaceId: string, edit: (space: SpaceState) => SpaceState): void {
         const workspace = this.workspaces.get(workspaceId);
         const space = workspace?.spaces.get(spaceId);
         if (!workspace || !space) return;
@@ -155,7 +160,7 @@ export class CoreState {
         this.workspaces.set(workspaceId, { ...workspace, spaces });
     }
 
-    openSession(workspaceId: string, kind: WorkspaceKind, session: SessionState): void {
+    public openSession(workspaceId: string, kind: WorkspaceKind, session: SessionState): void {
         this.workspaces.set(workspaceId, {
             id: workspaceId,
             kind,
@@ -166,6 +171,8 @@ export class CoreState {
             spaceDeletions: session.spaceDeletions,
         });
     }
+
+    // #endregion
 }
 
 /**
@@ -292,7 +299,8 @@ const appliers: ChangeAppliers = {
     PermissionAsked: (state, change) => void state.prompts.set(change.promptId, change),
     PromptSettled: (state, change) => {
         state.prompts.delete(change.promptId);
-        state.downloadPrompts.delete(change.promptId);
+        state.downloadApprovalPrompts.delete(change.promptId);
+        state.downloadDestinationPrompts.delete(change.promptId);
     },
     DownloadUpdated: (state, change) => {
         const index = state.downloads.findIndex((download) => download.id === change.download.id);
@@ -305,8 +313,8 @@ const appliers: ChangeAppliers = {
         const removed = new Set(change.downloadIds);
         state.downloads = state.downloads.filter((download) => !removed.has(download.id));
     },
-    DownloadApprovalAsked: (state, change) => void state.downloadPrompts.set(change.promptId, change),
-    DownloadDestinationAsked: (state, change) => void state.downloadPrompts.set(change.promptId, change),
+    DownloadApprovalAsked: (state, change) => void state.downloadApprovalPrompts.set(change.promptId, change),
+    DownloadDestinationAsked: (state, change) => void state.downloadDestinationPrompts.set(change.promptId, change),
     ShortcutsChanged: (state, change) => {
         state.shortcuts = change;
     },
