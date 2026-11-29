@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 
 using CrestCore.Contracts;
+using CrestCore.Domain;
 
 using Xunit;
 
@@ -43,6 +44,33 @@ public sealed partial class BrowserContractsTests {
         var window = relaunched.Open(space);
         Assert.Null(relaunched.Query(Asking(window, "$yt cats")).Entry);
         Assert.NotNull(relaunched.Query(Asking(window, "yt")).OfferedSearch);
+    }
+
+    /// A reply belongs to the current request and cannot supply suggestions when the palette cannot ask.
+    [Fact]
+    public void AProviderReplyOnlyJoinsThePaletteThatWouldRequestIt() {
+        var (session, spaceId) = PaletteSession([]);
+        session["spaces"]![0]!["browsingPreferences"]!["searchSuggestionsEnabled"] = true;
+        using var device = new TestDevice(session);
+        var space = device.Authority.Current.Space(spaceId)!;
+        var catalog = SearchCatalog.Starting(null, null) with { SuggestionsEnabled = true };
+        var now = device.Clock.Now;
+        Palette Capture(SpaceState? visible, bool isPrivate = false) =>
+            new(visible, null, isPrivate, false, AppPreferences.Default, catalog, PaletteMemory.Starting(now), [], now);
+        var question = Asking(Guid.NewGuid(), "two words");
+        var palette = Capture(space);
+        var address = palette.Answer(question).SuggestionAddress;
+        Assert.NotNull(address);
+        var reply = new PaletteRemoteReply(address, ["another suggestion"]);
+
+        Assert.Contains(palette.Answer(question, reply).Groups, group => group.Section == PaletteSection.SearchSuggestions);
+        Assert.DoesNotContain(palette.Answer(question, reply with { Address = "https://other.example/suggest" }).Groups,
+            group => group.Section == PaletteSection.SearchSuggestions);
+        Assert.DoesNotContain(Capture(space, isPrivate: true).Answer(question, reply).Groups,
+            group => group.Section == PaletteSection.SearchSuggestions);
+        Assert.DoesNotContain(Capture(null).Answer(question, reply).Groups, group => group.Section == PaletteSection.SearchSuggestions);
+        Assert.DoesNotContain(palette.Answer(question with { Scope = PaletteScope.History }, reply).Groups,
+            group => group.Section == PaletteSection.SearchSuggestions);
     }
 
     #endregion
