@@ -2,6 +2,8 @@ using System.Text.Json;
 
 namespace CrestCore.Generator;
 
+internal sealed record CatalogPlurals(IReadOnlyDictionary<string, string> Forms, int Argument);
+
 /// Reads English plural variations from an Apple String Catalog (`.xcstrings`)
 /// so TypeScript text decoders share the catalog's exact singular and plural
 /// wording without duplicating English forms in C#.
@@ -12,19 +14,19 @@ internal sealed class StringCatalog {
     public static readonly IReadOnlyList<string> PluralCategories = ["zero", "one", "two", "few", "many", "other"];
 
     /// A catalog containing no plural variations.
-    public static StringCatalog Empty { get; } = new(new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal));
+    public static StringCatalog Empty { get; } = new(new Dictionary<string, CatalogPlurals>(StringComparer.Ordinal));
 
     #endregion
 
     #region Variables
 
-    private readonly IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> englishPlurals;
+    private readonly IReadOnlyDictionary<string, CatalogPlurals> englishPlurals;
 
     #endregion
 
     #region Constructors
 
-    private StringCatalog(IReadOnlyDictionary<string, IReadOnlyDictionary<string, string>> englishPlurals) {
+    private StringCatalog(IReadOnlyDictionary<string, CatalogPlurals> englishPlurals) {
         this.englishPlurals = englishPlurals;
     }
 
@@ -49,7 +51,7 @@ internal sealed class StringCatalog {
     public static StringCatalog Parse(string json) {
         ArgumentNullException.ThrowIfNull(json);
         using var document = JsonDocument.Parse(json);
-        var plurals = new Dictionary<string, IReadOnlyDictionary<string, string>>(StringComparer.Ordinal);
+        var plurals = new Dictionary<string, CatalogPlurals>(StringComparer.Ordinal);
         if (!document.RootElement.TryGetProperty("strings", out var strings) || strings.ValueKind != JsonValueKind.Object) {
             return new StringCatalog(plurals);
         }
@@ -60,24 +62,24 @@ internal sealed class StringCatalog {
             if (!localizations.TryGetProperty("en", out var english) || english.ValueKind != JsonValueKind.Object) {
                 continue;
             }
-            if (ReadPluralForms(english) is { Count: > 0 } forms) {
+            if (ReadPluralForms(english) is { Forms.Count: > 0 } forms) {
                 plurals[entry.Name] = forms;
             }
         }
         return new StringCatalog(plurals);
     }
 
-    private static Dictionary<string, string>? ReadPluralForms(JsonElement english) {
+    private static CatalogPlurals? ReadPluralForms(JsonElement english) {
         if (english.TryGetProperty("variations", out var variations)
             && variations.ValueKind == JsonValueKind.Object
             && variations.TryGetProperty("plural", out var plural)
             && plural.ValueKind == JsonValueKind.Object) {
-            return ExtractCategoryValues(plural);
+            return new CatalogPlurals(ExtractCategoryValues(plural), Argument: 1);
         }
         return ReadSubstitutionPlurals(english);
     }
 
-    private static Dictionary<string, string>? ReadSubstitutionPlurals(JsonElement english) {
+    private static CatalogPlurals? ReadSubstitutionPlurals(JsonElement english) {
         if (!english.TryGetProperty("stringUnit", out var unit)
             || !unit.TryGetProperty("value", out var baseValueElement)
             || baseValueElement.ValueKind != JsonValueKind.String) {
@@ -121,7 +123,7 @@ internal sealed class StringCatalog {
         foreach (var (category, value) in raw) {
             expanded[category] = baseTemplate.Replace(token, value.Replace("%arg", argPlaceholder, StringComparison.Ordinal), StringComparison.Ordinal);
         }
-        return expanded;
+        return new CatalogPlurals(expanded, argNum);
     }
 
     private static Dictionary<string, string> ExtractCategoryValues(JsonElement plural) {
@@ -148,8 +150,12 @@ internal sealed class StringCatalog {
     /// defines no plural variations for it.
     public IReadOnlyDictionary<string, string>? EnglishPlurals(string key) {
         ArgumentNullException.ThrowIfNull(key);
-        return englishPlurals.TryGetValue(key, out var forms) ? forms : null;
+        return englishPlurals.GetValueOrDefault(key)?.Forms;
     }
+
+    /// The one argument driving plural selection, or the first argument for
+    /// a plain plural variation or a key without variants.
+    public int EnglishPluralArgument(string key) => englishPlurals.GetValueOrDefault(key)?.Argument ?? 1;
 
     #endregion
 }

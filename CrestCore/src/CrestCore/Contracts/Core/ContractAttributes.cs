@@ -35,8 +35,9 @@ public sealed class LocalizedAttribute : Attribute {
     public bool IsFormat { get; set; }
 
     /// Each non-null member's text may be plain English, `%lld`, `%@`,
-    /// `%@` + `%@`, `%@` + `%lld`, or `%lld` + `%@`. More than two placeholders,
-    /// repeated `%lld`, positional specifiers, or unknown `%` tokens are rejected.
+    /// `%@` + `%@`, `%@` + `%lld`, `%lld` + `%@`, or `%lld` + `%lld`.
+    /// More than two placeholders, positional specifiers and unknown `%`
+    /// tokens are rejected.
     public bool AllowsFormat { get; set; }
 
     #endregion

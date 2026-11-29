@@ -200,6 +200,7 @@ public sealed class RichLabel {
     public static readonly RichLabel UnlistedCount = new("unlistedCount", "%lld widgets", null);
     public static readonly RichLabel Remaining = new("remaining", "%@ remaining", "Item %@");
     public static readonly RichLabel BytesOfTotal = new("bytesOfTotal", "%@ of %@", null);
+    public static readonly RichLabel MatchesOfTotal = new("matchesOfTotal", "%lld of %lld", null);
     public static readonly RichLabel HistoryVisits = new("historyVisits", "%@ · %lld visits", null);
     public static readonly RichLabel MoveCountTo = new("moveCountTo", "Move %lld to %@", null);
 
@@ -210,7 +211,8 @@ public sealed class RichLabel {
         Remaining,
         BytesOfTotal,
         HistoryVisits,
-        MoveCountTo
+        MoveCountTo,
+        MatchesOfTotal
     ];
 
     #endregion
@@ -276,6 +278,9 @@ public sealed record RichTextAndCountText(RichLabel Label, RichText Argument, in
 [LocalizedSource(nameof(RichLabel.Text))]
 public sealed record RichCountAndTextText(RichLabel Label, int Count, string Argument) : RichText;
 
+[LocalizedSource(nameof(RichLabel.Text))]
+public sealed record RichCountPairText(RichLabel Label, int First, int Second) : RichText;
+
 public sealed record RichDateText(DateTimeOffset Date, DateTextStyle Style) : RichText;
 
 public sealed record RichByteSizeText(long Bytes, ByteSizeStyle Style) : RichText;
@@ -307,33 +312,6 @@ public sealed record BadPageTextRequest(Guid PageId) : PageRequest<RichText>;
 #endregion
 
 #region Rejected format fixtures
-
-public sealed class DuplicateCountSet {
-    #region Static Variables
-
-    public static readonly DuplicateCountSet Bad = new("bad", "%lld of %lld");
-    public static IReadOnlyList<DuplicateCountSet> All { get; } = [Bad];
-
-    #endregion
-
-    #region Variables
-
-    public string Name { get; }
-
-    [Localized(AllowsFormat = true)]
-    public string Text { get; }
-
-    #endregion
-
-    #region Constructors
-
-    private DuplicateCountSet(string name, string text) {
-        Name = name;
-        Text = text;
-    }
-
-    #endregion
-}
 
 public sealed class TripleTextSet {
     #region Static Variables

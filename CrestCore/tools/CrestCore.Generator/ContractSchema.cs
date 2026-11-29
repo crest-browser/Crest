@@ -261,7 +261,7 @@ internal sealed record SetMemberReference(Type Set, string Member);
 internal sealed record RecordValue(ContractRecord Record, IReadOnlyList<object?> Values);
 
 /// The ordered placeholder shape a localized English source carries, if any.
-internal enum LocalizedFormat { Plain, Count, Text, TextPair, TextAndCount, CountAndText }
+internal enum LocalizedFormat { Plain, Count, Text, TextPair, TextAndCount, CountAndText, CountPair }
 
 /// A localized data value: its English text, the note for translators, the
 /// value the text carries where it spells `%lld`, and its placeholder shape.
@@ -327,6 +327,9 @@ internal sealed record TextAndCountSetTextCase(ContractMember Member, ContractSe
 /// Localized text formatted with one plural count and one text argument (`%lld`, `%@`): `(Set, int, TArg)`.
 internal sealed record CountAndTextSetTextCase(ContractMember Member, ContractSet Set, string Property,
     TextArgument Argument) : TextCase(Member);
+
+/// Localized text formatted with two counts (`%lld`, `%lld`): `(Set, int, int)`.
+internal sealed record CountPairSetTextCase(ContractMember Member, ContractSet Set, string Property) : TextCase(Member);
 
 /// Locale-formatted calendar date: `(DateTimeOffset, DateTextStyle)`.
 internal sealed record DateTextCase(ContractMember Member, ContractSet StyleSet) : TextCase(Member);
@@ -400,7 +403,7 @@ internal sealed class ContractSchema {
     public const string CountPlaceholder = "%lld";
     public const string TextPlaceholder = "%@";
 
-    /// The eleven recognized constructor shapes of a text-resolving union case.
+    /// The recognized constructor shapes of a text-resolving union case.
     internal static readonly IReadOnlyList<TextCaseShape> TextShapes = [
         new("literal", "(string)",
             (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.String } }],
@@ -448,6 +451,15 @@ internal sealed class ContractSchema {
                 }
                 string textFirstProperty = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.TextAndCount, where);
                 return new TextAndCountSetTextCase(member, set, textFirstProperty, ResolveTextArgument(member.Record.Fields[1].Type, root));
+            }),
+        new("count-pair-set", "(Set, int, int)",
+            (fields, _) => fields is [
+                { Type: SetField }, { Type: PrimitiveField { Kind: Primitive.Int } }, { Type: PrimitiveField { Kind: Primitive.Int } }
+            ],
+            (schema, _, member, sourceAttr, where) => {
+                var set = schema.sets[((SetField)member.Record.Fields[0].Type).Type];
+                string property = ResolveFormattedTextProperty(set, sourceAttr, LocalizedFormat.CountPair, where);
+                return new CountPairSetTextCase(member, set, property);
             }),
         new("calendar-date", "(DateTimeOffset, DateTextStyle)",
             (fields, _) => fields is [{ Type: PrimitiveField { Kind: Primitive.Date } }, { Type: SetField style }]
@@ -1142,8 +1154,10 @@ internal sealed class ContractSchema {
             [TextPlaceholder, TextPlaceholder] => LocalizedFormat.TextPair,
             [TextPlaceholder, CountPlaceholder] => LocalizedFormat.TextAndCount,
             [CountPlaceholder, TextPlaceholder] => LocalizedFormat.CountAndText,
+            [CountPlaceholder, CountPlaceholder] => LocalizedFormat.CountPair,
             _ => throw new ContractSchemaException($"{where}: \"{text}\" must spell one of [], [{CountPlaceholder}], [{TextPlaceholder}], "
-                + $"[{TextPlaceholder}, {TextPlaceholder}], [{TextPlaceholder}, {CountPlaceholder}], or [{CountPlaceholder}, {TextPlaceholder}].")
+                + $"[{TextPlaceholder}, {TextPlaceholder}], [{TextPlaceholder}, {CountPlaceholder}], [{CountPlaceholder}, {TextPlaceholder}], "
+                + $"or [{CountPlaceholder}, {CountPlaceholder}].")
         };
     }
 
@@ -1353,6 +1367,7 @@ internal sealed class ContractSchema {
                 LocalizedFormat.TextPair => $"{TextPlaceholder}, {TextPlaceholder}",
                 LocalizedFormat.TextAndCount => $"{TextPlaceholder}, {CountPlaceholder}",
                 LocalizedFormat.CountAndText => $"{CountPlaceholder}, {TextPlaceholder}",
+                LocalizedFormat.CountPair => $"{CountPlaceholder}, {CountPlaceholder}",
                 _ => expected.ToString()
             };
             throw new ContractSchemaException($"{where}: {set.Name}.{property} has no members taking {placeholders}.");
@@ -1643,7 +1658,7 @@ internal sealed class ContractSchema {
     });
 
     /// Every `(Set, Property, Format)` accessor Swift emits on fixed sets for
-    /// this schema's text-resolving unions, in deterministic order.
+    /// the schema's text-resolving unions or a standalone count pair, in deterministic order.
     public IReadOnlyList<LocalizedAccessor> LocalizedAccessors() =>
         [.. textCases.Values.SelectMany(cases => cases)
             .Select(textCase => textCase switch {
@@ -1653,20 +1668,24 @@ internal sealed class ContractSchema {
                 TwoTextSetTextCase two => new LocalizedAccessor(two.Set, two.Property, LocalizedFormat.TextPair),
                 TextAndCountSetTextCase textAndCount => new LocalizedAccessor(textAndCount.Set, textAndCount.Property, LocalizedFormat.TextAndCount),
                 CountAndTextSetTextCase countAndText => new LocalizedAccessor(countAndText.Set, countAndText.Property, LocalizedFormat.CountAndText),
+                CountPairSetTextCase pair => new LocalizedAccessor(pair.Set, pair.Property, LocalizedFormat.CountPair),
                 JoinedTextCase joined => new LocalizedAccessor(joined.StyleSet, nameof(TextJoinStyle.SeparatorFormat), LocalizedFormat.TextPair),
                 _ => null
             })
             .OfType<LocalizedAccessor>()
+            .Concat(Sets.SelectMany(set => set.Properties.Select((property, index) => (property, index))
+                .Where(item => set.Members.Any(member => member.Values[item.index] is LocalizedText { Format: LocalizedFormat.CountPair }))
+                .Select(item => new LocalizedAccessor(set, item.property.Name, LocalizedFormat.CountPair))))
             .Distinct()
             .OrderBy(accessor => accessor.Set.Name, StringComparer.Ordinal)
             .ThenBy(accessor => accessor.Property, StringComparer.Ordinal)
             .ThenBy(accessor => accessor.Format)];
 
     /// Every `(Set, Property, Format)` plural table TypeScript emits for counted
-    /// cases across this schema's text-resolving unions, in deterministic order.
+    /// accessors in deterministic order.
     public IReadOnlyList<LocalizedAccessor> PluralAccessors() =>
         [.. LocalizedAccessors().Where(accessor => accessor.Format is LocalizedFormat.Count
-            or LocalizedFormat.TextAndCount or LocalizedFormat.CountAndText)];
+            or LocalizedFormat.TextAndCount or LocalizedFormat.CountAndText or LocalizedFormat.CountPair)];
 
     /// Whether a platform builds `type` to send as its seed, which carries the
     /// fields alone: a record a message it sends holds that holds [Resolved]
@@ -1797,6 +1816,7 @@ internal sealed class ContractSchema {
                         TwoTextSetTextCase two => $"{two.Member.Name}={two.Set.Name}.{two.Property}({two.First.CanonicalName},{two.Second.CanonicalName})",
                         TextAndCountSetTextCase textAndCount => $"{textAndCount.Member.Name}={textAndCount.Set.Name}.{textAndCount.Property}({textAndCount.Argument.CanonicalName},int)",
                         CountAndTextSetTextCase countAndText => $"{countAndText.Member.Name}={countAndText.Set.Name}.{countAndText.Property}(int,{countAndText.Argument.CanonicalName})",
+                        CountPairSetTextCase pair => $"{pair.Member.Name}={pair.Set.Name}.{pair.Property}(int,int)",
                         DateTextCase date => $"{date.Member.Name}=date({date.StyleSet.Name})",
                         ByteSizeTextCase size => $"{size.Member.Name}=bytes({size.StyleSet.Name})",
                         DurationTextCase duration => $"{duration.Member.Name}=duration({duration.StyleSet.Name})",

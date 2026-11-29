@@ -32,7 +32,6 @@ public sealed class ContractGeneratorTests {
     }
 
     [Theory]
-    [InlineData(typeof(DuplicateCountSet))]
     [InlineData(typeof(TripleTextSet))]
     [InlineData(typeof(ThreeSlotMixedSet))]
     [InlineData(typeof(PositionalPlaceholderSet))]
@@ -58,8 +57,34 @@ public sealed class ContractGeneratorTests {
         Assert.Equal(LocalizedFormat.Count, formats[nameof(RichLabel.PinTabs)]);
         Assert.Equal(LocalizedFormat.Text, formats[nameof(RichLabel.Remaining)]);
         Assert.Equal(LocalizedFormat.TextPair, formats[nameof(RichLabel.BytesOfTotal)]);
+        Assert.Equal(LocalizedFormat.CountPair, formats[nameof(RichLabel.MatchesOfTotal)]);
         Assert.Equal(LocalizedFormat.TextAndCount, formats[nameof(RichLabel.HistoryVisits)]);
         Assert.Equal(LocalizedFormat.CountAndText, formats[nameof(RichLabel.MoveCountTo)]);
+    }
+
+    [Fact]
+    public void CountPairsReadBothCountsAndHonorTheCatalogPluralArgument() {
+        var schema = ContractSchema.Load([typeof(RichText), typeof(RichCountPairText)]);
+        var catalog = StringCatalog.Parse("""
+            { "strings": { "%lld of %lld": { "localizations": { "en": {
+              "stringUnit": { "value": "%1$lld of %2$#@total@" },
+              "substitutions": { "total": { "argNum": 2, "formatSpecifier": "lld",
+                "variations": { "plural": {
+                  "one": { "stringUnit": { "value": "%arg match" } },
+                  "other": { "stringUnit": { "value": "%arg matches" } }
+                } }
+              } }
+            } } } } }
+            """);
+
+        string swift = SwiftEmitter.EmitCodec(schema);
+        string ts = TypeScriptEmitter.Emit(schema, catalog);
+        Assert.Contains("return try value.localizedText(first: first, second: second)", swift, StringComparison.Ordinal);
+        Assert.Contains("""String(localized: "\(first) of \(second)")""", swift, StringComparison.Ordinal);
+        Assert.Contains("""one: "%1$lld of %2$lld match", other: "%1$lld of %2$lld matches" }), argument: 2""",
+            ts, StringComparison.Ordinal);
+        Assert.Contains("return formatRichLabelTextWithCounts(value, first, second);", ts, StringComparison.Ordinal);
+        Assert.Contains("entry.argument === 1 ? first : second", ts, StringComparison.Ordinal);
     }
 
     [Theory]

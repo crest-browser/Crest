@@ -733,6 +733,13 @@ internal static class SwiftEmitter {
                     code.Append($"            let argument = {ReadSwiftTextArgument(countAndText.Argument, root)}\n");
                     code.Append($"            return try value.localized{countAndText.Property}(count: count, argument: argument)\n");
                     break;
+                case CountPairSetTextCase pair:
+                    code.Append($"        case {pair.Member.Tag}:\n");
+                    code.Append($"            let value = try {pair.Set.Name}(from: &reader)\n");
+                    code.Append("            let first = try reader.readInt()\n");
+                    code.Append("            let second = try reader.readInt()\n");
+                    code.Append($"            return try value.localized{pair.Property}(first: first, second: second)\n");
+                    break;
                 case DateTextCase date:
                     code.Append($"        case {date.Member.Tag}:\n");
                     code.Append("            let date = try reader.readDate()\n");
@@ -829,6 +836,15 @@ internal static class SwiftEmitter {
                         foreach (var (member, text) in matching)
                             code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, [("first", ContractSchema.TextPlaceholder), ("second", ContractSchema.TextPlaceholder)])}\n");
                         code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take two text arguments\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.CountPair:
+                        string identity = set.IsOpen ? "name" : "tag";
+                        code.Append($"    func localized{accessor.Property}(first: Int, second: Int) throws(WireError) -> String {{\n");
+                        code.Append($"        switch {identity} {{\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.{identity}:\n            return {LocalizedStringCall(text!, [("first", ContractSchema.CountPlaceholder), ("second", ContractSchema.CountPlaceholder)])}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take two counts\")\n");
                         code.Append("        }\n    }\n");
                         break;
                     case LocalizedFormat.TextAndCount:

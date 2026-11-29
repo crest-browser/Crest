@@ -39,7 +39,7 @@ internal static class TypeScriptEmitter {
         ArgumentNullException.ThrowIfNull(schema);
         var resolvedCatalog = catalog ?? StringCatalog.Empty;
         var pluralAccessors = schema.PluralAccessors();
-        bool usesTextFormat = schema.Roots.Where(root => root.ResolvesToText)
+        bool usesTextFormat = pluralAccessors.Count > 0 || schema.Roots.Where(root => root.ResolvesToText)
             .SelectMany(schema.TextCases)
             .Any(textCase => textCase is not LiteralTextCase and not PlainSetTextCase);
         var code = new StringBuilder(Header);
@@ -429,13 +429,36 @@ internal static class TypeScriptEmitter {
             var set = accessor.Set;
             int propertyIndex = set.Properties.ToList().FindIndex(property => property.Name == accessor.Property);
             string table = PluralTableName(set, accessor.Property, accessor.Format);
-            code.Append('\n').Append($"const {table}: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({{\n");
+            bool isPair = accessor.Format == LocalizedFormat.CountPair;
+            string keyType = set.IsOpen ? "string" : "number";
+            string entryType = isPair ? "{ readonly forms: PluralForms; readonly argument: 1 | 2 }" : "PluralForms";
+            code.Append('\n').Append($"const {table}: Readonly<Partial<Record<{keyType}, {entryType}>>> = Object.freeze({{\n");
             foreach (var member in set.Members) {
                 if (member.Values[propertyIndex] is not LocalizedText text || text.Format != accessor.Format) continue;
-                code.Append($"    {member.Tag}: {PluralFormsLiteral(text.Text, catalog)},\n");
+                string key = set.IsOpen ? StringLiteral((string)member.Values[set.Properties.ToList().FindIndex(p => p.Name == "Name")]!)
+                    : member.Tag.ToString(CultureInfo.InvariantCulture);
+                string forms = PluralFormsLiteral(text.Text, catalog);
+                if (isPair) {
+                    int argument = catalog.EnglishPluralArgument(text.Text);
+                    if (argument is not (1 or 2))
+                        throw new ContractSchemaException($"{set.Name}.{member.Name}: a count pair can pluralize on argument 1 or 2.");
+                    forms = $"Object.freeze({{ forms: {forms}, argument: {argument} }})";
+                }
+                code.Append($"    {key}: {forms},\n");
             }
             code.Append("});\n");
+            if (isPair) EmitCountPairFormatter(code, accessor, table);
         }
+    }
+
+    private static void EmitCountPairFormatter(StringBuilder code, LocalizedAccessor accessor, string table) {
+        var set = accessor.Set;
+        string key = set.IsOpen ? "name" : "tag";
+        code.Append($"export function format{set.Name}{accessor.Property}WithCounts(value: {set.Name}, first: number, second: number): string {{\n");
+        code.Append($"    const entry = {table}[value.{key}];\n");
+        code.Append("    if (entry === undefined)\n");
+        code.Append($"        throw new Error(`{set.Name} ${{value.name}} does not take two counts.`);\n");
+        code.Append("    return textFormat.plural(entry.forms, entry.argument === 1 ? first : second, [first, second]);\n}\n");
     }
 
     private static string PluralTableName(ContractSet set, string property, LocalizedFormat format) =>
@@ -559,6 +582,13 @@ internal static class TypeScriptEmitter {
                         code.Append("            return textFormat.plural(forms, count, [count, argument]);\n        }\n");
                         break;
                     }
+                case CountPairSetTextCase pair:
+                    code.Append($"        case {pair.Member.Tag}: {{\n");
+                    code.Append($"            const value = read{pair.Set.Name}(reader);\n");
+                    code.Append("            const first = reader.readInt32();\n");
+                    code.Append("            const second = reader.readInt32();\n");
+                    code.Append($"            return format{pair.Set.Name}{pair.Property}WithCounts(value, first, second);\n        }}\n");
+                    break;
                 case DateTextCase date:
                     code.Append($"        case {date.Member.Tag}: {{\n");
                     code.Append("            const date = reader.readDate();\n");
