@@ -2237,6 +2237,7 @@ class SceneCatalog {
         list.push(...this.spacePagerScenes());
         list.push(...this.guideScenes());
         list.push(...this.updateFeedScenes());
+        list.push(...this.extensionSettingsScenes());
         return list;
     }
 
@@ -4840,18 +4841,111 @@ class SceneCatalog {
         ];
     }
 
+    /** Captures the registry, disclosure, copy flow and both removal scopes in each appearance. */
+    extensionSettingsScenes() {
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const sheet = ".sheet-backdrop .sheet, dialog.extension-copy[open]";
+        const button = (title) =>
+            `[...document.querySelectorAll('${settings} button')].find((el) => el.textContent.trim() === ${JSON.stringify(title)})`;
+        const ready = (page, expected) => page.waitForCondition(
+            `document.querySelector('${settings}')?.textContent.includes(${JSON.stringify(expected)})`,
+            5000,
+            expected,
+        );
+        const disclose = async (page) => {
+            const row = `[...document.querySelectorAll('${settings} .settings-extension')]
+                .find((row) => row.textContent.includes("Quiet Reader"))?.querySelector('.settings-disclosure')`;
+            if (await page.evaluate(`(${row})?.getAttribute("aria-expanded") !== "true"`)) {
+                await page.clickElement(row, "Quiet Reader details");
+            }
+        };
+        const putAway = async (page) => {
+            await page.press(KeySpec.escape);
+            await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "extension sheet closed");
+        };
+        const seedSource = (page, populated) => page.callInSession(`async ({core, workspaceId}) => {
+            const workspace = core.state.workspaces.get(workspaceId);
+            const space = core.state.space(workspaceId, workspace.order[0]);
+            globalThis.crestExtensionSnapshotFixture.seed(space.profileId, ${populated});
+            await core.send({$kind: "ListExtensions", spaceId: space.id, engine: {tag: 0}});
+        }`);
+        const anotherSpace = (page, grouped) => page.callInSession(`async ({core, workspaceId, windowId}) => {
+            const workspace = core.state.workspaces.get(workspaceId);
+            const source = core.state.space(workspaceId, workspace.order[0]);
+            const ids = ["e0100000-0000-4000-8000-000000000001", "e0100000-0000-4000-8000-000000000002"];
+            if (${grouped}) {
+                await core.send({$kind: "AddSubSpace", workspaceId, windowId, spaceId: "e0100000-0000-4000-8000-000000000003", fromSpaceId: source.id});
+            } else {
+                for (const [index, spaceId] of ids.entries()) {
+                    await core.send({$kind: "CreateSpace", workspaceId, windowId, spaceId});
+                    const space = core.state.space(workspaceId, spaceId);
+                    globalThis.crestExtensionSnapshotFixture.seed(space.profileId, index === 0);
+                    await core.send({$kind: "ListExtensions", spaceId, engine: {tag: 0}});
+                }
+            }
+            await core.send({$kind: "ShowSpace", windowId, spaceId: source.id});
+        }`);
+        return [
+            ...this.promptScenePair("extension-settings-empty", settings, async (page) => {
+                await this.restartInterface(page, ["extensionSnapshotFixture"]);
+                await page.waitUntilIdle();
+                await this.openSpaceExtensions(page, "Practice");
+                await ready(page, "No extensions");
+            }),
+            ...this.promptScenePair("extension-settings-installed", settings, async (page) => {
+                await seedSource(page, true);
+                await ready(page, "Quiet Reader");
+            }),
+            ...this.promptScenePair("extension-settings-row", settings, disclose),
+            ...this.promptScenePair("extension-settings-copy", sheet, async (page) => {
+                await anotherSpace(page, false);
+                await this.openSpaceExtensions(page, "Practice");
+                await disclose(page);
+                await page.clickElement(button("Install a copy in other spaces"), "copy extension");
+                await page.waitForCondition(
+                    "document.querySelectorAll('.extension-spaces .extension-space').length === 1",
+                    5000,
+                    "only the Space without the extension is offered",
+                );
+            }),
+            ...this.promptScenePair("extension-settings-remove", sheet, async (page) => {
+                await putAway(page);
+                await page.clickElement(button("Remove Extension"), "remove extension");
+            }),
+            ...this.promptScenePair("extension-settings-remove-group", sheet, async (page) => {
+                await putAway(page);
+                await anotherSpace(page, true);
+                await this.openSpaceExtensions(page, "Practice");
+                await disclose(page);
+                await page.clickElement(button("Remove Extension"), "remove the group's extension");
+            }),
+        ];
+    }
+
     /** Pins the refusal from listing extensions in a real private workspace. */
     privateExtensionScenes() {
         const settings = '.space-content-page.live [data-testid="settings"]';
         return this.promptScenePair("prompt-extension-private-refusal", settings, async (page) => {
             await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
-            await this.choosePromptPaletteRow(page, "Extensions");
+            await this.openSpaceExtensions(page, "Private");
             await page.waitForCondition(
-                `document.querySelector('${settings}')?.textContent.includes("Private windows don’t run extensions.")`,
+                `document.querySelector('${settings}')?.textContent.match(/Private windows don’t run extensions|Extensions can’t be changed in a private window/)`,
                 5000,
                 "the private Space's extension refusal",
             );
         });
+    }
+
+    /** Opens the per-Space pane, rather than the similarly named Settings destination. */
+    async openSpaceExtensions(page, name) {
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        await page.focusWindow();
+        if (!(await page.evaluate(`Boolean(document.querySelector('${settings}'))`))) {
+            await page.press(KeySpec.ctrlComma);
+            await page.waitForSelector(settings);
+        }
+        await this.selectSettingsNav(page, name);
+        await this.selectSpaceSettingsTab(page, settings, "Extensions");
     }
 
     /**

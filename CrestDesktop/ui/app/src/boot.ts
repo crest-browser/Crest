@@ -45,6 +45,7 @@ import { HeldAnswer } from "./core/HeldAnswer.svelte";
 import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
+import type { ExtensionSnapshotFixture } from "./dev-engine/ExtensionSnapshotFixture";
 import { startFilterListUpdates } from "./filter-lists";
 import { PracticeSession } from "./guide/PracticeSession.svelte";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
@@ -185,6 +186,12 @@ export async function boot(bridgeUrl: string): Promise<Session> {
             const { SiteControlsSnapshotFixture } = await import("./dev-engine/SiteControlsSnapshotFixture");
             engine.siteControlsSnapshot = new SiteControlsSnapshotFixture(engine);
         }
+        let extensionSnapshot: ExtensionSnapshotFixture | undefined;
+        if (engine && address.has("extensionSnapshotFixture")) {
+            const { ExtensionSnapshotFixture } = await import("./dev-engine/ExtensionSnapshotFixture");
+            extensionSnapshot = new ExtensionSnapshotFixture(engine, address);
+            binding = extensionSnapshot;
+        }
         // Only the snapshot harness loads the stand-in for the shell's readings.
         if (engine && address.has("shellSnapshotFixture")) {
             const { ShellSnapshotFixture } = await import("./dev-engine/ShellSnapshotFixture");
@@ -195,7 +202,8 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         // what the core sends by the delay the address asks for; the
         // comparison's guests do none of these.
         const delay = AnswerDelay.chosenBy(address);
-        core = await CrestCore.start(engine?.carrying(bridge, delay) ?? bridge, configuration);
+        const transport = engine?.carrying(bridge, delay) ?? bridge;
+        core = await CrestCore.start(extensionSnapshot?.carrying(transport) ?? transport, configuration);
         await core.registerEngine(
             {
                 kind: EngineKind.chromium,
