@@ -15,15 +15,14 @@ import {
 
 import { indigo } from "../branding";
 import { DraftTone } from "./DraftTone";
-import { type FillBox, SvgFillPaint } from "./SvgFillPaint";
 
 /*
- * The Space editor's own copy of the Mac's fill rules, which it keeps until it
- * edits through the core: every drawing of a Space reads the paint the core
- * resolves (`SpaceSettings.paint`, `SpacePaints`), and only the editor, its
- * color popover and the crest studio, which draw a look before it is saved,
- * read these. `drawnFill` (through `DraftFills`) makes the editor's draft look
- * into the core's drawn fills, so the shared drawings take one kind of paint.
+ * An interim copy of the Mac's fill rules for the two drawings whose records
+ * carry a look but no paint yet: a menu's Space row (`SpaceCrestMenuIcon`) and
+ * Setup's list of draft Spaces (`SetupDraftSpace`). Every other drawing reads
+ * the paint the core resolves (`SpaceSettings.paint`, `SpacePaints`) or asks
+ * it for a look (`LookPaint`). `drawnFill` (through `DraftFills`) makes such a
+ * look into the core's drawn fills. It goes once those records carry paint.
  */
 
 /**
@@ -34,7 +33,7 @@ import { type FillBox, SvgFillPaint } from "./SvgFillPaint";
  * shows where a sidebar pattern draws it. A Space from before the wells may
  * draw its colors as one gradient, or give its icon a color of its own.
  */
-export interface SpaceFill {
+interface SpaceFill {
     /** The colors in order, one to three. */
     readonly colors: readonly BrandColor[];
     readonly kind: FillKind;
@@ -43,7 +42,7 @@ export interface SpaceFill {
 }
 
 /** CrestGradientKind: along a line, out from the middle, or around it. */
-export type FillKind = "linear" | "radial" | "angular";
+type FillKind = "linear" | "radial" | "angular";
 
 /** CrestColorFill.maximumColors. */
 const maximumColors = 3;
@@ -129,11 +128,6 @@ export function drawnFill(value: SpaceFill): DrawnFill {
 /** ColorFill.SweepSamples: how many colors an angular fill is drawn with round its middle. */
 const sweepSamples = 96;
 
-/** `value` as an SVG paint over `box`, as `SvgFillPaint` draws the core's fills. */
-export function fillPaint(value: SpaceFill, id: string, box: FillBox): SvgFillPaint {
-    return new SvgFillPaint(drawnFill(value), id, box);
-}
-
 // MARK: - Perceptual blending
 
 /** A gradient stop: its color, and where along the gradient it stands, from 0 to 1. */
@@ -211,16 +205,6 @@ function blendingStops(colors: readonly BrandColor[]): readonly Stop[] {
     return stops;
 }
 
-/**
- * CrestColorHarmony.shade(of:): the color a tenth lighter in OKLCH, or a
- * tenth darker where it is already light, at its own chroma and hue, as far
- * as sRGB holds it. A solid sidebar's pattern wears its Background's shade.
- */
-export function shadedColor(color: BrandColor): BrandColor {
-    const { lightness, chroma, degrees } = lch(color);
-    return fromLch(lightness < 0.86 ? lightness + 0.1 : lightness - 0.1, chroma, degrees / 360);
-}
-
 /** CrestPerceptualColorMetrics. */
 const perceptual = {
     gamutSteps: 18,
@@ -242,14 +226,14 @@ const cuspLightnesses = [
     0.697, 0.675, 0.659,
 ];
 
-export interface Lch {
+interface Lch {
     readonly lightness: number;
     readonly chroma: number;
     readonly degrees: number;
 }
 
 /** A color in OKLCH: its lightness, chroma, and hue in degrees. */
-export function lch(color: BrandColor): Lch {
+function lch(color: BrandColor): Lch {
     const [l, a, b] = oklab(color);
     const hue = Math.atan2(b, a) / (2 * Math.PI);
     return { lightness: l, chroma: Math.hypot(a, b), degrees: (((hue % 1) + 1) % 1) * 360 };
@@ -277,7 +261,7 @@ function crossesMud(a: Lch, b: Lch, turn: number): boolean {
 }
 
 /** The OKLCH lightness at which the hue at `degrees` is most vivid in sRGB. */
-export function cuspLightness(degrees: number): number {
+function cuspLightness(degrees: number): number {
     const position = (((degrees % 360) + 360) % 360) / 10;
     const below = Math.floor(position) % cuspLightnesses.length;
     const above = (below + 1) % cuspLightnesses.length;
@@ -287,7 +271,7 @@ export function cuspLightness(degrees: number): number {
 }
 
 /** The most chroma sRGB holds at `lightness` and `hue`, a share of a turn. */
-export function maximumChroma(lightness: number, hue: number): number {
+function maximumChroma(lightness: number, hue: number): number {
     let low = 0;
     let high: number = perceptual.chromaCeiling;
     for (let step = 0; step < perceptual.gamutSteps; step++) {
@@ -299,7 +283,7 @@ export function maximumChroma(lightness: number, hue: number): number {
 }
 
 /** The sRGB color of an OKLCH color, its hue a share of a turn, giving up chroma until sRGB holds it. */
-export function fromLch(lightness: number, chroma: number, hue: number): BrandColor {
+function fromLch(lightness: number, chroma: number, hue: number): BrandColor {
     if (inGamut(lightness, chroma, hue)) return clamped(lightness, chroma, hue);
     let low = 0;
     let high = chroma;
@@ -359,26 +343,6 @@ function inGamut(lightness: number, chroma: number, hue: number): boolean {
 function clamped(lightness: number, chroma: number, hue: number): BrandColor {
     const [r, g, b] = linearRgb(lightness, chroma, hue);
     return { red: encoded(r), green: encoded(g), blue: encoded(b), alpha: 1 };
-}
-
-/** CrestPerceptualColor.isMuddy: a warm hue well below where it is most vivid, the dark oranges, yellows and olives. */
-export function isMuddy(color: Lch): boolean {
-    return (
-        color.chroma >= perceptual.mudChroma &&
-        color.degrees >= perceptual.mudHues[0] &&
-        color.degrees <= perceptual.mudHues[1] &&
-        color.lightness < cuspLightness(color.degrees) - perceptual.mudDepth
-    );
-}
-
-/** WCAG relative luminance. */
-export function luminance(color: BrandColor): number {
-    return 0.2126 * linear(color.red) + 0.7152 * linear(color.green) + 0.0722 * linear(color.blue);
-}
-
-/** WCAG contrast between two luminances. */
-export function contrast(first: number, second: number): number {
-    return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
 
 function linear(channel: number): number {

@@ -1624,7 +1624,7 @@
   },
   "app/src/spaces/space-fills.ts": {
     "crest/no-module-functions": {
-      "count": 30
+      "count": 25
     },
     "crest/no-string-comparison": {
       "count": 4
