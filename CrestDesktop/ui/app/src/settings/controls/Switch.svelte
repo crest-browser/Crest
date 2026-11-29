@@ -1,7 +1,7 @@
 <script lang="ts">
     import { motion as tokens } from "@crest/design";
 
-    import { layoutMotion } from "../../layout-motion.svelte";
+    import { LayoutMotion } from "../../animation/LayoutMotion.svelte";
 
     let {
         id,
@@ -24,7 +24,7 @@
     } = $props();
 
     let knob: HTMLSpanElement | undefined;
-    layoutMotion({ element: () => knob, track: () => checked, timing: () => tokens.collection });
+    const knobMotion = new LayoutMotion({ element: () => knob, track: () => checked, timing: () => tokens.collection });
 </script>
 
 <button
