@@ -227,6 +227,8 @@ class KeySpec {
     static ctrlTwo = new KeySpec("2", "Digit2", 0x32, 2);
     static altOne = new KeySpec("1", "Digit1", 0x31, 1);
     static altTwo = new KeySpec("2", "Digit2", 0x32, 1);
+    static altShiftR = new KeySpec("R", "KeyR", 0x52, 9);
+    static backspace = new KeySpec("Backspace", "Backspace", 0x08, 0);
     static ctrlShiftC = new KeySpec("C", "KeyC", 0x43, 10);
     static arrowDown = new KeySpec("ArrowDown", "ArrowDown", 0x28, 0);
     static arrowRight = new KeySpec("ArrowRight", "ArrowRight", 0x27, 0);
@@ -1973,6 +1975,7 @@ class SceneCatalog {
         }
 
         list.push(...this.searchSettingsScenes());
+        list.push(...this.adBlockingAndShortcutsScenes());
 
         list.push(
             new Scene("find-bar", ColorScheme.light, async (page) => {
@@ -4172,6 +4175,274 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
 
+        ];
+    }
+
+    /**
+     * Scenes of Ad Blocking and Shortcuts, from the Search page the scenes before left:
+     * Ad Blocking in light and dark, its level changed, a list toggled (showing Customized)
+     * and reset, blocking off (everything below waiting), a custom filter added and removed,
+     * a site added via Site Controls and removed from the blocking-off list; then Shortcuts,
+     * a search, a recorder armed and cancelled, and a shortcut changed and reset.
+     * The development bridge's engine does not register Feature Flags, so Feature Flags is
+     * not offered here and has no scene. Each scene puts back what it changed.
+     */
+    adBlockingAndShortcutsScenes() {
+        const gamma = OfflineFixtures.pages[2];
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const row = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim()?.startsWith(${JSON.stringify(title)}))`;
+        const navRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const group = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-group`)})].find((candidate) => candidate.querySelector("h3")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const button = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const levelRadio = (title) =>
+            `[...((${row("Blocking")})?.querySelectorAll('[role="radio"]') ?? [])].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const isCustomized = `(Boolean((${row("Blocking")})?.querySelector('.settings-customized')?.style.opacity === "1") || Boolean((${row("Blocking")})?.querySelector('.settings-row-subtitle')?.textContent?.includes("Customized")))`;
+        const resetBlocking = `((${row("Blocking")})?.querySelector('.settings-row-reset') ?? ${button("Reset to Default")})`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `(Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1")`;
+        const shortcutRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .shortcut-row`)})].find((candidate) => candidate.querySelector(".shortcut-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+
+        const showPage = async (page, title) => {
+            await page.clickElement(navRow(title), `settings nav "${title}"`);
+            await page.waitForCondition(
+                `(${navRow(title)})?.getAttribute("aria-current") === "true"`,
+                10_000,
+                `settings page "${title}" selected`,
+            );
+            await page.waitUntilIdle();
+        };
+
+        const chooseLevel = async (page, title) => {
+            await page.clickElement(levelRadio(title), `blocking level "${title}"`);
+            await page.waitForCondition(
+                `(${levelRadio(title)})?.getAttribute("aria-checked") === "true"`,
+                5000,
+                `blocking level "${title}" chosen`,
+            );
+            await page.waitUntilIdle();
+        };
+
+        const toggleList = async (page, title) => {
+            const control = `(${row(title)})?.querySelector('button[role="switch"]')`;
+            const was = await page.evaluate(`${control}?.getAttribute("aria-checked")`);
+            await page.clickElement(control, `filter list "${title}"`);
+            await page.waitForCondition(
+                `${control}?.getAttribute("aria-checked") !== ${JSON.stringify(was)}`,
+                5000,
+                `filter list "${title}" toggled`,
+            );
+            await page.waitUntilIdle();
+        };
+
+        return [
+            new Scene("settings-ad-blocking-page", ColorScheme.light, async (page) => {
+                await showPage(page, "Ad Blocking");
+                await page.waitForCondition(
+                    `Boolean(${levelRadio("Balanced")}) && Boolean(${row("EasyList")})`,
+                    10_000,
+                    "Ad Blocking page shown",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-dark", ColorScheme.dark, async (page) => {
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark colour scheme on Ad Blocking",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-level-strict", ColorScheme.light, async (page) => {
+                await page.setColorScheme(ColorScheme.light);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "light"`,
+                    10_000,
+                    "light colour scheme on Ad Blocking",
+                );
+                await chooseLevel(page, "Strict");
+            }),
+
+            new Scene("settings-ad-blocking-customized", ColorScheme.light, async (page) => {
+                await toggleList(page, "EasyList");
+                await page.waitForCondition(
+                    `${isCustomized} && Boolean(${resetBlocking})`,
+                    5000,
+                    "blocking level customized",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-reset", ColorScheme.light, async (page) => {
+                await page.clickElement(resetBlocking, "reset blocking level");
+                await page.waitForCondition(
+                    `!(${isCustomized}) && (${row("EasyList")})?.querySelector('button[role="switch"]')?.getAttribute("aria-checked") === "true"`,
+                    5000,
+                    "blocking level reset",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-off", ColorScheme.light, async (page) => {
+                await chooseLevel(page, "Off");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(${JSON.stringify(`${live} .settings-waits.off`)}) || (${row("EasyList")})?.querySelector('button[role="switch"]')?.disabled)`,
+                    5000,
+                    "lists waiting while blocking is off",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-custom-filter-added", ColorScheme.light, async (page) => {
+                await chooseLevel(page, "Balanced");
+                await page.evaluate(`(${group("My Filters")})?.scrollIntoView({ block: "start" }) ?? true`);
+                await page.waitUntilIdle();
+                await page.clickSelector(`${live} textarea.settings-filter-editor`);
+                await page.type("example.com##.banner");
+                await page.waitForCondition(`!((${button("Save")})?.disabled ?? true)`, 5000, "Save enabled");
+                await page.clickElement(button("Save"), 'button "Save"');
+                await page.waitForCondition(`Boolean((${button("Save")})?.disabled)`, 5000, "custom filter saved");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-custom-filter-removed", ColorScheme.light, async (page) => {
+                await page.clickSelector(`${live} textarea.settings-filter-editor`);
+                await page.evaluate(`document.querySelector(${JSON.stringify(`${live} textarea.settings-filter-editor`)})?.select()`);
+                await page.press(KeySpec.backspace);
+                await page.waitForCondition(`!((${button("Save")})?.disabled ?? true)`, 5000, "Save enabled for clear");
+                await page.clickElement(button("Save"), 'button "Save"');
+                await page.waitForCondition(
+                    `Boolean((${button("Save")})?.disabled) && document.querySelector(${JSON.stringify(`${live} textarea.settings-filter-editor`)})?.value === ""`,
+                    5000,
+                    "custom filter removed",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-site-listed", ColorScheme.light, async (page) => {
+                await this.selectSidebarTab(page, gamma.host);
+                await page.waitForSelector(".site-control-trigger");
+                await page.waitUntilIdle();
+                await page.clickSelector(".site-control-trigger");
+                await page.waitForSelector(".site-control-panel .site-blocking-switch");
+                await page.clickSelector(".site-control-panel .site-blocking-switch");
+                await page.waitForCondition(
+                    `document.querySelector('.site-control-panel .site-blocking-switch')?.getAttribute("aria-checked") === "false"`,
+                    5000,
+                    "site blocking turned off",
+                );
+                await page.clickSelector(".site-control-trigger");
+                await page.waitForCondition(`!document.querySelector('.site-control-panel')`, 5000, "site controls closed");
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(live, 10_000);
+                await showPage(page, "Ad Blocking");
+                await page.evaluate(`(${group("Sites with Blocking Off")})?.scrollIntoView({ block: "start" }) ?? true`);
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(${JSON.stringify(`${live} button[aria-label^="Turn on blocking for "]`)}))`,
+                    10_000,
+                    "site listed with blocking off",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-ad-blocking-site-removed", ColorScheme.light, async (page) => {
+                const turnOn = `${live} button[aria-label^="Turn on blocking for "]`;
+                await page.clickSelector(turnOn);
+                await page.waitForCondition(
+                    `!document.querySelector(${JSON.stringify(turnOn)})`,
+                    5000,
+                    "site removed from blocking-off list",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-page", ColorScheme.light, async (page) => {
+                await showPage(page, "Shortcuts");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(${JSON.stringify(`${live} .shortcuts-editor`)})) && document.querySelectorAll(${JSON.stringify(`${live} .shortcut-row`)}).length > 0`,
+                    10_000,
+                    "Shortcuts page shown",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-search", ColorScheme.light, async (page) => {
+                const total = await page.evaluate(`document.querySelectorAll(${JSON.stringify(`${live} .shortcut-row`)}).length`);
+                await page.clickSelector(`${live} input[aria-label="Search shortcuts"]`);
+                await page.type("Reload");
+                await page.waitForCondition(
+                    `Boolean(${shortcutRow("Reload Page")}) && document.querySelectorAll(${JSON.stringify(`${live} .shortcut-row`)}).length < ${total}`,
+                    5000,
+                    "Shortcuts filtered",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-recorder-armed", ColorScheme.light, async (page) => {
+                const recorder = `(${shortcutRow("Reload Page")})?.querySelector('.shortcut-recorder')`;
+                await page.clickElement(recorder, 'recorder "Reload Page"');
+                await page.waitForCondition(
+                    `(${recorder})?.classList.contains("recording")`,
+                    5000,
+                    "shortcut recorder armed",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-recorder-cancelled", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(
+                    `!document.querySelector(${JSON.stringify(`${live} .shortcut-recorder.recording`)})`,
+                    5000,
+                    "shortcut recorder cancelled",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-changed", ColorScheme.light, async (page) => {
+                const recorder = `(${shortcutRow("Reload Page")})?.querySelector('.shortcut-recorder')`;
+                await page.clickElement(recorder, 'recorder "Reload Page"');
+                await page.waitForCondition(
+                    `(${recorder})?.classList.contains("recording")`,
+                    5000,
+                    "shortcut recorder armed for change",
+                );
+                await page.press(KeySpec.altShiftR);
+                await page.waitForCondition(
+                    `Boolean((${shortcutRow("Reload Page")})?.querySelector('.shortcut-custom')) && !((${button("Reset All…")})?.disabled ?? true)`,
+                    5000,
+                    "shortcut changed and customized",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-shortcuts-reset", ColorScheme.light, async (page) => {
+                await page.clickElement(button("Reset All…"), 'button "Reset All…"');
+                await page.waitForCondition(sheetShown, 5000, "reset shortcuts sheet shown");
+                await page.clickElement(`${sheet}?.querySelector('[data-answer="confirm"]')`, 'confirm "Reset Crest Shortcuts"');
+                await page.waitForCondition(
+                    `!document.querySelector('.sheet-backdrop') && !(${shortcutRow("Reload Page")})?.querySelector('.shortcut-custom') && Boolean((${button("Reset All…")})?.disabled)`,
+                    10_000,
+                    "shortcuts reset to defaults",
+                );
+                await page.clickSelector(`${live} input[aria-label="Search shortcuts"]`);
+                await page.evaluate(`document.querySelector(${JSON.stringify(`${live} input[aria-label="Search shortcuts"]`)})?.select()`);
+                await page.press(KeySpec.backspace);
+                await page.waitForCondition(
+                    `document.querySelector(${JSON.stringify(`${live} input[aria-label="Search shortcuts"]`)})?.value === ""`,
+                    5000,
+                    "shortcut search cleared",
+                );
+                await page.waitUntilIdle();
+            }),
         ];
     }
 
