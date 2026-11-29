@@ -5148,6 +5148,17 @@ struct ExtensionActionList: Equatable, Sendable {
     let actions: [ExtensionAction]
 }
 
+struct ExtensionActionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID
+    let spaceID: UUID
+    let engine: EngineKind
+    let extensionID: String
+    let isPinned: Bool
+    let offersSidePanel: Bool
+}
+
 struct ExtensionCopyDestinationList: Equatable, Sendable {
     let spaceIDs: [UUID]
     let listed: Bool
@@ -5454,6 +5465,15 @@ struct FocusPictureInPictureSource: Intent, PageIntent, Equatable, Sendable {
 }
 
 struct FolderAlreadyExists: Equatable, Sendable {
+    let folderID: UUID
+}
+
+struct FolderContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
     let folderID: UUID
 }
 
@@ -6485,6 +6505,23 @@ struct LockSpace: Intent, SpaceAccessIntent, Equatable, Sendable {
     let spaceID: UUID
 }
 
+struct LockedSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+}
+
+struct MainMenuBar: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID?
+    let pageID: UUID?
+    let pageFacts: CommandPageFacts?
+    let canCheckForUpdates: Bool
+}
+
 struct MediaSessionArbitration: Equatable, Sendable {
     let order: [Int]
     let nowPlaying: Int?
@@ -6569,6 +6606,10 @@ struct MenuActionRow: Equatable, Sendable {
     let isDestructive: Bool
     let keys: KeyCombination?
     let isOptionAlternate: Bool
+}
+
+struct MenuAnswer: Equatable, Sendable {
+    let rows: [MenuRow]
 }
 
 struct MenuCommandChoice: Equatable, Sendable {
@@ -6775,6 +6816,14 @@ struct NavigationFinished: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
     let url: String
     let title: String
+}
+
+struct NavigationHistoryMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let windowID: UUID
+    let pageID: UUID
+    let direction: HistoryMenuDirection
 }
 
 struct NavigationRecorded: CoreChange, Equatable, Sendable {
@@ -7821,6 +7870,12 @@ struct PeekDestinationChoice: Equatable, Sendable {
     let spaceID: UUID
 }
 
+struct PeekDestinationMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+}
+
 struct PeekRequested: Equatable, Sendable {
     let pageID: UUID
     let url: String
@@ -8785,6 +8840,16 @@ struct SelectionChanged: Equatable, Sendable {
     }
 }
 
+struct SelectionContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tabIDs: [UUID]
+    let folderIDs: [UUID]
+}
+
 struct SelectionHoldsFolders: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Move selected folders into saved or current tabs, or another folder. Use a folder’s own menu for other folder actions.")
@@ -9253,6 +9318,13 @@ struct SetupReviewSpace: Equatable, Sendable {
     let broughtExtensions: [ImportExtension]
 }
 
+struct SetupSpaceMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let spaceID: UUID
+}
+
 struct SetupSpaceMenuChoice: Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -9324,6 +9396,12 @@ struct ShortcutMenuChoice: Equatable, Sendable {
 struct ShortcutPreferenceChoice: Equatable, Sendable {
     let command: ShortcutCommand
     let preference: ShortcutPreference
+}
+
+struct ShortcutRowMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let command: ShortcutCommand
 }
 
 struct ShortcutsChanged: CoreChange, Equatable, Sendable {
@@ -9439,6 +9517,14 @@ struct SidePanelRequested: Equatable, Sendable {
     let request: SidePanelRequest
 }
 
+struct SidebarBackgroundMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+}
+
 struct SidebarChanged: CoreChange, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -9549,6 +9635,21 @@ struct SitePermissionLimitReached: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Crest can keep up to \(limit) saved site permissions. Reset some to save more.")
     }
+}
+
+struct SitePermissionMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let spaceID: UUID
+    let origin: SiteOrigin
+    let permission: SitePermission
+}
+
+struct SitePermissionRecordMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let spaceID: UUID
+    let recordID: UUID
 }
 
 struct SitePermissionRecordState: Equatable, Sendable, Identifiable {
@@ -9775,6 +9876,24 @@ struct SpaceDownloadPreferences: Equatable, Sendable {
     var folder: DownloadFolder?
 }
 
+struct SpaceGroupCrestMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
+struct SpaceHeaderMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tidyIsReady: Bool
+    let canTidy: Bool
+}
+
 struct SpaceIsPrivate: Equatable, Sendable {
     let spaceID: UUID
 
@@ -9816,6 +9935,14 @@ struct SpaceMenuChoice: Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let action: SpaceMenuAction
+}
+
+struct SpacePageMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
 }
 
 struct SpaceProfileChanged: Equatable, Sendable {
@@ -9902,6 +10029,14 @@ struct SpaceSettingsChanged: CoreChange, Equatable, Sendable {
     let settings: SpaceSettings
 }
 
+struct SpaceSettingsMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID?
+    let spaceID: UUID
+}
+
 struct SpaceState: Equatable, Sendable, Identifiable {
     let id: UUID
     let ownProfileID: UUID
@@ -9964,6 +10099,15 @@ struct SplitColumnShares: Equatable, Sendable {
 struct SplitDropTarget: Equatable, Sendable {
     let tabID: UUID
     let refusal: Rejection?
+}
+
+struct SplitGroupContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let groupID: UUID
 }
 
 struct SplitGroupMenuChoice: Equatable, Sendable {
@@ -10320,6 +10464,17 @@ struct TabContent: Equatable, Sendable {
     var address: String?
     var view: NativeView?
     var title: String?
+}
+
+struct TabContextMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let tabID: UUID
+    let layoutDirection: InterfaceLayoutDirection
+    let isShared: Bool
 }
 
 struct TabCopied: CoreChange, Equatable, Sendable {
@@ -10825,6 +10980,14 @@ struct WebPagesOnly: Equatable, Sendable {
 }
 
 struct WebsiteDataChoice: Equatable, Sendable {
+    let profileID: UUID
+    let ephemeral: Bool
+    let site: String
+}
+
+struct WebsiteDataMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
     let profileID: UUID
     let ephemeral: Bool
     let site: String
