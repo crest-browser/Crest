@@ -40,6 +40,10 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
     /// The fill a step off itself, each color shaded as the harmony shades it, running the same way.
     internal ColorFill Shaded => this with { Colors = [.. Colors.Select(ColorHarmony.Shade)] };
 
+    /// The fill as a color popover edits it, as the Mac's `CrestColorPopover` opens on it: every gradient runs
+    /// straight, so one of another kind takes a line, keeping its colors and direction; one color stays as it is.
+    internal ColorFill Straight => IsGradient ? this with { Kind = SpaceGradientKind.Linear } : this;
+
     /// The gradient this fill's colors after its first make, or the plain gradient for one color, as
     /// the Mac's `SpaceBranding.gradient(after:)`.
     internal BrandGradient GradientAfterFirst => IsGradient ? new(new([.. Colors.Skip(1)]), Kind.Stored, Degrees) : BrandGradient.Plain;

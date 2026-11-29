@@ -65,7 +65,15 @@ public sealed record SymbolMenuIcon(string Symbol) : MenuIcon;
 public sealed record TintedSymbolMenuIcon(string Symbol, BrandColor Tint) : MenuIcon;
 
 /// A Space's crest rendered with its symbol and branding.
-public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon;
+public sealed record SpaceCrestMenuIcon(string Symbol, SpaceBranding Branding) : MenuIcon {
+    #region Variables
+
+    /// Everything a drawing of the crest needs, worked out from `Branding` as a Space's own paint is.
+    [Resolved]
+    public SpacePaint Paint => Branding.Paint();
+
+    #endregion
+}
 
 #endregion
 

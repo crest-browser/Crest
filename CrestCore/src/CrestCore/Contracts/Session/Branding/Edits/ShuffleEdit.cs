@@ -18,20 +18,14 @@ public sealed record ShuffleEdit(int Seed) : SpaceLookEdit {
     private static readonly IReadOnlyList<BrandColor> LightTinctures =
         [.. Tincture.All.Select(tincture => tincture.Color).Where(color => color.EncodedLuminance > LightLuminanceFloor)];
 
-    private static readonly IReadOnlyList<CrestBackplate> OfferedBackplates =
-        [.. CrestBackplate.All.Where(backplate => backplate.IsOffered)];
-
     private static readonly IReadOnlyList<CrestFieldDivision> OfferedDivisions =
-        [.. CrestFieldDivision.All.Where(division => division.IsOffered && division != CrestFieldDivision.Plain)];
+        [.. CrestFieldDivision.Offered.Where(division => division != CrestFieldDivision.Plain)];
 
     private static readonly IReadOnlyList<CrestOrdinary> OfferedOrdinaries =
-        [.. CrestOrdinary.All.Where(ordinary => ordinary.IsOffered && ordinary != CrestOrdinary.None)];
+        [.. CrestOrdinary.Offered.Where(ordinary => ordinary != CrestOrdinary.None)];
 
     private static readonly IReadOnlyList<CrestSymbol> OfferedSymbols =
         [.. CrestSymbol.All.Where(symbol => symbol.IsOffered)];
-
-    private static readonly IReadOnlyList<CrestTrim> OfferedTrims =
-        [.. CrestTrim.All.Where(trim => trim.IsOffered)];
 
     private static readonly IReadOnlyList<CrestChargeLayout> MultiLayouts =
         [CrestChargeLayout.Paired, CrestChargeLayout.Trio];
@@ -45,13 +39,13 @@ public sealed record ShuffleEdit(int Seed) : SpaceLookEdit {
         var dark = Pick(random, DarkTinctures);
         var light = Pick(random, LightTinctures);
         var crest = look.Crest with {
-            Backplate = Pick(random, OfferedBackplates),
+            Backplate = Pick(random, CrestBackplate.Offered),
             FieldDivision = Chance(random, 0.5) ? CrestFieldDivision.Plain : Pick(random, OfferedDivisions),
             Ordinary = Chance(random, 0.5) ? CrestOrdinary.None : Pick(random, OfferedOrdinaries),
             Symbol = Pick(random, OfferedSymbols),
             Charge = null,
             ChargeLayout = Chance(random, 0.75) ? CrestChargeLayout.Single : Pick(random, MultiLayouts),
-            Trim = Pick(random, OfferedTrims)
+            Trim = Pick(random, CrestTrim.Offered)
         };
         crest = Pick(random, CrestFinishChoice.All).Applying(crest);
         return (look with { IconStyle = SpaceIconStyle.LayeredCrest, Crest = crest })

@@ -11,22 +11,32 @@ public sealed class CrestOrdinary {
 
     #region Static Variables
 
-    public static readonly CrestOrdinary None = new(Kinds.None, "none", "None", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Pale = new(Kinds.Pale, "pale", "Pale", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Fess = new(Kinds.Fess, "fess", "Fess", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Bend = new(Kinds.Bend, "bend", "Bend", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Chevron = new(Kinds.Chevron, "chevron", "Chevron", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Cross = new(Kinds.Cross, "cross", "Cross", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Saltire = new(Kinds.Saltire, "saltire", "Saltire", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Chief = new(Kinds.Chief, "chief", "Chief", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestOrdinary Bordure = new(Kinds.Bordure, "bordure", "Bordure", CrestVocabulary.Baseline);
-    public static readonly CrestOrdinary Pall = new(Kinds.Pall, "pall", "Pall", CrestVocabulary.Studio);
-    public static readonly CrestOrdinary Pile = new(Kinds.Pile, "pile", "Pile", CrestVocabulary.Studio);
-    public static readonly CrestOrdinary Canton = new(Kinds.Canton, "canton", "Canton", CrestVocabulary.Studio);
-    public static readonly CrestOrdinary Roundel = new(Kinds.Roundel, "roundel", "Roundel", CrestVocabulary.Studio);
+    public static readonly CrestOrdinary None = new(kind: Kinds.None, name: "none", title: "None", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Pale = new(kind: Kinds.Pale, name: "pale", title: "Pale", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Fess = new(kind: Kinds.Fess, name: "fess", title: "Fess", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Bend = new(kind: Kinds.Bend, name: "bend", title: "Bend", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Chevron = new(kind: Kinds.Chevron, name: "chevron", title: "Chevron",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Cross = new(kind: Kinds.Cross, name: "cross", title: "Cross",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Saltire = new(kind: Kinds.Saltire, name: "saltire", title: "Saltire",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Chief = new(kind: Kinds.Chief, name: "chief", title: "Chief",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Bordure = new(kind: Kinds.Bordure, name: "bordure", title: "Bordure",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestOrdinary Pall = new(kind: Kinds.Pall, name: "pall", title: "Pall", drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestOrdinary Pile = new(kind: Kinds.Pile, name: "pile", title: "Pile", drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestOrdinary Canton = new(kind: Kinds.Canton, name: "canton", title: "Canton",
+        drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestOrdinary Roundel = new(kind: Kinds.Roundel, name: "roundel", title: "Roundel",
+        drawnSince: CrestVocabulary.Studio);
 
     public static IReadOnlyList<CrestOrdinary> All { get; } =
         [None, Pale, Fess, Bend, Chevron, Cross, Saltire, Chief, Bordure, Pall, Pile, Canton, Roundel];
+
+    /// The bands More Customization offers, in the order its gallery shows them, as the Mac's `CrestOrdinary.offered`.
+    internal static IReadOnlyList<CrestOrdinary> Offered { get; } = [None, Pale, Fess, Bend, Chevron, Cross, Saltire, Chief];
 
     #endregion
 
@@ -42,19 +52,15 @@ public sealed class CrestOrdinary {
     /// The first vocabulary that draws the band.
     public CrestVocabulary DrawnSince { get; }
 
-    /// Whether More Customization offers this band in the gallery, as the Mac's `CrestOrdinary.offered`.
-    public bool IsOffered { get; }
-
     #endregion
 
     #region Constructors
 
-    private CrestOrdinary(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isOffered = false) {
+    private CrestOrdinary(Kinds kind, string name, string title, CrestVocabulary drawnSince) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
-        IsOffered = isOffered;
     }
 
     #endregion

@@ -11,13 +11,19 @@ public sealed class CrestChargeLayout {
 
     #region Static Variables
 
-    public static readonly CrestChargeLayout Single = new(Kinds.Single, "single", "One", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestChargeLayout Paired = new(Kinds.Paired, "paired", "Two", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestChargeLayout Trio = new(Kinds.Trio, "trio", "Three", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestChargeLayout Quad = new(Kinds.Quad, "quad", "Four", CrestVocabulary.Studio);
-    public static readonly CrestChargeLayout Ring = new(Kinds.Ring, "ring", "Ring", CrestVocabulary.Studio);
+    public static readonly CrestChargeLayout Single = new(kind: Kinds.Single, name: "single", title: "One",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestChargeLayout Paired = new(kind: Kinds.Paired, name: "paired", title: "Two",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestChargeLayout Trio = new(kind: Kinds.Trio, name: "trio", title: "Three",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestChargeLayout Quad = new(kind: Kinds.Quad, name: "quad", title: "Four", drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestChargeLayout Ring = new(kind: Kinds.Ring, name: "ring", title: "Ring", drawnSince: CrestVocabulary.Studio);
 
     public static IReadOnlyList<CrestChargeLayout> All { get; } = [Single, Paired, Trio, Quad, Ring];
+
+    /// The arrangements More Customization offers, in the order its gallery shows them, as the Mac's `CrestChargeLayout.offered`.
+    internal static IReadOnlyList<CrestChargeLayout> Offered { get; } = [Single, Paired, Trio];
 
     #endregion
 
@@ -33,19 +39,15 @@ public sealed class CrestChargeLayout {
     /// The first vocabulary that draws it.
     public CrestVocabulary DrawnSince { get; }
 
-    /// Whether More Customization offers this arrangement in the gallery, as the Mac's `CrestChargeLayout.offered`.
-    public bool IsOffered { get; }
-
     #endregion
 
     #region Constructors
 
-    private CrestChargeLayout(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isOffered = false) {
+    private CrestChargeLayout(Kinds kind, string name, string title, CrestVocabulary drawnSince) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
-        IsOffered = isOffered;
     }
 
     #endregion

@@ -12,20 +12,34 @@ public sealed class CrestFieldDivision {
     #region Static Variables
 
     // Titles are one word: they caption gallery cards that already show the division.
-    public static readonly CrestFieldDivision Plain = new(Kinds.Plain, "plain", "Plain", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision PerPale = new(Kinds.PerPale, "perPale", "Vertical", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision PerFess = new(Kinds.PerFess, "perFess", "Horizontal", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision PerBend = new(Kinds.PerBend, "perBend", "Diagonal", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision PerChevron = new(Kinds.PerChevron, "perChevron", "Chevron", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision Quarterly = new(Kinds.Quarterly, "quarterly", "Quartered", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestFieldDivision PerSaltire = new(Kinds.PerSaltire, "perSaltire", "Crossed", CrestVocabulary.Studio);
-    public static readonly CrestFieldDivision Gyronny = new(Kinds.Gyronny, "gyronny", "Wedges", CrestVocabulary.Studio, isCounted: true);
-    public static readonly CrestFieldDivision Barry = new(Kinds.Barry, "barry", "Bars", CrestVocabulary.Studio, isCounted: true, isOffered: true);
-    public static readonly CrestFieldDivision Paly = new(Kinds.Paly, "paly", "Stripes", CrestVocabulary.Studio, isCounted: true);
-    public static readonly CrestFieldDivision Checky = new(Kinds.Checky, "checky", "Checks", CrestVocabulary.Studio, isCounted: true);
+    public static readonly CrestFieldDivision Plain = new(kind: Kinds.Plain, name: "plain", title: "Plain",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision PerPale = new(kind: Kinds.PerPale, name: "perPale", title: "Vertical",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision PerFess = new(kind: Kinds.PerFess, name: "perFess", title: "Horizontal",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision PerBend = new(kind: Kinds.PerBend, name: "perBend", title: "Diagonal",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision PerChevron = new(kind: Kinds.PerChevron, name: "perChevron", title: "Chevron",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision Quarterly = new(kind: Kinds.Quarterly, name: "quarterly", title: "Quartered",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestFieldDivision PerSaltire = new(kind: Kinds.PerSaltire, name: "perSaltire", title: "Crossed",
+        drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestFieldDivision Gyronny = new(kind: Kinds.Gyronny, name: "gyronny", title: "Wedges",
+        drawnSince: CrestVocabulary.Studio, isCounted: true);
+    public static readonly CrestFieldDivision Barry = new(kind: Kinds.Barry, name: "barry", title: "Bars",
+        drawnSince: CrestVocabulary.Studio, isCounted: true);
+    public static readonly CrestFieldDivision Paly = new(kind: Kinds.Paly, name: "paly", title: "Stripes",
+        drawnSince: CrestVocabulary.Studio, isCounted: true);
+    public static readonly CrestFieldDivision Checky = new(kind: Kinds.Checky, name: "checky", title: "Checks",
+        drawnSince: CrestVocabulary.Studio, isCounted: true);
 
     public static IReadOnlyList<CrestFieldDivision> All { get; } =
         [Plain, PerPale, PerFess, PerBend, PerChevron, Quarterly, PerSaltire, Gyronny, Barry, Paly, Checky];
+
+    /// The divisions More Customization offers, in the order its gallery shows them, as the Mac's `CrestFieldDivision.offered`.
+    internal static IReadOnlyList<CrestFieldDivision> Offered { get; } = [Plain, PerPale, PerFess, PerBend, PerChevron, Quarterly, Barry];
 
     #endregion
 
@@ -45,21 +59,16 @@ public sealed class CrestFieldDivision {
     /// crest's division count.
     public bool IsCounted { get; }
 
-    /// Whether More Customization offers this division in the gallery, as the Mac's `CrestFieldDivision.offered`.
-    public bool IsOffered { get; }
-
     #endregion
 
     #region Constructors
 
-    private CrestFieldDivision(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false,
-        bool isOffered = false) {
+    private CrestFieldDivision(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
         IsCounted = isCounted;
-        IsOffered = isOffered;
     }
 
     #endregion

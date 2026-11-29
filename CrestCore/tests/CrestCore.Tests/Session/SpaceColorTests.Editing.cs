@@ -252,12 +252,12 @@ public sealed partial class SpaceColorTests {
                 var edit = new ShuffleEdit(seed);
                 var shuffled = answers.Query(new EditedLook(house.Look, edit));
                 Assert.Equal(SpaceIconStyle.LayeredCrest, shuffled.IconStyle);
-                Assert.True(shuffled.Crest.Backplate.IsOffered);
-                Assert.True(shuffled.Crest.FieldDivision.IsOffered);
-                Assert.True(shuffled.Crest.Ordinary.IsOffered);
+                Assert.Contains(shuffled.Crest.Backplate, CrestBackplate.Offered);
+                Assert.Contains(shuffled.Crest.FieldDivision, CrestFieldDivision.Offered);
+                Assert.Contains(shuffled.Crest.Ordinary, CrestOrdinary.Offered);
                 Assert.True(shuffled.Crest.Symbol.IsOffered);
-                Assert.True(shuffled.Crest.Trim.IsOffered);
-                Assert.True(shuffled.Crest.ChargeLayout.IsOffered);
+                Assert.Contains(shuffled.Crest.Trim, CrestTrim.Offered);
+                Assert.Contains(shuffled.Crest.ChargeLayout, CrestChargeLayout.Offered);
                 Assert.Null(shuffled.Crest.Charge);
                 Assert.True(shuffled.CrestFollowsSpace);
                 Assert.True(shuffled.HasCustomAppearance);
@@ -271,6 +271,58 @@ public sealed partial class SpaceColorTests {
             Assert.Equal(answers.Query(new EditedLook(house.Look, new ShuffleEdit(777))),
                 answers.Query(new EditedLook(house.Look, new ShuffleEdit(777))));
         }
+    }
+
+    /// Crest Studio's galleries offer the Mac's parts in its order (`BrowserCrestForgeChoices.swift`), each
+    /// followed by a part the crest wears that is none of them, and a sidebar drawn as one gradient wears Solid.
+    [Fact]
+    public void LookChoicesOfferTheMacsPartsInItsOrder() {
+        Assert.Equal(["shield", "frenchShield", "circle", "seal", "hexagon", "octagon", "diamond", "banner"],
+            CrestBackplate.Offered.Select(part => part.Name));
+        Assert.Equal(["plain", "perPale", "perFess", "perBend", "perChevron", "quarterly", "barry"],
+            CrestFieldDivision.Offered.Select(part => part.Name));
+        Assert.Equal(["none", "pale", "fess", "bend", "chevron", "cross", "saltire", "chief"],
+            CrestOrdinary.Offered.Select(part => part.Name));
+        Assert.Equal(["none", "line", "doubleLine", "laurel", "sunburst", "doubleRing", "beaded"],
+            CrestTrim.Offered.Select(part => part.Name));
+        Assert.Equal(["single", "paired", "trio"], CrestChargeLayout.Offered.Select(part => part.Name));
+
+        StandaloneAnswers answers = new();
+        var look = SpaceHouse.Lion.Look;
+        var offered = answers.Query(new LookChoices(look with {
+            Crest = look.Crest with {
+                Backplate = CrestBackplate.Seal,
+                FieldDivision = CrestFieldDivision.Barry,
+                Ordinary = CrestOrdinary.Chief,
+                Trim = CrestTrim.Laurel,
+                ChargeLayout = CrestChargeLayout.Trio
+            }
+        }));
+        Assert.Equal(CrestBackplate.Offered, offered.Shapes);
+        Assert.Equal(CrestFieldDivision.Offered, offered.Fields);
+        Assert.Equal(CrestOrdinary.Offered, offered.Bands);
+        Assert.Equal(CrestTrim.Offered, offered.Borders);
+        Assert.Equal(CrestChargeLayout.Offered, offered.Arrangements);
+
+        var kept = answers.Query(new LookChoices(look with {
+            Crest = look.Crest with {
+                Backplate = CrestBackplate.RoundedSquare,
+                FieldDivision = CrestFieldDivision.Checky,
+                Ordinary = CrestOrdinary.Pall,
+                Trim = CrestTrim.Seal,
+                ChargeLayout = CrestChargeLayout.Ring
+            }
+        }));
+        Assert.Equal([.. CrestBackplate.Offered, CrestBackplate.RoundedSquare], kept.Shapes);
+        Assert.Equal([.. CrestFieldDivision.Offered, CrestFieldDivision.Checky], kept.Fields);
+        Assert.Equal([.. CrestOrdinary.Offered, CrestOrdinary.Pall], kept.Bands);
+        Assert.Equal([.. CrestTrim.Offered, CrestTrim.Seal], kept.Borders);
+        Assert.Equal([.. CrestChargeLayout.Offered, CrestChargeLayout.Ring], kept.Arrangements);
+
+        var patterned = look with { ThemeMode = SpaceThemeMode.Banner, BannerPattern = SpaceBannerPattern.Chevron };
+        Assert.Equal(SpaceBannerPattern.Chevron, answers.Query(new LookChoices(patterned)).WornPattern);
+        Assert.Equal(SpaceBannerPattern.Solid,
+            answers.Query(new LookChoices(patterned with { ThemeMode = SpaceThemeMode.Gradient })).WornPattern);
     }
 
     #endregion

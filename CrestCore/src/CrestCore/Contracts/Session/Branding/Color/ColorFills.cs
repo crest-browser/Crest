@@ -9,7 +9,16 @@ public sealed record DrawnStop(BrandColor Color, double Location);
 /// halfway along, <see cref="Middle"/>, for a mark that wears one color, the tone that reads over its
 /// first color, and what a well calls it. Each case carries what its renderer needs.</summary>
 [ContractUnion(HasVisitor = true)]
-public abstract record DrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label);
+public abstract record DrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label) {
+    #region Variables
+
+    /// The fill a color popover opens on to edit this one: `Picked`, with a gradient of another kind run
+    /// straight, as the Mac's `CrestColorPopover` runs it.
+    [Resolved]
+    public ColorFill Straight => Picked.Straight;
+
+    #endregion
+}
 
 /// One color.
 public sealed record SolidDrawnFill(ColorFill Picked, BrandColor Middle, SpaceTextTone TextTone, FillLabel Label)
@@ -40,10 +49,11 @@ public sealed record AngularDrawnFill(ColorFill Picked, BrandColor Middle, Space
 /// <see cref="Slots"/> are the palette's colors with the gradients they run into, which a sidebar
 /// pattern draws; <see cref="CrestEntries"/> are the colors the crest's layer indices point into.
 /// <see cref="Primary"/> is what selected tabs and the window's accent wear. The two tones are the
-/// sidebar's text over a window whose own text reads dark (light) and light (dark).</summary>
+/// sidebar's text over a window whose own text reads dark (light) and light (dark). <see cref="Charge"/>
+/// is the figure the crest draws: its own charge, or its heraldic symbol.</summary>
 public sealed record SpacePaint(IReadOnlyList<DrawnFill> Wells, IReadOnlyList<DrawnFill> Slots,
     IReadOnlyList<DrawnFill> CrestEntries, BrandColor Primary, SpaceTextTone ToneOverPrimary,
-    SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow);
+    SpaceTextTone ToneInLightWindow, SpaceTextTone ToneInDarkWindow, CrestCharge Charge);
 
 /// <summary>One color layer of a crest as the Studio's stage shows it: its drawn fill, whether the
 /// look draws it, the step that enables it, its caption and its hint.</summary>
@@ -63,8 +73,15 @@ public sealed record PaletteTilePaint(SpacePalette Palette, DrawnFill Background
 /// <summary>What the appearance editor and Crest Studio show for a Space's look: which house, palette
 /// and finish it wears, the starting look it resets to, whether its crest follows the Space's colors,
 /// whether its sidebar draws a pattern, and each crest layer's swatch and captions.</summary>
+/// `WornPattern` is the sidebar pattern its tile shows chosen. `Shapes`, `Fields`, `Bands`, `Borders` and
+/// `Arrangements` are the parts Crest Studio's Shape, Field, Band and Border galleries and the Emblem's
+/// Arrangement offer, in the Mac's order, each followed by the one the crest wears where it is another.
+/// `StartingCharge` is the figure the starting look's crest draws, or null without a starting look.
 public sealed record LookChoicesAnswer(SpaceHouse? WornHouse, SpacePalette? WornPalette, CrestFinishChoice? WornFinish,
-    SpaceBranding? StartingLook, bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers);
+    SpaceBranding? StartingLook, bool CrestFollowsSpace, bool ShowsPattern, IReadOnlyList<CrestLayerPaint> CrestLayers,
+    SpaceBannerPattern WornPattern, IReadOnlyList<CrestBackplate> Shapes, IReadOnlyList<CrestFieldDivision> Fields,
+    IReadOnlyList<CrestOrdinary> Bands, IReadOnlyList<CrestTrim> Borders, IReadOnlyList<CrestChargeLayout> Arrangements,
+    CrestCharge? StartingCharge);
 
 /// What every house and palette tile draws, in picker order.
 public sealed record LookTilesAnswer(IReadOnlyList<HouseTilePaint> Houses, IReadOnlyList<PaletteTilePaint> Palettes);

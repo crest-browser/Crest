@@ -11,18 +11,24 @@ public sealed class CrestTrim {
 
     #region Static Variables
 
-    public static readonly CrestTrim None = new(Kinds.None, "none", "None", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestTrim Shield = new(Kinds.Shield, "shield", "Shield", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Line = new(Kinds.Line, "line", "Line", CrestVocabulary.Studio, isOffered: true);
-    public static readonly CrestTrim DoubleLine = new(Kinds.DoubleLine, "doubleLine", "Double Line", CrestVocabulary.Studio, isOffered: true);
-    public static readonly CrestTrim Laurel = new(Kinds.Laurel, "laurel", "Laurel", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestTrim Sunburst = new(Kinds.Sunburst, "sunburst", "Sunburst", CrestVocabulary.Baseline, isCounted: true,
-        isOffered: true);
-    public static readonly CrestTrim DoubleRing = new(Kinds.DoubleRing, "doubleRing", "Double Ring", CrestVocabulary.Baseline, isOffered: true);
-    public static readonly CrestTrim Seal = new(Kinds.Seal, "seal", "Seal", CrestVocabulary.Baseline);
-    public static readonly CrestTrim Beaded = new(Kinds.Beaded, "beaded", "Beaded", CrestVocabulary.Studio, isCounted: true, isOffered: true);
+    public static readonly CrestTrim None = new(kind: Kinds.None, name: "none", title: "None", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestTrim Shield = new(kind: Kinds.Shield, name: "shield", title: "Shield", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestTrim Line = new(kind: Kinds.Line, name: "line", title: "Line", drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestTrim DoubleLine = new(kind: Kinds.DoubleLine, name: "doubleLine", title: "Double Line",
+        drawnSince: CrestVocabulary.Studio);
+    public static readonly CrestTrim Laurel = new(kind: Kinds.Laurel, name: "laurel", title: "Laurel", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestTrim Sunburst = new(kind: Kinds.Sunburst, name: "sunburst", title: "Sunburst",
+        drawnSince: CrestVocabulary.Baseline, isCounted: true);
+    public static readonly CrestTrim DoubleRing = new(kind: Kinds.DoubleRing, name: "doubleRing", title: "Double Ring",
+        drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestTrim Seal = new(kind: Kinds.Seal, name: "seal", title: "Seal", drawnSince: CrestVocabulary.Baseline);
+    public static readonly CrestTrim Beaded = new(kind: Kinds.Beaded, name: "beaded", title: "Beaded", drawnSince: CrestVocabulary.Studio,
+        isCounted: true);
 
     public static IReadOnlyList<CrestTrim> All { get; } = [None, Shield, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Seal, Beaded];
+
+    /// The borders More Customization offers, in the order its gallery shows them, as the Mac's `CrestTrim.offered`.
+    internal static IReadOnlyList<CrestTrim> Offered { get; } = [None, Line, DoubleLine, Laurel, Sunburst, DoubleRing, Beaded];
 
     #endregion
 
@@ -42,20 +48,16 @@ public sealed class CrestTrim {
     /// crest's trim detail.
     public bool IsCounted { get; }
 
-    /// Whether More Customization offers this border in the gallery, as the Mac's `CrestTrim.offered`.
-    public bool IsOffered { get; }
-
     #endregion
 
     #region Constructors
 
-    private CrestTrim(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false, bool isOffered = false) {
+    private CrestTrim(Kinds kind, string name, string title, CrestVocabulary drawnSince, bool isCounted = false) {
         Kind = kind;
         Name = name;
         Title = title;
         DrawnSince = drawnSince;
         IsCounted = isCounted;
-        IsOffered = isOffered;
     }
 
     #endregion
