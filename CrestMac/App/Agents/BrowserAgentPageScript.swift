@@ -31,9 +31,10 @@ struct BrowserAgentPageScript {
         """#
 
     /// Where the form of a sign-in field would send what it holds: the
-    /// form's own action and method, and those each of its submit buttons
-    /// may put in their place, read past any field the page named after
-    /// them. A field outside a form sends nothing by itself.
+    /// form's own action and method, and those each of its submit buttons,
+    /// image buttons among them, may put in their place, read past any field
+    /// the page named after them. A field outside a form sends nothing by
+    /// itself.
     private static let submissions = #"""
         const submissionsOf = (field) => {
           const form = field.form;
@@ -41,8 +42,8 @@ struct BrowserAgentPageScript {
           const read = (name) => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, name).get.call(form);
           const action = read("action");
           const method = read("method");
-          return [{ action, posts: method === "post" }].concat(Array.from(read("elements"))
-            .filter((control) => control.type === "submit" || control.type === "image")
+          return [{ action, posts: method === "post" }].concat(Array.from(form.getRootNode().querySelectorAll("button, input"))
+            .filter((control) => control.form === form && (control.type === "submit" || control.type === "image"))
             .map((control) => ({
               action: control.hasAttribute("formaction") ? control.formAction : action,
               posts: (control.hasAttribute("formmethod") ? control.formMethod : method) === "post"

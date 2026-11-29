@@ -107,6 +107,8 @@ final class BrowserAgentSignInTests: XCTestCase {
             Self.signInDocument.replacingOccurrences(of: form, with: #"<form method="post" action="\#(elsewhere)">"#),
             Self.signInDocument.replacingOccurrences(of: button, with: #"<button formaction="\#(elsewhere)">"#),
             Self.signInDocument.replacingOccurrences(of: button, with: #"<button formmethod="get">"#),
+            Self.signInDocument.replacingOccurrences(
+                of: "</form>", with: #"<input type="image" alt="Go" formaction="\#(elsewhere)"></form>"#),
         ] {
             let field = try await show(document, in: page, tab: tab, fixture)
             await assertRefused(
