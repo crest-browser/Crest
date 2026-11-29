@@ -35,9 +35,9 @@ internal static class CSharpCodecEmitter {
         code.Append("    public static ReadOnlySpan<byte> EngineFingerprint => [\n");
         code.Append("        ").Append(string.Join(", ", schema.EngineFingerprint.Select(value => $"0x{value:x2}"))).Append('\n');
         code.Append("    ];\n");
-        foreach (var root in ContractRoot.All.Where(root => root.ReachesCore)) EmitRoot(code, schema, root);
+        foreach (var root in schema.Roots.Where(root => root.ReachesCore)) EmitRoot(code, schema, root);
         foreach (var narrowed in schema.Bases) EmitBase(code, schema, narrowed);
-        foreach (var root in ContractRoot.All.Where(root => root.TravelsToCore)) EmitLimits(code, schema, root);
+        foreach (var root in schema.Roots.Where(root => root.TravelsToCore)) EmitLimits(code, schema, root);
         EmitAnswers(code, schema);
         EmitEngineAnswers(code, schema);
         var direct = DirectOnly(schema);
@@ -181,10 +181,10 @@ internal static class CSharpCodecEmitter {
     /// engine binding carries, which never reach the core.
     private static HashSet<Type> DirectOnly(ContractSchema schema) {
         var records = schema.Records.ToDictionary(record => record.Type);
-        var direct = Reachable(records, ContractRoot.All.Where(root => !root.ReachesCore)
+        var direct = Reachable(records, schema.Roots.Where(root => !root.ReachesCore)
             .SelectMany(root => Carried(schema, root)));
         var core = Reachable(records, schema.Records.Select(record => record.Type).Where(type => !direct.Contains(type))
-            .Concat(ContractRoot.All.Where(root => root.ReachesCore).SelectMany(root => Carried(schema, root))));
+            .Concat(schema.Roots.Where(root => root.ReachesCore).SelectMany(root => Carried(schema, root))));
         direct.ExceptWith(core);
         return direct;
     }

@@ -44,7 +44,7 @@ internal static class TypeScriptEmitter {
         code.Append($"export const engineFingerprint = Uint8Array.of({Bytes(schema.EngineFingerprint)});\n");
 
         var members = new Dictionary<Type, (ContractRoot Root, ContractMember Member)>();
-        foreach (var root in ContractRoot.All)
+        foreach (var root in schema.Roots)
             foreach (var member in schema.Members(root)) members[member.Record.Type] = (root, member);
 
         if (schema.Enums.Count > 0) code.Append("\n// Enums\n");
@@ -58,17 +58,26 @@ internal static class TypeScriptEmitter {
         foreach (var set in Ordered(schema.Sets)) EmitSet(code, set, members);
 
         code.Append("\n// Records\n");
-        foreach (var record in schema.Records) EmitRecord(code, schema, record, members);
+        foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type)))
+            EmitRecord(code, schema, record, members);
 
         code.Append("\n// Roots\n");
-        foreach (var root in ContractRoot.All) EmitRoot(code, schema, root);
+        foreach (var root in schema.Roots.Where(root => !root.ResolvesToText)) {
+            EmitRoot(code, schema, root);
+            if (root.HasPerformer) EmitPerformer(code, schema, root);
+            if (root.HasVisitor) EmitVisitor(code, schema, root);
+        }
         foreach (var family in schema.Families.Concat(schema.Bases).DistinctBy(family => family.Base))
             EmitFamily(code, schema, family);
 
         code.Append("\n// Codec\n");
-        foreach (var root in ContractRoot.All) EmitRootCodec(code, schema, root);
+        foreach (var root in schema.Roots) {
+            if (root.ResolvesToText) EmitTextRootCodec(code, schema, root);
+            else EmitRootCodec(code, schema, root);
+        }
         foreach (var narrowed in schema.Bases) EmitBaseCodec(code, schema, narrowed);
-        foreach (var record in schema.Records) EmitRecordCodec(code, schema, record, members);
+        foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type)))
+            EmitRecordCodec(code, schema, record, members);
         foreach (var item in schema.Enums) EmitEnumCodec(code, item);
         foreach (var set in schema.Sets.Where(set => !set.IsOpen)) EmitSetCodec(code, set);
         return code.ToString();
@@ -190,8 +199,68 @@ internal static class TypeScriptEmitter {
         }
     }
 
+    /// Emits a performer interface and frozen table-driven forwarding function
+    /// typed over every case of `root`.
+    private static void EmitPerformer(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        string table = $"{Member(root.Name)}Performers";
+        code.Append('\n').Append($"/** Performs each member of `{root.Name}`, one method per case. */\n");
+        code.Append($"export interface {root.Name}Performer {{\n");
+        foreach (var member in members)
+            code.Append($"    {Member(member.Name)}(value: {member.Name}): void;\n");
+        code.Append("}\n");
+        if (members.Count == 0) {
+            code.Append($"/** Forwards `value` to the matching method on `performer`. */\n");
+            code.Append($"export function perform{root.Name}(value: {root.Name}, _performer: {root.Name}Performer): void {{\n");
+            code.Append($"    throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n}}\n");
+            return;
+        }
+        code.Append($"const {table}: Readonly<{{\n");
+        code.Append($"    [K in {root.Name}[\"$kind\"]]: (performer: {root.Name}Performer, value: Extract<{root.Name}, {{ $kind: K }}>) => void;\n");
+        code.Append("}> = Object.freeze({\n");
+        foreach (var member in members)
+            code.Append($"    {member.Name}: (performer, value) => {{ performer.{Member(member.Name)}(value); }},\n");
+        code.Append("});\n");
+        code.Append($"/** Forwards `value` to the matching method on `performer`. */\n");
+        code.Append($"export function perform{root.Name}(value: {root.Name}, performer: {root.Name}Performer): void {{\n");
+        code.Append($"    if (!Object.hasOwn({table}, value.$kind))\n");
+        code.Append($"        throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n");
+        code.Append($"    ({table}[value.$kind] as (performer: {root.Name}Performer, value: {root.Name}) => void)(performer, value);\n");
+        code.Append("}\n");
+    }
+
+    /// Emits a generic visitor interface and frozen table-driven forwarding
+    /// function typed over every case of `root`.
+    private static void EmitVisitor(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        string table = $"{Member(root.Name)}Visitors";
+        code.Append('\n').Append($"/** Visits each member of `{root.Name}` and returns a value, one method per case. */\n");
+        code.Append($"export interface {root.Name}Visitor<T> {{\n");
+        foreach (var member in members)
+            code.Append($"    {Member(member.Name)}(value: {member.Name}): T;\n");
+        code.Append("}\n");
+        if (members.Count == 0) {
+            code.Append($"/** Forwards `value` to the matching method on `visitor`. */\n");
+            code.Append($"export function visit{root.Name}<T>(value: {root.Name}, _visitor: {root.Name}Visitor<T>): T {{\n");
+            code.Append($"    throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n}}\n");
+            return;
+        }
+        code.Append($"const {table}: Readonly<{{\n");
+        code.Append($"    [K in {root.Name}[\"$kind\"]]: <T>(visitor: {root.Name}Visitor<T>, value: Extract<{root.Name}, {{ $kind: K }}>) => T;\n");
+        code.Append("}> = Object.freeze({\n");
+        foreach (var member in members)
+            code.Append($"    {member.Name}: (visitor, value) => visitor.{Member(member.Name)}(value),\n");
+        code.Append("});\n");
+        code.Append($"/** Forwards `value` to the matching method on `visitor`. */\n");
+        code.Append($"export function visit{root.Name}<T>(value: {root.Name}, visitor: {root.Name}Visitor<T>): T {{\n");
+        code.Append($"    if (!Object.hasOwn({table}, value.$kind))\n");
+        code.Append($"        throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n");
+        code.Append($"    return ({table}[value.$kind] as (visitor: {root.Name}Visitor<T>, value: {root.Name}) => T)(visitor, value);\n");
+        code.Append("}\n");
+    }
+
     private static void EmitFamily(StringBuilder code, ContractSchema schema, RootField family) {
-        var members = schema.Members(ContractRoot.All.First(root => root == family.Root))
+        var members = schema.Members(schema.Roots.First(root => root == family.Root))
             .Where(member => family.Base!.IsAssignableFrom(member.Record.Type)).ToList();
         code.Append('\n').Append($"/** The members of `{family.Root}` that derive from the core's `{family.Base!.Name}`. */\n");
         code.Append($"export type {family.Base!.Name} =\n");
@@ -202,18 +271,77 @@ internal static class TypeScriptEmitter {
 
     #region Actions - Codec
 
+    /// Decodes a text-resolving union directly into English text.
+    private static void EmitTextRootCodec(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        code.Append('\n').Append($"export function read{root.Name}(reader: WireReader): string {{\n");
+        code.Append("    const tag = reader.readTag();\n    switch (tag) {\n");
+        foreach (var textCase in schema.TextCases(root)) {
+            switch (textCase) {
+                case LiteralTextCase literal:
+                    code.Append($"        case {literal.Member.Tag}: return reader.readString();\n");
+                    break;
+                case PlainSetTextCase { ChecksMember: true } plain:
+                    code.Append($"        case {plain.Member.Tag}: {{\n");
+                    code.Append($"            const value = read{plain.Set.Name}(reader);\n");
+                    code.Append($"            if (value.{Member(plain.Property)}.includes(\"{ContractSchema.CountPlaceholder}\") || value.{Member(plain.Property)}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
+                    code.Append($"                throw new Error(`{plain.Set.Name} ${{value.name}} has no plain {Member(plain.Property)}.`);\n");
+                    code.Append($"            return value.{Member(plain.Property)};\n        }}\n");
+                    break;
+                case PlainSetTextCase { Fallback: { } fallback } plain:
+                    code.Append($"        case {plain.Member.Tag}: {{\n");
+                    code.Append($"            const value = read{plain.Set.Name}(reader);\n");
+                    code.Append($"            return value.{Member(plain.Property)} ?? value.{Member(fallback)};\n        }}\n");
+                    break;
+                case PlainSetTextCase plain:
+                    code.Append($"        case {plain.Member.Tag}: return read{plain.Set.Name}(reader).{Member(plain.Property)};\n");
+                    break;
+                case CountSetTextCase count:
+                    code.Append($"        case {count.Member.Tag}: {{\n");
+                    code.Append($"            const value = read{count.Set.Name}(reader);\n");
+                    code.Append("            const count = reader.readInt32();\n");
+                    code.Append($"            if (!value.{Member(count.Property)}.includes(\"{ContractSchema.CountPlaceholder}\"))\n");
+                    code.Append($"                throw new Error(`{count.Set.Name} ${{value.name}} does not take a count.`);\n");
+                    code.Append($"            return value.{Member(count.Property)}.replace(\"{ContractSchema.CountPlaceholder}\", () => count.toLocaleString());\n        }}\n");
+                    break;
+                case NamedSetTextCase named:
+                    code.Append($"        case {named.Member.Tag}: {{\n");
+                    code.Append($"            const value = read{named.Set.Name}(reader);\n");
+                    code.Append("            const argument = reader.readString();\n");
+                    code.Append($"            if (!value.{Member(named.Property)}.includes(\"{ContractSchema.TextPlaceholder}\"))\n");
+                    code.Append($"                throw new Error(`{named.Set.Name} ${{value.name}} does not take a text argument.`);\n");
+                    code.Append($"            return value.{Member(named.Property)}.replace(\"{ContractSchema.TextPlaceholder}\", () => argument);\n        }}\n");
+                    break;
+                default:
+                    throw new ContractSchemaException($"Unknown text case {textCase}.");
+            }
+        }
+        code.Append($"        default: throw new Error(`Unknown {root.Name} tag ${{tag}}.`);\n    }}\n}}\n");
+    }
+
     private static void EmitRootCodec(StringBuilder code, ContractSchema schema, ContractRoot root) {
         var members = schema.Members(root);
         code.Append('\n').Append($"export function read{root.Name}(reader: WireReader): {root.Name} {{\n");
-        code.Append("    const tag = reader.readTag();\n    switch (tag) {\n");
-        foreach (var member in members) code.Append($"        case {member.Tag}: return read{member.Name}(reader);\n");
-        code.Append($"        default: throw new Error(`Unknown {root.Name} tag ${{tag}}.`);\n    }}\n}}\n");
+        code.Append("    const tag = reader.readTag();\n");
+        if (members.Count == 0) {
+            code.Append($"    throw new Error(`Unknown {root.Name} tag ${{tag}}.`);\n}}\n");
+        } else {
+            code.Append("    switch (tag) {\n");
+            foreach (var member in members) code.Append($"        case {member.Tag}: return read{member.Name}(reader);\n");
+            code.Append($"        default: throw new Error(`Unknown {root.Name} tag ${{tag}}.`);\n    }}\n}}\n");
+        }
 
-        code.Append('\n').Append($"export function write{root.Name}(writer: WireWriter, value: {root.Name}): void {{\n");
-        code.Append("    switch (value.$kind) {\n");
-        foreach (var member in members)
-            code.Append($"        case \"{member.Name}\": writer.writeTag({member.Tag}); write{member.Name}(writer, value); break;\n");
-        code.Append($"        default: throw new Error(`Not a contract {root.Name}: ${{(value as {{ $kind: string }}).$kind}}.`);\n    }}\n}}\n");
+        if (!schema.IsReceiveOnly(root)) {
+            if (members.Count == 0) {
+                code.Append('\n').Append($"export function write{root.Name}(_writer: WireWriter, value: {root.Name}): void {{\n");
+                code.Append($"    throw new Error(`Not a contract {root.Name}: ${{(value as {{ $kind: string }}).$kind}}.`);\n}}\n");
+            } else {
+                code.Append('\n').Append($"export function write{root.Name}(writer: WireWriter, value: {root.Name}): void {{\n");
+                code.Append("    switch (value.$kind) {\n");
+                foreach (var member in members)
+                    code.Append($"        case \"{member.Name}\": writer.writeTag({member.Tag}); write{member.Name}(writer, value); break;\n");
+                code.Append($"        default: throw new Error(`Not a contract {root.Name}: ${{(value as {{ $kind: string }}).$kind}}.`);\n    }}\n}}\n");
+            }
+        }
 
         if (!root.HasAnswer) return;
         code.Append('\n').Append($"/** Reads what `question` answers with. */\n");
@@ -257,6 +385,7 @@ internal static class TypeScriptEmitter {
             ? Member(field.Name) : $"{Member(field.Name)}: {Local(field.Name)}"));
         code.Append($"    return {{ {string.Join(", ", assigned)} }};\n}}\n");
 
+        if (schema.IsReceiveOnly(record.Type)) return;
         string type = schema.HasSeed(record.Type) ? $"{record.Name}Seed" : record.Name;
         string parameter = record.Fields.Count == 0 ? "_value" : "value";
         code.Append($"export function write{record.Name}(writer: WireWriter, {parameter}: {type}): void {{\n");
@@ -335,6 +464,7 @@ internal static class TypeScriptEmitter {
         EnumField item => item.Type.Name,
         SetField reference => reference.Type.Name,
         RecordField record => seeds && schema!.HasSeed(record.Type) ? $"{record.Type.Name}Seed" : record.Type.Name,
+        RootField { Root.ResolvesToText: true } => "string",
         RootField { Base: { } narrowed } => narrowed.Name,
         RootField root => root.Root.Name,
         ListField list => $"readonly {Grouped(TypeName(list.Element, set, seeds, schema))}[]",
@@ -368,7 +498,9 @@ internal static class TypeScriptEmitter {
             (ListField list, IReadOnlyList<object?> items) =>
                 $"Object.freeze([{string.Join(", ", items.Select(item => Literal(list.Element, item, set, members)))}])",
             (RecordField, RecordValue record) => RecordLiteral(record, set, members),
-            (LocalizedField, LocalizedText text) => StringLiteral(text.Text),
+            (LocalizedField, LocalizedText text) => StringLiteral(text.Argument is { } argument
+                ? text.Text.Replace(ContractSchema.CountPlaceholder, argument.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+                : text.Text),
             _ => throw new ContractSchemaException($"Cannot spell {value} as a TypeScript {type}.")
         };
 

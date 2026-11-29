@@ -28,6 +28,62 @@ public sealed class LocalizedAttribute : Attribute {
     /// to the core, so the catalog key keeps its `%lld`.
     public bool IsFormat { get; set; }
 
+    /// Each member's text may be plain English, a whole-number format spelling
+    /// `%lld` once, or a text format spelling `%@` once. No member may spell
+    /// more than one placeholder or repeat one.
+    public bool AllowsFormat { get; set; }
+
+    #endregion
+}
+
+/// Marks an abstract contract record as a union root whose concrete records
+/// cross the wire by their tag in ordinal name order. A root may ask the
+/// generator for an exhaustive performer, an exhaustive value-returning
+/// visitor, or direct decoding into localized text.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class ContractUnionAttribute : Attribute {
+    #region Variables
+
+    /// Emits a performer protocol/interface with one method per case and an
+    /// exhaustive forwarder on the union, so a new case fails to compile on
+    /// every platform until handled.
+    public bool HasPerformer { get; set; }
+
+    /// Emits a generic visitor protocol/interface with one method per case and
+    /// an exhaustive forwarder returning the visitor's result.
+    public bool HasVisitor { get; set; }
+
+    /// Decodes every field of this union directly into localized text in Swift
+    /// (`String`) and English text in TypeScript (`string`), from each case's
+    /// `[Localized]` source and arguments.
+    public bool ResolvesToText { get; set; }
+
+    #endregion
+}
+
+/// Names the `[Localized]` property of a fixed set that a case of a
+/// `[ContractUnion(ResolvesToText = true)]` union reads when the set declares
+/// more than one `[Localized]` property.
+[AttributeUsage(AttributeTargets.Class, Inherited = false)]
+public sealed class LocalizedSourceAttribute : Attribute {
+    #region Variables
+
+    /// The primary `[Localized]` property on the case's fixed set.
+    public string Property { get; }
+
+    /// The non-null `[Localized]` property used when `Property` is null on a
+    /// member.
+    public string? Fallback { get; set; }
+
+    #endregion
+
+    #region Constructors
+
+    public LocalizedSourceAttribute(string property) {
+        ArgumentException.ThrowIfNullOrWhiteSpace(property);
+        Property = property;
+    }
+
     #endregion
 }
 

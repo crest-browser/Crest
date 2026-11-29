@@ -52,12 +52,16 @@ internal static class SwiftEmitter {
         var equatable = EquatableRecords(schema);
         var code = new StringBuilder(Header);
         code.Append("\n// MARK: - Roots\n");
-        foreach (var root in ContractRoot.All.Where(root => root.PlatformSends)) EmitProtocol(code, root);
+        foreach (var root in schema.Roots.Where(root => root.PlatformSends)) EmitProtocol(code, root);
         foreach (var family in schema.Families) {
             code.Append('\n').Append($"/// The members of `{family.Root}` that derive from the core's `{family.Base!.Name}`.\n");
             code.Append($"protocol {family.Base!.Name}: {family.Root} {{}}\n");
         }
-        foreach (var root in ContractRoot.All.Where(root => !root.PlatformSends)) EmitUnion(code, schema, root, equatable);
+        foreach (var root in schema.Roots.Where(root => !root.PlatformSends && !root.ResolvesToText)) {
+            EmitUnion(code, schema, root, equatable);
+            if (root.HasPerformer) EmitPerformer(code, schema, root);
+            if (root.HasVisitor) EmitVisitor(code, schema, root);
+        }
         code.Append("""
 
             extension Change {
@@ -95,10 +99,10 @@ internal static class SwiftEmitter {
         code.Append("        }\n    }\n}\n");
 
         var roots = new Dictionary<Type, (ContractRoot Root, ContractMember Member)>();
-        foreach (var root in ContractRoot.All)
+        foreach (var root in schema.Roots)
             foreach (var member in schema.Members(root)) roots[member.Record.Type] = (root, member);
         code.Append("\n// MARK: - Records\n");
-        foreach (var record in schema.Records) {
+        foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type))) {
             var conformances = new List<string>();
             bool isSent = roots.TryGetValue(record.Type, out var owner) && owner.Root.PlatformSends;
             if (isSent) conformances.Add(owner.Root.Name);
@@ -133,7 +137,7 @@ internal static class SwiftEmitter {
         }
 
         var secrets = SecretRecords(schema);
-        var redacted = schema.Records.Where(record => secrets.Contains(record.Type)).ToList();
+        var redacted = schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type) && secrets.Contains(record.Type)).ToList();
         if (redacted.Count > 0) code.Append("\n// MARK: - Redaction\n");
         foreach (var record in redacted) {
             EmitRedaction(code, record.Name, record.Wire);
@@ -389,6 +393,49 @@ internal static class SwiftEmitter {
         code.Append("}\n");
     }
 
+    /// Emits a main-actor performer protocol and exhaustive forwarding method
+    /// for a union root, with no `default` branch so every new case must be
+    /// handled.
+    private static void EmitPerformer(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        code.Append('\n').Append($"/// Performs each case of `{root.Name}`, one method per member so a member added in\n");
+        code.Append("/// the core fails to compile until every platform handles it.\n");
+        code.Append("@MainActor\n");
+        code.Append($"protocol {root.Name}Performer {{\n");
+        foreach (var member in members)
+            code.Append($"    func {Local(member.Name)}(_ value: {member.Name})\n");
+        code.Append("}\n");
+        code.Append('\n').Append($"extension {root.Name} {{\n");
+        code.Append("    /// Forwards this value to the matching method on `performer`.\n");
+        code.Append($"    @MainActor func perform(on performer: any {root.Name}Performer) {{\n");
+        code.Append("        switch self {\n");
+        foreach (var member in members)
+            code.Append($"        case .{Naming.SwiftMember(member.Name)}(let value): performer.{Local(member.Name)}(value)\n");
+        code.Append("        }\n    }\n}\n");
+    }
+
+    /// Emits a generic main-actor visitor protocol and exhaustive forwarding
+    /// method for a union root, returning the visitor's result with no
+    /// `default` branch.
+    private static void EmitVisitor(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        code.Append('\n').Append($"/// Visits each case of `{root.Name}` and returns a value, one method per member so\n");
+        code.Append("/// a member added in the core fails to compile until every platform handles it.\n");
+        code.Append("@MainActor\n");
+        code.Append($"protocol {root.Name}Visitor<Result> {{\n");
+        code.Append("    associatedtype Result\n");
+        foreach (var member in members)
+            code.Append($"    func {Local(member.Name)}(_ value: {member.Name}) -> Result\n");
+        code.Append("}\n");
+        code.Append('\n').Append($"extension {root.Name} {{\n");
+        code.Append("    /// Forwards this value to the matching method on `visitor`.\n");
+        code.Append($"    @MainActor func visit<V: {root.Name}Visitor>(with visitor: V) -> V.Result {{\n");
+        code.Append("        switch self {\n");
+        foreach (var member in members)
+            code.Append($"        case .{Naming.SwiftMember(member.Name)}(let value): visitor.{Local(member.Name)}(value)\n");
+        code.Append("        }\n    }\n}\n");
+    }
+
     /// A record that holds a password, itself or through its fields, names none
     /// when it is printed, logged or dumped: its text shows its name and each
     /// list's count and nothing else of its values, and its mirror has no
@@ -454,6 +501,7 @@ internal static class SwiftEmitter {
 
     private static bool IsEquatable(FieldType type, HashSet<Type> excluded, ContractSchema schema) => type switch {
         RecordField record => !excluded.Contains(record.Type),
+        RootField { Root.ResolvesToText: true } => true,
         RootField { Root.PlatformSends: true } => false,
         RootField root => schema.Members(root.Root).All(member => !excluded.Contains(member.Record.Type)),
         ListField list => IsEquatable(list.Element, excluded, schema),
@@ -476,13 +524,14 @@ internal static class SwiftEmitter {
         code.Append("    /// SHA-256 of the engine contract alone, which an engine binding registers with.\n");
         code.Append("    static let engineFingerprint: [UInt8] = [\n        ");
         code.Append(string.Join(", ", schema.EngineFingerprint.Select(value => $"0x{value:x2}"))).Append("\n    ]\n");
-        foreach (var root in ContractRoot.All.Where(root => root.PlatformSends)) {
+        foreach (var root in schema.Roots.Where(root => root.PlatformSends)) {
             code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader) throws(WireError) -> any {root} {{\n");
             code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
             foreach (var member in schema.Members(root))
                 code.Append($"        case {member.Tag}: return try {member.Name}(from: &reader)\n");
             code.Append($"        default: throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n");
         }
+        foreach (var root in schema.Roots.Where(root => root.ResolvesToText)) EmitTextDecoder(code, schema, root);
         foreach (var narrowed in schema.Bases) {
             string name = narrowed.Base!.Name;
             code.Append('\n').Append($"    static func decode{name}(from reader: inout WireReader) throws(WireError) -> any {name} {{\n");
@@ -493,26 +542,29 @@ internal static class SwiftEmitter {
         }
         code.Append("}\n");
 
-        foreach (var root in ContractRoot.All.Where(root => !root.PlatformSends)) {
+        foreach (var root in schema.Roots.Where(root => !root.PlatformSends && !root.ResolvesToText)) {
             var members = schema.Members(root);
             code.Append('\n').Append($"extension {root} {{\n");
             code.Append("    init(from reader: inout WireReader) throws(WireError) {\n");
             code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
             foreach (var member in members)
                 code.Append($"        case {member.Tag}: self = .{Naming.SwiftMember(member.Name)}(try {member.Name}(from: &reader))\n");
-            code.Append($"        default: throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n\n");
-            code.Append("    func encode(into writer: inout WireWriter) {\n        switch self {\n");
-            foreach (var member in members) {
-                code.Append($"        case .{Naming.SwiftMember(member.Name)}(let value):\n");
-                code.Append($"            writer.writeTag({member.Tag})\n            value.encode(into: &writer)\n");
+            code.Append($"        default: throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n");
+            if (!schema.IsReceiveOnly(root)) {
+                code.Append("\n    func encode(into writer: inout WireWriter) {\n        switch self {\n");
+                foreach (var member in members) {
+                    code.Append($"        case .{Naming.SwiftMember(member.Name)}(let value):\n");
+                    code.Append($"            writer.writeTag({member.Tag})\n            value.encode(into: &writer)\n");
+                }
+                code.Append("        }\n    }\n");
             }
-            code.Append("        }\n    }\n}\n");
+            code.Append("}\n");
         }
 
         var tags = new Dictionary<Type, (ContractRoot Root, ContractMember Member)>();
-        foreach (var root in ContractRoot.All.Where(root => root.PlatformSends))
+        foreach (var root in schema.Roots.Where(root => root.PlatformSends))
             foreach (var member in schema.Members(root)) tags[member.Record.Type] = (root, member);
-        foreach (var record in schema.Records) {
+        foreach (var record in schema.Records.Where(record => !schema.IsTextCaseRecord(record.Type))) {
             code.Append('\n').Append($"extension {record.Name} {{\n");
             code.Append("    init(from reader: inout WireReader) throws(WireError) {\n");
             var lines = new List<string>();
@@ -522,11 +574,13 @@ internal static class SwiftEmitter {
             var labels = InitializerLabels(record);
             code.Append("        self.init(");
             code.Append(string.Join(", ", record.Wire.Select((field, index) => $"{labels[index]}: {Local(field.Name)}")));
-            code.Append(")\n    }\n\n");
-            code.Append("    func encode(into writer: inout WireWriter) {\n");
-            foreach (var field in record.Wire)
-                code.Append(Encode(field.Type, Naming.SwiftIdentifier(Naming.SwiftMember(field.Name)), "        ", 0));
-            code.Append("    }\n");
+            code.Append(")\n    }\n");
+            if (!schema.IsReceiveOnly(record.Type)) {
+                code.Append("\n    func encode(into writer: inout WireWriter) {\n");
+                foreach (var field in record.Wire)
+                    code.Append(Encode(field.Type, Naming.SwiftIdentifier(Naming.SwiftMember(field.Name)), "        ", 0));
+                code.Append("    }\n");
+            }
             if (tags.TryGetValue(record.Type, out var owner)) {
                 code.Append('\n').Append($"    func encode{owner.Root}(into writer: inout WireWriter) {{\n");
                 code.Append($"        writer.writeTag({owner.Member.Tag})\n        encode(into: &writer)\n    }}\n");
@@ -566,7 +620,106 @@ internal static class SwiftEmitter {
             code.Append("        self = Self.all[tag]\n");
             code.Append("    }\n\n    func encode(into writer: inout WireWriter) {\n        writer.writeEnum(tag)\n    }\n}\n");
         }
+        EmitLocalizedAccessors(code, schema);
         return code.ToString();
+    }
+
+    /// Decodes a text-resolving union directly into a localized `String`.
+    private static void EmitTextDecoder(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        code.Append('\n').Append($"    static func decode{root}(from reader: inout WireReader) throws(WireError) -> String {{\n");
+        code.Append("        let tag = try reader.readTag()\n        switch tag {\n");
+        foreach (var textCase in schema.TextCases(root)) {
+            switch (textCase) {
+                case LiteralTextCase literal:
+                    code.Append($"        case {literal.Member.Tag}:\n");
+                    code.Append("            return try reader.readString()\n");
+                    break;
+                case PlainSetTextCase { ChecksMember: true } plain:
+                    code.Append($"        case {plain.Member.Tag}:\n");
+                    code.Append($"            return try {plain.Set.Name}(from: &reader).localizedPlain{plain.Property}()\n");
+                    break;
+                case PlainSetTextCase { Fallback: { } fallback } plain:
+                    code.Append($"        case {plain.Member.Tag}:\n");
+                    code.Append($"            let value = try {plain.Set.Name}(from: &reader)\n");
+                    code.Append($"            return String(localized: value.{Local(plain.Property)} ?? value.{Local(fallback)})\n");
+                    break;
+                case PlainSetTextCase plain:
+                    code.Append($"        case {plain.Member.Tag}:\n");
+                    code.Append($"            return String(localized: try {plain.Set.Name}(from: &reader).{Local(plain.Property)})\n");
+                    break;
+                case CountSetTextCase count:
+                    code.Append($"        case {count.Member.Tag}:\n");
+                    code.Append($"            let value = try {count.Set.Name}(from: &reader)\n");
+                    code.Append("            let count = try reader.readInt()\n");
+                    code.Append($"            return try value.localized{count.Property}(count: count)\n");
+                    break;
+                case NamedSetTextCase named:
+                    code.Append($"        case {named.Member.Tag}:\n");
+                    code.Append($"            let value = try {named.Set.Name}(from: &reader)\n");
+                    code.Append("            let argument = try reader.readString()\n");
+                    code.Append($"            return try value.localized{named.Property}(argument: argument)\n");
+                    break;
+                default:
+                    throw new ContractSchemaException($"Unknown text case {textCase}.");
+            }
+        }
+        code.Append($"        default:\n            throw WireError.malformed(\"Unknown {root} tag \\(tag)\")\n        }}\n    }}\n");
+    }
+
+    /// Emits `String(localized:)` accessors on each fixed set that carries
+    /// formatted or mixed-format sources for a text-resolving union, so Xcode
+    /// extracts every English source and comment into the String Catalog.
+    private static void EmitLocalizedAccessors(StringBuilder code, ContractSchema schema) {
+        foreach (var group in schema.LocalizedAccessors().GroupBy(accessor => accessor.Set)) {
+            var set = group.Key;
+            code.Append('\n').Append($"extension {set.Name} {{\n");
+            bool first = true;
+            foreach (var accessor in group) {
+                if (!first) code.Append('\n');
+                first = false;
+                int propertyIndex = set.Properties.ToList().FindIndex(property => property.Name == accessor.Property);
+                var matching = set.Members
+                    .Select(member => (Member: member, Text: member.Values[propertyIndex] as LocalizedText))
+                    .Where(item => item.Text is not null && item.Text.Format == accessor.Format)
+                    .ToList();
+                switch (accessor.Format) {
+                    case LocalizedFormat.Plain:
+                        code.Append($"    func localizedPlain{accessor.Property}() throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, null)}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) has no plain {Naming.SwiftMember(accessor.Property)}\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.Count:
+                        code.Append($"    func localized{accessor.Property}(count: Int) throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, ("count", ContractSchema.CountPlaceholder))}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take a count\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                    case LocalizedFormat.Text:
+                        code.Append($"    func localized{accessor.Property}(argument: String) throws(WireError) -> String {{\n");
+                        code.Append("        switch tag {\n");
+                        foreach (var (member, text) in matching)
+                            code.Append($"        case Self.{Local(member.Name)}.tag:\n            return {LocalizedStringCall(text!, ("argument", ContractSchema.TextPlaceholder))}\n");
+                        code.Append($"        default:\n            throw WireError.malformed(\"{set.Name} \\(name) does not take a text argument\")\n");
+                        code.Append("        }\n    }\n");
+                        break;
+                }
+            }
+            code.Append("}\n");
+        }
+    }
+
+    private static string LocalizedStringCall(LocalizedText text, (string Variable, string Placeholder)? interpolation) {
+        string literal = StringLiteral(text.Text);
+        if (interpolation is { } slot)
+            literal = literal.Replace(slot.Placeholder, $"\\({slot.Variable})", StringComparison.Ordinal);
+        return text.Comment is { } comment
+            ? $"String(localized: {literal}, comment: {StringLiteral(comment)})"
+            : $"String(localized: {literal})";
     }
 
     /// A seed crosses the wire as its fields alone, with seeds in them.
@@ -691,6 +844,9 @@ internal static class SwiftEmitter {
             case EnumField or SetField or RecordField:
                 lines.Add($"{indent}let {name} = try {TypeName(type, schema, seeds)}(from: &reader)");
                 break;
+            case RootField { Root.ResolvesToText: true } root:
+                lines.Add($"{indent}let {name} = try CoreCodec.decode{root.Root}(from: &reader)");
+                break;
             case RootField { Root.PlatformSends: true, Base: { } narrowed }:
                 lines.Add($"{indent}let {name} = try CoreCodec.decode{narrowed.Name}(from: &reader)");
                 break;
@@ -760,6 +916,7 @@ internal static class SwiftEmitter {
         LocalizedField => "LocalizedStringResource",
         KindsField kinds => kinds.Type.Name,
         RecordField record => seeds && schema!.HasSeed(record.Type) ? $"{record.Type.Name}.Seed" : record.Type.Name,
+        RootField { Root.ResolvesToText: true } => "String",
         RootField { Root.PlatformSends: true, Base: { } narrowed } => $"any {narrowed.Name}",
         RootField { Root.PlatformSends: true } root => $"any {root.Root}",
         RootField root => root.Root.ToString(),
