@@ -12,11 +12,12 @@ import {
     type SidebarRowKind,
     type SpaceState,
     TabPlacement,
+    ToastNotice,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../boot";
-import { failureNotice, notices, unavailableNotice } from "../../notices";
+import { failureNotice, notices } from "../../notices";
 import { isLocked } from "../../spaces/space-access";
 import { useCoreVersion } from "../../use-core";
 import { holdPointer } from "../pointer-hold";
@@ -435,7 +436,7 @@ export class SidebarLift {
     }
 
     private message(rejection: Rejection): string {
-        return messageOfRejection(rejection) ?? unavailableNotice.message;
+        return messageOfRejection(rejection) ?? ToastNotice.unavailable.text;
     }
 
     private tell(rejection: Rejection): void {
