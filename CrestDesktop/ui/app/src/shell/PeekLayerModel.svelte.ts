@@ -1,0 +1,274 @@
+import {
+    NativeView,
+    PagePhase,
+    type PageState,
+    PeekDestinationMenu,
+    PeekLabel,
+    SettingsItem,
+    type SpaceState,
+    SpaceWell,
+    TextFormat,
+} from "@crest/contracts";
+
+import type { Session } from "../boot";
+import { css } from "../branding";
+import { reducesMotion, timed } from "../motion";
+import { useLinkPreferences } from "../settings/preferences.svelte";
+import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
+import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+import { PeekMotion } from "./PeekMotion";
+import type { Peek, PeekExit } from "./WindowPeek.svelte";
+
+// #region Types
+
+/** The page surface store shared with normal page cards. */
+export interface PeekSurfaces {
+    pageContentId(session: Session, pageId: string): Promise<string | null>;
+}
+
+/** The window’s current Peek and the actions its owner handles. */
+export interface PeekLayerProps {
+    readonly session: Session;
+    readonly menus: CoreMenuPresenter;
+    readonly peek: Peek;
+    readonly spaces: readonly SpaceState[];
+    readonly hidden: boolean;
+    readonly guestCommitted: boolean;
+    readonly painted: boolean;
+    onClose(): void;
+    onEscape(): void;
+    onOpenIn(spaceId: string): void;
+    readonly exit?: PeekExit;
+}
+
+// #endregion
+
+/** Presents a document over its source page, as the Mac's BrowserPeekOverlay. */
+export class PeekLayerModel {
+    // #region Static Variables
+
+    private static readonly text = new TextFormat();
+
+    // #endregion
+
+    // #region Variables
+
+    private readonly layer: PeekLayerProps;
+    private readonly surfaces: PeekSurfaces;
+    private readonly links: ReturnType<typeof useLinkPreferences>;
+    private readonly pageId: string;
+    private readonly page: PageState | undefined;
+    private readonly framed: string | null | undefined;
+    private readonly tint: SpaceState["settings"]["paint"]["wells"][number] | null;
+    private readonly live: boolean;
+    private readonly canReveal: boolean;
+    private loadedFrame: HTMLIFrameElement | undefined;
+    private framesElapsed: boolean;
+    private paintWaitEnded: boolean;
+    private showStatus: boolean;
+    private moving: boolean;
+
+    /** The spring that animates the stack and scrim. */
+    public readonly motion: PeekMotion;
+
+    /** The hosted surface, once it has been created. */
+    public content: string | null;
+
+    /** The document element, bound by the layer as it is mounted. */
+    public element: HTMLEmbedElement | HTMLIFrameElement | undefined;
+
+    /** The Space the link came from. */
+    public readonly space: SpaceState | null;
+
+    /** Whether the page runs in a native surface with its own first-paint report. */
+    public readonly guest: boolean;
+
+    /** The fallback iframe's committed address when it can be drawn. */
+    public readonly frame: string | null | undefined;
+
+    /** The size the person selected in Links settings. */
+    public readonly share: number;
+
+    /** The scrim's override when the page underneath should stay bright. */
+    public get scrimBackground(): string | undefined {
+        return this.links.current?.dimsPageBehindPeek === false ? "transparent" : undefined;
+    }
+
+    /** The tint and tone from the source Space's background well. */
+    public readonly readsLight: boolean;
+
+    /** The bar's CSS tint, when the Space has one. */
+    public readonly barTint: string | undefined;
+
+    /** Whether to let the native surface resize with the card. */
+    public readonly liveResize: string | undefined;
+
+    /** What assistive technologies call the dialog. */
+    public get sourceLabel(): string {
+        useCoreVersion(this.layer.session);
+        const sourceId = this.layer.peek.sourcePageId;
+        const source = sourceId ? this.layer.session.core.state.pages.get(sourceId) : null;
+        const title = sourceId
+            ? source?.live.title || source?.live.url || PeekLabel.unnamedSource.text
+            : NativeView.settings.title;
+        return PeekLayerModel.text.format(PeekLabel.source.text, [title]);
+    }
+
+    /** The Space name the destination controls announce. */
+    public get destination(): string {
+        return this.space?.settings.name ?? SettingsItem.externalLinkSpace.title;
+    }
+
+    /** The help for the button that keeps the Peek in its own Space. */
+    public get destinationHelp(): string {
+        return PeekLayerModel.text.format(PeekLabel.openInSpace.text, [this.destination]);
+    }
+
+    /** A status message once the document has been loading long enough to show it. */
+    public get loadingStatus(): string | null {
+        if (this.canReveal || !this.showStatus || this.page?.live.failure) return null;
+        const address = this.layer.peek.url;
+        const host = URL.canParse(address) ? new URL(address).hostname : "";
+        return host ? PeekLayerModel.text.format(PeekLabel.openingHost.text, [host]) : PeekLabel.openingPage.text;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Presents the window's active Peek and returns its actions to the owner. */
+    public constructor(layer: PeekLayerProps, surfaces: PeekSurfaces) {
+        this.layer = layer;
+        this.surfaces = surfaces;
+        this.space = $derived(this.layer.spaces.find((space) => space.id === this.layer.peek.spaceId) ?? null);
+        this.guest = $derived(!!(this.layer.session.shell || this.layer.session.guests));
+        this.framesElapsed = $state(false);
+        this.paintWaitEnded = $state(false);
+        this.pageId = $derived(this.layer.peek.pageId);
+        this.page = $derived(coreState(this.layer.session).pages.get(this.pageId));
+        this.framed = $derived(
+            (useEngineVersion(this.layer.session), this.layer.session.engine?.pages.get(this.pageId)?.url),
+        );
+        this.tint = $derived(this.space?.settings.paint.wells[SpaceWell.background.slot] ?? null);
+        this.live = $derived(this.page?.phase === PagePhase.live);
+        this.canReveal = $derived(
+            this.guest
+                ? !!this.page?.live.failure || (this.framesElapsed && (this.layer.painted || this.paintWaitEnded))
+                : !!this.page?.live.url,
+        );
+        this.loadedFrame = $state<HTMLIFrameElement>();
+        this.showStatus = $state(false);
+        this.moving = $state(false);
+        this.content = $state<string | null>(null);
+        this.element = $state<HTMLEmbedElement | HTMLIFrameElement>();
+        this.frame = $derived(!this.layer.session.shell ? this.framed : undefined);
+        this.share = $derived(this.layer.session.appearance.current.peekSize);
+        this.readsLight = $derived(this.tint?.textTone.readsLight ?? false);
+        this.barTint = $derived(this.tint ? css(this.tint.picked.colors[0]) : undefined);
+        this.liveResize = $derived(this.moving ? "" : undefined);
+        this.links = useLinkPreferences(() => this.layer.session);
+        this.motion = new PeekMotion(layer.session.appearance);
+        $effect(() => {
+            const pageId = this.pageId;
+            return () => this.layer.exit?.onComplete(pageId);
+        });
+        $effect(() => this.findSurface());
+        $effect(() => {
+            if (this.content && !this.layer.hidden)
+                return this.layer.session.guests?.holdEscape(this.pageId, () => this.layer.onEscape());
+        });
+        $effect(() => {
+            if (this.content) this.element?.focus();
+        });
+        $effect(() => this.waitForPaint());
+        $effect(() => this.waitForStatus());
+        $effect(() => this.reveal());
+    }
+
+    // #endregion
+
+    // #region Actions - Controls
+
+    /** Closes the Peek from its button or scrim. */
+    public close(): void {
+        this.layer.onClose();
+    }
+
+    /** Keeps the page in the source Space. */
+    public openIn(): void {
+        this.layer.onOpenIn(this.layer.peek.spaceId);
+    }
+
+    /** Opens the core's list of Space destinations below its button. */
+    public chooseDestination(button: HTMLElement): void {
+        this.layer.menus.openBelow(button, PeekDestinationMenu({ workspaceId: this.layer.session.workspaceId }));
+    }
+
+    /** Tells the native surface it is moving with the stack. */
+    public beginMoving(): void {
+        this.moving = true;
+    }
+
+    /** Tells the native surface the stack has settled. */
+    public endMoving(): void {
+        this.moving = false;
+    }
+
+    /** Records that the fallback document loaded in its current frame. */
+    public loaded(event: Event): void {
+        if (event.currentTarget instanceof HTMLIFrameElement) this.loadedFrame = event.currentTarget;
+    }
+
+    // #endregion
+
+    // #region Actions - Document
+
+    private findSurface(): (() => void) | undefined {
+        const pageId = this.pageId;
+        if (!this.guest || !this.live || this.content) return;
+        let current = true;
+        void this.surfaces.pageContentId(this.layer.session, pageId).then((id) => {
+            if (current && id) this.content = id;
+        });
+        return () => {
+            current = false;
+        };
+    }
+
+    private waitForPaint(): (() => void) | undefined {
+        if (!this.layer.guestCommitted) return;
+        const frames = setTimeout(() => {
+            this.framesElapsed = true;
+        }, 34);
+        const limit = setTimeout(() => {
+            this.paintWaitEnded = true;
+        }, 1500);
+        return () => {
+            clearTimeout(frames);
+            clearTimeout(limit);
+        };
+    }
+
+    private waitForStatus(): (() => void) | undefined {
+        if (!this.guest || this.canReveal || this.page?.live.failure) return;
+        const timer = setTimeout(() => {
+            this.showStatus = true;
+        }, 400);
+        return () => clearTimeout(timer);
+    }
+
+    private reveal(): (() => void) | undefined {
+        const embed = this.element;
+        if (!embed || !this.canReveal || (embed instanceof HTMLIFrameElement && this.loadedFrame !== embed)) return;
+        const { duration, css: easing } = timed({ duration: 0.12, ease: "easeOut" });
+        const reveal = embed.animate([{ opacity: 0 }, { opacity: 1 }], {
+            duration: reducesMotion() ? 0 : duration,
+            delay: this.guest || reducesMotion() ? 0 : 34,
+            easing,
+            fill: "both",
+        });
+        return () => reveal.cancel();
+    }
+
+    // #endregion
+}

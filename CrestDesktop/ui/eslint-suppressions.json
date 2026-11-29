@@ -689,20 +689,6 @@
       "count": 9
     }
   },
-  "app/src/shell/PeekLayer.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 33
-    },
-    "svelte/no-unused-svelte-ignore": {
-      "count": 2
-    }
-  },
   "app/src/shell/PreviewSurface.svelte": {
     "crest/thin-component": {
       "count": 4
