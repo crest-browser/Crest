@@ -754,3 +754,66 @@ public sealed record RefreshedByEmptyQuery() : Query<int> {
 }
 
 #endregion
+
+#region Sent union fixtures
+
+[ContractUnion]
+public abstract record DirectResolvedUnion;
+
+public sealed record DirectResolvedCase(FolderState DirectFolder) : DirectResolvedUnion;
+
+public sealed record SendDirectResolvedUnion(DirectResolvedUnion Payload) : Intent {
+    #region Actions - Routing
+
+    internal override IReadOnlyList<Change> Route(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[ContractUnion]
+public abstract record NestedResolvedUnion;
+
+public sealed record NestedResolvedCase(IReadOnlyList<PaletteEntry> Entries) : NestedResolvedUnion;
+
+public sealed record QueryNestedResolvedUnion(NestedResolvedUnion Payload) : Query<int> {
+    #region Actions - Answering
+
+    internal override int Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[ContractUnion]
+public abstract record SelfResolvedUnion;
+
+public sealed record SelfResolvedCase(int Count) : SelfResolvedUnion {
+    #region Variables
+
+    [Resolved]
+    public bool IsPositive => Count > 0;
+
+    #endregion
+}
+
+public sealed record SendSelfResolvedUnion(SelfResolvedUnion Payload) : Intent {
+    #region Actions - Routing
+
+    internal override IReadOnlyList<Change> Route(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[ContractUnion]
+public abstract record ReceivedResolvedUnion;
+
+public sealed record ReceivedResolvedCase(FolderState DirectFolder) : ReceivedResolvedUnion;
+
+public sealed record QueryReceivedResolvedUnion() : Query<ReceivedResolvedUnion> {
+    #region Actions - Answering
+
+    internal override ReceivedResolvedUnion Answer(CrestApp app) => throw new NotSupportedException();
+
+    #endregion
+}
+
+#endregion

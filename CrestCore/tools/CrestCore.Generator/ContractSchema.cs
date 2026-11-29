@@ -1167,6 +1167,7 @@ internal sealed class ContractSchema {
                 throw new ContractSchemaException($"{narrowed.Base!.Name}: a union base needs at least one concrete member of {narrowed.Root}.");
         ValidateTextUnions();
         ValidateRefreshedBy();
+        ValidateSentUnions();
         FindReceiveOnly();
     }
 
@@ -1335,6 +1336,68 @@ internal sealed class ContractSchema {
                 + "name the one to read with [LocalizedSource].");
         return (localized[0].Name, localized[0].Index, localized[0].Type is OptionalField);
     }
+
+    /// Rejects any union reachable from a message the platform sends whose cases
+    /// hold a record with `[Resolved]` values, directly or through records, lists,
+    /// optionals or nested unions, because seeds do not pass through unions yet.
+    private void ValidateSentUnions() {
+        var sentUnions = new List<ContractRoot>();
+        var seenUnions = new HashSet<ContractRoot>();
+        var visited = new HashSet<Type>();
+        var pending = new Stack<FieldType>(records.Values.Where(IsSent)
+            .SelectMany(record => record.Fields).Select(field => field.Type));
+        while (pending.TryPop(out var type)) {
+            switch (type) {
+                case RecordField record when visited.Add(record.Type):
+                    foreach (var field in records[record.Type].Fields) pending.Push(field.Type);
+                    break;
+                case RootField union when !union.Root.PlatformSends && !union.Root.ResolvesToText:
+                    if (seenUnions.Add(union.Root)) {
+                        sentUnions.Add(union.Root);
+                        foreach (var member in Members(union.Root))
+                            foreach (var field in member.Record.Fields) pending.Push(field.Type);
+                    }
+                    break;
+                case ListField list:
+                    pending.Push(list.Element);
+                    break;
+                case OptionalField optional:
+                    pending.Push(optional.Value);
+                    break;
+            }
+        }
+        foreach (var union in sentUnions.OrderBy(root => root.Name, StringComparer.Ordinal)) {
+            foreach (var member in Members(union)) {
+                if (member.Record.Resolved.Count > 0) {
+                    throw new ContractSchemaException($"{union.Name}.{member.Name}: a union sent to the core cannot hold "
+                        + $"{member.Name}, which has [Resolved] values, because seeds do not pass through unions yet.");
+                }
+                foreach (var field in member.Record.Fields) {
+                    if (ResolvedRecordIn(field.Type, [], []) is { } resolved) {
+                        throw new ContractSchemaException($"{union.Name}.{member.Name}.{field.Name}: a union sent to the core "
+                            + $"cannot hold {resolved.Name}, which has [Resolved] values, because seeds do not pass through unions yet.");
+                    }
+                }
+            }
+        }
+    }
+
+    /// The first record with `[Resolved]` values held by `type`, directly or
+    /// through records, lists, optionals or nested unions, or null when none is.
+    private Type? ResolvedRecordIn(FieldType type, HashSet<Type> visitedRecords, HashSet<ContractRoot> visitedUnions) => type switch {
+        RecordField record when records[record.Type].Resolved.Count > 0 => record.Type,
+        RecordField record when visitedRecords.Add(record.Type) =>
+            records[record.Type].Fields.Select(field => ResolvedRecordIn(field.Type, visitedRecords, visitedUnions))
+                .OfType<Type>().FirstOrDefault(),
+        ListField list => ResolvedRecordIn(list.Element, visitedRecords, visitedUnions),
+        OptionalField optional => ResolvedRecordIn(optional.Value, visitedRecords, visitedUnions),
+        RootField union when !union.Root.PlatformSends && !union.Root.ResolvesToText && visitedUnions.Add(union.Root) =>
+            Members(union.Root).SelectMany(member => member.Record.Resolved.Count > 0
+                ? [member.Record.Type]
+                : member.Record.Fields.Select(field => ResolvedRecordIn(field.Type, visitedRecords, visitedUnions))
+                    .OfType<Type>()).FirstOrDefault(),
+        _ => null
+    };
 
     /// Marks every record and union root that holds a text-resolving union,
     /// directly or through its fields. Platforms receive resolved text and

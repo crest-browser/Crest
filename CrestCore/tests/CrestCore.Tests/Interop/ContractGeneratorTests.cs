@@ -556,6 +556,60 @@ public sealed class ContractGeneratorTests {
 
     #endregion
 
+    #region Actions - Sent Unions
+
+    [Fact]
+    public void SentUnionHoldingResolvedRecordDirectlyIsRejected() {
+        var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
+            typeof(DirectResolvedUnion),
+            typeof(DirectResolvedCase),
+            typeof(SendDirectResolvedUnion)
+        ]));
+        Assert.Contains("DirectResolvedUnion", error.Message, StringComparison.Ordinal);
+        Assert.Contains("DirectResolvedCase", error.Message, StringComparison.Ordinal);
+        Assert.Contains("DirectFolder", error.Message, StringComparison.Ordinal);
+        Assert.Contains("FolderState", error.Message, StringComparison.Ordinal);
+        Assert.Contains("seeds do not pass through unions yet", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SentUnionHoldingResolvedRecordThroughRecordsAndListsIsRejected() {
+        var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
+            typeof(NestedResolvedUnion),
+            typeof(NestedResolvedCase),
+            typeof(QueryNestedResolvedUnion)
+        ]));
+        Assert.Contains("NestedResolvedUnion", error.Message, StringComparison.Ordinal);
+        Assert.Contains("NestedResolvedCase", error.Message, StringComparison.Ordinal);
+        Assert.Contains("Entries", error.Message, StringComparison.Ordinal);
+        Assert.Contains("SearchProvider", error.Message, StringComparison.Ordinal);
+        Assert.Contains("seeds do not pass through unions yet", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void SentUnionCaseWithResolvedPropertyIsRejected() {
+        var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
+            typeof(SelfResolvedUnion),
+            typeof(SelfResolvedCase),
+            typeof(SendSelfResolvedUnion)
+        ]));
+        Assert.Contains("SelfResolvedUnion", error.Message, StringComparison.Ordinal);
+        Assert.Contains("SelfResolvedCase", error.Message, StringComparison.Ordinal);
+        Assert.Contains("seeds do not pass through unions yet", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ReceivedUnionHoldingResolvedRecordIsAllowed() {
+        var schema = ContractSchema.Load([
+            typeof(ReceivedResolvedUnion),
+            typeof(ReceivedResolvedCase),
+            typeof(QueryReceivedResolvedUnion)
+        ]);
+        Assert.Contains(schema.Roots, root => root.Name == nameof(ReceivedResolvedUnion));
+    }
+
+    #endregion
+
     #region Actions - Extraction
 
     private static ContractSchema LoadRichTextSchema() => ContractSchema.Load([
