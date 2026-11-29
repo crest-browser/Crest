@@ -114,18 +114,20 @@
                         {/if}
                     </div>
                 {/if}
-                <div class="site-control-actions">
-                    {#each content.actions as button (button.control.title)}
-                        <Button
-                            classes="site-control-action"
-                            label={button.control.title}
-                            title={button.control.title}
-                            onClick={() => actions.press(button, content.target)}
-                        >
-                            {#if button.control.symbol}<SymbolIcon name={button.control.symbol} size={13} />{/if}
-                        </Button>
-                    {/each}
-                </div>
+                {#if content.actions.length > 0}
+                    <div class="site-control-actions">
+                        {#each content.actions as button (button.control.title)}
+                            <Button
+                                classes="site-control-action"
+                                label={button.control.title}
+                                title={button.control.title}
+                                onClick={() => actions.press(button, content.target)}
+                            >
+                                {#if button.control.symbol}<SymbolIcon name={button.control.symbol} size={13} />{/if}
+                            </Button>
+                        {/each}
+                    </div>
+                {/if}
                 {#if session.shell && content.showsExtensions}
                     <SiteExtensionsSection
                         {session}
@@ -146,11 +148,13 @@
                         </Button>
                     {/if}
                 {/if}
-                {#if content.connection.originName}
+                {#if content.connection.originName || page.siteControlDocument?.isErrorPage}
                     {@const connection = content.connection}
                     <div class="site-control-divider"></div>
                     <div class="site-security">
-                        <span class="site-security-origin">{connection.originName}</span>
+                        {#if connection.originName}
+                            <span class="site-security-origin">{connection.originName}</span>
+                        {/if}
                         <span class={["site-security-label", connection.tone?.name ?? "quiet"]}>
                             <SymbolIcon name={connection.symbol} size={12} />
                             {connection.title}
@@ -163,6 +167,8 @@
                         {/if}
                         {#if connection.detail}<span class="site-security-detail">{connection.detail}</span>{/if}
                     </div>
+                {/if}
+                {#if content.connection.originName}
                     {#if content.blocking}
                         {@const blocking = content.blocking}
                         <SiteBlocking

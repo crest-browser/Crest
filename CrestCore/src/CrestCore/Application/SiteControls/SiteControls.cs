@@ -18,11 +18,11 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
         var target = SiteControlTarget.Capture(page);
         var live = page.Live;
         var host = target.Origin is { } site ? SiteControlDisplayText.From(site.Host) : null;
-        var title = SiteControlDisplayText.From(live.Title);
+        var title = SiteControlDisplayText.From(page.SiteControlTitle);
         SettingsText heading = !string.IsNullOrEmpty(title) ? new SettingsLiteralText(Text: title)
             : host is { Length: > 0 } visibleHost ? new SettingsLiteralText(Text: visibleHost)
             : new SiteControlLabelText(Label: SiteControlLabel.Controls);
-        bool showsExtensions = page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
+        bool showsExtensions = !page.SiteControlShowsError && page.Engine.Supports(EngineCapability.Extensions) && !app.Device.IsPrivate(page.SpaceId);
         return new(
             Target: target,
             Heading: heading,
@@ -30,7 +30,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             Connection: page.SiteConnection(security: live.Security, origin: target.Origin, hasCertificate: HasCertificate),
             Blocking: Blocking(app, page, target),
             Permissions: Permissions(app, target),
-            Actions: QuickActions(page, target),
+            Actions: page.SiteControlShowsError ? [] : QuickActions(page, target),
             DataActions: DataActions(target),
             Install: showsExtensions ? Listing(app, page, target) : null,
             ShowsExtensions: showsExtensions);

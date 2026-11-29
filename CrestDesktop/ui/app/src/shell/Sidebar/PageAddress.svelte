@@ -38,7 +38,9 @@
     } = $props();
 
     const shownLocked = $derived((useCoreVersion(session), isLocked(session.core, space)));
-    const siteControlPage = $derived(!shownLocked && page?.live.url ? page : null);
+    const siteControlPage = $derived(
+        !shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null,
+    );
     const canOpenSiteControls = $derived(focused && !permission && !!siteControlPage);
     const popover = untrack(
         () =>

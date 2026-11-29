@@ -17,15 +17,16 @@ public sealed record SiteControlTarget(Guid WindowId, Guid PageId, Guid SpaceId,
 
     /// Reads the exact current document for the answer or its later validation.
     internal static SiteControlTarget Capture(Page page) =>
-        new(WindowId: page.WindowId, PageId: page.Id, SpaceId: page.SpaceId, Documents: page.Documents,
-            Origin: page.DocumentAddress is { } address ? new WebAddress(address).Origin : null);
+        new(WindowId: page.WindowId, PageId: page.Id, SpaceId: page.SpaceId, Documents: page.SiteControlRevision,
+            Origin: page.SiteControlOrigin);
 
     /// The live page of the window's currently shown, unlocked Space.
     internal static Page? VisiblePage(CrestApp app, Guid windowId, Guid pageId) {
         if (app.Device.OpenWindow(windowId) is not { } window || app.Pages.Hosted(pageId) is not { } page
             || window.WorkspaceId != page.WorkspaceId || page.WindowId != windowId || window.ShownSpaceId != page.SpaceId
             || !ReferenceEquals(app.Engines.Registered(page.Engine.Kind), page.Engine)
-            || !page.Phase.HoldsEnginePage || app.Pages.Shown(page) is null || page.DocumentAddress is null)
+            || !page.Phase.HoldsEnginePage || app.Pages.Shown(page) is null
+            || (page.SiteControlAddress is null && !page.SiteControlShowsError))
             return null;
         return page;
     }

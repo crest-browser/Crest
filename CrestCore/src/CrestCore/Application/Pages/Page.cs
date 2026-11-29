@@ -66,9 +66,10 @@ internal sealed class Page {
         get {
             var live = Live;
             var siteControl = PublishesSiteControlDocument ? new SiteControlDocument(
-                WindowId: WindowId, Revision: Documents, Origin: documentOrigin,
-                WithoutCertificate: SiteConnection(security: live.Security, origin: documentOrigin, hasCertificate: false),
-                WithCertificate: SiteConnection(security: live.Security, origin: documentOrigin, hasCertificate: true))
+                WindowId: WindowId, Revision: SiteControlRevision, Origin: SiteControlOrigin,
+                WithoutCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: false),
+                WithCertificate: SiteConnection(security: live.Security, origin: SiteControlOrigin, hasCertificate: true),
+                IsErrorPage: SiteControlShowsError)
                 : null;
             return new(Id, WorkspaceId, SpaceId, TabId, Engine.Kind, Phase, live, SiteControlDocument: siteControl);
         }
@@ -117,6 +118,26 @@ internal sealed class Page {
     /// was recorded.
     private string? documentUrl;
     private SiteOrigin? documentOrigin;
+
+    /// The Windows panel's identity includes failures that replaced the document.
+    private long siteControlRevision;
+
+    /// Whether the committed page is a replacement error document for Site Controls.
+    internal bool SiteControlShowsError { get; private set; }
+
+    /// The Windows action fence advances independently of the browsing document count.
+    internal long SiteControlRevision => PublishesSiteControlDocument ? siteControlRevision : Documents;
+
+    /// An error document never inherits the previous site's address or authority.
+    internal string? SiteControlAddress => SiteControlShowsError ? null : DocumentAddress;
+
+    /// The origin of the document the panel can act on.
+    internal SiteOrigin? SiteControlOrigin => SiteControlAddress is { } address
+        ? PublishesSiteControlDocument ? documentOrigin : new WebAddress(address).Origin
+        : null;
+
+    /// Waits for the error page's own title instead of borrowing the previous one.
+    internal string SiteControlTitle => SiteControlShowsError && !shown.Security.ErrorPage ? "" : shown.Title;
 
     /// Whether the platform consumes the live document and origin as an action fence.
     internal bool PublishesSiteControlDocument { get; set; }
@@ -256,6 +277,7 @@ internal sealed class Page {
         shown = PageSnapshot.Blank with { PendingUrl = address };
         failure = null;
         DocumentAddress = null;
+        SiteControlShowsError = false;
         isRecorded = false;
         record = null;
         Icon = null;
@@ -293,7 +315,7 @@ internal sealed class Page {
     internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) {
         var snapshotDescribesOrigin = shown.Url == DocumentAddress
             || (shown.Url is { } address ? new WebAddress(address).Origin : null) == origin;
-        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin ? security : null,
+        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin && !SiteControlShowsError ? security : null,
             origin: origin, hasCertificate: hasCertificate);
     }
 
@@ -307,6 +329,10 @@ internal sealed class Page {
             httpFallback = null;
             stoppedUnseen = null;
             Documents++;
+            if (PublishesSiteControlDocument) {
+                siteControlRevision++;
+                SiteControlShowsError = false;
+            }
         }
         if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
         DocumentAddress = url;
@@ -350,8 +376,16 @@ internal sealed class Page {
         isRecorded = true;
         record = null;
         failure = reason;
+        NoteSiteControlFailure(reason);
         httpFallback = null;
         shown = shown with { PendingUrl = null };
+    }
+
+    /// Invalidates Windows Site Controls when an error replaces its document.
+    private void NoteSiteControlFailure(PageFailure reason) {
+        if (!PublishesSiteControlDocument || !reason.ReplacedDocument) return;
+        siteControlRevision++;
+        SiteControlShowsError = true;
     }
 
     /// The page is asked to load `url`, and shows it heading there at once.
@@ -470,7 +504,9 @@ internal sealed class Page {
     private bool Stopped(string domain, long code) {
         crashes++;
         if (ProcessRecoveryAction.For(crashes).Reloads) return true;
-        failure = new PageFailure(NavigationError.WebContentProcessStopped, shown.Url, ReplacedDocument: true, domain, code);
+        var reason = new PageFailure(NavigationError.WebContentProcessStopped, shown.Url, ReplacedDocument: true, domain, code);
+        failure = reason;
+        NoteSiteControlFailure(reason);
         shown = shown with { PendingUrl = null, IsLoading = false };
         return false;
     }

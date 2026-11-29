@@ -166,6 +166,49 @@ public sealed partial class BrowserContractsTests {
         Assert.Null(host.Read().Connection.OriginName);
     }
 
+    /// A failure that replaced the page invalidates the panel through the next pending load.
+    [Fact]
+    public void AReplacementErrorRefusesOldSiteActionsWithoutChangingTheBrowsingDocument() {
+        using var host = new SiteControlsHost();
+        var old = host.Read().Target;
+        var page = host.App.Pages.Hosted(host.Page)!;
+        var browsingRevision = page.Documents;
+        var browsingAddress = page.DocumentAddress;
+        const string failedAddress = "https://nowhere.example/";
+
+        host.App.Report(host.Engine, new NavigationFailed(PageId: host.Page, Failure: new PageFailure(
+            Error: NavigationError.CannotFindServer, Url: failedAddress, ReplacedDocument: true, Domain: "net", Code: -105)));
+        var published = Assert.Single(host.App.Drain().OfType<PageChanged>()).Page.SiteControlDocument;
+        var error = host.App.Query(host.Question with { HasCertificate = true });
+
+        Assert.True(published!.IsErrorPage);
+        Assert.Equal(old.Documents + 1, published.Revision);
+        Assert.Equal(published.Revision, error.Target.Documents);
+        Assert.Null(error.Target.Origin);
+        Assert.Equal(published.WithCertificate, error.Connection);
+        Assert.Null(error.Connection.Tone);
+        Assert.Null(error.Connection.ReviewTitle);
+        Assert.Null(error.Host);
+        Assert.Null(error.Blocking);
+        Assert.Empty(error.Permissions);
+        Assert.Empty(error.Actions);
+        Assert.Empty(error.DataActions);
+        Assert.Null(error.Install);
+        Assert.False(error.ShowsExtensions);
+        Assert.Equal(browsingRevision, page.Documents);
+        Assert.Equal(browsingAddress, page.DocumentAddress);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+        Assert.IsType<UnknownPage>(Refusal(host.App, new AllowPagePopups(Target: old)));
+
+        host.App.Send(new Navigate(PageId: host.Page, Input: failedAddress));
+        Assert.Null(host.Read().Target.Origin);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+
+        host.Navigate("https://news.example/");
+        Assert.Equal(old.Origin, host.Read().Target.Origin);
+        Assert.IsType<UnknownPage>(Refusal(host.App, new SetPageBlocking(Target: old, Blocks: false)));
+    }
+
     /// A different origin never inherits the last snapshot's connection or certificate.
     [Theory]
     [InlineData("https://news.example/", "http://other.example/", false)]
