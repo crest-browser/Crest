@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x85, 0xa4, 0xb7, 0x78, 0x96, 0x9f, 0xae, 0x4d, 0x3d, 0xc4, 0x53, 0x04, 0x52, 0x5f, 0x8e, 0x81, 0x1b, 0x8c, 0xd8, 0x38, 0x9c, 0x2f, 0x8a, 0x88, 0x5c, 0x4a, 0x6b, 0xa2, 0xf1, 0xeb, 0xf0, 0x93
+        0x45, 0x5f, 0x68, 0x0e, 0x08, 0xac, 0x65, 0x75, 0xd1, 0x0c, 0x40, 0x17, 0x42, 0xf0, 0x1e, 0xd5, 0xc9, 0xe0, 0xab, 0x3a, 0x24, 0x6d, 0x4e, 0x89, 0x95, 0x6f, 0x18, 0xdc, 0x07, 0x42, 0x78, 0xe8
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -5062,10 +5062,11 @@ public static class ContractCodec {
         switch (tag) {
             case 0: return ReadSettingsActionControl(reader);
             case 1: return ReadSettingsDestinationControl(reader);
-            case 2: return ReadSettingsMenuControl(reader);
-            case 3: return ReadSettingsNumberControl(reader);
-            case 4: return ReadSettingsSurfaceControl(reader);
-            case 5: return ReadSettingsSwitchControl(reader);
+            case 2: return ReadSettingsLinkControl(reader);
+            case 3: return ReadSettingsMenuControl(reader);
+            case 4: return ReadSettingsNumberControl(reader);
+            case 5: return ReadSettingsSurfaceControl(reader);
+            case 6: return ReadSettingsSwitchControl(reader);
             default: throw new WireFormatException($"Unknown SettingsControl tag {tag}.");
         }
     }
@@ -5082,20 +5083,24 @@ public static class ContractCodec {
                 writer.WriteTag(1);
                 WriteSettingsDestinationControl(writer, member);
                 break;
-            case SettingsMenuControl member:
+            case SettingsLinkControl member:
                 writer.WriteTag(2);
+                WriteSettingsLinkControl(writer, member);
+                break;
+            case SettingsMenuControl member:
+                writer.WriteTag(3);
                 WriteSettingsMenuControl(writer, member);
                 break;
             case SettingsNumberControl member:
-                writer.WriteTag(3);
+                writer.WriteTag(4);
                 WriteSettingsNumberControl(writer, member);
                 break;
             case SettingsSurfaceControl member:
-                writer.WriteTag(4);
+                writer.WriteTag(5);
                 WriteSettingsSurfaceControl(writer, member);
                 break;
             case SettingsSwitchControl member:
-                writer.WriteTag(5);
+                writer.WriteTag(6);
                 WriteSettingsSwitchControl(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract SettingsControl.");
@@ -24571,6 +24576,18 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         WriteSettingsLabel(writer, value.Label);
+    }
+
+    public static SettingsLinkControl ReadSettingsLinkControl(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new SettingsLinkControl(
+            ReadSettingsCommit(reader));
+    }
+
+    public static void WriteSettingsLinkControl(WireWriter writer, SettingsLinkControl value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WriteSettingsCommit(writer, value.Open);
     }
 
     public static SettingsLiteralText ReadSettingsLiteralText(WireReader reader) {

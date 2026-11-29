@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x85, 0xa4, 0xb7, 0x78, 0x96, 0x9f, 0xae, 0x4d, 0x3d, 0xc4, 0x53, 0x04, 0x52, 0x5f, 0x8e, 0x81, 0x1b, 0x8c, 0xd8, 0x38, 0x9c, 0x2f, 0x8a, 0x88, 0x5c, 0x4a, 0x6b, 0xa2, 0xf1, 0xeb, 0xf0, 0x93);
+export const fingerprint = Uint8Array.of(0x45, 0x5f, 0x68, 0x0e, 0x08, 0xac, 0x65, 0x75, 0xd1, 0x0c, 0x40, 0x17, 0x42, 0xf0, 0x1e, 0xd5, 0xc9, 0xe0, 0xab, 0x3a, 0x24, 0x6d, 0x4e, 0x89, 0x95, 0x6f, 0x18, 0xdc, 0x07, 0x42, 0x78, 0xe8);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -17725,6 +17725,14 @@ export function SettingsImmediateCommit(fields: Omit<SettingsImmediateCommit, "$
     return { $kind: "SettingsImmediateCommit", ...fields };
 }
 
+export interface SettingsLinkControl {
+    readonly $kind: "SettingsLinkControl";
+    readonly open: SettingsCommit;
+}
+export function SettingsLinkControl(fields: Omit<SettingsLinkControl, "$kind">): SettingsLinkControl {
+    return { $kind: "SettingsLinkControl", ...fields };
+}
+
 export interface SettingsMenuControl {
     readonly $kind: "SettingsMenuControl";
     readonly options: readonly SettingsOption[];
@@ -22242,6 +22250,7 @@ export function performSettingsCommit(value: SettingsCommit, performer: Settings
 export type SettingsControl =
     | SettingsActionControl
     | SettingsDestinationControl
+    | SettingsLinkControl
     | SettingsMenuControl
     | SettingsNumberControl
     | SettingsSurfaceControl
@@ -22251,6 +22260,7 @@ export type SettingsControl =
 export interface SettingsControlVisitor<T> {
     settingsActionControl(value: SettingsActionControl): T;
     settingsDestinationControl(value: SettingsDestinationControl): T;
+    settingsLinkControl(value: SettingsLinkControl): T;
     settingsMenuControl(value: SettingsMenuControl): T;
     settingsNumberControl(value: SettingsNumberControl): T;
     settingsSurfaceControl(value: SettingsSurfaceControl): T;
@@ -22261,6 +22271,7 @@ const settingsControlVisitors: Readonly<{
 }> = Object.freeze({
     SettingsActionControl: (visitor, value) => visitor.settingsActionControl(value),
     SettingsDestinationControl: (visitor, value) => visitor.settingsDestinationControl(value),
+    SettingsLinkControl: (visitor, value) => visitor.settingsLinkControl(value),
     SettingsMenuControl: (visitor, value) => visitor.settingsMenuControl(value),
     SettingsNumberControl: (visitor, value) => visitor.settingsNumberControl(value),
     SettingsSurfaceControl: (visitor, value) => visitor.settingsSurfaceControl(value),
@@ -26205,10 +26216,11 @@ export function readSettingsControl(reader: WireReader): SettingsControl {
     switch (tag) {
         case 0: return readSettingsActionControl(reader);
         case 1: return readSettingsDestinationControl(reader);
-        case 2: return readSettingsMenuControl(reader);
-        case 3: return readSettingsNumberControl(reader);
-        case 4: return readSettingsSurfaceControl(reader);
-        case 5: return readSettingsSwitchControl(reader);
+        case 2: return readSettingsLinkControl(reader);
+        case 3: return readSettingsMenuControl(reader);
+        case 4: return readSettingsNumberControl(reader);
+        case 5: return readSettingsSurfaceControl(reader);
+        case 6: return readSettingsSwitchControl(reader);
         default: throw new Error(`Unknown SettingsControl tag ${tag}.`);
     }
 }
@@ -41173,6 +41185,11 @@ export function readSettingsImmediateCommit(reader: WireReader): SettingsImmedia
 }
 export function writeSettingsImmediateCommit(writer: WireWriter, value: SettingsImmediateCommit): void {
     writeIntent(writer, value.intent);
+}
+
+export function readSettingsLinkControl(reader: WireReader): SettingsLinkControl {
+    const open = readSettingsCommit(reader);
+    return { $kind: "SettingsLinkControl", open };
 }
 
 export function readSettingsMenuControl(reader: WireReader): SettingsMenuControl {

@@ -2386,6 +2386,7 @@ extension SettingsCommit {
 enum SettingsControl: Sendable {
     case settingsActionControl(SettingsActionControl)
     case settingsDestinationControl(SettingsDestinationControl)
+    case settingsLinkControl(SettingsLinkControl)
     case settingsMenuControl(SettingsMenuControl)
     case settingsNumberControl(SettingsNumberControl)
     case settingsSurfaceControl(SettingsSurfaceControl)
@@ -2399,6 +2400,7 @@ protocol SettingsControlVisitor<Result> {
     associatedtype Result
     func settingsActionControl(_ value: SettingsActionControl) -> Result
     func settingsDestinationControl(_ value: SettingsDestinationControl) -> Result
+    func settingsLinkControl(_ value: SettingsLinkControl) -> Result
     func settingsMenuControl(_ value: SettingsMenuControl) -> Result
     func settingsNumberControl(_ value: SettingsNumberControl) -> Result
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
@@ -2411,6 +2413,7 @@ extension SettingsControl {
         switch self {
         case .settingsActionControl(let value): visitor.settingsActionControl(value)
         case .settingsDestinationControl(let value): visitor.settingsDestinationControl(value)
+        case .settingsLinkControl(let value): visitor.settingsLinkControl(value)
         case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
         case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
         case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
@@ -9925,6 +9928,10 @@ struct SettingsDestinationControl: Equatable, Sendable {
 
 struct SettingsImmediateCommit: Sendable {
     let intent: any Intent
+}
+
+struct SettingsLinkControl: Sendable {
+    let open: SettingsCommit
 }
 
 struct SettingsMenuControl: Sendable {

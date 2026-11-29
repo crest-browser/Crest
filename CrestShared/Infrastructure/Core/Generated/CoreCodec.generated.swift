@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x85, 0xa4, 0xb7, 0x78, 0x96, 0x9f, 0xae, 0x4d, 0x3d, 0xc4, 0x53, 0x04, 0x52, 0x5f, 0x8e, 0x81, 0x1b, 0x8c, 0xd8, 0x38, 0x9c, 0x2f, 0x8a, 0x88, 0x5c, 0x4a, 0x6b, 0xa2, 0xf1, 0xeb, 0xf0, 0x93
+        0x45, 0x5f, 0x68, 0x0e, 0x08, 0xac, 0x65, 0x75, 0xd1, 0x0c, 0x40, 0x17, 0x42, 0xf0, 0x1e, 0xd5, 0xc9, 0xe0, 0xab, 0x3a, 0x24, 0x6d, 0x4e, 0x89, 0x95, 0x6f, 0x18, 0xdc, 0x07, 0x42, 0x78, 0xe8
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2446,10 +2446,11 @@ extension SettingsControl {
         switch tag {
         case 0: self = .settingsActionControl(try SettingsActionControl(from: &reader))
         case 1: self = .settingsDestinationControl(try SettingsDestinationControl(from: &reader))
-        case 2: self = .settingsMenuControl(try SettingsMenuControl(from: &reader))
-        case 3: self = .settingsNumberControl(try SettingsNumberControl(from: &reader))
-        case 4: self = .settingsSurfaceControl(try SettingsSurfaceControl(from: &reader))
-        case 5: self = .settingsSwitchControl(try SettingsSwitchControl(from: &reader))
+        case 2: self = .settingsLinkControl(try SettingsLinkControl(from: &reader))
+        case 3: self = .settingsMenuControl(try SettingsMenuControl(from: &reader))
+        case 4: self = .settingsNumberControl(try SettingsNumberControl(from: &reader))
+        case 5: self = .settingsSurfaceControl(try SettingsSurfaceControl(from: &reader))
+        case 6: self = .settingsSwitchControl(try SettingsSwitchControl(from: &reader))
         default: throw WireError.malformed("Unknown SettingsControl tag \(tag)")
         }
     }
@@ -27982,6 +27983,13 @@ extension SettingsImmediateCommit {
 
     func encode(into writer: inout WireWriter) {
         intent.encodeIntent(into: &writer)
+    }
+}
+
+extension SettingsLinkControl {
+    init(from reader: inout WireReader) throws(WireError) {
+        let open = try SettingsCommit(from: &reader)
+        self.init(open: open)
     }
 }
 
