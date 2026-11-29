@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xe8, 0xcb, 0x27, 0xc9, 0x38, 0x0d, 0xa7, 0xa5, 0xde, 0x38, 0x0c, 0x53, 0x54, 0x93, 0xa1, 0x28, 0x5e, 0x4c, 0xc4, 0xb2, 0x7e, 0xd5, 0x65, 0x60, 0x88, 0xd0, 0xa5, 0xa2, 0x8d, 0xda, 0xd9, 0xbf);
+export const fingerprint = Uint8Array.of(0x28, 0xf2, 0x05, 0xdc, 0x90, 0xa9, 0x86, 0x1d, 0x83, 0xbe, 0xe3, 0x5f, 0xb5, 0xd3, 0x30, 0x81, 0x8a, 0xff, 0xd6, 0x71, 0x65, 0xa5, 0xa4, 0x3f, 0x59, 0xcb, 0xf8, 0xc6, 0x1d, 0xcf, 0xed, 0xe2);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -3201,15 +3201,16 @@ export interface DataRetention {
     readonly tag: number;
     readonly name: string;
     readonly title: string;
+    readonly phrase: string;
     readonly lifetime: number | null;
 }
 
-const DataRetention_OneDay: DataRetention = Object.freeze({ tag: 0, name: "oneDay", title: "1 Day", lifetime: 86400 });
-const DataRetention_OneWeek: DataRetention = Object.freeze({ tag: 1, name: "oneWeek", title: "1 Week", lifetime: 604800 });
-const DataRetention_ThirtyDays: DataRetention = Object.freeze({ tag: 2, name: "thirtyDays", title: "30 Days", lifetime: 2592000 });
-const DataRetention_NinetyDays: DataRetention = Object.freeze({ tag: 3, name: "ninetyDays", title: "90 Days", lifetime: 7776000 });
-const DataRetention_OneYear: DataRetention = Object.freeze({ tag: 4, name: "oneYear", title: "1 Year", lifetime: 31536000 });
-const DataRetention_Forever: DataRetention = Object.freeze({ tag: 5, name: "forever", title: "Forever", lifetime: null });
+const DataRetention_OneDay: DataRetention = Object.freeze({ tag: 0, name: "oneDay", title: "1 Day", phrase: "1 day", lifetime: 86400 });
+const DataRetention_OneWeek: DataRetention = Object.freeze({ tag: 1, name: "oneWeek", title: "1 Week", phrase: "1 week", lifetime: 604800 });
+const DataRetention_ThirtyDays: DataRetention = Object.freeze({ tag: 2, name: "thirtyDays", title: "30 Days", phrase: "30 days", lifetime: 2592000 });
+const DataRetention_NinetyDays: DataRetention = Object.freeze({ tag: 3, name: "ninetyDays", title: "90 Days", phrase: "90 days", lifetime: 7776000 });
+const DataRetention_OneYear: DataRetention = Object.freeze({ tag: 4, name: "oneYear", title: "1 Year", phrase: "1 year", lifetime: 31536000 });
+const DataRetention_Forever: DataRetention = Object.freeze({ tag: 5, name: "forever", title: "Forever", phrase: "forever", lifetime: null });
 export const DataRetention = Object.freeze({
     oneDay: DataRetention_OneDay,
     oneWeek: DataRetention_OneWeek,
@@ -3220,6 +3221,26 @@ export const DataRetention = Object.freeze({
     all: [DataRetention_OneDay, DataRetention_OneWeek, DataRetention_ThirtyDays, DataRetention_NinetyDays, DataRetention_OneYear, DataRetention_Forever] as readonly DataRetention[],
     named(name: string | null | undefined): DataRetention | undefined {
         return DataRetention.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DataRetentionCategory`. Its wire tag is its index in `all`. */
+export interface DataRetentionCategory {
+    readonly tag: number;
+    readonly name: string;
+    readonly records: string;
+}
+
+const DataRetentionCategory_History: DataRetentionCategory = Object.freeze({ tag: 0, name: "history", records: "history entries" });
+const DataRetentionCategory_Archive: DataRetentionCategory = Object.freeze({ tag: 1, name: "archive", records: "archived tabs" });
+const DataRetentionCategory_Downloads: DataRetentionCategory = Object.freeze({ tag: 2, name: "downloads", records: "download records" });
+export const DataRetentionCategory = Object.freeze({
+    history: DataRetentionCategory_History,
+    archive: DataRetentionCategory_Archive,
+    downloads: DataRetentionCategory_Downloads,
+    all: [DataRetentionCategory_History, DataRetentionCategory_Archive, DataRetentionCategory_Downloads] as readonly DataRetentionCategory[],
+    named(name: string | null | undefined): DataRetentionCategory | undefined {
+        return DataRetentionCategory.all.find(member => member.name === name);
     },
 });
 
@@ -6308,6 +6329,10 @@ const SettingsFootnote_BlockingSitesFromPageMenu: SettingsFootnote = Object.free
 const SettingsFootnote_BlockingSitesFromSiteControls: SettingsFootnote = Object.freeze({ tag: 18, name: "blockingSitesFromSiteControls", text: "Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device." });
 const SettingsFootnote_SuperCopy: SettingsFootnote = Object.freeze({ tag: 19, name: "superCopy", text: "With Super Copy, copying or sharing a link leaves out its trackers, using AdGuard's URL Tracking filter. Copying the selected address keeps everything." });
 const SettingsFootnote_LookAndFeelStaysOnDevice: SettingsFootnote = Object.freeze({ tag: 20, name: "lookAndFeelStaysOnDevice", text: "Applies to every Space on this device. Doesn’t sync." });
+const SettingsFootnote_SearchSuggestionsSendTyping: SettingsFootnote = Object.freeze({ tag: 21, name: "searchSuggestionsSendTyping", text: "Search suggestions send what you type to the search engine." });
+const SettingsFootnote_DownloadRecordsStay: SettingsFootnote = Object.freeze({ tag: 22, name: "downloadRecordsStay", text: "Removing download records doesn’t delete the files." });
+const SettingsFootnote_LocksInBackground: SettingsFootnote = Object.freeze({ tag: 23, name: "locksInBackground", text: "Locks again when Crest goes to the background." });
+const SettingsFootnote_EachSpaceKeepsPrivacy: SettingsFootnote = Object.freeze({ tag: 24, name: "eachSpaceKeepsPrivacy", text: "Each Space keeps its own history and site permissions." });
 export const SettingsFootnote = Object.freeze({
     spellingAppliesAfterRestart: SettingsFootnote_SpellingAppliesAfterRestart,
     localPages: SettingsFootnote_LocalPages,
@@ -6330,7 +6355,11 @@ export const SettingsFootnote = Object.freeze({
     blockingSitesFromSiteControls: SettingsFootnote_BlockingSitesFromSiteControls,
     superCopy: SettingsFootnote_SuperCopy,
     lookAndFeelStaysOnDevice: SettingsFootnote_LookAndFeelStaysOnDevice,
-    all: [SettingsFootnote_SpellingAppliesAfterRestart, SettingsFootnote_LocalPages, SettingsFootnote_TranslationLanguagesInSystemSettings, SettingsFootnote_TranslationLanguagesInTranslateApp, SettingsFootnote_PeekClicksAndDrags, SettingsFootnote_PeekClicks, SettingsFootnote_PeekClicksWithCtrl, SettingsFootnote_LinkRoutes, SettingsFootnote_RedditIsPublic, SettingsFootnote_DataPortabilityExclusions, SettingsFootnote_DefaultSearchPerDevice, SettingsFootnote_DragsPaletteSections, SettingsFootnote_MovesPaletteSectionsWithArrows, SettingsFootnote_LearnedChoicesStay, SettingsFootnote_CustomFilterListsSubscribe, SettingsFootnote_CustomFiltersWithBlockElement, SettingsFootnote_CustomFiltersPlain, SettingsFootnote_BlockingSitesFromPageMenu, SettingsFootnote_BlockingSitesFromSiteControls, SettingsFootnote_SuperCopy, SettingsFootnote_LookAndFeelStaysOnDevice] as readonly SettingsFootnote[],
+    searchSuggestionsSendTyping: SettingsFootnote_SearchSuggestionsSendTyping,
+    downloadRecordsStay: SettingsFootnote_DownloadRecordsStay,
+    locksInBackground: SettingsFootnote_LocksInBackground,
+    eachSpaceKeepsPrivacy: SettingsFootnote_EachSpaceKeepsPrivacy,
+    all: [SettingsFootnote_SpellingAppliesAfterRestart, SettingsFootnote_LocalPages, SettingsFootnote_TranslationLanguagesInSystemSettings, SettingsFootnote_TranslationLanguagesInTranslateApp, SettingsFootnote_PeekClicksAndDrags, SettingsFootnote_PeekClicks, SettingsFootnote_PeekClicksWithCtrl, SettingsFootnote_LinkRoutes, SettingsFootnote_RedditIsPublic, SettingsFootnote_DataPortabilityExclusions, SettingsFootnote_DefaultSearchPerDevice, SettingsFootnote_DragsPaletteSections, SettingsFootnote_MovesPaletteSectionsWithArrows, SettingsFootnote_LearnedChoicesStay, SettingsFootnote_CustomFilterListsSubscribe, SettingsFootnote_CustomFiltersWithBlockElement, SettingsFootnote_CustomFiltersPlain, SettingsFootnote_BlockingSitesFromPageMenu, SettingsFootnote_BlockingSitesFromSiteControls, SettingsFootnote_SuperCopy, SettingsFootnote_LookAndFeelStaysOnDevice, SettingsFootnote_SearchSuggestionsSendTyping, SettingsFootnote_DownloadRecordsStay, SettingsFootnote_LocksInBackground, SettingsFootnote_EachSpaceKeepsPrivacy] as readonly SettingsFootnote[],
     named(name: string | null | undefined): SettingsFootnote | undefined {
         return SettingsFootnote.all.find(member => member.name === name);
     },
@@ -6489,6 +6518,21 @@ const SettingsItem_FoldersShowBorders: SettingsItem = Object.freeze({ tag: 140, 
 const SettingsItem_GroupsTintTitle: SettingsItem = Object.freeze({ tag: 141, name: "groupsTintTitle", title: "Tint Group Name", subtitle: null, accessibilityIdentifier: "group-tint-title" });
 const SettingsItem_GroupsAlwaysVisible: SettingsItem = Object.freeze({ tag: 142, name: "groupsAlwaysVisible", title: "Always show group highlights", subtitle: null, accessibilityIdentifier: "group-always-show-highlights" });
 const SettingsItem_GroupsShowBorders: SettingsItem = Object.freeze({ tag: 143, name: "groupsShowBorders", title: "Show group color borders", subtitle: null, accessibilityIdentifier: "group-show-color-borders" });
+const SettingsItem_SpaceSearch: SettingsItem = Object.freeze({ tag: 144, name: "spaceSearch", title: "Search with", subtitle: null, accessibilityIdentifier: "space-search-provider" });
+const SettingsItem_SpaceSearchSuggestions: SettingsItem = Object.freeze({ tag: 145, name: "spaceSearchSuggestions", title: "Search suggestions", subtitle: null, accessibilityIdentifier: "space-search-suggestions" });
+const SettingsItem_CurrentTabCleanup: SettingsItem = Object.freeze({ tag: 146, name: "currentTabCleanup", title: "Archive current tabs", subtitle: null, accessibilityIdentifier: "space-tab-cleanup-policy" });
+const SettingsItem_ArchiveCurrentTabsNow: SettingsItem = Object.freeze({ tag: 147, name: "archiveCurrentTabsNow", title: "Archive Now", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_SpaceAutofill: SettingsItem = Object.freeze({ tag: 148, name: "spaceAutofill", title: "Passwords and Autofill", subtitle: null, accessibilityIdentifier: "space-settings-autofill" });
+const SettingsItem_SeparatePinnedTabs: SettingsItem = Object.freeze({ tag: 149, name: "separatePinnedTabs", title: "Separate Pinned Tabs", subtitle: null, accessibilityIdentifier: "space-separate-pinned-tabs" });
+const SettingsItem_AsksWhereToSaveDownloads: SettingsItem = Object.freeze({ tag: 150, name: "asksWhereToSaveDownloads", title: "Ask where to save each download", subtitle: null, accessibilityIdentifier: "space-download-save-panel" });
+const SettingsItem_DownloadLocation: SettingsItem = Object.freeze({ tag: 151, name: "downloadLocation", title: "Download location", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_SpaceLock: SettingsItem = Object.freeze({ tag: 152, name: "spaceLock", title: "Lock Space", subtitle: null, accessibilityIdentifier: "private-space-toggle" });
+const SettingsItem_KeepsHistory: SettingsItem = Object.freeze({ tag: 153, name: "keepsHistory", title: "History", subtitle: null, accessibilityIdentifier: "retention-history-picker" });
+const SettingsItem_KeepsArchivedTabs: SettingsItem = Object.freeze({ tag: 154, name: "keepsArchivedTabs", title: "Archived Tabs", subtitle: null, accessibilityIdentifier: "retention-archive-picker" });
+const SettingsItem_KeepsDownloadRecords: SettingsItem = Object.freeze({ tag: 155, name: "keepsDownloadRecords", title: "Download Records", subtitle: null, accessibilityIdentifier: "retention-downloads-picker" });
+const SettingsItem_SystemPermissions: SettingsItem = Object.freeze({ tag: 156, name: "systemPermissions", title: "System permissions", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_SpacePrivacyLinks: SettingsItem = Object.freeze({ tag: 157, name: "spacePrivacyLinks", title: "Spaces", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_ChosenSpacePrivacy: SettingsItem = Object.freeze({ tag: 158, name: "chosenSpacePrivacy", title: "Space", subtitle: null, accessibilityIdentifier: null });
 export const SettingsItem = Object.freeze({
     defaultBrowser: SettingsItem_DefaultBrowser,
     startupBehavior: SettingsItem_StartupBehavior,
@@ -6634,7 +6678,22 @@ export const SettingsItem = Object.freeze({
     groupsTintTitle: SettingsItem_GroupsTintTitle,
     groupsAlwaysVisible: SettingsItem_GroupsAlwaysVisible,
     groupsShowBorders: SettingsItem_GroupsShowBorders,
-    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders] as readonly SettingsItem[],
+    spaceSearch: SettingsItem_SpaceSearch,
+    spaceSearchSuggestions: SettingsItem_SpaceSearchSuggestions,
+    currentTabCleanup: SettingsItem_CurrentTabCleanup,
+    archiveCurrentTabsNow: SettingsItem_ArchiveCurrentTabsNow,
+    spaceAutofill: SettingsItem_SpaceAutofill,
+    separatePinnedTabs: SettingsItem_SeparatePinnedTabs,
+    asksWhereToSaveDownloads: SettingsItem_AsksWhereToSaveDownloads,
+    downloadLocation: SettingsItem_DownloadLocation,
+    spaceLock: SettingsItem_SpaceLock,
+    keepsHistory: SettingsItem_KeepsHistory,
+    keepsArchivedTabs: SettingsItem_KeepsArchivedTabs,
+    keepsDownloadRecords: SettingsItem_KeepsDownloadRecords,
+    systemPermissions: SettingsItem_SystemPermissions,
+    spacePrivacyLinks: SettingsItem_SpacePrivacyLinks,
+    chosenSpacePrivacy: SettingsItem_ChosenSpacePrivacy,
+    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders, SettingsItem_SpaceSearch, SettingsItem_SpaceSearchSuggestions, SettingsItem_CurrentTabCleanup, SettingsItem_ArchiveCurrentTabsNow, SettingsItem_SpaceAutofill, SettingsItem_SeparatePinnedTabs, SettingsItem_AsksWhereToSaveDownloads, SettingsItem_DownloadLocation, SettingsItem_SpaceLock, SettingsItem_KeepsHistory, SettingsItem_KeepsArchivedTabs, SettingsItem_KeepsDownloadRecords, SettingsItem_SystemPermissions, SettingsItem_SpacePrivacyLinks, SettingsItem_ChosenSpacePrivacy] as readonly SettingsItem[],
     named(name: string | null | undefined): SettingsItem | undefined {
         return SettingsItem.all.find(member => member.name === name);
     },
@@ -6715,6 +6774,17 @@ const SettingsLabel_CustomAccent: SettingsLabel = Object.freeze({ tag: 64, name:
 const SettingsLabel_ResetLookAndFeelQuestion: SettingsLabel = Object.freeze({ tag: 65, name: "resetLookAndFeelQuestion", text: "Reset all Look and Feel settings?" });
 const SettingsLabel_ResetLookAndFeelMessage: SettingsLabel = Object.freeze({ tag: 66, name: "resetLookAndFeelMessage", text: "Window, tab, address field, folder, and app icon choices return to their defaults." });
 const SettingsLabel_ResetAll: SettingsLabel = Object.freeze({ tag: 67, name: "resetAll", text: "Reset All" });
+const SettingsLabel_DefaultNamed: SettingsLabel = Object.freeze({ tag: 68, name: "defaultNamed", text: "Default (%@)" });
+const SettingsLabel_DefaultOn: SettingsLabel = Object.freeze({ tag: 69, name: "defaultOn", text: "Default (On)" });
+const SettingsLabel_DefaultOff: SettingsLabel = Object.freeze({ tag: 70, name: "defaultOff", text: "Default (Off)" });
+const SettingsLabel_On: SettingsLabel = Object.freeze({ tag: 71, name: "on", text: "On" });
+const SettingsLabel_RetentionShorteningQuestion: SettingsLabel = Object.freeze({ tag: 72, name: "retentionShorteningQuestion", text: "Permanently delete older records?" });
+const SettingsLabel_RetentionShorteningMessage: SettingsLabel = Object.freeze({ tag: 73, name: "retentionShorteningMessage", text: "This immediately and permanently deletes %@ older than %@ in this Space, including synced copies. Downloaded files stay on disk." });
+const SettingsLabel_UseRetention: SettingsLabel = Object.freeze({ tag: 74, name: "useRetention", text: "Use %@" });
+const SettingsLabel_OwnPinnedTabs: SettingsLabel = Object.freeze({ tag: 75, name: "ownPinnedTabs", text: "Each Space of %@’s group shows its own pinned tabs." });
+const SettingsLabel_SharedPinnedTabs: SettingsLabel = Object.freeze({ tag: 76, name: "sharedPinnedTabs", text: "Every Space of %@’s group shows %@’s pinned tabs." });
+const SettingsLabel_RequireWindowsHello: SettingsLabel = Object.freeze({ tag: 77, name: "requireWindowsHello", text: "Require Windows Hello" });
+const SettingsLabel_UpdatingSpaceProtection: SettingsLabel = Object.freeze({ tag: 78, name: "updatingSpaceProtection", text: "Updating Space protection…" });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -6784,7 +6854,18 @@ export const SettingsLabel = Object.freeze({
     resetLookAndFeelQuestion: SettingsLabel_ResetLookAndFeelQuestion,
     resetLookAndFeelMessage: SettingsLabel_ResetLookAndFeelMessage,
     resetAll: SettingsLabel_ResetAll,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll] as readonly SettingsLabel[],
+    defaultNamed: SettingsLabel_DefaultNamed,
+    defaultOn: SettingsLabel_DefaultOn,
+    defaultOff: SettingsLabel_DefaultOff,
+    on: SettingsLabel_On,
+    retentionShorteningQuestion: SettingsLabel_RetentionShorteningQuestion,
+    retentionShorteningMessage: SettingsLabel_RetentionShorteningMessage,
+    useRetention: SettingsLabel_UseRetention,
+    ownPinnedTabs: SettingsLabel_OwnPinnedTabs,
+    sharedPinnedTabs: SettingsLabel_SharedPinnedTabs,
+    requireWindowsHello: SettingsLabel_RequireWindowsHello,
+    updatingSpaceProtection: SettingsLabel_UpdatingSpaceProtection,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -6855,6 +6936,15 @@ const SettingsSection_Page: SettingsSection = Object.freeze({ tag: 54, name: "pa
 const SettingsSection_AppIcon: SettingsSection = Object.freeze({ tag: 55, name: "appIcon", title: "App icon" });
 const SettingsSection_MoreCustomization: SettingsSection = Object.freeze({ tag: 56, name: "moreCustomization", title: null });
 const SettingsSection_LookAndFeelReset: SettingsSection = Object.freeze({ tag: 57, name: "lookAndFeelReset", title: null });
+const SettingsSection_SpaceBrowsing: SettingsSection = Object.freeze({ tag: 58, name: "spaceBrowsing", title: "Browsing" });
+const SettingsSection_SpaceAutofill: SettingsSection = Object.freeze({ tag: 59, name: "spaceAutofill", title: null });
+const SettingsSection_SpacePinnedTabs: SettingsSection = Object.freeze({ tag: 60, name: "spacePinnedTabs", title: null });
+const SettingsSection_SpaceDownloads: SettingsSection = Object.freeze({ tag: 61, name: "spaceDownloads", title: "Downloads" });
+const SettingsSection_SpaceLock: SettingsSection = Object.freeze({ tag: 62, name: "spaceLock", title: "Lock" });
+const SettingsSection_Keep: SettingsSection = Object.freeze({ tag: 63, name: "keep", title: "Keep" });
+const SettingsSection_SystemPermissions: SettingsSection = Object.freeze({ tag: 64, name: "systemPermissions", title: "System permissions" });
+const SettingsSection_SpacesPrivacy: SettingsSection = Object.freeze({ tag: 65, name: "spacesPrivacy", title: "Spaces" });
+const SettingsSection_ChosenSpacePrivacy: SettingsSection = Object.freeze({ tag: 66, name: "chosenSpacePrivacy", title: null });
 export const SettingsSection = Object.freeze({
     defaultBrowser: SettingsSection_DefaultBrowser,
     startup: SettingsSection_Startup,
@@ -6914,7 +7004,16 @@ export const SettingsSection = Object.freeze({
     appIcon: SettingsSection_AppIcon,
     moreCustomization: SettingsSection_MoreCustomization,
     lookAndFeelReset: SettingsSection_LookAndFeelReset,
-    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets, SettingsSection_ExternalLinks, SettingsSection_QuickWindow, SettingsSection_Peek, SettingsSection_Routing, SettingsSection_AppIdentity, SettingsSection_SoftwareUpdates, SettingsSection_ReleaseNotes, SettingsSection_CommunityAndSupport, SettingsSection_Setup, SettingsSection_FeatureFlags, SettingsSection_ImportAndExport, SettingsSection_Search, SettingsSection_Results, SettingsSection_PaletteSections, SettingsSection_AlsoShow, SettingsSection_Typing, SettingsSection_SearchProviders, SettingsSection_ContentBlockingLevel, SettingsSection_AdsAndTrackers, SettingsSection_RegionalFilterLists, SettingsSection_AnnoyancesFilterLists, SettingsSection_FilterListUpdates, SettingsSection_CustomFilterLists, SettingsSection_CustomFilters, SettingsSection_BlockingSites, SettingsSection_Shortcuts, SettingsSection_Performance, SettingsSection_EngineFeatureFlags, SettingsSection_LookAndFeelPreview, SettingsSection_AddressBar, SettingsSection_SpaceIcons, SettingsSection_Window, SettingsSection_TabsAndPins, SettingsSection_TabStatus, SettingsSection_AddressField, SettingsSection_Folders, SettingsSection_Groups, SettingsSection_HoverPreviews, SettingsSection_HoldPreviews, SettingsSection_Page, SettingsSection_AppIcon, SettingsSection_MoreCustomization, SettingsSection_LookAndFeelReset] as readonly SettingsSection[],
+    spaceBrowsing: SettingsSection_SpaceBrowsing,
+    spaceAutofill: SettingsSection_SpaceAutofill,
+    spacePinnedTabs: SettingsSection_SpacePinnedTabs,
+    spaceDownloads: SettingsSection_SpaceDownloads,
+    spaceLock: SettingsSection_SpaceLock,
+    keep: SettingsSection_Keep,
+    systemPermissions: SettingsSection_SystemPermissions,
+    spacesPrivacy: SettingsSection_SpacesPrivacy,
+    chosenSpacePrivacy: SettingsSection_ChosenSpacePrivacy,
+    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets, SettingsSection_ExternalLinks, SettingsSection_QuickWindow, SettingsSection_Peek, SettingsSection_Routing, SettingsSection_AppIdentity, SettingsSection_SoftwareUpdates, SettingsSection_ReleaseNotes, SettingsSection_CommunityAndSupport, SettingsSection_Setup, SettingsSection_FeatureFlags, SettingsSection_ImportAndExport, SettingsSection_Search, SettingsSection_Results, SettingsSection_PaletteSections, SettingsSection_AlsoShow, SettingsSection_Typing, SettingsSection_SearchProviders, SettingsSection_ContentBlockingLevel, SettingsSection_AdsAndTrackers, SettingsSection_RegionalFilterLists, SettingsSection_AnnoyancesFilterLists, SettingsSection_FilterListUpdates, SettingsSection_CustomFilterLists, SettingsSection_CustomFilters, SettingsSection_BlockingSites, SettingsSection_Shortcuts, SettingsSection_Performance, SettingsSection_EngineFeatureFlags, SettingsSection_LookAndFeelPreview, SettingsSection_AddressBar, SettingsSection_SpaceIcons, SettingsSection_Window, SettingsSection_TabsAndPins, SettingsSection_TabStatus, SettingsSection_AddressField, SettingsSection_Folders, SettingsSection_Groups, SettingsSection_HoverPreviews, SettingsSection_HoldPreviews, SettingsSection_Page, SettingsSection_AppIcon, SettingsSection_MoreCustomization, SettingsSection_LookAndFeelReset, SettingsSection_SpaceBrowsing, SettingsSection_SpaceAutofill, SettingsSection_SpacePinnedTabs, SettingsSection_SpaceDownloads, SettingsSection_SpaceLock, SettingsSection_Keep, SettingsSection_SystemPermissions, SettingsSection_SpacesPrivacy, SettingsSection_ChosenSpacePrivacy] as readonly SettingsSection[],
     named(name: string | null | undefined): SettingsSection | undefined {
         return SettingsSection.all.find(member => member.name === name);
     },
@@ -6933,7 +7032,7 @@ export interface SettingsSpaceTab {
 const SettingsSpaceTab_Appearance: SettingsSpaceTab = Object.freeze({ tag: 0, name: "appearance", title: "Appearance", searchTerms: "crest studio name icon emblem colors theme banner background sidebar pattern gradient accent", destination: SettingsDestination_Spaces, requiredCapability: null });
 const SettingsSpaceTab_Browsing: SettingsSpaceTab = Object.freeze({ tag: 1, name: "browsing", title: "Browsing", searchTerms: "search engine suggestions archive tabs cleanup downloads folder save location delete Space", destination: null, requiredCapability: null });
 const SettingsSpaceTab_Privacy: SettingsSpaceTab = Object.freeze({ tag: 2, name: "privacy", title: "Privacy", searchTerms: "privacy lock Touch ID password private history retention archive downloads records content blocking ads trackers site permissions camera microphone location notifications", destination: null, requiredCapability: null });
-const SettingsSpaceTab_Extensions: SettingsSpaceTab = Object.freeze({ tag: 3, name: "extensions", title: "Extensions", searchTerms: "extensions add-ons Chrome Web Store install remove", destination: SettingsDestination_Extensions, requiredCapability: EngineCapability_Extensions });
+const SettingsSpaceTab_Extensions: SettingsSpaceTab = Object.freeze({ tag: 3, name: "extensions", title: "Extensions", searchTerms: "extensions add-ons Chrome Web Store install remove", destination: null, requiredCapability: EngineCapability_Extensions });
 export const SettingsSpaceTab = Object.freeze({
     appearance: SettingsSpaceTab_Appearance,
     browsing: SettingsSpaceTab_Browsing,
@@ -6977,6 +7076,10 @@ const SettingsSurface_AddressBarPlacement: SettingsSurface = Object.freeze({ tag
 const SettingsSurface_SpaceIconDisplay: SettingsSurface = Object.freeze({ tag: 23, name: "spaceIconDisplay" });
 const SettingsSurface_AppearanceAccent: SettingsSurface = Object.freeze({ tag: 24, name: "appearanceAccent" });
 const SettingsSurface_AppIcon: SettingsSurface = Object.freeze({ tag: 25, name: "appIcon" });
+const SettingsSurface_DownloadLocation: SettingsSurface = Object.freeze({ tag: 26, name: "downloadLocation" });
+const SettingsSurface_SpaceLock: SettingsSurface = Object.freeze({ tag: 27, name: "spaceLock" });
+const SettingsSurface_SystemPermissions: SettingsSurface = Object.freeze({ tag: 28, name: "systemPermissions" });
+const SettingsSurface_ChosenSpacePrivacy: SettingsSurface = Object.freeze({ tag: 29, name: "chosenSpacePrivacy" });
 export const SettingsSurface = Object.freeze({
     defaultBrowser: SettingsSurface_DefaultBrowser,
     translationLanguages: SettingsSurface_TranslationLanguages,
@@ -7004,7 +7107,11 @@ export const SettingsSurface = Object.freeze({
     spaceIconDisplay: SettingsSurface_SpaceIconDisplay,
     appearanceAccent: SettingsSurface_AppearanceAccent,
     appIcon: SettingsSurface_AppIcon,
-    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets, SettingsSurface_LinkRoutes, SettingsSurface_AppIdentity, SettingsSurface_SoftwareUpdates, SettingsSurface_ReleaseNotes, SettingsSurface_DataPortability, SettingsSurface_PaletteSections, SettingsSurface_SearchProviders, SettingsSurface_AdsAndTrackersFilterLists, SettingsSurface_RegionalFilterLists, SettingsSurface_AnnoyancesFilterLists, SettingsSurface_FilterListUpdates, SettingsSurface_CustomFilterLists, SettingsSurface_CustomFilters, SettingsSurface_BlockingSites, SettingsSurface_Shortcuts, SettingsSurface_EngineFeatureFlags, SettingsSurface_LookAndFeelPreview, SettingsSurface_AddressBarPlacement, SettingsSurface_SpaceIconDisplay, SettingsSurface_AppearanceAccent, SettingsSurface_AppIcon] as readonly SettingsSurface[],
+    downloadLocation: SettingsSurface_DownloadLocation,
+    spaceLock: SettingsSurface_SpaceLock,
+    systemPermissions: SettingsSurface_SystemPermissions,
+    chosenSpacePrivacy: SettingsSurface_ChosenSpacePrivacy,
+    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets, SettingsSurface_LinkRoutes, SettingsSurface_AppIdentity, SettingsSurface_SoftwareUpdates, SettingsSurface_ReleaseNotes, SettingsSurface_DataPortability, SettingsSurface_PaletteSections, SettingsSurface_SearchProviders, SettingsSurface_AdsAndTrackersFilterLists, SettingsSurface_RegionalFilterLists, SettingsSurface_AnnoyancesFilterLists, SettingsSurface_FilterListUpdates, SettingsSurface_CustomFilterLists, SettingsSurface_CustomFilters, SettingsSurface_BlockingSites, SettingsSurface_Shortcuts, SettingsSurface_EngineFeatureFlags, SettingsSurface_LookAndFeelPreview, SettingsSurface_AddressBarPlacement, SettingsSurface_SpaceIconDisplay, SettingsSurface_AppearanceAccent, SettingsSurface_AppIcon, SettingsSurface_DownloadLocation, SettingsSurface_SpaceLock, SettingsSurface_SystemPermissions, SettingsSurface_ChosenSpacePrivacy] as readonly SettingsSurface[],
     named(name: string | null | undefined): SettingsSurface | undefined {
         return SettingsSurface.all.find(member => member.name === name);
     },
@@ -7038,6 +7145,10 @@ export interface SettingsSurfaceVisitor<T> {
     spaceIconDisplay(): T;
     appearanceAccent(): T;
     appIcon(): T;
+    downloadLocation(): T;
+    spaceLock(): T;
+    systemPermissions(): T;
+    chosenSpacePrivacy(): T;
 }
 const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>) => T)[] = Object.freeze([
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.defaultBrowser(),
@@ -7066,6 +7177,10 @@ const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>)
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.spaceIconDisplay(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.appearanceAccent(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.appIcon(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.downloadLocation(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.spaceLock(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.systemPermissions(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.chosenSpacePrivacy(),
 ]);
 /** Forwards `value` to the matching method on `visitor`. */
 export function visitSettingsSurface<T>(value: SettingsSurface, visitor: SettingsSurfaceVisitor<T>): T {
@@ -19827,6 +19942,17 @@ export function SetSpaceIdentity(fields: Omit<SetSpaceIdentity, "$kind">): SetSp
     return { $kind: "SetSpaceIdentity", ...fields };
 }
 
+export interface SetSpaceRecordRetention {
+    readonly $kind: "SetSpaceRecordRetention";
+    readonly workspaceId: string;
+    readonly spaceId: string;
+    readonly category: DataRetentionCategory;
+    readonly retention: DataRetention;
+}
+export function SetSpaceRecordRetention(fields: Omit<SetSpaceRecordRetention, "$kind">): SetSpaceRecordRetention {
+    return { $kind: "SetSpaceRecordRetention", ...fields };
+}
+
 export interface SetSpaceSearch {
     readonly $kind: "SetSpaceSearch";
     readonly workspaceId: string;
@@ -20007,6 +20133,33 @@ export interface SettingsSequenceCommit {
 }
 export function SettingsSequenceCommit(fields: Omit<SettingsSequenceCommit, "$kind">): SettingsSequenceCommit {
     return { $kind: "SettingsSequenceCommit", ...fields };
+}
+
+export interface SettingsSpaceLink {
+    readonly spaceId: string;
+    readonly name: string;
+    readonly crest: MenuIcon;
+    readonly tab: SettingsSpaceTab;
+    readonly accessibilityIdentifier: string;
+}
+
+export interface SettingsSpaceLinksControl {
+    readonly $kind: "SettingsSpaceLinksControl";
+    readonly links: readonly SettingsSpaceLink[];
+}
+export function SettingsSpaceLinksControl(fields: Omit<SettingsSpaceLinksControl, "$kind">): SettingsSpaceLinksControl {
+    return { $kind: "SettingsSpaceLinksControl", ...fields };
+}
+
+export interface SettingsSpaceTabContent {
+    readonly $kind: "SettingsSpaceTabContent";
+    readonly tab: SettingsSpaceTab;
+    readonly workspaceId: string;
+    readonly spaceId: string;
+    readonly systemFeatures: readonly OperatingSystemFeature[];
+}
+export function SettingsSpaceTabContent(fields: Omit<SettingsSpaceTabContent, "$kind">): SettingsSpaceTabContent {
+    return { $kind: "SettingsSpaceTabContent", ...fields };
 }
 
 export interface SettingsSurfaceControl {
@@ -23276,6 +23429,7 @@ export type Intent =
     | SetSpaceBranding
     | SetSpaceDownloads
     | SetSpaceIdentity
+    | SetSpaceRecordRetention
     | SetSpaceSearch
     | SetSplitIcon
     | SetTranslationRule
@@ -23804,6 +23958,7 @@ export type Query =
     | SelectionSearch
     | SettingsCatalog
     | SettingsPageContent
+    | SettingsSpaceTabContent
     | SetupRoom
     | SetupSpaceMenu
     | ShortcutRowMenu
@@ -23974,6 +24129,7 @@ export interface QueryAnswers {
     SelectionSearch: SelectionSearchAnswer;
     SettingsCatalog: SettingsCatalogAnswer;
     SettingsPageContent: SettingsPageContentAnswer;
+    SettingsSpaceTabContent: SettingsPageContentAnswer;
     SetupRoom: SetupRoomPaint;
     SetupSpaceMenu: MenuAnswer;
     ShortcutRowMenu: MenuAnswer;
@@ -24146,6 +24302,7 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     SelectionSearch: null,
     SettingsCatalog: Object.freeze({ EnginesChanged: true }),
     SettingsPageContent: Object.freeze({ AppPreferencesChanged: true, DeviceAppearanceChanged: true, EnginesChanged: true, FilterListsChanged: true, LinkPreferencesChanged: true, PagePreferencesChanged: true, SearchCatalogChanged: true, ShortcutsChanged: true, SiteContentBlockingChanged: true, SpaceSettingsChanged: true, SpacesChanged: true, WorkspaceChanged: true, WorkspaceClosed: true, WorkspaceOpened: true }),
+    SettingsSpaceTabContent: Object.freeze({ DownloadPreferencesChanged: true, SearchCatalogChanged: true, SpaceSettingsChanged: true, SpacesChanged: true, WorkspaceChanged: true }),
     SetupRoom: Object.freeze({}),
     SetupSpaceMenu: null,
     ShortcutRowMenu: null,
@@ -24988,6 +25145,7 @@ export type SettingsControl =
     | SettingsMenuControl
     | SettingsNumberControl
     | SettingsSegmentedControl
+    | SettingsSpaceLinksControl
     | SettingsSurfaceControl
     | SettingsSwitchControl;
 
@@ -24999,6 +25157,7 @@ export interface SettingsControlVisitor<T> {
     settingsMenuControl(value: SettingsMenuControl): T;
     settingsNumberControl(value: SettingsNumberControl): T;
     settingsSegmentedControl(value: SettingsSegmentedControl): T;
+    settingsSpaceLinksControl(value: SettingsSpaceLinksControl): T;
     settingsSurfaceControl(value: SettingsSurfaceControl): T;
     settingsSwitchControl(value: SettingsSwitchControl): T;
 }
@@ -25011,6 +25170,7 @@ const settingsControlVisitors: Readonly<{
     SettingsMenuControl: (visitor, value) => visitor.settingsMenuControl(value),
     SettingsNumberControl: (visitor, value) => visitor.settingsNumberControl(value),
     SettingsSegmentedControl: (visitor, value) => visitor.settingsSegmentedControl(value),
+    SettingsSpaceLinksControl: (visitor, value) => visitor.settingsSpaceLinksControl(value),
     SettingsSurfaceControl: (visitor, value) => visitor.settingsSurfaceControl(value),
     SettingsSwitchControl: (visitor, value) => visitor.settingsSwitchControl(value),
 });
@@ -25520,6 +25680,7 @@ export type SessionIntent =
     | SetSpaceAccess
     | SetSpaceBranding
     | SetSpaceIdentity
+    | SetSpaceRecordRetention
     | SetSpaceSearch
     | SetSplitIcon
     | SetTranslationRule
@@ -25992,38 +26153,39 @@ export function readIntent(reader: WireReader): Intent {
         case 316: return readSetSpaceBranding(reader);
         case 317: return readSetSpaceDownloads(reader);
         case 318: return readSetSpaceIdentity(reader);
-        case 319: return readSetSpaceSearch(reader);
-        case 320: return readSetSplitIcon(reader);
-        case 321: return readSetTranslationRule(reader);
-        case 322: return readSettleCloudOverwrite(reader);
-        case 323: return readShowAdjacentSpace(reader);
-        case 324: return readShowAdjacentTab(reader);
-        case 325: return readShowHistoryEntry(reader);
-        case 326: return readShowImportSpace(reader);
-        case 327: return readShowLeastRecentTab(reader);
-        case 328: return readShowMostRecentTab(reader);
-        case 329: return readShowSamplePeek(reader);
-        case 330: return readShowSetupPlace(reader);
-        case 331: return readShowSetupStep(reader);
-        case 332: return readShowSpace(reader);
-        case 333: return readShowStartPage(reader);
-        case 334: return readShowTab(reader);
-        case 335: return readSplitTabs(reader);
-        case 336: return readStageLink(reader);
-        case 337: return readStartCloudSync(reader);
-        case 338: return readStartSetup(reader);
-        case 339: return readStepHistory(reader);
-        case 340: return readStepSplitMember(reader);
-        case 341: return readStopAgentTab(reader);
-        case 342: return readStopAllAgents(reader);
-        case 343: return readSweepExpiredRecords(reader);
-        case 344: return readTakeReleaseNotes(reader);
-        case 345: return readTidyTabs(reader);
-        case 346: return readTintSplit(reader);
-        case 347: return readToggleImportSource(reader);
-        case 348: return readTogglePin(reader);
-        case 349: return readUnassignShortcut(reader);
-        case 350: return readUnblockElements(reader);
+        case 319: return readSetSpaceRecordRetention(reader);
+        case 320: return readSetSpaceSearch(reader);
+        case 321: return readSetSplitIcon(reader);
+        case 322: return readSetTranslationRule(reader);
+        case 323: return readSettleCloudOverwrite(reader);
+        case 324: return readShowAdjacentSpace(reader);
+        case 325: return readShowAdjacentTab(reader);
+        case 326: return readShowHistoryEntry(reader);
+        case 327: return readShowImportSpace(reader);
+        case 328: return readShowLeastRecentTab(reader);
+        case 329: return readShowMostRecentTab(reader);
+        case 330: return readShowSamplePeek(reader);
+        case 331: return readShowSetupPlace(reader);
+        case 332: return readShowSetupStep(reader);
+        case 333: return readShowSpace(reader);
+        case 334: return readShowStartPage(reader);
+        case 335: return readShowTab(reader);
+        case 336: return readSplitTabs(reader);
+        case 337: return readStageLink(reader);
+        case 338: return readStartCloudSync(reader);
+        case 339: return readStartSetup(reader);
+        case 340: return readStepHistory(reader);
+        case 341: return readStepSplitMember(reader);
+        case 342: return readStopAgentTab(reader);
+        case 343: return readStopAllAgents(reader);
+        case 344: return readSweepExpiredRecords(reader);
+        case 345: return readTakeReleaseNotes(reader);
+        case 346: return readTidyTabs(reader);
+        case 347: return readTintSplit(reader);
+        case 348: return readToggleImportSource(reader);
+        case 349: return readTogglePin(reader);
+        case 350: return readUnassignShortcut(reader);
+        case 351: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -26349,38 +26511,39 @@ export function writeIntent(writer: WireWriter, value: Intent): void {
         case "SetSpaceBranding": writer.writeTag(316); writeSetSpaceBranding(writer, value); break;
         case "SetSpaceDownloads": writer.writeTag(317); writeSetSpaceDownloads(writer, value); break;
         case "SetSpaceIdentity": writer.writeTag(318); writeSetSpaceIdentity(writer, value); break;
-        case "SetSpaceSearch": writer.writeTag(319); writeSetSpaceSearch(writer, value); break;
-        case "SetSplitIcon": writer.writeTag(320); writeSetSplitIcon(writer, value); break;
-        case "SetTranslationRule": writer.writeTag(321); writeSetTranslationRule(writer, value); break;
-        case "SettleCloudOverwrite": writer.writeTag(322); writeSettleCloudOverwrite(writer, value); break;
-        case "ShowAdjacentSpace": writer.writeTag(323); writeShowAdjacentSpace(writer, value); break;
-        case "ShowAdjacentTab": writer.writeTag(324); writeShowAdjacentTab(writer, value); break;
-        case "ShowHistoryEntry": writer.writeTag(325); writeShowHistoryEntry(writer, value); break;
-        case "ShowImportSpace": writer.writeTag(326); writeShowImportSpace(writer, value); break;
-        case "ShowLeastRecentTab": writer.writeTag(327); writeShowLeastRecentTab(writer, value); break;
-        case "ShowMostRecentTab": writer.writeTag(328); writeShowMostRecentTab(writer, value); break;
-        case "ShowSamplePeek": writer.writeTag(329); writeShowSamplePeek(writer, value); break;
-        case "ShowSetupPlace": writer.writeTag(330); writeShowSetupPlace(writer, value); break;
-        case "ShowSetupStep": writer.writeTag(331); writeShowSetupStep(writer, value); break;
-        case "ShowSpace": writer.writeTag(332); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(333); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(334); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(335); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(336); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(337); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(338); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(339); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(340); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(341); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(342); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(343); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(344); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(345); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(346); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(347); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(348); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(349); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(350); writeUnblockElements(writer, value); break;
+        case "SetSpaceRecordRetention": writer.writeTag(319); writeSetSpaceRecordRetention(writer, value); break;
+        case "SetSpaceSearch": writer.writeTag(320); writeSetSpaceSearch(writer, value); break;
+        case "SetSplitIcon": writer.writeTag(321); writeSetSplitIcon(writer, value); break;
+        case "SetTranslationRule": writer.writeTag(322); writeSetTranslationRule(writer, value); break;
+        case "SettleCloudOverwrite": writer.writeTag(323); writeSettleCloudOverwrite(writer, value); break;
+        case "ShowAdjacentSpace": writer.writeTag(324); writeShowAdjacentSpace(writer, value); break;
+        case "ShowAdjacentTab": writer.writeTag(325); writeShowAdjacentTab(writer, value); break;
+        case "ShowHistoryEntry": writer.writeTag(326); writeShowHistoryEntry(writer, value); break;
+        case "ShowImportSpace": writer.writeTag(327); writeShowImportSpace(writer, value); break;
+        case "ShowLeastRecentTab": writer.writeTag(328); writeShowLeastRecentTab(writer, value); break;
+        case "ShowMostRecentTab": writer.writeTag(329); writeShowMostRecentTab(writer, value); break;
+        case "ShowSamplePeek": writer.writeTag(330); writeShowSamplePeek(writer, value); break;
+        case "ShowSetupPlace": writer.writeTag(331); writeShowSetupPlace(writer, value); break;
+        case "ShowSetupStep": writer.writeTag(332); writeShowSetupStep(writer, value); break;
+        case "ShowSpace": writer.writeTag(333); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(334); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(335); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(336); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(337); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(338); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(339); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(340); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(341); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(342); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(343); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(344); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(345); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(346); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(347); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(348); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(349); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(350); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(351); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -27018,38 +27181,39 @@ export function readQuery(reader: WireReader): Query {
         case 133: return readSelectionSearch(reader);
         case 134: return readSettingsCatalog(reader);
         case 135: return readSettingsPageContent(reader);
-        case 136: return readSetupRoom(reader);
-        case 137: return readSetupSpaceMenu(reader);
-        case 138: return readShortcutRowMenu(reader);
-        case 139: return readSidebarBackgroundMenu(reader);
-        case 140: return readSiteControls(reader);
-        case 141: return readSiteControlsPermissionMenu(reader);
-        case 142: return readSiteDecision(reader);
-        case 143: return readSitePermissionMenu(reader);
-        case 144: return readSitePermissionRecordMenu(reader);
-        case 145: return readSpaceGroupCrestMenu(reader);
-        case 146: return readSpaceHeaderMenu(reader);
-        case 147: return readSpacePageMenu(reader);
-        case 148: return readSpaceSearch(reader);
-        case 149: return readSpaceSettingsMenu(reader);
-        case 150: return readSplitGroupContextMenu(reader);
-        case 151: return readSplitJoinCandidate(reader);
-        case 152: return readSpreadOneTimeCode(reader);
-        case 153: return readStoreListingExtension(reader);
-        case 154: return readStrongPassword(reader);
-        case 155: return readSwipeNeighbors(reader);
-        case 156: return readSystemPasswordOffer(reader);
-        case 157: return readSystemPasswordWriteThrough(reader);
-        case 158: return readTabContextMenu(reader);
-        case 159: return readTranslationChoice(reader);
-        case 160: return readUtilityFilterMenu(reader);
-        case 161: return readUtilityList(reader);
-        case 162: return readUtilitySurfaceMenu(reader);
-        case 163: return readWearHouseCrest(reader);
-        case 164: return readWebsiteDataMenu(reader);
-        case 165: return readWindowPromptQueue(reader);
-        case 166: return readWindowToReopen(reader);
-        case 167: return readWriteCodeSetup(reader);
+        case 136: return readSettingsSpaceTabContent(reader);
+        case 137: return readSetupRoom(reader);
+        case 138: return readSetupSpaceMenu(reader);
+        case 139: return readShortcutRowMenu(reader);
+        case 140: return readSidebarBackgroundMenu(reader);
+        case 141: return readSiteControls(reader);
+        case 142: return readSiteControlsPermissionMenu(reader);
+        case 143: return readSiteDecision(reader);
+        case 144: return readSitePermissionMenu(reader);
+        case 145: return readSitePermissionRecordMenu(reader);
+        case 146: return readSpaceGroupCrestMenu(reader);
+        case 147: return readSpaceHeaderMenu(reader);
+        case 148: return readSpacePageMenu(reader);
+        case 149: return readSpaceSearch(reader);
+        case 150: return readSpaceSettingsMenu(reader);
+        case 151: return readSplitGroupContextMenu(reader);
+        case 152: return readSplitJoinCandidate(reader);
+        case 153: return readSpreadOneTimeCode(reader);
+        case 154: return readStoreListingExtension(reader);
+        case 155: return readStrongPassword(reader);
+        case 156: return readSwipeNeighbors(reader);
+        case 157: return readSystemPasswordOffer(reader);
+        case 158: return readSystemPasswordWriteThrough(reader);
+        case 159: return readTabContextMenu(reader);
+        case 160: return readTranslationChoice(reader);
+        case 161: return readUtilityFilterMenu(reader);
+        case 162: return readUtilityList(reader);
+        case 163: return readUtilitySurfaceMenu(reader);
+        case 164: return readWearHouseCrest(reader);
+        case 165: return readWebsiteDataMenu(reader);
+        case 166: return readWindowPromptQueue(reader);
+        case 167: return readWindowToReopen(reader);
+        case 168: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -27192,38 +27356,39 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "SelectionSearch": writer.writeTag(133); writeSelectionSearch(writer, value); break;
         case "SettingsCatalog": writer.writeTag(134); writeSettingsCatalog(writer, value); break;
         case "SettingsPageContent": writer.writeTag(135); writeSettingsPageContent(writer, value); break;
-        case "SetupRoom": writer.writeTag(136); writeSetupRoom(writer, value); break;
-        case "SetupSpaceMenu": writer.writeTag(137); writeSetupSpaceMenu(writer, value); break;
-        case "ShortcutRowMenu": writer.writeTag(138); writeShortcutRowMenu(writer, value); break;
-        case "SidebarBackgroundMenu": writer.writeTag(139); writeSidebarBackgroundMenu(writer, value); break;
-        case "SiteControls": writer.writeTag(140); writeSiteControls(writer, value); break;
-        case "SiteControlsPermissionMenu": writer.writeTag(141); writeSiteControlsPermissionMenu(writer, value); break;
-        case "SiteDecision": writer.writeTag(142); writeSiteDecision(writer, value); break;
-        case "SitePermissionMenu": writer.writeTag(143); writeSitePermissionMenu(writer, value); break;
-        case "SitePermissionRecordMenu": writer.writeTag(144); writeSitePermissionRecordMenu(writer, value); break;
-        case "SpaceGroupCrestMenu": writer.writeTag(145); writeSpaceGroupCrestMenu(writer, value); break;
-        case "SpaceHeaderMenu": writer.writeTag(146); writeSpaceHeaderMenu(writer, value); break;
-        case "SpacePageMenu": writer.writeTag(147); writeSpacePageMenu(writer, value); break;
-        case "SpaceSearch": writer.writeTag(148); writeSpaceSearch(writer, value); break;
-        case "SpaceSettingsMenu": writer.writeTag(149); writeSpaceSettingsMenu(writer, value); break;
-        case "SplitGroupContextMenu": writer.writeTag(150); writeSplitGroupContextMenu(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(151); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(152); writeSpreadOneTimeCode(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(153); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(154); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(155); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(156); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(157); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(158); writeTabContextMenu(writer, value); break;
-        case "TranslationChoice": writer.writeTag(159); writeTranslationChoice(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(160); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(161); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(162); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(163); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(164); writeWebsiteDataMenu(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(165); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(166); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(167); writeWriteCodeSetup(writer, value); break;
+        case "SettingsSpaceTabContent": writer.writeTag(136); writeSettingsSpaceTabContent(writer, value); break;
+        case "SetupRoom": writer.writeTag(137); writeSetupRoom(writer, value); break;
+        case "SetupSpaceMenu": writer.writeTag(138); writeSetupSpaceMenu(writer, value); break;
+        case "ShortcutRowMenu": writer.writeTag(139); writeShortcutRowMenu(writer, value); break;
+        case "SidebarBackgroundMenu": writer.writeTag(140); writeSidebarBackgroundMenu(writer, value); break;
+        case "SiteControls": writer.writeTag(141); writeSiteControls(writer, value); break;
+        case "SiteControlsPermissionMenu": writer.writeTag(142); writeSiteControlsPermissionMenu(writer, value); break;
+        case "SiteDecision": writer.writeTag(143); writeSiteDecision(writer, value); break;
+        case "SitePermissionMenu": writer.writeTag(144); writeSitePermissionMenu(writer, value); break;
+        case "SitePermissionRecordMenu": writer.writeTag(145); writeSitePermissionRecordMenu(writer, value); break;
+        case "SpaceGroupCrestMenu": writer.writeTag(146); writeSpaceGroupCrestMenu(writer, value); break;
+        case "SpaceHeaderMenu": writer.writeTag(147); writeSpaceHeaderMenu(writer, value); break;
+        case "SpacePageMenu": writer.writeTag(148); writeSpacePageMenu(writer, value); break;
+        case "SpaceSearch": writer.writeTag(149); writeSpaceSearch(writer, value); break;
+        case "SpaceSettingsMenu": writer.writeTag(150); writeSpaceSettingsMenu(writer, value); break;
+        case "SplitGroupContextMenu": writer.writeTag(151); writeSplitGroupContextMenu(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(152); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(153); writeSpreadOneTimeCode(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(154); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(155); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(156); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(157); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(158); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(159); writeTabContextMenu(writer, value); break;
+        case "TranslationChoice": writer.writeTag(160); writeTranslationChoice(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(161); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(162); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(163); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(164); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(165); writeWebsiteDataMenu(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(166); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(167); writeWindowToReopen(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(168); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -27367,6 +27532,7 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "SelectionSearch": return (readSelectionSearchAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SettingsCatalog": return (readSettingsCatalogAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SettingsPageContent": return (readSettingsPageContentAnswer(reader)) as unknown as AnswerOfQuery<Q>;
+        case "SettingsSpaceTabContent": return (readSettingsPageContentAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "SetupRoom": return (readSetupRoomPaint(reader)) as unknown as AnswerOfQuery<Q>;
         case "SetupSpaceMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
         case "ShortcutRowMenu": return (readMenuAnswer(reader)) as unknown as AnswerOfQuery<Q>;
@@ -28060,6 +28226,9 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         }
         case "SettingsPageContent": {
             throw new Error("SettingsPageContent answer is receive-only and cannot be written.");
+        }
+        case "SettingsSpaceTabContent": {
+            throw new Error("SettingsSpaceTabContent answer is receive-only and cannot be written.");
         }
         case "SetupRoom": {
             const answer = value as QueryAnswers["SetupRoom"];
@@ -29406,8 +29575,9 @@ export function readSettingsControl(reader: WireReader): SettingsControl {
         case 3: return readSettingsMenuControl(reader);
         case 4: return readSettingsNumberControl(reader);
         case 5: return readSettingsSegmentedControl(reader);
-        case 6: return readSettingsSurfaceControl(reader);
-        case 7: return readSettingsSwitchControl(reader);
+        case 6: return readSettingsSpaceLinksControl(reader);
+        case 7: return readSettingsSurfaceControl(reader);
+        case 8: return readSettingsSwitchControl(reader);
         default: throw new Error(`Unknown SettingsControl tag ${tag}.`);
     }
 }
@@ -29450,18 +29620,29 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SettingsLabel ${value.name} does not take a count.`);
             return textFormat.plural(forms, count, [count]);
         }
-        case 9: return readSettingsDestination(reader).title;
-        case 10: return readExternalLinkDestination(reader).title;
-        case 11: return readSettingsFootnote(reader).text;
-        case 12: {
+        case 9: return readCurrentTabCleanup(reader).title;
+        case 10: return readDataRetention(reader).phrase;
+        case 11: return readDataRetention(reader).title;
+        case 12: return readSettingsDestination(reader).title;
+        case 13: return readExternalLinkDestination(reader).title;
+        case 14: return readSettingsFootnote(reader).text;
+        case 15: {
             const value = readSettingsItem(reader);
             const text = value.subtitle;
             if (text === null || text.includes("%lld") || text.includes("%@"))
                 throw new Error(`SettingsItem ${value.name} has no plain subtitle.`);
             return text;
         }
-        case 13: return readSettingsItem(reader).title;
-        case 14: {
+        case 16: return readSettingsItem(reader).title;
+        case 17: {
+            const value = readSettingsLabel(reader);
+            const argument = readSettingsText(reader, depth + 1);
+            const template = value.text;
+            if (template.split("%@").length - 1 !== 1 || template.includes("%lld"))
+                throw new Error(`SettingsLabel ${value.name} does not take a text argument.`);
+            return textFormat.format(template, [argument]);
+        }
+        case 18: {
             const value = readSettingsLabel(reader);
             const first = reader.readString();
             const second = reader.readString();
@@ -29470,35 +29651,45 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SettingsLabel ${value.name} does not take two text arguments.`);
             return textFormat.format(template, [first, second]);
         }
-        case 15: {
+        case 19: {
             const value = readSettingsLabel(reader);
             if (value.text.includes("%lld") || value.text.includes("%@"))
                 throw new Error(`SettingsLabel ${value.name} has no plain text.`);
             return value.text;
         }
-        case 16: return reader.readString();
-        case 17: return readNewTabPosition(reader).title;
-        case 18: {
+        case 20: {
+            const value = readSettingsLabel(reader);
+            const first = readSettingsText(reader, depth + 1);
+            const second = readSettingsText(reader, depth + 1);
+            const template = value.text;
+            if (template.split("%@").length - 1 !== 2 || template.includes("%lld"))
+                throw new Error(`SettingsLabel ${value.name} does not take two text arguments.`);
+            return textFormat.format(template, [first, second]);
+        }
+        case 21: return reader.readString();
+        case 22: return readNewTabPosition(reader).title;
+        case 23: {
             const value = reader.readDouble();
             const style = readNumberTextStyle(reader);
             return textFormat.number(value, style);
         }
-        case 19: return readPaletteLayout(reader).title;
-        case 20: return readLinkPeekModifier(reader).keyTitle;
-        case 21: return readLinkPeekModifier(reader).title;
-        case 22: return readPinLayout(reader).title;
-        case 23: return readSearchProviderSpaceTrigger(reader).example;
-        case 24: return readSearchProviderSpaceTrigger(reader).title;
-        case 25: {
+        case 24: return readPaletteLayout(reader).title;
+        case 25: return readLinkPeekModifier(reader).keyTitle;
+        case 26: return readLinkPeekModifier(reader).title;
+        case 27: return readPinLayout(reader).title;
+        case 28: return readSearchProviderSpaceTrigger(reader).example;
+        case 29: return readSearchProviderSpaceTrigger(reader).title;
+        case 30: return readDataRetentionCategory(reader).records;
+        case 31: {
             const value = readSettingsSection(reader);
             const text = value.title;
             if (text === null || text.includes("%lld") || text.includes("%@"))
                 throw new Error(`SettingsSection ${value.name} has no plain title.`);
             return text;
         }
-        case 26: return readSelectedTabStyle(reader).title;
-        case 27: return readSidebarSpacing(reader).title;
-        case 28: {
+        case 32: return readSelectedTabStyle(reader).title;
+        case 33: return readSidebarSpacing(reader).title;
+        case 34: {
             const value = readSpaceQuestionLabel(reader);
             const argument = reader.readString();
             const count = reader.readInt32();
@@ -29507,7 +29698,7 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take text and a count.`);
             return textFormat.plural(forms, count, [argument, count]);
         }
-        case 29: {
+        case 35: {
             const value = readSpaceQuestionLabel(reader);
             const argument = reader.readString();
             const template = value.text;
@@ -29515,7 +29706,7 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take a text argument.`);
             return textFormat.format(template, [argument]);
         }
-        case 30: {
+        case 36: {
             const value = readSpaceQuestionLabel(reader);
             const first = reader.readString();
             const second = reader.readString();
@@ -29524,31 +29715,32 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SpaceQuestionLabel ${value.name} does not take two text arguments.`);
             return textFormat.format(template, [first, second]);
         }
-        case 31: {
+        case 37: {
             const value = readSpaceQuestionLabel(reader);
             if (value.text.includes("%lld") || value.text.includes("%@"))
                 throw new Error(`SpaceQuestionLabel ${value.name} has no plain text.`);
             return value.text;
         }
-        case 32: return readStartupBehavior(reader).title;
-        case 33: return readSurfaceMaterial(reader).title;
-        case 34: return readSurfaceTone(reader).title;
-        case 35: return readTabBorderScope(reader).title;
-        case 36: return readTabStatusStyle(reader).title;
-        case 37: return readSiteControlAction(reader).shortTitle;
-        case 38: return readSiteControlAction(reader).title;
-        case 39: {
+        case 38: return readSettingsSpaceTab(reader).title;
+        case 39: return readStartupBehavior(reader).title;
+        case 40: return readSurfaceMaterial(reader).title;
+        case 41: return readSurfaceTone(reader).title;
+        case 42: return readTabBorderScope(reader).title;
+        case 43: return readTabStatusStyle(reader).title;
+        case 44: return readSiteControlAction(reader).shortTitle;
+        case 45: return readSiteControlAction(reader).title;
+        case 46: {
             const value = readBrowsingDataCategory(reader);
             return value.clearSiteTitle ?? value.title;
         }
-        case 40: return readSitePermissionDecision(reader).title;
-        case 41: {
+        case 47: return readSitePermissionDecision(reader).title;
+        case 48: {
             const value = readSiteControlLabel(reader);
             if (value.text.includes("%lld") || value.text.includes("%@"))
                 throw new Error(`SiteControlLabel ${value.name} has no plain text.`);
             return value.text;
         }
-        case 42: {
+        case 49: {
             const value = readSiteControlLabel(reader);
             const argument = reader.readString();
             const template = value.text;
@@ -29556,7 +29748,7 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SiteControlLabel ${value.name} does not take a text argument.`);
             return textFormat.format(template, [argument]);
         }
-        case 43: {
+        case 50: {
             const value = readSiteControlLabel(reader);
             const argument = readSettingsText(reader, depth + 1);
             const template = value.text;
@@ -29564,7 +29756,7 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SiteControlLabel ${value.name} does not take a text argument.`);
             return textFormat.format(template, [argument]);
         }
-        case 44: {
+        case 51: {
             const value = readSiteControlLabel(reader);
             const first = readSettingsText(reader, depth + 1);
             const second = readSettingsText(reader, depth + 1);
@@ -29573,14 +29765,14 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`SiteControlLabel ${value.name} does not take two text arguments.`);
             return textFormat.format(template, [first, second]);
         }
-        case 45: return readSitePermission(reader).askTitle;
-        case 46: return readSitePermission(reader).title;
-        case 47: {
+        case 52: return readSitePermission(reader).askTitle;
+        case 53: return readSitePermission(reader).title;
+        case 54: {
             const value = readBlockedPopupStatus(reader);
             return value.retryGuidance ?? value.heading;
         }
-        case 48: return readBlockedPopupStatus(reader).heading;
-        case 49: {
+        case 55: return readBlockedPopupStatus(reader).heading;
+        case 56: {
             const value = readBlockedPopupStatus(reader);
             const argument = reader.readString();
             const template = value.triggerTitle;
@@ -29588,11 +29780,11 @@ export function readSettingsText(reader: WireReader, depth = 0): string {
                 throw new Error(`BlockedPopupStatus ${value.name} does not take a text argument.`);
             return textFormat.format(template, [argument]);
         }
-        case 50: {
+        case 57: {
             const value = readPageSecurity(reader);
             return value.detail ?? value.title;
         }
-        case 51: return readPageSecurity(reader).title;
+        case 58: return readPageSecurity(reader).title;
         default: throw new Error(`Unknown SettingsText tag ${tag}.`);
     }
 }
@@ -29966,16 +30158,17 @@ export function readSessionIntent(reader: WireReader): SessionIntent {
         case 315: return readSetSpaceAccess(reader);
         case 316: return readSetSpaceBranding(reader);
         case 318: return readSetSpaceIdentity(reader);
-        case 319: return readSetSpaceSearch(reader);
-        case 320: return readSetSplitIcon(reader);
-        case 321: return readSetTranslationRule(reader);
-        case 333: return readShowStartPage(reader);
-        case 335: return readSplitTabs(reader);
-        case 340: return readStepSplitMember(reader);
-        case 343: return readSweepExpiredRecords(reader);
-        case 345: return readTidyTabs(reader);
-        case 346: return readTintSplit(reader);
-        case 348: return readTogglePin(reader);
+        case 319: return readSetSpaceRecordRetention(reader);
+        case 320: return readSetSpaceSearch(reader);
+        case 321: return readSetSplitIcon(reader);
+        case 322: return readSetTranslationRule(reader);
+        case 334: return readShowStartPage(reader);
+        case 336: return readSplitTabs(reader);
+        case 341: return readStepSplitMember(reader);
+        case 344: return readSweepExpiredRecords(reader);
+        case 346: return readTidyTabs(reader);
+        case 347: return readTintSplit(reader);
+        case 349: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -45931,6 +46124,20 @@ export function writeSetSpaceIdentity(writer: WireWriter, value: SetSpaceIdentit
     writeSpaceAccent(writer, value.accent);
 }
 
+export function readSetSpaceRecordRetention(reader: WireReader): SetSpaceRecordRetention {
+    const workspaceId = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const category = readDataRetentionCategory(reader);
+    const retention = readDataRetention(reader);
+    return { $kind: "SetSpaceRecordRetention", workspaceId, spaceId, category, retention };
+}
+export function writeSetSpaceRecordRetention(writer: WireWriter, value: SetSpaceRecordRetention): void {
+    writer.writeGuid(value.workspaceId);
+    writer.writeGuid(value.spaceId);
+    writeDataRetentionCategory(writer, value.category);
+    writeDataRetention(writer, value.retention);
+}
+
 export function readSetSpaceSearch(reader: WireReader): SetSpaceSearch {
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
@@ -46141,6 +46348,37 @@ export function readSettingsSegmentedControl(reader: WireReader): SettingsSegmen
 export function readSettingsSequenceCommit(reader: WireReader): SettingsSequenceCommit {
     const commits = reader.readList(() => readSettingsCommit(reader));
     return { $kind: "SettingsSequenceCommit", commits };
+}
+
+export function readSettingsSpaceLink(reader: WireReader): SettingsSpaceLink {
+    const spaceId = reader.readGuid();
+    const name = readSettingsText(reader);
+    const crest = readMenuIcon(reader);
+    const tab = readSettingsSpaceTab(reader);
+    const accessibilityIdentifier = reader.readString();
+    return { spaceId, name, crest, tab, accessibilityIdentifier };
+}
+
+export function readSettingsSpaceLinksControl(reader: WireReader): SettingsSpaceLinksControl {
+    const links = reader.readList(() => readSettingsSpaceLink(reader));
+    return { $kind: "SettingsSpaceLinksControl", links };
+}
+
+export function readSettingsSpaceTabContent(reader: WireReader): SettingsSpaceTabContent {
+    const tab = readSettingsSpaceTab(reader);
+    const workspaceId = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const systemFeatures = reader.readList(() => readOperatingSystemFeature(reader));
+    return { $kind: "SettingsSpaceTabContent", tab, workspaceId, spaceId, systemFeatures };
+}
+export function writeSettingsSpaceTabContent(writer: WireWriter, value: SettingsSpaceTabContent): void {
+    writeSettingsSpaceTab(writer, value.tab);
+    writer.writeGuid(value.workspaceId);
+    writer.writeGuid(value.spaceId);
+    writer.writeCount(value.systemFeatures.length);
+    for (const systemFeaturesItem of value.systemFeatures) {
+        writeOperatingSystemFeature(writer, systemFeaturesItem);
+    }
 }
 
 export function readSettingsSurfaceControl(reader: WireReader): SettingsSurfaceControl {
@@ -51586,6 +51824,13 @@ export function readDataRetention(reader: WireReader): DataRetention {
     return DataRetention.all[reader.readEnum(DataRetention.all.length)]!;
 }
 export function writeDataRetention(writer: WireWriter, value: DataRetention): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDataRetentionCategory(reader: WireReader): DataRetentionCategory {
+    return DataRetentionCategory.all[reader.readEnum(DataRetentionCategory.all.length)]!;
+}
+export function writeDataRetentionCategory(writer: WireWriter, value: DataRetentionCategory): void {
     writer.writeEnum(value.tag);
 }
 

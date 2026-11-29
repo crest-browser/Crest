@@ -2605,6 +2605,7 @@ enum SettingsControl: Sendable {
     case settingsMenuControl(SettingsMenuControl)
     case settingsNumberControl(SettingsNumberControl)
     case settingsSegmentedControl(SettingsSegmentedControl)
+    case settingsSpaceLinksControl(SettingsSpaceLinksControl)
     case settingsSurfaceControl(SettingsSurfaceControl)
     case settingsSwitchControl(SettingsSwitchControl)
 }
@@ -2620,6 +2621,7 @@ protocol SettingsControlVisitor<Result> {
     func settingsMenuControl(_ value: SettingsMenuControl) -> Result
     func settingsNumberControl(_ value: SettingsNumberControl) -> Result
     func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> Result
+    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> Result
     func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> Result
     func settingsSwitchControl(_ value: SettingsSwitchControl) -> Result
 }
@@ -2634,6 +2636,7 @@ extension SettingsControl {
         case .settingsMenuControl(let value): visitor.settingsMenuControl(value)
         case .settingsNumberControl(let value): visitor.settingsNumberControl(value)
         case .settingsSegmentedControl(let value): visitor.settingsSegmentedControl(value)
+        case .settingsSpaceLinksControl(let value): visitor.settingsSpaceLinksControl(value)
         case .settingsSurfaceControl(let value): visitor.settingsSurfaceControl(value)
         case .settingsSwitchControl(let value): visitor.settingsSwitchControl(value)
         }
@@ -10780,6 +10783,13 @@ struct SetSpaceIdentity: Intent, SessionIntent, Equatable, Sendable {
     let accent: SpaceAccent
 }
 
+struct SetSpaceRecordRetention: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let category: DataRetentionCategory
+    let retention: DataRetention
+}
+
 struct SetSpaceSearch: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -10904,6 +10914,27 @@ struct SettingsSegmentedControl: Sendable {
 
 struct SettingsSequenceCommit: Sendable {
     let commits: [SettingsCommit]
+}
+
+struct SettingsSpaceLink: Equatable, Sendable {
+    let spaceID: UUID
+    let name: String
+    let crest: MenuIcon
+    let tab: SettingsSpaceTab
+    let accessibilityIdentifier: String
+}
+
+struct SettingsSpaceLinksControl: Equatable, Sendable {
+    let links: [SettingsSpaceLink]
+}
+
+struct SettingsSpaceTabContent: Query, Equatable, Sendable {
+    typealias Answer = SettingsPageContentAnswer
+
+    let tab: SettingsSpaceTab
+    let workspaceID: UUID
+    let spaceID: UUID
+    let systemFeatures: [OperatingSystemFeature]
 }
 
 struct SettingsSurfaceControl: Equatable, Sendable {
@@ -20725,43 +20756,61 @@ struct DataRetention: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
+    var phrase: LocalizedStringResource { facts.phrase }
     var lifetime: TimeInterval? { facts.lifetime }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: LocalizedStringResource, lifetime: TimeInterval?) {
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        phrase: LocalizedStringResource,
+        lifetime: TimeInterval?
+    ) {
         self.tag = tag
-        facts = Facts(name: name, title: title, lifetime: lifetime)
+        facts = Facts(name: name, title: title, phrase: phrase, lifetime: lifetime)
     }
 
-    static let oneDay = DataRetention(tag: 0, name: "oneDay", title: LocalizedStringResource("1 Day"), lifetime: 86400)
+    static let oneDay = DataRetention(
+        tag: 0,
+        name: "oneDay",
+        title: LocalizedStringResource("1 Day"),
+        phrase: LocalizedStringResource("1 day"),
+        lifetime: 86400
+    )
     static let oneWeek = DataRetention(
         tag: 1,
         name: "oneWeek",
         title: LocalizedStringResource("1 Week"),
+        phrase: LocalizedStringResource("1 week"),
         lifetime: 604800
     )
     static let thirtyDays = DataRetention(
         tag: 2,
         name: "thirtyDays",
         title: LocalizedStringResource("30 Days"),
+        phrase: LocalizedStringResource("30 days"),
         lifetime: 2592000
     )
     static let ninetyDays = DataRetention(
         tag: 3,
         name: "ninetyDays",
         title: LocalizedStringResource("90 Days"),
+        phrase: LocalizedStringResource("90 days"),
         lifetime: 7776000
     )
     static let oneYear = DataRetention(
         tag: 4,
         name: "oneYear",
         title: LocalizedStringResource("1 Year"),
+        phrase: LocalizedStringResource("1 year"),
         lifetime: 31536000
     )
     static let forever = DataRetention(
         tag: 5,
         name: "forever",
         title: LocalizedStringResource("Forever"),
+        phrase: LocalizedStringResource("forever"),
         lifetime: nil
     )
 
@@ -20782,12 +20831,68 @@ struct DataRetention: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let title: LocalizedStringResource
+        let phrase: LocalizedStringResource
         let lifetime: TimeInterval?
 
-        init(name: String, title: LocalizedStringResource, lifetime: TimeInterval?) {
+        init(name: String, title: LocalizedStringResource, phrase: LocalizedStringResource, lifetime: TimeInterval?) {
             self.name = name
             self.title = title
+            self.phrase = phrase
             self.lifetime = lifetime
+        }
+    }
+}
+
+/// The members of the core's `DataRetentionCategory`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `reading`, `writing`.
+struct DataRetentionCategory: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var records: LocalizedStringResource { facts.records }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, records: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, records: records)
+    }
+
+    static let history = DataRetentionCategory(
+        tag: 0,
+        name: "history",
+        records: LocalizedStringResource("history entries")
+    )
+    static let archive = DataRetentionCategory(
+        tag: 1,
+        name: "archive",
+        records: LocalizedStringResource("archived tabs")
+    )
+    static let downloads = DataRetentionCategory(
+        tag: 2,
+        name: "downloads",
+        records: LocalizedStringResource("download records")
+    )
+
+    static let all: [DataRetentionCategory] = [history, archive, downloads]
+
+    static func named(_ name: String?) -> DataRetentionCategory? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DataRetentionCategory, rhs: DataRetentionCategory) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let records: LocalizedStringResource
+
+        init(name: String, records: LocalizedStringResource) {
+            self.name = name
+            self.records = records
         }
     }
 }
@@ -30707,6 +30812,26 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "lookAndFeelStaysOnDevice",
         text: LocalizedStringResource("Applies to every Space on this device. Doesn’t sync.")
     )
+    static let searchSuggestionsSendTyping = SettingsFootnote(
+        tag: 21,
+        name: "searchSuggestionsSendTyping",
+        text: LocalizedStringResource("Search suggestions send what you type to the search engine.")
+    )
+    static let downloadRecordsStay = SettingsFootnote(
+        tag: 22,
+        name: "downloadRecordsStay",
+        text: LocalizedStringResource("Removing download records doesn’t delete the files.")
+    )
+    static let locksInBackground = SettingsFootnote(
+        tag: 23,
+        name: "locksInBackground",
+        text: LocalizedStringResource("Locks again when Crest goes to the background.")
+    )
+    static let eachSpaceKeepsPrivacy = SettingsFootnote(
+        tag: 24,
+        name: "eachSpaceKeepsPrivacy",
+        text: LocalizedStringResource("Each Space keeps its own history and site permissions.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
@@ -30729,7 +30854,11 @@ struct SettingsFootnote: Hashable, Sendable {
         blockingSitesFromPageMenu,
         blockingSitesFromSiteControls,
         superCopy,
-        lookAndFeelStaysOnDevice
+        lookAndFeelStaysOnDevice,
+        searchSuggestionsSendTyping,
+        downloadRecordsStay,
+        locksInBackground,
+        eachSpaceKeepsPrivacy
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -31783,6 +31912,111 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "group-show-color-borders"
     )
+    static let spaceSearch = SettingsItem(
+        tag: 144,
+        name: "spaceSearch",
+        title: LocalizedStringResource("Search with"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-search-provider"
+    )
+    static let spaceSearchSuggestions = SettingsItem(
+        tag: 145,
+        name: "spaceSearchSuggestions",
+        title: LocalizedStringResource("Search suggestions"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-search-suggestions"
+    )
+    static let currentTabCleanup = SettingsItem(
+        tag: 146,
+        name: "currentTabCleanup",
+        title: LocalizedStringResource("Archive current tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-tab-cleanup-policy"
+    )
+    static let archiveCurrentTabsNow = SettingsItem(
+        tag: 147,
+        name: "archiveCurrentTabsNow",
+        title: LocalizedStringResource("Archive Now"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spaceAutofill = SettingsItem(
+        tag: 148,
+        name: "spaceAutofill",
+        title: LocalizedStringResource("Passwords and Autofill"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-settings-autofill"
+    )
+    static let separatePinnedTabs = SettingsItem(
+        tag: 149,
+        name: "separatePinnedTabs",
+        title: LocalizedStringResource("Separate Pinned Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-separate-pinned-tabs"
+    )
+    static let asksWhereToSaveDownloads = SettingsItem(
+        tag: 150,
+        name: "asksWhereToSaveDownloads",
+        title: LocalizedStringResource("Ask where to save each download"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-download-save-panel"
+    )
+    static let downloadLocation = SettingsItem(
+        tag: 151,
+        name: "downloadLocation",
+        title: LocalizedStringResource("Download location"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spaceLock = SettingsItem(
+        tag: 152,
+        name: "spaceLock",
+        title: LocalizedStringResource("Lock Space"),
+        subtitle: nil,
+        accessibilityIdentifier: "private-space-toggle"
+    )
+    static let keepsHistory = SettingsItem(
+        tag: 153,
+        name: "keepsHistory",
+        title: LocalizedStringResource("History"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-history-picker"
+    )
+    static let keepsArchivedTabs = SettingsItem(
+        tag: 154,
+        name: "keepsArchivedTabs",
+        title: LocalizedStringResource("Archived Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-archive-picker"
+    )
+    static let keepsDownloadRecords = SettingsItem(
+        tag: 155,
+        name: "keepsDownloadRecords",
+        title: LocalizedStringResource("Download Records"),
+        subtitle: nil,
+        accessibilityIdentifier: "retention-downloads-picker"
+    )
+    static let systemPermissions = SettingsItem(
+        tag: 156,
+        name: "systemPermissions",
+        title: LocalizedStringResource("System permissions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let spacePrivacyLinks = SettingsItem(
+        tag: 157,
+        name: "spacePrivacyLinks",
+        title: LocalizedStringResource("Spaces"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let chosenSpacePrivacy = SettingsItem(
+        tag: 158,
+        name: "chosenSpacePrivacy",
+        title: LocalizedStringResource("Space"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -31928,7 +32162,22 @@ struct SettingsItem: Hashable, Sendable {
         foldersShowBorders,
         groupsTintTitle,
         groupsAlwaysVisible,
-        groupsShowBorders
+        groupsShowBorders,
+        spaceSearch,
+        spaceSearchSuggestions,
+        currentTabCleanup,
+        archiveCurrentTabsNow,
+        spaceAutofill,
+        separatePinnedTabs,
+        asksWhereToSaveDownloads,
+        downloadLocation,
+        spaceLock,
+        keepsHistory,
+        keepsArchivedTabs,
+        keepsDownloadRecords,
+        systemPermissions,
+        spacePrivacyLinks,
+        chosenSpacePrivacy
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -32207,6 +32456,45 @@ struct SettingsLabel: Hashable, Sendable {
         text: LocalizedStringResource("Window, tab, address field, folder, and app icon choices return to their defaults.")
     )
     static let resetAll = SettingsLabel(tag: 67, name: "resetAll", text: LocalizedStringResource("Reset All"))
+    static let defaultNamed = SettingsLabel(
+        tag: 68,
+        name: "defaultNamed",
+        text: LocalizedStringResource("Default (%@)")
+    )
+    static let defaultOn = SettingsLabel(tag: 69, name: "defaultOn", text: LocalizedStringResource("Default (On)"))
+    static let defaultOff = SettingsLabel(tag: 70, name: "defaultOff", text: LocalizedStringResource("Default (Off)"))
+    static let on = SettingsLabel(tag: 71, name: "on", text: LocalizedStringResource("On"))
+    static let retentionShorteningQuestion = SettingsLabel(
+        tag: 72,
+        name: "retentionShorteningQuestion",
+        text: LocalizedStringResource("Permanently delete older records?")
+    )
+    static let retentionShorteningMessage = SettingsLabel(
+        tag: 73,
+        name: "retentionShorteningMessage",
+        text: LocalizedStringResource("This immediately and permanently deletes %@ older than %@ in this Space, including synced copies. Downloaded files stay on disk.")
+    )
+    static let useRetention = SettingsLabel(tag: 74, name: "useRetention", text: LocalizedStringResource("Use %@"))
+    static let ownPinnedTabs = SettingsLabel(
+        tag: 75,
+        name: "ownPinnedTabs",
+        text: LocalizedStringResource("Each Space of %@’s group shows its own pinned tabs.")
+    )
+    static let sharedPinnedTabs = SettingsLabel(
+        tag: 76,
+        name: "sharedPinnedTabs",
+        text: LocalizedStringResource("Every Space of %@’s group shows %@’s pinned tabs.")
+    )
+    static let requireWindowsHello = SettingsLabel(
+        tag: 77,
+        name: "requireWindowsHello",
+        text: LocalizedStringResource("Require Windows Hello")
+    )
+    static let updatingSpaceProtection = SettingsLabel(
+        tag: 78,
+        name: "updatingSpaceProtection",
+        text: LocalizedStringResource("Updating Space protection…")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -32276,7 +32564,18 @@ struct SettingsLabel: Hashable, Sendable {
         customAccent,
         resetLookAndFeelQuestion,
         resetLookAndFeelMessage,
-        resetAll
+        resetAll,
+        defaultNamed,
+        defaultOn,
+        defaultOff,
+        on,
+        retentionShorteningQuestion,
+        retentionShorteningMessage,
+        useRetention,
+        ownPinnedTabs,
+        sharedPinnedTabs,
+        requireWindowsHello,
+        updatingSpaceProtection
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -32452,6 +32751,27 @@ struct SettingsSection: Hashable, Sendable {
     static let appIcon = SettingsSection(tag: 55, name: "appIcon", title: LocalizedStringResource("App icon"))
     static let moreCustomization = SettingsSection(tag: 56, name: "moreCustomization", title: nil)
     static let lookAndFeelReset = SettingsSection(tag: 57, name: "lookAndFeelReset", title: nil)
+    static let spaceBrowsing = SettingsSection(
+        tag: 58,
+        name: "spaceBrowsing",
+        title: LocalizedStringResource("Browsing")
+    )
+    static let spaceAutofill = SettingsSection(tag: 59, name: "spaceAutofill", title: nil)
+    static let spacePinnedTabs = SettingsSection(tag: 60, name: "spacePinnedTabs", title: nil)
+    static let spaceDownloads = SettingsSection(
+        tag: 61,
+        name: "spaceDownloads",
+        title: LocalizedStringResource("Downloads")
+    )
+    static let spaceLock = SettingsSection(tag: 62, name: "spaceLock", title: LocalizedStringResource("Lock"))
+    static let keep = SettingsSection(tag: 63, name: "keep", title: LocalizedStringResource("Keep"))
+    static let systemPermissions = SettingsSection(
+        tag: 64,
+        name: "systemPermissions",
+        title: LocalizedStringResource("System permissions")
+    )
+    static let spacesPrivacy = SettingsSection(tag: 65, name: "spacesPrivacy", title: LocalizedStringResource("Spaces"))
+    static let chosenSpacePrivacy = SettingsSection(tag: 66, name: "chosenSpacePrivacy", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -32511,7 +32831,16 @@ struct SettingsSection: Hashable, Sendable {
         page,
         appIcon,
         moreCustomization,
-        lookAndFeelReset
+        lookAndFeelReset,
+        spaceBrowsing,
+        spaceAutofill,
+        spacePinnedTabs,
+        spaceDownloads,
+        spaceLock,
+        keep,
+        systemPermissions,
+        spacesPrivacy,
+        chosenSpacePrivacy
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -32635,7 +32964,7 @@ struct SettingsSpaceTab: Hashable, Sendable {
         name: "extensions",
         title: LocalizedStringResource("Extensions"),
         searchTerms: LocalizedStringResource("extensions add-ons Chrome Web Store install remove"),
-        destination: SettingsDestination.extensions,
+        destination: nil,
         requiredCapability: EngineCapability.extensions
     )
 
@@ -32713,6 +33042,10 @@ struct SettingsSurface: Hashable, Sendable {
     static let spaceIconDisplay = SettingsSurface(tag: 23, name: "spaceIconDisplay")
     static let appearanceAccent = SettingsSurface(tag: 24, name: "appearanceAccent")
     static let appIcon = SettingsSurface(tag: 25, name: "appIcon")
+    static let downloadLocation = SettingsSurface(tag: 26, name: "downloadLocation")
+    static let spaceLock = SettingsSurface(tag: 27, name: "spaceLock")
+    static let systemPermissions = SettingsSurface(tag: 28, name: "systemPermissions")
+    static let chosenSpacePrivacy = SettingsSurface(tag: 29, name: "chosenSpacePrivacy")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -32740,7 +33073,11 @@ struct SettingsSurface: Hashable, Sendable {
         addressBarPlacement,
         spaceIconDisplay,
         appearanceAccent,
-        appIcon
+        appIcon,
+        downloadLocation,
+        spaceLock,
+        systemPermissions,
+        chosenSpacePrivacy
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -32795,6 +33132,10 @@ protocol SettingsSurfaceVisitor<Result> {
     func spaceIconDisplay() -> Result
     func appearanceAccent() -> Result
     func appIcon() -> Result
+    func downloadLocation() -> Result
+    func spaceLock() -> Result
+    func systemPermissions() -> Result
+    func chosenSpacePrivacy() -> Result
 }
 
 extension SettingsSurface {
@@ -32827,6 +33168,10 @@ extension SettingsSurface {
         case Self.spaceIconDisplay.tag: visitor.spaceIconDisplay()
         case Self.appearanceAccent.tag: visitor.appearanceAccent()
         case Self.appIcon.tag: visitor.appIcon()
+        case Self.downloadLocation.tag: visitor.downloadLocation()
+        case Self.spaceLock.tag: visitor.spaceLock()
+        case Self.systemPermissions.tag: visitor.systemPermissions()
+        case Self.chosenSpacePrivacy.tag: visitor.chosenSpacePrivacy()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
