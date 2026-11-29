@@ -4182,6 +4182,19 @@ struct ColorFill: Equatable, Sendable {
     let isGradient: Bool
     let canAddColor: Bool
     let canRemoveColor: Bool
+
+    /// The fields of a `ColorFill` alone, as a platform builds one to send. The
+    /// core resolves the rest when it reads it.
+    struct Seed: Equatable, Sendable {
+        var colors: [BrandColor]
+        var kind: SpaceGradientKind
+        var degrees: Double
+    }
+
+    /// The record's fields alone, as a platform sends it back.
+    var seed: Seed {
+        Seed(colors: colors, kind: kind, degrees: degrees)
+    }
 }
 
 struct ColorPalette: Equatable, Sendable {
@@ -4959,6 +4972,21 @@ struct DeviceAppearance: Equatable, Sendable {
 
 struct DeviceAppearanceChanged: CoreChange, Equatable, Sendable {
     let appearance: DeviceAppearance
+}
+
+struct DimmedSpace: Equatable, Sendable {
+    let spaceID: UUID
+    let paint: SpacePaint
+}
+
+struct DimmedSpaces: Query, Equatable, Sendable {
+    typealias Answer = DimmedSpacesAnswer
+
+    let workspaceID: UUID
+}
+
+struct DimmedSpacesAnswer: Equatable, Sendable {
+    let spaces: [DimmedSpace]
 }
 
 struct DiscardStagedLink: Intent, PageIntent, Equatable, Sendable {
@@ -5771,6 +5799,20 @@ struct FallbackTabIndex: Equatable, Sendable {
     let index: Int?
 }
 
+struct FaviconColors: Query, Equatable, Sendable {
+    typealias Answer = FaviconPalette
+
+    let rgbaPixels: Data
+    let width: Int
+    let height: Int
+    let siteTheme: TabIconAccent?
+}
+
+struct FaviconPalette: Equatable, Sendable {
+    let ring: TabIconAccent?
+    let prominent: [TabIconAccent]
+}
+
 struct FileTabs: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -6169,6 +6211,13 @@ struct GuideSpaceLocked: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("Unlock your first Space to open Getting Started.")
     }
+}
+
+struct HarmonizedFill: Query, Equatable, Sendable {
+    typealias Answer = ColorFill
+
+    let fill: ColorFill.Seed
+    let crestPlacedSecond: Bool
 }
 
 struct HasSidePanel: PageRequest, Equatable, Sendable {
@@ -6992,6 +7041,12 @@ struct LockedSpaceMenu: Query, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
     let spaceID: UUID
+}
+
+struct LookPaint: Query, Equatable, Sendable {
+    typealias Answer = SpacePaint
+
+    let look: SpaceBranding
 }
 
 struct MainMenuBar: Query, Equatable, Sendable {
@@ -9900,6 +9955,17 @@ struct SetupReviewSpace: Equatable, Sendable {
     let shownName: String
     let bringsPasswords: Bool
     let broughtExtensions: [ImportExtension]
+}
+
+struct SetupRoom: Query, Equatable, Sendable {
+    typealias Answer = SetupRoomPaint
+
+    let look: SpaceBranding?
+}
+
+struct SetupRoomPaint: Equatable, Sendable {
+    let overParchment: DrawnFill
+    let overSlate: DrawnFill
 }
 
 struct SetupSpaceMenu: Query, Equatable, Sendable {
@@ -36226,6 +36292,119 @@ struct SpaceWell: Hashable, Sendable {
             self.caption = caption
             self.addTitle = addTitle
             self.removeTitle = removeTitle
+        }
+    }
+}
+
+/// The members of the core's `SpectrumHue`. A member's wire tag is its index in `all`.
+struct SpectrumHue: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var color: BrandColor { facts.color }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, color: BrandColor) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, color: color)
+    }
+
+    static let red = SpectrumHue(
+        tag: 0,
+        name: "red",
+        title: LocalizedStringResource("Red"),
+        color: BrandColor(red: 0.8390115590542092, green: 0.4659355367012941, blue: 0.4395610539804501, alpha: 1)
+    )
+    static let orange = SpectrumHue(
+        tag: 1,
+        name: "orange",
+        title: LocalizedStringResource("Orange"),
+        color: BrandColor(red: 0.8646327994761275, green: 0.5559124907607578, blue: 0.33551163061696776, alpha: 1)
+    )
+    static let yellow = SpectrumHue(
+        tag: 2,
+        name: "yellow",
+        title: LocalizedStringResource("Yellow"),
+        color: BrandColor(red: 0.8281557527546255, green: 0.6665713836850827, blue: 0.3047266075595711, alpha: 1)
+    )
+    static let lime = SpectrumHue(
+        tag: 3,
+        name: "lime",
+        title: LocalizedStringResource("Lime"),
+        color: BrandColor(red: 0.735497175685627, green: 0.7815951669912785, blue: 0.4114044392755316, alpha: 1)
+    )
+    static let green = SpectrumHue(
+        tag: 4,
+        name: "green",
+        title: LocalizedStringResource("Green"),
+        color: BrandColor(red: 0.5085955787055273, green: 0.7863568323290087, blue: 0.517208398858362, alpha: 1)
+    )
+    static let mint = SpectrumHue(
+        tag: 5,
+        name: "mint",
+        title: LocalizedStringResource("Mint"),
+        color: BrandColor(red: 0.3152552227327431, green: 0.8129168036380405, blue: 0.6981086670196903, alpha: 1)
+    )
+    static let teal = SpectrumHue(
+        tag: 6,
+        name: "teal",
+        title: LocalizedStringResource("Teal"),
+        color: BrandColor(red: 0.20206644177131783, green: 0.7845677933381325, blue: 0.8417635199677598, alpha: 1)
+    )
+    static let sky = SpectrumHue(
+        tag: 7,
+        name: "sky",
+        title: LocalizedStringResource("Sky"),
+        color: BrandColor(red: 0.2921793804253464, green: 0.6848917303061356, blue: 0.8914040591499711, alpha: 1)
+    )
+    static let blue = SpectrumHue(
+        tag: 8,
+        name: "blue",
+        title: LocalizedStringResource("Blue"),
+        color: BrandColor(red: 0.39444004987949494, green: 0.5251909536690679, blue: 0.8197308766948271, alpha: 1)
+    )
+    static let violet = SpectrumHue(
+        tag: 9,
+        name: "violet",
+        title: LocalizedStringResource("Violet"),
+        color: BrandColor(red: 0.5643867851482933, green: 0.4802278024128273, blue: 0.7963590601676959, alpha: 1)
+    )
+    static let purple = SpectrumHue(
+        tag: 10,
+        name: "purple",
+        title: LocalizedStringResource("Purple"),
+        color: BrandColor(red: 0.7544330099267138, green: 0.5024554181861949, blue: 0.7681114036463829, alpha: 1)
+    )
+    static let pink = SpectrumHue(
+        tag: 11,
+        name: "pink",
+        title: LocalizedStringResource("Pink"),
+        color: BrandColor(red: 0.823539235225574, green: 0.46965940673544565, blue: 0.6130774367504509, alpha: 1)
+    )
+
+    static let all: [SpectrumHue] = [red, orange, yellow, lime, green, mint, teal, sky, blue, violet, purple, pink]
+
+    static func named(_ name: String?) -> SpectrumHue? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpectrumHue, rhs: SpectrumHue) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let color: BrandColor
+
+        init(name: String, title: LocalizedStringResource, color: BrandColor) {
+            self.name = name
+            self.title = title
+            self.color = color
         }
     }
 }
