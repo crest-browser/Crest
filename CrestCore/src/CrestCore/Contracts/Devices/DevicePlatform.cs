@@ -70,7 +70,11 @@ public sealed class DevicePlatform {
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
         supportsSamplePeek: true,
-        hasCommandKey: true);
+        hasCommandKey: true,
+        supportsSoftwareUpdates: true,
+        supportsReleaseNotes: true,
+        supportsManualSetupEntry: true,
+        supportsDataPortability: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -136,7 +140,11 @@ public sealed class DevicePlatform {
         supportsDimmingBehindPeek: false,
         supportsSizingPeek: false,
         supportsSamplePeek: false,
-        hasCommandKey: true);
+        hasCommandKey: true,
+        supportsSoftwareUpdates: false,
+        supportsReleaseNotes: true,
+        supportsManualSetupEntry: false,
+        supportsDataPortability: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -200,7 +208,11 @@ public sealed class DevicePlatform {
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
         supportsSamplePeek: true,
-        hasCommandKey: false);
+        hasCommandKey: false,
+        supportsSoftwareUpdates: true,
+        supportsReleaseNotes: false,
+        supportsManualSetupEntry: true,
+        supportsDataPortability: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -439,6 +451,25 @@ public sealed class DevicePlatform {
     /// rule, which no platform reads.
     internal bool HasCommandKey { get; }
 
+    /// Whether Crest checks for and installs its own updates on this platform,
+    /// as the Mac and Windows do; on iPhone and iPad, the App Store and
+    /// TestFlight deliver updates. The core's own rule, which no platform reads.
+    internal bool SupportsSoftwareUpdates { get; }
+
+    /// Whether About links to this build's release notes on Crest's site,
+    /// where the platform ships a release-notes channel. The core's own rule,
+    /// which no platform reads.
+    internal bool SupportsReleaseNotes { get; }
+
+    /// Whether Advanced Settings offers opening setup directly on Spaces
+    /// review and customization alongside rerunning onboarding from the start.
+    /// The core's own rule, which no platform reads.
+    internal bool SupportsManualSetupEntry { get; }
+
+    /// Whether Advanced Settings offers importing and exporting browser data
+    /// and bookmarks files. The core's own rule, which no platform reads.
+    internal bool SupportsDataPortability { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -470,7 +501,8 @@ public sealed class DevicePlatform {
         bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
         bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
-        bool hasCommandKey) {
+        bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
+        bool supportsDataPortability) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -532,6 +564,10 @@ public sealed class DevicePlatform {
         SupportsSizingPeek = supportsSizingPeek;
         SupportsSamplePeek = supportsSamplePeek;
         HasCommandKey = hasCommandKey;
+        SupportsSoftwareUpdates = supportsSoftwareUpdates;
+        SupportsReleaseNotes = supportsReleaseNotes;
+        SupportsManualSetupEntry = supportsManualSetupEntry;
+        SupportsDataPortability = supportsDataPortability;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
