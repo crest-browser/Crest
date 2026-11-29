@@ -65,7 +65,7 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction OpenInOtherEngine = new(name: "openInOtherEngine", SiteControlActionGroup.Page,
         title: "Open Page in Other Engine", shortTitle: "Other Engine", symbol: "arrow.triangle.swap",
         supportedOn: platform => platform.SupportsMultipleEngines,
-        perform: run => run.OpenPageInOtherEngine());
+        perform: OpenShownPageInOtherEngine);
     public static readonly SiteControlAction ShowTranslationControls = new(name: "showTranslationControls",
         SiteControlActionGroup.Page, title: "Show Translation Controls", shortTitle: "Translate Bar", symbol: "translate",
         command: ShortcutCommand.ToggleTranslationToolbar, onTitle: "Hide Translation Controls", keepsSiteControlsOpen: true);
@@ -91,32 +91,39 @@ public sealed class SiteControlAction {
     public static readonly SiteControlAction InspectElement = new(name: "inspectElement", SiteControlActionGroup.Developer,
         title: "Inspect Element", shortTitle: "Inspect", symbol: "scope", requiredCapability: EngineCapability.Inspector,
         supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => run.ShowWebInspectorPanel(InspectorPanel.Elements));
+        perform: run => ShowInspector(run, InspectorPanel.Elements));
     public static readonly SiteControlAction ToggleConsole = new(name: "toggleConsole", SiteControlActionGroup.Developer,
         title: "Toggle Console", shortTitle: "Console", symbol: "terminal", requiredCapability: EngineCapability.Inspector,
         supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => run.ShowWebInspectorPanel(InspectorPanel.Console));
+        perform: run => ShowInspector(run, InspectorPanel.Console));
     public static readonly SiteControlAction ToggleNetworkPanel = new(name: "toggleNetworkPanel",
         SiteControlActionGroup.Developer, title: "Toggle Network Panel", shortTitle: "Network", symbol: "network",
         requiredCapability: EngineCapability.Inspector, supportedOn: platform => platform.SupportsDeveloperTools,
-        perform: run => run.ShowWebInspectorPanel(InspectorPanel.Network));
+        perform: run => ShowInspector(run, InspectorPanel.Network));
     // Developer Mode's reload menu offers it, so More Actions does only then.
     public static readonly SiteControlAction ClearCookiesAndReload = new(name: "clearCookiesAndReload",
         SiteControlActionGroup.Developer, title: "Clear Cookies and Reload", shortTitle: "Clear + Reload",
         symbol: "arrow.clockwise.circle", supportedOn: platform => platform.SupportsDeveloperTools,
         showsOnlyWhenAvailable: true, keepsSiteControlsOpen: true,
-        perform: run => run.ClearCookiesAndReload());
+        perform: run => {
+            if (run.PageAllows(facts => facts.IsDeveloperModeEnabled)) run.Perform(ShortcutCommand.ClearSiteCookies);
+        });
 
     // A phone or tablet adds the page to its Home Screen, and hides the
     // toolbar where it has one to hide.
     public static readonly SiteControlAction AddToHomeScreen = new(name: "addToHomeScreen",
         SiteControlActionGroup.ShareAndExport, title: "Add to Home Screen", shortTitle: "Home Screen", symbol: "plus.app",
         supportedOn: platform => platform.SupportsHomeScreenShortcuts,
-        perform: run => run.AddCommandPageToHomeScreen());
+        perform: run => {
+            if (run.CommandPage is { WebOrigin: not null } page && run.PageAllows(facts => facts.CanAddToHomeScreen))
+                run.Request(new AddPageToHomeScreen(page.Id));
+        });
     public static readonly SiteControlAction HideToolbar = new(name: "hideToolbar", SiteControlActionGroup.Page,
         title: "Hide Toolbar", shortTitle: "Hide Toolbar", symbol: "chevron.down",
         supportedOn: platform => platform.SupportsCollapsibleToolbar,
-        perform: run => run.HideCompactToolbar());
+        perform: run => {
+            if (run.PageAllows(facts => facts.CanHideToolbar)) run.Request(new HideCompactToolbar());
+        });
 
     public static IReadOnlyList<SiteControlAction> All { get; } = [
         CopyLink, CopyLinkAsMarkdown, CopyTitle, ShowQRCode, Share, CapturePage, Print, ExportPDF, SaveWebArchive, PinTab,
@@ -240,6 +247,30 @@ public sealed class SiteControlAction {
 
     /// Performs the action within `execution`.
     internal void Perform(CommandExecution execution) => perform(execution);
+
+    #endregion
+
+    #region Actions - Performing
+
+    /// Moves the shown page to the first registered engine other than its own.
+    private static void OpenShownPageInOtherEngine(CommandExecution run) {
+        if (run.ShownPage is not { } page || run.App.Pages.Shown(page.Page) is null
+            || run.App.ClosePreparations.Underway is not null) {
+            return;
+        }
+        var other = EngineKind.All
+            .Select(kind => run.App.Engines.Registered(kind))
+            .FirstOrDefault(engine => engine is not null && !ReferenceEquals(engine, page.Engine));
+        if (other is null) return;
+        run.CommitPage(new RehostPage(page.Id, other.Kind, RemembersSite: false));
+    }
+
+    /// Requests opening or toggling the web inspector on `panel` for the shown
+    /// page.
+    private static void ShowInspector(CommandExecution run, InspectorPanel panel) {
+        if (run.ShownPage is { HasDocument: true } page && page.Supports(EngineCapability.Inspector))
+            run.Request(new ShowWebInspectorPanel(page.Id, panel));
+    }
 
     #endregion
 }
