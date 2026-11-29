@@ -2234,6 +2234,7 @@ class SceneCatalog {
         list.push(...this.peekSwitcherAndPreviewScenes());
         list.push(...this.spacePrivacySettingsScenes());
         list.push(...this.shellReadingScenes());
+        list.push(...this.spacePagerScenes());
         return list;
     }
 
@@ -4013,6 +4014,159 @@ class SceneCatalog {
                 );
             }),
         ];
+    }
+
+    /** Holds the pager and the sidebar at the poses their moving surfaces share. */
+    spacePagerScenes() {
+        const ids = Array.from(
+            { length: 40 },
+            (_, index) => `7b9bf95b-8d81-43f8-b9c3-${String(index).padStart(12, "0")}`,
+        );
+        const segment = ".space-strip .space-segment";
+        const resting = '!document.querySelector(".space-pages.moving, .space-content.moving, .sidebar-slot.morphing")';
+        const livePage = '.space-page:not([aria-hidden])';
+        const send = (page, intents) =>
+            page.callInSession(`async ({ core, workspaceId, windowId }) => {
+                for (const intent of ${JSON.stringify(intents)}) {
+                    await core.send({ workspaceId, windowId, ...intent });
+                }
+                return true;
+            }`);
+        const start = async (page, count) => {
+            await this.restartInterface(page, ["paletteSnapshotFixture"]);
+            await page.waitForSelector(segment);
+            await send(page, ids.slice(0, count - 1).map((spaceId) => ({ $kind: "CreateSpace", spaceId })));
+            await page.waitForCondition(
+                `document.querySelectorAll('${segment}').length === ${count} && ${resting}`,
+                10_000,
+                `${count} Spaces at rest`,
+            );
+        };
+        const show = async (page, spaceId) => {
+            await send(page, [{ $kind: "ShowSpace", spaceId }]);
+            await page.waitForCondition(
+                `document.querySelector('${livePage}')?.dataset.spacePage === ${JSON.stringify(spaceId)} && ${resting}`,
+                10_000,
+                "selected Space at rest",
+            );
+        };
+        const hold = async (page, direction) => {
+            await page.waitForCondition(
+                `document.querySelectorAll(".space-pages .space-page").length === 3 &&
+                    document.querySelectorAll(".space-content .space-content-page").length === 3 &&
+                    document.querySelectorAll(".browser-window > .space-banner .space-banner-layer").length === 3`,
+                5000,
+                "both neighboring Spaces prepared",
+            );
+            await page.waitUntilIdle();
+            await page.evaluate(`window.crestPaletteSnapshotFixture.holdSwipe(
+                document.querySelector(".space-pages").getBoundingClientRect().width * ${direction * 0.5}
+            )`);
+            await page.waitForCondition(
+                `Boolean(document.querySelector(".space-content.moving")) &&
+                    [...document.querySelectorAll(".space-pages .space-page")].some((page) =>
+                        page.style.transform.includes("50%"))`,
+                5000,
+                "Space swipe halfway along its strip",
+            );
+        };
+        const looks = (page) =>
+            page.callInSession(`async ({ core, workspaceId }) => {
+                for (const [id, red, green, blue] of [
+                    [${JSON.stringify(ids[0])}, 0.15, 0.24, 0.61],
+                    [${JSON.stringify(ids[1])}, 0.94, 0.72, 0.29],
+                ]) {
+                    const look = core.state.space(workspaceId, id).settings.look;
+                    await core.send({
+                        $kind: "SetSpaceBranding", workspaceId, spaceId: id,
+                        branding: {
+                            ...look, colors: { colors: [{ red, green, blue, alpha: 1 }] },
+                            colorGradients: null, hasCustomAppearance: true,
+                        },
+                    });
+                }
+                return true;
+            }`);
+        const hide = async (page) => {
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlS);
+            await page.waitForSelector(".sidebar-edge:not(.inset)");
+        };
+        const floating = async (page, hover) => {
+            await start(page, 1);
+            await hide(page);
+            const edge = 'document.querySelector(".sidebar-edge:not(.inset)")';
+            if (hover) {
+                await page.pointAt(edge, "collapsed sidebar reveal edge");
+            } else {
+                await page.clickElement(edge, "collapsed sidebar reveal edge");
+            }
+            await page.waitForSelector(".sidebar-slot.floating");
+        };
+        return ColorScheme.all.flatMap((scheme) => {
+            const scene = (name, arrange) => new Scene(`pager-${name}-${scheme.value}`, scheme, arrange);
+            return [
+                scene("one-space-docked", async (page) => {
+                    await start(page, 1);
+                    await page.waitForSelector(".sidebar-slot.docked");
+                }),
+                scene("three-spaces", (page) => start(page, 3)),
+                scene("many-spaces", async (page) => {
+                    await start(page, 40);
+                    await page.waitForSelector(".space-strip .space-picker-overflow");
+                }),
+                scene("group-outline", async (page) => {
+                    await start(page, 4);
+                    await send(page, [
+                        { $kind: "JoinSpace", spaceId: ids[1], groupSpaceId: ids[0] },
+                        { $kind: "JoinSpace", spaceId: ids[2], groupSpaceId: ids[0] },
+                    ]);
+                    await show(page, ids[0]);
+                    await page.waitForSelector(".space-picker-outline");
+                }),
+                scene("next-mid-slide", async (page) => {
+                    await start(page, 3);
+                    await looks(page);
+                    await show(page, ids[0]);
+                    await hold(page, 1);
+                    await page.waitForCondition(
+                        `[...document.querySelectorAll(".browser-window > .space-banner .space-banner-layer")]
+                            .some((layer) => layer.style.opacity === "0.5")`,
+                        5000,
+                        "banner halfway between Space looks",
+                    );
+                }),
+                scene("previous-mid-slide", async (page) => {
+                    await start(page, 3);
+                    await looks(page);
+                    await show(page, ids[1]);
+                    await hold(page, -1);
+                }),
+                scene("locked-arrival", async (page) => {
+                    await start(page, 3);
+                    await show(page, ids[0]);
+                    await send(page, [
+                        { $kind: "SetSpaceAccess", spaceId: ids[1], policy: 1 },
+                        { $kind: "LockSpace", spaceId: ids[1] },
+                    ]);
+                    await hold(page, 1);
+                    await page.waitForSelector(`.space-content-page[data-space-content="${ids[1]}"] .space-access`);
+                }),
+                scene("floating-sidebar", (page) => floating(page, false)),
+                scene("revealed-sidebar", (page) => floating(page, true)),
+                scene("reduced-motion", async (page) => {
+                    await start(page, 3);
+                    await show(page, ids[0]);
+                    await page.focusWindow();
+                    await page.press(KeySpec.altOne);
+                    await page.waitForCondition(
+                        `document.querySelector('${livePage}')?.dataset.spacePage !== ${JSON.stringify(ids[0])} && ${resting}`,
+                        5000,
+                        "keyboard Space selection at rest under Reduce Motion",
+                    );
+                }),
+            ];
+        });
     }
 
     selectPlan(onlyNames) {
