@@ -2543,6 +2543,7 @@ extension SettingsControl {
 /// A `SettingsNumberTarget` value carried by the core.
 enum SettingsNumberTarget: Equatable, Sendable {
     case settingsAppearanceNumberTarget(SettingsAppearanceNumberTarget)
+    case settingsSurfaceMaterialTarget(SettingsSurfaceMaterialTarget)
 }
 
 /// A `SetupMove` value carried by the core.
@@ -9712,6 +9713,9 @@ struct RestoreSearchCatalog: Intent, SearchCatalogIntent, Equatable, Sendable {
     let region: String?
 }
 
+struct RestoreSpaceIconDisplay: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+}
+
 struct RestoreTabHistory: Intent, PageIntent, Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
@@ -10171,6 +10175,10 @@ struct SetAppPreferences: Intent, SessionIntent, Equatable, Sendable {
     let preferences: AppPreferences
 }
 
+struct SetAppearanceAccent: Intent, DeviceAppearanceIntent, Equatable, Sendable {
+    let value: BrandColor?
+}
+
 struct SetAppearanceColor: Intent, DeviceAppearanceIntent, Equatable, Sendable {
     let color: AppearanceColor
     let value: BrandColor?
@@ -10386,6 +10394,7 @@ struct SettingsActionControl: Sendable {
     let symbol: String?
     let isDestructive: Bool
     let action: SettingsCommit
+    let standsAtEnd: Bool
 }
 
 struct SettingsAppearanceNumberTarget: Equatable, Sendable {
@@ -10487,6 +10496,9 @@ struct SettingsSequenceCommit: Sendable {
 
 struct SettingsSurfaceControl: Equatable, Sendable {
     let surface: SettingsSurface
+}
+
+struct SettingsSurfaceMaterialTarget: Equatable, Sendable {
 }
 
 struct SettingsSwitchControl: Sendable {
@@ -28718,6 +28730,21 @@ struct SettingsDestination: Hashable, Sendable {
         parent: nil,
         requiredCapability: nil
     )
+    static let moreCustomization = SettingsDestination(
+        tag: 17,
+        name: "moreCustomization",
+        accessibilityIdentifier: "settings-moreCustomization",
+        formAccessibilityIdentifier: "settings-form-moreCustomization",
+        title: LocalizedStringResource("More Customization"),
+        navigationTitle: LocalizedStringResource("More Customization"),
+        subtitle: LocalizedStringResource("Fills, borders and highlights"),
+        searchTerms: LocalizedStringResource("fine tune window border material color dim sidebar hover area stretch pins color borders accent outline selected tab opacity tint glow hover fill address field folder group highlights"),
+        symbol: "slider.horizontal.3",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.subpage,
+        parent: SettingsDestination.lookAndFeel,
+        requiredCapability: nil
+    )
 
     static let all: [SettingsDestination] = [
         general,
@@ -28736,7 +28763,8 @@ struct SettingsDestination: Hashable, Sendable {
         agents,
         advanced,
         featureFlags,
-        about
+        about,
+        moreCustomization
     ]
 
     static func named(_ name: String?) -> SettingsDestination? {
@@ -28902,6 +28930,16 @@ struct SettingsFootnote: Hashable, Sendable {
         name: "blockingSitesFromSiteControls",
         text: LocalizedStringResource("Turn blocking off for a site from its Site Controls. Ad blocking settings stay on this device.")
     )
+    static let superCopy = SettingsFootnote(
+        tag: 19,
+        name: "superCopy",
+        text: LocalizedStringResource("With Super Copy, copying or sharing a link leaves out its trackers, using AdGuard's URL Tracking filter. Copying the selected address keeps everything.")
+    )
+    static let lookAndFeelStaysOnDevice = SettingsFootnote(
+        tag: 20,
+        name: "lookAndFeelStaysOnDevice",
+        text: LocalizedStringResource("Applies to every Space on this device. Doesn’t sync.")
+    )
 
     static let all: [SettingsFootnote] = [
         spellingAppliesAfterRestart,
@@ -28922,7 +28960,9 @@ struct SettingsFootnote: Hashable, Sendable {
         customFiltersWithBlockElement,
         customFiltersPlain,
         blockingSitesFromPageMenu,
-        blockingSitesFromSiteControls
+        blockingSitesFromSiteControls,
+        superCopy,
+        lookAndFeelStaysOnDevice
     ]
 
     static func named(_ name: String?) -> SettingsFootnote? {
@@ -29570,6 +29610,412 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let lookAndFeelPreview = SettingsItem(
+        tag: 86,
+        name: "lookAndFeelPreview",
+        title: LocalizedStringResource("Appearance"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressBarPlacement = SettingsItem(
+        tag: 87,
+        name: "addressBarPlacement",
+        title: LocalizedStringResource("Address bar"),
+        subtitle: nil,
+        accessibilityIdentifier: "address-bar-placement"
+    )
+    static let spaceIconDisplay = SettingsItem(
+        tag: 88,
+        name: "spaceIconDisplay",
+        title: LocalizedStringResource("Space icons"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let sidebarOnRight = SettingsItem(
+        tag: 89,
+        name: "sidebarOnRight",
+        title: LocalizedStringResource("Sidebar on right"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-on-right"
+    )
+    static let followsSpaceAccent = SettingsItem(
+        tag: 90,
+        name: "followsSpaceAccent",
+        title: LocalizedStringResource("Follow Space accent"),
+        subtitle: nil,
+        accessibilityIdentifier: "follows-space-accent"
+    )
+    static let appearanceMode = SettingsItem(
+        tag: 91,
+        name: "appearanceMode",
+        title: LocalizedStringResource("Appearance"),
+        subtitle: nil,
+        accessibilityIdentifier: "appearance-mode"
+    )
+    static let animatesSpacePages = SettingsItem(
+        tag: 92,
+        name: "animatesSpacePages",
+        title: LocalizedStringResource("Animate pages when switching Spaces"),
+        subtitle: nil,
+        accessibilityIdentifier: "animate-space-pages"
+    )
+    static let sidebarRevealDelay = SettingsItem(
+        tag: 93,
+        name: "sidebarRevealDelay",
+        title: LocalizedStringResource("Sidebar hover delay"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-reveal-delay"
+    )
+    static let sidebarSlideLength = SettingsItem(
+        tag: 94,
+        name: "sidebarSlideLength",
+        title: LocalizedStringResource("Sidebar slide time"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-slide-time"
+    )
+    static let revealsSidebarInFullScreen = SettingsItem(
+        tag: 95,
+        name: "revealsSidebarInFullScreen",
+        title: LocalizedStringResource("Show sidebar on hover in full screen"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-fullscreen-reveal"
+    )
+    static let revealsSidebarOnSpaceShortcut = SettingsItem(
+        tag: 96,
+        name: "revealsSidebarOnSpaceShortcut",
+        title: LocalizedStringResource("Show sidebar when switching Spaces with shortcuts"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-space-shortcut-reveal"
+    )
+    static let defaultPageZoom = SettingsItem(
+        tag: 97,
+        name: "defaultPageZoom",
+        title: LocalizedStringResource("Default page zoom"),
+        subtitle: nil,
+        accessibilityIdentifier: "default-page-zoom-slider"
+    )
+    static let cornerRadius = SettingsItem(
+        tag: 98,
+        name: "cornerRadius",
+        title: LocalizedStringResource("Corner radius"),
+        subtitle: nil,
+        accessibilityIdentifier: "tab-corner-radius"
+    )
+    static let tabSize = SettingsItem(
+        tag: 99,
+        name: "tabSize",
+        title: LocalizedStringResource("Tab size"),
+        subtitle: nil,
+        accessibilityIdentifier: "tab-scale"
+    )
+    static let sidebarSpacing = SettingsItem(
+        tag: 100,
+        name: "sidebarSpacing",
+        title: LocalizedStringResource("Spacing"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-spacing"
+    )
+    static let pinLayout = SettingsItem(
+        tag: 101,
+        name: "pinLayout",
+        title: LocalizedStringResource("Pin layout"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let usesWebsitePinColor = SettingsItem(
+        tag: 102,
+        name: "usesWebsitePinColor",
+        title: LocalizedStringResource("Website colors for pins"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let dimsUnloadedTabs = SettingsItem(
+        tag: 103,
+        name: "dimsUnloadedTabs",
+        title: LocalizedStringResource("Dim unloaded tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabStatusStyle = SettingsItem(
+        tag: 104,
+        name: "tabStatusStyle",
+        title: LocalizedStringResource("Status"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressDisplay = SettingsItem(
+        tag: 105,
+        name: "addressDisplay",
+        title: LocalizedStringResource("Address"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tintsPaletteWithSpaceAccent = SettingsItem(
+        tag: 106,
+        name: "tintsPaletteWithSpaceAccent",
+        title: LocalizedStringResource("Space accent in command palette"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsCopyURLButton = SettingsItem(
+        tag: 107,
+        name: "showsCopyUrlButton",
+        title: LocalizedStringResource("Copy URL button"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let cleansCopiedLinks = SettingsItem(
+        tag: 108,
+        name: "cleansCopiedLinks",
+        title: LocalizedStringResource("Super Copy"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let foldersIconOnly = SettingsItem(
+        tag: 109,
+        name: "foldersIconOnly",
+        title: LocalizedStringResource("Icon Only Folders"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-icon-only"
+    )
+    static let foldersShowTabCounts = SettingsItem(
+        tag: 110,
+        name: "foldersShowTabCounts",
+        title: LocalizedStringResource("Show folder tab counts"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-show-tab-counts"
+    )
+    static let groupsShowTabCounts = SettingsItem(
+        tag: 111,
+        name: "groupsShowTabCounts",
+        title: LocalizedStringResource("Show group tab counts"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-show-tab-counts"
+    )
+    static let previewsTabsOnHover = SettingsItem(
+        tag: 112,
+        name: "previewsTabsOnHover",
+        title: LocalizedStringResource("Tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let previewsFoldersOnHover = SettingsItem(
+        tag: 113,
+        name: "previewsFoldersOnHover",
+        title: LocalizedStringResource("Folders"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let appIcon = SettingsItem(
+        tag: 114,
+        name: "appIcon",
+        title: LocalizedStringResource("App icon"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let moreCustomization = SettingsItem(
+        tag: 115,
+        name: "moreCustomization",
+        title: LocalizedStringResource("More Customization"),
+        subtitle: nil,
+        accessibilityIdentifier: "more-customization"
+    )
+    static let resetLookAndFeel = SettingsItem(
+        tag: 116,
+        name: "resetLookAndFeel",
+        title: LocalizedStringResource("Reset All…"),
+        subtitle: nil,
+        accessibilityIdentifier: "reset-look-and-feel"
+    )
+    static let fitsSpaceIcons = SettingsItem(
+        tag: 117,
+        name: "fitsSpaceIcons",
+        title: LocalizedStringResource("Fit Space icons to sidebar"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-icons-fit-sidebar"
+    )
+    static let spaceIconScale = SettingsItem(
+        tag: 118,
+        name: "spaceIconScale",
+        title: LocalizedStringResource("Space icon size"),
+        subtitle: nil,
+        accessibilityIdentifier: "space-icon-size"
+    )
+    static let windowBorderWidth = SettingsItem(
+        tag: 119,
+        name: "windowBorderWidth",
+        title: LocalizedStringResource("Window border"),
+        subtitle: nil,
+        accessibilityIdentifier: "window-border-width"
+    )
+    static let surfaceMaterial = SettingsItem(
+        tag: 120,
+        name: "surfaceMaterial",
+        title: LocalizedStringResource("Material"),
+        subtitle: nil,
+        accessibilityIdentifier: "surface-material"
+    )
+    static let surfaceTone = SettingsItem(
+        tag: 121,
+        name: "surfaceTone",
+        title: LocalizedStringResource("Material color"),
+        subtitle: nil,
+        accessibilityIdentifier: "surface-material-color"
+    )
+    static let darkSpaceDimming = SettingsItem(
+        tag: 122,
+        name: "darkSpaceDimming",
+        title: LocalizedStringResource("Dim Space colors in dark"),
+        subtitle: nil,
+        accessibilityIdentifier: "dark-space-dimming"
+    )
+    static let sidebarRevealWidth = SettingsItem(
+        tag: 123,
+        name: "sidebarRevealWidth",
+        title: LocalizedStringResource("Sidebar hover area"),
+        subtitle: nil,
+        accessibilityIdentifier: "sidebar-reveal-width"
+    )
+    static let pinsFillRow = SettingsItem(
+        tag: 124,
+        name: "pinsFillRow",
+        title: LocalizedStringResource("Stretch pins to fill the row"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let tabBorders = SettingsItem(
+        tag: 125,
+        name: "tabBorders",
+        title: LocalizedStringResource("Color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let outlinesSelectedTabs = SettingsItem(
+        tag: 126,
+        name: "outlinesSelectedTabs",
+        title: LocalizedStringResource("Accent outline on selected tabs"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let selectedTabStyle = SettingsItem(
+        tag: 127,
+        name: "selectedTabStyle",
+        title: LocalizedStringResource("Selected tab"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-tab-style"
+    )
+    static let selectedTabOpacity = SettingsItem(
+        tag: 128,
+        name: "selectedTabOpacity",
+        title: LocalizedStringResource("Selected tab opacity"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-tab-opacity"
+    )
+    static let tintsSelectedPins = SettingsItem(
+        tag: 129,
+        name: "tintsSelectedPins",
+        title: LocalizedStringResource("Tint selected pins"),
+        subtitle: nil,
+        accessibilityIdentifier: "selected-pin-tint"
+    )
+    static let pinFill = SettingsItem(
+        tag: 130,
+        name: "pinFill",
+        title: LocalizedStringResource("Pinned fill"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let pinGlow = SettingsItem(
+        tag: 131,
+        name: "pinGlow",
+        title: LocalizedStringResource("Selected tab glow"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let hoverFill = SettingsItem(
+        tag: 132,
+        name: "hoverFill",
+        title: LocalizedStringResource("Hover tint"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let showsAudioVisualizer = SettingsItem(
+        tag: 133,
+        name: "showsAudioVisualizer",
+        title: LocalizedStringResource("Audio visualizer"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressFill = SettingsItem(
+        tag: 134,
+        name: "addressFill",
+        title: LocalizedStringResource("Color fill"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let addressBorder = SettingsItem(
+        tag: 135,
+        name: "addressBorder",
+        title: LocalizedStringResource("Border"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let usesAccentWhenEditing = SettingsItem(
+        tag: 136,
+        name: "usesAccentWhenEditing",
+        title: LocalizedStringResource("Accent outline while editing"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let animatesIntoCommandPalette = SettingsItem(
+        tag: 137,
+        name: "animatesIntoCommandPalette",
+        title: LocalizedStringResource("Animate into command palette"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let foldersTintTitle = SettingsItem(
+        tag: 138,
+        name: "foldersTintTitle",
+        title: LocalizedStringResource("Tint Folder Title"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-tint-title"
+    )
+    static let foldersAlwaysVisible = SettingsItem(
+        tag: 139,
+        name: "foldersAlwaysVisible",
+        title: LocalizedStringResource("Always show folder highlights"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-always-show-highlights"
+    )
+    static let foldersShowBorders = SettingsItem(
+        tag: 140,
+        name: "foldersShowBorders",
+        title: LocalizedStringResource("Show folder color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: "folder-show-color-borders"
+    )
+    static let groupsTintTitle = SettingsItem(
+        tag: 141,
+        name: "groupsTintTitle",
+        title: LocalizedStringResource("Tint Group Name"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-tint-title"
+    )
+    static let groupsAlwaysVisible = SettingsItem(
+        tag: 142,
+        name: "groupsAlwaysVisible",
+        title: LocalizedStringResource("Always show group highlights"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-always-show-highlights"
+    )
+    static let groupsShowBorders = SettingsItem(
+        tag: 143,
+        name: "groupsShowBorders",
+        title: LocalizedStringResource("Show group color borders"),
+        subtitle: nil,
+        accessibilityIdentifier: "group-show-color-borders"
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -29657,7 +30103,65 @@ struct SettingsItem: Hashable, Sendable {
         shortcuts,
         backgroundTabActivity,
         allowsHighFrameRate,
-        engineFeatureFlags
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBarPlacement,
+        spaceIconDisplay,
+        sidebarOnRight,
+        followsSpaceAccent,
+        appearanceMode,
+        animatesSpacePages,
+        sidebarRevealDelay,
+        sidebarSlideLength,
+        revealsSidebarInFullScreen,
+        revealsSidebarOnSpaceShortcut,
+        defaultPageZoom,
+        cornerRadius,
+        tabSize,
+        sidebarSpacing,
+        pinLayout,
+        usesWebsitePinColor,
+        dimsUnloadedTabs,
+        tabStatusStyle,
+        addressDisplay,
+        tintsPaletteWithSpaceAccent,
+        showsCopyURLButton,
+        cleansCopiedLinks,
+        foldersIconOnly,
+        foldersShowTabCounts,
+        groupsShowTabCounts,
+        previewsTabsOnHover,
+        previewsFoldersOnHover,
+        appIcon,
+        moreCustomization,
+        resetLookAndFeel,
+        fitsSpaceIcons,
+        spaceIconScale,
+        windowBorderWidth,
+        surfaceMaterial,
+        surfaceTone,
+        darkSpaceDimming,
+        sidebarRevealWidth,
+        pinsFillRow,
+        tabBorders,
+        outlinesSelectedTabs,
+        selectedTabStyle,
+        selectedTabOpacity,
+        tintsSelectedPins,
+        pinFill,
+        pinGlow,
+        hoverFill,
+        showsAudioVisualizer,
+        addressFill,
+        addressBorder,
+        usesAccentWhenEditing,
+        animatesIntoCommandPalette,
+        foldersTintTitle,
+        foldersAlwaysVisible,
+        foldersShowBorders,
+        groupsTintTitle,
+        groupsAlwaysVisible,
+        groupsShowBorders
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -29904,6 +30408,38 @@ struct SettingsLabel: Hashable, Sendable {
         name: "resetGroupToDefaults",
         text: LocalizedStringResource("Reset %@ to defaults")
     )
+    static let points = SettingsLabel(tag: 48, name: "points", text: LocalizedStringResource("%lld pt"))
+    static let borderless = SettingsLabel(tag: 49, name: "borderless", text: LocalizedStringResource("Borderless"))
+    static let off = SettingsLabel(tag: 50, name: "off", text: LocalizedStringResource("Off"))
+    static let full = SettingsLabel(tag: 51, name: "full", text: LocalizedStringResource("Full"))
+    static let snap = SettingsLabel(tag: 52, name: "snap", text: LocalizedStringResource("Snap"))
+    static let noneOfColor = SettingsLabel(tag: 53, name: "noneOfColor", text: LocalizedStringResource("None"))
+    static let strong = SettingsLabel(tag: 54, name: "strong", text: LocalizedStringResource("Strong"))
+    static let neutral = SettingsLabel(tag: 55, name: "neutral", text: LocalizedStringResource("Neutral"))
+    static let accent = SettingsLabel(tag: 56, name: "accent", text: LocalizedStringResource("Accent"))
+    static let thin = SettingsLabel(tag: 57, name: "thin", text: LocalizedStringResource("Thin"))
+    static let compact = SettingsLabel(tag: 58, name: "compact", text: LocalizedStringResource("Compact"))
+    static let standardSize = SettingsLabel(tag: 59, name: "standardSize", text: LocalizedStringResource("Default"))
+    static let comfortable = SettingsLabel(tag: 60, name: "comfortable", text: LocalizedStringResource("Comfortable"))
+    static let large = SettingsLabel(tag: 61, name: "large", text: LocalizedStringResource("Large"))
+    static let opaque = SettingsLabel(tag: 62, name: "opaque", text: LocalizedStringResource("Opaque"))
+    static let customValue = SettingsLabel(tag: 63, name: "customValue", text: LocalizedStringResource("Custom"))
+    static let customAccent = SettingsLabel(
+        tag: 64,
+        name: "customAccent",
+        text: LocalizedStringResource("Custom accent")
+    )
+    static let resetLookAndFeelQuestion = SettingsLabel(
+        tag: 65,
+        name: "resetLookAndFeelQuestion",
+        text: LocalizedStringResource("Reset all Look and Feel settings?")
+    )
+    static let resetLookAndFeelMessage = SettingsLabel(
+        tag: 66,
+        name: "resetLookAndFeelMessage",
+        text: LocalizedStringResource("Window, tab, address field, folder, and app icon choices return to their defaults.")
+    )
+    static let resetAll = SettingsLabel(tag: 67, name: "resetAll", text: LocalizedStringResource("Reset All"))
 
     static let all: [SettingsLabel] = [
         instant,
@@ -29953,7 +30489,27 @@ struct SettingsLabel: Hashable, Sendable {
         resetSettingToDefault,
         resetToDefault,
         reset,
-        resetGroupToDefaults
+        resetGroupToDefaults,
+        points,
+        borderless,
+        off,
+        full,
+        snap,
+        noneOfColor,
+        strong,
+        neutral,
+        accent,
+        thin,
+        compact,
+        standardSize,
+        comfortable,
+        large,
+        opaque,
+        customValue,
+        customAccent,
+        resetLookAndFeelQuestion,
+        resetLookAndFeelMessage,
+        resetAll
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -30102,6 +30658,33 @@ struct SettingsSection: Hashable, Sendable {
         title: LocalizedStringResource("Performance")
     )
     static let engineFeatureFlags = SettingsSection(tag: 42, name: "engineFeatureFlags", title: nil)
+    static let lookAndFeelPreview = SettingsSection(tag: 43, name: "lookAndFeelPreview", title: nil)
+    static let addressBar = SettingsSection(tag: 44, name: "addressBar", title: LocalizedStringResource("Address bar"))
+    static let spaceIcons = SettingsSection(tag: 45, name: "spaceIcons", title: LocalizedStringResource("Space icons"))
+    static let window = SettingsSection(tag: 46, name: "window", title: LocalizedStringResource("Window"))
+    static let tabsAndPins = SettingsSection(
+        tag: 47,
+        name: "tabsAndPins",
+        title: LocalizedStringResource("Tabs and pins")
+    )
+    static let tabStatus = SettingsSection(tag: 48, name: "tabStatus", title: LocalizedStringResource("Tab status"))
+    static let addressField = SettingsSection(
+        tag: 49,
+        name: "addressField",
+        title: LocalizedStringResource("Address field")
+    )
+    static let folders = SettingsSection(tag: 50, name: "folders", title: LocalizedStringResource("Folders"))
+    static let groups = SettingsSection(tag: 51, name: "groups", title: LocalizedStringResource("Groups"))
+    static let hoverPreviews = SettingsSection(
+        tag: 52,
+        name: "hoverPreviews",
+        title: LocalizedStringResource("Preview hover")
+    )
+    static let holdPreviews = SettingsSection(tag: 53, name: "holdPreviews", title: LocalizedStringResource("Previews"))
+    static let page = SettingsSection(tag: 54, name: "page", title: LocalizedStringResource("Page"))
+    static let appIcon = SettingsSection(tag: 55, name: "appIcon", title: LocalizedStringResource("App icon"))
+    static let moreCustomization = SettingsSection(tag: 56, name: "moreCustomization", title: nil)
+    static let lookAndFeelReset = SettingsSection(tag: 57, name: "lookAndFeelReset", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -30146,7 +30729,22 @@ struct SettingsSection: Hashable, Sendable {
         blockingSites,
         shortcuts,
         performance,
-        engineFeatureFlags
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBar,
+        spaceIcons,
+        window,
+        tabsAndPins,
+        tabStatus,
+        addressField,
+        folders,
+        groups,
+        hoverPreviews,
+        holdPreviews,
+        page,
+        appIcon,
+        moreCustomization,
+        lookAndFeelReset
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -30343,6 +30941,11 @@ struct SettingsSurface: Hashable, Sendable {
     static let blockingSites = SettingsSurface(tag: 18, name: "blockingSites")
     static let shortcuts = SettingsSurface(tag: 19, name: "shortcuts")
     static let engineFeatureFlags = SettingsSurface(tag: 20, name: "engineFeatureFlags")
+    static let lookAndFeelPreview = SettingsSurface(tag: 21, name: "lookAndFeelPreview")
+    static let addressBarPlacement = SettingsSurface(tag: 22, name: "addressBarPlacement")
+    static let spaceIconDisplay = SettingsSurface(tag: 23, name: "spaceIconDisplay")
+    static let appearanceAccent = SettingsSurface(tag: 24, name: "appearanceAccent")
+    static let appIcon = SettingsSurface(tag: 25, name: "appIcon")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -30365,7 +30968,12 @@ struct SettingsSurface: Hashable, Sendable {
         customFilters,
         blockingSites,
         shortcuts,
-        engineFeatureFlags
+        engineFeatureFlags,
+        lookAndFeelPreview,
+        addressBarPlacement,
+        spaceIconDisplay,
+        appearanceAccent,
+        appIcon
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -30415,6 +31023,11 @@ protocol SettingsSurfaceVisitor<Result> {
     func blockingSites() -> Result
     func shortcuts() -> Result
     func engineFeatureFlags() -> Result
+    func lookAndFeelPreview() -> Result
+    func addressBarPlacement() -> Result
+    func spaceIconDisplay() -> Result
+    func appearanceAccent() -> Result
+    func appIcon() -> Result
 }
 
 extension SettingsSurface {
@@ -30442,6 +31055,11 @@ extension SettingsSurface {
         case Self.blockingSites.tag: visitor.blockingSites()
         case Self.shortcuts.tag: visitor.shortcuts()
         case Self.engineFeatureFlags.tag: visitor.engineFeatureFlags()
+        case Self.lookAndFeelPreview.tag: visitor.lookAndFeelPreview()
+        case Self.addressBarPlacement.tag: visitor.addressBarPlacement()
+        case Self.spaceIconDisplay.tag: visitor.spaceIconDisplay()
+        case Self.appearanceAccent.tag: visitor.appearanceAccent()
+        case Self.appIcon.tag: visitor.appIcon()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
