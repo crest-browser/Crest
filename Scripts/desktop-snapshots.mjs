@@ -2235,6 +2235,7 @@ class SceneCatalog {
         list.push(...this.spacePrivacySettingsScenes());
         list.push(...this.shellReadingScenes());
         list.push(...this.spacePagerScenes());
+        list.push(...this.guideScenes());
         return list;
     }
 
@@ -4012,6 +4013,182 @@ class SceneCatalog {
                         Boolean(document.querySelector(".space-strip .space-picker-outline"))`,
                     "group of three Spaces and one outside it",
                 );
+            }),
+        ];
+    }
+
+    /**
+     * Scenes that pin the Getting Started guide: opening in light and dark, each chapter, each
+     * lesson before and after its button, a lesson completed by hand through the practice sidebar,
+     * the Split View chapter's split and card movement, and starting over.
+     */
+    guideScenes() {
+        const guide = '[data-testid="getting-started"]';
+        const practice = `${guide} [data-testid="practice-window"]`;
+        const pinnedCount = `document.querySelectorAll('${practice} .pinned-tile').length`;
+        const savedTab = (title) =>
+            `[...document.querySelectorAll('${practice} [data-list-section="saved"] .tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
+        const currentTabCount = `document.querySelectorAll('${practice} [data-list-section="current"] .tab-row').length`;
+        const folderNamed = (title) =>
+            `[...document.querySelectorAll('${practice} .folder-row')].some((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
+        const folderCount = `document.querySelectorAll('${practice} .folder-row').length`;
+        const practiceTabNamed = (title) =>
+            `[...document.querySelectorAll('${practice} .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
+        const settledStage = `(() => {
+            const stage = document.querySelector('${guide} .guide-stage');
+            return Boolean(stage) && stage.getAnimations({ subtree: true }).length === 0;
+        })()`;
+        return [
+            new Scene("guide-open-light", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["setup"]);
+                await page.waitForSelector('.setup-landing [data-testid="setup-step-home"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-landing [data-testid="setup-step-home"]');
+                await page.waitForSelector('[data-testid="setup-start-browsing"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-start-browsing"]');
+                await page.waitForCondition(
+                    `!document.querySelector(".setup-window") && Boolean(document.querySelector('${practice} .tab-row')) && ${pinnedCount} === 1 && ${currentTabCount} === 3`,
+                    15_000,
+                    "Getting Started open with practice tabs",
+                );
+                await page.waitForCondition(settledStage, 10_000, "guide stage settled");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-open-dark", ColorScheme.dark, async (page) => {
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark colour scheme",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-pin-after", ColorScheme.light, async (page) => {
+                await page.setColorScheme(ColorScheme.light);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "light"`,
+                    10_000,
+                    "light colour scheme",
+                );
+                await page.clickSelector('[data-testid="guide-pin"]');
+                await page.waitForCondition(`${pinnedCount} === 2`, 10_000, "Gmail pinned in practice");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-save-before", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-next-lesson"]');
+                await page.waitForSelector('[data-testid="guide-save"]', 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-save-after", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-save"]');
+                await page.waitForCondition(savedTab("A weekend away"), 10_000, "A weekend away saved in practice");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-folders-before", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-next-lesson"]');
+                await page.waitForSelector('[data-testid="guide-add-folder"]', 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-folders-add", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-add-folder"]');
+                await page.waitForCondition(folderNamed("Weekends"), 10_000, "Weekends folder created");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-folders-nest", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-nest-folder"]');
+                await page.waitForCondition(folderNamed("Ideas"), 10_000, "Ideas nested folder created");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-clear-before", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-next-lesson"]');
+                await page.waitForSelector(`${guide} .guide-hint`, 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-reset", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-reset"]');
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('[data-testid="guide-pin"]')) && ${pinnedCount} === 1 && ${folderCount} === 0 && ${currentTabCount} === 3`,
+                    10_000,
+                    "practice reset to initial state",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-pin-by-hand", ColorScheme.light, async (page) => {
+                await page.rightClickElement(practiceTabNamed("Gmail"), "Gmail in practice sidebar");
+                await page.waitForMenu(1, 10_000);
+                await page.clickMenuItem("Pin Tab");
+                await page.waitForCondition(
+                    `!document.querySelector('[role="menu"]') && ${pinnedCount} === 2`,
+                    10_000,
+                    "Gmail pinned by hand in practice sidebar",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-lesson-clear-after", ColorScheme.light, async (page) => {
+                for (let step = 0; step < 3; step += 1) {
+                    await page.clickSelector('[data-testid="guide-next-lesson"]');
+                    await page.waitUntilIdle();
+                }
+                await page.waitForSelector(`${guide} .guide-hint`, 10_000);
+                await page.clickElement(practiceTabNamed("A weekend away"), "A weekend away in practice sidebar");
+                await page.waitUntilIdle();
+                await page.pointAt(`document.querySelector('${practice} .space-page')`, "practice sidebar page");
+                await page.waitForCondition(
+                    `(() => {
+                        const button = document.querySelector('${practice} [data-testid="clear-current-tabs"]');
+                        return Boolean(button) && button.getBoundingClientRect().width > 0;
+                    })()`,
+                    10_000,
+                    "Clear button visible in practice sidebar",
+                );
+                await page.clickSelector(`${practice} [data-testid="clear-current-tabs"]`);
+                await page.waitForCondition(`${currentTabCount} === 1`, 10_000, "other open tabs cleared in practice");
+                await page.pointAt(`document.querySelector('${guide} .guide-masthead')`, "guide masthead");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-chapter-split-before", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-chapter-splitView"]');
+                await page.waitForSelector('[data-testid="guide-make-split"]', 10_000);
+                await page.waitForCondition(
+                    `!document.querySelector('${guide} .guide-instructions') && ${pinnedCount} === 1 && ${currentTabCount} === 3`,
+                    10_000,
+                    "Split View chapter with fresh practice",
+                );
+                await page.waitForCondition(settledStage, 10_000, "Split View stage settled");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-chapter-split-after", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-make-split"]');
+                await page.waitForCondition(
+                    `document.querySelectorAll('${practice} .practice-document').length === 2 && Boolean(document.querySelector('[data-testid="guide-move-left"]'))`,
+                    10_000,
+                    "Split View with two practice cards",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("guide-chapter-split-moved", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="guide-move-left"]');
+                await page.waitForCondition(
+                    `document.querySelector('[data-testid="guide-move-left"]')?.disabled === true && document.querySelector('[data-testid="guide-move-right"]')?.disabled === false`,
+                    10_000,
+                    "Packing list card moved left in split",
+                );
+                await page.waitUntilIdle();
             }),
         ];
     }
