@@ -82,7 +82,8 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
     /// decision must finish first, and a canceled or stale move changes no
     /// site preference. A page that moved, closed or lost access while the
     /// question was open never moves from this answer.
-    internal void Move(Page page, Engine engine, string? address, RehostReason reason, bool remembersSite, PageTurn turn) {
+    internal void Move(Page page, Engine engine, string? address, RehostReason reason, bool remembersSite, PageTurn turn,
+        AddressResolution? fallback = null) {
         var previous = page.Engine;
         long document = page.Documents;
         var origin = address is null ? null : new WebAddress(address).Origin;
@@ -96,6 +97,7 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
                 device.Choose(page.SpaceId, origin, engine.Kind);
             }
             pages.Rehost(page, engine, address, reason, new PageTurn(changes, turn.Issue, this));
+            if (fallback is not null) page.FallBackToHttp(fallback);
         });
     }
 

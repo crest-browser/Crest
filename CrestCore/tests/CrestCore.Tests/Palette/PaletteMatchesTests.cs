@@ -1,0 +1,176 @@
+using CrestCore.Application;
+using CrestCore.Contracts;
+
+using Xunit;
+
+namespace CrestCore.Tests;
+
+public sealed partial class BrowserContractsTests {
+    #region Actions - Typed palette
+
+    /// The ranker still leads with its best match. Tab uses a shortcut before a suffix
+    /// and a weaker match after it, while the provider Space trigger alone does not take Tab.
+    [Fact]
+    public void PaletteMatchesKeepsTheLeadAndChoosesTabForTheCurrentEdit() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([
+            OpenTab(shown, "Home", "https://home.example/"),
+            OpenTab(Guid.NewGuid(), "Known address", "https://ytalk.example/")]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
+
+        var exact = device.Query(Matching(origin, "yt"));
+        Assert.NotNull(exact.Continuation);
+        Assert.IsType<PaletteTabTarget>(Assert.IsType<PaletteCommitMove>(Ranked(exact)[0].Primary.Move).Commit.Target);
+        Assert.IsType<PaletteProviderMove>(exact.Tab.WithCompletion);
+        Assert.IsType<PaletteProviderMove>(exact.Tab.WithoutCompletion);
+        Assert.IsType<PaletteNextMove>(exact.Tab.AwayFromEnd);
+
+        var prefix = device.Query(Matching(origin, "y"));
+        Assert.IsType<PaletteAcceptMove>(prefix.Tab.WithCompletion);
+        Assert.IsType<PaletteProviderMove>(prefix.Tab.WithoutCompletion);
+        Assert.IsType<PaletteScopeMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
+
+        var preferences = AppPreferences.Default with { Palette = PalettePreferences.Default with { SearchesSitesWithTab = false } };
+        device.Send(new SetAppPreferences(device.Workspace, preferences));
+        var tabOff = device.Query(Matching(origin, "yt"));
+        Assert.NotEmpty(tabOff.MatchingProviders);
+        Assert.IsType<PaletteAcceptMove>(tabOff.Tab.WithCompletion);
+        Assert.IsType<PaletteNextMove>(tabOff.Tab.WithoutCompletion);
+        var entry = Assert.IsType<PaletteProviderMove>(device.Query(Matching(origin, "$yt cats")).Entry);
+        Assert.Equal("cats", entry.Text);
+    }
+
+    /// A move to another Space learns in the Space that ranked the row.
+    [Fact]
+    public void PaletteSpaceCommitLearnsWhereItStarted() {
+        var (session, from, shown) = RankingSpace();
+        var (other, to) = PaletteSession([]);
+        var target = other["spaces"]![0]!.DeepClone();
+        target["name"] = "Destination";
+        session["spaces"]!.AsArray().Add(target);
+        using var device = new TestDevice(session);
+        var window = device.Open(from, (from, shown));
+        var origin = new PaletteOrigin(window, from, shown, null, PaletteSurface.Location);
+        var question = Matching(origin, "Destination");
+        var row = Assert.Single(Ranked(device.Query(question)), row => row.Row.SubjectId == to);
+        var move = Assert.IsType<PaletteSpaceMove>(row.Primary.Move);
+        var before = row.Row.Reason;
+
+        device.Send(move.Commit);
+
+        Assert.Equal(to, device.Space(window));
+        var fromAgain = device.Open(from, (from, shown));
+        var learned = Ranked(device.Query(Matching(origin with { WindowId = fromAgain }, "Destination")))
+            .Single(row => row.Row.SubjectId == to);
+        Assert.NotEqual(PaletteReason.Learned, before);
+        Assert.Equal(PaletteReason.Learned, learned.Row.Reason);
+    }
+
+    /// A row from a source that was replaced cannot select a tab or record a pick.
+    [Fact]
+    public void RefusedPaletteCommitLeavesTheWindowAndMemoryAlone() {
+        var (session, space, shown) = RankingSpace();
+        using var device = new TestDevice(session);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.Location);
+        var commit = Assert.IsType<PaletteCommitMove>(Ranked(device.Query(Matching(origin, "parl")))[0].Primary.Move).Commit;
+        var before = device.Authority.Current;
+
+        var stale = origin with { PageId = Guid.NewGuid() };
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() =>
+            device.Send(commit with { Origin = stale, Remember = commit.Remember! with { Origin = stale } })).Rejection);
+
+        Assert.Same(before, device.Authority.Current);
+        Assert.Equal(shown, device.Tab(window, space));
+        var history = device.Query(Matching(origin, "parl") with { AllowsCompletion = false });
+        Assert.DoesNotContain(Ranked(history), row => row.Row.Reason == PaletteReason.Learned);
+    }
+
+    /// History and its learned picks disappear together when the displayed row is forgotten.
+    [Fact]
+    public void PaletteForgetRemovesHistoryAndItsRememberedChoice() {
+        var (session, space) = PaletteSession([], ("https://news.example.org/today", "Today News", 1, 2, 1));
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var question = Matching(origin, "today news");
+        var row = Assert.Single(Ranked(device.Query(question)), row => row.Row.Kind == PaletteRowKind.History);
+        var commit = Assert.IsType<PaletteCommitMove>(row.Primary.Move).Commit;
+        // Leave the history row in the list while recording its destination.
+        device.Send(commit.Remember!);
+        var learned = Assert.Single(Ranked(device.Query(question)), candidate => candidate.Id == row.Id);
+        Assert.Equal(PaletteReason.Learned, learned.Row.Reason);
+
+        device.Send(learned.Forget!);
+
+        Assert.Empty(device.Authority.Current.Space(space)!.History);
+        device.Authority.Apply(new NavigationRecord(Guid.NewGuid(), space, device.Clock.Now, null, "https://news.example.org/today",
+            "Today News", null, Guid.NewGuid()));
+        Assert.DoesNotContain(Ranked(device.Query(question)), row => row.Row.Reason == PaletteReason.Learned);
+    }
+
+    /// Learning changes the ordering of tied scoped history results, while the subject's key remains the same.
+    [Fact]
+    public void AResultKeepsItsIdentityWhenLearningMovesIt() {
+        var (session, space) = PaletteSession([], ("https://first.example.org/", "News one", 1, 2, 1),
+            ("https://second.example.org/", "News two", 1, 2, 1));
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
+        var question = Matching(origin, "news") with { Narrowing = new PaletteScopeFilter(PaletteScope.History) };
+        var before = Ranked(device.Query(question));
+        var second = before[1];
+        var commit = Assert.IsType<PaletteCommitMove>(second.Primary.Move).Commit;
+
+        device.Send(commit.Remember!);
+
+        var after = Ranked(device.Query(question));
+        Assert.Equal(second.Id, after[0].Id);
+        Assert.Equal(PaletteReason.Learned, after[0].Row.Reason);
+        Assert.NotEqual(second.Row.Reason, after[0].Row.Reason);
+    }
+
+    /// A fallback survives page creation and belongs only to the tab the commit opened.
+    [Fact]
+    public void PaletteFallbackWaitsForThePickedTabsFirstLoad() {
+        var shown = Guid.NewGuid();
+        var (session, space) = PaletteSession([OpenTab(shown, "Home", "https://home.example/")]);
+        using var device = new TestDevice(session);
+        var binding = new RecordingEngine();
+        device.Register(binding);
+        var window = device.Open(space, (space, shown));
+        var origin = new PaletteOrigin(window, space, shown, null, PaletteSurface.NewTab);
+        var row = Ranked(device.Query(Matching(origin, "unreachable.example")))[0];
+        var commit = Assert.IsType<PaletteCommitMove>(row.Primary.Move).Commit;
+        var target = Assert.IsType<PaletteAddressTarget>(commit.Target);
+        Assert.NotNull(target.HttpFallback);
+
+        device.Send(commit);
+        var picked = device.Tab(window, space);
+        Assert.NotNull(picked);
+        Assert.NotEqual(shown, picked);
+        var otherPage = device.ShowPage(window, space, shown, PageSnapshot.Blank);
+        device.Send(new LoadAddress(otherPage, target.Address));
+        var failure = new PageFailure(NavigationError.SecureConnectionFailed, target.Address, ReplacedDocument: true, "net", -113);
+        int commands = binding.Commands.Count;
+        device.Report(new NavigationFailed(otherPage, failure));
+        Assert.Equal(commands, binding.Commands.Count);
+
+        var pickedPage = device.ShowPage(window, space, picked, PageSnapshot.Blank);
+        device.Send(new LoadAddress(pickedPage, target.Address));
+        device.Report(new NavigationFailed(pickedPage, failure));
+        Assert.Equal(new LoadPage(pickedPage, target.HttpFallback), binding.Commands[^1]);
+    }
+
+    /// Asks the typed palette to rank an ordinary edit.
+    private static PaletteMatches Matching(PaletteOrigin origin, string text) =>
+        new(origin, text, new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null);
+
+    /// The rows in their keyboard order.
+    private static IReadOnlyList<PaletteRankedRow> Ranked(PaletteFrame frame) =>
+        [.. frame.Groups.SelectMany(group => group.Rows)];
+
+    #endregion
+}

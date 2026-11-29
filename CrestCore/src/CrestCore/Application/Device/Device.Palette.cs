@@ -35,11 +35,23 @@ internal sealed partial class Device {
     /// for the Space it shows, picked `row` after typing `text`.
     internal void RecordPaletteChoice(Guid windowId, Guid? spaceId, string text, PaletteRow row, DateTimeOffset now) {
         if (PersistentSpace(windowId, spaceId) is not { } owner) return;
-        var (space, memoryId, preferences) = owner;
-        var destination = row.Kind.Destination(row, TabAddress(space));
+        var destination = row.Kind.Destination(row, TabAddress(owner.Space));
         if (destination is null) return;
         string? address = destination.Kind == PaletteDestinationKind.Address
-            ? row.Address ?? (row.TabId is { } tab ? TabAddress(space)(tab) : null) : null;
+            ? row.Address ?? (row.TabId is { } tab ? TabAddress(owner.Space)(tab) : null) : null;
+        RecordPaletteChoice(owner, text, destination, address, now);
+    }
+
+    /// Remembers the destination selected in a palette's frozen origin Space.
+    internal void RecordPaletteChoice(Guid windowId, Guid spaceId, string text, PaletteDestination destination, string? address,
+        DateTimeOffset now) {
+        if (PersistentSpace(windowId, spaceId) is { } owner) RecordPaletteChoice(owner, text, destination, address, now);
+    }
+
+    /// Records the pick against the session that owns the palette's records.
+    private void RecordPaletteChoice((SpaceState Space, Guid MemoryId, AppPreferences Preferences) owner, string text,
+        PaletteDestination destination, string? address, DateTimeOffset now) {
+        var (space, memoryId, preferences) = owner;
         var before = address is not null && new WebAddress(address).Normalized is { } normalized
             ? AddressIndex.Of(space.History).Entry(normalized) : null;
         Remember(memoryId, now, memory => memory.Chose(text, destination, address, before, now, preferences.Palette.LearnsChoices));
@@ -49,8 +61,17 @@ internal sealed partial class Device {
     /// `windowId` shows.
     internal void ForgetPaletteChoices(Guid windowId, Guid? spaceId, PaletteRow row) {
         if (PersistentSpace(windowId, spaceId) is not { } owner || row.Kind.Destination(row, TabAddress(owner.Space)) is not { } destination) return;
-        Remember(owner.MemoryId, null, memory => memory.Forgetting(destination));
+        ForgetPaletteChoices(owner.MemoryId, destination);
     }
+
+    /// Forgets the destination from the origin Space's palette memory.
+    internal void ForgetPaletteChoices(Guid windowId, Guid spaceId, PaletteDestination destination) {
+        if (PersistentSpace(windowId, spaceId) is { } owner) ForgetPaletteChoices(owner.MemoryId, destination);
+    }
+
+    /// Clears every learned choice of the destination from this records owner.
+    private void ForgetPaletteChoices(Guid memoryId, PaletteDestination destination) =>
+        Remember(memoryId, null, memory => memory.Forgetting(destination));
 
     /// Forgets what every palette learned.
     internal void ClearPaletteChoices() {

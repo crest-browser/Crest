@@ -32,14 +32,7 @@ internal sealed partial class Device {
             spaceId = asked ?? window.ShownSpaceId;
             shown = asked is null ? window.Tab(spaceId) : null;
         }
-        var session = authority.Current;
-        var space = Available(session, spaceId);
-        if (space is not null && authority.IsLocked(space)) space = null;
-        var others = session.Spaces.Where(other => other.Id != spaceId && Available(session, other.Id) is not null).ToList();
-        var preferences = PersistentPreferences() ?? session.AppPreferences ?? AppPreferences.Default;
-        var memory = MemoryOf(space is null ? spaceId : session.RecordsOwner(space).Id);
-        return new(space is null ? null : session.Searched(space), shown, authority.Kind.IsPrivate, allowsInternalPages, preferences,
-            SearchCatalog, memory, others, now);
+        return CapturePalette(authority, spaceId, shown, allowsInternalPages, now);
     }
 
     /// The rule that would refuse `intent` in `authority` now, or null when it

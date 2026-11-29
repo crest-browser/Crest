@@ -76,7 +76,9 @@ public sealed class DevicePlatform {
         supportsManualSetupEntry: true,
         supportsDataPortability: true,
         supportsPasteAndGo: true,
-        supportsEditingSearchProviders: true);
+        supportsEditingSearchProviders: true,
+        offersQuickWindowPaletteOpening: true,
+        offersSplitPaletteOpening: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -148,7 +150,9 @@ public sealed class DevicePlatform {
         supportsManualSetupEntry: false,
         supportsDataPortability: true,
         supportsPasteAndGo: false,
-        supportsEditingSearchProviders: true);
+        supportsEditingSearchProviders: true,
+        offersQuickWindowPaletteOpening: false,
+        offersSplitPaletteOpening: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -218,7 +222,9 @@ public sealed class DevicePlatform {
         supportsManualSetupEntry: true,
         supportsDataPortability: false,
         supportsPasteAndGo: false,
-        supportsEditingSearchProviders: false);
+        supportsEditingSearchProviders: false,
+        offersQuickWindowPaletteOpening: false,
+        offersSplitPaletteOpening: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -493,6 +499,16 @@ public sealed class DevicePlatform {
     /// restore the built-ins. The core's own rule, which no platform reads.
     internal bool SupportsEditingSearchProviders { get; }
 
+    /// The Mac offers Quick Window in BrowserRootCommandPaletteLayer.swift:44.
+    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
+    /// Windows offers only tab and split alternates in palette-model.ts:220–224.
+    internal bool OffersQuickWindowPaletteOpening { get; }
+
+    /// The Mac offers Split View in BrowserRootCommandPaletteLayer.swift:44.
+    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
+    /// Windows offers split with a source tab in palette-model.ts:223.
+    internal bool OffersSplitPaletteOpening { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -525,7 +541,8 @@ public sealed class DevicePlatform {
         bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
-        bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders) {
+        bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
+        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -599,6 +616,8 @@ public sealed class DevicePlatform {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
             [MemoryPressureLevel.Critical] = criticalReleaseLimit
         };
+        OffersQuickWindowPaletteOpening = offersQuickWindowPaletteOpening;
+        OffersSplitPaletteOpening = offersSplitPaletteOpening;
     }
 
     #endregion

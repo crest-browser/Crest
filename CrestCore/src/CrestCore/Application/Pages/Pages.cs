@@ -38,7 +38,7 @@ internal sealed record PageTurn(ChangeFeed Changes, Action<Engine, EngineCommand
 /// changes the pages through the state and rules kept here. A page's report
 /// is stamped with the core's `clock`, and a visit it records takes its
 /// identity from `ids`.
-internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSource ids) {
+internal sealed partial class Pages(Device device, Engines engines, IClock clock, IIdSource ids) {
     #region Static Variables
 
     /// The most restore states the core holds; past it, the oldest goes.
@@ -377,6 +377,7 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
     /// Forgets what a tab kept once the tab is gone from its Space, closed or
     /// archived, or its Space is gone or being deleted.
     public void PruneRestoreStates() {
+        PrunePaletteLoads();
         foreach (var (key, kept) in restoreStates.ToArray())
             if (Held(key.WorkspaceId, kept.SpaceId, key.TabId) is null) Forget(key);
         foreach (var (key, kept) in histories.ToArray())

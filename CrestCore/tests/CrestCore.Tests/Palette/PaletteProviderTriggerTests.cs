@@ -62,9 +62,11 @@ public sealed partial class BrowserContractsTests {
         var address = palette.Answer(question).SuggestionAddress;
         Assert.NotNull(address);
         var reply = new PaletteRemoteReply(address, ["another suggestion"]);
+        var otherAddress = catalog.Providers.Select(provider => provider.Suggest(question.Text))
+            .First(candidate => candidate is not null && candidate != address)!;
 
         Assert.Contains(palette.Answer(question, reply).Groups, group => group.Section == PaletteSection.SearchSuggestions);
-        Assert.DoesNotContain(palette.Answer(question, reply with { Address = "https://other.example/suggest" }).Groups,
+        Assert.DoesNotContain(palette.Answer(question, reply with { Address = otherAddress }).Groups,
             group => group.Section == PaletteSection.SearchSuggestions);
         Assert.DoesNotContain(Capture(space, isPrivate: true).Answer(question, reply).Groups,
             group => group.Section == PaletteSection.SearchSuggestions);
