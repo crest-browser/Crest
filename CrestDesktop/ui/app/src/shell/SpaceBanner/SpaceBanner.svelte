@@ -1,39 +1,31 @@
 <script lang="ts" module>
-    import {
-        animateSettle,
-        applyLeafStyle,
-        type LeafStyle,
-        type PagerFrame,
-        placedIndex,
-        spacePager,
-        stopSettle,
-    } from "../../spaces/space-pager";
+    import { type LeafStyle, type PagerFrame, spacePager } from "../../spaces/space-pager";
 
     /** A banner's opacity at the pager's position: clamp(position − index + 1), stacked by its place in the strip. */
     function bannerStyle(id: string, frame: PagerFrame, spaceId: string): LeafStyle {
         const count = frame.order.length;
         const index = frame.order.indexOf(id);
-        if (frame.phase === "idle" || index < 0) {
+        if (frame.phase.isAtRest || index < 0) {
             // At rest only the Space shown; one the pager hasn't taken up yet waits unseen.
-            const resting = frame.phase === "idle" && frame.originId ? frame.originId : spaceId;
+            const resting = frame.phase.isAtRest && frame.originId ? frame.originId : spaceId;
             return { opacity: id === resting ? "1" : "0", zIndex: id === resting ? "1" : "0" };
         }
         // A neighbour the slide doesn't take up stays unseen beneath it.
         if (!frame.pages.includes(id)) return { opacity: "0", zIndex: "0" };
-        const placed = placedIndex(index, frame.position, count);
+        const placed = spacePager.placedIndex(index, frame.position, count);
         return { zIndex: `${placed + count + 1}`, opacity: `${Math.min(1, Math.max(0, frame.position - placed + 1))}` };
     }
 
     /** Blends the banners: a settle on the compositor, a swipe and rest each frame. */
     function blend(frame: PagerFrame, layers: ReadonlyMap<string, HTMLDivElement>, spaceId: string) {
-        const settle = frame.phase === "settling" ? spacePager.settle : null;
+        const settle = frame.phase.timeline(spacePager);
         for (const [id, element] of layers) {
             if (settle) {
-                animateSettle(element, settle, (at) => bannerStyle(id, at, spaceId));
+                spacePager.leaves.animate(element, settle, (at) => bannerStyle(id, at, spaceId));
                 continue;
             }
-            stopSettle(element);
-            applyLeafStyle(element, bannerStyle(id, frame, spaceId));
+            spacePager.leaves.stop(element);
+            spacePager.leaves.apply(element, bannerStyle(id, frame, spaceId));
         }
     }
 
@@ -66,7 +58,6 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import { useSpacePager } from "../../spaces/space-pager";
     import type { SpacePaints } from "../../spaces/SpacePaints.svelte";
     import BannerLayers from "./BannerLayers.svelte";
 
@@ -86,7 +77,7 @@
     const size = useElementSize(() => frame);
     const layers = new Map<string, HTMLDivElement>();
     const shown = $derived.by(() => {
-        const pager = useSpacePager();
+        const pager = spacePager.read();
         return [...new Set([...pager.pages, spaceId, ...pager.prepared])]
             .map((id) => spaces.find((space) => space.id === id))
             .filter((space): space is SpaceState => !!space);

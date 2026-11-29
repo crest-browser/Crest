@@ -3,15 +3,7 @@
 
     import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
     import { reducesMotion } from "../../motion";
-    import {
-        animateSettle,
-        applyLeafStyle,
-        type LeafStyle,
-        type PagerFrame,
-        placedIndex,
-        spacePager,
-        stopSettle,
-    } from "../space-pager";
+    import { type LeafStyle, type PagerFrame, spacePager } from "../space-pager";
 
     /** Whether pages slide when the window changes Space, as the person and the system allow; otherwise they fade. */
     function slidesPages(appearance: WindowAppearance): boolean {
@@ -33,39 +25,38 @@
         const selected = strip.ids.indexOf(liveId);
         const index = strip.ids.indexOf(id);
         // A card in motion gets a compositor layer of its own; at rest it gives the layer up.
-        const willChange = frame.phase === "idle" ? "" : slides ? "transform" : "opacity";
-        if (warming.has(id) && !(frame.phase === "idle" && id === resting)) {
+        const willChange = frame.phase.isAtRest ? "" : slides ? "transform" : "opacity";
+        if (warming.has(id) && !(frame.phase.isAtRest && id === resting)) {
             // In place and unseen until its page has laid out there. Its own layer
             // for opacity has the compositor draw, and so rasterize, it even unseen.
-            return { transform: "", visibility: "", opacity: "0", zIndex: "-1", willChange: "transform, opacity" };
+            return { transform: "", opacity: "0", zIndex: "-1", willChange: "transform, opacity" };
         }
         // The card a dissolve leaves lies over the one it shows, fading away.
-        if (id === leaving) return { transform: "", visibility: "", zIndex: "2", willChange };
+        if (id === leaving) return { transform: "", zIndex: "2", willChange };
         // A Space beside the shown one waits drawn, in place and unseen, on a layer
         // of its own, for a slide to take it up: the layer is rasterized once, at
         // rest, rather than in the slide's first frames.
         if (id !== resting && !frame.pages.includes(id) && frame.prepared.includes(id)) {
-            return { transform: "", visibility: "", opacity: "0", zIndex: "-1", willChange: "transform, opacity" };
+            return { transform: "", opacity: "0", zIndex: "-1", willChange: "transform, opacity" };
         }
-        if (frame.phase === "idle" || index < 0) {
+        if (frame.phase.isAtRest || index < 0) {
             // At rest only the Space the pager shows; one it hasn't taken up yet waits unseen.
             const shows = id === resting;
             return {
                 transform: "",
                 opacity: "",
                 zIndex: shows ? "1" : "0",
-                visibility: shows ? "" : "hidden",
+                hidden: !shows,
                 willChange,
             };
         }
         // A Space that shares its place with the shown one leaves that place to it.
-        if (strip.yieldsPlace(index, selected)) return { visibility: "hidden", willChange };
+        if (strip.yieldsPlace(index, selected)) return { hidden: true, willChange };
         if (slides) {
             // A card beyond the area stays visible to the engine: the area's clip
             // hides it, and a page that came hidden would not draw as it slides in.
             const offset = strip.offset(index, frame.position);
             return {
-                visibility: "",
                 transform: offset === 0 ? "" : `translateX(${offset * 100}%)`,
                 opacity: "",
                 zIndex: "",
@@ -75,7 +66,7 @@
         const opacity = strip.opacity(index, frame.position, restingIndex);
         return {
             transform: "",
-            visibility: opacity > 0 ? "" : "hidden",
+            hidden: !(opacity > 0),
             opacity: `${opacity}`,
             zIndex: `${Math.round(strip.stacking(index, frame.position, restingIndex) * 100)}`,
             willChange,
@@ -97,14 +88,16 @@
         leaving: string | null,
         warming: ReadonlyMap<string, HTMLElement>,
     ) {
-        const settle = slides && frame.phase === "settling" ? spacePager.settle : null;
+        const settle = slides ? frame.phase.timeline(spacePager) : null;
         for (const [id, element] of pages) {
             if (settle && !warming.has(id) && id !== leaving) {
-                animateSettle(element, settle, (at) => cardStyle(id, at, strip, liveId, slides, leaving, warming));
+                spacePager.leaves.animate(element, settle, (at) =>
+                    cardStyle(id, at, strip, liveId, slides, leaving, warming),
+                );
                 continue;
             }
-            stopSettle(element);
-            applyLeafStyle(element, cardStyle(id, frame, strip, liveId, slides, leaving, warming));
+            spacePager.leaves.stop(element);
+            spacePager.leaves.apply(element, cardStyle(id, frame, strip, liveId, slides, leaving, warming));
         }
     }
 
@@ -151,7 +144,7 @@
         /** How many cards toward the trailing edge the card at `index` stands at `position`. */
         offset(index: number, position: number): number {
             if (this.place(index) === this.place(position)) return 0;
-            return this.place(placedIndex(index, position, this.ids.length)) - this.place(position);
+            return this.place(spacePager.placedIndex(index, position, this.ids.length)) - this.place(position);
         }
 
         /**
@@ -188,7 +181,6 @@
     import { type Snippet, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
 
-    import { useSpacePager } from "../space-pager";
     import type { SpacePaints } from "../SpacePaints.svelte";
     import PlaceProvider from "./PlaceProvider.svelte";
 
@@ -235,11 +227,11 @@
         children?: Snippet;
     } = $props();
 
-    const frame = $derived(useSpacePager());
-    const moving = $derived(frame.phase !== "idle");
+    const frame = $derived(spacePager.read());
+    const moving = $derived(!frame.phase.isAtRest);
     const pages = new Map<string, HTMLDivElement>();
     // Read afresh as the pager changes phase, as the person may have changed it meanwhile.
-    const slides = $derived((useSpacePager(), slidesPages(appearance)));
+    const slides = $derived((spacePager.read(), slidesPages(appearance)));
 
     // A card can't take the keyboard while the strip moves it, so the one the
     // strip settles on takes it then, as a page the window comes to show does.

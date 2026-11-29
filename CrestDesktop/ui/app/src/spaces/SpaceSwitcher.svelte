@@ -2,7 +2,7 @@
     import type { SpaceState } from "@crest/contracts";
 
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-    import { interpolate, type PagerFrame } from "./space-pager";
+    import { type PagerFrame, spacePager } from "./space-pager";
     import type { SpacePaints } from "./SpacePaints.svelte";
     import type { SpacePickerPresentation as PickerGroups } from "./SpacePickerPresentation";
 
@@ -97,9 +97,9 @@
      */
     function pickerPosition(frame: PagerFrame, ids: readonly string[], selectedId: string): number {
         const resting = Math.max(0, ids.indexOf(selectedId));
-        if (frame.phase === "idle" || frame.order.length !== ids.length) return resting;
+        if (frame.phase.isAtRest || frame.order.length !== ids.length) return resting;
         if (frame.order.every((id, index) => id === ids[index])) return frame.position;
-        const sample = interpolate(frame.position, frame.order.length);
+        const sample = spacePager.interpolate(frame.position, frame.order.length);
         if (!sample) return resting;
         const lower = ids.indexOf(frame.order[sample.lower]);
         const upper = ids.indexOf(frame.order[sample.upper]);
@@ -119,7 +119,7 @@
 
     /** The segment the pager shows at `position`, between the two either side of it; in the lane's coordinates. */
     function segmentFrame(geometry: TrackGeometry, position: number): Frame | null {
-        const sample = interpolate(position, geometry.count);
+        const sample = spacePager.interpolate(position, geometry.count);
         if (!sample) return null;
         const frame = lerpFrame(segmentAt(geometry, sample.lower), segmentAt(geometry, sample.upper), sample.fraction);
         return { ...frame, x: frame.x + geometry.offset };
@@ -171,7 +171,7 @@
         paints: SpacePaints,
         groups: PickerGroups,
     ): HighlightFrames | null {
-        const sample = interpolate(position, geometry.count);
+        const sample = spacePager.interpolate(position, geometry.count);
         if (!sample) return null;
         const tone = toneAt(spaces, position, paints);
 
@@ -233,7 +233,7 @@
     ): { well: number; group: number; selector: number } {
         const toneOf = (index: number) =>
             spaces[index] && paints.toneOf(spaces[index]).readsLight ? tones.onDark : tones.onLight;
-        const sample = interpolate(position, spaces.length);
+        const sample = spacePager.interpolate(position, spaces.length);
         const lower = toneOf(sample?.lower ?? 0);
         const upper = toneOf(sample?.upper ?? 0);
         const fraction = sample?.fraction ?? 0;
@@ -253,7 +253,7 @@
         let from = selectedId;
         let to = selectedId;
         let fraction = 0;
-        const sample = frame.phase === "idle" ? null : interpolate(frame.position, frame.order.length);
+        const sample = frame.phase.isAtRest ? null : spacePager.interpolate(frame.position, frame.order.length);
         if (sample) {
             from = frame.order[sample.lower];
             to = frame.order[sample.upper];
@@ -274,7 +274,6 @@
 
     import { presence, timed } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { useSpacePagerFrames } from "./space-pager";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
     import { SpacePickerPresentation } from "./SpacePickerPresentation";
 
@@ -317,13 +316,13 @@
 
     // Every frame of the pager draws the strip again, as it moves; the
     // person's icon settings are read afresh with each.
-    const frame = $derived(useSpacePagerFrames());
+    const frame = $derived(spacePager.readFrames());
     const showsDots = $derived(appearance.current.shownSpaceIcons.showsDots);
     const viewport = $derived(
         pickerViewportWidth(width, leading ? utilityButtonSize : 0, trailing ? utilityButtonSize : 0),
     );
     const base = $derived(showsDots ? dotted(compact) : compact);
-    const scale = $derived((useSpacePagerFrames(), fittedScale(base, spaces.length, viewport, appearance)));
+    const scale = $derived((spacePager.readFrames(), fittedScale(base, spaces.length, viewport, appearance)));
     const style = $derived(scaled(base, scale));
     const contentWidth = $derived(style.contentWidth(spaces.length));
     const overflows = $derived(contentWidth > viewport);
@@ -337,7 +336,7 @@
     // takes the Space it settled on, and the selection stays where it landed
     // rather than going back for the moment between.
     const restingId = $derived(
-        frame.phase === "idle" && frame.originId && spaces.some((space) => space.id === frame.originId)
+        frame.phase.isAtRest && frame.originId && spaces.some((space) => space.id === frame.originId)
             ? frame.originId
             : selectedId,
     );

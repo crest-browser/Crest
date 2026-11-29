@@ -1,15 +1,7 @@
 <script lang="ts" module>
     import type { SpaceState } from "@crest/contracts";
 
-    import {
-        animateSettle,
-        applyLeafStyle,
-        type LeafStyle,
-        type PagerFrame,
-        placedIndex,
-        spacePager,
-        stopSettle,
-    } from "./space-pager";
+    import { type LeafStyle, type PagerFrame, spacePager } from "./space-pager";
 
     /** Where a page stands at the pager's frame: its place in the strip's order less the position, in widths. */
     function pageStyle(id: string, frame: PagerFrame, liveId: string): LeafStyle {
@@ -18,37 +10,35 @@
         // A Space beside the shown one waits drawn, in place and unseen, on a layer
         // of its own, for a slide to take it up. It takes no input, being inert.
         if (id !== liveId && id !== frame.originId && !frame.pages.includes(id) && frame.prepared.includes(id)) {
-            return { visibility: "", opacity: "0", transform: "", willChange: "transform, opacity" };
+            return { opacity: "0", transform: "", willChange: "transform, opacity" };
         }
         // A shown Space the pager hasn't taken up yet waits off the strip, out of sight.
-        if (index < 0 || (frame.phase === "idle" && id !== frame.originId && id !== liveId))
-            return { visibility: "hidden" };
-        const offset =
-            frame.phase === "idle"
-                ? id === frame.originId
-                    ? 0
-                    : 1
-                : placedIndex(index, frame.position, count) - frame.position;
+        if (index < 0 || (frame.phase.isAtRest && id !== frame.originId && id !== liveId)) return { hidden: true };
+        const offset = frame.phase.isAtRest
+            ? id === frame.originId
+                ? 0
+                : 1
+            : spacePager.placedIndex(index, frame.position, count) - frame.position;
         return {
-            visibility: Math.abs(offset) >= 1 ? "hidden" : "",
+            hidden: Math.abs(offset) >= 1,
             transform: offset === 0 ? "" : `translateX(${offset * 100}%)`,
             // A moving page gets a compositor layer of its own. At rest it gives the
             // layer up, so what sits fixed in it (a lifted row, the lists' fan) keeps
             // the window.
-            willChange: frame.phase === "idle" ? "" : "transform",
+            willChange: frame.phase.isAtRest ? "" : "transform",
         };
     }
 
     /** Places each page: a settle runs on the compositor, while a swipe and rest are written each frame. */
     function place(frame: PagerFrame, pages: ReadonlyMap<string, HTMLDivElement>, liveId: string) {
-        const settle = frame.phase === "settling" ? spacePager.settle : null;
+        const settle = frame.phase.timeline(spacePager);
         for (const [id, element] of pages) {
             if (settle) {
-                animateSettle(element, settle, (at) => pageStyle(id, at, liveId));
+                spacePager.leaves.animate(element, settle, (at) => pageStyle(id, at, liveId));
                 continue;
             }
-            stopSettle(element);
-            applyLeafStyle(element, pageStyle(id, frame, liveId));
+            spacePager.leaves.stop(element);
+            spacePager.leaves.apply(element, pageStyle(id, frame, liveId));
         }
     }
 </script>
@@ -57,7 +47,7 @@
     import { type Snippet, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
 
-    import { SpaceSwipe, touchpadPhases, useSpacePager } from "./space-pager";
+    import { SpaceSwipe, touchpadPhases } from "./space-pager";
     import type { SpacePaints } from "./SpacePaints.svelte";
 
     /**
@@ -90,10 +80,10 @@
         render: Snippet<[space: SpaceState, live: boolean]>;
     } = $props();
 
-    const frame = $derived(useSpacePager());
+    const frame = $derived(spacePager.read());
     let strip: HTMLDivElement | undefined;
     const pages = new Map<string, HTMLDivElement>();
-    const moving = $derived(frame.phase !== "idle");
+    const moving = $derived(!frame.phase.isAtRest);
     // The shown Space's page always, beside the ones the pager has on screen and its neighbours.
     const shown = $derived(
         [...new Set([...frame.pages, liveId, ...frame.prepared])]
@@ -123,23 +113,7 @@
     $effect(() => {
         const area = gestureArea;
         if (!area) return;
-        return untrack(() => {
-            // The switcher's own strip scrolls its crests; everywhere else in the area a swipe moves Spaces.
-            const swipes = (target: Element | null) =>
-                !!target && area.contains(target) && !target.closest(".space-strip");
-            const swipe = new SpaceSwipe((x, y) => swipes(document.elementFromPoint(x, y)));
-            const onWheel = (event: WheelEvent) => {
-                if (event.ctrlKey || !swipes(event.target instanceof Element ? event.target : null)) return;
-                if (swipe.handle(event)) event.preventDefault();
-            };
-            area.addEventListener("wheel", onWheel, { passive: false });
-            const stopPhases = touchpadPhases.subscribe((wheel) => swipe.phased(wheel));
-            return () => {
-                area.removeEventListener("wheel", onWheel);
-                stopPhases();
-                swipe.dispose();
-            };
-        });
+        return untrack(() => new SpaceSwipe(spacePager, touchpadPhases, area).listen());
     });
 
     /** Keeps each page in `pages` while it stands. */

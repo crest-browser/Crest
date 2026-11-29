@@ -1,4 +1,4 @@
-import { AdjacentDirection, ShowAdjacentSpace, ShowSpace } from "@crest/contracts";
+import { type AdjacentDirection, ShowAdjacentSpace, ShowSpace } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import { pageStills } from "./page-stills";
@@ -35,13 +35,13 @@ export function showSpaceNow(core: CrestCore, windowId: string, spaceId: string)
 }
 
 /** Shows the next or previous Space, around the ends, as `showSpaceNow` does. */
-export function showAdjacentSpace(core: CrestCore, windowId: string, direction: 1 | -1): Promise<unknown> {
+export function showAdjacentSpace(core: CrestCore, windowId: string, direction: AdjacentDirection): Promise<unknown> {
     const target = spacePager.noteStep(direction);
     pageStills.leaving(core);
     const led = target !== null && spacePager.lead(target);
     const intent = ShowAdjacentSpace({
         windowId,
-        direction: direction > 0 ? AdjacentDirection.next : AdjacentDirection.previous,
+        direction,
     });
     return afterSlideStarts(led, () => core.send(intent)).catch((error: unknown) => {
         if (target) spacePager.abandon(target);

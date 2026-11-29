@@ -51,7 +51,7 @@
 
     import type { Timing } from "../motion";
     import type { PageStill } from "../spaces/page-stills";
-    import { useSpacePager } from "../spaces/space-pager";
+    import { spacePager } from "../spaces/space-pager";
     import { StripPlace } from "../spaces/SpaceContentStrip";
     import { coreState, useEngineVersion } from "../use-core";
     import { useCardsSnap } from "./cards-snap";
@@ -95,8 +95,8 @@
     // resize does without animation.
     const held = $derived(usePointerHeld());
     // A card the Space pager moves keeps its place in the layout: the strip moves it.
-    const moving = $derived(useSpacePager().phase !== "idle");
-    const originId = $derived(useSpacePager().originId);
+    const moving = $derived(!spacePager.read().phase.isAtRest);
+    const originId = $derived(spacePager.read().originId);
     // On a Start Page, and while the tab has no page, the card lets the Space's
     // backdrop through, keeping its edge and shadow, as the Mac's does.
     const clear = $derived(startPage !== null || !pageId);
@@ -126,7 +126,7 @@
         if (!element) return;
         cardLayouts.set(element, {
             timing: () =>
-                !passive && useSpacePager().phase === "idle" && !useCardsSnap()
+                !passive && spacePager.read().phase.isAtRest && !useCardsSnap()
                     ? usePointerHeld()
                         ? { duration: 0 }
                         : (transition ?? tokens.chrome)

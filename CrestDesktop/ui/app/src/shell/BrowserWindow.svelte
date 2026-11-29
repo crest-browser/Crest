@@ -55,7 +55,7 @@
     import { pageStills } from "../spaces/page-stills";
     import { showAdjacentSpace } from "../spaces/show-space";
     import { isLocked, lockWhenCrestInactive } from "../spaces/space-access";
-    import { setSpaceStepper, spacePager } from "../spaces/space-pager";
+    import { spacePager } from "../spaces/space-pager";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
@@ -217,7 +217,7 @@
     });
     $effect(() =>
         untrack(() =>
-            setSpaceStepper(
+            spacePager.setStepper(
                 (direction) => void showAdjacentSpace(session.core, session.windowId, direction).catch(() => undefined),
             ),
         ),

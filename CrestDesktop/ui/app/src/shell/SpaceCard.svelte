@@ -46,7 +46,7 @@
 
     import GettingStartedView from "../guide/GettingStartedView.svelte";
     import SettingsView from "../settings/SettingsView.svelte";
-    import { useSpacePager } from "../spaces/space-pager";
+    import { spacePager } from "../spaces/space-pager";
     import { coreState } from "../use-core";
     import FindBar from "./FindBar.svelte";
     import { usePagePresentation } from "./page-presentation.svelte";
@@ -195,7 +195,7 @@
     });
 
     // A card is inert while the pager moves it, so its palette takes the keys once it settles.
-    const moving = $derived(useSpacePager().phase !== "idle");
+    const moving = $derived(!spacePager.read().phase.isAtRest);
     const pageId = $derived(
         showsStartPage
             ? null

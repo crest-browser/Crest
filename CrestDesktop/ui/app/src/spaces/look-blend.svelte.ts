@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import type { SpaceState } from "@crest/contracts";
 
-import { interpolate, type PagerFrame, spacePager } from "./space-pager";
+import { type PagerFrame, spacePager } from "./space-pager";
 import type { SpacePaints } from "./SpacePaints.svelte";
 
 /**
@@ -52,8 +52,8 @@ function readPalette(root: HTMLElement, light: boolean): Palette {
 /** How far toward a light-ink look the pager stands: 0 at a dark-ink Space, 1 at a light-ink one. */
 function lightness(frame: PagerFrame, looks: ReadonlyMap<string, boolean>): number | null {
     const at = (id: string | null | undefined) => (id && looks.has(id) ? (looks.get(id) ? 1 : 0) : null);
-    if (frame.phase === "idle") return at(frame.originId);
-    const sample = interpolate(frame.position, frame.order.length);
+    if (frame.phase.isAtRest) return at(frame.originId);
+    const sample = spacePager.interpolate(frame.position, frame.order.length);
     if (!sample) return at(frame.originId);
     const lower = at(frame.order[sample.lower]);
     const upper = at(frame.order[sample.upper]);
@@ -115,13 +115,13 @@ export function useChromeLook(
                     if (fraction === null) return;
                     // While the pager moves, the chrome's own color transitions stand
                     // aside: restarted each frame, they would trail the blend.
-                    const key = `${fraction.toFixed(3)}${frame.phase === "idle" ? "" : " moving"}`;
+                    const key = `${fraction.toFixed(3)}${frame.phase.isAtRest ? "" : " moving"}`;
                     if (key === applied && !force) return;
                     applied = key;
                     const values = blend(palettes.dark, palettes.light, fraction);
                     for (const target of element.querySelectorAll<HTMLElement>(chrome)) {
                         for (const [name, value] of values) target.style.setProperty(name, value);
-                        target.classList.toggle("look-following", frame.phase !== "idle");
+                        target.classList.toggle("look-following", !frame.phase.isAtRest);
                     }
                 };
                 following = { element, apply, stop: spacePager.subscribeFrames((frame) => apply(frame)) };
