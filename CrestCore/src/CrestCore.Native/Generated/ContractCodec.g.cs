@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x29, 0x64, 0xa8, 0xbb, 0xea, 0x9b, 0x41, 0x7d, 0x75, 0x86, 0x06, 0x6b, 0x14, 0xea, 0xc9, 0x2b, 0x27, 0x75, 0x6e, 0xb9, 0x5d, 0x0a, 0x3e, 0x91, 0x13, 0xc5, 0x61, 0xd1, 0x69, 0x8e, 0x0e, 0xb3
+        0xc4, 0x9d, 0xa9, 0x15, 0x13, 0x6f, 0x41, 0x3e, 0x83, 0x10, 0x50, 0x55, 0xee, 0x81, 0x75, 0xae, 0x3e, 0x57, 0x14, 0xd6, 0xd2, 0xb9, 0x23, 0x8c, 0x44, 0x9a, 0xcd, 0x2d, 0xb8, 0x91, 0xbb, 0xba
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -7549,13 +7549,15 @@ public static class ContractCodec {
 
     public static AngularDrawnFill ReadAngularDrawnFill(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new AngularDrawnFill(
+        var value = new AngularDrawnFill(
             ReadColorFill(reader),
             ReadBrandColor(reader),
             ReadSpaceTextTone(reader),
             ReadFillLabel(reader),
             reader.ReadList(() => ReadBrandColor(reader)),
             reader.ReadDouble());
+        _ = ReadColorFill(reader);
+        return value;
     }
 
     public static void WriteAngularDrawnFill(WireWriter writer, AngularDrawnFill value) {
@@ -7570,6 +7572,7 @@ public static class ContractCodec {
             WriteBrandColor(writer, itemSweep);
         }
         writer.WriteDouble(value.Degrees);
+        WriteColorFill(writer, value.Straight);
     }
 
     public static AnswerAuthentication ReadAnswerAuthentication(WireReader reader) {
@@ -17625,13 +17628,15 @@ public static class ContractCodec {
 
     public static LinearDrawnFill ReadLinearDrawnFill(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new LinearDrawnFill(
+        var value = new LinearDrawnFill(
             ReadColorFill(reader),
             ReadBrandColor(reader),
             ReadSpaceTextTone(reader),
             ReadFillLabel(reader),
             reader.ReadList(() => ReadDrawnStop(reader)),
             reader.ReadDouble());
+        _ = ReadColorFill(reader);
+        return value;
     }
 
     public static void WriteLinearDrawnFill(WireWriter writer, LinearDrawnFill value) {
@@ -17646,6 +17651,7 @@ public static class ContractCodec {
             WriteDrawnStop(writer, itemStops);
         }
         writer.WriteDouble(value.Degrees);
+        WriteColorFill(writer, value.Straight);
     }
 
     public static LinkActivation ReadLinkActivation(WireReader reader) {
@@ -18035,7 +18041,14 @@ public static class ContractCodec {
             reader.ReadPresence() ? (SpaceBranding?)ReadSpaceBranding(reader) : null,
             reader.ReadBool(),
             reader.ReadBool(),
-            reader.ReadList(() => ReadCrestLayerPaint(reader)));
+            reader.ReadList(() => ReadCrestLayerPaint(reader)),
+            ReadSpaceBannerPattern(reader),
+            reader.ReadList(() => ReadCrestBackplate(reader)),
+            reader.ReadList(() => ReadCrestFieldDivision(reader)),
+            reader.ReadList(() => ReadCrestOrdinary(reader)),
+            reader.ReadList(() => ReadCrestTrim(reader)),
+            reader.ReadList(() => ReadCrestChargeLayout(reader)),
+            reader.ReadPresence() ? (CrestCharge?)ReadCrestCharge(reader) : null);
     }
 
     public static void WriteLookChoicesAnswer(WireWriter writer, LookChoicesAnswer value) {
@@ -18070,6 +18083,33 @@ public static class ContractCodec {
         writer.WriteCount(value.CrestLayers.Count);
         foreach (var itemCrestLayers in value.CrestLayers) {
             WriteCrestLayerPaint(writer, itemCrestLayers);
+        }
+        WriteSpaceBannerPattern(writer, value.WornPattern);
+        writer.WriteCount(value.Shapes.Count);
+        foreach (var itemShapes in value.Shapes) {
+            WriteCrestBackplate(writer, itemShapes);
+        }
+        writer.WriteCount(value.Fields.Count);
+        foreach (var itemFields in value.Fields) {
+            WriteCrestFieldDivision(writer, itemFields);
+        }
+        writer.WriteCount(value.Bands.Count);
+        foreach (var itemBands in value.Bands) {
+            WriteCrestOrdinary(writer, itemBands);
+        }
+        writer.WriteCount(value.Borders.Count);
+        foreach (var itemBorders in value.Borders) {
+            WriteCrestTrim(writer, itemBorders);
+        }
+        writer.WriteCount(value.Arrangements.Count);
+        foreach (var itemArrangements in value.Arrangements) {
+            WriteCrestChargeLayout(writer, itemArrangements);
+        }
+        if (value.StartingCharge is { } presentStartingCharge) {
+            writer.WritePresence(true);
+            WriteCrestCharge(writer, presentStartingCharge);
+        } else {
+            writer.WritePresence(false);
         }
     }
 
@@ -22754,12 +22794,14 @@ public static class ContractCodec {
 
     public static RadialDrawnFill ReadRadialDrawnFill(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new RadialDrawnFill(
+        var value = new RadialDrawnFill(
             ReadColorFill(reader),
             ReadBrandColor(reader),
             ReadSpaceTextTone(reader),
             ReadFillLabel(reader),
             reader.ReadList(() => ReadDrawnStop(reader)));
+        _ = ReadColorFill(reader);
+        return value;
     }
 
     public static void WriteRadialDrawnFill(WireWriter writer, RadialDrawnFill value) {
@@ -22773,6 +22815,7 @@ public static class ContractCodec {
         foreach (var itemStops in value.Stops) {
             WriteDrawnStop(writer, itemStops);
         }
+        WriteColorFill(writer, value.Straight);
     }
 
     public static ReadArchive ReadReadArchive(WireReader reader) {
@@ -26421,6 +26464,7 @@ public static class ContractCodec {
             ReadSpaceCustomization(reader),
             reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
         _ = reader.ReadString();
+        _ = ReadSpacePaint(reader);
         return value;
     }
 
@@ -26438,6 +26482,7 @@ public static class ContractCodec {
             writer.WritePresence(false);
         }
         writer.WriteString(value.ShownName);
+        WriteSpacePaint(writer, value.Paint);
     }
 
     public static SetupFailure ReadSetupFailure(WireReader reader) {
@@ -27961,11 +28006,13 @@ public static class ContractCodec {
 
     public static SolidDrawnFill ReadSolidDrawnFill(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new SolidDrawnFill(
+        var value = new SolidDrawnFill(
             ReadColorFill(reader),
             ReadBrandColor(reader),
             ReadSpaceTextTone(reader),
             ReadFillLabel(reader));
+        _ = ReadColorFill(reader);
+        return value;
     }
 
     public static void WriteSolidDrawnFill(WireWriter writer, SolidDrawnFill value) {
@@ -27975,6 +28022,7 @@ public static class ContractCodec {
         WriteBrandColor(writer, value.Middle);
         WriteSpaceTextTone(writer, value.TextTone);
         WriteFillLabel(writer, value.Label);
+        WriteColorFill(writer, value.Straight);
     }
 
     public static SpaceAlreadyExists ReadSpaceAlreadyExists(WireReader reader) {
@@ -28164,9 +28212,11 @@ public static class ContractCodec {
 
     public static SpaceCrestMenuIcon ReadSpaceCrestMenuIcon(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
-        return new SpaceCrestMenuIcon(
+        var value = new SpaceCrestMenuIcon(
             reader.ReadString(),
             ReadSpaceBranding(reader));
+        _ = ReadSpacePaint(reader);
+        return value;
     }
 
     public static void WriteSpaceCrestMenuIcon(WireWriter writer, SpaceCrestMenuIcon value) {
@@ -28174,6 +28224,7 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteString(value.Symbol);
         WriteSpaceBranding(writer, value.Branding);
+        WriteSpacePaint(writer, value.Paint);
     }
 
     public static SpaceCustomization ReadSpaceCustomization(WireReader reader) {
@@ -28497,7 +28548,8 @@ public static class ContractCodec {
             ReadBrandColor(reader),
             ReadSpaceTextTone(reader),
             ReadSpaceTextTone(reader),
-            ReadSpaceTextTone(reader));
+            ReadSpaceTextTone(reader),
+            ReadCrestCharge(reader));
     }
 
     public static void WriteSpacePaint(WireWriter writer, SpacePaint value) {
@@ -28519,6 +28571,7 @@ public static class ContractCodec {
         WriteSpaceTextTone(writer, value.ToneOverPrimary);
         WriteSpaceTextTone(writer, value.ToneInLightWindow);
         WriteSpaceTextTone(writer, value.ToneInDarkWindow);
+        WriteCrestCharge(writer, value.Charge);
     }
 
     public static SpaceProfileChanged ReadSpaceProfileChanged(WireReader reader) {

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x29, 0x64, 0xa8, 0xbb, 0xea, 0x9b, 0x41, 0x7d, 0x75, 0x86, 0x06, 0x6b, 0x14, 0xea, 0xc9, 0x2b, 0x27, 0x75, 0x6e, 0xb9, 0x5d, 0x0a, 0x3e, 0x91, 0x13, 0xc5, 0x61, 0xd1, 0x69, 0x8e, 0x0e, 0xb3
+        0xc4, 0x9d, 0xa9, 0x15, 0x13, 0x6f, 0x41, 0x3e, 0x83, 0x10, 0x50, 0x55, 0xee, 0x81, 0x75, 0xae, 0x3e, 0x57, 0x14, 0xd6, 0xd2, 0xb9, 0x23, 0x8c, 0x44, 0x9a, 0xcd, 0x2d, 0xb8, 0x91, 0xbb, 0xba
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -3945,7 +3945,8 @@ extension AngularDrawnFill {
             sweep.append(sweepElement)
         }
         let degrees = try reader.readDouble()
-        self.init(picked: picked, middle: middle, textTone: textTone, label: label, sweep: sweep, degrees: degrees)
+        let straight = try ColorFill(from: &reader)
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, sweep: sweep, degrees: degrees, straight: straight)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -3958,6 +3959,7 @@ extension AngularDrawnFill {
             element0.encode(into: &writer)
         }
         writer.writeDouble(degrees)
+        straight.encode(into: &writer)
     }
 }
 
@@ -17686,7 +17688,8 @@ extension LinearDrawnFill {
             stops.append(stopsElement)
         }
         let degrees = try reader.readDouble()
-        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops, degrees: degrees)
+        let straight = try ColorFill(from: &reader)
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops, degrees: degrees, straight: straight)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -17699,6 +17702,7 @@ extension LinearDrawnFill {
             element0.encode(into: &writer)
         }
         writer.writeDouble(degrees)
+        straight.encode(into: &writer)
     }
 }
 
@@ -18251,7 +18255,50 @@ extension LookChoicesAnswer {
             let crestLayersElement = try CrestLayerPaint(from: &reader)
             crestLayers.append(crestLayersElement)
         }
-        self.init(wornHouse: wornHouse, wornPalette: wornPalette, wornFinish: wornFinish, startingLook: startingLook, crestFollowsSpace: crestFollowsSpace, showsPattern: showsPattern, crestLayers: crestLayers)
+        let wornPattern = try SpaceBannerPattern(from: &reader)
+        let shapesCount = try reader.readCount()
+        var shapes: [CrestBackplate] = []
+        shapes.reserveCapacity(shapesCount)
+        for _ in 0..<shapesCount {
+            let shapesElement = try CrestBackplate(from: &reader)
+            shapes.append(shapesElement)
+        }
+        let fieldsCount = try reader.readCount()
+        var fields: [CrestFieldDivision] = []
+        fields.reserveCapacity(fieldsCount)
+        for _ in 0..<fieldsCount {
+            let fieldsElement = try CrestFieldDivision(from: &reader)
+            fields.append(fieldsElement)
+        }
+        let bandsCount = try reader.readCount()
+        var bands: [CrestOrdinary] = []
+        bands.reserveCapacity(bandsCount)
+        for _ in 0..<bandsCount {
+            let bandsElement = try CrestOrdinary(from: &reader)
+            bands.append(bandsElement)
+        }
+        let bordersCount = try reader.readCount()
+        var borders: [CrestTrim] = []
+        borders.reserveCapacity(bordersCount)
+        for _ in 0..<bordersCount {
+            let bordersElement = try CrestTrim(from: &reader)
+            borders.append(bordersElement)
+        }
+        let arrangementsCount = try reader.readCount()
+        var arrangements: [CrestChargeLayout] = []
+        arrangements.reserveCapacity(arrangementsCount)
+        for _ in 0..<arrangementsCount {
+            let arrangementsElement = try CrestChargeLayout(from: &reader)
+            arrangements.append(arrangementsElement)
+        }
+        let startingCharge: CrestCharge?
+        if try reader.readPresence() {
+            let startingChargeValue = try CrestCharge(from: &reader)
+            startingCharge = startingChargeValue
+        } else {
+            startingCharge = nil
+        }
+        self.init(wornHouse: wornHouse, wornPalette: wornPalette, wornFinish: wornFinish, startingLook: startingLook, crestFollowsSpace: crestFollowsSpace, showsPattern: showsPattern, crestLayers: crestLayers, wornPattern: wornPattern, shapes: shapes, fields: fields, bands: bands, borders: borders, arrangements: arrangements, startingCharge: startingCharge)
     }
 }
 
@@ -25020,7 +25067,8 @@ extension RadialDrawnFill {
             let stopsElement = try DrawnStop(from: &reader)
             stops.append(stopsElement)
         }
-        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops)
+        let straight = try ColorFill(from: &reader)
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, stops: stops, straight: straight)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -25032,6 +25080,7 @@ extension RadialDrawnFill {
         for element0 in stops {
             element0.encode(into: &writer)
         }
+        straight.encode(into: &writer)
     }
 }
 
@@ -29625,7 +29674,8 @@ extension SetupDraftSpace {
             primaryID = nil
         }
         let shownName = try reader.readString()
-        self.init(spaceID: spaceID, profileID: profileID, isNew: isNew, customization: customization, primaryID: primaryID, shownName: shownName)
+        let paint = try SpacePaint(from: &reader)
+        self.init(spaceID: spaceID, profileID: profileID, isNew: isNew, customization: customization, primaryID: primaryID, shownName: shownName, paint: paint)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -29640,6 +29690,7 @@ extension SetupDraftSpace {
             writer.writePresence(false)
         }
         writer.writeString(shownName)
+        paint.encode(into: &writer)
     }
 }
 
@@ -31750,7 +31801,8 @@ extension SolidDrawnFill {
         let middle = try BrandColor(from: &reader)
         let textTone = try SpaceTextTone(from: &reader)
         let label = try FillLabel(from: &reader)
-        self.init(picked: picked, middle: middle, textTone: textTone, label: label)
+        let straight = try ColorFill(from: &reader)
+        self.init(picked: picked, middle: middle, textTone: textTone, label: label, straight: straight)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -31758,6 +31810,7 @@ extension SolidDrawnFill {
         middle.encode(into: &writer)
         textTone.encode(into: &writer)
         label.encode(into: &writer)
+        straight.encode(into: &writer)
     }
 }
 
@@ -32000,12 +32053,14 @@ extension SpaceCrestMenuIcon {
     init(from reader: inout WireReader) throws(WireError) {
         let symbol = try reader.readString()
         let branding = try SpaceBranding(from: &reader)
-        self.init(symbol: symbol, branding: branding)
+        let paint = try SpacePaint(from: &reader)
+        self.init(symbol: symbol, branding: branding, paint: paint)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeString(symbol)
         branding.encode(into: &writer)
+        paint.encode(into: &writer)
     }
 }
 
@@ -32439,7 +32494,8 @@ extension SpacePaint {
         let toneOverPrimary = try SpaceTextTone(from: &reader)
         let toneInLightWindow = try SpaceTextTone(from: &reader)
         let toneInDarkWindow = try SpaceTextTone(from: &reader)
-        self.init(wells: wells, slots: slots, crestEntries: crestEntries, primary: primary, toneOverPrimary: toneOverPrimary, toneInLightWindow: toneInLightWindow, toneInDarkWindow: toneInDarkWindow)
+        let charge = try CrestCharge(from: &reader)
+        self.init(wells: wells, slots: slots, crestEntries: crestEntries, primary: primary, toneOverPrimary: toneOverPrimary, toneInLightWindow: toneInLightWindow, toneInDarkWindow: toneInDarkWindow, charge: charge)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -32459,6 +32515,7 @@ extension SpacePaint {
         toneOverPrimary.encode(into: &writer)
         toneInLightWindow.encode(into: &writer)
         toneInDarkWindow.encode(into: &writer)
+        charge.encode(into: &writer)
     }
 }
 
