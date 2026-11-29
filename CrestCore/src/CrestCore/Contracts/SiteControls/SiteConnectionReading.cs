@@ -8,7 +8,7 @@ public sealed record SiteConnectionReading(string? OriginName, SettingsText Titl
 
     /// Reads the same connection and certificate facts for both controls.
     internal static SiteConnectionReading Classify(PageSecurity? security, SiteOrigin? origin, bool hasCertificate) {
-        var originName = origin is { } site ? SiteControlDisplayText.From(site.DisplayName) : null;
+        var originName = origin is { } site ? SiteControlDisplayText.FromOrigin(site) : null;
         if (security is null) {
             var unavailable = new SiteControlLabelText(Label: SiteControlLabel.ConnectionUnconfirmed);
             return new(OriginName: originName, Title: unavailable, Detail: null, Symbol: "lock", Tone: null,

@@ -17,7 +17,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
             throw new Rejected(new UnknownPage(PageId));
         var target = SiteControlTarget.Capture(page);
         var live = page.Live;
-        var host = target.Origin is { } site ? SiteControlDisplayText.From(site.Host) : null;
+        var host = target.Origin is { } site ? SiteControlDisplayText.FromHost(site.Host) : null;
         var title = SiteControlDisplayText.From(page.SiteControlTitle);
         SettingsText heading = !string.IsNullOrEmpty(title) ? new SettingsLiteralText(Text: title)
             : host is { Length: > 0 } visibleHost ? new SettingsLiteralText(Text: visibleHost)
@@ -44,7 +44,7 @@ public sealed record SiteControls(Guid WindowId, Guid PageId, bool HasCertificat
         return new(
             Title: new SiteControlLabelText(Label: SiteControlLabel.Blocking),
             AccessibilityTitle: new SiteControlNamedText(Label: blocks ? SiteControlLabel.TurnOffBlocking : SiteControlLabel.TurnOnBlocking,
-                Argument: SiteControlDisplayText.From(origin.Host)),
+                Argument: SiteControlDisplayText.FromHost(origin.Host)),
             Switch: new SettingsSwitchControl(IsOn: blocks, Toggle: new SettingsImmediateCommit(
                 Intent: new SetPageBlocking(Target: target, Blocks: !blocks))));
     }

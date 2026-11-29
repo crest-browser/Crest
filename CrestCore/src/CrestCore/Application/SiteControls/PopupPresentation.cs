@@ -8,7 +8,7 @@ public sealed record PopupPresentation(BlockedPopupStatus Status, SiteOrigin Ori
 
     /// Supplies the waiting row and the name of the trigger that opens it.
     internal override BlockedPopupNotice Answer(StandaloneContext context) {
-        var host = SiteControlDisplayText.From(Origin.Host);
+        var host = SiteControlDisplayText.FromHost(Origin.Host);
         var title = new SiteControlPopupTitle(Status: Status);
         return new(
             Title: title,

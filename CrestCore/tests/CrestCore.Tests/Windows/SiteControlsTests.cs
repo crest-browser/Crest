@@ -259,7 +259,7 @@ public sealed partial class BrowserContractsTests {
     [Fact]
     public void SiteControlsBoundAndFilterTheTitleAndPopupHost() {
         using var host = new SiteControlsHost();
-        host.Navigate("https://news.example/", "A\n\u202e\u2066" + new string('z', 400));
+        host.Navigate("https://news.example/", "A\n\u202e\u2066\u2028\u2029" + new string('z', 400));
         var answer = host.Read();
         var heading = Assert.IsType<SettingsLiteralText>(answer.Heading).Text;
         Assert.Equal('A', heading[0]);
@@ -267,13 +267,16 @@ public sealed partial class BrowserContractsTests {
         Assert.InRange(heading.Length, 2, 256);
         Assert.Equal("news.example", answer.Target.Origin?.Host);
 
-        var origin = new SiteOrigin(Scheme: "https", Host: "safe\u200e\u0007" + new string('a', 390), Port: 443);
+        var origin = new SiteOrigin(Scheme: "https", Host: new string('a', 390) + "\u200e\u0007\u2028\u2029.example.org", Port: 8443);
         var notice = host.App.Query(new PopupPresentation(Status: BlockedPopupStatus.Blocked, Origin: origin));
         var shown = Assert.IsType<SettingsLiteralText>(notice.Guidance).Text;
         Assert.Equal(shown, Assert.IsType<SiteControlNamedText>(notice.AllowAccessibilityTitle).Argument);
-        Assert.DoesNotContain('\u200e', shown);
-        Assert.DoesNotContain('\u0007', shown);
-        Assert.InRange(shown.Length, 5, 256);
+        Assert.Equal("…" + new string('a', 243) + ".example.org", shown);
+        Assert.EndsWith("\u200e\u0007\u2028\u2029.example.org", origin.Host);
+        var reading = SiteConnectionReading.Classify(security: null, origin: origin, hasCertificate: false);
+        Assert.StartsWith("https://…", reading.OriginName);
+        Assert.EndsWith(".example.org:8443", reading.OriginName);
+        Assert.Equal(256, reading.OriginName!.Length);
     }
 
     /// Recognizes listing paths, including their review/support subpages, while excluding unrelated paths and IDs.
