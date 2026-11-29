@@ -27301,13 +27301,13 @@ export function writeAddressRecord(writer: WireWriter, value: AddressRecord): vo
 }
 
 export function readAdoptDeviceAppearance(reader: WireReader): AdoptDeviceAppearance {
-    const legacy = (reader.readPresence() ? readDeviceAppearance(reader) : null);
+    const legacy = (reader.readPresence() ? readDeviceAppearanceSeed(reader) : null);
     return { $kind: "AdoptDeviceAppearance", legacy };
 }
 export function writeAdoptDeviceAppearance(writer: WireWriter, value: AdoptDeviceAppearance): void {
     if (value.legacy !== null && value.legacy !== undefined) {
         writer.writePresence(true);
-        writeDeviceAppearance(writer, value.legacy);
+        writeDeviceAppearanceSeed(writer, value.legacy);
     } else {
         writer.writePresence(false);
     }
@@ -27354,14 +27354,14 @@ export function writeAdoptDevicePreferences(writer: WireWriter, value: AdoptDevi
 
 export function readAdoptLegacySession(reader: WireReader): AdoptLegacySession {
     const installed = readLegacySession(reader);
-    const seed = (reader.readPresence() ? readSessionState(reader) : null);
+    const seed = (reader.readPresence() ? readSessionStateSeed(reader) : null);
     return { $kind: "AdoptLegacySession", installed, seed };
 }
 export function writeAdoptLegacySession(writer: WireWriter, value: AdoptLegacySession): void {
     writeLegacySession(writer, value.installed);
     if (value.seed !== null && value.seed !== undefined) {
         writer.writePresence(true);
-        writeSessionState(writer, value.seed);
+        writeSessionStateSeed(writer, value.seed);
     } else {
         writer.writePresence(false);
     }
@@ -28164,12 +28164,23 @@ export function readArchivedTabState(reader: WireReader): ArchivedTabState {
     const reason = readArchiveReason(reader);
     return { tab, archivedAt, reason };
 }
-export function writeArchivedTabState(writer: WireWriter, value: ArchivedTabStateSeed): void {
+export function writeArchivedTabState(writer: WireWriter, value: ArchivedTabState): void {
     writeTabState(writer, value.tab);
     writer.writeDate(value.archivedAt);
     writeArchiveReason(writer, value.reason);
 }
-export const writeArchivedTabStateSeed = writeArchivedTabState;
+
+export function readArchivedTabStateSeed(reader: WireReader): ArchivedTabStateSeed {
+    const tab = readTabStateSeed(reader);
+    const archivedAt = reader.readDate();
+    const reason = readArchiveReason(reader);
+    return { tab, archivedAt, reason };
+}
+export function writeArchivedTabStateSeed(writer: WireWriter, value: ArchivedTabStateSeed): void {
+    writeTabStateSeed(writer, value.tab);
+    writer.writeDate(value.archivedAt);
+    writeArchiveReason(writer, value.reason);
+}
 
 export function readAssessDownloadRisk(reader: WireReader): AssessDownloadRisk {
     const downloadId = reader.readGuid();
@@ -30848,6 +30859,7 @@ export function writeCredentialImportGroup(writer: WireWriter, value: Credential
     } else {
         writer.writePresence(false);
     }
+    writer.writeBool(value.requiresChoice);
 }
 
 export function readCredentialImportPlan(reader: WireReader): CredentialImportPlan {
@@ -30872,6 +30884,11 @@ export function writeCredentialImportPlan(writer: WireWriter, value: CredentialI
     writer.writeCount(value.warnings.length);
     for (const warningsItem of value.warnings) {
         writeCredentialRowWarning(writer, warningsItem);
+    }
+    writer.writeInt32(value.validRowCount);
+    writer.writeCount(value.rejectionCounts.length);
+    for (const rejectionCountsItem of value.rejectionCounts) {
+        writeCredentialRowFlawCount(writer, rejectionCountsItem);
     }
 }
 
@@ -31452,11 +31469,11 @@ export function writeDeleteTabs(writer: WireWriter, value: DeleteTabs): void {
 }
 
 export function readDetachedSession(reader: WireReader): DetachedSession {
-    const seed = readSessionState(reader);
+    const seed = readSessionStateSeed(reader);
     return { $kind: "DetachedSession", seed };
 }
 export function writeDetachedSession(writer: WireWriter, value: DetachedSession): void {
-    writeSessionState(writer, value.seed);
+    writeSessionStateSeed(writer, value.seed);
 }
 
 export function readDevelopmentAddressVerdict(reader: WireReader): DevelopmentAddressVerdict {
@@ -31507,7 +31524,87 @@ export function readDeviceAppearance(reader: WireReader): DeviceAppearance {
     const dimsSpaceColorsInDark = reader.readBool();
     return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups, isBorderless, shownSpaceIcons, tabContentScale, pinSpacing, dimsSpaceColorsInDark };
 }
-export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearanceSeed): void {
+export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearance): void {
+    writeAppearanceMode(writer, value.mode);
+    writeSurfaceMaterial(writer, value.surfaceMaterial);
+    writeSurfaceTone(writer, value.surfaceTone);
+    writer.writeDouble(value.darkSpaceDimming);
+    writer.writeDouble(value.windowBorderWidth);
+    writer.writeBool(value.sidebarOnRight);
+    writeAddressBarPlacement(writer, value.addressBarPlacement);
+    writer.writeDouble(value.sidebarRevealWidth);
+    writer.writeDouble(value.sidebarRevealDelay);
+    writer.writeDouble(value.sidebarSlideLength);
+    writer.writeBool(value.revealsSidebarInFullScreen);
+    writer.writeBool(value.revealsSidebarOnSpaceShortcut);
+    writer.writeBool(value.animatesSpacePages);
+    writer.writeDouble(value.cornerRadius);
+    writer.writeDouble(value.tabSize);
+    writeSidebarSpacing(writer, value.sidebarSpacing);
+    writePinLayout(writer, value.pinLayout);
+    writer.writeBool(value.pinsFillRow);
+    if (value.spaceIcons !== null && value.spaceIcons !== undefined) {
+        writer.writePresence(true);
+        writeSpaceIconDisplay(writer, value.spaceIcons);
+    } else {
+        writer.writePresence(false);
+    }
+    writeSpaceIconSizing(writer, value.spaceIconSizing);
+    writer.writeDouble(value.spaceIconScale);
+    writer.writeDouble(value.peekSize);
+    writer.writeDouble(value.peekOpenLength);
+    writer.writeBool(value.showsPictureInPictureBorder);
+    writer.writeBool(value.usesSquarePictureInPictureCorners);
+    writer.writeBool(value.allowsFloatingSidebar);
+    writer.writeBool(value.previewsTabsOnHover);
+    writer.writeBool(value.previewsFoldersOnHover);
+    writeTabAppearance(writer, value.tabs);
+    writeAddressAppearance(writer, value.address);
+    writeFolderAppearance(writer, value.folders);
+    writeGroupAppearance(writer, value.groups);
+    writer.writeBool(value.isBorderless);
+    writeSpaceIconDisplay(writer, value.shownSpaceIcons);
+    writer.writeDouble(value.tabContentScale);
+    writer.writeDouble(value.pinSpacing);
+    writer.writeBool(value.dimsSpaceColorsInDark);
+}
+
+export function readDeviceAppearanceSeed(reader: WireReader): DeviceAppearanceSeed {
+    const mode = readAppearanceMode(reader);
+    const surfaceMaterial = readSurfaceMaterial(reader);
+    const surfaceTone = readSurfaceTone(reader);
+    const darkSpaceDimming = reader.readDouble();
+    const windowBorderWidth = reader.readDouble();
+    const sidebarOnRight = reader.readBool();
+    const addressBarPlacement = readAddressBarPlacement(reader);
+    const sidebarRevealWidth = reader.readDouble();
+    const sidebarRevealDelay = reader.readDouble();
+    const sidebarSlideLength = reader.readDouble();
+    const revealsSidebarInFullScreen = reader.readBool();
+    const revealsSidebarOnSpaceShortcut = reader.readBool();
+    const animatesSpacePages = reader.readBool();
+    const cornerRadius = reader.readDouble();
+    const tabSize = reader.readDouble();
+    const sidebarSpacing = readSidebarSpacing(reader);
+    const pinLayout = readPinLayout(reader);
+    const pinsFillRow = reader.readBool();
+    const spaceIcons = (reader.readPresence() ? readSpaceIconDisplay(reader) : null);
+    const spaceIconSizing = readSpaceIconSizing(reader);
+    const spaceIconScale = reader.readDouble();
+    const peekSize = reader.readDouble();
+    const peekOpenLength = reader.readDouble();
+    const showsPictureInPictureBorder = reader.readBool();
+    const usesSquarePictureInPictureCorners = reader.readBool();
+    const allowsFloatingSidebar = reader.readBool();
+    const previewsTabsOnHover = reader.readBool();
+    const previewsFoldersOnHover = reader.readBool();
+    const tabs = readTabAppearance(reader);
+    const address = readAddressAppearance(reader);
+    const folders = readFolderAppearance(reader);
+    const groups = readGroupAppearance(reader);
+    return { mode, surfaceMaterial, surfaceTone, darkSpaceDimming, windowBorderWidth, sidebarOnRight, addressBarPlacement, sidebarRevealWidth, sidebarRevealDelay, sidebarSlideLength, revealsSidebarInFullScreen, revealsSidebarOnSpaceShortcut, animatesSpacePages, cornerRadius, tabSize, sidebarSpacing, pinLayout, pinsFillRow, spaceIcons, spaceIconSizing, spaceIconScale, peekSize, peekOpenLength, showsPictureInPictureBorder, usesSquarePictureInPictureCorners, allowsFloatingSidebar, previewsTabsOnHover, previewsFoldersOnHover, tabs, address, folders, groups };
+}
+export function writeDeviceAppearanceSeed(writer: WireWriter, value: DeviceAppearanceSeed): void {
     writeAppearanceMode(writer, value.mode);
     writeSurfaceMaterial(writer, value.surfaceMaterial);
     writeSurfaceTone(writer, value.surfaceTone);
@@ -31546,7 +31643,6 @@ export function writeDeviceAppearance(writer: WireWriter, value: DeviceAppearanc
     writeFolderAppearance(writer, value.folders);
     writeGroupAppearance(writer, value.groups);
 }
-export const writeDeviceAppearanceSeed = writeDeviceAppearance;
 
 export function readDeviceAppearanceChanged(reader: WireReader): DeviceAppearanceChanged {
     const appearance = readDeviceAppearance(reader);
@@ -32623,6 +32719,10 @@ export function writeEngineRoster(writer: WireWriter, value: EngineRoster): void
     writer.writeCount(value.offered.length);
     for (const offeredItem of value.offered) {
         writeEngineCapability(writer, offeredItem);
+    }
+    writer.writeCount(value.badged.length);
+    for (const badgedItem of value.badged) {
+        writeEngineKind(writer, badgedItem);
     }
 }
 
@@ -33816,7 +33916,63 @@ export function readFolderState(reader: WireReader): FolderState {
     const inkTone = readSpaceTextTone(reader);
     return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy, displaySymbol, displayColor, inkTone };
 }
-export function writeFolderState(writer: WireWriter, value: FolderStateSeed): void {
+export function writeFolderState(writer: WireWriter, value: FolderState): void {
+    writer.writeGuid(value.id);
+    writeTabPlacement(writer, value.location);
+    writer.writeString(value.title);
+    if (value.symbol !== null && value.symbol !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.symbol);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.color !== null && value.color !== undefined) {
+        writer.writePresence(true);
+        writeBrandColor(writer, value.color);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.parentId !== null && value.parentId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.parentId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.isCollapsed);
+    if (value.collapseModifiedAt !== null && value.collapseModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.collapseModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.orderAnchorTabId !== null && value.orderAnchorTabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.orderAnchorTabId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.isGroup);
+    writer.writeBool(value.madeByTidy);
+    writer.writeString(value.displaySymbol);
+    writeBrandColor(writer, value.displayColor);
+    writeSpaceTextTone(writer, value.inkTone);
+}
+
+export function readFolderStateSeed(reader: WireReader): FolderStateSeed {
+    const id = reader.readGuid();
+    const location = readTabPlacement(reader);
+    const title = reader.readString();
+    const symbol = (reader.readPresence() ? reader.readString() : null);
+    const color = (reader.readPresence() ? readBrandColor(reader) : null);
+    const parentId = (reader.readPresence() ? reader.readGuid() : null);
+    const isCollapsed = reader.readBool();
+    const collapseModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const orderAnchorTabId = (reader.readPresence() ? reader.readGuid() : null);
+    const isGroup = reader.readBool();
+    const madeByTidy = reader.readBool();
+    return { id, location, title, symbol, color, parentId, isCollapsed, collapseModifiedAt, orderAnchorTabId, isGroup, madeByTidy };
+}
+export function writeFolderStateSeed(writer: WireWriter, value: FolderStateSeed): void {
     writer.writeGuid(value.id);
     writeTabPlacement(writer, value.location);
     writer.writeString(value.title);
@@ -33854,7 +34010,6 @@ export function writeFolderState(writer: WireWriter, value: FolderStateSeed): vo
     writer.writeBool(value.isGroup);
     writer.writeBool(value.madeByTidy);
 }
-export const writeFolderStateSeed = writeFolderState;
 
 export function readFolderTabs(reader: WireReader): FolderTabs {
     const workspaceId = reader.readGuid();
@@ -33996,13 +34151,13 @@ export function writeForgetEngineRule(writer: WireWriter, value: ForgetEngineRul
 
 export function readForgetPaletteChoices(reader: WireReader): ForgetPaletteChoices {
     const windowId = reader.readGuid();
-    const row = readPaletteRow(reader);
+    const row = readPaletteRowSeed(reader);
     const spaceId = (reader.readPresence() ? reader.readGuid() : null);
     return { $kind: "ForgetPaletteChoices", windowId, row, spaceId };
 }
 export function writeForgetPaletteChoices(writer: WireWriter, value: ForgetPaletteChoices): void {
     writer.writeGuid(value.windowId);
-    writePaletteRow(writer, value.row);
+    writePaletteRowSeed(writer, value.row);
     if (value.spaceId !== null && value.spaceId !== undefined) {
         writer.writePresence(true);
         writer.writeGuid(value.spaceId);
@@ -34681,7 +34836,7 @@ export function writeImportSpaceNames(writer: WireWriter, value: ImportSpaceName
 export function readImportSpaces(reader: WireReader): ImportSpaces {
     const workspaceId = reader.readGuid();
     const windowId = reader.readGuid();
-    const spaces = reader.readList(() => readSpaceState(reader));
+    const spaces = reader.readList(() => readSpaceStateSeed(reader));
     return { $kind: "ImportSpaces", workspaceId, windowId, spaces };
 }
 export function writeImportSpaces(writer: WireWriter, value: ImportSpaces): void {
@@ -34689,7 +34844,7 @@ export function writeImportSpaces(writer: WireWriter, value: ImportSpaces): void
     writer.writeGuid(value.windowId);
     writer.writeCount(value.spaces.length);
     for (const spacesItem of value.spaces) {
-        writeSpaceState(writer, spacesItem);
+        writeSpaceStateSeed(writer, spacesItem);
     }
 }
 
@@ -37507,14 +37662,14 @@ export function writeOpenWindow(writer: WireWriter, value: OpenWindow): void {
 
 export function readOpenWorkspace(reader: WireReader): OpenWorkspace {
     const kind = readWorkspaceKind(reader);
-    const seed = (reader.readPresence() ? readSessionState(reader) : null);
+    const seed = (reader.readPresence() ? readSessionStateSeed(reader) : null);
     return { $kind: "OpenWorkspace", kind, seed };
 }
 export function writeOpenWorkspace(writer: WireWriter, value: OpenWorkspace): void {
     writeWorkspaceKind(writer, value.kind);
     if (value.seed !== null && value.seed !== undefined) {
         writer.writePresence(true);
-        writeSessionState(writer, value.seed);
+        writeSessionStateSeed(writer, value.seed);
     } else {
         writer.writePresence(false);
     }
@@ -38000,6 +38155,12 @@ export function writePageLiveState(writer: WireWriter, value: PageLiveState): vo
         writer.writePresence(false);
     }
     writePageMediaActivity(writer, value.media);
+    if (value.address !== null && value.address !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.address);
+    } else {
+        writer.writePresence(false);
+    }
 }
 
 export function readPageLoadProgressed(reader: WireReader): PageLoadProgressed {
@@ -38656,7 +38817,7 @@ export function readPaletteRow(reader: WireReader): PaletteRow {
     const httpFallback = (reader.readPresence() ? reader.readString() : null);
     return { kind, title, subtitle, symbol, subjectId, tabId, address, command, provider, settingsPage, scope, reason, iconTabIds, httpFallback };
 }
-export function writePaletteRow(writer: WireWriter, value: PaletteRowSeed): void {
+export function writePaletteRow(writer: WireWriter, value: PaletteRow): void {
     writePaletteRowKind(writer, value.kind);
     writer.writeString(value.title);
     writer.writeString(value.subtitle);
@@ -38720,7 +38881,88 @@ export function writePaletteRow(writer: WireWriter, value: PaletteRowSeed): void
         writer.writePresence(false);
     }
 }
-export const writePaletteRowSeed = writePaletteRow;
+
+export function readPaletteRowSeed(reader: WireReader): PaletteRowSeed {
+    const kind = readPaletteRowKind(reader);
+    const title = reader.readString();
+    const subtitle = reader.readString();
+    const symbol = reader.readString();
+    const subjectId = (reader.readPresence() ? reader.readGuid() : null);
+    const tabId = (reader.readPresence() ? reader.readGuid() : null);
+    const address = (reader.readPresence() ? reader.readString() : null);
+    const command = (reader.readPresence() ? readShortcutCommand(reader) : null);
+    const provider = (reader.readPresence() ? readSearchProviderSeed(reader) : null);
+    const settingsPage = (reader.readPresence() ? reader.readString() : null);
+    const scope = (reader.readPresence() ? readPaletteScope(reader) : null);
+    const reason = (reader.readPresence() ? readPaletteReason(reader) : null);
+    const iconTabIds = reader.readList(() => reader.readGuid());
+    const httpFallback = (reader.readPresence() ? reader.readString() : null);
+    return { kind, title, subtitle, symbol, subjectId, tabId, address, command, provider, settingsPage, scope, reason, iconTabIds, httpFallback };
+}
+export function writePaletteRowSeed(writer: WireWriter, value: PaletteRowSeed): void {
+    writePaletteRowKind(writer, value.kind);
+    writer.writeString(value.title);
+    writer.writeString(value.subtitle);
+    writer.writeString(value.symbol);
+    if (value.subjectId !== null && value.subjectId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.subjectId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.tabId !== null && value.tabId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.tabId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.address !== null && value.address !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.address);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.command !== null && value.command !== undefined) {
+        writer.writePresence(true);
+        writeShortcutCommand(writer, value.command);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.provider !== null && value.provider !== undefined) {
+        writer.writePresence(true);
+        writeSearchProviderSeed(writer, value.provider);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.settingsPage !== null && value.settingsPage !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.settingsPage);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.scope !== null && value.scope !== undefined) {
+        writer.writePresence(true);
+        writePaletteScope(writer, value.scope);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.reason !== null && value.reason !== undefined) {
+        writer.writePresence(true);
+        writePaletteReason(writer, value.reason);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.iconTabIds.length);
+    for (const iconTabIdsItem of value.iconTabIds) {
+        writer.writeGuid(iconTabIdsItem);
+    }
+    if (value.httpFallback !== null && value.httpFallback !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.httpFallback);
+    } else {
+        writer.writePresence(false);
+    }
+}
 
 export function readPaletteSectionMove(reader: WireReader): PaletteSectionMove {
     const preferences = readPalettePreferences(reader);
@@ -38777,7 +39019,7 @@ export function readPaletteSuggestions(reader: WireReader): PaletteSuggestions {
     const commands = reader.readList(() => readPaletteCommand(reader));
     const settingsPages = reader.readList(() => readPaletteSettingsPage(reader));
     const remote = reader.readList(() => reader.readString());
-    const provider = (reader.readPresence() ? readSearchProvider(reader) : null);
+    const provider = (reader.readPresence() ? readSearchProviderSeed(reader) : null);
     const scope = (reader.readPresence() ? readPaletteScope(reader) : null);
     const allowsCompletion = reader.readBool();
     const pasteboard = (reader.readPresence() ? reader.readString() : null);
@@ -38801,7 +39043,7 @@ export function writePaletteSuggestions(writer: WireWriter, value: PaletteSugges
     }
     if (value.provider !== null && value.provider !== undefined) {
         writer.writePresence(true);
-        writeSearchProvider(writer, value.provider);
+        writeSearchProviderSeed(writer, value.provider);
     } else {
         writer.writePresence(false);
     }
@@ -39703,14 +39945,14 @@ export function writeRecordDownloadTransfer(writer: WireWriter, value: RecordDow
 export function readRecordPaletteChoice(reader: WireReader): RecordPaletteChoice {
     const windowId = reader.readGuid();
     const text = reader.readString();
-    const row = readPaletteRow(reader);
+    const row = readPaletteRowSeed(reader);
     const spaceId = (reader.readPresence() ? reader.readGuid() : null);
     return { $kind: "RecordPaletteChoice", windowId, text, row, spaceId };
 }
 export function writeRecordPaletteChoice(writer: WireWriter, value: RecordPaletteChoice): void {
     writer.writeGuid(value.windowId);
     writer.writeString(value.text);
-    writePaletteRow(writer, value.row);
+    writePaletteRowSeed(writer, value.row);
     if (value.spaceId !== null && value.spaceId !== undefined) {
         writer.writePresence(true);
         writer.writeGuid(value.spaceId);
@@ -40394,7 +40636,7 @@ export function writeRevealDownloadInFolder(writer: WireWriter, value: RevealDow
 
 export function readReviewImport(reader: WireReader): ReviewImport {
     const source = readImportSource(reader);
-    const spaces = reader.readList(() => readSpaceState(reader));
+    const spaces = reader.readList(() => readSpaceStateSeed(reader));
     const passwords = reader.readList(() => readImportPasswordSource(reader));
     const extensions = (reader.readPresence() ? reader.readList(() => readImportSpaceExtensions(reader)) : null);
     const leftOut = (reader.readPresence() ? reader.readList(() => readImportLeftOut(reader)) : null);
@@ -40405,7 +40647,7 @@ export function writeReviewImport(writer: WireWriter, value: ReviewImport): void
     writeImportSource(writer, value.source);
     writer.writeCount(value.spaces.length);
     for (const spacesItem of value.spaces) {
-        writeSpaceState(writer, spacesItem);
+        writeSpaceStateSeed(writer, spacesItem);
     }
     writer.writeCount(value.passwords.length);
     for (const passwordsItem of value.passwords) {
@@ -40776,7 +41018,57 @@ export function readSearchProvider(reader: WireReader): SearchProvider {
     const site = reader.readString();
     return { name, title, kind, shortcuts, searchTemplate, suggestionTemplate, color, logo, builtIn, customId, site };
 }
-export function writeSearchProvider(writer: WireWriter, value: SearchProviderSeed): void {
+export function writeSearchProvider(writer: WireWriter, value: SearchProvider): void {
+    writer.writeString(value.name);
+    writer.writeString(value.title);
+    writeSearchProviderKind(writer, value.kind);
+    writer.writeCount(value.shortcuts.length);
+    for (const shortcutsItem of value.shortcuts) {
+        writer.writeString(shortcutsItem);
+    }
+    writer.writeString(value.searchTemplate);
+    if (value.suggestionTemplate !== null && value.suggestionTemplate !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.suggestionTemplate);
+    } else {
+        writer.writePresence(false);
+    }
+    writeBrandColor(writer, value.color);
+    if (value.logo !== null && value.logo !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.logo);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.builtIn !== null && value.builtIn !== undefined) {
+        writer.writePresence(true);
+        writeBuiltInSearchProvider(writer, value.builtIn);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.customId !== null && value.customId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.customId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeString(value.site);
+}
+
+export function readSearchProviderSeed(reader: WireReader): SearchProviderSeed {
+    const name = reader.readString();
+    const title = reader.readString();
+    const kind = readSearchProviderKind(reader);
+    const shortcuts = reader.readList(() => reader.readString());
+    const searchTemplate = reader.readString();
+    const suggestionTemplate = (reader.readPresence() ? reader.readString() : null);
+    const color = readBrandColor(reader);
+    const logo = (reader.readPresence() ? reader.readString() : null);
+    const builtIn = (reader.readPresence() ? readBuiltInSearchProvider(reader) : null);
+    const customId = (reader.readPresence() ? reader.readGuid() : null);
+    return { name, title, kind, shortcuts, searchTemplate, suggestionTemplate, color, logo, builtIn, customId };
+}
+export function writeSearchProviderSeed(writer: WireWriter, value: SearchProviderSeed): void {
     writer.writeString(value.name);
     writer.writeString(value.title);
     writeSearchProviderKind(writer, value.kind);
@@ -40811,7 +41103,6 @@ export function writeSearchProvider(writer: WireWriter, value: SearchProviderSee
         writer.writePresence(false);
     }
 }
-export const writeSearchProviderSeed = writeSearchProvider;
 
 export function readSearchProviderPreview(reader: WireReader): SearchProviderPreview {
     const provider = readCustomSearchProvider(reader);
@@ -41145,7 +41436,7 @@ export function readSessionState(reader: WireReader): SessionState {
     const appPreferences = (reader.readPresence() ? readAppPreferences(reader) : null);
     return { spaces, defaultSpaceId, disposableSeedMarker, spaceDeletions, appPreferences };
 }
-export function writeSessionState(writer: WireWriter, value: SessionStateSeed): void {
+export function writeSessionState(writer: WireWriter, value: SessionState): void {
     writer.writeCount(value.spaces.length);
     for (const spacesItem of value.spaces) {
         writeSpaceState(writer, spacesItem);
@@ -41173,7 +41464,43 @@ export function writeSessionState(writer: WireWriter, value: SessionStateSeed): 
         writer.writePresence(false);
     }
 }
-export const writeSessionStateSeed = writeSessionState;
+
+export function readSessionStateSeed(reader: WireReader): SessionStateSeed {
+    const spaces = reader.readList(() => readSpaceStateSeed(reader));
+    const defaultSpaceId = (reader.readPresence() ? reader.readGuid() : null);
+    const disposableSeedMarker = (reader.readPresence() ? reader.readGuid() : null);
+    const spaceDeletions = reader.readList(() => readSpaceDeletionStateSeed(reader));
+    const appPreferences = (reader.readPresence() ? readAppPreferences(reader) : null);
+    return { spaces, defaultSpaceId, disposableSeedMarker, spaceDeletions, appPreferences };
+}
+export function writeSessionStateSeed(writer: WireWriter, value: SessionStateSeed): void {
+    writer.writeCount(value.spaces.length);
+    for (const spacesItem of value.spaces) {
+        writeSpaceStateSeed(writer, spacesItem);
+    }
+    if (value.defaultSpaceId !== null && value.defaultSpaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.defaultSpaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.disposableSeedMarker !== null && value.disposableSeedMarker !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.disposableSeedMarker);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.spaceDeletions.length);
+    for (const spaceDeletionsItem of value.spaceDeletions) {
+        writeSpaceDeletionStateSeed(writer, spaceDeletionsItem);
+    }
+    if (value.appPreferences !== null && value.appPreferences !== undefined) {
+        writer.writePresence(true);
+        writeAppPreferences(writer, value.appPreferences);
+    } else {
+        writer.writePresence(false);
+    }
+}
 
 export function readSessionTooLarge(reader: WireReader): SessionTooLarge {
     return { $kind: "SessionTooLarge" };
@@ -41339,11 +41666,11 @@ export function writeSetDefaultPageZoom(writer: WireWriter, value: SetDefaultPag
 }
 
 export function readSetDefaultSearch(reader: WireReader): SetDefaultSearch {
-    const provider = readSearchProvider(reader);
+    const provider = readSearchProviderSeed(reader);
     return { $kind: "SetDefaultSearch", provider };
 }
 export function writeSetDefaultSearch(writer: WireWriter, value: SetDefaultSearch): void {
-    writeSearchProvider(writer, value.provider);
+    writeSearchProviderSeed(writer, value.provider);
 }
 
 export function readSetDefaultSpace(reader: WireReader): SetDefaultSpace {
@@ -41451,11 +41778,11 @@ export function writeSetPaletteSourceOffered(writer: WireWriter, value: SetPalet
 }
 
 export function readSetPrivateSearch(reader: WireReader): SetPrivateSearch {
-    const provider = readSearchProvider(reader);
+    const provider = readSearchProviderSeed(reader);
     return { $kind: "SetPrivateSearch", provider };
 }
 export function writeSetPrivateSearch(writer: WireWriter, value: SetPrivateSearch): void {
-    writeSearchProvider(writer, value.provider);
+    writeSearchProviderSeed(writer, value.provider);
 }
 
 export function readSetSearchOption(reader: WireReader): SetSearchOption {
@@ -41630,7 +41957,7 @@ export function writeSetSpaceIdentity(writer: WireWriter, value: SetSpaceIdentit
 export function readSetSpaceSearch(reader: WireReader): SetSpaceSearch {
     const workspaceId = reader.readGuid();
     const spaceId = reader.readGuid();
-    const provider = (reader.readPresence() ? readSearchProvider(reader) : null);
+    const provider = (reader.readPresence() ? readSearchProviderSeed(reader) : null);
     const suggestionsEnabled = (reader.readPresence() ? reader.readBool() : null);
     return { $kind: "SetSpaceSearch", workspaceId, spaceId, provider, suggestionsEnabled };
 }
@@ -41639,7 +41966,7 @@ export function writeSetSpaceSearch(writer: WireWriter, value: SetSpaceSearch): 
     writer.writeGuid(value.spaceId);
     if (value.provider !== null && value.provider !== undefined) {
         writer.writePresence(true);
-        writeSearchProvider(writer, value.provider);
+        writeSearchProviderSeed(writer, value.provider);
     } else {
         writer.writePresence(false);
     }
@@ -41984,6 +42311,7 @@ export function writeSetupDraftSpace(writer: WireWriter, value: SetupDraftSpace)
     } else {
         writer.writePresence(false);
     }
+    writer.writeString(value.shownName);
 }
 
 export function readSetupFailure(reader: WireReader): SetupFailure {
@@ -42150,6 +42478,13 @@ export function writeSetupImportQueue(writer: WireWriter, value: SetupImportQueu
         writeImportSource(writer, sourcesItem);
     }
     writer.writeInt32(value.index);
+    if (value.current !== null && value.current !== undefined) {
+        writer.writePresence(true);
+        writeImportSource(writer, value.current);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.hasMoreAfterCurrent);
 }
 
 export function readSetupImportReview(reader: WireReader): SetupImportReview {
@@ -42196,6 +42531,22 @@ export function writeSetupImportReview(writer: WireWriter, value: SetupImportRev
         writer.writeString(value.browserTitle);
     } else {
         writer.writePresence(false);
+    }
+    writer.writeString(value.title);
+    writer.writeBool(value.hasIncludedSpaces);
+    writer.writeInt32(value.includedTabCount);
+    if (value.nextSpaceId !== null && value.nextSpaceId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.nextSpaceId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.showsLastSpace);
+    writer.writeInt32(value.includedPasswordCount);
+    writer.writeInt32(value.newSpaceCapacity);
+    writer.writeCount(value.extensionInstalls.length);
+    for (const extensionInstallsItem of value.extensionInstalls) {
+        writeImportExtensionInstall(writer, extensionInstallsItem);
     }
 }
 
@@ -42279,6 +42630,12 @@ export function writeSetupReviewSpace(writer: WireWriter, value: SetupReviewSpac
         writer.writeGuid(value.joinsGroupOf);
     } else {
         writer.writePresence(false);
+    }
+    writer.writeString(value.shownName);
+    writer.writeBool(value.bringsPasswords);
+    writer.writeCount(value.broughtExtensions.length);
+    for (const broughtExtensionsItem of value.broughtExtensions) {
+        writeImportExtension(writer, broughtExtensionsItem);
     }
 }
 
@@ -43130,6 +43487,7 @@ export function writeSitePermissionRecordState(writer: WireWriter, value: SitePe
         writer.writePresence(false);
     }
     writeSitePermissionDecision(writer, value.decision);
+    writer.writeString(value.siteName);
 }
 
 export function readSitePermissionScope(reader: WireReader): SitePermissionScope {
@@ -43440,7 +43798,40 @@ export function readSpaceDeletionState(reader: WireReader): SpaceDeletionState {
     const erasing = reader.readList(() => reader.readGuid());
     return { id, spaceId, profileId, erasedProfileIds, successorId, erasing };
 }
-export function writeSpaceDeletionState(writer: WireWriter, value: SpaceDeletionStateSeed): void {
+export function writeSpaceDeletionState(writer: WireWriter, value: SpaceDeletionState): void {
+    writer.writeGuid(value.id);
+    writer.writeGuid(value.spaceId);
+    writer.writeGuid(value.profileId);
+    if (value.erasedProfileIds !== null && value.erasedProfileIds !== undefined) {
+        writer.writePresence(true);
+        writer.writeCount(value.erasedProfileIds.length);
+        for (const erasedProfileIdsValueItem of value.erasedProfileIds) {
+            writer.writeGuid(erasedProfileIdsValueItem);
+        }
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.successorId !== null && value.successorId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.successorId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeCount(value.erasing.length);
+    for (const erasingItem of value.erasing) {
+        writer.writeGuid(erasingItem);
+    }
+}
+
+export function readSpaceDeletionStateSeed(reader: WireReader): SpaceDeletionStateSeed {
+    const id = reader.readGuid();
+    const spaceId = reader.readGuid();
+    const profileId = reader.readGuid();
+    const erasedProfileIds = (reader.readPresence() ? reader.readList(() => reader.readGuid()) : null);
+    const successorId = (reader.readPresence() ? reader.readGuid() : null);
+    return { id, spaceId, profileId, erasedProfileIds, successorId };
+}
+export function writeSpaceDeletionStateSeed(writer: WireWriter, value: SpaceDeletionStateSeed): void {
     writer.writeGuid(value.id);
     writer.writeGuid(value.spaceId);
     writer.writeGuid(value.profileId);
@@ -43460,7 +43851,6 @@ export function writeSpaceDeletionState(writer: WireWriter, value: SpaceDeletion
         writer.writePresence(false);
     }
 }
-export const writeSpaceDeletionStateSeed = writeSpaceDeletionState;
 
 export function readSpaceDeletionSuccessor(reader: WireReader): SpaceDeletionSuccessor {
     const spaceId = reader.readGuid();
@@ -43701,7 +44091,74 @@ export function readSpaceSettings(reader: WireReader): SpaceSettings {
     const requiresAuthentication = reader.readBool();
     return { name, symbol, accent, branding, browsingPreferences, credentialPreferences, accessPolicy, isSavedTabsExpanded, savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt, accessPolicyModifiedAt, separatesPinnedTabs, separatesPinnedTabsModifiedAt, protectionModifiedAt, look, paint, requiresAuthentication };
 }
-export function writeSpaceSettings(writer: WireWriter, value: SpaceSettingsSeed): void {
+export function writeSpaceSettings(writer: WireWriter, value: SpaceSettings): void {
+    writer.writeString(value.name);
+    writer.writeString(value.symbol);
+    writeSpaceAccent(writer, value.accent);
+    if (value.branding !== null && value.branding !== undefined) {
+        writer.writePresence(true);
+        writeSpaceBranding(writer, value.branding);
+    } else {
+        writer.writePresence(false);
+    }
+    writeBrowsingPreferences(writer, value.browsingPreferences);
+    writeCredentialPreferences(writer, value.credentialPreferences);
+    writeSpaceAccessPolicy(writer, value.accessPolicy);
+    writer.writeBool(value.isSavedTabsExpanded);
+    if (value.savedTabsExpansionModifiedAt !== null && value.savedTabsExpansionModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.savedTabsExpansionModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.credentialsEnabledModifiedAt !== null && value.credentialsEnabledModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.credentialsEnabledModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.accessPolicyModifiedAt !== null && value.accessPolicyModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.accessPolicyModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.separatesPinnedTabs);
+    if (value.separatesPinnedTabsModifiedAt !== null && value.separatesPinnedTabsModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.separatesPinnedTabsModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.protectionModifiedAt !== null && value.protectionModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.protectionModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    writeSpaceBranding(writer, value.look);
+    writeSpacePaint(writer, value.paint);
+    writer.writeBool(value.requiresAuthentication);
+}
+
+export function readSpaceSettingsSeed(reader: WireReader): SpaceSettingsSeed {
+    const name = reader.readString();
+    const symbol = reader.readString();
+    const accent = readSpaceAccent(reader);
+    const branding = (reader.readPresence() ? readSpaceBranding(reader) : null);
+    const browsingPreferences = readBrowsingPreferences(reader);
+    const credentialPreferences = readCredentialPreferences(reader);
+    const accessPolicy = readSpaceAccessPolicy(reader);
+    const isSavedTabsExpanded = reader.readBool();
+    const savedTabsExpansionModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const credentialsEnabledModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const accessPolicyModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const separatesPinnedTabs = reader.readBool();
+    const separatesPinnedTabsModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const protectionModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    return { name, symbol, accent, branding, browsingPreferences, credentialPreferences, accessPolicy, isSavedTabsExpanded, savedTabsExpansionModifiedAt, credentialsEnabledModifiedAt, accessPolicyModifiedAt, separatesPinnedTabs, separatesPinnedTabsModifiedAt, protectionModifiedAt };
+}
+export function writeSpaceSettingsSeed(writer: WireWriter, value: SpaceSettingsSeed): void {
     writer.writeString(value.name);
     writer.writeString(value.symbol);
     writeSpaceAccent(writer, value.accent);
@@ -43747,7 +44204,6 @@ export function writeSpaceSettings(writer: WireWriter, value: SpaceSettingsSeed)
         writer.writePresence(false);
     }
 }
-export const writeSpaceSettingsSeed = writeSpaceSettings;
 
 export function readSpaceSettingsChanged(reader: WireReader): SpaceSettingsChanged {
     const workspaceId = reader.readGuid();
@@ -43793,7 +44249,7 @@ export function readSpaceState(reader: WireReader): SpaceState {
     const sidebar = readSidebarOutline(reader);
     return { id, ownProfileId, settings, folders, tabs, splitGroups, archivedTabs, history, membership, profileId, pinOwnerId, sidebar };
 }
-export function writeSpaceState(writer: WireWriter, value: SpaceStateSeed): void {
+export function writeSpaceState(writer: WireWriter, value: SpaceState): void {
     writer.writeGuid(value.id);
     writer.writeGuid(value.ownProfileId);
     writeSpaceSettings(writer, value.settings);
@@ -43823,8 +44279,59 @@ export function writeSpaceState(writer: WireWriter, value: SpaceStateSeed): void
     } else {
         writer.writePresence(false);
     }
+    writer.writeGuid(value.profileId);
+    if (value.pinOwnerId !== null && value.pinOwnerId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.pinOwnerId);
+    } else {
+        writer.writePresence(false);
+    }
+    writeSidebarOutline(writer, value.sidebar);
 }
-export const writeSpaceStateSeed = writeSpaceState;
+
+export function readSpaceStateSeed(reader: WireReader): SpaceStateSeed {
+    const id = reader.readGuid();
+    const ownProfileId = reader.readGuid();
+    const settings = readSpaceSettingsSeed(reader);
+    const folders = reader.readList(() => readFolderStateSeed(reader));
+    const tabs = reader.readList(() => readTabStateSeed(reader));
+    const splitGroups = reader.readList(() => readSplitGroupStateSeed(reader));
+    const archivedTabs = reader.readList(() => readArchivedTabStateSeed(reader));
+    const history = reader.readList(() => readHistoryEntryState(reader));
+    const membership = (reader.readPresence() ? readSpaceMembership(reader) : null);
+    return { id, ownProfileId, settings, folders, tabs, splitGroups, archivedTabs, history, membership };
+}
+export function writeSpaceStateSeed(writer: WireWriter, value: SpaceStateSeed): void {
+    writer.writeGuid(value.id);
+    writer.writeGuid(value.ownProfileId);
+    writeSpaceSettingsSeed(writer, value.settings);
+    writer.writeCount(value.folders.length);
+    for (const foldersItem of value.folders) {
+        writeFolderStateSeed(writer, foldersItem);
+    }
+    writer.writeCount(value.tabs.length);
+    for (const tabsItem of value.tabs) {
+        writeTabStateSeed(writer, tabsItem);
+    }
+    writer.writeCount(value.splitGroups.length);
+    for (const splitGroupsItem of value.splitGroups) {
+        writeSplitGroupStateSeed(writer, splitGroupsItem);
+    }
+    writer.writeCount(value.archivedTabs.length);
+    for (const archivedTabsItem of value.archivedTabs) {
+        writeArchivedTabStateSeed(writer, archivedTabsItem);
+    }
+    writer.writeCount(value.history.length);
+    for (const historyItem of value.history) {
+        writeHistoryEntryState(writer, historyItem);
+    }
+    if (value.membership !== null && value.membership !== undefined) {
+        writer.writePresence(true);
+        writeSpaceMembership(writer, value.membership);
+    } else {
+        writer.writePresence(false);
+    }
+}
 
 export function readSpacesChanged(reader: WireReader): SpacesChanged {
     const workspaceId = reader.readGuid();
@@ -43930,7 +44437,78 @@ export function readSplitGroupState(reader: WireReader): SplitGroupState {
     const displayEmojiIcon = (reader.readPresence() ? reader.readString() : null);
     return { id, customTitle, titleModifiedAt, customIconSymbol, iconModifiedAt, tint, tintModifiedAt, isCollapsed, collapseModifiedAt, displayTitle, displayEmojiIcon };
 }
-export function writeSplitGroupState(writer: WireWriter, value: SplitGroupStateSeed): void {
+export function writeSplitGroupState(writer: WireWriter, value: SplitGroupState): void {
+    writer.writeGuid(value.id);
+    if (value.customTitle !== null && value.customTitle !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.customTitle);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.titleModifiedAt !== null && value.titleModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.titleModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.customIconSymbol !== null && value.customIconSymbol !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.customIconSymbol);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.iconModifiedAt !== null && value.iconModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.iconModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.tint !== null && value.tint !== undefined) {
+        writer.writePresence(true);
+        writeBrandColor(writer, value.tint);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.tintModifiedAt !== null && value.tintModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.tintModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.isCollapsed);
+    if (value.collapseModifiedAt !== null && value.collapseModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.collapseModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.displayTitle !== null && value.displayTitle !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.displayTitle);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.displayEmojiIcon !== null && value.displayEmojiIcon !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.displayEmojiIcon);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readSplitGroupStateSeed(reader: WireReader): SplitGroupStateSeed {
+    const id = reader.readGuid();
+    const customTitle = (reader.readPresence() ? reader.readString() : null);
+    const titleModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const customIconSymbol = (reader.readPresence() ? reader.readString() : null);
+    const iconModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const tint = (reader.readPresence() ? readBrandColor(reader) : null);
+    const tintModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const isCollapsed = reader.readBool();
+    const collapseModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    return { id, customTitle, titleModifiedAt, customIconSymbol, iconModifiedAt, tint, tintModifiedAt, isCollapsed, collapseModifiedAt };
+}
+export function writeSplitGroupStateSeed(writer: WireWriter, value: SplitGroupStateSeed): void {
     writer.writeGuid(value.id);
     if (value.customTitle !== null && value.customTitle !== undefined) {
         writer.writePresence(true);
@@ -43976,7 +44554,6 @@ export function writeSplitGroupState(writer: WireWriter, value: SplitGroupStateS
         writer.writePresence(false);
     }
 }
-export const writeSplitGroupStateSeed = writeSplitGroupState;
 
 export function readSplitGroupsChanged(reader: WireReader): SplitGroupsChanged {
     const workspaceId = reader.readGuid();
@@ -44828,7 +45405,134 @@ export function readTabState(reader: WireReader): TabState {
     const nativeView = (reader.readPresence() ? readNativeView(reader) : null);
     return { id, title, url, nativeContent, savedUrl, symbol, faviconUrl, iconAccent, storedIconMode, placement, folderId, splitGroupId, lastActivatedAt, positionModifiedAt, customTitle, titleModifiedAt, keepsPageLoaded, savedTitle, savedFaviconUrl, savedIconAccent, iconMode, displayTitle, isAwayFromSavedAddress, pageIconIsCurrent, surface, nativeView };
 }
-export function writeTabState(writer: WireWriter, value: TabStateSeed): void {
+export function writeTabState(writer: WireWriter, value: TabState): void {
+    writer.writeGuid(value.id);
+    writer.writeString(value.title);
+    if (value.url !== null && value.url !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.url);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.nativeContent !== null && value.nativeContent !== undefined) {
+        writer.writePresence(true);
+        writeNativeTabContent(writer, value.nativeContent);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.savedUrl !== null && value.savedUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.savedUrl);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeString(value.symbol);
+    if (value.faviconUrl !== null && value.faviconUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.faviconUrl);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.iconAccent !== null && value.iconAccent !== undefined) {
+        writer.writePresence(true);
+        writeTabIconAccent(writer, value.iconAccent);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.storedIconMode !== null && value.storedIconMode !== undefined) {
+        writer.writePresence(true);
+        writeTabIconMode(writer, value.storedIconMode);
+    } else {
+        writer.writePresence(false);
+    }
+    writeTabPlacement(writer, value.placement);
+    if (value.folderId !== null && value.folderId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.folderId);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.splitGroupId !== null && value.splitGroupId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.splitGroupId);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeDate(value.lastActivatedAt);
+    if (value.positionModifiedAt !== null && value.positionModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.positionModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.customTitle !== null && value.customTitle !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.customTitle);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.titleModifiedAt !== null && value.titleModifiedAt !== undefined) {
+        writer.writePresence(true);
+        writer.writeDate(value.titleModifiedAt);
+    } else {
+        writer.writePresence(false);
+    }
+    writer.writeBool(value.keepsPageLoaded);
+    if (value.savedTitle !== null && value.savedTitle !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.savedTitle);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.savedFaviconUrl !== null && value.savedFaviconUrl !== undefined) {
+        writer.writePresence(true);
+        writer.writeString(value.savedFaviconUrl);
+    } else {
+        writer.writePresence(false);
+    }
+    if (value.savedIconAccent !== null && value.savedIconAccent !== undefined) {
+        writer.writePresence(true);
+        writeTabIconAccent(writer, value.savedIconAccent);
+    } else {
+        writer.writePresence(false);
+    }
+    writeTabIconMode(writer, value.iconMode);
+    writer.writeString(value.displayTitle);
+    writer.writeBool(value.isAwayFromSavedAddress);
+    writer.writeBool(value.pageIconIsCurrent);
+    writeTabSurface(writer, value.surface);
+    if (value.nativeView !== null && value.nativeView !== undefined) {
+        writer.writePresence(true);
+        writeNativeView(writer, value.nativeView);
+    } else {
+        writer.writePresence(false);
+    }
+}
+
+export function readTabStateSeed(reader: WireReader): TabStateSeed {
+    const id = reader.readGuid();
+    const title = reader.readString();
+    const url = (reader.readPresence() ? reader.readString() : null);
+    const nativeContent = (reader.readPresence() ? readNativeTabContent(reader) : null);
+    const savedUrl = (reader.readPresence() ? reader.readString() : null);
+    const symbol = reader.readString();
+    const faviconUrl = (reader.readPresence() ? reader.readString() : null);
+    const iconAccent = (reader.readPresence() ? readTabIconAccent(reader) : null);
+    const storedIconMode = (reader.readPresence() ? readTabIconMode(reader) : null);
+    const placement = readTabPlacement(reader);
+    const folderId = (reader.readPresence() ? reader.readGuid() : null);
+    const splitGroupId = (reader.readPresence() ? reader.readGuid() : null);
+    const lastActivatedAt = reader.readDate();
+    const positionModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const customTitle = (reader.readPresence() ? reader.readString() : null);
+    const titleModifiedAt = (reader.readPresence() ? reader.readDate() : null);
+    const keepsPageLoaded = reader.readBool();
+    const savedTitle = (reader.readPresence() ? reader.readString() : null);
+    const savedFaviconUrl = (reader.readPresence() ? reader.readString() : null);
+    const savedIconAccent = (reader.readPresence() ? readTabIconAccent(reader) : null);
+    return { id, title, url, nativeContent, savedUrl, symbol, faviconUrl, iconAccent, storedIconMode, placement, folderId, splitGroupId, lastActivatedAt, positionModifiedAt, customTitle, titleModifiedAt, keepsPageLoaded, savedTitle, savedFaviconUrl, savedIconAccent };
+}
+export function writeTabStateSeed(writer: WireWriter, value: TabStateSeed): void {
     writer.writeGuid(value.id);
     writer.writeString(value.title);
     if (value.url !== null && value.url !== undefined) {
@@ -44920,7 +45624,6 @@ export function writeTabState(writer: WireWriter, value: TabStateSeed): void {
         writer.writePresence(false);
     }
 }
-export const writeTabStateSeed = writeTabState;
 
 export function readTabToFolderChoice(reader: WireReader): TabToFolderChoice {
     const workspaceId = reader.readGuid();
