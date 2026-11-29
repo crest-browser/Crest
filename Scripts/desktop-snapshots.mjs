@@ -2233,6 +2233,7 @@ class SceneCatalog {
         list.push(...this.siteControlsListingScenes());
         list.push(...this.peekSwitcherAndPreviewScenes());
         list.push(...this.spacePrivacySettingsScenes());
+        list.push(...this.shellReadingScenes());
         return list;
     }
 
@@ -4519,6 +4520,163 @@ class SceneCatalog {
                 "the private Space's extension refusal",
             );
         });
+    }
+
+    /**
+     * Pins About's software updates, General's default browser and the
+     * window's notices against the shell's readings, which the stand-in
+     * (`ShellSnapshotFixture`) gives a development window: each step an
+     * installed build's updater reaches, each answer Windows gives about the
+     * default browser, a copy the clipboard refused, and a native notice.
+     */
+    shellReadingScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const notice = ".notices .notice";
+        const status = `${settings} [data-testid="default-browser-status"]`;
+        const fixture = "globalThis.crestShellSnapshotFixture";
+        const button = (title) =>
+            `[...document.querySelectorAll('${settings} button')].find((candidate) => candidate.textContent.trim() === ${JSON.stringify(title)})`;
+        const rowTitled = (title) =>
+            `[...document.querySelectorAll('${settings} .settings-row-title')].some((row) => row.textContent.trim() === ${JSON.stringify(title)})`;
+        const tell = (page, call) => page.evaluate(`${fixture}.${call}`);
+        const press = async (page, title) => {
+            await page.waitForCondition(`(${button(title)})?.disabled === false`, 5000, `"${title}" enabled`);
+            await page.clickElement(button(title), `button "${title}"`);
+        };
+        // The spinner turns forever; it stands still where it starts, so two captures agree.
+        const stillSpinners = (page) =>
+            page.evaluate(`document.getAnimations()
+                .filter((animation) => animation.animationName === "settings-spin")
+                .forEach((animation) => {
+                    animation.pause();
+                    animation.currentTime = 0;
+                })`);
+        const step = (page, title) =>
+            page.waitForCondition(rowTitled(title), 5000, `the update step "${title}"`);
+        const reading = (page, title, offered) =>
+            page.waitForCondition(
+                `document.querySelector(${JSON.stringify(status)})?.textContent.trim() === ${JSON.stringify(title)} && Boolean(${button("Open Settings…")}) === ${offered}`,
+                5000,
+                `the default browser reading "${title}"`,
+            );
+        const check = async (page, answer, title, offered) => {
+            await tell(page, `answerDefaultBrowser(${JSON.stringify(answer)})`);
+            await page.clickSelector('[data-testid="check-default-browser-status"]');
+            await reading(page, title, offered);
+        };
+        const noticeSaying = (page, text) =>
+            page.waitForCondition(
+                `document.querySelector(${JSON.stringify(notice)})?.textContent.trim() === ${JSON.stringify(text)}`,
+                5000,
+                `the notice "${text}"`,
+            );
+        const noticeGone = (page) =>
+            page.waitForCondition(`!document.querySelector(${JSON.stringify(notice)})`, 10_000, "the notice gone");
+
+        return [
+            ...this.promptScenePair("update-installed-idle", settings, async (page) => {
+                await page.evaluate(`localStorage.removeItem("crest.softwareUpdates.lastCheck")`);
+                await this.restartInterface(page, ["shellSnapshotFixture"]);
+                await page.waitForSelector(".browser-window");
+                await this.clearPracticeTabs(page);
+                await this.openFixtureTab(page, url, host);
+                await this.choosePromptPaletteRow(page, "General");
+                await page.waitForSelector(settings);
+                await this.selectSettingsNav(page, "About");
+                await page.waitForCondition(`(${button("Check for Updates…")})?.disabled === false`, 5000, "an installed build checks");
+            }),
+            ...this.promptScenePair("update-available-notice", notice, async (page) => {
+                await tell(page, `offer("0.11.95", 1095)`);
+                // Turning automatic checks back on checks at once when none has run within the hour.
+                await page.clickElement(this.settingsSwitchLocator("Check for updates automatically"), "automatic checks off");
+                await page.clickElement(this.settingsSwitchLocator("Check for updates automatically"), "automatic checks on");
+                await noticeSaying(page, "Crest 0.11.95 is available in Settings › About");
+                await step(page, "Update Available");
+            }),
+            ...this.promptScenePair("update-available", settings, async (page) => {
+                await noticeGone(page);
+            }),
+            ...this.promptScenePair("update-downloading", settings, async (page) => {
+                await tell(page, "holdInstall(262144, 1048576)");
+                await press(page, "Download and Install");
+                await step(page, "Downloading Update");
+                await page.waitForCondition(
+                    `document.querySelector('${settings} progress')?.value === 0.25`,
+                    5000,
+                    "a quarter downloaded",
+                );
+            }),
+            ...this.promptScenePair("update-install-refused", settings, async (page) => {
+                await tell(page, `releaseInstall({ result: "failed", reason: "signature" })`);
+                await step(page, "Update Check Failed");
+            }),
+            ...this.promptScenePair("update-check-unreachable", settings, async (page) => {
+                await press(page, "Dismiss");
+                await tell(page, "unreachable()");
+                await press(page, "Check for Updates…");
+                await step(page, "Update Check Failed");
+            }),
+            ...this.promptScenePair("update-checking", settings, async (page) => {
+                await press(page, "Dismiss");
+                await tell(page, "upToDate()");
+                await tell(page, "holdFeed()");
+                await press(page, "Check for Updates…");
+                await step(page, "Checking for Updates");
+                await stillSpinners(page);
+            }),
+            ...this.promptScenePair("update-up-to-date", settings, async (page) => {
+                await tell(page, "releaseFeed()");
+                await step(page, "Crest Is Up to Date");
+            }),
+            ...this.promptScenePair("update-installing", settings, async (page) => {
+                await press(page, "Dismiss");
+                await tell(page, `offer("0.11.95", 1095)`);
+                await tell(page, `releaseInstall({ result: "installing" })`);
+                await press(page, "Check for Updates…");
+                await step(page, "Update Available");
+                await press(page, "Download and Install");
+                await step(page, "Installing Update");
+                await stillSpinners(page);
+            }),
+            ...this.promptScenePair("default-browser-unavailable", settings, async (page) => {
+                await this.selectSettingsNav(page, "General");
+                await reading(page, "Unavailable", false);
+            }),
+            ...this.promptScenePair("default-browser-is-default", settings, async (page) => {
+                await check(page, "isDefault", "Crest", false);
+            }),
+            ...this.promptScenePair("default-browser-another-browser", settings, async (page) => {
+                await check(page, "notDefault", "Another browser", true);
+            }),
+            ...this.promptScenePair("default-browser-unregistered", settings, async (page) => {
+                await check(page, "unregistered", "Unavailable", false);
+            }),
+            ...this.promptScenePair("default-browser-cannot-tell", settings, async (page) => {
+                await check(page, "unknown", "Unavailable", true);
+            }),
+            ...this.promptScenePair("notice-unavailable-feature", notice, async (page) => {
+                await this.closeSettingsToTab(page, host);
+                await tell(page, "unavailable(5)");
+                await noticeSaying(page, "The eye dropper is not available in Crest yet.");
+            }),
+            ...this.promptScenePair("notice-unavailable-unknown", notice, async (page) => {
+                await noticeGone(page);
+                await tell(page, "unavailable(99)");
+                await noticeSaying(page, "This is not available in Crest yet.");
+            }),
+            new Scene("notice-copy-refused", ColorScheme.light, async (page) => {
+                await noticeGone(page);
+                await page.evaluate(`Object.defineProperty(navigator.clipboard, "writeText", {
+                    configurable: true,
+                    value: async () => { throw new DOMException("The clipboard refused the text.", "NotAllowedError"); },
+                })`);
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlShiftC]);
+                const seen = await page.evaluate("document.documentElement.dataset.snapshotNotices");
+                if (seen) throw new Error(`A copy the clipboard refused showed "${seen}".`);
+            }),
+        ];
     }
 
     /** Chooses an exact palette action, keeping the browser's own shortcuts out of the scene. */

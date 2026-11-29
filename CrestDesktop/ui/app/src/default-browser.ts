@@ -2,6 +2,9 @@ import type { DefaultBrowserState, ShellTransport } from "@crest/core-client";
 
 import { reader } from "./reactive";
 
+/** What the default-browser check reads from the shell: Windows' answer, and the way to its Settings. */
+export type DefaultBrowserSystem = Pick<ShellTransport, "defaultBrowser" | "openDefaultApps">;
+
 /** BrowserDefaultBrowserStatus: what the system says about whether Crest opens links. */
 export interface DefaultBrowserStatus {
     readonly title: string;
@@ -70,7 +73,7 @@ export function defaultBrowserStatus(state: DefaultBrowserState | null): Default
  * A view subscribes while it shows the row; the first subscriber checks.
  */
 export class DefaultBrowserCheck {
-    readonly #shell: ShellTransport | null;
+    readonly #shell: DefaultBrowserSystem | null;
     readonly #listeners = new Set<() => void>();
     #status = notChecked;
     #checking = true;
@@ -78,7 +81,7 @@ export class DefaultBrowserCheck {
     #generation = 0;
     #version = 0;
 
-    constructor(shell: ShellTransport | null) {
+    constructor(shell: DefaultBrowserSystem | null) {
         this.#shell = shell;
     }
 

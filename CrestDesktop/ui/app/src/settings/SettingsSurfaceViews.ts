@@ -80,7 +80,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.menus = menus;
         this.commits = commits;
         this.spaceOf = spaceOf;
-        this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell);
+        this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell ?? session.engine?.shellStandIn ?? null);
         this.routes = new LinkRoutes(session);
         this.paletteSectionList = new PaletteSections(session);
         this.filterLists = new FilterListsModel(session);

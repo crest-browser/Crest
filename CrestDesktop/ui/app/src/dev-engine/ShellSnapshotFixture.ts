@@ -1,0 +1,229 @@
+import type {
+    DefaultBrowserState,
+    ShellNoticeKind,
+    ShellTransport,
+    ShellUpdateInstall,
+    ShellUpdateSettings,
+} from "@crest/core-client";
+
+import type { DevEngine } from "./DevEngine";
+
+// #region Types
+
+/** What the snapshot harness reads from the fixture it asked for. */
+interface ShellSnapshotFixtureHost {
+    crestShellSnapshotFixture?: ShellSnapshotFixture;
+}
+
+/**
+ * The shell's readings a development window has no shell to give: an
+ * installed build's update settings, its feed and installer, the system's
+ * default-browser answer, and the shell's notices.
+ */
+export type ShellStandIn = Pick<
+    ShellTransport,
+    | "updateSettings"
+    | "updateFeed"
+    | "installUpdate"
+    | "onUpdateProgress"
+    | "defaultBrowser"
+    | "openDefaultApps"
+    | "onUnavailable"
+    | "onNotice"
+>;
+
+/** What the next feed request answers: its text, nothing, or nothing yet. */
+interface FeedReply {
+    readonly text: string | null;
+    readonly holds: boolean;
+}
+
+// #endregion
+
+/**
+ * Stands in for the readings Crest's shell gives a window, for the desktop
+ * snapshot harness alone: what an installed build's update.json says, what
+ * its feed and installer answer, what Windows says about the default
+ * browser, and a native "unavailable" notice. Each enters exactly where the
+ * shell's own value enters, so the interface is driven as an installed
+ * Crest drives it; the fixture sets no interface state. Loaded only when
+ * the session's address asks for it.
+ */
+export class ShellSnapshotFixture implements ShellStandIn {
+    // #region Static Variables
+
+    /** The installed build the fixture reports, as packaging writes update.json. */
+    private static readonly installed: ShellUpdateSettings = Object.freeze({
+        version: "0.11.90",
+        build: 1090,
+        channel: "development",
+        feedBase: "https://updates.invalid/",
+    });
+
+    private static readonly sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";
+
+    // #endregion
+
+    // #region Variables
+
+    /** Called by the window's notices, as the shell calls them. */
+    public onUnavailable: ((feature: number) => void) | undefined;
+    public onNotice: ((message: string, kind: ShellNoticeKind) => void) | undefined;
+    public onUpdateProgress: ((received: number, total: number) => void) | undefined;
+
+    private feed: FeedReply;
+    private heldFeed: ((text: string | null) => void) | null;
+    private heldInstall: ((outcome: ShellUpdateInstall) => void) | null;
+    private progress: readonly [received: number, total: number] | null;
+    private outcome: ShellUpdateInstall | null;
+    private defaultBrowserAnswer: DefaultBrowserState | null;
+
+    // #endregion
+
+    // #region Constructors
+
+    private constructor() {
+        this.onUnavailable = undefined;
+        this.onNotice = undefined;
+        this.onUpdateProgress = undefined;
+        this.feed = { text: ShellSnapshotFixture.appcast([]), holds: false };
+        this.heldFeed = null;
+        this.heldInstall = null;
+        this.progress = null;
+        this.outcome = null;
+        this.defaultBrowserAnswer = null;
+    }
+
+    // #endregion
+
+    // #region Actions - Binding
+
+    /** Stands in for the shell of the development engine's window, and shows itself to the harness. */
+    public static install(development: DevEngine): ShellSnapshotFixture {
+        const fixture = new ShellSnapshotFixture();
+        development.shellStandIn = fixture;
+        (globalThis as ShellSnapshotFixtureHost).crestShellSnapshotFixture = fixture;
+        return fixture;
+    }
+
+    // #endregion
+
+    // #region Actions - Updates
+
+    /** The installed build's update settings. */
+    public updateSettings(): Promise<ShellUpdateSettings | null> {
+        return Promise.resolve(ShellSnapshotFixture.installed);
+    }
+
+    /** The feed's text, as the next check finds it. */
+    public updateFeed(_name: string): Promise<string | null> {
+        const reply = this.feed;
+        if (!reply.holds) return Promise.resolve(reply.text);
+        return new Promise((resolve) => {
+            this.heldFeed = resolve;
+        });
+    }
+
+    /** Downloads nothing: reports the progress it was told to and answers the outcome it was told to. */
+    public installUpdate(_url: string, _length: number, _signature: string): Promise<ShellUpdateInstall> {
+        const progress = this.progress;
+        if (progress) this.onUpdateProgress?.(progress[0], progress[1]);
+        const outcome = this.outcome;
+        if (outcome) return Promise.resolve(outcome);
+        return new Promise((resolve) => {
+            this.heldInstall = resolve;
+        });
+    }
+
+    /** The next check finds `version`, build `build`, for Windows. */
+    public offer(version: string, build: number): void {
+        this.feed = { text: ShellSnapshotFixture.appcast([[version, build]]), holds: false };
+    }
+
+    /** The next check finds nothing newer than the installed build. */
+    public upToDate(): void {
+        this.feed = { text: ShellSnapshotFixture.appcast([["0.11.80", 1080]]), holds: false };
+    }
+
+    /** The next check reaches no feed. */
+    public unreachable(): void {
+        this.feed = { text: null, holds: false };
+    }
+
+    /** The next check waits until `releaseFeed`. */
+    public holdFeed(): void {
+        this.feed = { text: this.feed.text, holds: true };
+    }
+
+    /** Answers the waiting check with what the feed now says, and stops holding the next. */
+    public releaseFeed(): void {
+        const resolve = this.heldFeed;
+        this.feed = { text: this.feed.text, holds: false };
+        this.heldFeed = null;
+        resolve?.(this.feed.text);
+    }
+
+    /** The next install reports `received` of `total` bytes and waits until `releaseInstall`. */
+    public holdInstall(received: number, total: number): void {
+        this.progress = [received, total];
+        this.outcome = null;
+    }
+
+    /** Answers the waiting install, and every later one, with `outcome`. */
+    public releaseInstall(outcome: ShellUpdateInstall): void {
+        const resolve = this.heldInstall;
+        this.outcome = outcome;
+        this.progress = null;
+        this.heldInstall = null;
+        resolve?.(outcome);
+    }
+
+    // #endregion
+
+    // #region Actions - Default Browser
+
+    /** What Windows answers the next check, or null where the engine cannot ask. */
+    public answerDefaultBrowser(answer: DefaultBrowserState | null): void {
+        this.defaultBrowserAnswer = answer;
+    }
+
+    public defaultBrowser(): Promise<DefaultBrowserState | null> {
+        return Promise.resolve(this.defaultBrowserAnswer);
+    }
+
+    public openDefaultApps(): Promise<boolean> {
+        return Promise.resolve(true);
+    }
+
+    // #endregion
+
+    // #region Actions - Notices
+
+    /** Reports, as the shell does, that Chromium would have shown the feature numbered `feature`. */
+    public unavailable(feature: number): void {
+        this.onUnavailable?.(feature);
+    }
+
+    // #endregion
+
+    // #region Actions - Feed
+
+    /** A Sparkle feed listing each release in `releases` for Windows, as the release workflow writes one. */
+    private static appcast(releases: readonly (readonly [version: string, build: number])[]): string {
+        const items = releases.map(
+            ([version, build]) => `<item>
+    <title>Crest ${version}</title>
+    <sparkle:version>${build}</sparkle:version>
+    <sparkle:shortVersionString>${version}</sparkle:shortVersionString>
+    <enclosure url="https://updates.invalid/Crest-${version}-Setup.exe" length="1048576" sparkle:os="windows"
+        sparkle:edSignature="AAAA" type="application/octet-stream"/>
+</item>`,
+        );
+        return `<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="${ShellSnapshotFixture.sparkle}"><channel><title>Crest</title>
+${items.join("\n")}
+</channel></rss>`;
+    }
+
+    // #endregion
+}

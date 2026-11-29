@@ -633,7 +633,7 @@
                             {/if}
                             <ArtworkCreditsSheet questions={spaceQuestions} />
                             <QuestionSheets questions={windowQuestions} />
-                            <Notices {shell} />
+                            <Notices shell={shell ?? session.engine?.shellStandIn ?? null} />
                         </div>
                     {/if}
                 {/snippet}

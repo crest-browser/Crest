@@ -19,6 +19,7 @@ import { DevPageRequests } from "./DevPageRequests";
 import { DevTransport } from "./DevTransport";
 import { FindSnapshotFixture } from "./FindSnapshotFixture";
 import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
+import type { ShellStandIn } from "./ShellSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
 
 /**
@@ -72,6 +73,12 @@ export class DevEngine implements EngineBindingHandler {
     /** Extra engine readings requested by the Site Controls snapshot session. */
     public siteControlsSnapshot?: SiteControlsSnapshotFixture;
 
+    /**
+     * What stands in for the shell's readings in a snapshot session that asked
+     * for it (`ShellSnapshotFixture`), null in every other session.
+     */
+    public shellStandIn: ShellStandIn | null;
+
     /** The pages the engine holds, by identity, which page cards show as frames. */
     public get pages(): ReadonlyMap<string, DevPage> {
         return this.held;
@@ -97,6 +104,7 @@ export class DevEngine implements EngineBindingHandler {
             : null;
         this.commands = new DevEngineCommands(this);
         this.requests = new DevPageRequests(this);
+        this.shellStandIn = null;
     }
 
     // #endregion

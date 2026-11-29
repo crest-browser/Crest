@@ -183,6 +183,11 @@ export async function boot(bridgeUrl: string): Promise<Session> {
             const { SiteControlsSnapshotFixture } = await import("./dev-engine/SiteControlsSnapshotFixture");
             engine.siteControlsSnapshot = new SiteControlsSnapshotFixture(engine);
         }
+        // Only the snapshot harness loads the stand-in for the shell's readings.
+        if (engine && address.has("shellSnapshotFixture")) {
+            const { ShellSnapshotFixture } = await import("./dev-engine/ShellSnapshotFixture");
+            ShellSnapshotFixture.install(engine);
+        }
         // The development engine answers what the interface asks its pages
         // directly, opens the workspace the address asks for, and holds back
         // what the core sends by the delay the address asks for; the
@@ -289,6 +294,8 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         // An installed Crest updates itself; the launch's window checks on schedule.
         void softwareUpdates.start(shell, launches);
     }
+    // A snapshot session's stand-in reports an installed build, whose updates it answers.
+    if (engine?.shellStandIn) void softwareUpdates.start(engine.shellStandIn, false);
     // A window that dims Space colors in the dark draws its first frame with the dimmed paints in.
     const paints = new SpacePaints({ core, shell, appearance, workspaceId: workspace.workspaceId });
     await paints.whenReady();

@@ -38,7 +38,7 @@
      * still showing, each going by itself once it has been up long enough to
      * read.
      */
-    let { shell }: { shell: ShellTransport | null } = $props();
+    let { shell }: { shell: Pick<ShellTransport, "onNotice" | "onUnavailable"> | null } = $props();
 
     let notice = $state<ShownNotice | null>(null);
     let next = 0;

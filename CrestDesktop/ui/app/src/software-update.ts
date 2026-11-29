@@ -50,6 +50,9 @@ export const updateChannels: readonly UpdateChannel[] = [
 /** The channels an installed build can follow: those whose Windows feed releases publish. */
 export const offeredChannels: readonly UpdateChannel[] = updateChannels.filter((channel) => channel.published);
 
+/** What the updates read from the shell: the installed build's settings, its feeds, and the installer. */
+export type UpdateShell = Pick<ShellTransport, "updateSettings" | "updateFeed" | "installUpdate" | "onUpdateProgress">;
+
 /** An update the feed offers: its version, build, installer and the installer's length and signature. */
 export interface AvailableUpdate {
     readonly version: string;
@@ -143,7 +146,7 @@ function store(key: string, value: string) {
  * signed with, and runs its installer, which opens Crest again.
  */
 export class SoftwareUpdates {
-    #shell: ShellTransport | null = null;
+    #shell: UpdateShell | null = null;
     #settings: ShellUpdateSettings | null = null;
     #phase: UpdatePhase = { name: "idle" };
     #listeners = new Set<() => void>();
@@ -184,7 +187,7 @@ export class SoftwareUpdates {
     }
 
     /** Reads this build's update settings from the engine; `automatic` starts the scheduled checks. */
-    async start(shell: ShellTransport, automatic: boolean) {
+    async start(shell: UpdateShell, automatic: boolean) {
         this.#shell = shell;
         this.#settings = await shell.updateSettings().catch(() => null);
         shell.onUpdateProgress = (received, total) => {
