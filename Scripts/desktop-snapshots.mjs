@@ -1816,7 +1816,7 @@ class SceneCatalog {
             const peek = '[role="dialog"].peek-stack';
             const links = {
                 /**
-                 * Opens the row's menu where it is the core-described page's listbox; the hand-drawn page's
+                 * Opens the row's menu where it is the core-described page's own; the hand-drawn page's
                  * native menu opens outside the page, where no capture sees it, so that page is left as it is.
                  */
                 async openMenu(page, title) {
@@ -1825,14 +1825,9 @@ class SceneCatalog {
                     await page.waitUntilIdle();
                 },
                 async closeMenu(page) {
-                    const open = await page.evaluate(`Boolean(document.querySelector('.settings-select-menu[role="listbox"]'))`);
+                    const open = await page.evaluate(`Boolean(document.querySelector('[role="menu"]'))`);
                     if (!open) return;
-                    await page.press(KeySpec.escape);
-                    await page.waitForCondition(
-                        `!document.querySelector('.settings-select-menu[role="listbox"]')`,
-                        5000,
-                        "menu closed",
-                    );
+                    await settingsPage.closeMenu(page);
                     await page.waitUntilIdle();
                 },
                 /** Drags the slider's thumb from where it rests to `fraction` of its track, as a pointer does. */
