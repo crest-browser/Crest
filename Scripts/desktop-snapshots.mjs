@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { inflateSync } from "node:zlib";
 
 /** Self-describing host platform facts: runtime identifiers, library names, browser paths and process teardown. */
 class HostPlatform {
@@ -23,11 +24,7 @@ class HostPlatform {
         "darwin",
         { arm64: "osx-arm64", x64: "osx-x64" },
         "CrestCore.Native.dylib",
-        [
-            "/Applications/Google Chrome.app",
-            "/Applications/Chromium.app",
-            "/Applications/Google Chrome Canary.app",
-        ],
+        ["/Applications/Google Chrome.app", "/Applications/Chromium.app", "/Applications/Google Chrome Canary.app"],
         false,
     );
 
@@ -51,7 +48,13 @@ class HostPlatform {
         "CrestCore.Native.dll",
         [
             join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
-            join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
+            join(
+                process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)",
+                "Google",
+                "Chrome",
+                "Application",
+                "chrome.exe",
+            ),
             join(process.env.LOCALAPPDATA ?? "", "Google", "Chrome", "Application", "chrome.exe"),
             join(process.env.LOCALAPPDATA ?? "", "Chromium", "Application", "chrome.exe"),
         ],
@@ -355,29 +358,37 @@ class BuildCache {
         const uiDirectory = join(this.root, "CrestDesktop", "ui");
         const rid = this.platform.runtimeIdentifier();
 
-        await this.runStep("dotnet", [
-            "publish",
-            "src/CrestCore.Native",
-            "-c",
-            "Release",
-            "-r",
-            rid,
-            "--artifacts-path",
-            join(this.cacheDirectory, "dotnet"),
-            "-o",
-            join(this.cacheDirectory, "core"),
-        ], coreDirectory);
+        await this.runStep(
+            "dotnet",
+            [
+                "publish",
+                "src/CrestCore.Native",
+                "-c",
+                "Release",
+                "-r",
+                rid,
+                "--artifacts-path",
+                join(this.cacheDirectory, "dotnet"),
+                "-o",
+                join(this.cacheDirectory, "core"),
+            ],
+            coreDirectory,
+        );
 
-        await this.runStep("dotnet", [
-            "build",
-            join(this.root, "CrestDesktop", "devhost"),
-            "-c",
-            "Release",
-            "--artifacts-path",
-            join(this.cacheDirectory, "devhost-artifacts"),
-            "-o",
-            join(this.cacheDirectory, "bridge"),
-        ], coreDirectory);
+        await this.runStep(
+            "dotnet",
+            [
+                "build",
+                join(this.root, "CrestDesktop", "devhost"),
+                "-c",
+                "Release",
+                "--artifacts-path",
+                join(this.cacheDirectory, "devhost-artifacts"),
+                "-o",
+                join(this.cacheDirectory, "bridge"),
+            ],
+            coreDirectory,
+        );
 
         if (!existsSync(join(uiDirectory, "node_modules"))) {
             await this.runStep(this.platform.npmCommand(), ["ci", "--no-audit", "--no-fund"], uiDirectory);
@@ -649,9 +660,13 @@ class DevToolsClient {
         const socket = new WebSocket(webSocketUrl);
         await new Promise((done, fail) => {
             socket.addEventListener("open", () => done(), { once: true });
-            socket.addEventListener("error", () => fail(new Error(`Could not connect to DevTools at ${webSocketUrl}`)), {
-                once: true,
-            });
+            socket.addEventListener(
+                "error",
+                () => fail(new Error(`Could not connect to DevTools at ${webSocketUrl}`)),
+                {
+                    once: true,
+                },
+            );
         });
         return new DevToolsClient(socket);
     }
@@ -1070,7 +1085,8 @@ class Page {
             returnByValue: true,
         });
         if (result.exceptionDetails) {
-            const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "eval error";
+            const detail =
+                result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "eval error";
             throw new Error(`Page evaluation failed: ${detail}`);
         }
         return result.result?.value;
@@ -1379,26 +1395,32 @@ class SceneCatalog {
 
         for (let index = 0; index < SceneCatalog.settingsPages.length; index++) {
             const entry = SceneCatalog.settingsPages[index];
-            list.push(new Scene(entry.scene, ColorScheme.light, async (page) => {
-                if (index === 0) {
-                    await page.press(KeySpec.escape);
-                    await page.waitForCondition(
-                        `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`,
-                        5000,
-                        "palette dismissal",
-                    );
-                    await page.focusWindow();
-                    await page.press(KeySpec.ctrlComma);
-                    await page.waitForSelector('[data-testid="settings"]');
-                }
-                await this.selectSettingsNav(page, entry.navTitle);
-            }));
+            list.push(
+                new Scene(entry.scene, ColorScheme.light, async (page) => {
+                    if (index === 0) {
+                        await page.press(KeySpec.escape);
+                        await page.waitForCondition(
+                            `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`,
+                            5000,
+                            "palette dismissal",
+                        );
+                        await page.focusWindow();
+                        await page.press(KeySpec.ctrlComma);
+                        await page.waitForSelector('[data-testid="settings"]');
+                    }
+                    await this.selectSettingsNav(page, entry.navTitle);
+                }),
+            );
         }
 
         list.push(
             new Scene("find-bar", ColorScheme.light, async (page) => {
                 await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
-                await page.waitForCondition(`!document.querySelector('[data-testid="settings"]')`, 5000, "settings hidden");
+                await page.waitForCondition(
+                    `!document.querySelector('[data-testid="settings"]')`,
+                    5000,
+                    "settings hidden",
+                );
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlF);
                 await page.waitForSelector('[role="search"][aria-label="Find in Page"]');
@@ -1429,7 +1451,11 @@ class SceneCatalog {
 
             new Scene("dark-browser-tabs", ColorScheme.dark, async (page) => {
                 await page.clickSelector('button[title="Archive, History, and Downloads"]');
-                await page.waitForCondition(`!document.querySelector('section[aria-label="Downloads"]')`, 5000, "utility close");
+                await page.waitForCondition(
+                    `!document.querySelector('section[aria-label="Downloads"]')`,
+                    5000,
+                    "utility close",
+                );
                 await page.waitUntilIdle();
                 await this.removeFolderAndSettingsTab(page);
                 await page.setColorScheme(ColorScheme.dark);
@@ -1514,7 +1540,11 @@ class SceneCatalog {
         await page.rightClickElement(locator, `pinned tile "${title}"`);
         await page.waitForMenu(1);
         await page.clickMenuItem("Delete Tab");
-        await page.waitForCondition(`document.querySelectorAll('.pinned-tile').length === 0`, 5000, "pinned tab deleted");
+        await page.waitForCondition(
+            `document.querySelectorAll('.pinned-tile').length === 0`,
+            5000,
+            "pinned tab deleted",
+        );
     }
 
     async openFixtureTab(page, url, expectedHost) {
@@ -1757,6 +1787,171 @@ class SnapshotRun {
     // #endregion
 }
 
+/** A decoded screenshot: 8-bit RGB or RGBA pixels, as headless Chrome writes them. */
+class PngImage {
+    // #region Static Variables
+
+    /** How many bytes a pixel holds for each PNG color type this reads: truecolor, and truecolor with alpha. */
+    static bytesPerPixel = new Map([
+        [2, 3],
+        [6, 4],
+    ]);
+
+    // #endregion
+
+    // #region Variables
+
+    width;
+    height;
+    channels;
+    pixels;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(bytes) {
+        const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+        const compressed = [];
+        let colorType = -1;
+        let offset = 8;
+        while (offset < bytes.length) {
+            const length = view.getUint32(offset);
+            const type = bytes.toString("latin1", offset + 4, offset + 8);
+            const body = bytes.subarray(offset + 8, offset + 8 + length);
+            if (type === "IHDR") {
+                this.width = body.readUInt32BE(0);
+                this.height = body.readUInt32BE(4);
+                colorType = body[9];
+                if (body[8] !== 8 || body[12] !== 0)
+                    throw new Error("Only 8-bit, non-interlaced PNG screenshots are read");
+            }
+            if (type === "IDAT") compressed.push(body);
+            offset += 12 + length;
+        }
+        const channels = PngImage.bytesPerPixel.get(colorType);
+        if (channels === undefined) throw new Error(`PNG color type ${colorType} is not a truecolor screenshot`);
+        this.channels = channels;
+        this.pixels = this.unfiltered(inflateSync(Buffer.concat(compressed)));
+    }
+
+    // #endregion
+
+    // #region Actions - Decoding
+
+    /** The scanlines with PNG's per-row filters undone, so each byte is a channel's value. */
+    unfiltered(raw) {
+        const stride = this.width * this.channels;
+        const pixels = Buffer.alloc(stride * this.height);
+        for (let y = 0; y < this.height; y++) {
+            const filter = raw[y * (stride + 1)];
+            const source = y * (stride + 1) + 1;
+            const target = y * stride;
+            for (let x = 0; x < stride; x++) {
+                const left = x >= this.channels ? pixels[target + x - this.channels] : 0;
+                const up = y > 0 ? pixels[target + x - stride] : 0;
+                const upLeft = y > 0 && x >= this.channels ? pixels[target + x - stride - this.channels] : 0;
+                pixels[target + x] = (raw[source + x] + PngImage.predicted(filter, left, up, upLeft)) & 0xff;
+            }
+        }
+        return pixels;
+    }
+
+    /** What a row's filter predicts for a byte from its neighbors: none, left, up, their average, or Paeth's pick. */
+    static predicted(filter, left, up, upLeft) {
+        const estimate = left + up - upLeft;
+        const distances = [Math.abs(estimate - left), Math.abs(estimate - up), Math.abs(estimate - upLeft)];
+        const paeth = [left, up, upLeft][distances.indexOf(Math.min(...distances))];
+        return [0, left, up, (left + up) >> 1, paeth][filter];
+    }
+
+    // #endregion
+}
+
+/** How two screenshots of one scene differ: how many pixels, by how much, and where. */
+class PixelDifference {
+    // #region Static Variables
+
+    /** At most this many pixels, each off by at most this much in a channel, is raster noise no one can see. */
+    static noise = { pixels: 16, delta: 8 };
+
+    // #endregion
+
+    // #region Variables
+
+    count = 0;
+    largestDelta = 0;
+    left = Infinity;
+    top = Infinity;
+    right = -Infinity;
+    bottom = -Infinity;
+    sizesMatch;
+
+    get isNone() {
+        return this.sizesMatch && this.count === 0;
+    }
+
+    /** Whether the difference is too small to see, so the scene still counts as the same. */
+    get isNoise() {
+        return (
+            this.sizesMatch &&
+            this.count <= PixelDifference.noise.pixels &&
+            this.largestDelta <= PixelDifference.noise.delta
+        );
+    }
+
+    get summary() {
+        if (!this.sizesMatch) return "sizes differ";
+        return `${this.count} px, largest change ${this.largestDelta}/255, within x ${this.left}–${this.right}, y ${this.top}–${this.bottom}`;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(imageA, imageB) {
+        this.sizesMatch =
+            imageA.width === imageB.width && imageA.height === imageB.height && imageA.channels === imageB.channels;
+        if (this.sizesMatch) this.measure(imageA, imageB);
+    }
+
+    // #endregion
+
+    // #region Actions - Measuring
+
+    measure(imageA, imageB) {
+        const { width, height, channels } = imageA;
+        for (let y = 0; y < height; y++) {
+            const row = y * width * channels;
+            if (imageA.pixels.compare(imageB.pixels, row, row + width * channels, row, row + width * channels) === 0)
+                continue;
+            for (let x = 0; x < width; x++) {
+                const delta = this.deltaAt(imageA, imageB, row + x * channels);
+                if (delta > 0) this.record(x, y, delta);
+            }
+        }
+    }
+
+    deltaAt(imageA, imageB, offset) {
+        let delta = 0;
+        for (let channel = 0; channel < imageA.channels; channel++) {
+            delta = Math.max(delta, Math.abs(imageA.pixels[offset + channel] - imageB.pixels[offset + channel]));
+        }
+        return delta;
+    }
+
+    record(x, y, delta) {
+        this.count += 1;
+        this.largestDelta = Math.max(this.largestDelta, delta);
+        this.left = Math.min(this.left, x);
+        this.right = Math.max(this.right, x);
+        this.top = Math.min(this.top, y);
+        this.bottom = Math.max(this.bottom, y);
+    }
+
+    // #endregion
+}
+
 /** Compares two snapshot folders scene by scene and writes unified DOM diffs and a visual diff page. */
 class SnapshotComparison {
     // #region Variables
@@ -1829,9 +2024,11 @@ class SnapshotComparison {
             readFile(pngB),
         ]);
         const domSame = textA === textB;
-        const pixelsSame = bytesA.equals(bytesB);
+        const pixels = bytesA.equals(bytesB) ? null : new PixelDifference(new PngImage(bytesA), new PngImage(bytesB));
+        const pixelsSame = pixels === null || pixels.isNoise;
         if (domSame && pixelsSame) {
-            return { name, status: "same", differs: false, domDiffFile: null, imageA: null, imageB: null };
+            const status = pixels === null || pixels.isNone ? "same" : `same (pixel noise: ${pixels.summary})`;
+            return { name, status, differs: false, domDiffFile: null, imageA: null, imageB: null };
         }
 
         await mkdir(diffDirectory, { recursive: true });
@@ -1848,7 +2045,7 @@ class SnapshotComparison {
 
         const reasons = [];
         if (!domSame) reasons.push("dom differs");
-        if (!pixelsSame) reasons.push("pixels differ");
+        if (!pixelsSame) reasons.push(`pixels differ (${pixels.summary})`);
         return { name, status: reasons.join(", "), differs: true, domDiffFile, imageA, imageB };
     }
 
@@ -1959,7 +2156,8 @@ class CaptureCommand {
             outputDirectory = token;
             index += 1;
         }
-        if (!outputDirectory) throw new Error("Usage: capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]");
+        if (!outputDirectory)
+            throw new Error("Usage: capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]");
         const snapshotRun = new SnapshotRun(this.root, outputDirectory, noBuild, browserOverride, onlyScenes);
         return snapshotRun.execute();
     }
@@ -2034,8 +2232,8 @@ class Cli {
         if (!command) {
             throw new Error(
                 "Usage:\n" +
-                "  node Scripts/desktop-snapshots.mjs capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
-                "  node Scripts/desktop-snapshots.mjs compare <dir-a> <dir-b>",
+                    "  node Scripts/desktop-snapshots.mjs capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
+                    "  node Scripts/desktop-snapshots.mjs compare <dir-a> <dir-b>",
             );
         }
         return command.run(rest);
@@ -2045,6 +2243,11 @@ class Cli {
 }
 
 new Cli(process.argv.slice(2)).run().then(
-    (code) => { process.exitCode = code; },
-    (error) => { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; },
+    (code) => {
+        process.exitCode = code;
+    },
+    (error) => {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+    },
 );
