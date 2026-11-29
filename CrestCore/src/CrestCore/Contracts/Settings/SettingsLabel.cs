@@ -14,7 +14,19 @@ public sealed class SettingsLabel {
     /// A length of time in milliseconds, as `CrestSettingSliderReadout.milliseconds(zero:)` writes it.
     public static readonly SettingsLabel Milliseconds = new(name: "milliseconds", text: "%lld ms");
 
-    public static IReadOnlyList<SettingsLabel> All { get; } = [Instant, Milliseconds];
+    /// The question asked before the palette forgets what it learned, as `BrowserPaletteTypingSettingsSection` asks it.
+    public static readonly SettingsLabel ClearLearnedChoicesQuestion = new(name: "clearLearnedChoicesQuestion",
+        text: "Clear what the palette learned?");
+
+    /// What forgetting the palette's learned choices does, under that question.
+    public static readonly SettingsLabel ClearLearnedChoicesMessage = new(name: "clearLearnedChoicesMessage",
+        text: "The palette forgets which results you chose for what you typed.");
+
+    /// The button that confirms forgetting them.
+    public static readonly SettingsLabel ClearLearnedChoices = new(name: "clearLearnedChoices", text: "Clear Learned Choices");
+
+    public static IReadOnlyList<SettingsLabel> All { get; } =
+        [Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices];
 
     #endregion
 

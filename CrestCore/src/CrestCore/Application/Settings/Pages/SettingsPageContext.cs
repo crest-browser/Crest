@@ -5,8 +5,8 @@ namespace CrestCore.Application;
 /// What a Settings page's descriptions may read while the core answers it: the
 /// device's platform, what its engines and operating system offer, the app's
 /// preferences and the workspace that keeps them, the device's link
-/// preferences and appearance, and the session of the workspace the page is
-/// shown for. It is made once for each answer; nothing here is named for one
+/// preferences and appearance, the session of the workspace the page is
+/// shown for, and the device's search providers. It is made once for each answer; nothing here is named for one
 /// row or one page.
 internal sealed class SettingsPageContext {
     #region Variables
@@ -33,6 +33,9 @@ internal sealed class SettingsPageContext {
     /// How Crest looks on this device.
     internal DeviceAppearance Appearance { get; }
 
+    /// The search providers this device offers, and its defaults.
+    internal SearchCatalog Search { get; }
+
     /// The Spaces of the session that are not being deleted, in order.
     internal IReadOnlyList<SpaceState> Spaces => Session.StayingSpaces;
 
@@ -48,7 +51,8 @@ internal sealed class SettingsPageContext {
 
     private SettingsPageContext(DevicePlatform platform, Guid workspaceId, SessionState session, AppPreferences preferences,
         Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
-        IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures) {
+        IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
+        SearchCatalog search) {
         Platform = platform;
         WorkspaceId = workspaceId;
         Session = session;
@@ -58,6 +62,7 @@ internal sealed class SettingsPageContext {
         Appearance = appearance;
         this.capabilities = capabilities;
         this.systemFeatures = systemFeatures;
+        Search = search;
     }
 
     #endregion
@@ -73,7 +78,7 @@ internal sealed class SettingsPageContext {
         var session = workspace.Current;
         Guid owner = workspace.Kind.KeepsAppPreferences ? workspaceId : device.PersistentWorkspace ?? workspaceId;
         return new(device.Platform, workspaceId, session, workspace.Preferences(session), owner, device.Links, device.Appearance,
-            app.RegisteredEngines().Offered, [.. systemFeatures]);
+            app.RegisteredEngines().Offered, [.. systemFeatures], device.SearchCatalog);
     }
 
     #endregion

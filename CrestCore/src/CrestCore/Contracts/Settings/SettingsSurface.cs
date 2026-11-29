@@ -3,7 +3,8 @@ namespace CrestCore.Contracts;
 /// A Settings row the platform draws by hand, because what it shows comes from
 /// the system or changes faster than a page is asked for: the default browser
 /// status, the downloaded translation languages, the picture-in-picture
-/// preview, Tidy, the sidebar's widgets and the link routes. Each platform draws every member
+/// preview, Tidy, the sidebar's widgets, the link routes, the palette's sections
+/// and the search providers. Each platform draws every member
 /// through its visitor, so a member added here fails to compile until each
 /// platform draws it. A surface travels as its index in `All`, so `All` is
 /// append-only.
@@ -49,9 +50,17 @@ public sealed class SettingsSurface {
     /// the platform's file panels and locked-Space gates.
     public static readonly SettingsSurface DataPortability = new(name: "dataPortability");
 
+    /// The kinds of result the palette shows as sections, in the person's
+    /// order, each moved, shown or not, and given how many rows it shows.
+    public static readonly SettingsSurface PaletteSections = new(name: "paletteSections");
+
+    /// Every search provider by kind, each opened to its shortcuts and options
+    /// and edited, and the ways to add one and to restore the built-ins.
+    public static readonly SettingsSurface SearchProviders = new(name: "searchProviders");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
-        AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability
+        AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders
     ];
 
     #endregion

@@ -78,6 +78,11 @@ public sealed record SettingsLinkControl(SettingsCommit Open) : SettingsControl;
 /// one, whether it is the one chosen now, and what choosing it commits.
 public sealed record SettingsOption(SettingsText Title, MenuIcon? Icon, bool IsSelected, SettingsCommit Select);
 
+/// A choice among a few options shown side by side, one of which may be
+/// selected, as a segmented control shows them; choosing one commits what
+/// it says.
+public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Options) : SettingsControl;
+
 #endregion
 
 #region Commits

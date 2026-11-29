@@ -82,10 +82,47 @@ public sealed class AppPreferenceSwitch {
     public static readonly AppPreferenceSwitch ShowsRecentTabs = new(name: "showsRecentTabs",
         isOn: preferences => preferences.ShowsRecentTabs, setting: (preferences, on) => preferences with { ShowsRecentTabs = on });
 
+    /// Tab after a provider's name or shortcut in the palette searches that provider.
+    public static readonly AppPreferenceSwitch SearchesSitesWithTab = new(name: "searchesSitesWithTab",
+        isOn: preferences => preferences.Palette.SearchesSitesWithTab,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { SearchesSitesWithTab = on } });
+
+    /// One best match leads the palette's results.
+    public static readonly AppPreferenceSwitch ShowsPaletteTopHit = new(name: "showsPaletteTopHit",
+        isOn: preferences => preferences.Palette.ShowsTopHit,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { ShowsTopHit = on } });
+
+    /// An open tab outranks history for the same site in the palette.
+    public static readonly AppPreferenceSwitch PrefersOpenTabs = new(name: "prefersOpenTabs",
+        isOn: preferences => preferences.Palette.PrefersOpenTabs,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { PrefersOpenTabs = on } });
+
+    /// Each palette row says why it is there.
+    public static readonly AppPreferenceSwitch ShowsPaletteReasons = new(name: "showsPaletteReasons",
+        isOn: preferences => preferences.Palette.ShowsReasons,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { ShowsReasons = on } });
+
+    /// A site the person knows leads one typed word ahead of its search.
+    public static readonly AppPreferenceSwitch PrefersSitesOverSearch = new(name: "prefersSitesOverSearch",
+        isOn: preferences => preferences.Palette.PrefersSitesOverSearch,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { PrefersSitesOverSearch = on } });
+
+    /// The palette completes a typed address inline.
+    public static readonly AppPreferenceSwitch CompletesInline = new(name: "completesInline",
+        isOn: preferences => preferences.Palette.CompletesInline,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { CompletesInline = on } });
+
+    /// The palette learns which rows a person picks for what they typed.
+    public static readonly AppPreferenceSwitch LearnsPaletteChoices = new(name: "learnsPaletteChoices",
+        isOn: preferences => preferences.Palette.LearnsChoices,
+        setting: (preferences, on) => preferences with { Palette = preferences.Palette with { LearnsChoices = on } });
+
     public static IReadOnlyList<AppPreferenceSwitch> All { get; } = [
         OffersTranslation, AutomaticallyTranslates, ChecksSpelling, AutomaticallyEntersPictureInPicture, FloatsVideoOnAppSwitch,
         FloatsVideoOnDesktopSwitch, FloatsMutedVideo, RedocksVideoOnFocus, AutomaticallyShowsDeveloperToolbar, ConfirmsQuit,
-        NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs
+        NewTabsJoinFolder, UnloadedSavedTabsStay, SavedTabFaviconReturnsToSavedUrl, SplitFocusFollowsMouse, ShowsRecentTabs,
+        SearchesSitesWithTab, ShowsPaletteTopHit, PrefersOpenTabs, ShowsPaletteReasons, PrefersSitesOverSearch, CompletesInline,
+        LearnsPaletteChoices
     ];
 
     #endregion

@@ -76,6 +76,17 @@ public sealed record SettingsLabelText(SettingsLabel Label) : SettingsText;
 /// Words from `SettingsLabel` that spell `%lld` for `Count`.
 public sealed record SettingsCountText(SettingsLabel Label, int Count) : SettingsText;
 
+/// How the palette arranges its rows, `PaletteLayout.Title`.
+public sealed record SettingsPaletteLayoutText(PaletteLayout Layout) : SettingsText;
+
+/// When a space after a provider's shortcut searches it, `SearchProviderSpaceTrigger.Title`.
+[LocalizedSource(nameof(SearchProviderSpaceTrigger.Title))]
+public sealed record SettingsProviderSpaceTriggerText(SearchProviderSpaceTrigger Trigger) : SettingsText;
+
+/// What a person types for that choice, `SearchProviderSpaceTrigger.Example`.
+[LocalizedSource(nameof(SearchProviderSpaceTrigger.Example))]
+public sealed record SettingsProviderSpaceTriggerExampleText(SearchProviderSpaceTrigger Trigger) : SettingsText;
+
 #endregion
 
 #region Values

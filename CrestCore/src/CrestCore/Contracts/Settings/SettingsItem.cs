@@ -189,6 +189,77 @@ public sealed class SettingsItem {
     /// Importing and exporting browser data and bookmarks.
     public static readonly SettingsItem DataPortability = new(name: "dataPortability", title: "Import and export");
 
+    // Search
+
+    /// The search every Space follows unless it chose its own.
+    public static readonly SettingsItem DefaultSearch = new(name: "defaultSearch", title: "Default search",
+        accessibilityIdentifier: "default-search");
+
+    /// The search a private window's Space follows unless it chose its own.
+    public static readonly SettingsItem PrivateSearch = new(name: "privateSearch", title: "Private windows",
+        accessibilityIdentifier: "private-search");
+
+    public static readonly SettingsItem SearchSuggestions = new(name: "searchSuggestions", title: "Search suggestions",
+        accessibilityIdentifier: "default-search-suggestions");
+
+    public static readonly SettingsItem TabToSearchProviders = new(name: "tabToSearchProviders", title: "Tab to search providers",
+        subtitle: "Type a provider’s name or shortcut and press Tab.", accessibilityIdentifier: "palette-tab-to-search");
+
+    /// When a space after a provider's shortcut searches that provider; the
+    /// line under it is what a person types for the choice made now.
+    public static readonly SettingsItem SpaceToSearchProviders = new(name: "spaceToSearchProviders",
+        title: "Space to search providers", accessibilityIdentifier: "palette-space-to-search");
+
+    /// Whether the palette keeps rows under a header for their kind or blends them into one list.
+    public static readonly SettingsItem ResultsLayout = new(name: "resultsLayout", title: "Layout", accessibilityIdentifier: "palette-layout");
+
+    public static readonly SettingsItem ShowsTopHit = new(name: "showsTopHit", title: "Top Hit", accessibilityIdentifier: "palette-top-hit");
+
+    public static readonly SettingsItem PrefersOpenTabs = new(name: "prefersOpenTabs", title: "Prefer open tabs",
+        accessibilityIdentifier: "palette-prefer-open-tabs");
+
+    public static readonly SettingsItem ShowsMatchReasons = new(name: "showsMatchReasons", title: "Show match reasons",
+        subtitle: "Notes why each result is there, such as “Often visited” or “Already open”.",
+        accessibilityIdentifier: "palette-shows-reasons");
+
+    /// The kinds of result the palette shows as sections, in their order, each
+    /// with how many rows it shows and whether it shows.
+    public static readonly SettingsItem PaletteSections = new(name: "paletteSections", title: "Sections");
+
+    /// Puts the palette's sections back in their default order.
+    public static readonly SettingsItem ResetPaletteSectionOrder = new(name: "resetPaletteSectionOrder", title: "Reset Order",
+        accessibilityIdentifier: "palette-reset-order");
+
+    public static readonly SettingsItem ShowsSettingsPages = new(name: "showsSettingsPages", title: "Settings Pages",
+        subtitle: "Finds Settings pages by name.", accessibilityIdentifier: "palette-source-settingsPages");
+
+    public static readonly SettingsItem ShowsScopeFilters = new(name: "showsScopeFilters", title: "@ Filters",
+        subtitle: "Type @tabs, @saved, @history, @actions or @spaces, then a space or Tab, to show only that kind.",
+        accessibilityIdentifier: "palette-source-scopes");
+
+    public static readonly SettingsItem ShowsCalculator = new(name: "showsCalculator", title: "Calculator",
+        subtitle: "Answers arithmetic such as 24 * 7. Return copies the answer.", accessibilityIdentifier: "palette-source-calculator");
+
+    public static readonly SettingsItem ShowsPasteAndGo = new(name: "showsPasteAndGo", title: "Paste and Go",
+        subtitle: "Offers the address you copied when the palette opens.", accessibilityIdentifier: "palette-source-pasteAndGo");
+
+    public static readonly SettingsItem PrefersSitesOverSearch = new(name: "prefersSitesOverSearch", title: "Sites before search",
+        subtitle: "Type a space after a word to search it.", accessibilityIdentifier: "palette-prefers-sites");
+
+    public static readonly SettingsItem CompletesInline = new(name: "completesInline", title: "Complete addresses inline",
+        accessibilityIdentifier: "palette-completes-inline");
+
+    public static readonly SettingsItem LearnsChoices = new(name: "learnsChoices", title: "Learn from my choices",
+        accessibilityIdentifier: "palette-learns-choices");
+
+    /// Forgets which results the person chose for what they typed, once they confirm.
+    public static readonly SettingsItem ClearLearnedChoices = new(name: "clearLearnedChoices", title: "Clear Learned Choices…",
+        accessibilityIdentifier: "palette-clear-learned");
+
+    /// Every search provider by kind, each opened to its shortcuts and options
+    /// and edited, and the ways to add one and restore the built-ins.
+    public static readonly SettingsItem SearchProviders = new(name: "searchProviders", title: "Search providers");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -198,7 +269,11 @@ public sealed class SettingsItem {
         SplitFocusFollowsMouse, ShowsRecentTabs, TabTidying, SidebarWidgets, ExternalLinkDestination, ExternalLinkSpace,
         QuickWindowArchivePolicy, RemembersSpaceBySite, OpensPeekAutomatically, PeekModifier, DragsLinksToPeek, DimsPageBehindPeek,
         PeekSize, PeekOpenLength, TestPeek, LinkRoutes, AppIdentity, SoftwareUpdates, ReleaseNotes, ShareFeedback, ReportIssue,
-        ViewRoadmap, RerunOnboarding, ReviewAndCustomizeSetup, ImportFromAnotherBrowser, FeatureFlags, DataPortability
+        ViewRoadmap, RerunOnboarding, ReviewAndCustomizeSetup, ImportFromAnotherBrowser, FeatureFlags, DataPortability,
+        DefaultSearch, PrivateSearch, SearchSuggestions, TabToSearchProviders,
+        SpaceToSearchProviders, ResultsLayout, ShowsTopHit, PrefersOpenTabs, ShowsMatchReasons, PaletteSections, ResetPaletteSectionOrder,
+        ShowsSettingsPages, ShowsScopeFilters, ShowsCalculator, ShowsPasteAndGo, PrefersSitesOverSearch, CompletesInline, LearnsChoices,
+        ClearLearnedChoices, SearchProviders
     ];
 
     #endregion

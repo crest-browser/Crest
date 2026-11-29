@@ -7,12 +7,14 @@ namespace CrestCore.Contracts;
 /// offers them now, with each row's present value and what changing it
 /// commits. Only a destination that describes its page may be asked for;
 /// asking for another is a programming error. Refused with `UnknownWorkspace`
-/// for a workspace this device does not hold.
+/// for a workspace this device does not hold. Search's rows read the
+/// device's search catalog, so its change refreshes the page too.
 [RefreshedBy(
     typeof(AppPreferencesChanged),
     typeof(DeviceAppearanceChanged),
     typeof(EnginesChanged),
     typeof(LinkPreferencesChanged),
+    typeof(SearchCatalogChanged),
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
     typeof(WorkspaceChanged),

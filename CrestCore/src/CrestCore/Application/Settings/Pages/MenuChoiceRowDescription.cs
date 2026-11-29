@@ -6,7 +6,8 @@ namespace CrestCore.Application;
 /// device offers, in order, which of them is chosen now, each option's title
 /// and icon, and the intent that chooses it, which picking it commits at once.
 /// An option's title may read the page's context, as a key's name reads the
-/// platform's keyboard.
+/// platform's keyboard, and the line under the row may follow the option
+/// chosen now.
 /// `TOption` is what the row chooses among, such as a fixed set's members or
 /// the session's Spaces.
 internal sealed class MenuChoiceRowDescription<TOption> : SettingsRowDescription {
@@ -25,8 +26,9 @@ internal sealed class MenuChoiceRowDescription<TOption> : SettingsRowDescription
     internal MenuChoiceRowDescription(SettingsItem item, Func<SettingsPageContext, IReadOnlyList<TOption>> options,
         Func<SettingsPageContext, TOption, bool> isSelected, Func<SettingsPageContext, TOption, SettingsText> title,
         Func<SettingsPageContext, TOption, Intent> choosing, Func<TOption, MenuIcon?>? icon = null,
-        Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null)
-        : base(item, offered, enabled) {
+        Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null,
+        Func<SettingsPageContext, SettingsText?>? subtitle = null)
+        : base(item, offered, enabled, subtitle) {
         this.options = options;
         this.isSelected = isSelected;
         this.title = title;
@@ -38,8 +40,9 @@ internal sealed class MenuChoiceRowDescription<TOption> : SettingsRowDescription
     internal MenuChoiceRowDescription(SettingsItem item, Func<SettingsPageContext, IReadOnlyList<TOption>> options,
         Func<SettingsPageContext, TOption, bool> isSelected, Func<TOption, SettingsText> title,
         Func<SettingsPageContext, TOption, Intent> choosing, Func<TOption, MenuIcon?>? icon = null,
-        Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null)
-        : this(item, options, isSelected, (_, option) => title(option), choosing, icon, offered, enabled) {
+        Func<SettingsPageContext, bool>? offered = null, Func<SettingsPageContext, bool>? enabled = null,
+        Func<SettingsPageContext, SettingsText?>? subtitle = null)
+        : this(item, options, isSelected, (_, option) => title(option), choosing, icon, offered, enabled, subtitle) {
     }
 
     #endregion

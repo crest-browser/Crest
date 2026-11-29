@@ -44,9 +44,25 @@ public sealed class SettingsFootnote {
     public static readonly SettingsFootnote DataPortabilityExclusions = new(name: "dataPortabilityExclusions",
         text: "Exports never include passwords, cookies, website data or extensions.", platforms: DevicePlatform.All);
 
+    public static readonly SettingsFootnote DefaultSearchPerDevice = new(name: "defaultSearchPerDevice",
+        text: "Each device keeps its own default search. Search suggestions send what you type to the search engine.",
+        platforms: DevicePlatform.All);
+
+    /// How the palette's sections move on the Mac, iPhone and iPad, by dragging a row.
+    public static readonly SettingsFootnote DragsPaletteSections = new(name: "dragsPaletteSections", text: "Drag to change the order.",
+        platforms: [DevicePlatform.Desktop, DevicePlatform.Mobile]);
+
+    /// How the palette's sections move on Windows, by the arrows on each row.
+    public static readonly SettingsFootnote MovesPaletteSectionsWithArrows = new(name: "movesPaletteSectionsWithArrows",
+        text: "Use the arrows to change the order.", platforms: [DevicePlatform.Windows]);
+
+    public static readonly SettingsFootnote LearnedChoicesStay = new(name: "learnedChoicesStay", text: "Learned choices stay on this device.",
+        platforms: DevicePlatform.All);
+
     public static IReadOnlyList<SettingsFootnote> All { get; } = [
         SpellingAppliesAfterRestart, LocalPages, TranslationLanguagesInSystemSettings, TranslationLanguagesInTranslateApp,
-        PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes, RedditIsPublic, DataPortabilityExclusions
+        PeekClicksAndDrags, PeekClicks, PeekClicksWithCtrl, LinkRoutes, RedditIsPublic, DataPortabilityExclusions,
+        DefaultSearchPerDevice, DragsPaletteSections, MovesPaletteSectionsWithArrows, LearnedChoicesStay
     ];
 
     #endregion

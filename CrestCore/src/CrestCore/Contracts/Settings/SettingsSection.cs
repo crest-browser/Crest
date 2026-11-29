@@ -49,10 +49,20 @@ public sealed class SettingsSection {
     public static readonly SettingsSection FeatureFlags = new(name: "featureFlags", title: null);
     public static readonly SettingsSection ImportAndExport = new(name: "importAndExport", title: "Import and export");
 
+    // Search
+
+    public static readonly SettingsSection Search = new(name: "search", title: "Search");
+    public static readonly SettingsSection Results = new(name: "results", title: "Results");
+    public static readonly SettingsSection PaletteSections = new(name: "paletteSections", title: "Sections");
+    public static readonly SettingsSection AlsoShow = new(name: "alsoShow", title: "Also show");
+    public static readonly SettingsSection Typing = new(name: "typing", title: "Typing");
+    public static readonly SettingsSection SearchProviders = new(name: "searchProviders", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
-        AppIdentity, SoftwareUpdates, ReleaseNotes, CommunityAndSupport, Setup, FeatureFlags, ImportAndExport
+        AppIdentity, SoftwareUpdates, ReleaseNotes, CommunityAndSupport, Setup, FeatureFlags, ImportAndExport,
+        Search, Results, PaletteSections, AlsoShow, Typing, SearchProviders
     ];
 
     #endregion

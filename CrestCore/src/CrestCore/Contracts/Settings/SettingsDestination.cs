@@ -50,7 +50,8 @@ public sealed class SettingsDestination {
         searchTerms: "search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons",
         symbol: "magnifyingglass",
         color: Butter,
-        placement: SettingsSidebarPlacement.Leading);
+        placement: SettingsSidebarPlacement.Leading,
+        page: new SearchSettingsPage());
 
     public static readonly SettingsDestination LookAndFeel = new(
         name: "lookAndFeel",
