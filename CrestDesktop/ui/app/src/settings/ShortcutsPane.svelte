@@ -1,38 +1,24 @@
 <script lang="ts" module>
     import type { KeyCombination, ShortcutCommand } from "@crest/contracts";
 
-    /** A question the editor asks before it goes on. */
-    type Question =
-        | {
-              readonly kind: "conflict";
-              readonly command: ShortcutCommand;
-              readonly keys: KeyCombination;
-              readonly holders: readonly ShortcutCommand[];
-          }
-        | { readonly kind: "resetAll" };
-
     /** How a `motion.*` without a transition of its own faded: Motion's 0.3 s on its gentler ease. */
     const fade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
 </script>
 
 <script lang="ts">
-    import {
-        AssignShortcut,
-        ReassignShortcut,
-        ResetShortcuts,
-        ShortcutSection,
-        UnassignShortcut,
-    } from "@crest/contracts";
+    import { AssignShortcut, ShortcutSection, UnassignShortcut } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
     import { ShortcutKeys } from "../core/ShortcutKeys";
     import { presence } from "../motion";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-    import { Sheet } from "../shell/prompts/PromptSheet";
+    import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
+    import { ShortcutReassignment } from "./ShortcutReassignment";
     import ShortcutRow from "./ShortcutRow.svelte";
+    import { ShortcutsReset } from "./ShortcutsReset";
 
     /**
      * The Mac's BrowserShortcutSettingsView: a search field and Reset All… over
@@ -48,7 +34,6 @@
     let search = $state("");
     let recording = $state<string | null>(null);
     let warning = $state<string | null>(null);
-    let question = $state.raw<Question | null>(null);
     const send = (intent: Parameters<typeof session.core.send>[0]) => session.core.send(intent);
     const shown = $derived.by(() => {
         const bindings = shortcuts?.bindings ?? [];
@@ -68,7 +53,7 @@
             if (!(error instanceof CoreRejection)) throw error;
             const rejection = error.rejection;
             if (rejection.$kind === "ShortcutInUse")
-                question = { kind: "conflict", command, keys, holders: rejection.commands };
+                WindowQuestions.of(session)?.ask(new ShortcutReassignment(session, command, keys, rejection.commands));
             else warning = `${new ShortcutKeys(keys).text} is reserved by Crest.`;
         });
     };
@@ -84,7 +69,7 @@
             type="button"
             class="settings-button"
             disabled={!shortcuts?.isCustomized}
-            onclick={() => (question = { kind: "resetAll" })}
+            onclick={() => WindowQuestions.of(session)?.ask(new ShortcutsReset(session))}
         >
             Reset All…
         </button>
@@ -125,45 +110,4 @@
         {/if}
     {/each}
     <p class="settings-footer">Click a shortcut, then press the new keys.</p>
-    {#if question}
-        {@const asked = question}
-        <div
-            class="sheet-backdrop"
-            in:presence={{ pose: { opacity: 0 }, timing: fade }}
-            out:presence={{ pose: { opacity: 0 }, timing: fade }}
-        >
-            {#if asked.kind === "conflict"}
-                <Sheet
-                    title="Shortcut Already in Use"
-                    primary="Replace Existing Shortcut"
-                    secondary="Cancel"
-                    warning
-                    onPrimary={() => {
-                        void send(ReassignShortcut({ command: asked.command, keys: asked.keys })).catch(() => {});
-                        question = null;
-                    }}
-                    onEscape={() => (question = null)}
-                >
-                    <p class="sheet-message">
-                        {`${new ShortcutKeys(asked.keys).text} is assigned to ${asked.holders.map((holder) => holder.title).join(", ")}. ` +
-                            "Replacing it will clear the shortcut from that command."}
-                    </p>
-                </Sheet>
-            {:else}
-                <Sheet
-                    title="Reset all Crest shortcuts?"
-                    primary="Reset Crest Shortcuts"
-                    secondary="Cancel"
-                    warning
-                    onPrimary={() => {
-                        void send(ResetShortcuts()).catch(() => {});
-                        question = null;
-                    }}
-                    onEscape={() => (question = null)}
-                >
-                    <p class="sheet-message">Every Crest command will return to its default shortcut.</p>
-                </Sheet>
-            {/if}
-        </div>
-    {/if}
 </div>

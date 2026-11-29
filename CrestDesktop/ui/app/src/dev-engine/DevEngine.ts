@@ -12,6 +12,7 @@ import {
 } from "@crest/contracts";
 import type { CoreTransport, DevSocketTransport, EngineBindingHandler, RegisteredEngine } from "@crest/core-client";
 
+import type { AnswerDelay } from "./AnswerDelay";
 import { DevEngineCommands } from "./DevEngineCommands";
 import { DevPage } from "./DevPage.svelte";
 import { DevPageRequests } from "./DevPageRequests";
@@ -100,9 +101,13 @@ export class DevEngine implements EngineBindingHandler {
 
     // #region Actions - Transport
 
-    /** The development bridge the core runs over, with this engine answering what the interface asks its pages. */
-    public carrying(bridge: DevSocketTransport): CoreTransport {
-        return new DevTransport(bridge, this.requests);
+    /**
+     * The development bridge the core runs over, with this engine answering
+     * what the interface asks its pages, and what the core sends back held
+     * back by `delay`.
+     */
+    public carrying(bridge: DevSocketTransport, delay: AnswerDelay): CoreTransport {
+        return new DevTransport(bridge, this.requests, delay);
     }
 
     // #endregion

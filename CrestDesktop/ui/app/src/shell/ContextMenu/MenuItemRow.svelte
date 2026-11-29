@@ -15,6 +15,7 @@
         index,
         enabled,
         checkable = false,
+        exclusive = false,
         checked = false,
         opensSubmenu = false,
         children,
@@ -24,17 +25,21 @@
         enabled: boolean;
         /** Whether the row shows whether it is on, as a toggle does. */
         checkable?: boolean;
+        /** Whether the row is one of a set only one of which is on, as a pop-up button's options are. */
+        exclusive?: boolean;
         checked?: boolean;
         /** Whether the row opens a submenu beside it. */
         opensSubmenu?: boolean;
         children: Snippet;
     } = $props();
+
+    const role = $derived(checkable ? (exclusive ? "menuitemradio" : "menuitemcheckbox") : "menuitem");
 </script>
 
 <div
     id={panel.rowId(index)}
     class={["context-menu-item", panel.highlights(index) && "highlighted", !enabled && "disabled"]}
-    role={checkable ? "menuitemcheckbox" : "menuitem"}
+    {role}
     aria-checked={checkable ? checked : undefined}
     aria-disabled={!enabled || undefined}
     aria-haspopup={opensSubmenu ? "menu" : undefined}

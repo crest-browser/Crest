@@ -27,6 +27,7 @@
     import type { Timing } from "../motion";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import PageColumns from "../shell/PageColumns.svelte";
+    import QuestionSheets from "../shell/questions/QuestionSheets.svelte";
     import { Sidebar, TabIcon } from "../shell/Sidebar";
     import SidebarDialogLayer from "../shell/SidebarDialogs.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
@@ -294,5 +295,6 @@
                 onDone={() => practiceParts.sidebar.answered()}
             />
         {/if}
+        <QuestionSheets questions={practiceParts.questions} />
     </div>
 {/if}

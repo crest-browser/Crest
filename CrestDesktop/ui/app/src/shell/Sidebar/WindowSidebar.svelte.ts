@@ -1,6 +1,5 @@
 import {
     type BrandColor,
-    type FolderState,
     NameSplit,
     RenameFolder,
     RenameTab,
@@ -11,7 +10,10 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
+import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
+import { HistoryClearing } from "../HistoryClearing";
+import type { WindowQuestions } from "../questions/WindowQuestions.svelte";
 import {
     allSelected,
     clicked,
@@ -30,10 +32,11 @@ import { SidebarMultiSelection } from "./SidebarMultiSelection.svelte";
 // #region Types
 
 /** A question the sidebar asks over the page, as the Mac's sidebar asks it in a dialog. */
-export type SidebarDialog =
-    | { readonly kind: "deleteFolder"; readonly spaceId: string; readonly folder: FolderState }
-    | { readonly kind: "renameTab"; readonly spaceId: string; readonly tab: TabState }
-    | { readonly kind: "clearHistory"; readonly spaceId: string };
+export interface SidebarDialog {
+    readonly spaceId: string;
+    /** The pinned tab renamed in the dialog, which has no room for a field of its own. */
+    readonly tab: TabState;
+}
 
 /** The sidebar's motion between docked, floating and hidden, which its slot runs. */
 export interface SidebarMotion {
@@ -76,6 +79,7 @@ export class WindowSidebar {
     // #region Variables
 
     private readonly session: Session;
+    private readonly questions: WindowQuestions;
     private readonly contents: WindowContents;
 
     /** The modifier keys held in the window now, which Clear beside the open tabs reads. */
@@ -125,8 +129,15 @@ export class WindowSidebar {
 
     // #region Constructors
 
-    public constructor(session: Session, contents: WindowContents, modifiers: HeldModifiers) {
+    /** The sidebar of the window open over `session`, which asks its questions on that window's `questions`. */
+    public constructor(
+        session: Session,
+        contents: WindowContents,
+        modifiers: HeldModifiers,
+        questions: WindowQuestions,
+    ) {
         this.session = session;
+        this.questions = questions;
         this.contents = contents;
         this.modifiers = modifiers;
     }
@@ -151,7 +162,7 @@ export class WindowSidebar {
             : undefined;
         if (!tab) return;
         if (tab.placement === TabPlacement.pinned) {
-            this.ask({ kind: "renameTab", spaceId, tab });
+            this.ask({ spaceId, tab });
             return;
         }
         this.endRename();
@@ -283,17 +294,18 @@ export class WindowSidebar {
         this.dialog = null;
     }
 
-    /** Asks the person to confirm deleting a folder and what it holds. */
+    /** Asks the person, on the window's question sheet, to confirm deleting a folder and what it holds. */
     public confirmDeleteFolder(spaceId: string, folderId: string): void {
         const folder = this.shows(spaceId)
             ? this.contents.space?.folders.find((candidate) => candidate.id === folderId)
             : undefined;
-        if (folder) this.ask({ kind: "deleteFolder", spaceId, folder });
+        if (folder) void FolderDeletion.ask(this.session, this.questions, spaceId, folder);
     }
 
-    /** Asks the person to confirm clearing a Space's history. */
+    /** Asks the person, on the window's question sheet, to confirm clearing a Space's history. */
     public confirmClearHistory(spaceId: string): void {
-        this.ask({ kind: "clearHistory", spaceId });
+        const question = HistoryClearing.about(this.session, spaceId);
+        if (question) this.questions.ask(question);
     }
 
     // #endregion

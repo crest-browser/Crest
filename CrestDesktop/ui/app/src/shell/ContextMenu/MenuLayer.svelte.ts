@@ -11,6 +11,8 @@ import { MenuPanel } from "./MenuPanel.svelte";
 export interface MenuPoint {
     readonly clientX: number;
     readonly clientY: number;
+    /** Whether the menu ends at the point rather than starts there, as a pop-up button's menu meets the button's trailing edge. */
+    readonly endsAtPoint?: boolean;
 }
 
 // #endregion
@@ -71,14 +73,18 @@ export class MenuLayer {
     /**
      * Shows `lines` as a menu at `point`, closing any menu that shows, and
      * answers once the menu has gone; a row the person chose does its work as
-     * it goes. A menu with no rows shows nothing.
+     * it goes. A menu with no rows shows nothing. `highlighted` is the row
+     * the keys start on, as a pop-up button's menu starts on its chosen
+     * option, or none.
      */
-    public present(point: MenuPoint, lines: readonly MenuLine[]): Promise<void> {
+    public present(point: MenuPoint, lines: readonly MenuLine[], highlighted = -1): Promise<void> {
         if (lines.length === 0) return Promise.resolve();
         this.finish(null);
         this.restoreFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         this.origin = point;
-        this.panels = [new MenuPanel(this, ++this.opened, lines, 0, null, false)];
+        const menu = new MenuPanel(this, ++this.opened, lines, 0, null, false);
+        menu.highlighted = highlighted;
+        this.panels = [menu];
         return new Promise((done) => {
             this.finished = done;
         });

@@ -68,6 +68,6 @@
     <RetentionSection {session} {space} />
     <SitePermissionsSection {session} {menus} {space} {shared} />
     <WebsiteDataSection {session} {menus} {space} {sites} {shared} />
-    <ClearBrowsingDataSection {session} {space} didClear={sites.read} />
+    <ClearBrowsingDataSection {session} {space} {sites} />
     {#if shared}<p class="settings-footer">Shared by {group.primary.settings.name}’s Sub-Spaces.</p>{/if}
 {/if}

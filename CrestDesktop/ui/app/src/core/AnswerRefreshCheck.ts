@@ -1,7 +1,5 @@
 import type { AnswerOfQuery, Change, Query, Rejection } from "@crest/contracts";
-import { CoreRejection } from "@crest/core-client";
-
-import type { Session } from "../boot";
+import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 // #region Types
 
@@ -27,7 +25,7 @@ interface RefreshCheckHost {
 export class AnswerRefreshCheck {
     // #region Variables
 
-    private readonly session: Session;
+    private readonly core: CrestCore;
     private readonly state: RefreshCheckState | null;
     private generation = 0;
 
@@ -35,9 +33,10 @@ export class AnswerRefreshCheck {
 
     // #region Constructors
 
-    public constructor(session: Session) {
-        this.session = session;
-        if (session.shell === null) {
+    /** Checks answers `core` gives, in a development session (`development`), and nowhere else. */
+    public constructor(core: CrestCore, development: boolean) {
+        this.core = core;
+        if (development) {
             const host = globalThis as RefreshCheckHost;
             this.state =
                 host.crestRefreshCheck ?? (host.crestRefreshCheck = { mismatches: 0, pending: 0, enabled: true });
@@ -69,7 +68,7 @@ export class AnswerRefreshCheck {
         if (state === null || !state.enabled) return;
         const token = this.generation;
         state.pending += 1;
-        void this.session.core
+        void this.core
             .query(question)
             .then(
                 (freshAnswer) =>

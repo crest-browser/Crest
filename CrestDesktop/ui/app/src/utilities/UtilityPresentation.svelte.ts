@@ -4,6 +4,8 @@ import {
     type DownloadBadgeState,
     type SpaceState,
     UtilityFilter,
+    type UtilityList,
+    type UtilityListAnswer,
     UtilitySurface,
     UtilitySurfaceMenu,
 } from "@crest/contracts";
@@ -11,7 +13,9 @@ import {
 import type { Session } from "../boot";
 import { indigo } from "../branding";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
+import { PreparedAnswer } from "../core/PreparedAnswer";
 import { useCoreVersion } from "../use-core";
+import { UtilityListModel } from "./UtilityListModel.svelte";
 import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";
 
 /**
@@ -20,7 +24,9 @@ import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";
  * shown Space's tabs, the search and the filter the window's Spaces share
  * while it is and that start over with each list, the list the Common Lists
  * button opens in each Space, the shown Space's downloads badge, and the
- * button the fan comes out of.
+ * button the fan comes out of. A list is asked of the core before it opens
+ * or takes another's place, so it appears whole, its toolbar and rows
+ * together; the badge shows only the shown Space's own answer.
  */
 export class UtilityPresentation {
     // #region Variables
@@ -33,6 +39,8 @@ export class UtilityPresentation {
     private filtered = $state.raw<UtilityFilter>(UtilityFilter.everything);
     private trigger = $state.raw<HTMLButtonElement | null>(null);
     private choiceRevision = $state(0);
+    private prepared = $state.raw<PreparedAnswer<UtilityList> | null>(null);
+    private opening = 0;
 
     /** The list open in place of the Space's tabs, or null while its tabs show. */
     public get surface(): UtilitySurface | null {
@@ -87,9 +95,10 @@ export class UtilityPresentation {
         return (this.badge?.newCount ?? 0) > 0 ? UtilitySurface.downloads : this.chosenSurface;
     }
 
-    /** The shown Space's downloads badge, once the core has answered. */
+    /** The shown Space's downloads badge, once the core has answered for its profile. */
     public get badge(): DownloadBadgeState | null {
-        return this.downloadBadge.current;
+        const profileId = this.space?.profileId;
+        return this.downloadBadge.answeredQuestion?.profileId === profileId ? this.downloadBadge.current : null;
     }
 
     /** The colour the badge and the fan's open list wear: the shown Space's first. */
@@ -111,11 +120,34 @@ export class UtilityPresentation {
 
     // #region Actions - Lists
 
-    /** Opens `surface`, starting its search and filter over when it is another list. */
-    public present(surface: UtilitySurface): void {
+    /**
+     * Opens `surface`, showing only what `filter` keeps and searching for
+     * nothing, once the core has answered for it; the list open meanwhile
+     * stays whole until then.
+     */
+    public present(surface: UtilitySurface, filter: UtilityFilter = UtilityFilter.everything): void {
         if (this.shown === surface) return;
+        void this.open(surface, filter);
+    }
+
+    /** The answer the core gave `spaceId`'s `surface` before it opened, which its list shows until its own comes. */
+    public preparedFor(spaceId: string, surface: UtilitySurface): UtilityListAnswer | null {
+        const prepared = this.prepared;
+        if (!prepared || prepared.question.spaceId !== spaceId) return null;
+        return prepared.answer.surface === surface ? prepared.answer : null;
+    }
+
+    private async open(surface: UtilitySurface, filter: UtilityFilter): Promise<void> {
+        const ticket = ++this.opening;
+        const space = this.space;
+        const question = space && UtilityListModel.question(this.session, space.id, surface, filter, "");
+        const prepared = question ? await PreparedAnswer.ask(this.session.core, question).catch(() => null) : null;
+        // A list asked for later, or closing the lists meanwhile, wins.
+        if (ticket !== this.opening) return;
+        this.prepared = prepared;
         this.shown = surface;
-        this.startOver();
+        this.searched = "";
+        this.filtered = filter;
     }
 
     /** Opens `surface`, or closes it when it is the list open, as Show Downloads does. */
@@ -138,8 +170,10 @@ export class UtilityPresentation {
 
     /** Closes the open list, so the Space's tabs show again. */
     public dismiss(): void {
+        this.opening += 1;
         if (this.shown === null) return;
         this.shown = null;
+        this.prepared = null;
         this.startOver();
     }
 
@@ -176,8 +210,8 @@ export class UtilityPresentation {
 
     /** Opens `surface` showing only what `filter` keeps. */
     public chooseFilter(surface: UtilitySurface, filter: UtilityFilter): void {
-        this.present(surface);
-        this.filterBy(filter);
+        if (this.shown === surface) this.filterBy(filter);
+        else this.present(surface, filter);
     }
 
     /** Searches the open list for `text`. */

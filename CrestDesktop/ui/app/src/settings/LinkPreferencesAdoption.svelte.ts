@@ -32,9 +32,15 @@ export class LinkPreferencesAdoption {
 
     // #region Actions - Adoption
 
+    /** Answers once the core publishes the device's link preferences, adopting them first where it does not yet. */
+    public async adopted(): Promise<void> {
+        if (this.isAdopted) return;
+        await this.session.core.send(AdoptLinkPreferences({ preferences: null })).catch(() => undefined);
+    }
+
     private adopt(): void {
         if (this.isAdopted) return;
-        untrack(() => void this.session.core.send(AdoptLinkPreferences({ preferences: null })).catch(() => undefined));
+        untrack(() => void this.adopted());
     }
 
     // #endregion

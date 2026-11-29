@@ -72,10 +72,11 @@ export class UtilityListModel {
         return UtilityLabel.clearSearch.text;
     }
 
-    /** The core's latest answer, while it is for the list shown. */
+    /** The core's latest answer, while it is for the list shown, or else the one the list opened with. */
     private get currentAnswer(): UtilityListAnswer | null {
         const latest = this.answer.current;
-        return latest !== null && latest.surface === this.surface ? latest : null;
+        if (latest !== null && latest.surface === this.surface) return latest;
+        return this.presentation.preparedFor(this.space.id, this.surface);
     }
 
     // #endregion
@@ -143,21 +144,38 @@ export class UtilityListModel {
 
     // #region Actions - Asking
 
-    private question(): UtilityList | null {
-        const surface = this.presentation.surface;
-        if (surface === null) return null;
+    /** What the core is asked for `spaceId`'s `surface`, showing what `filter` keeps and matching `searchText`, now. */
+    public static question(
+        session: Session,
+        spaceId: string,
+        surface: UtilitySurface,
+        filter: UtilityFilter,
+        searchText: string,
+    ): UtilityList {
         const now = new Date();
         const localMidnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
         return UtilityList({
-            workspaceId: this.session.workspaceId,
-            spaceId: this.space.id,
+            workspaceId: session.workspaceId,
+            spaceId,
             surface,
-            filter: this.presentation.filter,
-            searchText: this.debouncedSearch,
+            filter,
+            searchText,
             now,
             localMidnight,
             utcOffsetMinutes: -now.getTimezoneOffset(),
         });
+    }
+
+    private question(): UtilityList | null {
+        const surface = this.presentation.surface;
+        if (surface === null) return null;
+        return UtilityListModel.question(
+            this.session,
+            this.space.id,
+            surface,
+            this.presentation.filter,
+            this.debouncedSearch,
+        );
     }
 
     private debounceSearch(): (() => void) | undefined {

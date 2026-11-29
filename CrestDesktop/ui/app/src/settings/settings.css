@@ -464,25 +464,6 @@
     white-space: nowrap;
 }
 
-/* Its menu is the window's: the flyout every menu wears, over the window.
-   The layer around it takes the menu's own stacking. */
-.settings-select-layer {
-    -webkit-app-region: no-drag;
-}
-
-.settings-select-menu.context-menu {
-    position: relative;
-    z-index: 80;
-}
-
-.settings-select-menu .context-menu-item[data-highlighted] {
-    background: var(--site-tile-hover);
-}
-
-.settings-select-menu .context-menu-item[data-highlighted]:active {
-    background: color-mix(in srgb, var(--site-tile-hover), var(--prompt-ink) 6%);
-}
-
 .settings-select option {
     background: var(--settings-canvas);
     color: var(--settings-ink);

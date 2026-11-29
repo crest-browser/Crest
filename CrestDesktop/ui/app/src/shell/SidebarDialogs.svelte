@@ -8,12 +8,10 @@
 <script lang="ts">
     import type { Session } from "../boot";
     import { presence } from "../motion";
-    import ClearSpaceHistory from "./ClearSpaceHistory.svelte";
-    import DeleteFolder from "./DeleteFolder.svelte";
     import RenamePinnedTab from "./RenamePinnedTab.svelte";
 
     /**
-     * The sidebar's question over the page, its backdrop fading in as it comes
+     * The sidebar's dialog over the page, renaming a pinned tab, its backdrop fading in as it comes
      * and out as it goes, however the window puts it away; another question
      * asked meanwhile takes its place on the same backdrop.
      */
@@ -34,15 +32,9 @@
         in:presence|global={{ pose: { opacity: 0 }, timing: fading }}
         out:presence|global={{ pose: { opacity: 0 }, timing: fading }}
     >
-        {#if shown.kind === "deleteFolder"}
-            <DeleteFolder {session} spaceId={shown.spaceId} folder={shown.folder} {onDone} />
-        {:else if shown.kind === "renameTab"}
-            <!-- Another tab's rename starts from its own title. -->
-            {#key shown.tab.id}
-                <RenamePinnedTab {session} spaceId={shown.spaceId} tab={shown.tab} {onDone} />
-            {/key}
-        {:else}
-            <ClearSpaceHistory {session} spaceId={shown.spaceId} {onDone} />
-        {/if}
+        <!-- Another tab's rename starts from its own title. -->
+        {#key shown.tab.id}
+            <RenamePinnedTab {session} spaceId={shown.spaceId} tab={shown.tab} {onDone} />
+        {/key}
     </div>
 {/each}

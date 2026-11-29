@@ -202,11 +202,16 @@ export class MenuPanel {
         panel.focus({ preventScroll: true });
     }
 
-    /** Where the menu opens at `origin`: below and after it, or above or before it where the window ends. */
+    /**
+     * Where the menu opens at `origin`: below and after it, or above or
+     * before it where the window ends; a menu that ends at its point stands
+     * before it.
+     */
     private atPoint(origin: MenuPoint, width: number, height: number): { left: number; top: number } {
         const margin = MenuPanel.margin;
+        const fitsAfter = !origin.endsAtPoint && origin.clientX + width <= innerWidth - margin;
         return {
-            left: origin.clientX + width <= innerWidth - margin ? origin.clientX : origin.clientX - width,
+            left: fitsAfter ? origin.clientX : origin.clientX - width,
             top: origin.clientY + height <= innerHeight - margin ? origin.clientY : origin.clientY - height,
         };
     }

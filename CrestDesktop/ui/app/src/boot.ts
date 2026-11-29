@@ -33,10 +33,12 @@ import { CoreRejection, CrestCore, DevSocketTransport, ShellTransport } from "@c
 import { LegacyAppearance } from "./appearance/LegacyAppearance";
 import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison-guests";
+import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
 import { startFilterListUpdates } from "./filter-lists";
 import { registerPracticeTabs } from "./guide/practice";
+import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { softwareUpdates } from "./software-update";
 import { touchpadPhases } from "./spaces/space-pager";
 
@@ -56,6 +58,8 @@ export interface Session {
     readonly closing: { current: boolean };
     /** The launch this window holds back for first-run Setup, until Setup finishes and opens it. */
     readonly setup: { current: HeldLaunch | null };
+    /** The pages of Settings this device offers, held for the session from before the window first paints. */
+    readonly settingsCatalog: SettingsDestinations;
 }
 
 /** A launch held for Setup: the setup it opens, and the windows it opens once Setup finishes. */
@@ -144,9 +148,11 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         bridge = new DevSocketTransport(bridgeUrl);
         const binding = guests ?? (engine = new DevEngine());
         // The development engine answers what the interface asks its pages
-        // directly, and opens the workspace the address asks for; the
-        // comparison's guests do neither.
-        core = await CrestCore.start(engine?.carrying(bridge) ?? bridge, configuration);
+        // directly, opens the workspace the address asks for, and holds back
+        // what the core sends by the delay the address asks for; the
+        // comparison's guests do none of these.
+        const delay = AnswerDelay.chosenBy(new URLSearchParams(location.search));
+        core = await CrestCore.start(engine?.carrying(bridge, delay) ?? bridge, configuration);
         development = engine && DevelopmentWorkspace.chosenBy(new URLSearchParams(location.search));
         await core.registerEngine(
             {
@@ -191,6 +197,9 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         FilterListsChanged({ lists: await core.query(GetFilterLists()) }),
         SiteContentBlockingChanged({ sites: await core.query(GetSiteContentBlocking()) }),
     ]);
+    // The Settings catalog, asked now and held for the session, so nothing
+    // that lists Settings' pages draws before it; awaited with the window.
+    const settingsCatalog = SettingsDestinations.ask(core, shell === null);
     const setup: { current: HeldLaunch | null } = { current: null };
     if (shell && launches) {
         const plan = await core.query(LaunchWindows({ environment: LaunchEnvironmentStatics.installed }));
@@ -242,7 +251,18 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         void softwareUpdates.start(shell, launches);
     }
     if (guests) bridge?.comparisonReady();
-    return { core, appearance, engine, guests, shell, workspaceId: workspace.workspaceId, windowId, closing, setup };
+    return {
+        core,
+        appearance,
+        engine,
+        guests,
+        shell,
+        workspaceId: workspace.workspaceId,
+        windowId,
+        closing,
+        setup,
+        settingsCatalog: await settingsCatalog,
+    };
 }
 
 /**

@@ -3,11 +3,11 @@
 
     import type { Session } from "../boot";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-    import { Sheet } from "../shell/prompts/PromptSheet";
+    import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import Confirmation from "./Confirmation.svelte";
     import { Button, Group, Row } from "./controls";
     import { ephemeral, listed, type WebsiteData } from "./space-privacy.svelte";
+    import { WebsiteDataRemoval } from "./WebsiteDataRemoval";
 
     /** BrowserWebsiteDataSection: the sites that keep data, with Remove for one and Remove All. */
     let {
@@ -22,7 +22,6 @@
     const isEphemeral = $derived(ephemeral(session));
 
     let query = $state("");
-    let removingAll = $state(false);
     const matching = $derived.by(() => {
         const wanted = query.trim().toLowerCase();
         return (sites.sites ?? []).filter((site) => !wanted || site.site.toLowerCase().includes(wanted));
@@ -76,32 +75,16 @@
             <span class="settings-actions-status">
                 {#if sites.removalFailed}<SymbolIcon name="exclamationmark.triangle" size={11} /> Some data couldn’t be removed{/if}
             </span>
-            <Button destructive disabled={sites.removing} onClick={() => (removingAll = true)}>Remove All…</Button>
+            <Button
+                destructive
+                disabled={sites.removing}
+                onClick={() => WindowQuestions.of(session)?.ask(new WebsiteDataRemoval(sites, space, shared))}
+            >
+                Remove All…
+            </Button>
         </div>
     {/if}
     {#if sites.sites !== null && !sites.complete}
         <div class="settings-row"><span class="settings-actions-status">Some sites may be missing.</span></div>
     {/if}
 </Group>
-<Confirmation question={removingAll}>
-    {#snippet children()}
-        <Sheet
-            title={`Remove all website data in “${space.settings.name}”?`}
-            primary="Remove All"
-            secondary="Cancel"
-            warning
-            destructive
-            onPrimary={() => {
-                removingAll = false;
-                sites.removeAll();
-            }}
-            onEscape={() => (removingAll = false)}
-        >
-            <p class="sheet-message">
-                {shared
-                    ? "You’ll be signed out of every site in this Space and the others of its group."
-                    : "You’ll be signed out of every site in this Space."}
-            </p>
-        </Sheet>
-    {/snippet}
-</Confirmation>

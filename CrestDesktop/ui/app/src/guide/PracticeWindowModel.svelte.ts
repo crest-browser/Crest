@@ -2,6 +2,7 @@ import type { Session } from "../boot";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { HeldModifiers } from "../shell/HeldModifiers.svelte";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SidebarCommandContext } from "../shell/Sidebar/SidebarCommandContext";
 import { SidebarMenus } from "../shell/Sidebar/SidebarMenus";
 import { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
@@ -34,13 +35,17 @@ export class PracticeWindowModel {
     /** The practice sidebar's menus. */
     public readonly menus: SidebarMenus;
 
+    /** What the practice sidebar asks, such as before a folder goes, over the practice window as over a real one. */
+    public readonly questions: WindowQuestions;
+
     // #endregion
 
     // #region Constructors
 
     /** The practice window over `session`, the practice's own, whose menus open on `layer`. */
     public constructor(session: Session, layer: MenuLayer) {
-        this.sidebar = new WindowSidebar(session, new WindowContents(session), new HeldModifiers());
+        this.questions = new WindowQuestions(session);
+        this.sidebar = new WindowSidebar(session, new WindowContents(session), new HeldModifiers(), this.questions);
         const context = new SidebarCommandContext(session, this.sidebar);
         this.menus = new SidebarMenus(session, this.sidebar, new CoreMenuPresenter(session, context, layer));
         const performer = new PracticeActionPerformer(this.sidebar, new WindowClipboard(session.shell));

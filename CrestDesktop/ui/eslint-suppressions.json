@@ -476,23 +476,6 @@
       "count": 2
     }
   },
-  "app/src/settings/ClearBrowsingDataSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 3
-    },
-    "svelte/no-useless-children-snippet": {
-      "count": 1
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
   "app/src/settings/ColorPopover.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 7
@@ -532,11 +515,6 @@
       "count": 27
     },
     "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/settings/Confirmation.svelte": {
-    "crest/thin-component": {
       "count": 1
     }
   },
@@ -630,14 +608,6 @@
       "count": 3
     }
   },
-  "app/src/settings/RetentionSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
   "app/src/settings/SearchPane.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 4
@@ -651,10 +621,10 @@
       "count": 2
     },
     "crest/no-string-comparison": {
-      "count": 8
+      "count": 7
     },
     "crest/thin-component": {
-      "count": 21
+      "count": 16
     },
     "svelte/prefer-svelte-reactivity": {
       "count": 1
@@ -670,18 +640,10 @@
       "count": 2
     },
     "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 10
-    }
-  },
-  "app/src/settings/SitePermissionsSection.svelte": {
-    "crest/thin-component": {
       "count": 1
     },
-    "svelte/no-useless-children-snippet": {
-      "count": 1
+    "crest/thin-component": {
+      "count": 6
     }
   },
   "app/src/settings/SoftwareUpdateGroup.svelte": {
@@ -755,9 +717,6 @@
   },
   "app/src/settings/WebsiteDataSection.svelte": {
     "crest/thin-component": {
-      "count": 2
-    },
-    "svelte/no-useless-children-snippet": {
       "count": 1
     }
   },
@@ -933,9 +892,6 @@
     "crest/thin-component": {
       "count": 33
     },
-    "svelte/no-unused-svelte-ignore": {
-      "count": 2
-    },
     "svelte/prefer-svelte-reactivity": {
       "count": 1
     }
@@ -951,11 +907,6 @@
       "count": 3
     }
   },
-  "app/src/shell/ClearSpaceHistory.svelte": {
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
   "app/src/shell/CrestMark.svelte": {
     "crest/thin-component": {
       "count": 5
@@ -964,11 +915,6 @@
   "app/src/shell/DeckCard.svelte": {
     "crest/thin-component": {
       "count": 3
-    }
-  },
-  "app/src/shell/DeleteFolder.svelte": {
-    "crest/thin-component": {
-      "count": 5
     }
   },
   "app/src/shell/DownloadFlights.svelte": {
@@ -1193,9 +1139,6 @@
     }
   },
   "app/src/shell/SidebarDialogs.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    },
     "crest/thin-component": {
       "count": 1
     },

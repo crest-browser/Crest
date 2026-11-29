@@ -1,7 +1,6 @@
 import { createAttachmentKey } from "svelte/attachments";
 
 export { default as Button } from "./Button.svelte";
-export { default as ConfirmationDialog } from "./ConfirmationDialog.svelte";
 export { default as Group } from "./Group.svelte";
 export { default as Picker } from "./Picker.svelte";
 export { default as Row } from "./Row.svelte";

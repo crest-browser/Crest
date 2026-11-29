@@ -1,14 +1,13 @@
 <script lang="ts">
-    import { ResetSpacePermissions, type SpaceState } from "@crest/contracts";
+    import type { SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-    import { Sheet } from "../shell/prompts/PromptSheet";
+    import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
     import { useCoreVersion } from "../use-core";
-    import Confirmation from "./Confirmation.svelte";
     import { Button, Group, Row } from "./controls";
     import SitePermissionRow from "./SitePermissionRow.svelte";
-    import { send } from "./space-privacy.svelte";
+    import { SitePermissionsReset } from "./SitePermissionsReset";
 
     /** BrowserSavedSitePermissionSection: each choice the Space saved for a site, which a menu changes or forgets. */
     let {
@@ -19,7 +18,6 @@
     }: { session: Session; menus: CoreMenuPresenter; space: SpaceState; shared: boolean } = $props();
 
     const records = $derived((useCoreVersion(session), session.core.state.sitePermissions.get(space.id) ?? []));
-    let resetting = $state(false);
 </script>
 
 <Group title="Site permissions">
@@ -31,29 +29,12 @@
         {/each}
         <div class="settings-row settings-actions-row">
             <span class="settings-actions-status"></span>
-            <Button destructive onClick={() => (resetting = true)}>Reset All…</Button>
+            <Button
+                destructive
+                onClick={() => WindowQuestions.of(session)?.ask(new SitePermissionsReset(session, space, shared))}
+            >
+                Reset All…
+            </Button>
         </div>
     {/if}
 </Group>
-<Confirmation question={resetting}>
-    {#snippet children()}
-        <Sheet
-            title="Reset All"
-            primary="Reset All"
-            secondary="Cancel"
-            warning
-            destructive
-            onPrimary={() => {
-                resetting = false;
-                void send(session, ResetSpacePermissions({ spaceId: space.id }));
-            }}
-            onEscape={() => (resetting = false)}
-        >
-            <p class="sheet-message">
-                {shared
-                    ? "Makes every site ask again in this Space and the others of its group"
-                    : "Makes every site ask again in this Space"}
-            </p>
-        </Sheet>
-    {/snippet}
-</Confirmation>

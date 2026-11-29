@@ -43,8 +43,10 @@ export class CoreMenuPresenter {
 
     private readonly session: Session;
     private readonly context: MenuCommandContext;
-    private readonly layer: MenuLayer;
     private readonly lines: CoreMenuLines;
+
+    /** The window's menu layer, which a menu the window builds from what it holds, such as a Settings row's options, opens on. */
+    public readonly layer: MenuLayer;
 
     /** Whether one of the window's menus shows, which keeps a floating sidebar out and the window's keys away. */
     public get showsMenu(): boolean {

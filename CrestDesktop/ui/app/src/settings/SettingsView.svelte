@@ -89,11 +89,10 @@
     import FeatureFlagsPane from "./FeatureFlagsPane.svelte";
     import SettingsPane from "./panes.svelte";
     import { send } from "./preferences.svelte";
-    import { SettingsDestinations } from "./SettingsDestinations.svelte";
     import { SettingsGlyphTint } from "./SettingsGlyphTint";
+    import { SettingsNavigation } from "./SettingsNavigation.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsPageModel } from "./SettingsPageModel.svelte";
-    import { SettingsRequests } from "./SettingsRequests.svelte";
     import { SettingsSearch } from "./SettingsSearch";
     import SpacePage, { movedOrder } from "./SpacePage.svelte";
     import { WindowSettings } from "./WindowSettings";
@@ -103,7 +102,9 @@
      * The Mac's BrowserSettingsView, the Settings tab's content: a 224-wide
      * sidebar with the build, a search field, Settings' pages and the Spaces,
      * then the chosen page, its title over one centred column of grouped
-     * settings. Pages change at once.
+     * settings. A page the core describes changes once the core has
+     * answered for it, the page shown staying whole until then
+     * (`SettingsNavigation`), and Settings shows once its first page is in.
      */
     let {
         session,
@@ -123,29 +124,15 @@
     } = $props();
 
     const kept = $derived(tabState(tabId));
-    let selection = $state.raw<SettingsSelection>(untrack(() => kept.selection));
-    const setSelection = (next: SettingsSelection): void => {
-        kept.selection = next;
-        selection = next;
-    };
-    let spaceTab = $state<SpacePageTab>(untrack(() => kept.spaceTab));
+    const navigation = new SettingsNavigation(
+        untrack(() => session),
+        untrack(() => tabId),
+        untrack(() => kept),
+    );
+    const selection = $derived(navigation.selection);
     let search = $state("");
     const query = $derived(new SettingsSearch(search));
-    const destinations = new SettingsDestinations(untrack(() => session));
-    $effect(() => {
-        const asked = SettingsRequests.shared.current;
-        const id = tabId;
-        untrack(() => {
-            if (!asked || asked.tabId !== id || asked.revision <= kept.taken) return;
-            kept.taken = asked.revision;
-            setSelection(asked.destination as SettingsSelection);
-            // A request for a Space's page may name its tab, as Extensions does.
-            if (asked.destination.kind === "space" && asked.destination.tab) {
-                kept.spaceTab = asked.destination.tab as SpacePageTab;
-                spaceTab = kept.spaceTab;
-            }
-        });
-    });
+    const destinations = untrack(() => session.settingsCatalog);
     // The tab holds Settings while its state lives, so its row reads loaded;
     // a closed Settings tab's state goes with it.
     $effect(() => {
@@ -166,7 +153,7 @@
     });
     $effect(() => {
         if (selection.kind === "space" && !selectedSpace)
-            untrack(() => setSelection({ kind: "page", destination: SettingsDestination.general }));
+            untrack(() => navigation.show({ kind: "page", destination: SettingsDestination.general }));
     });
     const offersFlags = $derived(destinations.offers(SettingsDestination.featureFlags));
     let arranging = $state(false);
@@ -199,7 +186,7 @@
         type="button"
         class={["settings-nav-row", selected && "selected"]}
         aria-current={selected || undefined}
-        onclick={() => setSelection({ kind: "page", destination })}
+        onclick={() => navigation.show({ kind: "page", destination })}
     >
         <span
             class="settings-nav-symbol"
@@ -211,155 +198,164 @@
     </button>
 {/snippet}
 
-<div class="settings" data-testid="settings">
-    <aside class="settings-sidebar" aria-label="Settings">
-        <div class="settings-build">
-            <AppIcon size={40} />
-            <div>
-                <div class="settings-build-name">Crest Browser</div>
-                <div class="settings-build-detail">Version {__CREST_VERSION__}</div>
-                {#if credit.current}<div class="settings-build-detail">{credit.current}</div>{/if}
-            </div>
-        </div>
-        <div class="settings-search">
-            <SymbolIcon name="magnifyingglass" size={13} />
-            <input bind:value={search} placeholder="Search settings" aria-label="Search settings" />
-            {#if search}
-                <button type="button" aria-label="Clear" onclick={() => (search = "")}>
-                    <SymbolIcon name="xmark.circle.fill" size={13} />
-                </button>
-            {/if}
-        </div>
-        <nav class="settings-nav">
-            {#each leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
-            {#if listedSpaces.length > 0}
-                <div class="settings-nav-heading">
-                    <span>Spaces</span>
-                    {#if query.isEmpty}
-                        <button
-                            type="button"
-                            class="settings-icon-button"
-                            aria-label={arranging ? "Done arranging Spaces" : "Arrange Spaces"}
-                            aria-pressed={arranging}
-                            onclick={() => (arranging = !arranging)}
-                        >
-                            <SymbolIcon name={arranging ? "checkmark" : "pencil"} size={12} />
-                        </button>
-                        <button type="button" class="settings-icon-button" aria-label="Add Space" onclick={addSpace}>
-                            <SymbolIcon name="plus" size={12} />
-                        </button>
-                    {/if}
+{#if navigation.isReady}
+    <div class="settings" data-testid="settings">
+        <aside class="settings-sidebar" aria-label="Settings">
+            <div class="settings-build">
+                <AppIcon size={40} />
+                <div>
+                    <div class="settings-build-name">Crest Browser</div>
+                    <div class="settings-build-detail">Version {__CREST_VERSION__}</div>
+                    {#if credit.current}<div class="settings-build-detail">{credit.current}</div>{/if}
                 </div>
-                {#each listedSpaces as space (space.id)}
-                    {@const selected = selection.kind === "space" && selection.spaceId === space.id}
-                    {@const sub = space.membership?.primaryId && space.membership.primaryId !== space.id}
-                    <div class="settings-space-order">
-                        <button
-                            type="button"
-                            class={["settings-nav-row space", selected && "selected", sub && "sub"]}
-                            aria-current={selected || undefined}
-                            onclick={() => setSelection({ kind: "space", spaceId: space.id })}
-                        >
-                            <span class="settings-nav-symbol">
-                                <SpaceIdentityIcon
-                                    symbol={space.settings.symbol}
-                                    branding={space.settings.look}
-                                    size={18}
-                                />
-                            </span>
-                            <span class="settings-nav-title">{space.settings.name || "Untitled Space"}</span>
-                            {#if space.settings.requiresAuthentication}<SymbolIcon
-                                    name="lock.fill"
-                                    size={10}
-                                    class="settings-nav-lock"
-                                />{/if}
-                        </button>
-                        {#if arranging && query.isEmpty}
+            </div>
+            <div class="settings-search">
+                <SymbolIcon name="magnifyingglass" size={13} />
+                <input bind:value={search} placeholder="Search settings" aria-label="Search settings" />
+                {#if search}
+                    <button type="button" aria-label="Clear" onclick={() => (search = "")}>
+                        <SymbolIcon name="xmark.circle.fill" size={13} />
+                    </button>
+                {/if}
+            </div>
+            <nav class="settings-nav">
+                {#each leading as destination (destination.tag)}{@render pageRow(destination)}{/each}
+                {#if listedSpaces.length > 0}
+                    <div class="settings-nav-heading">
+                        <span>Spaces</span>
+                        {#if query.isEmpty}
                             <button
                                 type="button"
                                 class="settings-icon-button"
-                                aria-label={`Move ${space.settings.name} up`}
-                                disabled={!movedOrder(spaces, space.id, -1)}
-                                onclick={() => moveSpace(space.id, -1)}
+                                aria-label={arranging ? "Done arranging Spaces" : "Arrange Spaces"}
+                                aria-pressed={arranging}
+                                onclick={() => (arranging = !arranging)}
                             >
-                                <SymbolIcon name="arrow.up" size={12} />
+                                <SymbolIcon name={arranging ? "checkmark" : "pencil"} size={12} />
                             </button>
                             <button
                                 type="button"
                                 class="settings-icon-button"
-                                aria-label={`Move ${space.settings.name} down`}
-                                disabled={!movedOrder(spaces, space.id, 1)}
-                                onclick={() => moveSpace(space.id, 1)}
+                                aria-label="Add Space"
+                                onclick={addSpace}
                             >
-                                <SymbolIcon name="arrow.down" size={12} />
+                                <SymbolIcon name="plus" size={12} />
                             </button>
                         {/if}
                     </div>
-                {/each}
-            {/if}
-            {#if trailing.length > 0}<div class="settings-nav-gap"></div>{/if}
-            {#each trailing as destination (destination.tag)}{@render pageRow(destination)}{/each}
-        </nav>
-    </aside>
-    <div class="settings-divider"></div>
-    <main class="settings-page">
-        {#if selection.kind === "page"}
-            {@const parent = selection.destination.parent}
-            <header class="settings-page-header">
-                {#if parent}
-                    <button
-                        class="settings-icon-button"
-                        aria-label={`Back to ${parent.title}`}
-                        onclick={() => setSelection({ kind: "page", destination: parent })}
-                    >
-                        <SymbolIcon name="chevron.left" size={16} />
-                    </button>
-                {/if}
-                <h2>{selection.destination.title}</h2>
-            </header>
-            {#if selection.destination === SettingsDestination.featureFlags}
-                <FeatureFlagsPane {session} {menus} {spaces} {shownSpace} />
-            {:else}
-                {#key selection.destination}
-                    <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
-                        <div class="settings-column">
-                            {#if SettingsPageModel.describes(selection.destination)}
-                                <SettingsPage {session} destination={selection.destination} />
-                            {:else}
-                                <SettingsPane
-                                    destination={selection.destination}
-                                    {session}
-                                    {menus}
-                                    {spaces}
-                                    {shownSpace}
-                                    onFlags={offersFlags
-                                        ? () =>
-                                              setSelection({
-                                                  kind: "page",
-                                                  destination: SettingsDestination.featureFlags,
-                                              })
-                                        : undefined}
-                                />
+                    {#each listedSpaces as space (space.id)}
+                        {@const selected = selection.kind === "space" && selection.spaceId === space.id}
+                        {@const sub = space.membership?.primaryId && space.membership.primaryId !== space.id}
+                        <div class="settings-space-order">
+                            <button
+                                type="button"
+                                class={["settings-nav-row space", selected && "selected", sub && "sub"]}
+                                aria-current={selected || undefined}
+                                onclick={() => navigation.show({ kind: "space", spaceId: space.id })}
+                            >
+                                <span class="settings-nav-symbol">
+                                    <SpaceIdentityIcon
+                                        symbol={space.settings.symbol}
+                                        branding={space.settings.look}
+                                        size={18}
+                                    />
+                                </span>
+                                <span class="settings-nav-title">{space.settings.name || "Untitled Space"}</span>
+                                {#if space.settings.requiresAuthentication}<SymbolIcon
+                                        name="lock.fill"
+                                        size={10}
+                                        class="settings-nav-lock"
+                                    />{/if}
+                            </button>
+                            {#if arranging && query.isEmpty}
+                                <button
+                                    type="button"
+                                    class="settings-icon-button"
+                                    aria-label={`Move ${space.settings.name} up`}
+                                    disabled={!movedOrder(spaces, space.id, -1)}
+                                    onclick={() => moveSpace(space.id, -1)}
+                                >
+                                    <SymbolIcon name="arrow.up" size={12} />
+                                </button>
+                                <button
+                                    type="button"
+                                    class="settings-icon-button"
+                                    aria-label={`Move ${space.settings.name} down`}
+                                    disabled={!movedOrder(spaces, space.id, 1)}
+                                    onclick={() => moveSpace(space.id, 1)}
+                                >
+                                    <SymbolIcon name="arrow.down" size={12} />
+                                </button>
                             {/if}
                         </div>
-                    </div>
-                {/key}
+                    {/each}
+                {/if}
+                {#if trailing.length > 0}<div class="settings-nav-gap"></div>{/if}
+                {#each trailing as destination (destination.tag)}{@render pageRow(destination)}{/each}
+            </nav>
+        </aside>
+        <div class="settings-divider"></div>
+        <main class="settings-page">
+            {#if selection.kind === "page"}
+                {@const parent = selection.destination.parent}
+                <header class="settings-page-header">
+                    {#if parent}
+                        <button
+                            class="settings-icon-button"
+                            aria-label={`Back to ${parent.title}`}
+                            onclick={() => navigation.show({ kind: "page", destination: parent })}
+                        >
+                            <SymbolIcon name="chevron.left" size={16} />
+                        </button>
+                    {/if}
+                    <h2>{selection.destination.title}</h2>
+                </header>
+                {#if selection.destination === SettingsDestination.featureFlags}
+                    <FeatureFlagsPane {session} {menus} {spaces} {shownSpace} />
+                {:else}
+                    {#key selection.destination}
+                        <div class="settings-scroll" {...keptScroll(kept.scrolls, selection.destination.name)}>
+                            <div class="settings-column">
+                                {#if SettingsPageModel.describes(selection.destination)}
+                                    <SettingsPage
+                                        {session}
+                                        {menus}
+                                        destination={selection.destination}
+                                        prepared={navigation.preparedPage}
+                                    />
+                                {:else}
+                                    <SettingsPane
+                                        destination={selection.destination}
+                                        {session}
+                                        {menus}
+                                        {spaces}
+                                        {shownSpace}
+                                        onFlags={offersFlags
+                                            ? () =>
+                                                  navigation.show({
+                                                      kind: "page",
+                                                      destination: SettingsDestination.featureFlags,
+                                                  })
+                                            : undefined}
+                                    />
+                                {/if}
+                            </div>
+                        </div>
+                    {/key}
+                {/if}
+            {:else if selectedSpace}
+                <SpacePage
+                    {session}
+                    {menus}
+                    space={selectedSpace}
+                    {spaces}
+                    scrolls={kept.scrolls}
+                    tabs={destinations.spaceTabs}
+                    tab={navigation.spaceTab}
+                    onOpenSpace={(spaceId) => navigation.show({ kind: "space", spaceId })}
+                    onTab={(next) => navigation.showSpaceTab(next)}
+                />
             {/if}
-        {:else if selectedSpace}
-            <SpacePage
-                {session}
-                {menus}
-                space={selectedSpace}
-                {spaces}
-                scrolls={kept.scrolls}
-                tabs={destinations.spaceTabs}
-                tab={spaceTab}
-                onOpenSpace={(spaceId) => setSelection({ kind: "space", spaceId })}
-                onTab={(next) => {
-                    kept.spaceTab = next;
-                    spaceTab = next;
-                }}
-            />
-        {/if}
-    </main>
-</div>
+        </main>
+    </div>
+{/if}

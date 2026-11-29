@@ -10,7 +10,7 @@ import {
 import type { CrestCore } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { SettingsDestinations } from "../settings/SettingsDestinations.svelte";
+import type { SettingsDestinations } from "../settings/SettingsDestinations";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { ShownPage } from "../shell/ShownPage";
@@ -125,7 +125,7 @@ export class WindowPalette implements PaletteHost {
         this.windowCommands = commands;
         this.clipboard = clipboard;
         this.modifiers = modifiers;
-        this.destinations = new SettingsDestinations(session);
+        this.destinations = session.settingsCatalog;
         // Crest's Chromium fetches the search engine's suggestions, as the Mac app does.
         this.fetchSuggestions = suggestionFetcher(session.shell);
         $effect(() => this.dismissWhenMoved());

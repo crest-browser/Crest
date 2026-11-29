@@ -53,6 +53,7 @@
     import { presentationPickup } from "../motion";
     import { CommandPalette } from "../palette/CommandPalette";
     import { WindowSettings } from "../settings/WindowSettings";
+    import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import { useChromeLook } from "../spaces/look-blend.svelte";
     import { pageStills } from "../spaces/page-stills";
     import { showAdjacentSpace } from "../spaces/show-space";
@@ -61,7 +62,6 @@
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
-    import SpaceQuestionSheets from "../spaces/SpaceQuestionSheets.svelte";
     import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import { TabPictures } from "../switcher/tab-pictures";
@@ -88,6 +88,8 @@
     import DownloadApproval from "./prompts/DownloadApproval.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
     import { downloadApproval, permissionPrompt } from "./prompts/prompt-text";
+    import QuestionSheets from "./questions/QuestionSheets.svelte";
+    import { WindowQuestions } from "./questions/WindowQuestions.svelte";
     import { spaceCards } from "./shown-cards";
     import { Sidebar } from "./Sidebar";
     import PageAddress from "./Sidebar/PageAddress.svelte";
@@ -123,13 +125,14 @@
     const contents = new WindowContents(opened);
     const clipboard = new WindowClipboard(opened.shell);
     const modifiers = new HeldModifiers();
-    const windowSidebar = new WindowSidebar(opened, contents, modifiers);
+    const windowQuestions = new WindowQuestions(opened);
+    const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
     const utilities = new UtilityPresentation(opened);
     const windowSettings = new WindowSettings(opened, contents);
     const windowPeek = new WindowPeek(opened, contents);
     const recentTabs = new RecentTabHold(opened);
     const pageZoom = new PageZoom(opened.core);
-    const spaceQuestions = new SpaceQuestions(opened);
+    const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
     const commandContext = new WindowCommandContext(
         opened,
         contents,
@@ -575,7 +578,12 @@
                 {pagesByTab}
                 previews={{
                     pictures,
-                    enabled: sidebar !== "collapsed" && !palette.isOpen && !recentTabs.held && !windowSidebar.dialog,
+                    enabled:
+                        sidebar !== "collapsed" &&
+                        !palette.isOpen &&
+                        !recentTabs.held &&
+                        !windowSidebar.dialog &&
+                        !windowQuestions.current,
                 }}
                 addressInSidebar={!topAddress}
                 showsNavigation={!shell && !topAddress}
@@ -625,7 +633,8 @@
                                     onDone={() => windowSidebar.answered()}
                                 />
                             {/if}
-                            <SpaceQuestionSheets questions={spaceQuestions} />
+                            <ArtworkCreditsSheet questions={spaceQuestions} />
+                            <QuestionSheets questions={windowQuestions} />
                             <Notices {shell} />
                         </div>
                     {/if}
@@ -723,7 +732,6 @@
             {/key}
         {/if}
         <!-- Where the keyboard goes while the recent-tab switcher is held, from the first press on. -->
-        <!-- svelte-ignore a11y_no_static_element_interactions, a11y_no_noninteractive_tabindex -->
         <div
             bind:this={recentTabs.keys}
             class="recent-tabs-keys"

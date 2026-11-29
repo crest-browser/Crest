@@ -8,8 +8,10 @@ import {
 
 import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
+import { PreparedAnswer } from "../core/PreparedAnswer";
+import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
-import { SettingsCommits } from "./SettingsCommits.svelte";
+import { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlViews } from "./SettingsControlViews";
 import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
 
@@ -17,8 +19,10 @@ import { SettingsSurfaceViews } from "./SettingsSurfaceViews";
  * One Settings page the core describes, as its `SettingsPageContent` answers
  * it for this window's workspace: its groups and rows as this device offers
  * them now, which it asks again whenever the core publishes a change the
- * query declares, and what changing a row commits. It never decides which
- * row shows or what it says; the core does.
+ * query declares, and what changing a row commits. Settings asks the core
+ * for the page before it shows it (`prepare`), so the page is whole from its
+ * first frame. It never decides which row shows or what it says; the core
+ * does.
  */
 export class SettingsPageModel {
     // #region Static Variables
@@ -42,6 +46,9 @@ export class SettingsPageModel {
     /** What changing a row commits, and the question a confirmed commit asks. */
     public readonly commits: SettingsCommits;
 
+    /** The window's menus, which a row's menu of options opens on. */
+    public readonly menus: MenuLayer;
+
     /** The component each row's control is drawn with. */
     public readonly controls: SettingsControlViews;
 
@@ -57,15 +64,25 @@ export class SettingsPageModel {
 
     // #region Constructors
 
-    public constructor(session: Session, destination: SettingsDestination) {
-        const workspaceId = session.workspaceId;
-        const systemFeatures = SettingsPageModel.systemFeatures;
+    /**
+     * `destination`'s page, starting from `prepared`, the answer Settings
+     * asked for before showing it, whose menus open on the window's `menus`.
+     */
+    public constructor(
+        session: Session,
+        destination: SettingsDestination,
+        menus: MenuLayer,
+        prepared: PreparedAnswer<SettingsPageContent> | null,
+    ) {
         this.links = new LinkPreferencesAdoption(session);
         this.commits = new SettingsCommits(session);
+        this.menus = menus;
         this.surfaces = new SettingsSurfaceViews(session);
         this.controls = new SettingsControlViews(this);
-        this.answer = new CoreAnswer(session, () =>
-            this.links.isAdopted ? SettingsPageContent({ destination, workspaceId, systemFeatures }) : null,
+        this.answer = new CoreAnswer(
+            session,
+            () => (this.links.isAdopted ? SettingsPageModel.question(session, destination) : null),
+            prepared,
         );
     }
 
@@ -76,6 +93,19 @@ export class SettingsPageModel {
     /** Whether the core describes `destination`'s page, which this object then holds. */
     public static describes(destination: SettingsDestination): boolean {
         return SettingsPageModel.described.includes(destination);
+    }
+
+    /** Asks the core for `destination`'s page, as Settings does before it shows it; the link preferences are adopted. */
+    public static prepare(
+        session: Session,
+        destination: SettingsDestination,
+    ): Promise<PreparedAnswer<SettingsPageContent>> {
+        return PreparedAnswer.ask(session.core, SettingsPageModel.question(session, destination));
+    }
+
+    private static question(session: Session, destination: SettingsDestination): SettingsPageContent {
+        const systemFeatures = SettingsPageModel.systemFeatures;
+        return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures });
     }
 
     /** Does what changing a row commits. */

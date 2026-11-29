@@ -78,6 +78,7 @@ export class Practice {
             shell: base.shell,
             closing: { current: false },
             setup: { current: null },
+            settingsCatalog: base.settingsCatalog,
         };
         try {
             await base.core.send(
