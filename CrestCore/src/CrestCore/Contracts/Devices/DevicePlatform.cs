@@ -79,7 +79,20 @@ public sealed class DevicePlatform {
         supportsEditingSearchProviders: true,
         offersQuickWindowPaletteOpening: true,
         offersSplitPaletteOpening: true,
-        supportsPagePerformanceSettings: true);
+        supportsPagePerformanceSettings: true,
+        drawsLookAndFeelPreview: true,
+        offersDesktopWindowChoices: true,
+        revealsSidebarOnSpaceShortcut: true,
+        drawsSurfaceMaterial: true,
+        shapesSidebarCorners: true,
+        drawsTabColorTreatments: true,
+        drawsTabStatusStyles: true,
+        stylesAddressField: true,
+        offersCopyUrlButton: true,
+        stylesFoldersAndGroups: true,
+        holdsToPreviewTabs: false,
+        changesAppIcon: true,
+        startsPagesAtDefaultZoom: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -154,7 +167,20 @@ public sealed class DevicePlatform {
         supportsEditingSearchProviders: true,
         offersQuickWindowPaletteOpening: false,
         offersSplitPaletteOpening: false,
-        supportsPagePerformanceSettings: false);
+        supportsPagePerformanceSettings: false,
+        drawsLookAndFeelPreview: true,
+        offersDesktopWindowChoices: false,
+        revealsSidebarOnSpaceShortcut: false,
+        drawsSurfaceMaterial: true,
+        shapesSidebarCorners: true,
+        drawsTabColorTreatments: true,
+        drawsTabStatusStyles: true,
+        stylesAddressField: true,
+        offersCopyUrlButton: false,
+        stylesFoldersAndGroups: true,
+        holdsToPreviewTabs: true,
+        changesAppIcon: true,
+        startsPagesAtDefaultZoom: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -227,7 +253,20 @@ public sealed class DevicePlatform {
         supportsEditingSearchProviders: false,
         offersQuickWindowPaletteOpening: false,
         offersSplitPaletteOpening: true,
-        supportsPagePerformanceSettings: false);
+        supportsPagePerformanceSettings: false,
+        drawsLookAndFeelPreview: false,
+        offersDesktopWindowChoices: true,
+        revealsSidebarOnSpaceShortcut: false,
+        drawsSurfaceMaterial: false,
+        shapesSidebarCorners: false,
+        drawsTabColorTreatments: false,
+        drawsTabStatusStyles: false,
+        stylesAddressField: false,
+        offersCopyUrlButton: false,
+        stylesFoldersAndGroups: false,
+        holdsToPreviewTabs: false,
+        changesAppIcon: false,
+        startsPagesAtDefaultZoom: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -518,6 +557,102 @@ public sealed class DevicePlatform {
     /// platform reads.
     internal bool SupportsPagePerformanceSettings { get; }
 
+    /// Whether Appearance draws a preview of the window its choices change,
+    /// where Settings has no live sidebar beside it to show them. The Mac pins
+    /// one beside the form in BrowserLookAndFeelSettingsPane.swift:33, and
+    /// iPhone and iPad show the same shared pane. Windows draws none: its
+    /// Settings is a tab beside the window's live sidebar, and
+    /// AppearancePane.svelte never drew a preview. The core's own rule, which
+    /// no platform reads.
+    internal bool DrawsLookAndFeelPreview { get; }
+
+    /// Whether Appearance offers the window choices only the desktop has:
+    /// light or dark, dimming Space colors in dark, and the hidden sidebar's
+    /// hover area, delay, slide time and full-screen hover. The Mac adds them
+    /// in CrestMac's BrowserPlatformAppearanceSettingsSection.swift:37-52;
+    /// iPhone and iPad add only Space page motion in CrestMobile's
+    /// BrowserPlatformAppearanceSettingsSection.swift:14-17. Windows reads
+    /// each in WindowAppearance.svelte.ts:32-45 and SidebarSlot.svelte:259,
+    /// 283 and 664. The core's own rule, which no platform reads.
+    internal bool OffersDesktopWindowChoices { get; }
+
+    /// Whether a shortcut that moves the window to another Space shows a
+    /// hidden sidebar for a moment, as the Mac's does by choice
+    /// (CrestMac's BrowserPlatformAppearanceSettingsSection.swift:116-124).
+    /// iPhone and iPad have no hidden sidebar to show, and nothing on Windows
+    /// reads the choice. The core's own rule, which no platform reads.
+    internal bool RevealsSidebarOnSpaceShortcut { get; }
+
+    /// Whether the sidebar is drawn on a material whose thickness and color
+    /// the person chooses, as the Mac and iPhone and iPad draw it
+    /// (BrowserWindowAppearanceGroup.swift:47-65). Windows draws no material
+    /// and reads neither choice. The core's own rule, which no platform reads.
+    internal bool DrawsSurfaceMaterial { get; }
+
+    /// Whether the person chooses how round tabs, pins and the sidebar's
+    /// other rows are, as on the Mac and iPhone and iPad
+    /// (BrowserTabAppearanceGroup.swift:27-34). Windows draws its rows at one
+    /// radius and never reads the choice. The core's own rule, which no
+    /// platform reads.
+    internal bool ShapesSidebarCorners { get; }
+
+    /// Whether tabs and pins wear the color treatments the person chooses:
+    /// borders, the selected tab's outline, pinned fill, the selected tab's
+    /// glow and the hover tint, as on the Mac and iPhone and iPad
+    /// (BrowserTabAppearanceGroup.swift:76-136). Windows reads none of them.
+    /// The core's own rule, which no platform reads.
+    internal bool DrawsTabColorTreatments { get; }
+
+    /// Whether the person chooses how tabs show what their pages are doing,
+    /// as a badge or in place of the icon, and whether sound shows bars, as
+    /// on the Mac and iPhone and iPad (BrowserTabStatusAppearanceGroup.swift:
+    /// 18-33). Windows reads neither. The core's own rule, which no platform
+    /// reads.
+    internal bool DrawsTabStatusStyles { get; }
+
+    /// Whether the person styles the address field, its fill, border, how
+    /// much of the address it shows and its outline while edited, and the
+    /// palette's selected row in the Space's accent, as on the Mac and iPhone
+    /// and iPad (BrowserAddressAppearanceGroup.swift:29-68). Windows reads
+    /// none of them. The core's own rule, which no platform reads.
+    internal bool StylesAddressField { get; }
+
+    /// Whether the address field can offer a button that copies its address,
+    /// which the Mac alone draws (BrowserAddressAppearanceGroup.swift:69-75,
+    /// `#if os(macOS)`). The core's own rule, which no platform reads.
+    internal bool OffersCopyUrlButton { get; }
+
+    /// Whether the person chooses how folders and groups read: icon-only
+    /// folders, tinted titles, highlights, tab counts and borders, as on the
+    /// Mac and iPhone and iPad (BrowserFolderAppearanceGroup.swift:28-60,
+    /// BrowserGroupAppearanceGroup.swift:18-43). Windows reads none of them.
+    /// The core's own rule, which no platform reads.
+    internal bool StylesFoldersAndGroups { get; }
+
+    /// Whether a finger holding a sidebar row previews it as the pointer
+    /// resting on it does, so Appearance names the group Previews rather than
+    /// Preview hover: iPhone and iPad host previews on hover and hold
+    /// (MobileBrowserSettingsView.swift:41), the Mac on hover alone
+    /// (BrowserSettingsView.swift:67), and Windows on hover alone
+    /// (TabPreview.svelte:56-65). The core's own rule, which no platform reads.
+    internal bool HoldsToPreviewTabs { get; }
+
+    /// Whether the person chooses the app's icon from Crest's and the houses',
+    /// as the Mac does for the Dock (CrestMac's
+    /// BrowserPlatformAppIconSettingsSection.swift:13-27) and iPhone and iPad
+    /// for the Home Screen (CrestMobile's BrowserPlatformAppIconSettingsSection
+    /// .swift). Windows has no icon to change. The core's own rule, which no
+    /// platform reads.
+    internal bool ChangesAppIcon { get; }
+
+    /// Whether every page starts at the zoom the person chose for this device,
+    /// as on the Mac and iPhone and iPad
+    /// (BrowserDefaultPageZoomSettingsSection.swift:24-43). Windows opens
+    /// pages at the engine's own zoom: neither its shell nor its interface
+    /// reads the default when a page opens. The core's own rule, which no
+    /// platform reads.
+    internal bool StartsPagesAtDefaultZoom { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -551,7 +686,11 @@ public sealed class DevicePlatform {
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
-        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings) {
+        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
+        bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
+        bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
+        bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
+        bool changesAppIcon, bool startsPagesAtDefaultZoom) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -621,6 +760,19 @@ public sealed class DevicePlatform {
         SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
+        DrawsLookAndFeelPreview = drawsLookAndFeelPreview;
+        OffersDesktopWindowChoices = offersDesktopWindowChoices;
+        RevealsSidebarOnSpaceShortcut = revealsSidebarOnSpaceShortcut;
+        DrawsSurfaceMaterial = drawsSurfaceMaterial;
+        ShapesSidebarCorners = shapesSidebarCorners;
+        DrawsTabColorTreatments = drawsTabColorTreatments;
+        DrawsTabStatusStyles = drawsTabStatusStyles;
+        StylesAddressField = stylesAddressField;
+        OffersCopyUrlButton = offersCopyUrlButton;
+        StylesFoldersAndGroups = stylesFoldersAndGroups;
+        HoldsToPreviewTabs = holdsToPreviewTabs;
+        ChangesAppIcon = changesAppIcon;
+        StartsPagesAtDefaultZoom = startsPagesAtDefaultZoom;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
