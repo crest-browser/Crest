@@ -21,8 +21,7 @@ public sealed record DownloadRowPresentation(
     DownloadRowAction? SecondaryAction,
     DownloadRowAction PrimaryAction,
     IReadOnlyList<DownloadDestination> FinishedDestinations,
-    DownloadDestination? PrimaryDestination,
-    bool CanRemove) {
+    DownloadDestination? PrimaryDestination) {
     #region Static Variables
 
     /// The narrowest row that keeps the transfer metrics and secondary line on
@@ -94,8 +93,7 @@ public sealed record DownloadRowPresentation(
             DownloadRowAction.Beside.FirstOrDefault(action => action.IsOfferedFor(download)),
             phase.PrimaryAction,
             DownloadDestination.Offered(download, platform),
-            primaryDestination,
-            CanRemove: DownloadRowAction.Remove.IsOfferedFor(download));
+            primaryDestination);
     }
 
     /// The words search matches for `download`'s status: the phase's title,

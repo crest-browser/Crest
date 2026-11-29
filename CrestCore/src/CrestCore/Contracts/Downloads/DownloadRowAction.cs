@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
 
 /// What a download's row offers the person. Each phase names its action, and
 /// each action carries its label and symbol, when a row offers it, and the
-/// intent that carries it out, which `PerformDownloadRowAction` sends. Opening
+/// intent that carries it out, which choosing it (`DownloadMenuChoice`) runs,
+/// from the row's menu or its own button. Opening
 /// a finished file offers the platform's destinations instead, labeled by the
 /// platform; the action's own label and symbol name the menu that holds them.
 public sealed class DownloadRowAction {

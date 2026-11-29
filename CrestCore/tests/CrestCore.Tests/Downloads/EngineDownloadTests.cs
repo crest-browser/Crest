@@ -155,19 +155,21 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(DownloadRiskReason.ExecutableOrInstaller, Assert.Single(insecure.Reasons));
     }
 
-    /// Choosing an action on a download's row names the download and the
-    /// action, and the core does what the action does as the download stands:
+    /// Choosing an action on a download's row, from its menu or its own
+    /// button, names the Space, the download and the action, and the core does
+    /// what the action does as the download stands:
     /// pausing, cancelling and clearing reach its engine, recovering a failed
     /// transfer asks the engine to resume it, and allowing a blocked automatic
     /// download starts it again. An action the row does not offer now changes
     /// nothing, nor does opening a finished file, which the platform does.
     [Fact]
     public void EachDownloadRowActionIsCarriedOutByTheCoreAsTheRowOffersIt() {
-        var (app, engine, binding, page, workspace, _, space, _) = LivePage();
+        var (app, engine, binding, page, workspace, window, space, _) = LivePage();
         using var disposal = app;
         var profile = ProfileOf(app, workspace, space);
-        IReadOnlyList<Change> Choose(Guid downloadId, DownloadRowAction action) =>
-            app.Send(new PerformDownloadRowAction(downloadId, action));
+        IReadOnlyList<Change> Choose(Guid downloadId, DownloadRowAction action) => app.Send(new ChooseMenuEntry(
+            new DownloadMenuChoice(workspace, space, downloadId, action),
+            new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight)));
 
         string saved = Path.Combine(Path.GetTempPath(), "report.pdf");
         app.Report(engine, new EngineDownloadChanged(Transfer(profile, page, EngineDownloadState.Downloading, received: 40)

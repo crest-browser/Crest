@@ -4,12 +4,10 @@ namespace CrestCore.Contracts;
 
 /// Where a finished download can go from its row. Each platform offers its own
 /// subset on `DevicePlatform.DownloadDestinations`. Chosen from a download's
-/// menu, a destination asks the platform for the action that takes the file
-/// there; a platform opening one itself does so through its performer, which
-/// has a method for every member. "Show in Finder" and "Show in Explorer" are
-/// each the platform's own. `All` is append-only, since a destination travels
-/// as its index.
-[HasPerformer]
+/// menu or its row's own button (`DownloadDestinationChoice`), a destination
+/// asks the platform for the action that takes the file there. "Show in
+/// Finder" and "Show in Explorer" are each the platform's own. `All` is
+/// append-only, since a destination travels as its index.
 public sealed class DownloadDestination {
     #region Static Variables
 

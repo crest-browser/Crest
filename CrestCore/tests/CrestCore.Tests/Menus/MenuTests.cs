@@ -452,70 +452,6 @@ public sealed partial class BrowserContractsTests {
         }
     }
 
-    /// Each action a download's menu offers, chosen there, does what the
-    /// row's own button does with it: the same change to the download and
-    /// the same command to its engine, for a transfer that can pause, a
-    /// failed one its engine can recover, a blocked automatic download and a
-    /// finished file.
-    [Fact]
-    public void EachDownloadActionChosenFromItsMenuDoesWhatTheRowsButtonDoes() {
-        IReadOnlyList<(string Name, Func<CrestApp, Engine, Guid, Guid, Guid> Download)> downloads = [
-            ("transferring", (app, engine, profile, page) => Reported(app, engine, Transfer(profile, page,
-                EngineDownloadState.Downloading, received: 40) with { Path = Path.Combine(Path.GetTempPath(), "report.pdf"), CanPause = true })),
-            ("failed", (app, engine, profile, page) => Reported(app, engine, Transfer(profile, page, EngineDownloadState.Failed,
-                interruption: EngineDownloadInterruption.Network) with { CanResume = true })),
-            ("blocked", (app, _, profile, _) => {
-                var downloadId = Guid.NewGuid();
-                app.Send(new BeginDownload(downloadId, profile, "automatic.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
-                app.Send(new BlockAutomaticDownload(downloadId));
-                return downloadId;
-            }),
-            ("finished", (app, _, profile, _) => {
-                var downloadId = Guid.NewGuid();
-                app.Send(new BeginDownload(downloadId, profile, "done.pdf", DateTimeOffset.UnixEpoch, IsAcknowledged: false));
-                app.Send(new SetDownloadDestination(downloadId, Path.Combine(Path.GetTempPath(), "done.pdf"), "done.pdf"));
-                app.Send(new FinishDownload(downloadId, FinalByteCount: 1024));
-                return downloadId;
-            })
-        ];
-        // What choosing does on a page's engine with the download made fresh:
-        // the download's phases and messages, what was removed and the commands
-        // its engine received, which name the profile each app makes anew.
-        IReadOnlyList<string> Effect(Func<CrestApp, Engine, Guid, Guid, Guid> download,
-            Func<CrestApp, Guid, Guid, Guid, Guid, IReadOnlyList<Change>> choose) {
-            var (app, engine, binding, page, workspace, window, space, _) = LivePage();
-            using var disposal = app;
-            var profile = ProfileOf(app, workspace, space);
-            var downloadId = download(app, engine, profile, page);
-            int issued = binding.Commands.Count;
-            var changes = choose(app, workspace, window, space, downloadId);
-            return [
-                .. changes.OfType<DownloadUpdated>().Select(update => $"{update.Download.Phase.Name}: {update.Download.Message}"),
-                .. changes.OfType<DownloadsRemoved>().Select(removed => $"removed {removed.DownloadIds.Count}"),
-                .. binding.Commands.Skip(issued).Select(command => $"{command}".Replace($"{profile}", "profile", StringComparison.Ordinal))
-            ];
-        }
-
-        foreach (var (name, download) in downloads) {
-            IReadOnlyList<DownloadMenuChoice> offered = [];
-            Effect(download, (app, workspace, window, space, downloadId) => {
-                offered = [.. Choosable(app.Query(new DownloadRowMenu(workspace, window, space, downloadId)).Rows)
-                    .Select(row => row.Choice).OfType<DownloadMenuChoice>()];
-                return [];
-            });
-            Assert.True(offered.Count > 0, $"the {name} download's menu offers its actions");
-            foreach (var choice in offered) {
-                var button = Effect(download, (app, _, _, _, downloadId) =>
-                    app.Send(new PerformDownloadRowAction(downloadId, choice.Action)));
-                var menu = Effect(download, (app, workspace, window, space, downloadId) => app.Send(new ChooseMenuEntry(
-                    choice with { WorkspaceId = workspace, SpaceId = space, DownloadId = downloadId },
-                    new CommandContext(window, PageId: null, InterfaceLayoutDirection.LeftToRight))));
-                Assert.True(button.Count > 0, $"the {name} download's {choice.Action.Name} button does something");
-                Assert.Equal(button, menu);
-            }
-        }
-    }
-
     #endregion
 
     #region Actions - Reading menus
@@ -531,12 +467,6 @@ public sealed partial class BrowserContractsTests {
     /// The members of the rows of `answer` whose choices are `TChoice`.
     private static IReadOnlyList<TAction> Actions<TChoice, TAction>(MenuAnswer answer, Func<TChoice, TAction> action) =>
         [.. Choosable(answer.Rows).Select(row => row.Choice).OfType<TChoice>().Select(action)];
-
-    /// The download the engine `engine` of `app` reports as `download` now is.
-    private static Guid Reported(CrestApp app, Engine engine, EngineDownload download) {
-        app.Report(engine, new EngineDownloadChanged(download));
-        return app.Drain().OfType<DownloadUpdated>().Last().Download.Id;
-    }
 
     /// Whether `change` only asks a window to say why the core refused a row.
     private static bool Announces(Change change) => change is PlatformActionRequested { Action: ShowRejectionNotice };
