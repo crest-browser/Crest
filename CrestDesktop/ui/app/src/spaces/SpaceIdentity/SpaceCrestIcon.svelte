@@ -3,7 +3,8 @@
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import FillDefinition from "../FillDefinition.svelte";
-    import { crestDrawing, type PathShape } from "./crest-drawing";
+    import { CrestDrawing } from "./CrestDrawing";
+    import type { PathShape } from "./UnitPathCommand";
 
     /**
      * BrowserSpaceCrestIcon: plate, field, band, edge, trim and charge, composed
@@ -13,8 +14,7 @@
     let { branding, paint, size }: { branding: SpaceBranding; paint: SpacePaint; size: number } = $props();
 
     const id = $props.id();
-    const drawing = $derived(crestDrawing(branding, paint, size, id));
-    const crest = $derived(branding.crest);
+    const drawing = $derived(new CrestDrawing(branding, paint, size, id));
 </script>
 
 <svg
@@ -63,8 +63,8 @@
                         x2={finish.end.x}
                         y2={finish.end.y}
                     >
-                        {#each finish.stops as [color, opacity, offset] (offset)}
-                            <stop {offset} stop-color={color} stop-opacity={opacity} />
+                        {#each finish.stops as stop (stop.offset)}
+                            <stop offset={stop.offset} stop-color={stop.color} stop-opacity={stop.opacity} />
                         {/each}
                     </linearGradient>
                 </defs>
@@ -73,101 +73,101 @@
             {#if drawing.ordinary}
                 {@render shape(drawing.ordinary)}
             {/if}
-            {#if crest.edgeWidth > 0}
+            {#if drawing.showsEdge}
                 <path
                     d={drawing.plateD}
                     fill="none"
                     stroke={drawing.layers.edge}
                     stroke-linejoin="round"
-                    stroke-width={Math.max(0.75, drawing.plateSide * 0.06 * crest.edgeWidth)}
+                    stroke-width={drawing.edgeStrokeWidth}
                 />
             {/if}
         </g>
-        {#if crest.showsOutline}
+        {#if drawing.showsOutline}
             <path
                 d={drawing.plateD}
                 fill="none"
                 stroke={drawing.layers.edge}
-                stroke-width={Math.max(0.6, size * 0.012)}
+                stroke-width={drawing.outlineStrokeWidth}
             />
         {/if}
     {/if}
-    {#each drawing.trim as piece, index (index)}
-        {#if piece.kind === "path"}
-            {@render shape(piece.path)}
-        {:else if piece.kind === "laurel"}
-            <g fill={piece.branch.fill}>
-                {@render shape(piece.branch.stem)}
-                {#each piece.branch.leaves as leaf, leafIndex (leafIndex)}
-                    <ellipse cx={leaf.cx} cy={leaf.cy} rx={leaf.rx} ry={leaf.ry} transform={leaf.transform} />
-                {/each}
-            </g>
-        {:else}
-            <g fill={piece.fill}>
-                {#each piece.beads as bead, beadIndex (beadIndex)}
-                    <circle cx={bead.cx} cy={bead.cy} r={bead.r} />
-                {/each}
-            </g>
-        {/if}
+    {#each drawing.trim.paths as path, index (index)}
+        {@render shape(path)}
+    {/each}
+    {#each drawing.trim.laurel as branch, index (index)}
+        <g fill={branch.fill}>
+            {@render shape(branch.stem)}
+            {#each branch.leaves as leaf, leafIndex (leafIndex)}
+                <ellipse cx={leaf.cx} cy={leaf.cy} rx={leaf.rx} ry={leaf.ry} transform={leaf.transform} />
+            {/each}
+        </g>
+    {/each}
+    {#each drawing.trim.beads as ring, index (index)}
+        <g fill={ring.fill}>
+            {#each ring.beads as bead, beadIndex (beadIndex)}
+                <circle cx={bead.cx} cy={bead.cy} r={bead.r} />
+            {/each}
+        </g>
     {/each}
     <!-- A raised figure casts the kit's paper shadow on its flat field, as BrowserSpaceCrestFigureDepth: 1.6 down, blurred 2.2, on the 64 grid. -->
     <g style:filter={drawing.figureDepth}>
-        {#each drawing.figures as figure, index (index)}
-            {#if figure.kind === "drawing"}
-                <g>
-                    <defs>
-                        <mask
-                            id={figure.mask}
-                            maskUnits="userSpaceOnUse"
-                            x={figure.x}
-                            y={figure.y}
-                            width={figure.side}
-                            height={figure.side}
-                        >
-                            <image
-                                href={figure.url}
-                                x={figure.x}
-                                y={figure.y}
-                                width={figure.side}
-                                height={figure.side}
-                                preserveAspectRatio="xMidYMid meet"
-                            />
-                        </mask>
-                    </defs>
-                    <rect
+        {#each drawing.figures.drawings as figure, index (index)}
+            <g>
+                <defs>
+                    <mask
+                        id={figure.mask}
+                        maskUnits="userSpaceOnUse"
                         x={figure.x}
                         y={figure.y}
                         width={figure.side}
                         height={figure.side}
-                        fill={figure.tint}
-                        mask={`url(#${figure.mask})`}
-                    />
-                </g>
-            {:else if figure.kind === "symbol"}
-                <svg
+                    >
+                        <image
+                            href={figure.url}
+                            x={figure.x}
+                            y={figure.y}
+                            width={figure.side}
+                            height={figure.side}
+                            preserveAspectRatio="xMidYMid meet"
+                        />
+                    </mask>
+                </defs>
+                <rect
                     x={figure.x}
                     y={figure.y}
-                    width={figure.size}
-                    height={figure.size}
-                    overflow="visible"
-                    style:color={figure.tint}
-                >
-                    <SymbolIcon name={figure.name} size={figure.size} strokeWidth={figure.stroke} />
-                </svg>
-            {:else}
-                <text
-                    x={figure.x}
-                    y={figure.y}
-                    text-anchor="middle"
-                    dominant-baseline="central"
-                    font-size={figure.fontSize}
-                    font-weight={figure.fontWeight}
-                    fill={figure.fill}
-                    font-family={figure.fontFamily}
-                >
-                    {figure.text}
-                </text>
-            {/if}
+                    width={figure.side}
+                    height={figure.side}
+                    fill={figure.tint}
+                    mask={`url(#${figure.mask})`}
+                />
+            </g>
+        {/each}
+        {#each drawing.figures.symbols as figure, index (index)}
+            <svg
+                x={figure.x}
+                y={figure.y}
+                width={figure.size}
+                height={figure.size}
+                overflow="visible"
+                style:color={figure.tint}
+            >
+                <SymbolIcon name={figure.name} size={figure.size} strokeWidth={figure.stroke} />
+            </svg>
+        {/each}
+        {#each drawing.figures.texts as figure, index (index)}
+            <text
+                x={figure.x}
+                y={figure.y}
+                text-anchor="middle"
+                dominant-baseline="central"
+                font-size={figure.fontSize}
+                font-weight={figure.fontWeight}
+                fill={figure.fill}
+                font-family={figure.fontFamily}
+            >
+                {figure.text}
+            </text>
         {/each}
     </g>
 </svg>

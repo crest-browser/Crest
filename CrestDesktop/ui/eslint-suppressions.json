@@ -851,23 +851,6 @@
       "count": 14
     }
   },
-  "app/src/shell/SpaceBanner/BannerLayers.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    },
-    "crest/thin-component": {
-      "count": 9
-    },
-    "no-restricted-syntax": {
-      "count": 4
-    },
-    "svelte/require-each-key": {
-      "count": 1
-    }
-  },
   "app/src/shell/SpaceBanner/Grain.svelte": {
     "crest/thin-component": {
       "count": 3
@@ -1287,28 +1270,6 @@
     },
     "svelte/prefer-svelte-reactivity": {
       "count": 4
-    }
-  },
-  "app/src/spaces/SpaceIdentity/SpaceCrestIcon.svelte": {
-    "crest/no-string-comparison": {
-      "count": 4
-    }
-  },
-  "app/src/spaces/SpaceIdentity/crest-drawing.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 15
-    },
-    "crest/no-module-functions": {
-      "count": 17
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 6
     }
   },
   "app/src/spaces/SpacePageStrip.svelte": {
