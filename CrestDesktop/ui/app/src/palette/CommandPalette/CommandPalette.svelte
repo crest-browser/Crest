@@ -22,7 +22,7 @@
     const listId = $props.id();
     const list = $derived(new PaletteListView(model, listId));
     const metrics = PaletteListView.metrics;
-    const chips = $derived(model.chips);
+    const reservesChipStrip = $derived(model.reservesChipStrip);
     const drop = $derived(morph.drop);
     const size = $derived(morph.size);
     let area = $state<HTMLDivElement>();
@@ -112,7 +112,7 @@
                 <div bind:this={reveal} class="palette-reveal">
                     <div bind:this={contents} class="palette-contents">
                         <SearchField {model} embedded={false} inline={!!drop} {list} />
-                        {#if chips.length > 0}
+                        {#if reservesChipStrip}
                             <ProviderChips {model} />
                         {/if}
                         <div class="palette-divider"></div>
@@ -122,8 +122,8 @@
                             {tabs}
                             {list}
                             size={drop
-                                ? { maxHeight: Math.max(0, drop.results - (chips.length > 0 ? 44 : 0)) }
-                                : { height: resultsHeight - (chips.length > 0 ? 44 : 0) }}
+                                ? { maxHeight: Math.max(0, drop.results - (reservesChipStrip ? 44 : 0)) }
+                                : { height: resultsHeight - (reservesChipStrip ? 44 : 0) }}
                         />
                     </div>
                 </div>

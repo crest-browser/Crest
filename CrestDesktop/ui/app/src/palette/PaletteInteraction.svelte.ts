@@ -104,6 +104,8 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private frame = $state.raw<PaletteFrame | null>(null);
     private ranked = $state.raw<readonly PaletteRankedRow[]>([]);
     private edit = $state(0);
+    private editRevision = $state(0);
+    private shownRevision = $state<number | null>(null);
     private chosen = $state<string | null>(null);
     private enteredProvider = $state.raw<SearchProvider | null>(null);
     private enteredScope = $state.raw<PaletteScope | null>(null);
@@ -139,13 +141,24 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return this.ranked;
     }
 
-    /** The selected row's identity, when this frame can be used. */
+    /** The highlighted row in the drawn frame. */
     public get selectedId(): string | null {
         return this.chosen;
     }
 
+    /** Whether the drawn frame answers the current edit. */
+    public get hasCurrentFrame(): boolean {
+        return this.shownRevision === this.editRevision;
+    }
+
+    /** Keeps the drawn frame's chip strip in the layout until its replacement arrives. */
+    public get reservesChipStrip(): boolean {
+        return (this.frame?.providerChips.length ?? 0) > 0;
+    }
+
     /** The offered chips in their core order. */
     public get chips(): readonly PaletteProviderChip[] {
+        if (this.enteredProvider || this.enteredScope) return [];
         return this.frame?.providerChips ?? [];
     }
 
@@ -172,7 +185,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return this.editor.completion(this.text);
     }
 
-    /** The offer shown beside the first matching provider when Tab can enter it. */
+    /** The Tab glyph that accompanies the drawn frame's provider chips. */
     public get tabWithoutCompletion(): PaletteMove | null {
         return this.frame?.tab.withoutCompletion ?? null;
     }
@@ -180,7 +193,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** The frame's choice for the caret and the presently visible completion. */
     public get tab(): PaletteMove | null {
         void this.edit;
-        if (!this.frame) return null;
+        if (!this.hasCurrentFrame || !this.frame) return null;
         if (!this.editor.isAtEnd) return this.frame.tab.awayFromEnd;
         return this.completion ? this.frame.tab.withCompletion : this.frame.tab.withoutCompletion;
     }
@@ -238,6 +251,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.edit += 1;
         if (composing || this.installingEntry) return;
         if (text !== this.text) {
+            this.chosen = this.ranked[0]?.id ?? null;
             this.text = text;
             this.ask();
             return;
@@ -273,6 +287,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     private replace(narrowing: PaletteNarrowing, text: string): void {
         this.narrowing = narrowing;
+        if (text !== this.text) this.chosen = this.ranked[0]?.id ?? null;
         this.text = text;
         this.editor.offer(null);
         this.rejectCompletion();
@@ -298,6 +313,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.dropKey();
         this.pendingRank = null;
         this.refreshPending = false;
+        this.shownRevision = null;
         this.revision += 1;
     }
 
@@ -327,10 +343,8 @@ export class PaletteInteraction implements PaletteMovePerformer {
         if (this.closed) return;
         this.refreshPending = false;
         this.dropKey();
-        this.frame = null;
-        this.ranked = [];
-        this.chosen = null;
         this.queueRank();
+        this.editRevision = this.revision;
         this.rankNext();
     }
 
@@ -374,6 +388,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
             this.frame = null;
             this.ranked = [];
             this.chosen = null;
+            this.shownRevision = null;
             this.editor.offer(null);
             this.edit += 1;
             const providerName = this.enteredProvider?.name;
@@ -399,10 +414,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
     }
 
     private install(frame: PaletteFrame, revision: number): void {
-        const selected = this.chosen;
+        const selected = this.hasCurrentFrame ? this.chosen : null;
         this.frame = frame;
         this.ranked = frame.groups.flatMap((group) => group.rows);
         this.chosen = this.ranked.some((row) => row.id === selected) ? selected : (this.ranked[0]?.id ?? null);
+        this.shownRevision = this.editRevision;
         this.fieldText = frame.field;
         this.editor.offer(frame.continuation);
         this.edit += 1;
@@ -424,8 +440,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Steps the current frame's rows and scrolls the selected row into view. */
     public step(offset: number, byGroup = false): void {
         const rows = this.rows;
-        if (!this.canPerform() || rows.length === 0) return;
+        if (!this.canPerform()) return;
         this.rejectCompletion();
+        if (!this.hasCurrentFrame || rows.length === 0) return;
         if (byGroup) {
             const groups = this.groups;
             const index = groups.findIndex((group) => group.rows.some((row) => row.id === this.chosen));
@@ -439,9 +456,10 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Selects only a row object from the current frame. */
     public hover(row: PaletteRankedRow): void {
-        if (!this.canPerform() || !this.rows.includes(row)) return;
-        this.chosen = row.id;
+        if (!this.canPerform()) return;
         this.rejectCompletion();
+        if (!this.hasCurrentFrame || !this.rows.includes(row)) return;
+        this.chosen = row.id;
     }
 
     /** Chooses the row's exact modifier mask, or falls back to its primary move. */
@@ -457,7 +475,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Runs a current frame move. */
     public perform(move: PaletteMove): void {
-        if (this.canPerform()) performPaletteMove(move, this);
+        if (this.hasCurrentFrame && this.canPerform()) performPaletteMove(move, this);
     }
 
     /** Queues Tab or runs the current frame's offer. */
@@ -483,7 +501,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
     /** Forgets the current row when the core provided a forget operation. */
     public forget(): boolean {
         const intent = this.rows.find((row) => row.id === this.chosen)?.forget;
-        if (!intent || !this.canPerform()) return false;
+        if (!intent || !this.hasCurrentFrame || !this.canPerform()) return false;
         const current = this.revision;
         void this.commit(intent).then((accepted) => {
             if (accepted && this.isCurrent(current)) this.ask();
@@ -493,7 +511,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     private whenReady(perform: PaletteKeyPress["perform"]): void {
         if (!this.canPerform()) return;
-        if (this.frame) {
+        if (this.hasCurrentFrame) {
             perform(this);
             return;
         }

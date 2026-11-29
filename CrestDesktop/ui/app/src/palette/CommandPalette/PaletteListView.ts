@@ -40,6 +40,7 @@ export class PaletteListView {
 
     /** The current active descendant, when a current row is selected. */
     public get activeOption(): string | undefined {
+        if (!this.model.hasCurrentFrame) return undefined;
         const row = this.model.rows.find((item) => item.id === this.model.selectedId);
         return row ? this.option(row) : undefined;
     }

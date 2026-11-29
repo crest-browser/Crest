@@ -2848,19 +2848,27 @@ class SceneCatalog {
         const options = `${palette} [role="option"]`;
         const secondOption = `document.querySelectorAll('${options}')[1]`;
         const selectedIndex = `document.querySelector('${selected}')?.dataset.index ?? null`;
+        const renderedRows = `[...document.querySelectorAll('${options}')].map((row) => row.getAttribute("aria-label"))`;
+        const height = `document.querySelector('${palette}').getBoundingClientRect().height`;
         const waitWithSupersededRows = async (page) => {
             await open(page);
             await type(page, known.host);
+            await page.waitForSelector(`${input}[aria-activedescendant]`);
             await page.waitForCondition(
                 `document.querySelector('${selected}')?.textContent.includes("${known.host}") && Boolean(${secondOption})`,
                 5000,
                 "the earlier answer and its second row",
             );
             await hold(page);
+            const before = await page.evaluate(`JSON.stringify({rows: ${renderedRows}, height: ${height}})`);
             const point = await page.centerOf(secondOption, "the earlier answer's second row");
             await page.evaluate(`document.querySelector('${input}').select()`);
             await type(page, beta.url);
             await waiting(page);
+            const after = await page.evaluate(`JSON.stringify({rows: ${renderedRows}, height: ${height}})`);
+            if (after !== before) throw new Error("The pending edit changed the drawn rows or resized the card");
+            if (await page.evaluate(`document.querySelector('${input}').hasAttribute("aria-activedescendant")`))
+                throw new Error("A superseded row was announced as active");
             return point;
         };
         const releaseSupersededRows = async (page) => {
@@ -2958,7 +2966,7 @@ class SceneCatalog {
                 await page.waitForSelector(`${palette} .palette-offer[aria-label="Accept URL completion"]`);
                 await page.press(KeySpec.tab);
                 await page.waitForCondition(`document.querySelector('${input}')?.value.endsWith("${known.host}")`);
-                await page.waitForSelector(selected);
+                await page.waitForSelector(`${input}[aria-activedescendant]`);
             }),
             new PaletteScene("palette-tab-scope", ColorScheme.light, async (page) => {
                 await open(page);
@@ -2966,6 +2974,7 @@ class SceneCatalog {
                 await page.waitForSelector(`${palette} .palette-offer[aria-label="Search History"]`);
                 await page.press(KeySpec.tab);
                 await page.waitForSelector(`${input}[placeholder="Search History…"]`);
+                await page.waitForSelector(`${input}[aria-activedescendant]`);
                 await page.waitForCondition(
                     `(() => {
                         const titles = [...document.querySelectorAll('${palette} .palette-row-title')].map((row) => row.textContent);
@@ -3048,7 +3057,7 @@ class SceneCatalog {
                         const field = document.querySelector('${input}');
                         const rows = document.querySelectorAll('${palette} [role="option"]');
                         return field?.placeholder === "Search YouTube…" ? rows.length === 0
-                            : field?.value.endsWith("${known.host}") && rows.length > 0;
+                            : field?.value.endsWith("${known.host}") && field.hasAttribute("aria-activedescendant");
                     })()`,
                     5000,
                     "the settled result of Tab with provider shortcuts disabled",

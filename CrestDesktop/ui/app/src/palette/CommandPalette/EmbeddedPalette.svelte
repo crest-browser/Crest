@@ -31,7 +31,7 @@
 
 <div class={["palette-card embedded", morph?.overlayPresent && "overlaid"]} aria-hidden={obscured || undefined}>
     <SearchField {model} embedded {takesFocus} {list} />
-    {#if model.chips.length > 0}
+    {#if model.reservesChipStrip}
         <ProviderChips {model} />
     {/if}
     {#if showsResults}

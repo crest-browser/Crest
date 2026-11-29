@@ -12,7 +12,12 @@
     const offered = $derived(offers.present(model.tabWithoutCompletion)?.provider?.provider.name);
 </script>
 
-<div class="palette-provider-chips" role="group" aria-label={PaletteLabel.providersTitle.text}>
+<div
+    class="palette-provider-chips"
+    role="group"
+    aria-label={PaletteLabel.providersTitle.text}
+    aria-hidden={model.chips.length === 0 || undefined}
+>
     {#each model.chips as chip (chip.provider.name)}
         <button
             type="button"
@@ -20,6 +25,7 @@
             style:--chip-tint={PaletteOfferViews.tint(chip.provider.color)}
             title={chip.title}
             aria-label={chip.title}
+            aria-disabled={!model.hasCurrentFrame || undefined}
             onmousedown={(event) => event.preventDefault()}
             onclick={() => model.perform(chip.enter)}
         >
