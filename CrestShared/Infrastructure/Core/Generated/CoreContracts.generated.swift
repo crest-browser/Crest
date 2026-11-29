@@ -2474,6 +2474,7 @@ extension PlatformAction {
 enum SettingsCommit: Sendable {
     case settingsConfirmedCommit(SettingsConfirmedCommit)
     case settingsImmediateCommit(SettingsImmediateCommit)
+    case settingsSequenceCommit(SettingsSequenceCommit)
 }
 
 /// Performs each case of `SettingsCommit`, one method per member so a member added in
@@ -2482,6 +2483,7 @@ enum SettingsCommit: Sendable {
 protocol SettingsCommitPerformer {
     func settingsConfirmedCommit(_ value: SettingsConfirmedCommit)
     func settingsImmediateCommit(_ value: SettingsImmediateCommit)
+    func settingsSequenceCommit(_ value: SettingsSequenceCommit)
 }
 
 extension SettingsCommit {
@@ -2490,6 +2492,7 @@ extension SettingsCommit {
         switch self {
         case .settingsConfirmedCommit(let value): performer.settingsConfirmedCommit(value)
         case .settingsImmediateCommit(let value): performer.settingsImmediateCommit(value)
+        case .settingsSequenceCommit(let value): performer.settingsSequenceCommit(value)
         }
     }
 }
@@ -10415,7 +10418,6 @@ struct SettingsNumberControl: Equatable, Sendable {
     let minimum: Double
     let maximum: Double
     let step: Double?
-    let standard: Double
     let readout: String
     let readoutInterval: Double
     let readouts: [String]
@@ -10447,6 +10449,7 @@ struct SettingsPageSection: Sendable {
     let title: String?
     let footer: String?
     let rows: [SettingsRow]
+    let reset: SettingsCommit?
 }
 
 struct SettingsRow: Sendable {
@@ -10455,10 +10458,16 @@ struct SettingsRow: Sendable {
     let subtitle: String?
     let isEnabled: Bool
     let control: SettingsControl
+    let note: String?
+    let reset: SettingsCommit?
 }
 
 struct SettingsSegmentedControl: Sendable {
     let options: [SettingsOption]
+}
+
+struct SettingsSequenceCommit: Sendable {
+    let commits: [SettingsCommit]
 }
 
 struct SettingsSurfaceControl: Equatable, Sendable {
@@ -29456,85 +29465,78 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: "ad-blocking-level"
     )
-    static let resetContentBlockingLevel = SettingsItem(
-        tag: 75,
-        name: "resetContentBlockingLevel",
-        title: LocalizedStringResource("Reset to Default"),
-        subtitle: nil,
-        accessibilityIdentifier: nil
-    )
     static let adsAndTrackersFilterLists = SettingsItem(
-        tag: 76,
+        tag: 75,
         name: "adsAndTrackersFilterLists",
         title: LocalizedStringResource("Ads and Trackers"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let regionalFilterLists = SettingsItem(
-        tag: 77,
+        tag: 76,
         name: "regionalFilterLists",
         title: LocalizedStringResource("Regional"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let annoyancesFilterLists = SettingsItem(
-        tag: 78,
+        tag: 77,
         name: "annoyancesFilterLists",
         title: LocalizedStringResource("Annoyances"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let filterListUpdates = SettingsItem(
-        tag: 79,
+        tag: 78,
         name: "filterListUpdates",
         title: LocalizedStringResource("Updated"),
         subtitle: nil,
         accessibilityIdentifier: "ad-blocking-update-now"
     )
     static let customFilterLists = SettingsItem(
-        tag: 80,
+        tag: 79,
         name: "customFilterLists",
         title: LocalizedStringResource("Your Lists"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let customFilters = SettingsItem(
-        tag: 81,
+        tag: 80,
         name: "customFilters",
         title: LocalizedStringResource("My Filters"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let blockingSites = SettingsItem(
-        tag: 82,
+        tag: 81,
         name: "blockingSites",
         title: LocalizedStringResource("Sites with Blocking Off"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let shortcuts = SettingsItem(
-        tag: 83,
+        tag: 82,
         name: "shortcuts",
         title: LocalizedStringResource("Shortcuts"),
         subtitle: nil,
         accessibilityIdentifier: nil
     )
     static let backgroundTabActivity = SettingsItem(
-        tag: 84,
+        tag: 83,
         name: "backgroundTabActivity",
         title: LocalizedStringResource("Background tab activity"),
         subtitle: LocalizedStringResource("Throttle keeps background tabs working and uses more power. Applies to new tabs."),
         accessibilityIdentifier: "webkit-performance-background-tab-activity"
     )
     static let allowsHighFrameRate = SettingsItem(
-        tag: 85,
+        tag: 84,
         name: "allowsHighFrameRate",
         title: LocalizedStringResource("Allow 120 FPS"),
         subtitle: nil,
         accessibilityIdentifier: "webkit-performance-allow-120-fps"
     )
     static let engineFeatureFlags = SettingsItem(
-        tag: 86,
+        tag: 85,
         name: "engineFeatureFlags",
         title: LocalizedStringResource("Feature Flags"),
         subtitle: nil,
@@ -29617,7 +29619,6 @@ struct SettingsItem: Hashable, Sendable {
         clearLearnedChoices,
         searchProviders,
         contentBlockingLevel,
-        resetContentBlockingLevel,
         adsAndTrackersFilterLists,
         regionalFilterLists,
         annoyancesFilterLists,
@@ -29859,6 +29860,22 @@ struct SettingsLabel: Hashable, Sendable {
         name: "chromiumFeatureFlags",
         text: LocalizedStringResource("Chromium Feature Flags")
     )
+    static let resetSettingToDefault = SettingsLabel(
+        tag: 44,
+        name: "resetSettingToDefault",
+        text: LocalizedStringResource("Reset %@ to default")
+    )
+    static let resetToDefault = SettingsLabel(
+        tag: 45,
+        name: "resetToDefault",
+        text: LocalizedStringResource("Reset to Default")
+    )
+    static let reset = SettingsLabel(tag: 46, name: "reset", text: LocalizedStringResource("Reset"))
+    static let resetGroupToDefaults = SettingsLabel(
+        tag: 47,
+        name: "resetGroupToDefaults",
+        text: LocalizedStringResource("Reset %@ to defaults")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -29904,7 +29921,11 @@ struct SettingsLabel: Hashable, Sendable {
         shortcutAssignedSingle,
         shortcutAssignedMultiple,
         featureFlagsUnavailable,
-        chromiumFeatureFlags
+        chromiumFeatureFlags,
+        resetSettingToDefault,
+        resetToDefault,
+        reset,
+        resetGroupToDefaults
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc4, 0x9d, 0xa9, 0x15, 0x13, 0x6f, 0x41, 0x3e, 0x83, 0x10, 0x50, 0x55, 0xee, 0x81, 0x75, 0xae, 0x3e, 0x57, 0x14, 0xd6, 0xd2, 0xb9, 0x23, 0x8c, 0x44, 0x9a, 0xcd, 0x2d, 0xb8, 0x91, 0xbb, 0xba);
+export const fingerprint = Uint8Array.of(0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -5835,18 +5835,17 @@ const SettingsItem_LearnsChoices: SettingsItem = Object.freeze({ tag: 71, name: 
 const SettingsItem_ClearLearnedChoices: SettingsItem = Object.freeze({ tag: 72, name: "clearLearnedChoices", title: "Clear Learned Choices…", subtitle: null, accessibilityIdentifier: "palette-clear-learned" });
 const SettingsItem_SearchProviders: SettingsItem = Object.freeze({ tag: 73, name: "searchProviders", title: "Search providers", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_ContentBlockingLevel: SettingsItem = Object.freeze({ tag: 74, name: "contentBlockingLevel", title: "Blocking", subtitle: null, accessibilityIdentifier: "ad-blocking-level" });
-const SettingsItem_ResetContentBlockingLevel: SettingsItem = Object.freeze({ tag: 75, name: "resetContentBlockingLevel", title: "Reset to Default", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_AdsAndTrackersFilterLists: SettingsItem = Object.freeze({ tag: 76, name: "adsAndTrackersFilterLists", title: "Ads and Trackers", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_RegionalFilterLists: SettingsItem = Object.freeze({ tag: 77, name: "regionalFilterLists", title: "Regional", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_AnnoyancesFilterLists: SettingsItem = Object.freeze({ tag: 78, name: "annoyancesFilterLists", title: "Annoyances", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_FilterListUpdates: SettingsItem = Object.freeze({ tag: 79, name: "filterListUpdates", title: "Updated", subtitle: null, accessibilityIdentifier: "ad-blocking-update-now" });
-const SettingsItem_CustomFilterLists: SettingsItem = Object.freeze({ tag: 80, name: "customFilterLists", title: "Your Lists", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_CustomFilters: SettingsItem = Object.freeze({ tag: 81, name: "customFilters", title: "My Filters", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_BlockingSites: SettingsItem = Object.freeze({ tag: 82, name: "blockingSites", title: "Sites with Blocking Off", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_Shortcuts: SettingsItem = Object.freeze({ tag: 83, name: "shortcuts", title: "Shortcuts", subtitle: null, accessibilityIdentifier: null });
-const SettingsItem_BackgroundTabActivity: SettingsItem = Object.freeze({ tag: 84, name: "backgroundTabActivity", title: "Background tab activity", subtitle: "Throttle keeps background tabs working and uses more power. Applies to new tabs.", accessibilityIdentifier: "webkit-performance-background-tab-activity" });
-const SettingsItem_AllowsHighFrameRate: SettingsItem = Object.freeze({ tag: 85, name: "allowsHighFrameRate", title: "Allow 120 FPS", subtitle: null, accessibilityIdentifier: "webkit-performance-allow-120-fps" });
-const SettingsItem_EngineFeatureFlags: SettingsItem = Object.freeze({ tag: 86, name: "engineFeatureFlags", title: "Feature Flags", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_AdsAndTrackersFilterLists: SettingsItem = Object.freeze({ tag: 75, name: "adsAndTrackersFilterLists", title: "Ads and Trackers", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_RegionalFilterLists: SettingsItem = Object.freeze({ tag: 76, name: "regionalFilterLists", title: "Regional", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_AnnoyancesFilterLists: SettingsItem = Object.freeze({ tag: 77, name: "annoyancesFilterLists", title: "Annoyances", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_FilterListUpdates: SettingsItem = Object.freeze({ tag: 78, name: "filterListUpdates", title: "Updated", subtitle: null, accessibilityIdentifier: "ad-blocking-update-now" });
+const SettingsItem_CustomFilterLists: SettingsItem = Object.freeze({ tag: 79, name: "customFilterLists", title: "Your Lists", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_CustomFilters: SettingsItem = Object.freeze({ tag: 80, name: "customFilters", title: "My Filters", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_BlockingSites: SettingsItem = Object.freeze({ tag: 81, name: "blockingSites", title: "Sites with Blocking Off", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_Shortcuts: SettingsItem = Object.freeze({ tag: 82, name: "shortcuts", title: "Shortcuts", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_BackgroundTabActivity: SettingsItem = Object.freeze({ tag: 83, name: "backgroundTabActivity", title: "Background tab activity", subtitle: "Throttle keeps background tabs working and uses more power. Applies to new tabs.", accessibilityIdentifier: "webkit-performance-background-tab-activity" });
+const SettingsItem_AllowsHighFrameRate: SettingsItem = Object.freeze({ tag: 84, name: "allowsHighFrameRate", title: "Allow 120 FPS", subtitle: null, accessibilityIdentifier: "webkit-performance-allow-120-fps" });
+const SettingsItem_EngineFeatureFlags: SettingsItem = Object.freeze({ tag: 85, name: "engineFeatureFlags", title: "Feature Flags", subtitle: null, accessibilityIdentifier: null });
 export const SettingsItem = Object.freeze({
     defaultBrowser: SettingsItem_DefaultBrowser,
     startupBehavior: SettingsItem_StartupBehavior,
@@ -5923,7 +5922,6 @@ export const SettingsItem = Object.freeze({
     clearLearnedChoices: SettingsItem_ClearLearnedChoices,
     searchProviders: SettingsItem_SearchProviders,
     contentBlockingLevel: SettingsItem_ContentBlockingLevel,
-    resetContentBlockingLevel: SettingsItem_ResetContentBlockingLevel,
     adsAndTrackersFilterLists: SettingsItem_AdsAndTrackersFilterLists,
     regionalFilterLists: SettingsItem_RegionalFilterLists,
     annoyancesFilterLists: SettingsItem_AnnoyancesFilterLists,
@@ -5935,7 +5933,7 @@ export const SettingsItem = Object.freeze({
     backgroundTabActivity: SettingsItem_BackgroundTabActivity,
     allowsHighFrameRate: SettingsItem_AllowsHighFrameRate,
     engineFeatureFlags: SettingsItem_EngineFeatureFlags,
-    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_ResetContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags] as readonly SettingsItem[],
+    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags] as readonly SettingsItem[],
     named(name: string | null | undefined): SettingsItem | undefined {
         return SettingsItem.all.find(member => member.name === name);
     },
@@ -5992,6 +5990,10 @@ const SettingsLabel_ShortcutAssignedSingle: SettingsLabel = Object.freeze({ tag:
 const SettingsLabel_ShortcutAssignedMultiple: SettingsLabel = Object.freeze({ tag: 41, name: "shortcutAssignedMultiple", text: "%@ is assigned to %@. Replacing it will clear the shortcut from those commands." });
 const SettingsLabel_FeatureFlagsUnavailable: SettingsLabel = Object.freeze({ tag: 42, name: "featureFlagsUnavailable", text: "Feature Flags Unavailable" });
 const SettingsLabel_ChromiumFeatureFlags: SettingsLabel = Object.freeze({ tag: 43, name: "chromiumFeatureFlags", text: "Chromium Feature Flags" });
+const SettingsLabel_ResetSettingToDefault: SettingsLabel = Object.freeze({ tag: 44, name: "resetSettingToDefault", text: "Reset %@ to default" });
+const SettingsLabel_ResetToDefault: SettingsLabel = Object.freeze({ tag: 45, name: "resetToDefault", text: "Reset to Default" });
+const SettingsLabel_Reset: SettingsLabel = Object.freeze({ tag: 46, name: "reset", text: "Reset" });
+const SettingsLabel_ResetGroupToDefaults: SettingsLabel = Object.freeze({ tag: 47, name: "resetGroupToDefaults", text: "Reset %@ to defaults" });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -6037,7 +6039,11 @@ export const SettingsLabel = Object.freeze({
     shortcutAssignedMultiple: SettingsLabel_ShortcutAssignedMultiple,
     featureFlagsUnavailable: SettingsLabel_FeatureFlagsUnavailable,
     chromiumFeatureFlags: SettingsLabel_ChromiumFeatureFlags,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags] as readonly SettingsLabel[],
+    resetSettingToDefault: SettingsLabel_ResetSettingToDefault,
+    resetToDefault: SettingsLabel_ResetToDefault,
+    reset: SettingsLabel_Reset,
+    resetGroupToDefaults: SettingsLabel_ResetGroupToDefaults,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -18629,7 +18635,6 @@ export interface SettingsNumberControl {
     readonly minimum: number;
     readonly maximum: number;
     readonly step: number | null;
-    readonly standard: number;
     readonly readout: string;
     readonly readoutInterval: number;
     readonly readouts: readonly string[];
@@ -18666,6 +18671,7 @@ export interface SettingsPageSection {
     readonly title: string | null;
     readonly footer: string | null;
     readonly rows: readonly SettingsRow[];
+    readonly reset: SettingsCommit | null;
 }
 
 export interface SettingsRow {
@@ -18674,6 +18680,8 @@ export interface SettingsRow {
     readonly subtitle: string | null;
     readonly isEnabled: boolean;
     readonly control: SettingsControl;
+    readonly note: string | null;
+    readonly reset: SettingsCommit | null;
 }
 
 export interface SettingsSegmentedControl {
@@ -18682,6 +18690,14 @@ export interface SettingsSegmentedControl {
 }
 export function SettingsSegmentedControl(fields: Omit<SettingsSegmentedControl, "$kind">): SettingsSegmentedControl {
     return { $kind: "SettingsSegmentedControl", ...fields };
+}
+
+export interface SettingsSequenceCommit {
+    readonly $kind: "SettingsSequenceCommit";
+    readonly commits: readonly SettingsCommit[];
+}
+export function SettingsSequenceCommit(fields: Omit<SettingsSequenceCommit, "$kind">): SettingsSequenceCommit {
+    return { $kind: "SettingsSequenceCommit", ...fields };
 }
 
 export interface SettingsSurfaceControl {
@@ -23330,18 +23346,21 @@ export function performPlatformAction(value: PlatformAction, performer: Platform
 
 export type SettingsCommit =
     | SettingsConfirmedCommit
-    | SettingsImmediateCommit;
+    | SettingsImmediateCommit
+    | SettingsSequenceCommit;
 
 /** Performs each member of `SettingsCommit`, one method per case. */
 export interface SettingsCommitPerformer {
     settingsConfirmedCommit(value: SettingsConfirmedCommit): void;
     settingsImmediateCommit(value: SettingsImmediateCommit): void;
+    settingsSequenceCommit(value: SettingsSequenceCommit): void;
 }
 const settingsCommitPerformers: Readonly<{
     [K in SettingsCommit["$kind"]]: (performer: SettingsCommitPerformer, value: Extract<SettingsCommit, { $kind: K }>) => void;
 }> = Object.freeze({
     SettingsConfirmedCommit: (performer, value) => { performer.settingsConfirmedCommit(value); },
     SettingsImmediateCommit: (performer, value) => { performer.settingsImmediateCommit(value); },
+    SettingsSequenceCommit: (performer, value) => { performer.settingsSequenceCommit(value); },
 });
 /** Forwards `value` to the matching method on `performer`. */
 export function performSettingsCommit(value: SettingsCommit, performer: SettingsCommitPerformer): void {
@@ -27541,6 +27560,7 @@ export function readSettingsCommit(reader: WireReader): SettingsCommit {
     switch (tag) {
         case 0: return readSettingsConfirmedCommit(reader);
         case 1: return readSettingsImmediateCommit(reader);
+        case 2: return readSettingsSequenceCommit(reader);
         default: throw new Error(`Unknown SettingsCommit tag ${tag}.`);
     }
 }
@@ -43565,12 +43585,11 @@ export function readSettingsNumberControl(reader: WireReader): SettingsNumberCon
     const minimum = reader.readDouble();
     const maximum = reader.readDouble();
     const step = (reader.readPresence() ? reader.readDouble() : null);
-    const standard = reader.readDouble();
     const readout = readSettingsText(reader);
     const readoutInterval = reader.readDouble();
     const readouts = reader.readList(() => readSettingsText(reader));
     const target = readSettingsNumberTarget(reader);
-    return { $kind: "SettingsNumberControl", value, minimum, maximum, step, standard, readout, readoutInterval, readouts, target };
+    return { $kind: "SettingsNumberControl", value, minimum, maximum, step, readout, readoutInterval, readouts, target };
 }
 
 export function readSettingsOption(reader: WireReader): SettingsOption {
@@ -43607,7 +43626,8 @@ export function readSettingsPageSection(reader: WireReader): SettingsPageSection
     const title = (reader.readPresence() ? readSettingsText(reader) : null);
     const footer = (reader.readPresence() ? readSettingsText(reader) : null);
     const rows = reader.readList(() => readSettingsRow(reader));
-    return { section, title, footer, rows };
+    const reset = (reader.readPresence() ? readSettingsCommit(reader) : null);
+    return { section, title, footer, rows, reset };
 }
 
 export function readSettingsRow(reader: WireReader): SettingsRow {
@@ -43616,12 +43636,19 @@ export function readSettingsRow(reader: WireReader): SettingsRow {
     const subtitle = (reader.readPresence() ? readSettingsText(reader) : null);
     const isEnabled = reader.readBool();
     const control = readSettingsControl(reader);
-    return { item, title, subtitle, isEnabled, control };
+    const note = (reader.readPresence() ? readSettingsText(reader) : null);
+    const reset = (reader.readPresence() ? readSettingsCommit(reader) : null);
+    return { item, title, subtitle, isEnabled, control, note, reset };
 }
 
 export function readSettingsSegmentedControl(reader: WireReader): SettingsSegmentedControl {
     const options = reader.readList(() => readSettingsOption(reader));
     return { $kind: "SettingsSegmentedControl", options };
+}
+
+export function readSettingsSequenceCommit(reader: WireReader): SettingsSequenceCommit {
+    const commits = reader.readList(() => readSettingsCommit(reader));
+    return { $kind: "SettingsSequenceCommit", commits };
 }
 
 export function readSettingsSurfaceControl(reader: WireReader): SettingsSurfaceControl {

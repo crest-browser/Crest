@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc4, 0x9d, 0xa9, 0x15, 0x13, 0x6f, 0x41, 0x3e, 0x83, 0x10, 0x50, 0x55, 0xee, 0x81, 0x75, 0xae, 0x3e, 0x57, 0x14, 0xd6, 0xd2, 0xb9, 0x23, 0x8c, 0x44, 0x9a, 0xcd, 0x2d, 0xb8, 0x91, 0xbb, 0xba
+        0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -5292,6 +5292,7 @@ public static class ContractCodec {
         switch (tag) {
             case 0: return ReadSettingsConfirmedCommit(reader);
             case 1: return ReadSettingsImmediateCommit(reader);
+            case 2: return ReadSettingsSequenceCommit(reader);
             default: throw new WireFormatException($"Unknown SettingsCommit tag {tag}.");
         }
     }
@@ -5307,6 +5308,10 @@ public static class ContractCodec {
             case SettingsImmediateCommit member:
                 writer.WriteTag(1);
                 WriteSettingsImmediateCommit(writer, member);
+                break;
+            case SettingsSequenceCommit member:
+                writer.WriteTag(2);
+                WriteSettingsSequenceCommit(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract SettingsCommit.");
         }
@@ -25955,7 +25960,6 @@ public static class ContractCodec {
             reader.ReadDouble(),
             reader.ReadDouble(),
             reader.ReadPresence() ? (double?)reader.ReadDouble() : null,
-            reader.ReadDouble(),
             ReadSettingsText(reader),
             reader.ReadDouble(),
             reader.ReadList(() => ReadSettingsText(reader)),
@@ -25974,7 +25978,6 @@ public static class ContractCodec {
         } else {
             writer.WritePresence(false);
         }
-        writer.WriteDouble(value.Standard);
         WriteSettingsText(writer, value.Readout);
         writer.WriteDouble(value.ReadoutInterval);
         writer.WriteCount(value.Readouts.Count);
@@ -26063,7 +26066,8 @@ public static class ContractCodec {
             ReadSettingsSection(reader),
             reader.ReadPresence() ? (SettingsText?)ReadSettingsText(reader) : null,
             reader.ReadPresence() ? (SettingsText?)ReadSettingsText(reader) : null,
-            reader.ReadList(() => ReadSettingsRow(reader)));
+            reader.ReadList(() => ReadSettingsRow(reader)),
+            reader.ReadPresence() ? (SettingsCommit?)ReadSettingsCommit(reader) : null);
     }
 
     public static void WriteSettingsPageSection(WireWriter writer, SettingsPageSection value) {
@@ -26085,6 +26089,12 @@ public static class ContractCodec {
         writer.WriteCount(value.Rows.Count);
         foreach (var itemRows in value.Rows) {
             WriteSettingsRow(writer, itemRows);
+        }
+        if (value.Reset is { } presentReset) {
+            writer.WritePresence(true);
+            WriteSettingsCommit(writer, presentReset);
+        } else {
+            writer.WritePresence(false);
         }
     }
 
@@ -26155,7 +26165,9 @@ public static class ContractCodec {
             ReadSettingsText(reader),
             reader.ReadPresence() ? (SettingsText?)ReadSettingsText(reader) : null,
             reader.ReadBool(),
-            ReadSettingsControl(reader));
+            ReadSettingsControl(reader),
+            reader.ReadPresence() ? (SettingsText?)ReadSettingsText(reader) : null,
+            reader.ReadPresence() ? (SettingsCommit?)ReadSettingsCommit(reader) : null);
     }
 
     public static void WriteSettingsRow(WireWriter writer, SettingsRow value) {
@@ -26171,6 +26183,18 @@ public static class ContractCodec {
         }
         writer.WriteBool(value.IsEnabled);
         WriteSettingsControl(writer, value.Control);
+        if (value.Note is { } presentNote) {
+            writer.WritePresence(true);
+            WriteSettingsText(writer, presentNote);
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.Reset is { } presentReset) {
+            writer.WritePresence(true);
+            WriteSettingsCommit(writer, presentReset);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static SettingsSectionTitleText ReadSettingsSectionTitleText(WireReader reader) {
@@ -26197,6 +26221,21 @@ public static class ContractCodec {
         writer.WriteCount(value.Options.Count);
         foreach (var itemOptions in value.Options) {
             WriteSettingsOption(writer, itemOptions);
+        }
+    }
+
+    public static SettingsSequenceCommit ReadSettingsSequenceCommit(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new SettingsSequenceCommit(
+            reader.ReadList(() => ReadSettingsCommit(reader)));
+    }
+
+    public static void WriteSettingsSequenceCommit(WireWriter writer, SettingsSequenceCommit value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteCount(value.Commits.Count);
+        foreach (var itemCommits in value.Commits) {
+            WriteSettingsCommit(writer, itemCommits);
         }
     }
 

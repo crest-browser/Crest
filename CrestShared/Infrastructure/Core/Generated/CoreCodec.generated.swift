@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc4, 0x9d, 0xa9, 0x15, 0x13, 0x6f, 0x41, 0x3e, 0x83, 0x10, 0x50, 0x55, 0xee, 0x81, 0x75, 0xae, 0x3e, 0x57, 0x14, 0xd6, 0xd2, 0xb9, 0x23, 0x8c, 0x44, 0x9a, 0xcd, 0x2d, 0xb8, 0x91, 0xbb, 0xba
+        0x06, 0x4c, 0xe9, 0xe7, 0x09, 0x75, 0x7d, 0x04, 0x6f, 0x7d, 0x1e, 0xe0, 0xb4, 0xa4, 0x2a, 0x75, 0x38, 0x42, 0x65, 0x29, 0xb5, 0x9c, 0xc2, 0xe9, 0x93, 0x0a, 0x79, 0x90, 0xb3, 0xdf, 0x51, 0x4b
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2611,6 +2611,7 @@ extension SettingsCommit {
         switch tag {
         case 0: self = .settingsConfirmedCommit(try SettingsConfirmedCommit(from: &reader))
         case 1: self = .settingsImmediateCommit(try SettingsImmediateCommit(from: &reader))
+        case 2: self = .settingsSequenceCommit(try SettingsSequenceCommit(from: &reader))
         default: throw WireError.malformed("Unknown SettingsCommit tag \(tag)")
         }
     }
@@ -29320,7 +29321,6 @@ extension SettingsNumberControl {
         } else {
             step = nil
         }
-        let standard = try reader.readDouble()
         let readout = try CoreCodec.decodeSettingsText(from: &reader)
         let readoutInterval = try reader.readDouble()
         let readoutsCount = try reader.readCount()
@@ -29331,7 +29331,7 @@ extension SettingsNumberControl {
             readouts.append(readoutsElement)
         }
         let target = try SettingsNumberTarget(from: &reader)
-        self.init(value: value, minimum: minimum, maximum: maximum, step: step, standard: standard, readout: readout, readoutInterval: readoutInterval, readouts: readouts, target: target)
+        self.init(value: value, minimum: minimum, maximum: maximum, step: step, readout: readout, readoutInterval: readoutInterval, readouts: readouts, target: target)
     }
 }
 
@@ -29423,7 +29423,14 @@ extension SettingsPageSection {
             let rowsElement = try SettingsRow(from: &reader)
             rows.append(rowsElement)
         }
-        self.init(section: section, title: title, footer: footer, rows: rows)
+        let reset: SettingsCommit?
+        if try reader.readPresence() {
+            let resetValue = try SettingsCommit(from: &reader)
+            reset = resetValue
+        } else {
+            reset = nil
+        }
+        self.init(section: section, title: title, footer: footer, rows: rows, reset: reset)
     }
 }
 
@@ -29440,7 +29447,21 @@ extension SettingsRow {
         }
         let isEnabled = try reader.readBool()
         let control = try SettingsControl(from: &reader)
-        self.init(item: item, title: title, subtitle: subtitle, isEnabled: isEnabled, control: control)
+        let note: String?
+        if try reader.readPresence() {
+            let noteValue = try CoreCodec.decodeSettingsText(from: &reader)
+            note = noteValue
+        } else {
+            note = nil
+        }
+        let reset: SettingsCommit?
+        if try reader.readPresence() {
+            let resetValue = try SettingsCommit(from: &reader)
+            reset = resetValue
+        } else {
+            reset = nil
+        }
+        self.init(item: item, title: title, subtitle: subtitle, isEnabled: isEnabled, control: control, note: note, reset: reset)
     }
 }
 
@@ -29454,6 +29475,19 @@ extension SettingsSegmentedControl {
             options.append(optionsElement)
         }
         self.init(options: options)
+    }
+}
+
+extension SettingsSequenceCommit {
+    init(from reader: inout WireReader) throws(WireError) {
+        let commitsCount = try reader.readCount()
+        var commits: [SettingsCommit] = []
+        commits.reserveCapacity(commitsCount)
+        for _ in 0..<commitsCount {
+            let commitsElement = try SettingsCommit(from: &reader)
+            commits.append(commitsElement)
+        }
+        self.init(commits: commits)
     }
 }
 
@@ -40795,6 +40829,10 @@ extension SettingsLabel {
             return String(localized: "Feature Flags Unavailable")
         case Self.chromiumFeatureFlags.tag:
             return String(localized: "Chromium Feature Flags")
+        case Self.resetToDefault.tag:
+            return String(localized: "Reset to Default")
+        case Self.reset.tag:
+            return String(localized: "Reset")
         default:
             throw WireError.malformed("SettingsLabel \(name) has no plain text")
         }
