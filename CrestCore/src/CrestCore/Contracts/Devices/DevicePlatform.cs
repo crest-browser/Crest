@@ -19,7 +19,10 @@ public sealed class DevicePlatform {
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
         setupHoldsFirstWindow: true, showcaseOpensStartPage: false, offersAgents: true, filterConditions: [],
-        engineConditions: ["env_chromium", "ext_ublock"]);
+        engineConditions: ["env_chromium", "ext_ublock"],
+        downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
+        primaryDownloadDestination: DownloadDestination.RevealInFinder,
+        byteUnitBase: 1000);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -34,7 +37,10 @@ public sealed class DevicePlatform {
         sharesPagesAcrossWindows: false,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesMobileSetup,
         setupHoldsFirstWindow: false, showcaseOpensStartPage: true, offersAgents: false, filterConditions: ["env_mobile"],
-        engineConditions: ["env_safari", "ext_ublock"]);
+        engineConditions: ["env_safari", "ext_ublock"],
+        downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
+        primaryDownloadDestination: DownloadDestination.QuickLook,
+        byteUnitBase: 1000);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -47,7 +53,10 @@ public sealed class DevicePlatform {
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
         setupHoldsFirstWindow: true, showcaseOpensStartPage: false, offersAgents: false, filterConditions: [],
-        engineConditions: ["env_chromium", "ext_ublock"]);
+        engineConditions: ["env_chromium", "ext_ublock"],
+        downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
+        primaryDownloadDestination: DownloadDestination.Open,
+        byteUnitBase: 1024);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -100,6 +109,16 @@ public sealed class DevicePlatform {
     /// itself, WebKit's on iPhone and iPad. The core's own rule.
     internal IReadOnlyList<string> EngineConditions { get; }
 
+    /// The destinations a finished download's menu offers on this platform, in order.
+    public IReadOnlyList<DownloadDestination> DownloadDestinations { get; }
+
+    /// Where clicking a finished download's row goes on this platform.
+    public DownloadDestination PrimaryDownloadDestination { get; }
+
+    /// The byte-size unit divisor this platform uses for file sizes (1000 on
+    /// Apple platforms, 1024 on Windows). The core's own rule.
+    internal int ByteUnitBase { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -115,7 +134,8 @@ public sealed class DevicePlatform {
     private DevicePlatform(string name, Func<int, int> warningReleaseLimit, Func<int, int> criticalReleaseLimit,
         bool keepsSetupDraft, bool choosesLook, bool importsBrowsers, bool sharesPagesAcrossWindows,
         Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool showcaseOpensStartPage, bool offersAgents,
-        IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions) {
+        IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
+        IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination, int byteUnitBase) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -126,6 +146,9 @@ public sealed class DevicePlatform {
         OffersAgents = offersAgents;
         FilterConditions = filterConditions;
         EngineConditions = engineConditions;
+        DownloadDestinations = downloadDestinations;
+        PrimaryDownloadDestination = primaryDownloadDestination;
+        ByteUnitBase = byteUnitBase;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,

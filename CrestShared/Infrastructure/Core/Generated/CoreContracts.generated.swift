@@ -4026,6 +4026,47 @@ struct DownloadApprovalAsked: CoreChange, Equatable, Sendable {
     let sourceHost: String?
 }
 
+struct DownloadBadge: Query, Equatable, Sendable {
+    typealias Answer = DownloadBadgeState
+
+    let profileID: UUID
+}
+
+struct DownloadBadgeState: Equatable, Sendable {
+    let totalCount: Int
+    let newCount: Int
+    let displayedCount: Int
+    let newestUnacknowledgedID: UUID?
+    let isTransferring: Bool
+    let hasLive: Bool
+    let needsAttention: Bool
+    let progress: Double?
+    let usesDangerTint: Bool
+    let fanSymbol: String
+    let downloadsCountLabel: String
+    let newDownloadsLabel: String?
+
+    var commonListsTooltip: LocalizedStringResource {
+        LocalizedStringResource("Archive, History, and Downloads")
+    }
+
+    var expandedLabel: LocalizedStringResource {
+        LocalizedStringResource("Expanded")
+    }
+
+    var collapsedLabel: LocalizedStringResource {
+        LocalizedStringResource("Collapsed")
+    }
+
+    var selectedLabel: LocalizedStringResource {
+        LocalizedStringResource("Selected")
+    }
+
+    var notSelectedLabel: LocalizedStringResource {
+        LocalizedStringResource("Not selected")
+    }
+}
+
 struct DownloadDestinationAsked: CoreChange, Equatable, Sendable {
     let promptID: UUID
     let downloadID: UUID
@@ -4079,6 +4120,31 @@ struct DownloadRiskFacts: Equatable, Sendable {
 struct DownloadRiskVerdict: Equatable, Sendable {
     let assessment: DownloadRiskAssessment
     let requiresConfirmation: Bool
+}
+
+struct DownloadRowPresentation: Equatable, Sendable {
+    static let inlineMinimumWidth: Double = 360
+
+    let download: DownloadState
+    let fileKind: DownloadFileKind
+    let phaseSymbol: String?
+    let phaseTone: StatusTone?
+    let statusText: String
+    let primaryText: String
+    let secondaryText: String?
+    let primaryNeedsAttention: Bool
+    let secondaryNeedsAttention: Bool
+    let allowsInlineLayout: Bool
+    let accessibilitySummary: String
+    let secondaryAction: DownloadRowAction?
+    let primaryAction: DownloadRowAction
+    let finishedDestinations: [DownloadDestination]
+    let primaryDestination: DownloadDestination?
+    let canRemove: Bool
+
+    var pausedLabel: LocalizedStringResource {
+        LocalizedStringResource("Paused")
+    }
 }
 
 struct DownloadStarted: CoreChange, Equatable, Sendable {
@@ -9683,6 +9749,69 @@ struct UploadBatch: Equatable, Sendable {
 struct UploadedRecord: Equatable, Sendable {
     var record: SyncRecordReference
     var version: SyncVersion
+}
+
+struct UtilityEmptyState: Equatable, Sendable {
+    let symbol: String
+    let title: String
+    let description: String
+}
+
+struct UtilityList: Query, Equatable, Sendable {
+    typealias Answer = UtilityListAnswer
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let surface: UtilitySurface
+    let filter: UtilityFilter?
+    let searchText: String
+    let now: Date
+    let localMidnight: Date
+    let utcOffsetMinutes: Int
+}
+
+struct UtilityListAnswer: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+    let sections: [UtilityListSection]
+    let emptyState: UtilityEmptyState?
+
+    var noResultsTitle: LocalizedStringResource {
+        LocalizedStringResource("No Results")
+    }
+
+    var noFilteredItemsDescription: LocalizedStringResource {
+        LocalizedStringResource("No items match the selected filter.")
+    }
+
+    var clearSearchLabel: LocalizedStringResource {
+        LocalizedStringResource("Clear")
+    }
+}
+
+struct UtilityListRow: Equatable, Sendable, Identifiable {
+    let surface: UtilitySurface
+    let id: UUID
+    let date: Date
+    let title: String
+    let subtitle: String
+    let subtitleSymbol: String?
+    let subtitleTone: StatusTone?
+    let accessibilityLabel: String
+    let trailingSymbol: String?
+    let archivedTab: ArchivedTabState?
+    let historyEntry: HistoryEntryState?
+    let download: DownloadRowPresentation?
+}
+
+struct UtilityListSection: Equatable, Sendable, Identifiable {
+    let id: String
+    let timeSection: UtilityTimeSection
+    let title: String
+    let count: Int?
+    let monthDate: Date?
+    let sortDate: Date
+    let rows: [UtilityListRow]
 }
 
 struct WatchPage: PageRequest, Equatable, Sendable {
@@ -15766,16 +15895,52 @@ struct DevicePlatform: Hashable, Sendable {
     var name: String { facts.name }
     var keepsSetupDraft: Bool { facts.keepsSetupDraft }
     var importsBrowsers: Bool { facts.importsBrowsers }
+    var downloadDestinations: [DownloadDestination] { facts.downloadDestinations }
+    var primaryDownloadDestination: DownloadDestination { facts.primaryDownloadDestination }
     private let facts: Facts
 
-    private init(tag: Int, name: String, keepsSetupDraft: Bool, importsBrowsers: Bool) {
+    private init(
+        tag: Int,
+        name: String,
+        keepsSetupDraft: Bool,
+        importsBrowsers: Bool,
+        downloadDestinations: [DownloadDestination],
+        primaryDownloadDestination: DownloadDestination
+    ) {
         self.tag = tag
-        facts = Facts(name: name, keepsSetupDraft: keepsSetupDraft, importsBrowsers: importsBrowsers)
+        facts = Facts(
+            name: name,
+            keepsSetupDraft: keepsSetupDraft,
+            importsBrowsers: importsBrowsers,
+            downloadDestinations: downloadDestinations,
+            primaryDownloadDestination: primaryDownloadDestination
+        )
     }
 
-    static let desktop = DevicePlatform(tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true)
-    static let mobile = DevicePlatform(tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false)
-    static let windows = DevicePlatform(tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: false)
+    static let desktop = DevicePlatform(
+        tag: 0,
+        name: "desktop",
+        keepsSetupDraft: false,
+        importsBrowsers: true,
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInFinder],
+        primaryDownloadDestination: DownloadDestination.revealInFinder
+    )
+    static let mobile = DevicePlatform(
+        tag: 1,
+        name: "mobile",
+        keepsSetupDraft: true,
+        importsBrowsers: false,
+        downloadDestinations: [DownloadDestination.quickLook, DownloadDestination.share, DownloadDestination.files],
+        primaryDownloadDestination: DownloadDestination.quickLook
+    )
+    static let windows = DevicePlatform(
+        tag: 2,
+        name: "windows",
+        keepsSetupDraft: false,
+        importsBrowsers: false,
+        downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
+        primaryDownloadDestination: DownloadDestination.open
+    )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
 
@@ -15795,11 +15960,21 @@ struct DevicePlatform: Hashable, Sendable {
         let name: String
         let keepsSetupDraft: Bool
         let importsBrowsers: Bool
+        let downloadDestinations: [DownloadDestination]
+        let primaryDownloadDestination: DownloadDestination
 
-        init(name: String, keepsSetupDraft: Bool, importsBrowsers: Bool) {
+        init(
+            name: String,
+            keepsSetupDraft: Bool,
+            importsBrowsers: Bool,
+            downloadDestinations: [DownloadDestination],
+            primaryDownloadDestination: DownloadDestination
+        ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
             self.importsBrowsers = importsBrowsers
+            self.downloadDestinations = downloadDestinations
+            self.primaryDownloadDestination = primaryDownloadDestination
         }
     }
 }
@@ -15859,6 +16034,100 @@ struct DockMenuCommand: Hashable, Sendable {
             self.name = name
             self.command = command
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `DownloadDestination`. A member's wire tag is its index in `all`.
+struct DownloadDestination: Hashable, Sendable {
+    enum Kinds: Sendable {
+        case open
+        case reveal
+        case quickLook
+        case share
+        case files
+    }
+
+    let tag: Int
+    var kind: Kinds { facts.kind }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, kind: Kinds, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(kind: kind, name: name, title: title, symbol: symbol)
+    }
+
+    static let open = DownloadDestination(
+        tag: 0,
+        kind: .open,
+        name: "open",
+        title: LocalizedStringResource("Open"),
+        symbol: "arrow.up.forward.square"
+    )
+    static let revealInFinder = DownloadDestination(
+        tag: 1,
+        kind: .reveal,
+        name: "revealInFinder",
+        title: LocalizedStringResource("Show in Finder"),
+        symbol: "magnifyingglass"
+    )
+    static let quickLook = DownloadDestination(
+        tag: 2,
+        kind: .quickLook,
+        name: "quickLook",
+        title: LocalizedStringResource("Quick Look"),
+        symbol: "eye"
+    )
+    static let share = DownloadDestination(
+        tag: 3,
+        kind: .share,
+        name: "share",
+        title: LocalizedStringResource("Share…"),
+        symbol: "square.and.arrow.up"
+    )
+    static let files = DownloadDestination(
+        tag: 4,
+        kind: .files,
+        name: "files",
+        title: LocalizedStringResource("Save to Files…"),
+        symbol: "folder.badge.plus"
+    )
+    static let revealInExplorer = DownloadDestination(
+        tag: 5,
+        kind: .reveal,
+        name: "revealInExplorer",
+        title: LocalizedStringResource("Show in Explorer"),
+        symbol: "magnifyingglass"
+    )
+
+    static let all: [DownloadDestination] = [open, revealInFinder, quickLook, share, files, revealInExplorer]
+
+    static func named(_ name: String?) -> DownloadDestination? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DownloadDestination, rhs: DownloadDestination) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let kind: Kinds
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(kind: Kinds, name: String, title: LocalizedStringResource, symbol: String) {
+            self.kind = kind
+            self.name = name
+            self.title = title
+            self.symbol = symbol
         }
     }
 }
@@ -15956,6 +16225,85 @@ struct DownloadFailure: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `DownloadFileKind`. A member's wire tag is its index in `all`.
+struct DownloadFileKind: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String { facts.symbol }
+    var extensions: [String] { facts.extensions }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, symbol: String, extensions: [String]) {
+        self.tag = tag
+        facts = Facts(name: name, symbol: symbol, extensions: extensions)
+    }
+
+    static let image = DownloadFileKind(
+        tag: 0,
+        name: "image",
+        symbol: "photo.fill",
+        extensions: ["png", "jpg", "jpeg", "gif", "heic", "heif", "webp", "tiff", "svg"]
+    )
+    static let pdf = DownloadFileKind(tag: 1, name: "pdf", symbol: "doc.richtext.fill", extensions: ["pdf"])
+    static let archive = DownloadFileKind(
+        tag: 2,
+        name: "archive",
+        symbol: "archivebox.fill",
+        extensions: ["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar"]
+    )
+    static let audio = DownloadFileKind(
+        tag: 3,
+        name: "audio",
+        symbol: "waveform",
+        extensions: ["mp3", "m4a", "aac", "wav", "aiff", "flac", "ogg"]
+    )
+    static let video = DownloadFileKind(
+        tag: 4,
+        name: "video",
+        symbol: "film.fill",
+        extensions: ["mov", "mp4", "m4v", "avi", "mkv", "webm"]
+    )
+    static let text = DownloadFileKind(
+        tag: 5,
+        name: "text",
+        symbol: "doc.text.fill",
+        extensions: ["txt", "md", "rtf", "doc", "docx", "pages", "csv"]
+    )
+    static let diskImage = DownloadFileKind(
+        tag: 6,
+        name: "diskImage",
+        symbol: "externaldrive.fill",
+        extensions: ["dmg", "iso", "pkg"]
+    )
+    static let document = DownloadFileKind(tag: 7, name: "document", symbol: "doc.fill", extensions: [])
+
+    static let all: [DownloadFileKind] = [image, pdf, archive, audio, video, text, diskImage, document]
+
+    static func named(_ name: String?) -> DownloadFileKind? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DownloadFileKind, rhs: DownloadFileKind) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String
+        let extensions: [String]
+
+        init(name: String, symbol: String, extensions: [String]) {
+            self.name = name
+            self.symbol = symbol
+            self.extensions = extensions
+        }
+    }
+}
+
 /// The members of the core's `DownloadPhase`. A member's wire tag is its index in `all`.
 struct DownloadPhase: Hashable, Sendable {
     let tag: Int
@@ -15963,6 +16311,7 @@ struct DownloadPhase: Hashable, Sendable {
     var title: LocalizedStringResource? { facts.title }
     var symbol: String? { facts.symbol }
     var primaryAction: DownloadRowAction { facts.primaryAction }
+    var iconTone: StatusTone? { facts.iconTone }
     var isLive: Bool { facts.isLive }
     var isTransferring: Bool { facts.isTransferring }
     var isComplete: Bool { facts.isComplete }
@@ -15979,6 +16328,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource?,
         symbol: String?,
         primaryAction: DownloadRowAction,
+        iconTone: StatusTone?,
         isLive: Bool,
         isTransferring: Bool,
         isComplete: Bool,
@@ -15994,6 +16344,7 @@ struct DownloadPhase: Hashable, Sendable {
             title: title,
             symbol: symbol,
             primaryAction: primaryAction,
+            iconTone: iconTone,
             isLive: isLive,
             isTransferring: isTransferring,
             isComplete: isComplete,
@@ -16011,6 +16362,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Preparing…"),
         symbol: nil,
         primaryAction: DownloadRowAction.cancel,
+        iconTone: nil,
         isLive: true,
         isTransferring: false,
         isComplete: false,
@@ -16026,6 +16378,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Waiting for approval…"),
         symbol: "exclamationmark.shield.fill",
         primaryAction: DownloadRowAction.cancel,
+        iconTone: StatusTone.warning,
         isLive: true,
         isTransferring: false,
         isComplete: false,
@@ -16041,6 +16394,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Downloading…"),
         symbol: nil,
         primaryAction: DownloadRowAction.cancel,
+        iconTone: nil,
         isLive: true,
         isTransferring: true,
         isComplete: false,
@@ -16056,6 +16410,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Completed", comment: "Status of a download whose file is saved."),
         symbol: nil,
         primaryAction: DownloadRowAction.open,
+        iconTone: nil,
         isLive: false,
         isTransferring: false,
         isComplete: true,
@@ -16071,6 +16426,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: LocalizedStringResource("Automatic download blocked. Use Allow Download to retry, or change Automatic Downloads in this site’s permissions."),
         symbol: "arrow.down.circle.fill",
         primaryAction: DownloadRowAction.retry,
+        iconTone: StatusTone.warning,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16086,6 +16442,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: nil,
         symbol: "xmark.circle.fill",
         primaryAction: DownloadRowAction.remove,
+        iconTone: nil,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16101,6 +16458,7 @@ struct DownloadPhase: Hashable, Sendable {
         title: nil,
         symbol: "exclamationmark.triangle.fill",
         primaryAction: DownloadRowAction.remove,
+        iconTone: StatusTone.danger,
         isLive: false,
         isTransferring: false,
         isComplete: false,
@@ -16138,6 +16496,7 @@ struct DownloadPhase: Hashable, Sendable {
         let title: LocalizedStringResource?
         let symbol: String?
         let primaryAction: DownloadRowAction
+        let iconTone: StatusTone?
         let isLive: Bool
         let isTransferring: Bool
         let isComplete: Bool
@@ -16152,6 +16511,7 @@ struct DownloadPhase: Hashable, Sendable {
             title: LocalizedStringResource?,
             symbol: String?,
             primaryAction: DownloadRowAction,
+            iconTone: StatusTone?,
             isLive: Bool,
             isTransferring: Bool,
             isComplete: Bool,
@@ -16165,6 +16525,7 @@ struct DownloadPhase: Hashable, Sendable {
             self.title = title
             self.symbol = symbol
             self.primaryAction = primaryAction
+            self.iconTone = iconTone
             self.isLive = isLive
             self.isTransferring = isTransferring
             self.isComplete = isComplete
@@ -30751,6 +31112,391 @@ struct UrlScheme: Hashable, Sendable {
             self.name = name
             self.disposition = disposition
             self.appInitiatedDisposition = appInitiatedDisposition
+        }
+    }
+}
+
+/// The members of the core's `UtilityFilter`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `passes`.
+struct UtilityFilter: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol)
+    }
+
+    static let everything = UtilityFilter(
+        tag: 0,
+        name: "all",
+        title: LocalizedStringResource("All"),
+        symbol: "line.3.horizontal.decrease"
+    )
+    static let archiveClosed = UtilityFilter(
+        tag: 1,
+        name: "archive.closed",
+        title: LocalizedStringResource("Closed"),
+        symbol: "xmark.circle.fill"
+    )
+    static let archiveAutomatic = UtilityFilter(
+        tag: 2,
+        name: "archive.automatic",
+        title: LocalizedStringResource("Automatically Cleaned"),
+        symbol: "archivebox.fill"
+    )
+    static let archiveSynced = UtilityFilter(
+        tag: 3,
+        name: "archive.synced",
+        title: LocalizedStringResource("Synced from Another Device"),
+        symbol: "icloud.and.arrow.down.fill"
+    )
+    static let archiveQuickWindow = UtilityFilter(
+        tag: 4,
+        name: "archive.quickWindow",
+        title: LocalizedStringResource("Quick Windows"),
+        symbol: "timer"
+    )
+    static let historyToday = UtilityFilter(
+        tag: 5,
+        name: "history.today",
+        title: LocalizedStringResource("Today"),
+        symbol: "calendar"
+    )
+    static let historyPastWeek = UtilityFilter(
+        tag: 6,
+        name: "history.pastWeek",
+        title: LocalizedStringResource("Past Week"),
+        symbol: "calendar.badge.clock"
+    )
+    static let historyPastMonth = UtilityFilter(
+        tag: 7,
+        name: "history.pastMonth",
+        title: LocalizedStringResource("Past Month"),
+        symbol: "calendar.badge.clock"
+    )
+    static let downloadsInProgress = UtilityFilter(
+        tag: 8,
+        name: "downloads.inProgress",
+        title: LocalizedStringResource("In Progress"),
+        symbol: "arrow.down.circle"
+    )
+    static let downloadsFinished = UtilityFilter(
+        tag: 9,
+        name: "downloads.finished",
+        title: LocalizedStringResource("Finished"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let downloadsNeedsAttention = UtilityFilter(
+        tag: 10,
+        name: "downloads.needsAttention",
+        title: LocalizedStringResource("Needs Attention"),
+        symbol: "exclamationmark.triangle.fill"
+    )
+
+    static let all: [UtilityFilter] = [
+        everything,
+        archiveClosed,
+        archiveAutomatic,
+        archiveSynced,
+        archiveQuickWindow,
+        historyToday,
+        historyPastWeek,
+        historyPastMonth,
+        downloadsInProgress,
+        downloadsFinished,
+        downloadsNeedsAttention
+    ]
+
+    static func named(_ name: String?) -> UtilityFilter? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityFilter, rhs: UtilityFilter) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, title: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+        }
+    }
+}
+
+/// The members of the core's `UtilitySurface`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `collect`.
+struct UtilitySurface: Hashable, Sendable {
+    enum Kinds: Sendable {
+        case archive
+        case history
+        case downloads
+    }
+
+    let tag: Int
+    var kind: Kinds { facts.kind }
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var searchPrompt: LocalizedStringResource { facts.searchPrompt }
+    var emptyTitle: LocalizedStringResource { facts.emptyTitle }
+    var emptyDescription: LocalizedStringResource { facts.emptyDescription }
+    var noResultsFormat: LocalizedStringResource { facts.noResultsFormat }
+    var filterLabel: LocalizedStringResource { facts.filterLabel }
+    var filters: [UtilityFilter] { facts.filters }
+    var clearActionTitle: LocalizedStringResource? { facts.clearActionTitle }
+    var clearActionSymbol: String? { facts.clearActionSymbol }
+    var clearsHistory: Bool { facts.clearsHistory }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        searchPrompt: LocalizedStringResource,
+        emptyTitle: LocalizedStringResource,
+        emptyDescription: LocalizedStringResource,
+        noResultsFormat: LocalizedStringResource,
+        filterLabel: LocalizedStringResource,
+        filters: [UtilityFilter],
+        clearActionTitle: LocalizedStringResource?,
+        clearActionSymbol: String?,
+        clearsHistory: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            kind: kind,
+            name: name,
+            title: title,
+            symbol: symbol,
+            searchPrompt: searchPrompt,
+            emptyTitle: emptyTitle,
+            emptyDescription: emptyDescription,
+            noResultsFormat: noResultsFormat,
+            filterLabel: filterLabel,
+            filters: filters,
+            clearActionTitle: clearActionTitle,
+            clearActionSymbol: clearActionSymbol,
+            clearsHistory: clearsHistory
+        )
+    }
+
+    static let archive = UtilitySurface(
+        tag: 0,
+        kind: .archive,
+        name: "archive",
+        title: LocalizedStringResource("Archive"),
+        symbol: "archivebox",
+        searchPrompt: LocalizedStringResource("Search Archive…"),
+        emptyTitle: LocalizedStringResource("No Archived Tabs"),
+        emptyDescription: LocalizedStringResource("Closed and automatically cleaned tabs from this Space appear here."),
+        noResultsFormat: LocalizedStringResource("No archived tabs in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter Archive"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.archiveClosed,
+            UtilityFilter.archiveAutomatic,
+            UtilityFilter.archiveSynced,
+            UtilityFilter.archiveQuickWindow
+        ],
+        clearActionTitle: nil,
+        clearActionSymbol: nil,
+        clearsHistory: false
+    )
+    static let history = UtilitySurface(
+        tag: 1,
+        kind: .history,
+        name: "history",
+        title: LocalizedStringResource("History"),
+        symbol: "clock.arrow.circlepath",
+        searchPrompt: LocalizedStringResource("Search History…"),
+        emptyTitle: LocalizedStringResource("No History"),
+        emptyDescription: LocalizedStringResource("Completed visits from this Space appear here and remain separate from every other Space."),
+        noResultsFormat: LocalizedStringResource("No history entries in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter History"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.historyToday,
+            UtilityFilter.historyPastWeek,
+            UtilityFilter.historyPastMonth
+        ],
+        clearActionTitle: LocalizedStringResource("Clear History"),
+        clearActionSymbol: "trash",
+        clearsHistory: true
+    )
+    static let downloads = UtilitySurface(
+        tag: 2,
+        kind: .downloads,
+        name: "downloads",
+        title: LocalizedStringResource("Downloads"),
+        symbol: "arrow.down.circle",
+        searchPrompt: LocalizedStringResource("Search Downloads…"),
+        emptyTitle: LocalizedStringResource("No Downloads"),
+        emptyDescription: LocalizedStringResource("Downloads from this Space appear here."),
+        noResultsFormat: LocalizedStringResource("No downloads in this Space match “%@”."),
+        filterLabel: LocalizedStringResource("Filter Downloads"),
+        filters: [
+            UtilityFilter.everything,
+            UtilityFilter.downloadsInProgress,
+            UtilityFilter.downloadsFinished,
+            UtilityFilter.downloadsNeedsAttention
+        ],
+        clearActionTitle: nil,
+        clearActionSymbol: nil,
+        clearsHistory: false
+    )
+
+    static let all: [UtilitySurface] = [archive, history, downloads]
+
+    static func named(_ name: String?) -> UtilitySurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilitySurface, rhs: UtilitySurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let kind: Kinds
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let searchPrompt: LocalizedStringResource
+        let emptyTitle: LocalizedStringResource
+        let emptyDescription: LocalizedStringResource
+        let noResultsFormat: LocalizedStringResource
+        let filterLabel: LocalizedStringResource
+        let filters: [UtilityFilter]
+        let clearActionTitle: LocalizedStringResource?
+        let clearActionSymbol: String?
+        let clearsHistory: Bool
+
+        init(
+            kind: Kinds,
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            searchPrompt: LocalizedStringResource,
+            emptyTitle: LocalizedStringResource,
+            emptyDescription: LocalizedStringResource,
+            noResultsFormat: LocalizedStringResource,
+            filterLabel: LocalizedStringResource,
+            filters: [UtilityFilter],
+            clearActionTitle: LocalizedStringResource?,
+            clearActionSymbol: String?,
+            clearsHistory: Bool
+        ) {
+            self.kind = kind
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.searchPrompt = searchPrompt
+            self.emptyTitle = emptyTitle
+            self.emptyDescription = emptyDescription
+            self.noResultsFormat = noResultsFormat
+            self.filterLabel = filterLabel
+            self.filters = filters
+            self.clearActionTitle = clearActionTitle
+            self.clearActionSymbol = clearActionSymbol
+            self.clearsHistory = clearsHistory
+        }
+    }
+}
+
+/// The members of the core's `UtilityTimeSection`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `matches`, `describe`.
+struct UtilityTimeSection: Hashable, Sendable {
+    enum Kinds: Sendable {
+        case today
+        case daysAgo
+        case weeksAgo
+        case month
+    }
+
+    let tag: Int
+    var kind: Kinds { facts.kind }
+    var name: String { facts.name }
+    var title: LocalizedStringResource? { facts.title }
+    var titleFormat: LocalizedStringResource? { facts.titleFormat }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        kind: Kinds,
+        name: String,
+        title: LocalizedStringResource?,
+        titleFormat: LocalizedStringResource?
+    ) {
+        self.tag = tag
+        facts = Facts(kind: kind, name: name, title: title, titleFormat: titleFormat)
+    }
+
+    static let today = UtilityTimeSection(
+        tag: 0,
+        kind: .today,
+        name: "today",
+        title: LocalizedStringResource("Today"),
+        titleFormat: nil
+    )
+    static let daysAgo = UtilityTimeSection(
+        tag: 1,
+        kind: .daysAgo,
+        name: "daysAgo",
+        title: nil,
+        titleFormat: LocalizedStringResource("%lld days ago")
+    )
+    static let weeksAgo = UtilityTimeSection(
+        tag: 2,
+        kind: .weeksAgo,
+        name: "weeksAgo",
+        title: nil,
+        titleFormat: LocalizedStringResource("%lld weeks ago")
+    )
+    static let month = UtilityTimeSection(tag: 3, kind: .month, name: "month", title: nil, titleFormat: nil)
+
+    static let all: [UtilityTimeSection] = [today, daysAgo, weeksAgo, month]
+
+    static func named(_ name: String?) -> UtilityTimeSection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UtilityTimeSection, rhs: UtilityTimeSection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let kind: Kinds
+        let name: String
+        let title: LocalizedStringResource?
+        let titleFormat: LocalizedStringResource?
+
+        init(kind: Kinds, name: String, title: LocalizedStringResource?, titleFormat: LocalizedStringResource?) {
+            self.kind = kind
+            self.name = name
+            self.title = title
+            self.titleFormat = titleFormat
         }
     }
 }
