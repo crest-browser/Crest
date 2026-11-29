@@ -97,7 +97,10 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         downloadMarking: PromptLabel.MacQuarantine,
-        refusesStrandedPagePrompts: false);
+        refusesStrandedPagePrompts: false,
+        asksWhereToSaveDownloads: true,
+        choosesSpaceDownloadFolder: true,
+        listsSystemPermissions: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -190,7 +193,10 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         downloadMarking: null,
-        refusesStrandedPagePrompts: false);
+        refusesStrandedPagePrompts: false,
+        asksWhereToSaveDownloads: false,
+        choosesSpaceDownloadFolder: true,
+        listsSystemPermissions: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -281,7 +287,10 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         downloadMarking: PromptLabel.WindowsMarking,
-        refusesStrandedPagePrompts: true);
+        refusesStrandedPagePrompts: true,
+        asksWhereToSaveDownloads: false,
+        choosesSpaceDownloadFolder: false,
+        listsSystemPermissions: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -677,6 +686,34 @@ public sealed class DevicePlatform {
     /// rule, which no platform reads.
     internal bool KeepsSplitProportions { get; }
 
+    /// Whether a Space's Browsing settings offer to ask where each download
+    /// is saved, which the platform's download panel then asks: the Mac does
+    /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:33-37). iPhone and
+    /// iPad offer no such switch (MobileSpaceDownloadSettingsModel.swift:32
+    /// passes none), and nothing on Windows reads the preference: neither its
+    /// interface nor its shell reads `SpaceDownloadPreferences`, so Chromium
+    /// saves where its own preference says. The core's own rule, which no
+    /// platform reads.
+    internal bool AsksWhereToSaveDownloads { get; }
+
+    /// Whether a Space's Browsing settings show where its downloads land,
+    /// with a way to choose another folder and to go back: the Mac does
+    /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:38-42), and iPhone
+    /// and iPad do with the Files picker (MobileSpaceDownloadSettingsModel
+    /// .swift:31-39). Windows has no folder of a Space's own to show: nothing
+    /// on Windows reads `SpaceDownloadPreferences`. The core's own rule,
+    /// which no platform reads.
+    internal bool ChoosesSpaceDownloadFolder { get; }
+
+    /// Whether the Privacy page lists what the operating system lets Crest
+    /// reach, each with the way to ask for it or open the system's settings,
+    /// as the Mac's does (CrestMac's BrowserSystemPrivacySettingsPane.swift:11).
+    /// iPhone and iPad show a Space's privacy there instead
+    /// (BrowserSettingsDestinationRouter.swift:94-99), and Windows never drew
+    /// such rows (PrivacyPane.svelte:20-33). The core's own rule, which no
+    /// platform reads.
+    internal bool ListsSystemPermissions { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -742,7 +779,8 @@ public sealed class DevicePlatform {
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
-        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts) {
+        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
+        bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -837,6 +875,9 @@ public sealed class DevicePlatform {
         this.signInScope = signInScope;
         DownloadMarking = downloadMarking;
         RefusesStrandedPagePrompts = refusesStrandedPagePrompts;
+        AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
+        ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
+        ListsSystemPermissions = listsSystemPermissions;
     }
 
     #endregion
