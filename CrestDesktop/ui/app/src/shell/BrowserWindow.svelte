@@ -33,7 +33,6 @@
         AppearanceNumber,
         PagePresentation,
         readEnginePresentation,
-        ShowSpace,
         ShowStartPage,
         ShowTab,
         WireReader,
@@ -52,13 +51,13 @@
     import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import { ChromeLook } from "../spaces/ChromeLook.svelte";
-    import { pageStills } from "../spaces/page-stills";
-    import { showAdjacentSpace } from "../spaces/show-space";
+    import { pageStills } from "../spaces/PageStills";
     import { isLocked } from "../spaces/space-access";
     import { spacePager } from "../spaces/space-pager";
     import { spaceAccess } from "../spaces/SpaceAccess";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
+    import { SpaceNavigation } from "../spaces/SpaceNavigation";
     import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
     import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
@@ -204,26 +203,13 @@
 
     // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
     const spaceIds = $derived(spaces.map((candidate) => candidate.id).join());
+    const spaceNavigation = new SpaceNavigation(opened, spacePager, pageStills);
     $effect(() => {
         const ids = spaceIds;
         const shownId = shownSpaceId;
         if (shownId === null) return;
-        untrack(() =>
-            spacePager.update(ids.split(","), shownId, (spaceId) => {
-                pageStills.leaving(session.core);
-                void session.core
-                    .send(ShowSpace({ windowId: session.windowId, spaceId }))
-                    .catch(() => spacePager.abandon(spaceId));
-            }),
-        );
+        untrack(() => spacePager.update(ids.split(","), shownId, spaceNavigation));
     });
-    $effect(() =>
-        untrack(() =>
-            spacePager.setStepper(
-                (direction) => void showAdjacentSpace(session.core, session.windowId, direction).catch(() => undefined),
-            ),
-        ),
-    );
     // A Space whose deletion the last launch began goes now, as the Mac's window carries it on.
     $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
     // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.

@@ -1,7 +1,7 @@
 import type { PaletteSpaceMove } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import { pageStills } from "../spaces/page-stills";
+import { pageStills } from "../spaces/PageStills";
 import { spacePager, type SpaceSelection } from "../spaces/space-pager";
 
 /** Sends the core pick at the existing pager handoff. */

@@ -1,5 +1,13 @@
+import { createSubscriber } from "svelte/reactivity";
+
 import { CapturePage, type PageCaptured } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
+
+import type { PageCapture } from "./PageCapture";
+import { PageDrawRequest } from "./PageDrawRequest";
+import { PageStillRequest } from "./PageStillRequest";
+
+// #region Types
 
 /** A page as its card last showed it, at the card's size in CSS pixels, drawn at the screen's own pixels. */
 export interface PageStill {
@@ -8,25 +16,7 @@ export interface PageStill {
     readonly height: number;
 }
 
-/** A capture this window asked for: a still to keep, or a page's first frame to wait for. */
-type Asked =
-    | {
-          readonly kind: "still";
-          readonly pageId: string;
-          readonly width: number;
-          readonly height: number;
-          readonly at: number;
-      }
-    | { readonly kind: "drawn"; readonly done: () => void };
-
-/** How many stills the window keeps, the latest first. */
-const kept = 6;
-
-/** How long a picture asked for holds off another of the same page, should its answer never come. */
-const stillTimeout = 3000;
-
-/** How long a page may take to draw once it wakes before its still goes anyway. */
-const drawnTimeout = 1000;
+// #endregion
 
 /**
  * Still pictures of the pages the window's cards show, for the Space pager.
@@ -38,29 +28,60 @@ const drawnTimeout = 1000;
  * has landed, and the picture goes once the page has drawn. The window keeps the
  * latest few, in memory only.
  */
-class PageStills {
+export class PageStills {
+    // #region Static Variables
+
+    /** The latest stills to keep in the window. */
+    private static readonly kept = 6;
+
+    /** The longest a woken page can hold its still while it draws. */
+    private static readonly drawnTimeout = 1000;
+
+    // #endregion
+
+    // #region Variables
+
     /** Each still with its picture and when it was asked for, so an older capture never replaces a newer one. */
-    #stills = new Map<string, PageStill & { readonly image: HTMLImageElement; readonly askedAt: number }>();
-    #asked = new Map<string, Asked>();
-    #shown = new Map<HTMLElement, string>();
-    #listeners = new Set<() => void>();
-    #version = 0;
+    private readonly stills = new Map<
+        string,
+        PageStill & { readonly image: HTMLImageElement; readonly askedAt: number }
+    >();
+    private readonly asked = new Map<string, PageCapture>();
+    private readonly shown = new Map<HTMLElement, string>();
+    private readonly listeners = new Set<() => void>();
+    private generation = 0;
 
     /** Counts the stills kept, so a card waiting beside the shown Space draws one that comes after it did. */
-    get version(): number {
-        return this.#version;
+    public get version(): number {
+        this.trackVersion();
+        return this.generation;
     }
 
-    subscribe = (listener: () => void) => {
-        this.#listeners.add(listener);
-        return () => void this.#listeners.delete(listener);
-    };
+    private readonly trackVersion: () => void;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Starts the document's stills and their reactive version. */
+    public constructor() {
+        this.trackVersion = createSubscriber((update) => this.subscribe(update));
+    }
+
+    // #endregion
+
+    // #region Actions - Capture
+
+    private subscribe(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => void this.listeners.delete(listener);
+    }
 
     /** Follows a card the window shows its page in, at rest, until it goes. */
-    showing(card: HTMLElement, pageId: string): () => void {
-        this.#shown.set(card, pageId);
+    public showing(card: HTMLElement, pageId: string): () => void {
+        this.shown.set(card, pageId);
         return () => {
-            if (this.#shown.get(card) === pageId) this.#shown.delete(card);
+            if (this.shown.get(card) === pageId) this.shown.delete(card);
         };
     }
 
@@ -70,25 +91,27 @@ class PageStills {
      * show: the core hides a page the window leaves, and a slide's first frame
      * moves its card, after which a hidden page draws no frame to take one from.
      */
-    leaving(core: CrestCore) {
-        for (const [card, pageId] of this.#shown) {
+    public leaving(core: CrestCore): void {
+        for (const [card, pageId] of this.shown) {
             const box = card.getBoundingClientRect();
             if (box.width > 0 && box.height > 0) this.capture(core, pageId, box.width, box.height);
         }
     }
 
     /** Asks the page's engine for a picture of all of it, at the card's size in CSS pixels. */
-    capture(core: CrestCore, pageId: string, width: number, height: number) {
+    private capture(core: CrestCore, pageId: string, width: number, height: number): void {
         const now = performance.now();
-        for (const [captureId, asked] of this.#asked) {
-            if (asked.kind !== "still") continue;
+        for (const [captureId, asked] of this.asked) {
             // A picture still on its way stands; one whose answer never came gives way.
-            if (now - asked.at > stillTimeout) this.#asked.delete(captureId);
-            else if (asked.pageId === pageId) return;
+            if (asked.expiredAt(now)) {
+                this.asked.delete(captureId);
+                continue;
+            }
+            if (asked.captures(pageId)) return;
         }
         const captureId = crypto.randomUUID();
-        this.#asked.set(captureId, { kind: "still", pageId, width, height, at: now });
-        const forget = () => this.#asked.delete(captureId);
+        this.asked.set(captureId, new PageStillRequest(pageId, width, height, now));
+        const forget = (): boolean => this.asked.delete(captureId);
         // A width of nothing takes the picture at the page's own pixels.
         void core
             .request(CapturePage({ pageId, captureId, area: null, width: 0 }))
@@ -100,16 +123,16 @@ class PageStills {
      * picture of a page from its next frame, so a picture of one pixel comes
      * once there is one, or after a second if none comes.
      */
-    drawn(core: CrestCore, pageId: string): Promise<void> {
+    public drawn(core: CrestCore, pageId: string): Promise<void> {
         return new Promise((resolve) => {
             const captureId = crypto.randomUUID();
-            const done = () => {
+            const done = (): void => {
                 clearTimeout(timer);
-                this.#asked.delete(captureId);
+                this.asked.delete(captureId);
                 resolve();
             };
-            const timer = setTimeout(done, drawnTimeout);
-            this.#asked.set(captureId, { kind: "drawn", done });
+            const timer = setTimeout(done, PageStills.drawnTimeout);
+            this.asked.set(captureId, new PageDrawRequest(done));
             void core
                 .request(CapturePage({ pageId, captureId, area: { x: 0, y: 0, width: 1, height: 1 }, width: 1 }))
                 .then((accepted) => accepted || done(), done);
@@ -117,14 +140,15 @@ class PageStills {
     }
 
     /** Takes a capture this window asked for: keeps a still once it's decoded, or lets a wait for a frame end. */
-    received(captured: PageCaptured) {
-        const asked = this.#asked.get(captured.captureId);
+    public received(captured: PageCaptured): void {
+        const asked = this.asked.get(captured.captureId);
         if (!asked) return;
-        this.#asked.delete(captured.captureId);
-        if (asked.kind === "drawn") {
-            asked.done();
-            return;
-        }
+        this.asked.delete(captured.captureId);
+        asked.receive(this, captured);
+    }
+
+    /** Decodes the pixels from a still capture before exposing them to a card. */
+    public decode(asked: PageStillRequest, captured: PageCaptured): void {
         if (!captured.png) return;
         const url = URL.createObjectURL(new Blob([captured.png as Uint8Array<ArrayBuffer>], { type: "image/png" }));
         const image = new Image();
@@ -132,45 +156,47 @@ class PageStills {
         // Decoded before it's offered, so a card that shows it draws it on its first frame.
         image.decode().then(
             () => {
-                const previous = this.#stills.get(asked.pageId);
+                const previous = this.stills.get(asked.pageId);
                 if (previous && previous.askedAt > asked.at) {
                     URL.revokeObjectURL(url);
                     return;
                 }
                 if (previous) URL.revokeObjectURL(previous.url);
-                this.#stills.delete(asked.pageId);
-                this.#stills.set(asked.pageId, {
+                this.stills.delete(asked.pageId);
+                this.stills.set(asked.pageId, {
                     url,
                     width: asked.width,
                     height: asked.height,
                     image,
                     askedAt: asked.at,
                 });
-                for (const [pageId, still] of this.#stills) {
-                    if (this.#stills.size <= kept) break;
+                for (const [pageId, still] of this.stills) {
+                    if (this.stills.size <= PageStills.kept) break;
                     URL.revokeObjectURL(still.url);
-                    this.#stills.delete(pageId);
+                    this.stills.delete(pageId);
                 }
-                this.#version++;
-                for (const listener of this.#listeners) listener();
+                this.generation++;
+                for (const listener of this.listeners) listener();
             },
             () => URL.revokeObjectURL(url),
         );
     }
 
     /** The page's latest still, or null while there is none. */
-    still(pageId: string): PageStill | null {
-        return this.#stills.get(pageId) ?? null;
+    public still(pageId: string): PageStill | null {
+        return this.stills.get(pageId) ?? null;
     }
 
     /** Lets every still go, as the window closes. */
-    clear() {
-        for (const still of this.#stills.values()) URL.revokeObjectURL(still.url);
-        this.#stills.clear();
-        for (const asked of this.#asked.values()) if (asked.kind === "drawn") asked.done();
-        this.#asked.clear();
+    public clear(): void {
+        for (const still of this.stills.values()) URL.revokeObjectURL(still.url);
+        this.stills.clear();
+        for (const asked of this.asked.values()) asked.cancel();
+        this.asked.clear();
     }
+
+    // #endregion
 }
 
-/** The window's stills: a window is a document of its own. */
+/** The stills kept by this window's document. */
 export const pageStills = new PageStills();

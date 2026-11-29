@@ -61,9 +61,11 @@
     import { portal } from "../../attachments";
     import { emojiOf } from "../../branding";
     import { residentNativeTabs } from "../../native-tabs";
-    import { showSpace } from "../../spaces/show-space";
+    import { pageStills } from "../../spaces/PageStills";
     import { isLocked } from "../../spaces/space-access";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
+    import { SpaceNavigation } from "../../spaces/SpaceNavigation";
+    import { spacePager } from "../../spaces/SpacePager";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
@@ -120,6 +122,11 @@
     const owner = untrack(() => windowSidebar);
     const menus = untrack(() => sidebarMenus);
     const aside = $derived(owner.element);
+    const spaceNavigation = new SpaceNavigation(
+        untrack(() => session),
+        spacePager,
+        pageStills,
+    );
     const input = new SidebarInput(
         untrack(() => session),
         owner,
@@ -585,7 +592,7 @@
             selectedId={space.id}
             appearance={session.appearance}
             paints={session.paints}
-            onSelect={(spaceId) => void showSpace(session.core, session.windowId, spaceId).catch(() => undefined)}
+            onSelect={(spaceId) => void spaceNavigation.show(spaceId).catch(() => undefined)}
         >
             {#snippet leading()}
                 <ChromeButton

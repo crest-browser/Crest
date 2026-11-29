@@ -1,12 +1,8 @@
 <script lang="ts" module>
     import type { Session } from "../boot";
-    import { reader } from "../reactive";
-    import { pageStills } from "../spaces/page-stills";
+    import { pageStills } from "../spaces/PageStills";
     import { PageResizeHold } from "./PageResizeHold";
     import { ShownPage } from "./ShownPage";
-
-    /** Follows the stills the window keeps. */
-    const readStills = reader(pageStills.subscribe, () => pageStills.version);
 
     /**
      * Gives what the window shows the keyboard, as the Mac's page becomes first
@@ -50,7 +46,7 @@
     import { motion as tokens } from "@crest/design";
 
     import type { Timing } from "../motion";
-    import type { PageStill } from "../spaces/page-stills";
+    import type { PageStill } from "../spaces/PageStills";
     import { spacePager } from "../spaces/space-pager";
     import { StripPlace } from "../spaces/SpaceContentStrip";
     import { coreState, useEngineVersion } from "../use-core";
@@ -151,7 +147,7 @@
     // window or the sidebar changed, leaves the card to show its page. One that
     // comes while the card waits beside the shown Space is drawn then, rather
     // than as a slide takes the card up.
-    const candidate = $derived(arriving && stillPageId ? (readStills(), pageStills.still(stillPageId)) : null);
+    const candidate = $derived(arriving && stillPageId ? (pageStills.version, pageStills.still(stillPageId)) : null);
     let unfit = $state<string | null>(null);
     const still = $derived(candidate && unfit !== candidate.url ? candidate : null);
     $effect(() => {

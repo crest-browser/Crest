@@ -79,6 +79,14 @@ export interface SpaceSelection {
     cancel(): void;
 }
 
+/** The owning window's commands at the pager's two selection handoffs. */
+export interface SpacePagerNavigation {
+    /** Commits the destination of a swipe or click that has arrived. */
+    arrived(spaceId: string): void;
+    /** Advances one Space when a wheel notch asks for a step. */
+    step(direction: AdjacentDirection): void;
+}
+
 interface Motion {
     readonly originId: string;
     targetId: string | null;
@@ -116,7 +124,6 @@ export class SpacePager {
 
     private readonly trackState: () => void;
     private readonly trackFrames: () => void;
-    private stepper: ((direction: AdjacentDirection) => void) | null = null;
 
     /** The compositor animations of the pager's leaves. */
     public readonly leaves: PagerLeafMotion;
@@ -153,7 +160,7 @@ export class SpacePager {
     private readonly listeners = new Set<() => void>();
     private readonly frameListeners = new Set<(frame: PagerFrame) => void>();
     private animation = 0;
-    private select: ((spaceId: string) => void) | null = null;
+    private navigation: SpacePagerNavigation | null = null;
     /** What waits for the core to show the Space a slide was led to, such as a command run before it landed. */
     private confirmations: (() => void)[] = [];
 
@@ -200,8 +207,8 @@ export class SpacePager {
     // #region Actions - Selection
 
     /** The Spaces in their order and the one the core shows; called as the window draws. */
-    public update(ids: readonly string[], selectedId: string, select: (spaceId: string) => void): void {
-        this.select = select;
+    public update(ids: readonly string[], selectedId: string, navigation: SpacePagerNavigation): void {
+        this.navigation = navigation;
         const idsChanged = ids.length !== this.ids.length || ids.some((id, index) => id !== this.ids[index]);
         const selectionChanged = selectedId !== this.selectedId;
         if (!idsChanged && !selectionChanged) return;
@@ -655,7 +662,7 @@ export class SpacePager {
 
     private sendSelection(destination: string, selection: SpaceSelection | undefined): void {
         if (selection) selection.commit();
-        else this.select?.(destination);
+        else this.navigation?.arrived(destination);
     }
 
     private cancel(): void {
@@ -733,14 +740,9 @@ export class SpacePager {
         return this.currentFrame;
     }
 
-    /** Uses the window's adjacent Space command for a discrete step. */
-    public setStepper(stepper: (direction: AdjacentDirection) => void): void {
-        this.stepper = stepper;
-    }
-
     /** Runs the window's adjacent Space command in the given direction. */
     public stepTowards(direction: AdjacentDirection): void {
-        this.stepper?.(direction);
+        this.navigation?.step(direction);
     }
 
     /** The frame as of now, and every listener told; the pages mounted change only at a slide's ends. */
