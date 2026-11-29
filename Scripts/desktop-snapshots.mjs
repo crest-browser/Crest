@@ -219,6 +219,15 @@ class KeySpec {
     static ctrlComma = new KeySpec(",", "Comma", 0xbc, 2);
     static ctrlF = new KeySpec("f", "KeyF", 0x46, 2);
     static ctrlY = new KeySpec("y", "KeyY", 0x59, 2);
+    static ctrlD = new KeySpec("d", "KeyD", 0x44, 2);
+    static ctrlS = new KeySpec("s", "KeyS", 0x53, 2);
+    static ctrlL = new KeySpec("l", "KeyL", 0x4c, 2);
+    static ctrlEqual = new KeySpec("=", "Equal", 0xbb, 2);
+    static ctrlZero = new KeySpec("0", "Digit0", 0x30, 2);
+    static ctrlTwo = new KeySpec("2", "Digit2", 0x32, 2);
+    static altOne = new KeySpec("1", "Digit1", 0x31, 1);
+    static altTwo = new KeySpec("2", "Digit2", 0x32, 1);
+    static ctrlShiftC = new KeySpec("C", "KeyC", 0x43, 10);
 
     // #endregion
 
@@ -1532,7 +1541,182 @@ class SceneCatalog {
             }),
         );
 
+        list.push(...this.commandScenes());
         return list;
+    }
+
+    /**
+     * Scenes that run commands from their keys and from the palette's command rows, each from what
+     * the scene before left. Every one reaches its state offline, and records the notices a command
+     * posted and what it copied in the DOM, so a capture never depends on when a notice goes.
+     */
+    commandScenes() {
+        const gamma = OfflineFixtures.pages[2];
+        const beta = OfflineFixtures.pages[1];
+        const pinnedTiles = `document.querySelectorAll('.space-page:not([aria-hidden]) .pinned-tile').length`;
+        return [
+            new Scene("keyboard-pin-tab", ColorScheme.light, async (page) => {
+                await this.selectSidebarTab(page, gamma.host);
+                await page.waitForCondition(
+                    `!document.querySelector('[data-testid="settings"]')`,
+                    5000,
+                    "settings hidden",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlD);
+                await page.waitForCondition(`${pinnedTiles} === 2`, 5000, "shown tab pinned");
+            }),
+
+            new Scene("keyboard-unpin-tab", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlD);
+                await page.waitForCondition(
+                    `${pinnedTiles} === 1 && Boolean(${this.sidebarTabLocator(gamma.host)})`,
+                    5000,
+                    "shown tab unpinned",
+                );
+            }),
+
+            new Scene("keyboard-sidebar-hidden", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlS);
+                await page.waitForCondition(
+                    `!document.querySelector('.browser-window')?.classList.contains("sidebar-docked")`,
+                    5000,
+                    "sidebar hidden",
+                );
+            }),
+
+            new Scene("keyboard-sidebar-shown", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlS);
+                await page.waitForCondition(
+                    `document.querySelector('.browser-window')?.classList.contains("sidebar-docked")`,
+                    5000,
+                    "sidebar shown",
+                );
+            }),
+
+            new Scene("keyboard-new-tab-palette", ColorScheme.light, async (page) => {
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlT);
+                await page.waitForSelector('[role="dialog"][aria-label="Command Palette"]');
+            }),
+
+            new Scene("keyboard-location-palette", ColorScheme.light, async (page) => {
+                await this.dismissPalette(page);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlL);
+                await page.waitForCondition(
+                    `document.querySelector('[role="dialog"][aria-label="Command Palette"] input[role="combobox"]')?.value === ${JSON.stringify(gamma.url)}`,
+                    5000,
+                    "location palette with the shown address",
+                );
+            }),
+
+            new Scene("keyboard-find", ColorScheme.light, async (page) => {
+                await this.dismissPalette(page);
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlF]);
+            }),
+
+            new Scene("keyboard-zoom-in", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlEqual, KeySpec.ctrlEqual]);
+            }),
+
+            new Scene("keyboard-zoom-reset", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlZero]);
+            }),
+
+            new Scene("keyboard-select-tab-2", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlTwo);
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('[data-testid="settings"]'))`,
+                    5000,
+                    "second stop, the Settings tab, shown",
+                );
+            }),
+
+            new Scene("keyboard-copy-link", ColorScheme.light, async (page) => {
+                await this.selectSidebarTab(page, beta.host);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('iframe.page-frame')].some((frame) => frame.getAttribute("src") === ${JSON.stringify(beta.url)} && frame.style.visibility === "visible")`,
+                    5000,
+                    "beta page shown",
+                );
+                await page.waitUntilIdle();
+                await page.evaluate(`(() => {
+                    document.documentElement.dataset.snapshotClipboard = "";
+                    Object.defineProperty(navigator.clipboard, "writeText", {
+                        configurable: true,
+                        value: async (text) => {
+                            document.documentElement.dataset.snapshotClipboard = text;
+                        },
+                    });
+                })()`);
+                await page.focusWindow();
+                await this.pressRecordingNotices(page, [KeySpec.ctrlShiftC]);
+            }),
+
+            new Scene("palette-command-row", ColorScheme.light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlT);
+                const input = '[role="dialog"][aria-label="Command Palette"] input[role="combobox"]';
+                await page.waitForSelector(input);
+                await page.clickSelector(input);
+                await page.type("Show History");
+                const row = `[...document.querySelectorAll('[role="dialog"][aria-label="Command Palette"] [role="option"]')].find((el) => el.textContent?.trim().startsWith("Show History"))`;
+                await page.waitForCondition(`Boolean(${row})`, 5000, "Show History command row");
+                await page.clickElement(row, "Show History command row");
+                await page.waitForCondition(
+                    `!document.querySelector('[role="dialog"][aria-label="Command Palette"]') && Boolean(document.querySelector('section[aria-label="History"]'))`,
+                    5000,
+                    "history list from the palette",
+                );
+            }),
+
+            new Scene("keyboard-select-space-2", ColorScheme.light, async (page) => {
+                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.waitForCondition(
+                    `!document.querySelector('section[aria-label="History"]')`,
+                    5000,
+                    "history list closed",
+                );
+                await page.waitUntilIdle();
+                await this.rightClickSidebarBackground(page);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("New Space…");
+                await page.waitForCondition(
+                    `document.querySelectorAll('.space-page').length >= 2 && Boolean(document.querySelector('[data-testid="settings"]'))`,
+                    10_000,
+                    "second Space made",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.altOne);
+                await page.waitForCondition(
+                    `Boolean(${this.sidebarTabLocator(beta.host)})`,
+                    5000,
+                    "first Space shown",
+                );
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.altTwo);
+                await page.waitForCondition(
+                    `!(${this.sidebarTabLocator(beta.host)}) && Boolean(document.querySelector('[data-testid="settings"]'))`,
+                    5000,
+                    "second Space shown",
+                );
+            }),
+        ];
     }
 
     selectPlan(onlyNames) {
@@ -1667,6 +1851,61 @@ class SceneCatalog {
             5000,
             `settings page "${title}" selected`,
         );
+    }
+
+    async dismissPalette(page) {
+        await page.press(KeySpec.escape);
+        await page.waitForCondition(
+            `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`,
+            5000,
+            "palette dismissal",
+        );
+        await page.waitUntilIdle();
+    }
+
+    /**
+     * Presses `keys` one after another, recording each notice the window posts on the document's
+     * `data-snapshot-notices`, and waits for the notices to go, so the capture shows the state the
+     * commands left rather than a notice caught part way through its time on screen.
+     */
+    async pressRecordingNotices(page, keys) {
+        await page.evaluate(`(() => {
+            window.__snapshotNoticeObserver?.disconnect();
+            const recorded = new WeakSet();
+            const seen = [];
+            document.documentElement.dataset.snapshotNotices = "";
+            const record = () => {
+                for (const notice of document.querySelectorAll(".notices .notice")) {
+                    if (recorded.has(notice)) continue;
+                    recorded.add(notice);
+                    seen.push(notice.textContent.trim());
+                }
+                document.documentElement.dataset.snapshotNotices = seen.join(" | ");
+            };
+            window.__snapshotNoticeObserver = new MutationObserver(record);
+            window.__snapshotNoticeObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
+        })()`);
+        for (const key of keys) {
+            await page.press(key);
+            await page.waitUntilIdle();
+        }
+        await page.waitForCondition(`!document.querySelector(".notices .notice")`, 10_000, "notices gone");
+        await page.evaluate(`window.__snapshotNoticeObserver?.disconnect()`);
+    }
+
+    async rightClickSidebarBackground(page) {
+        const point = await page.evaluate(`(() => {
+            const list = document.querySelector('.space-page:not([aria-hidden]) .tab-list');
+            if (!list) return null;
+            const rect = list.getBoundingClientRect();
+            const x = rect.left + rect.width / 2;
+            for (let y = rect.bottom - 4; y > rect.top; y -= 8) {
+                if (document.elementFromPoint(x, y) === list) return { x, y };
+            }
+            return null;
+        })()`);
+        if (!point) throw new Error("Could not locate the sidebar's empty area");
+        await page.clickPoint(point.x, point.y, "right");
     }
 
     async removeFolderAndSettingsTab(page) {
