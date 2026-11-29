@@ -180,7 +180,7 @@
         class={`page-column${focused ? " focused" : ""}`}
         data-tab-id={slot.tabId}
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
-        style:flex-grow={slot.width === undefined ? slot.fraction : 0}
+        style:flex-grow={slot.fraction}
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
         onpointerdowncapture={() => interactive && onFocus(slot.tabId, false)}
@@ -197,7 +197,7 @@
     <div
         class="page-column page-placeholder"
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
-        style:flex-grow={slot.width === undefined ? slot.fraction : 0}
+        style:flex-grow={slot.fraction}
         aria-label="Add to Split View"
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
