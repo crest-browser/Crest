@@ -2231,7 +2231,319 @@ class SceneCatalog {
         list.push(...this.siteControlsDocumentScenes());
         list.push(...this.siteControlsPreparationScenes());
         list.push(...this.siteControlsListingScenes());
+        list.push(...this.peekSwitcherAndPreviewScenes());
         return list;
+    }
+
+    /** Exercises Peek, the held tab switcher, sidebar pickers and hover previews in the window. */
+    peekSwitcherAndPreviewScenes() {
+        const light = ColorScheme.light;
+        const dark = ColorScheme.dark;
+        const peek = ".peek-layer:not(.hidden) .peek-stack";
+        const switcher = ".recent-tabs-panel";
+        const preview = ".tab-preview";
+        const color = ".crest-popover .color-picker";
+        const emoji = ".crest-popover .emoji-picker";
+        const live = ".space-page:not([aria-hidden])";
+        const ids = Array.from({ length: 16 }, (_, index) => `c0010000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+        const [spaceId, folderId, ...tabs] = ids;
+        const row = (id) => `document.querySelector('${live} .tab-row[data-row="${id}"]')`;
+        const folder = `document.querySelector('${live} [data-folder="${folderId}"]')`;
+        const send = (page, intents) => page.callInSession(`async ({core, workspaceId, windowId}) => {
+            for (const intent of ${JSON.stringify(intents)}) {
+                await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+            }
+            return true;
+        }`);
+        const missing = (page, selector) =>
+            page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} gone`);
+        const fresh = async (page) => {
+            await this.restartInterface(page, []);
+            await send(page, [{ $kind: "CreateSpace", spaceId }]);
+            await page.waitForSelector(`[data-space-content="${spaceId}"].live`);
+            await page.waitUntilIdle();
+        };
+        const tab = (index, shows = true) => ({
+            $kind: "OpenTab",
+            tabId: tabs[index],
+            content: { address: OfflineFixtures.pages[index % 3].url, view: null, title: `Preview tab ${index + 1}` },
+            placement: { tag: 2 },
+            afterTabId: null,
+            shows,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+        });
+        const open = async (page, index) => {
+            await send(page, [tab(index)]);
+            await page.waitForCondition(
+                `(${row(tabs[index])})?.classList.contains("selected")`,
+                5000,
+                `tab ${index + 1} shown`,
+            );
+            await page.waitUntilIdle();
+        };
+        const openPeek = async (page) => {
+            await page.clickElement(
+                `[...document.querySelectorAll('.space-content-page.live button')].find((el) => el.textContent?.trim() === "Test Peek")`,
+                "Test Peek",
+            );
+            await page.waitForSelector(peek);
+            await page.waitForSelector(`${peek} iframe[src]`);
+        };
+        const requestLinkPeek = async (page) => {
+            // The development engine hosts the source in a sandboxed frame. Deliver the
+            // link report where the native shell would, as the baseline Find fixture does.
+            const group = "snapshot-link-peek";
+            try {
+                const prototype = await page.client.send("Runtime.evaluate", {
+                    expression: "Object.prototype", objectGroup: group,
+                });
+                const { objects } = await page.client.send("Runtime.queryObjects", {
+                    prototypeObjectId: prototype.result.objectId, objectGroup: group,
+                });
+                const result = await page.client.send("Runtime.callFunctionOn", {
+                    objectId: objects.objectId,
+                    functionDeclaration: `function () {
+                        const sourceTabId = ${JSON.stringify(tabs[0])};
+                        const session = this.find((value) => value?.paints && value.core && value.workspaceId &&
+                            [...value.core.state.pages.values()].some((page) => page.tabId === sourceTabId));
+                        const owner = this.find((value) => value?.session === session &&
+                            typeof value?.requested === "function" && typeof value?.closeFromPointer === "function");
+                        const source = session && [...session.core.state.pages.values()].find((page) => page.tabId === sourceTabId);
+                        if (!owner || !source) throw Error("The Peek link fixture has no source or owner.");
+                        owner.requested({
+                            $kind: "PeekRequested", pageId: source.id, decision: { tag: 1 },
+                            url: ${JSON.stringify(OfflineFixtures.pages[1].url)}, stagedLinkId: null,
+                        });
+                        return true;
+                    }`,
+                    returnByValue: true,
+                    objectGroup: group,
+                });
+                if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
+            } finally {
+                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
+            }
+            await page.waitForSelector(`${peek} iframe[src]`);
+        };
+        const control = (page, held) => page.client.send("Input.dispatchKeyEvent", {
+            type: held ? "rawKeyDown" : "keyUp",
+            key: "Control",
+            code: "ControlLeft",
+            windowsVirtualKeyCode: 0x11,
+            modifiers: held ? 2 : 0,
+        });
+        const ctrlTab = new KeySpec("Tab", "Tab", 9, 2);
+        const ctrlRight = new KeySpec("ArrowRight", "ArrowRight", 0x27, 2);
+        const ctrlLeft = new KeySpec("ArrowLeft", "ArrowLeft", 0x25, 2);
+        const ctrlW = new KeySpec("w", "KeyW", 0x57, 2);
+        const ctrlEnter = new KeySpec("Enter", "Enter", 0x0d, 2);
+        const beginSwitcher = async (page, count) => {
+            await page.focusWindow();
+            await control(page, true);
+            await page.press(ctrlTab);
+            await page.waitForCondition(
+                `document.querySelectorAll("${switcher} .recent-tabs-card").length === ${count}`,
+                5000,
+                `switcher lists ${count} cards`,
+            );
+        };
+        const highlight = (page, index) => page.waitForCondition(
+            `document.querySelectorAll("${switcher} .recent-tabs-card")[${index}]?.getAttribute("aria-current") === "true"`,
+            5000,
+            `switcher highlights card ${index + 1}`,
+        );
+        const point = async (page, locator, selector, label) => {
+            await page.pointAt(locator, label);
+            await page.waitForSelector(selector);
+        };
+        const picker = async (page, choice, selector) => {
+            await page.rightClickElement(folder, "preview fixture folder");
+            await page.waitForMenu();
+            await page.clickMenuItem(choice);
+            await page.waitForSelector(selector);
+            await page.bringToFront();
+        };
+        const active = (page, selector) => page.waitForCondition(
+            `document.activeElement?.matches(${JSON.stringify(selector)})`,
+            5000,
+            `focus on ${selector}`,
+        );
+        return [
+            new Scene("peek-sweep-link", light, async (page) => {
+                await fresh(page);
+                await open(page, 0);
+                await requestLinkPeek(page);
+                await page.waitForCondition(
+                    `document.querySelector("${peek}")?.getAttribute("aria-label") === "Peek from alpha.crest.test"`,
+                    5000,
+                    "Peek names its source page",
+                );
+            }),
+            new Scene("peek-sweep-dimmed", light, async (page) => {
+                await fresh(page);
+                await page.press(KeySpec.ctrlComma);
+                await this.selectSettingsNav(page, "Links");
+                await send(page, [{ $kind: "SetLinkBehavior", behavior: { tag: 4 }, isOn: true }]);
+                await openPeek(page);
+            }),
+            new Scene("peek-sweep-resized-undimmed", dark, async (page) => {
+                await send(page, [
+                    { $kind: "SetAppearanceNumber", number: { tag: 8 }, value: 0.85 },
+                    { $kind: "SetLinkBehavior", behavior: { tag: 4 }, isOn: false },
+                ]);
+                await page.waitForCondition(
+                    `document.querySelector("${peek}")?.style.getPropertyValue("--peek-share") === "0.85" &&
+                        document.querySelector(".peek-scrim")?.style.background === "transparent"`,
+                    5000,
+                    "Peek resized with a transparent scrim",
+                );
+            }),
+            new Scene("peek-sweep-close-button", light, async (page) => {
+                await page.clickSelector(`${peek} .peek-close`);
+                await missing(page, ".peek-stack");
+            }),
+            new Scene("peek-sweep-close-outside", light, async (page) => {
+                await openPeek(page);
+                const bounds = await page.boundsOf('document.querySelector(".peek-scrim")', "Peek scrim");
+                await page.clickPoint(bounds.left + 12, bounds.top + 12, "left");
+                await missing(page, ".peek-stack");
+            }),
+            new Scene("peek-sweep-close-escape", light, async (page) => {
+                await openPeek(page);
+                await page.press(KeySpec.escape);
+                await missing(page, ".peek-stack");
+            }),
+            new Scene("peek-sweep-close-shortcut", light, async (page) => {
+                await openPeek(page);
+                await page.press(ctrlW);
+                await missing(page, ".peek-stack");
+            }),
+            new Scene("peek-sweep-keep-tab", light, async (page) => {
+                await openPeek(page);
+                await page.clickSelector(`${peek} .peek-open-in`);
+                await missing(page, ".peek-stack");
+            }),
+            new Scene("recent-sweep-one", light, async (page) => {
+                await fresh(page);
+                await open(page, 0);
+                await beginSwitcher(page, 1);
+                await highlight(page, 0);
+            }),
+            new Scene("recent-sweep-one-commit", light, async (page) => {
+                await page.press(ctrlRight);
+                await highlight(page, 0);
+                await page.press(ctrlLeft);
+                await highlight(page, 0);
+                await page.press(ctrlEnter);
+                await control(page, false);
+                await missing(page, switcher);
+            }),
+            new Scene("recent-sweep-three", dark, async (page) => {
+                await open(page, 1);
+                await open(page, 2);
+                await beginSwitcher(page, 3);
+                await highlight(page, 1);
+            }),
+            new Scene("recent-sweep-three-forward", dark, async (page) => {
+                await page.press(ctrlRight);
+                await highlight(page, 2);
+            }),
+            new Scene("recent-sweep-three-backward", dark, async (page) => {
+                await page.press(ctrlLeft);
+                await highlight(page, 1);
+            }),
+            new Scene("recent-sweep-three-commit", dark, async (page) => {
+                await page.press(ctrlEnter);
+                await control(page, false);
+                await missing(page, switcher);
+                await page.waitForCondition(`(${row(tabs[1])})?.classList.contains("selected")`, 5000, "second tab shown");
+            }),
+            new Scene("recent-sweep-many", light, async (page) => {
+                for (let index = 3; index < 8; index++) await open(page, index);
+                await beginSwitcher(page, 5);
+                await highlight(page, 1);
+            }),
+            new Scene("recent-sweep-many-forward", light, async (page) => {
+                await page.press(ctrlRight);
+                await highlight(page, 2);
+            }),
+            new Scene("recent-sweep-many-backward", light, async (page) => {
+                await page.press(ctrlLeft);
+                await highlight(page, 1);
+            }),
+            new Scene("recent-sweep-many-commit", light, async (page) => {
+                await page.press(ctrlEnter);
+                await control(page, false);
+                await missing(page, switcher);
+                await page.waitForCondition(`(${row(tabs[6])})?.classList.contains("selected")`, 5000, "seventh tab shown");
+            }),
+            new Scene("preview-sweep-unloaded-long-title", light, async (page) => {
+                const unloaded = tab(8, false);
+                unloaded.content = { ...unloaded.content, title: "An unloaded tab with a title long enough to truncate in the sidebar and fill the preview card" };
+                await send(page, [unloaded]);
+                await point(page, row(tabs[8]), `${preview} .tab-preview-site`, "unloaded tab");
+            }),
+            new Scene("preview-sweep-split-tab", dark, async (page) => {
+                await page.press(KeySpec.escape);
+                await missing(page, preview);
+                await send(page, [{ $kind: "JoinSplit", tabId: tabs[4], targetTabId: tabs[5], index: null }]);
+                await send(page, [{ $kind: "ShowTab", tabId: tabs[6] }]);
+                await point(page, `document.querySelector('${live} .split-card .tab-row')`, `${preview} .tab-preview-site`, "tab in a split");
+            }),
+            new Scene("preview-sweep-folder", light, async (page) => {
+                await page.press(KeySpec.escape);
+                await missing(page, preview);
+                await send(page, [{
+                    $kind: "CreateFolder", folderId, title: "Preview fixture folder", tabIds: [tabs[8], tabs[0], tabs[1]],
+                    parentId: null, placement: { tag: 2 }, color: null, symbol: null, leavesSplits: false, isGroup: false,
+                }]);
+                await point(page, folder, ".folder-preview-list", "preview fixture folder");
+            }),
+            new Scene("preview-sweep-folder-held", dark, async (page) => {
+                const field = ".folder-preview-list input, .tab-preview input";
+                await page.clickElement(`document.querySelector(${JSON.stringify(field)})`, "folder preview search");
+                await page.type("unloaded");
+                await page.waitForCondition(
+                    `document.querySelector("${preview}")?.textContent?.includes("An unloaded tab")`,
+                    5000,
+                    "folder search holds the preview",
+                );
+            }),
+            new Scene("picker-sweep-color", light, async (page) => {
+                await page.press(KeySpec.escape);
+                await missing(page, preview);
+                await picker(page, "Folder Color…", color);
+            }),
+            new Scene("picker-sweep-color-keyboard", light, async (page) => {
+                const first = `${color} .color-swatch:first-child`;
+                await page.evaluate(`document.querySelector("${first}").focus()`);
+                await page.press(KeySpec.tab);
+                await active(page, `${color} .color-swatch:nth-child(2)`);
+            }),
+            new Scene("picker-sweep-color-chosen", light, async (page) => {
+                await page.clickSelector(`${color} .color-swatch:nth-child(2)`);
+                await page.waitForCondition(
+                    `document.querySelector("${color} .color-swatch:nth-child(2)")?.getAttribute("aria-checked") === "true"`,
+                    5000,
+                    "second swatch chosen",
+                );
+            }),
+            new Scene("picker-sweep-emoji", dark, async (page) => {
+                await page.press(KeySpec.escape);
+                await missing(page, color);
+                await picker(page, "Folder Icon…", emoji);
+            }),
+            new Scene("picker-sweep-emoji-keyboard", dark, async (page) => {
+                await page.clickSelector(`${emoji} .emoji-field`);
+                await page.press(KeySpec.tab);
+                await active(page, `${emoji} .emoji-choice:first-child`);
+            }),
+            new Scene("picker-sweep-emoji-chosen", dark, async (page) => {
+                await page.clickSelector(`${emoji} .emoji-choice:first-child`);
+                await missing(page, emoji);
+            }),
+        ];
     }
 
     /**
