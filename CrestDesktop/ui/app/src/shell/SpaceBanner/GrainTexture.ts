@@ -6,8 +6,9 @@ export type GrainSample = readonly [number, number, number];
 // #endregion
 
 /**
- * Deterministic grain particles laid over a Space banner or setup paper,
- * matching the Mac's BrowserSpaceThemeTexture (SplitMix64, seed 0xC2E57A11).
+ * The grain particles laid over a Space banner or Setup's paper: the same
+ * particles the Mac's CrestGrainTile draws, from CrestGrainGenerator's
+ * SplitMix64 sequence with the seed 0xC2E57A11.
  */
 export class GrainTexture {
     // #region Static Variables
