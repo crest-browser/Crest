@@ -15,7 +15,7 @@ namespace CrestCore.Tests.Session;
 /// rebuilt here from that recipe, so the file holds only answers. Continuous values must agree within
 /// 1e-9 and categorical ones exactly. The hue of a color with no chroma to speak of is the noise of
 /// `atan2`, which no rule reads, so it is not compared.</summary>
-public sealed class SpaceColorTests(ITestOutputHelper output) {
+public sealed partial class SpaceColorTests(ITestOutputHelper output) {
     #region Types
 
     /// The fixture's inputs, built from its recipe exactly as the generator builds them.
