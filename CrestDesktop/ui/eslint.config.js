@@ -55,6 +55,7 @@ const sharedRules = {
     "crest/no-string-union": "error",
     "crest/no-string-comparison": "error",
     "crest/file-names": "error",
+    "crest/no-closure-tables": "error",
 };
 
 export default [

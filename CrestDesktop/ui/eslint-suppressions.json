@@ -4,6 +4,11 @@
       "count": 3
     }
   },
+  "app/src/Downloads.svelte.ts": {
+    "crest/no-closure-tables": {
+      "count": 3
+    }
+  },
   "app/src/SymbolIcon.svelte": {
     "crest/no-string-comparison": {
       "count": 3
@@ -2111,6 +2116,9 @@
       "count": 93
     },
     "crest/file-names": {
+      "count": 1
+    },
+    "crest/no-closure-tables": {
       "count": 1
     },
     "crest/no-module-functions": {
