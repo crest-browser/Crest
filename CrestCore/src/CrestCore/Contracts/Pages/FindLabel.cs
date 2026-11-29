@@ -1,21 +1,9 @@
 namespace CrestCore.Contracts;
 
 /// The fixed words the find bar shows and speaks, apart from what
-/// `FindBarStatus` names. Each member's `Text` is its String Catalog key. The
-/// two match-position templates carry two `%lld` placeholders (`ordinal`,
-/// `total`), which the contract generator does not accept under
-/// `[Localized(AllowsFormat = true)]`, so they are exposed as static constants
-/// carrying their exact String Catalog keys. `All` is append-only.
+/// `FindBarStatus` names. Each member's `Text` is its String Catalog key.
 public sealed class FindLabel {
     #region Static Variables
-
-    /// The match-position caption template (`ordinal`, `total`) and its String
-    /// Catalog key.
-    public const string MatchPosition = "%lld of %lld";
-
-    /// The spoken match-position template (`ordinal`, `total`) and its String
-    /// Catalog key.
-    public const string MatchPositionSpoken = "Match %lld of %lld";
 
     /// The placeholder and accessibility label for the find query field.
     public static readonly FindLabel FindPrompt = new(name: "findPrompt", text: "Find in Page");
@@ -29,8 +17,14 @@ public sealed class FindLabel {
     /// The control that closes the find bar.
     public static readonly FindLabel CloseFind = new(name: "closeFind", text: "Close Find");
 
+    /// The match-position caption with the current ordinal and total.
+    public static readonly FindLabel MatchPosition = new(name: "matchPosition", text: "%lld of %lld");
+
+    /// The spoken match position with the current ordinal and total.
+    public static readonly FindLabel MatchPositionSpoken = new(name: "matchPositionSpoken", text: "Match %lld of %lld");
+
     /// Every localized find label, in the order their wire tags count.
-    public static IReadOnlyList<FindLabel> All { get; } = [FindPrompt, PreviousMatch, NextMatch, CloseFind];
+    public static IReadOnlyList<FindLabel> All { get; } = [FindPrompt, PreviousMatch, NextMatch, CloseFind, MatchPosition, MatchPositionSpoken];
 
     #endregion
 
@@ -40,7 +34,7 @@ public sealed class FindLabel {
     public string Name { get; }
 
     /// The English words, which are also their String Catalog key.
-    [Localized]
+    [Localized(AllowsFormat = true)]
     public string Text { get; }
 
     #endregion
