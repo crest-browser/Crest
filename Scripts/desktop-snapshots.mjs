@@ -1,0 +1,2050 @@
+#!/usr/bin/env node
+/**
+ * Captures and compares deterministic DOM and pixel snapshots of Crest's desktop interface
+ * running against the real native core over its development bridge in headless Chrome.
+ */
+
+import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
+import { copyFile, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { createServer as createTcpServer } from "node:net";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, relative, resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
+
+/** Self-describing host platform facts: runtime identifiers, library names, browser paths and process teardown. */
+class HostPlatform {
+    // #region Static Variables
+
+    static mac = new HostPlatform(
+        "darwin",
+        { arm64: "osx-arm64", x64: "osx-x64" },
+        "CrestCore.Native.dylib",
+        [
+            "/Applications/Google Chrome.app",
+            "/Applications/Chromium.app",
+            "/Applications/Google Chrome Canary.app",
+        ],
+        false,
+    );
+
+    static linux = new HostPlatform(
+        "linux",
+        { arm64: "linux-arm64", x64: "linux-x64" },
+        "CrestCore.Native.so",
+        [
+            "/usr/bin/google-chrome",
+            "/usr/bin/google-chrome-stable",
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/snap/bin/chromium",
+        ],
+        false,
+    );
+
+    static windows = new HostPlatform(
+        "win32",
+        { arm64: "win-arm64", x64: "win-x64" },
+        "CrestCore.Native.dll",
+        [
+            join(process.env.PROGRAMFILES ?? "C:\\Program Files", "Google", "Chrome", "Application", "chrome.exe"),
+            join(process.env["PROGRAMFILES(X86)"] ?? "C:\\Program Files (x86)", "Google", "Chrome", "Application", "chrome.exe"),
+            join(process.env.LOCALAPPDATA ?? "", "Google", "Chrome", "Application", "chrome.exe"),
+            join(process.env.LOCALAPPDATA ?? "", "Chromium", "Application", "chrome.exe"),
+        ],
+        true,
+    );
+
+    static all = [HostPlatform.mac, HostPlatform.linux, HostPlatform.windows];
+
+    // #endregion
+
+    // #region Variables
+
+    name;
+    runtimeByArch;
+    coreLibraryName;
+    browserCandidates;
+    isWindows;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(name, runtimeByArch, coreLibraryName, browserCandidates, isWindows) {
+        this.name = name;
+        this.runtimeByArch = runtimeByArch;
+        this.coreLibraryName = coreLibraryName;
+        this.browserCandidates = browserCandidates;
+        this.isWindows = isWindows;
+    }
+
+    // #endregion
+
+    // #region Actions - Lookup
+
+    static current() {
+        const match = HostPlatform.all.find((platform) => platform.name === process.platform);
+        if (!match) throw new Error(`Unsupported host platform: ${process.platform}`);
+        return match;
+    }
+
+    runtimeIdentifier() {
+        const rid = this.runtimeByArch[process.arch];
+        if (!rid) throw new Error(`Unsupported architecture ${process.arch} on ${this.name}`);
+        return rid;
+    }
+
+    npmCommand() {
+        return this.isWindows ? "npm.cmd" : "npm";
+    }
+
+    viteBinary(uiDirectory) {
+        return join(uiDirectory, "node_modules", ".bin", this.isWindows ? "vite.cmd" : "vite");
+    }
+
+    // #endregion
+
+    // #region Actions - Processes
+
+    resolveBrowser(overridePath) {
+        const candidates = overridePath ? [overridePath] : this.browserCandidates;
+        for (const candidate of candidates) {
+            if (!candidate || !existsSync(candidate)) continue;
+            const resolved = this.resolveBundleExecutable(candidate);
+            if (existsSync(resolved)) return resolved;
+        }
+        throw new Error(
+            overridePath
+                ? `Browser not found at ${overridePath}`
+                : `No Chrome or Chromium browser found; pass --browser <path>`,
+        );
+    }
+
+    resolveBundleExecutable(candidate) {
+        if (this.name !== "darwin" || !candidate.endsWith(".app")) return candidate;
+        const plistPath = join(candidate, "Contents", "Info.plist");
+        if (existsSync(plistPath)) {
+            const plist = spawnSync("plutil", ["-extract", "CFBundleExecutable", "raw", "-o", "-", plistPath], {
+                encoding: "utf8",
+            });
+            const name = plist.status === 0 ? plist.stdout.trim() : "";
+            if (name) return join(candidate, "Contents", "MacOS", name);
+        }
+        return join(candidate, "Contents", "MacOS", "Google Chrome");
+    }
+
+    async stopProcess(child) {
+        if (!child || !child.pid || child.exitCode !== null) return;
+        if (this.isWindows) {
+            await new Promise((done) => {
+                const killer = spawn("taskkill", ["/T", "/F", "/PID", String(child.pid)], { stdio: "ignore" });
+                killer.once("exit", done);
+                killer.once("error", done);
+            });
+            return;
+        }
+        try {
+            process.kill(-child.pid, "SIGTERM");
+        } catch {
+            return;
+        }
+        const exited = await this.waitForExit(child, 5000);
+        if (!exited) {
+            try {
+                process.kill(-child.pid, "SIGKILL");
+            } catch {
+                // Already exited.
+            }
+            await this.waitForExit(child, 3000);
+        }
+    }
+
+    waitForExit(child, timeoutMs) {
+        if (child.exitCode !== null) return Promise.resolve(true);
+        return new Promise((done) => {
+            const timer = setTimeout(() => {
+                child.off("exit", onExit);
+                done(false);
+            }, timeoutMs);
+            const onExit = () => {
+                clearTimeout(timer);
+                done(true);
+            };
+            child.once("exit", onExit);
+        });
+    }
+
+    // #endregion
+}
+
+/** Fixed set of colour schemes emulated for snapshot scenes. */
+class ColorScheme {
+    // #region Static Variables
+
+    static light = new ColorScheme("light");
+    static dark = new ColorScheme("dark");
+    static all = [ColorScheme.light, ColorScheme.dark];
+
+    // #endregion
+
+    // #region Variables
+
+    value;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(value) {
+        this.value = value;
+    }
+
+    // #endregion
+}
+
+/** Fixed set of keyboard chords dispatched over the DevTools Protocol. */
+class KeySpec {
+    // #region Static Variables
+
+    static escape = new KeySpec("Escape", "Escape", 0x1b, 0);
+    static enter = new KeySpec("Enter", "Enter", 0x0d, 0);
+    static ctrlT = new KeySpec("t", "KeyT", 0x54, 2);
+    static ctrlComma = new KeySpec(",", "Comma", 0xbc, 2);
+    static ctrlF = new KeySpec("f", "KeyF", 0x46, 2);
+    static ctrlY = new KeySpec("y", "KeyY", 0x59, 2);
+
+    // #endregion
+
+    // #region Variables
+
+    key;
+    code;
+    virtualKeyCode;
+    modifiers;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(key, code, virtualKeyCode, modifiers) {
+        this.key = key;
+        this.code = code;
+        this.virtualKeyCode = virtualKeyCode;
+        this.modifiers = modifiers;
+    }
+
+    // #endregion
+}
+
+/**
+ * Offline pages fulfilled directly inside Chrome over DevTools Fetch interception so no
+ * traffic ever leaves the machine and address bars never show ephemeral localhost ports.
+ */
+class OfflineFixtures {
+    // #region Static Variables
+
+    static pages = [
+        {
+            url: "https://alpha.crest.test/",
+            host: "alpha.crest.test",
+            title: "Alpha Notes",
+            accent: "#2e5a9e",
+            heading: "Alpha Notes",
+            body: "Offline snapshot fixture for the first tab.",
+        },
+        {
+            url: "https://beta.crest.test/",
+            host: "beta.crest.test",
+            title: "Beta Docs",
+            accent: "#2f7a57",
+            heading: "Beta Docs",
+            body: "Offline snapshot fixture for the second tab.",
+        },
+        {
+            url: "https://gamma.crest.test/",
+            host: "gamma.crest.test",
+            title: "Gamma Tasks",
+            accent: "#8f4e27",
+            heading: "Gamma Tasks",
+            body: "Offline snapshot fixture for the third tab.",
+        },
+    ];
+
+    // #endregion
+
+    // #region Actions - Lookup
+
+    static responseFor(url) {
+        const page = OfflineFixtures.pages.find((entry) => entry.url === url);
+        if (page) {
+            const html =
+                `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${page.title}</title>` +
+                `<style>body{margin:0;padding:48px;font:16px/1.5 -apple-system,BlinkMacSystemFont,sans-serif;` +
+                `background:#f7f7f5;color:#1c1c1e}h1{margin:0 0 12px;color:${page.accent}}` +
+                `p{margin:0;color:#48484a}</style></head><body>` +
+                `<h1>${page.heading}</h1><p>${page.body}</p></body></html>`;
+            return { status: 200, contentType: "text/html; charset=utf-8", body: html };
+        }
+        if (url.endsWith("/favicon.ico")) {
+            const host = OfflineFixtures.hostOf(url);
+            const matched = OfflineFixtures.pages.find((entry) => entry.host === host);
+            const fill = matched ? matched.accent : "#6b7280";
+            const svg =
+                `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16">` +
+                `<rect width="16" height="16" rx="4" fill="${fill}"/></svg>`;
+            return { status: 200, contentType: "image/svg+xml", body: svg };
+        }
+        return { status: 204, contentType: "text/plain", body: "" };
+    }
+
+    static hostOf(url) {
+        try {
+            return new URL(url).host;
+        } catch {
+            return "";
+        }
+    }
+
+    // #endregion
+}
+
+/**
+ * Owns build outputs outside tracked repository paths, under the system temporary directory
+ * keyed by the checkout path so repeated `--no-build` runs reuse the same compiled artifacts.
+ */
+class BuildCache {
+    // #region Variables
+
+    root;
+    platform;
+    cacheDirectory;
+
+    get coreLibraryPath() {
+        return join(this.cacheDirectory, "core", this.platform.coreLibraryName);
+    }
+
+    get bridgeAssemblyPath() {
+        return join(this.cacheDirectory, "bridge", "CrestDesktop.DevHost.dll");
+    }
+
+    get uiOutputDirectory() {
+        return join(this.cacheDirectory, "ui");
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(root, platform) {
+        this.root = root;
+        this.platform = platform;
+        const hash = createHash("sha256").update(root).digest("hex").slice(0, 12);
+        this.cacheDirectory = join(tmpdir(), "crest-desktop-snapshots-cache", hash);
+    }
+
+    // #endregion
+
+    // #region Actions - Building
+
+    async buildAll() {
+        const coreDirectory = join(this.root, "CrestCore");
+        const uiDirectory = join(this.root, "CrestDesktop", "ui");
+        const rid = this.platform.runtimeIdentifier();
+
+        await this.runStep("dotnet", [
+            "publish",
+            "src/CrestCore.Native",
+            "-c",
+            "Release",
+            "-r",
+            rid,
+            "--artifacts-path",
+            join(this.cacheDirectory, "dotnet"),
+            "-o",
+            join(this.cacheDirectory, "core"),
+        ], coreDirectory);
+
+        await this.runStep("dotnet", [
+            "build",
+            join(this.root, "CrestDesktop", "devhost"),
+            "-c",
+            "Release",
+            "--artifacts-path",
+            join(this.cacheDirectory, "devhost-artifacts"),
+            "-o",
+            join(this.cacheDirectory, "bridge"),
+        ], coreDirectory);
+
+        if (!existsSync(join(uiDirectory, "node_modules"))) {
+            await this.runStep(this.platform.npmCommand(), ["ci", "--no-audit", "--no-fund"], uiDirectory);
+        }
+
+        await this.runStep(
+            this.platform.viteBinary(uiDirectory),
+            ["build", "--outDir", this.uiOutputDirectory, "--emptyOutDir"],
+            join(uiDirectory, "app"),
+        );
+    }
+
+    verifyPresent() {
+        const required = [
+            { label: "native core library", path: this.coreLibraryPath },
+            { label: "development bridge assembly", path: this.bridgeAssemblyPath },
+            { label: "built interface bundle", path: join(this.uiOutputDirectory, "index.html") },
+        ];
+        for (const item of required) {
+            if (!existsSync(item.path)) {
+                throw new Error(`Missing ${item.label} at ${item.path}; run without --no-build first.`);
+            }
+        }
+    }
+
+    runStep(command, args, cwd) {
+        return new Promise((done, fail) => {
+            const child = spawn(command, args, { cwd, stdio: "inherit" });
+            child.once("error", fail);
+            child.once("exit", (code) => {
+                if (code === 0) done();
+                else fail(new Error(`Command failed (${code}): ${command} ${args.join(" ")}`));
+            });
+        });
+    }
+
+    // #endregion
+}
+
+/** Static HTTP server for the built production interface on an ephemeral localhost port. */
+class InterfaceServer {
+    // #region Static Variables
+
+    static mimeTypes = new Map([
+        [".html", "text/html; charset=utf-8"],
+        [".js", "text/javascript; charset=utf-8"],
+        [".mjs", "text/javascript; charset=utf-8"],
+        [".css", "text/css; charset=utf-8"],
+        [".json", "application/json; charset=utf-8"],
+        [".svg", "image/svg+xml"],
+        [".png", "image/png"],
+        [".webp", "image/webp"],
+        [".ico", "image/x-icon"],
+        [".woff2", "font/woff2"],
+        [".woff", "font/woff"],
+        [".ttf", "font/ttf"],
+        [".txt", "text/plain; charset=utf-8"],
+        [".map", "application/json; charset=utf-8"],
+    ]);
+
+    // #endregion
+
+    // #region Variables
+
+    directory;
+    server;
+    port;
+
+    get origin() {
+        return `http://127.0.0.1:${this.port}`;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(directory) {
+        this.directory = resolve(directory);
+        this.server = null;
+        this.port = 0;
+    }
+
+    // #endregion
+
+    // #region Actions - Lifecycle
+
+    async start() {
+        this.server = createServer((request, response) => {
+            void this.handle(request, response);
+        });
+        await new Promise((done, fail) => {
+            this.server.once("error", fail);
+            this.server.listen(0, "127.0.0.1", () => {
+                const address = this.server.address();
+                this.port = typeof address === "object" && address ? address.port : 0;
+                done();
+            });
+        });
+    }
+
+    async stop() {
+        if (!this.server) return;
+        const active = this.server;
+        this.server = null;
+        active.closeAllConnections?.();
+        await new Promise((done) => active.close(() => done()));
+    }
+
+    async handle(request, response) {
+        const parsed = new URL(request.url ?? "/", this.origin);
+        const requested = parsed.pathname === "/" ? "/index.html" : parsed.pathname;
+        const filePath = resolve(this.directory, `.${decodeURIComponent(requested)}`);
+        if (!filePath.startsWith(this.directory)) {
+            response.writeHead(403).end("Forbidden");
+            return;
+        }
+        try {
+            const content = await readFile(filePath);
+            const mime = InterfaceServer.mimeTypes.get(extname(filePath).toLowerCase()) ?? "application/octet-stream";
+            response.writeHead(200, { "Content-Type": mime, "Cache-Control": "no-store" });
+            response.end(content);
+        } catch {
+            if (parsed.pathname === "/favicon.ico") {
+                response.writeHead(204, { "Cache-Control": "no-store" }).end();
+                return;
+            }
+            response.writeHead(404).end("Not Found");
+        }
+    }
+
+    // #endregion
+}
+
+/** Runs the development core bridge (`CrestDesktop/devhost`) on an ephemeral localhost port. */
+class CoreBridge {
+    // #region Variables
+
+    platform;
+    bridgeAssemblyPath;
+    coreLibraryPath;
+    origin;
+    dataDirectory;
+    port;
+    child;
+    stderrChunks;
+
+    get url() {
+        return `ws://127.0.0.1:${this.port}/core`;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(platform, bridgeAssemblyPath, coreLibraryPath, origin, dataDirectory) {
+        this.platform = platform;
+        this.bridgeAssemblyPath = bridgeAssemblyPath;
+        this.coreLibraryPath = coreLibraryPath;
+        this.origin = origin;
+        this.dataDirectory = dataDirectory;
+        this.port = 0;
+        this.child = null;
+        this.stderrChunks = [];
+    }
+
+    // #endregion
+
+    // #region Actions - Lifecycle
+
+    async start() {
+        this.port = await this.reservePort();
+        const env = {
+            ...process.env,
+            CREST_ISOLATED_SESSION: "1",
+            CREST_USE_IN_MEMORY_CREDENTIALS: "1",
+            TMPDIR: this.dataDirectory,
+        };
+        delete env.CREST_ISOLATED_PERSISTENCE_ID;
+        delete env.CREST_ISOLATED_CLOUD_SYNC_ID;
+
+        this.child = spawn(
+            "dotnet",
+            [
+                this.bridgeAssemblyPath,
+                "--core",
+                this.coreLibraryPath,
+                "--port",
+                String(this.port),
+                "--origin",
+                this.origin,
+            ],
+            {
+                cwd: this.dataDirectory,
+                env,
+                detached: !this.platform.isWindows,
+                stdio: ["ignore", "ignore", "pipe"],
+            },
+        );
+        this.child.stderr?.on("data", (chunk) => this.stderrChunks.push(chunk.toString("utf8")));
+        await this.waitUntilHealthy();
+    }
+
+    async stop() {
+        const processHandle = this.child;
+        this.child = null;
+        await this.platform.stopProcess(processHandle);
+    }
+
+    async waitUntilHealthy() {
+        const deadline = Date.now() + 30_000;
+        const healthUrl = `http://127.0.0.1:${this.port}/health`;
+        while (Date.now() < deadline) {
+            if (this.child && this.child.exitCode !== null) {
+                throw new Error(`Core bridge exited (${this.child.exitCode}): ${this.stderrChunks.join("")}`);
+            }
+            try {
+                const response = await fetch(healthUrl, { signal: AbortSignal.timeout(1000) });
+                if (response.ok) return;
+            } catch {
+                // Keep polling until the bridge binds.
+            }
+            await delay(100);
+        }
+        throw new Error(`Core bridge did not become ready at ${healthUrl}`);
+    }
+
+    reservePort() {
+        return new Promise((done, fail) => {
+            const probe = createTcpServer();
+            probe.once("error", fail);
+            probe.listen(0, "127.0.0.1", () => {
+                const address = probe.address();
+                const selected = typeof address === "object" && address ? address.port : 0;
+                probe.close(() => done(selected));
+            });
+        });
+    }
+
+    // #endregion
+}
+
+/** Minimal Chrome DevTools Protocol client over Node's built-in WebSocket. */
+class DevToolsClient {
+    // #region Variables
+
+    socket;
+    nextId;
+    pending;
+    listeners;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(socket) {
+        this.socket = socket;
+        this.nextId = 1;
+        this.pending = new Map();
+        this.listeners = new Map();
+        this.socket.addEventListener("message", (event) => this.onMessage(event.data));
+        this.socket.addEventListener("close", () => this.rejectAll(new Error("DevTools connection closed")));
+    }
+
+    // #endregion
+
+    // #region Actions - Protocol
+
+    static async connect(webSocketUrl) {
+        const socket = new WebSocket(webSocketUrl);
+        await new Promise((done, fail) => {
+            socket.addEventListener("open", () => done(), { once: true });
+            socket.addEventListener("error", () => fail(new Error(`Could not connect to DevTools at ${webSocketUrl}`)), {
+                once: true,
+            });
+        });
+        return new DevToolsClient(socket);
+    }
+
+    send(method, params = {}) {
+        const id = this.nextId++;
+        return new Promise((done, fail) => {
+            this.pending.set(id, { done, fail, method });
+            this.socket.send(JSON.stringify({ id, method, params }));
+        });
+    }
+
+    on(eventName, handler) {
+        const list = this.listeners.get(eventName) ?? [];
+        list.push(handler);
+        this.listeners.set(eventName, list);
+    }
+
+    close() {
+        try {
+            this.socket.close();
+        } catch {
+            // Already closed.
+        }
+    }
+
+    onMessage(raw) {
+        const message = JSON.parse(String(raw));
+        if (message.id !== undefined) {
+            const entry = this.pending.get(message.id);
+            if (!entry) return;
+            this.pending.delete(message.id);
+            if (message.error) {
+                entry.fail(new Error(`CDP ${entry.method} failed: ${message.error.message}`));
+                return;
+            }
+            entry.done(message.result ?? {});
+            return;
+        }
+        const handlers = this.listeners.get(message.method);
+        if (!handlers) return;
+        for (const handler of handlers) handler(message.params ?? {});
+    }
+
+    rejectAll(error) {
+        for (const entry of this.pending.values()) entry.fail(error);
+        this.pending.clear();
+    }
+
+    // #endregion
+}
+
+/** Launches a headless Chrome instance with an isolated temporary profile and connects over DevTools. */
+class HeadlessBrowser {
+    // #region Variables
+
+    platform;
+    executablePath;
+    profileDirectory;
+    child;
+    client;
+    stderrChunks;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(platform, executablePath, profileDirectory) {
+        this.platform = platform;
+        this.executablePath = executablePath;
+        this.profileDirectory = profileDirectory;
+        this.child = null;
+        this.client = null;
+        this.stderrChunks = [];
+    }
+
+    // #endregion
+
+    // #region Actions - Lifecycle
+
+    async start() {
+        this.child = spawn(
+            this.executablePath,
+            [
+                "--headless=new",
+                "--window-size=1440,900",
+                "--force-device-scale-factor=1",
+                "--remote-debugging-port=0",
+                `--user-data-dir=${this.profileDirectory}`,
+                "--no-first-run",
+                "--no-default-browser-check",
+                "--use-mock-keychain",
+                "--disable-sync",
+                "--disable-background-mode",
+                "--disable-default-apps",
+                "--disable-extensions",
+                "--disable-component-update",
+                "--mute-audio",
+                "about:blank",
+            ],
+            {
+                detached: !this.platform.isWindows,
+                stdio: ["ignore", "ignore", "pipe"],
+            },
+        );
+        this.child.stderr?.on("data", (chunk) => this.stderrChunks.push(chunk.toString("utf8")));
+        const targetUrl = await this.waitForPageTarget();
+        this.client = await DevToolsClient.connect(targetUrl);
+        return this.client;
+    }
+
+    async stop() {
+        this.client?.close();
+        this.client = null;
+        const processHandle = this.child;
+        this.child = null;
+        await this.platform.stopProcess(processHandle);
+    }
+
+    async waitForPageTarget() {
+        const deadline = Date.now() + 30_000;
+        const portFile = join(this.profileDirectory, "DevToolsActivePort");
+        while (Date.now() < deadline) {
+            if (this.child && this.child.exitCode !== null) {
+                throw new Error(`Headless Chrome exited (${this.child.exitCode}): ${this.stderrChunks.join("")}`);
+            }
+            const raw = await readFile(portFile, "utf8").catch(() => "");
+            const port = Number(raw.split("\n")[0]);
+            if (Number.isInteger(port) && port > 0) {
+                const targets = await fetch(`http://127.0.0.1:${port}/json/list`, {
+                    signal: AbortSignal.timeout(2000),
+                })
+                    .then((response) => response.json())
+                    .catch(() => []);
+                const pageTarget = targets.find(
+                    (target) => target.type === "page" && typeof target.webSocketDebuggerUrl === "string",
+                );
+                if (pageTarget) return pageTarget.webSocketDebuggerUrl;
+            }
+            await delay(100);
+        }
+        throw new Error("Headless Chrome did not expose a DevTools page target.");
+    }
+
+    // #endregion
+}
+
+/**
+ * Normalizes serialized DOM snapshots so two runs against identical code are byte-identical.
+ * Every rule documents the run-varying value it removes or stabilizes.
+ */
+class DomNormalizer {
+    // #region Static Variables
+
+    // Matches RFC 4122 UUIDs generated per session for windows, Spaces, tabs, folders and pages.
+    static uuidPattern = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
+
+    // Matches blob: object URLs created for decoded icons and stills, which contain random origins and UUIDs.
+    static blobUrlPattern = /blob:[^"'\s)<>]+/g;
+
+    // Matches the harness's own caret-hiding style tag so the saved DOM reflects only Crest's markup.
+    static snapshotStylePattern = /<style[^>]*data-snapshot-style="true"[^>]*>[\s\S]*?<\/style>/g;
+
+    // Matches ephemeral loopback ports assigned to the local interface server and bridge.
+    static loopbackPortPattern = /(https?|wss?):\/\/127\.0\.0\.1:\d+/g;
+
+    // Matches Vite content hashes on compiled JS and CSS bundles so refactoring source
+    // without changing rendered markup does not mark every scene as differing in <head>.
+    static viteBundleHashPattern = /\/assets\/([A-Za-z0-9._-]+)-[A-Za-z0-9_-]{8}\.(js|css)\b/g;
+
+    // #endregion
+
+    // #region Actions - Normalization
+
+    normalize(html) {
+        const seenUuids = new Map();
+        const withoutHarnessStyle = html.replace(DomNormalizer.snapshotStylePattern, "");
+        const withoutBlobs = withoutHarnessStyle.replace(DomNormalizer.blobUrlPattern, "blob:normalized");
+        const withoutPorts = withoutBlobs.replace(DomNormalizer.loopbackPortPattern, "$1://127.0.0.1:0");
+        const withoutBundleHashes = withoutPorts.replace(DomNormalizer.viteBundleHashPattern, "/assets/$1.$2");
+        const stableUuids = withoutBundleHashes.replace(DomNormalizer.uuidPattern, (match) => {
+            const canonical = match.toLowerCase();
+            if (!seenUuids.has(canonical)) seenUuids.set(canonical, `uuid-${seenUuids.size + 1}`);
+            return seenUuids.get(canonical);
+        });
+        return `${stableUuids}\n`;
+    }
+
+    // #endregion
+}
+
+/** Tracks in-flight requests, console errors, uncaught exceptions and failed requests for one session. */
+class DiagnosticsLog {
+    // #region Variables
+
+    inFlight;
+    consoleErrors;
+    exceptions;
+    failedRequests;
+    currentScene;
+
+    get pendingCount() {
+        return this.inFlight.size;
+    }
+
+    get hasFatalErrors() {
+        return this.consoleErrors.length > 0 || this.exceptions.length > 0;
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor() {
+        this.inFlight = new Set();
+        this.consoleErrors = [];
+        this.exceptions = [];
+        this.failedRequests = [];
+        this.currentScene = "boot";
+    }
+
+    // #endregion
+
+    // #region Actions - Recording
+
+    trackRequest(requestId, url, type) {
+        if (type === "WebSocket" || url.startsWith("data:") || url.startsWith("blob:")) return;
+        this.inFlight.add(requestId);
+    }
+
+    finishRequest(requestId) {
+        this.inFlight.delete(requestId);
+    }
+
+    recordFailedRequest(requestId, url, reason) {
+        this.inFlight.delete(requestId);
+        this.failedRequests.push({ scene: this.currentScene, url, reason });
+    }
+
+    recordConsoleError(text) {
+        this.consoleErrors.push({ scene: this.currentScene, text });
+    }
+
+    recordException(text) {
+        this.exceptions.push({ scene: this.currentScene, text });
+    }
+
+    toJson() {
+        return {
+            consoleErrors: this.consoleErrors,
+            exceptions: this.exceptions,
+            failedRequests: this.failedRequests,
+        };
+    }
+
+    // #endregion
+
+    // #region Mutators
+
+    setScene(name) {
+        this.currentScene = name;
+    }
+
+    // #endregion
+}
+
+/** High-level DevTools page driver with deterministic media, input dispatch, idle waiting and capture. */
+class Page {
+    // #region Static Variables
+
+    static caretStyleSource = `
+        (() => {
+            const ensure = () => {
+                if (!document.head || document.querySelector('style[data-snapshot-style="true"]')) return;
+                const style = document.createElement("style");
+                style.dataset.snapshotStyle = "true";
+                style.textContent = "* { caret-color: transparent !important; }";
+                document.head.appendChild(style);
+            };
+            if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", ensure, { once: true });
+            else ensure();
+        })();
+    `;
+
+    // #endregion
+
+    // #region Variables
+
+    client;
+    diagnostics;
+    normalizer;
+    requestUrls;
+    colorScheme;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(client, diagnostics, normalizer) {
+        this.client = client;
+        this.diagnostics = diagnostics;
+        this.normalizer = normalizer;
+        this.requestUrls = new Map();
+        this.colorScheme = ColorScheme.light;
+    }
+
+    // #endregion
+
+    // #region Actions - Setup
+
+    async initialize() {
+        await this.client.send("Page.enable");
+        await this.client.send("Runtime.enable");
+        await this.client.send("Network.enable");
+        await this.client.send("Log.enable");
+        await this.client.send("Emulation.setDeviceMetricsOverride", {
+            width: 1440,
+            height: 900,
+            deviceScaleFactor: 1,
+            mobile: false,
+        });
+        await this.setColorScheme(ColorScheme.light);
+        await this.client.send("Page.addScriptToEvaluateOnNewDocument", { source: Page.caretStyleSource });
+        await this.client.send("Fetch.enable", { patterns: [{ urlPattern: "https://*" }] });
+        this.attachListeners();
+    }
+
+    attachListeners() {
+        this.client.on("Fetch.requestPaused", (params) => {
+            void this.fulfillOfflineRequest(params);
+        });
+        this.client.on("Network.requestWillBeSent", (params) => {
+            const url = params.request?.url ?? "";
+            this.requestUrls.set(params.requestId, url);
+            this.diagnostics.trackRequest(params.requestId, url, params.type ?? "");
+        });
+        this.client.on("Network.loadingFinished", (params) => {
+            this.diagnostics.finishRequest(params.requestId);
+            this.requestUrls.delete(params.requestId);
+        });
+        this.client.on("Network.loadingFailed", (params) => {
+            const url = this.requestUrls.get(params.requestId) ?? "";
+            this.requestUrls.delete(params.requestId);
+            this.diagnostics.recordFailedRequest(params.requestId, url, params.errorText ?? "loadingFailed");
+        });
+        this.client.on("Network.responseReceived", (params) => {
+            const status = params.response?.status ?? 200;
+            if (status >= 400) {
+                this.diagnostics.recordFailedRequest(params.requestId, params.response?.url ?? "", `HTTP ${status}`);
+            }
+        });
+        this.client.on("Runtime.consoleAPICalled", (params) => {
+            if (params.type !== "error") return;
+            const text = (params.args ?? [])
+                .map((arg) => arg.value ?? arg.description ?? "")
+                .join(" ")
+                .trim();
+            this.diagnostics.recordConsoleError(text || "console.error");
+        });
+        this.client.on("Runtime.exceptionThrown", (params) => {
+            const details = params.exceptionDetails ?? {};
+            const text = details.exception?.description ?? details.text ?? "Uncaught exception";
+            this.diagnostics.recordException(text);
+        });
+        this.client.on("Log.entryAdded", (params) => {
+            const entry = params.entry;
+            if (!entry || entry.level !== "error") return;
+            this.diagnostics.recordConsoleError(`${entry.source ?? "browser"}: ${entry.text ?? ""}`.trim());
+        });
+    }
+
+    async fulfillOfflineRequest(params) {
+        const reply = OfflineFixtures.responseFor(params.request?.url ?? "");
+        const body = Buffer.from(reply.body, "utf8").toString("base64");
+        try {
+            await this.client.send("Fetch.fulfillRequest", {
+                requestId: params.requestId,
+                responseCode: reply.status,
+                responseHeaders: [
+                    { name: "Content-Type", value: reply.contentType },
+                    { name: "Cache-Control", value: "no-store" },
+                ],
+                body,
+            });
+        } catch {
+            // Request may have been cancelled by a navigation or page close.
+        } finally {
+            if (params.networkId) this.diagnostics.finishRequest(params.networkId);
+        }
+    }
+
+    async setColorScheme(scheme) {
+        this.colorScheme = scheme;
+        await this.client.send("Emulation.setEmulatedMedia", {
+            features: [
+                { name: "prefers-reduced-motion", value: "reduce" },
+                { name: "prefers-color-scheme", value: scheme.value },
+            ],
+        });
+    }
+
+    async navigate(url) {
+        await this.client.send("Page.navigate", { url });
+        await this.waitForCondition(`document.readyState === "complete"`, 30_000, "page load");
+        await this.evaluate(Page.caretStyleSource);
+    }
+
+    // #endregion
+
+    // #region Actions - Evaluation
+
+    async evaluate(expression) {
+        const result = await this.client.send("Runtime.evaluate", {
+            expression,
+            awaitPromise: true,
+            returnByValue: true,
+        });
+        if (result.exceptionDetails) {
+            const detail = result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "eval error";
+            throw new Error(`Page evaluation failed: ${detail}`);
+        }
+        return result.result?.value;
+    }
+
+    async waitForSelector(selector, timeoutMs = 15_000) {
+        await this.waitForCondition(
+            `Boolean(document.querySelector(${JSON.stringify(selector)}))`,
+            timeoutMs,
+            `selector ${selector}`,
+        );
+    }
+
+    async waitForCondition(expression, timeoutMs = 15_000, description = "condition") {
+        const deadline = Date.now() + timeoutMs;
+        while (Date.now() < deadline) {
+            const matched = await this.evaluate(`Boolean(${expression})`);
+            if (matched) return;
+            await delay(50);
+        }
+        throw new Error(`Timed out waiting for ${description}`);
+    }
+
+    async waitUntilIdle(timeoutMs = 15_000) {
+        const deadline = Date.now() + timeoutMs;
+        await this.evaluate(`document.fonts.ready.then(() => true)`);
+        let lastState = null;
+        while (Date.now() < deadline) {
+            if (this.diagnostics.pendingCount > 0) {
+                lastState = { pending: [...this.diagnostics.inFlight].map((id) => this.requestUrls.get(id) ?? id) };
+                await delay(40);
+                continue;
+            }
+            const state = await this.evaluate(`(async () => {
+                const running = [];
+                for (const animation of document.getAnimations({ subtree: true })) {
+                    if (animation.playState !== "running") continue;
+                    const timing = animation.effect?.getComputedTiming();
+                    if (timing && timing.iterations === Infinity) {
+                        animation.pause();
+                        animation.currentTime = 0;
+                        continue;
+                    }
+                    running.push(animation.animationName || animation.id || "animation");
+                }
+                if (running.length > 0) return { settled: false, running };
+                const snap1 = document.documentElement.outerHTML;
+                await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+                const snap2 = document.documentElement.outerHTML;
+                await new Promise((resolve) => requestAnimationFrame(() => resolve()));
+                const snap3 = document.documentElement.outerHTML;
+                return { settled: snap1 === snap2 && snap2 === snap3, domChanged: !(snap1 === snap2 && snap2 === snap3) };
+            })()`);
+            lastState = state;
+            if (state.settled && this.diagnostics.pendingCount === 0) return;
+            await delay(50);
+        }
+        throw new Error(`Timed out waiting for page to become idle: ${JSON.stringify(lastState)}`);
+    }
+
+    // #endregion
+
+    // #region Actions - Input
+
+    async centerOf(locatorExpression, label) {
+        const deadline = Date.now() + 10_000;
+        while (Date.now() < deadline) {
+            const box = await this.evaluate(`(() => {
+                const el = ${locatorExpression};
+                if (!el) return null;
+                el.scrollIntoView({ block: "nearest", inline: "nearest" });
+                const rect = el.getBoundingClientRect();
+                if (rect.width <= 0 || rect.height <= 0) return null;
+                return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+            })()`);
+            if (box) return box;
+            await delay(50);
+        }
+        throw new Error(`Could not locate visible element: ${label}`);
+    }
+
+    async clickPoint(x, y, button = "left") {
+        const buttons = button === "right" ? 2 : 1;
+        await this.client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y, button: "none", buttons: 0 });
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mousePressed",
+            x,
+            y,
+            button,
+            buttons,
+            clickCount: 1,
+        });
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x,
+            y,
+            button,
+            buttons: 0,
+            clickCount: 1,
+        });
+    }
+
+    async clickElement(locatorExpression, label) {
+        const point = await this.centerOf(locatorExpression, label);
+        await this.clickPoint(point.x, point.y, "left");
+    }
+
+    async rightClickElement(locatorExpression, label) {
+        const point = await this.centerOf(locatorExpression, label);
+        await this.clickPoint(point.x, point.y, "right");
+    }
+
+    async clickSelector(selector) {
+        await this.clickElement(`document.querySelector(${JSON.stringify(selector)})`, selector);
+    }
+
+    async waitForMenu(count = 1, timeoutMs = 5000) {
+        await this.waitForCondition(
+            `(() => {
+                const menus = document.querySelectorAll('[role="menu"]');
+                if (menus.length < ${count}) return false;
+                const menu = menus[${count - 1}];
+                if (!menu.style.left) return false;
+                return menu.getAnimations({ subtree: true }).every((a) => a.playState !== "running");
+            })()`,
+            timeoutMs,
+            `menu level ${count}`,
+        );
+    }
+
+    async clickMenuItem(title) {
+        const locator = `[...document.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"]')].find((el) => {
+            const label = el.querySelector(".context-menu-title")?.textContent?.trim() ?? el.textContent?.trim();
+            return label === ${JSON.stringify(title)};
+        })`;
+        await this.clickElement(locator, `menu item "${title}"`);
+    }
+
+    async type(text) {
+        await this.client.send("Input.insertText", { text });
+    }
+
+    async press(keySpec) {
+        await this.client.send("Input.dispatchKeyEvent", {
+            type: "rawKeyDown",
+            key: keySpec.key,
+            code: keySpec.code,
+            windowsVirtualKeyCode: keySpec.virtualKeyCode,
+            nativeVirtualKeyCode: keySpec.virtualKeyCode,
+            modifiers: keySpec.modifiers,
+        });
+        await this.client.send("Input.dispatchKeyEvent", {
+            type: "keyUp",
+            key: keySpec.key,
+            code: keySpec.code,
+            windowsVirtualKeyCode: keySpec.virtualKeyCode,
+            nativeVirtualKeyCode: keySpec.virtualKeyCode,
+            modifiers: keySpec.modifiers,
+        });
+    }
+
+    async focusWindow() {
+        await this.evaluate(`(() => {
+            if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+            window.focus();
+        })()`);
+    }
+
+    // #endregion
+
+    // #region Actions - Capture
+
+    async screenshot() {
+        const { data } = await this.client.send("Page.captureScreenshot", { format: "png" });
+        return Buffer.from(data, "base64");
+    }
+
+    async serializedDom() {
+        const raw = await this.evaluate("document.documentElement.outerHTML");
+        return this.normalizer.normalize(raw);
+    }
+
+    // #endregion
+}
+
+/** One named snapshot scene: its colour scheme and the steps that arrange the interface into it. */
+class Scene {
+    // #region Variables
+
+    name;
+    colorScheme;
+    arrange;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(name, colorScheme, arrange) {
+        this.name = name;
+        this.colorScheme = colorScheme;
+        this.arrange = arrange;
+    }
+
+    // #endregion
+}
+
+/**
+ * The fixed, ordered catalog of desktop interface scenes.
+ * Scenes build sequentially from a fresh session; `--only` filters which scenes are written
+ * while still running earlier state transitions so every scene reaches the same state.
+ */
+class SceneCatalog {
+    // #region Static Variables
+
+    // Settings pages offered by SettingsView in development mode (catalog.ts + the Practice Space row).
+    static settingsPages = [
+        { scene: "settings-general", navTitle: "General" },
+        { scene: "settings-tabs", navTitle: "Tabs" },
+        { scene: "settings-search", navTitle: "Search" },
+        { scene: "settings-appearance", navTitle: "Appearance" },
+        { scene: "settings-links", navTitle: "Links" },
+        { scene: "settings-shortcuts", navTitle: "Shortcuts" },
+        { scene: "settings-privacy", navTitle: "Privacy" },
+        { scene: "settings-ad-blocking", navTitle: "Ad Blocking" },
+        { scene: "settings-space", navTitle: "Practice" },
+        { scene: "settings-advanced", navTitle: "Advanced" },
+        { scene: "settings-about", navTitle: "About" },
+    ];
+
+    // #endregion
+
+    // #region Variables
+
+    scenes;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor() {
+        this.scenes = this.buildScenes();
+    }
+
+    // #endregion
+
+    // #region Actions - Catalog
+
+    buildScenes() {
+        const list = [
+            new Scene("browser-initial", ColorScheme.light, async (page) => {
+                await page.waitForSelector('button[aria-label="Space Actions"]');
+            }),
+
+            new Scene("browser-tabs", ColorScheme.light, async (page) => {
+                await this.clearPracticeTabs(page);
+                for (const fixture of OfflineFixtures.pages) {
+                    await this.openFixtureTab(page, fixture.url, fixture.host);
+                }
+                await this.pinTab(page, OfflineFixtures.pages[0].host);
+                await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
+            }),
+
+            new Scene("sidebar-folder-expanded", ColorScheme.light, async (page) => {
+                await this.rightClickSidebarTab(page, OfflineFixtures.pages[1].host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Add to Current Tabs Folder");
+                await page.waitForMenu(2);
+                await page.clickMenuItem("New Folder");
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('[data-folder]')].some((el) => el.dataset.collapsed === "false")`,
+                    5000,
+                    "expanded folder",
+                );
+            }),
+
+            new Scene("tab-context-menu", ColorScheme.light, async (page) => {
+                await this.rightClickSidebarTab(page, OfflineFixtures.pages[2].host);
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("space-actions-menu", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu dismissal");
+                await page.clickSelector('button[aria-label="Space Actions"]');
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("command-palette-empty", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "menu dismissal");
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlT);
+                await page.waitForSelector('[role="dialog"][aria-label="Command Palette"]');
+            }),
+
+            new Scene("command-palette-query", ColorScheme.light, async (page) => {
+                await page.clickSelector('[role="dialog"][aria-label="Command Palette"] input[role="combobox"]');
+                await page.type("crest");
+                await page.waitForCondition(
+                    `document.querySelectorAll('[role="dialog"][aria-label="Command Palette"] [role="option"]').length > 0`,
+                    5000,
+                    "command palette results",
+                );
+            }),
+        ];
+
+        for (let index = 0; index < SceneCatalog.settingsPages.length; index++) {
+            const entry = SceneCatalog.settingsPages[index];
+            list.push(new Scene(entry.scene, ColorScheme.light, async (page) => {
+                if (index === 0) {
+                    await page.press(KeySpec.escape);
+                    await page.waitForCondition(
+                        `!document.querySelector('[role="dialog"][aria-label="Command Palette"]')`,
+                        5000,
+                        "palette dismissal",
+                    );
+                    await page.focusWindow();
+                    await page.press(KeySpec.ctrlComma);
+                    await page.waitForSelector('[data-testid="settings"]');
+                }
+                await this.selectSettingsNav(page, entry.navTitle);
+            }));
+        }
+
+        list.push(
+            new Scene("find-bar", ColorScheme.light, async (page) => {
+                await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
+                await page.waitForCondition(`!document.querySelector('[data-testid="settings"]')`, 5000, "settings hidden");
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlF);
+                await page.waitForSelector('[role="search"][aria-label="Find in Page"]');
+            }),
+
+            new Scene("utility-history", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(
+                    `!document.querySelector('[role="search"][aria-label="Find in Page"]')`,
+                    5000,
+                    "find bar dismissal",
+                );
+                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.waitForSelector('button[aria-label="History"][aria-pressed]');
+                await page.clickSelector('button[aria-label="History"][aria-pressed]');
+                await page.waitForSelector('section[aria-label="History"]');
+            }),
+
+            new Scene("utility-archive", ColorScheme.light, async (page) => {
+                await page.clickSelector('button[aria-label="Archive"][aria-pressed]');
+                await page.waitForSelector('section[aria-label="Archive"]');
+            }),
+
+            new Scene("utility-downloads", ColorScheme.light, async (page) => {
+                await page.clickSelector('button[aria-label="Downloads"][aria-pressed]');
+                await page.waitForSelector('section[aria-label="Downloads"]');
+            }),
+
+            new Scene("dark-browser-tabs", ColorScheme.dark, async (page) => {
+                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.waitForCondition(`!document.querySelector('section[aria-label="Downloads"]')`, 5000, "utility close");
+                await page.waitUntilIdle();
+                await this.removeFolderAndSettingsTab(page);
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    5000,
+                    "dark colour scheme",
+                );
+            }),
+
+            new Scene("dark-settings-general", ColorScheme.dark, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector('[data-testid="settings"]');
+                await this.selectSettingsNav(page, "General");
+            }),
+        );
+
+        return list;
+    }
+
+    selectPlan(onlyNames) {
+        if (!onlyNames || onlyNames.length === 0) {
+            return { scenes: this.scenes, captureSet: new Set(this.scenes.map((scene) => scene.name)) };
+        }
+        const known = new Set(this.scenes.map((scene) => scene.name));
+        for (const name of onlyNames) {
+            if (!known.has(name)) {
+                throw new Error(`Unknown scene "${name}". Available: ${this.scenes.map((s) => s.name).join(", ")}`);
+            }
+        }
+        const captureSet = new Set(onlyNames);
+        let lastIndex = -1;
+        for (let index = 0; index < this.scenes.length; index++) {
+            if (captureSet.has(this.scenes[index].name)) lastIndex = index;
+        }
+        return { scenes: this.scenes.slice(0, lastIndex + 1), captureSet };
+    }
+
+    // #endregion
+
+    // #region Actions - Interactions
+
+    async clearPracticeTabs(page) {
+        await this.deletePinnedTabIfPresent(page, "Calendar");
+        const savedExpanded = await page.evaluate(
+            `document.querySelector('button[aria-label$=" saved tabs"]')?.getAttribute("aria-expanded") === "true"`,
+        );
+        if (!savedExpanded) {
+            await page.clickSelector('button[aria-label$=" saved tabs"]');
+            await page.waitForCondition(
+                `document.querySelector('button[aria-label$=" saved tabs"]')?.getAttribute("aria-expanded") === "true"`,
+                5000,
+                "saved tabs expand",
+            );
+        }
+        await this.deleteTabIfPresent(page, "Wikipedia");
+        await page.clickSelector('button[aria-label="Space Actions"]');
+        await page.waitForMenu(1);
+        await page.clickMenuItem("Clear All Tabs");
+        await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "clear menu close");
+        await page.waitForCondition(
+            `document.querySelectorAll('.tab-row, .pinned-tile').length === 0`,
+            5000,
+            "practice tabs removed",
+        );
+    }
+
+    async deleteTabIfPresent(page, title) {
+        const exists = await page.evaluate(`Boolean(${this.sidebarTabLocator(title)})`);
+        if (!exists) return;
+        await this.rightClickSidebarTab(page, title);
+        await page.waitForMenu(1);
+        await page.clickMenuItem("Delete Tab");
+        await page.waitForCondition(`!(${this.sidebarTabLocator(title)})`, 5000, `delete tab "${title}"`);
+    }
+
+    async deletePinnedTabIfPresent(page, title) {
+        const locator = `[...document.querySelectorAll('.pinned-tile')].find((el) => el.getAttribute("title") === ${JSON.stringify(title)} || el.textContent?.includes(${JSON.stringify(title)}) || true)`;
+        const hasPins = await page.evaluate(`document.querySelectorAll('.pinned-tile').length > 0`);
+        if (!hasPins) return;
+        await page.rightClickElement(locator, `pinned tile "${title}"`);
+        await page.waitForMenu(1);
+        await page.clickMenuItem("Delete Tab");
+        await page.waitForCondition(`document.querySelectorAll('.pinned-tile').length === 0`, 5000, "pinned tab deleted");
+    }
+
+    async openFixtureTab(page, url, expectedHost) {
+        const hasOverlayPalette = await page.evaluate(
+            `Boolean(document.querySelector('[role="dialog"][aria-label="Command Palette"]'))`,
+        );
+        const hasStartPageInput = await page.evaluate(
+            `Boolean(document.querySelector('.start-page input[role="combobox"]'))`,
+        );
+        if (!hasOverlayPalette && !hasStartPageInput) {
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlT);
+            await page.waitForSelector('[role="dialog"][aria-label="Command Palette"] input[role="combobox"]');
+        }
+        const inputSelector = hasStartPageInput
+            ? '.start-page input[role="combobox"]'
+            : '[role="dialog"][aria-label="Command Palette"] input[role="combobox"]';
+        await page.clickSelector(inputSelector);
+        await page.type(url);
+        await page.waitForCondition(
+            `document.querySelector(${JSON.stringify(inputSelector)})?.value === ${JSON.stringify(url)}`,
+            5000,
+            `typed ${url}`,
+        );
+        await page.press(KeySpec.enter);
+        await page.waitForCondition(
+            `[...document.querySelectorAll('.tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(expectedHost)}))`,
+            10_000,
+            `tab "${expectedHost}"`,
+        );
+        await page.waitForCondition(
+            `[...document.querySelectorAll('iframe.page-frame')].some((frame) => frame.getAttribute("src") === ${JSON.stringify(url)} && frame.style.visibility === "visible")`,
+            10_000,
+            `frame "${url}"`,
+        );
+    }
+
+    async pinTab(page, title) {
+        await this.rightClickSidebarTab(page, title);
+        await page.waitForMenu(1);
+        await page.clickMenuItem("Pin Tab");
+        await page.waitForCondition(`document.querySelectorAll('.pinned-tile').length === 1`, 5000, "pinned tile");
+    }
+
+    sidebarTabLocator(title) {
+        return `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')].find((el) => el.textContent?.includes(${JSON.stringify(title)}))`;
+    }
+
+    async selectSidebarTab(page, title) {
+        await page.clickElement(this.sidebarTabLocator(title), `tab "${title}"`);
+    }
+
+    async rightClickSidebarTab(page, title) {
+        await page.rightClickElement(this.sidebarTabLocator(title), `tab "${title}"`);
+    }
+
+    async selectSettingsNav(page, title) {
+        const locator = `[...document.querySelectorAll('aside[aria-label="Settings"] nav button')].find((el) => el.textContent?.trim() === ${JSON.stringify(title)})`;
+        await page.clickElement(locator, `settings nav "${title}"`);
+        await page.waitForCondition(
+            `(${locator})?.getAttribute("aria-current") === "true"`,
+            5000,
+            `settings page "${title}" selected`,
+        );
+    }
+
+    async removeFolderAndSettingsTab(page) {
+        const betaAtRoot = `[...document.querySelectorAll('.space-page:not([aria-hidden]) [data-list-folder=""] .tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(OfflineFixtures.pages[1].host)}))`;
+        await this.rightClickSidebarTab(page, OfflineFixtures.pages[1].host);
+        await page.waitForMenu(1);
+        await page.clickMenuItem("Remove from Folder");
+        await page.waitForCondition(betaAtRoot, 5000, "tab removed from folder");
+        await page.waitUntilIdle();
+
+        const folderLocator = `document.querySelector('.space-page:not([aria-hidden]) [data-folder]')`;
+        const hasFolder = await page.evaluate(`Boolean(${folderLocator})`);
+        if (hasFolder) {
+            await page.rightClickElement(folderLocator, "New Folder");
+            await page.waitForMenu(1);
+            await page.clickMenuItem("Delete Folder");
+            const confirmLocator = `[...document.querySelectorAll('[role="dialog"] button, [role="alertdialog"] button')].find((el) => el.textContent?.trim() === "Delete Folder")`;
+            await page.clickElement(confirmLocator, 'confirm "Delete Folder"');
+            await page.waitForCondition(`!(${folderLocator})`, 5000, "folder deleted");
+            await page.waitUntilIdle();
+        }
+
+        const settingsTab = await page.evaluate(`Boolean(${this.sidebarTabLocator("Settings")})`);
+        if (settingsTab) {
+            await this.rightClickSidebarTab(page, "Settings");
+            await page.waitForMenu(1);
+            await page.clickMenuItem("Close Tab");
+            await page.waitForCondition(`!(${this.sidebarTabLocator("Settings")})`, 5000, "settings tab closed");
+            await page.waitUntilIdle();
+        }
+        await this.selectSidebarTab(page, OfflineFixtures.pages[2].host);
+    }
+
+    // #endregion
+}
+
+/** Coordinates one full snapshot capture run, owning temporary folders, processes and teardown. */
+class SnapshotRun {
+    // #region Variables
+
+    root;
+    outputDirectory;
+    noBuild;
+    browserOverride;
+    onlyScenes;
+    platform;
+    tempDirectory;
+    server;
+    bridge;
+    browser;
+    tearingDown;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(root, outputDirectory, noBuild, browserOverride, onlyScenes) {
+        this.root = root;
+        this.outputDirectory = resolve(outputDirectory);
+        this.noBuild = noBuild;
+        this.browserOverride = browserOverride;
+        this.onlyScenes = onlyScenes;
+        this.platform = HostPlatform.current();
+        this.tempDirectory = null;
+        this.server = null;
+        this.bridge = null;
+        this.browser = null;
+        this.tearingDown = false;
+    }
+
+    // #endregion
+
+    // #region Actions - Execution
+
+    async execute() {
+        const startedAt = Date.now();
+        const cache = new BuildCache(this.root, this.platform);
+        if (this.noBuild) cache.verifyPresent();
+        else await cache.buildAll();
+
+        const browserPath = this.platform.resolveBrowser(this.browserOverride);
+        const catalog = new SceneCatalog();
+        const plan = catalog.selectPlan(this.onlyScenes);
+
+        const onSignal = (signalName) => {
+            void this.teardown().finally(() => process.exit(signalName === "SIGINT" ? 130 : 143));
+        };
+        process.once("SIGINT", onSignal);
+        process.once("SIGTERM", onSignal);
+
+        const diagnostics = new DiagnosticsLog();
+        try {
+            this.tempDirectory = await mkdtemp(join(tmpdir(), "crest-desktop-snap-"));
+            const bridgeData = join(this.tempDirectory, "bridge-data");
+            const chromeProfile = join(this.tempDirectory, "chrome-profile");
+            await mkdir(bridgeData, { recursive: true });
+            await mkdir(chromeProfile, { recursive: true });
+            await mkdir(this.outputDirectory, { recursive: true });
+
+            this.server = new InterfaceServer(cache.uiOutputDirectory);
+            await this.server.start();
+
+            this.bridge = new CoreBridge(
+                this.platform,
+                cache.bridgeAssemblyPath,
+                cache.coreLibraryPath,
+                this.server.origin,
+                bridgeData,
+            );
+            await this.bridge.start();
+
+            this.browser = new HeadlessBrowser(this.platform, browserPath, chromeProfile);
+            const client = await this.browser.start();
+
+            const page = new Page(client, diagnostics, new DomNormalizer());
+            await page.initialize();
+            const entryUrl = `${this.server.origin}/?bridge=${encodeURIComponent(this.bridge.url)}`;
+            await page.navigate(entryUrl);
+            await page.waitForCondition(
+                `Boolean(document.querySelector(".browser-window, .setup-window, .boot-failure"))`,
+                30_000,
+                "interface boot",
+            );
+            const bootFailure = await page.evaluate(`document.querySelector(".boot-failure")?.textContent ?? null`);
+            if (bootFailure) throw new Error(`Interface failed to boot: ${bootFailure}`);
+
+            const captured = [];
+            for (const scene of plan.scenes) {
+                diagnostics.setScene(scene.name);
+                await page.setColorScheme(scene.colorScheme);
+                await scene.arrange(page);
+                await page.waitUntilIdle();
+                if (!plan.captureSet.has(scene.name)) continue;
+                const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
+                await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
+                await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
+                captured.push(scene.name);
+                console.log(`captured ${scene.name}`);
+            }
+
+            await writeFile(
+                join(this.outputDirectory, "console.json"),
+                `${JSON.stringify(diagnostics.toJson(), null, 2)}\n`,
+                "utf8",
+            );
+            const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(2);
+            console.log(`Captured ${captured.length} scenes in ${elapsedSeconds}s -> ${this.outputDirectory}`);
+
+            if (diagnostics.hasFatalErrors) {
+                console.error("Console errors or uncaught exceptions recorded:");
+                console.error(JSON.stringify(diagnostics.toJson(), null, 2));
+                return 1;
+            }
+            return 0;
+        } finally {
+            process.off("SIGINT", onSignal);
+            process.off("SIGTERM", onSignal);
+            await this.teardown();
+        }
+    }
+
+    async teardown() {
+        if (this.tearingDown) return;
+        this.tearingDown = true;
+        await this.browser?.stop().catch(() => {});
+        await this.server?.stop().catch(() => {});
+        await this.bridge?.stop().catch(() => {});
+        if (this.tempDirectory) {
+            await rm(this.tempDirectory, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }).catch(
+                () => {},
+            );
+            this.tempDirectory = null;
+        }
+    }
+
+    // #endregion
+}
+
+/** Compares two snapshot folders scene by scene and writes unified DOM diffs and a visual diff page. */
+class SnapshotComparison {
+    // #region Variables
+
+    dirA;
+    dirB;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(dirA, dirB) {
+        this.dirA = resolve(dirA);
+        this.dirB = resolve(dirB);
+    }
+
+    // #endregion
+
+    // #region Actions - Comparison
+
+    async run() {
+        const scenes = await this.collectScenes();
+        if (scenes.length === 0) throw new Error(`No snapshot scenes found in ${this.dirA} or ${this.dirB}`);
+
+        const diffDirectory = join(this.dirB, "diff");
+        const differed = [];
+
+        for (const name of scenes) {
+            const outcome = await this.compareScene(name, diffDirectory);
+            console.log(`${name}: ${outcome.status}`);
+            if (outcome.differs) differed.push(outcome);
+        }
+
+        if (differed.length > 0) {
+            await this.writeReport(diffDirectory, differed);
+            console.log(`Diff report written to ${join(diffDirectory, "index.html")}`);
+            return 1;
+        }
+        return 0;
+    }
+
+    async collectScenes() {
+        const names = new Set();
+        for (const directory of [this.dirA, this.dirB]) {
+            const entries = await readdir(directory).catch(() => []);
+            for (const entry of entries) {
+                if (entry.endsWith(".html")) names.add(entry.slice(0, -5));
+                if (entry.endsWith(".png")) names.add(entry.slice(0, -4));
+            }
+        }
+        return [...names].sort();
+    }
+
+    async compareScene(name, diffDirectory) {
+        const htmlA = join(this.dirA, `${name}.html`);
+        const htmlB = join(this.dirB, `${name}.html`);
+        const pngA = join(this.dirA, `${name}.png`);
+        const pngB = join(this.dirB, `${name}.png`);
+
+        const complete = existsSync(htmlA) && existsSync(htmlB) && existsSync(pngA) && existsSync(pngB);
+        if (!complete) {
+            await mkdir(diffDirectory, { recursive: true });
+            return { name, status: "missing", differs: true, domDiffFile: null, imageA: null, imageB: null };
+        }
+
+        const [textA, textB, bytesA, bytesB] = await Promise.all([
+            readFile(htmlA, "utf8"),
+            readFile(htmlB, "utf8"),
+            readFile(pngA),
+            readFile(pngB),
+        ]);
+        const domSame = textA === textB;
+        const pixelsSame = bytesA.equals(bytesB);
+        if (domSame && pixelsSame) {
+            return { name, status: "same", differs: false, domDiffFile: null, imageA: null, imageB: null };
+        }
+
+        await mkdir(diffDirectory, { recursive: true });
+        let domDiffFile = null;
+        if (!domSame) {
+            domDiffFile = `${name}.diff`;
+            const diffResult = spawnSync("diff", ["-u", htmlA, htmlB], { encoding: "utf8" });
+            await writeFile(join(diffDirectory, domDiffFile), diffResult.stdout ?? "", "utf8");
+        }
+        const imageA = `${name}.a.png`;
+        const imageB = `${name}.b.png`;
+        await copyFile(pngA, join(diffDirectory, imageA));
+        await copyFile(pngB, join(diffDirectory, imageB));
+
+        const reasons = [];
+        if (!domSame) reasons.push("dom differs");
+        if (!pixelsSame) reasons.push("pixels differ");
+        return { name, status: reasons.join(", "), differs: true, domDiffFile, imageA, imageB };
+    }
+
+    async writeReport(diffDirectory, differed) {
+        const sections = differed
+            .map((item) => {
+                const diffLink = item.domDiffFile
+                    ? `<p><a href="${item.domDiffFile}">Unified DOM diff (${item.domDiffFile})</a></p>`
+                    : "";
+                const images =
+                    item.imageA && item.imageB
+                        ? `<div class="grid">` +
+                          `<figure><figcaption>A</figcaption><img src="${item.imageA}" alt="${item.name} A"></figure>` +
+                          `<figure><figcaption>B</figcaption><img src="${item.imageB}" alt="${item.name} B"></figure>` +
+                          `<figure><figcaption>Difference</figcaption><div class="overlay">` +
+                          `<img src="${item.imageA}" alt="${item.name} A">` +
+                          `<img class="diff-layer" src="${item.imageB}" alt="${item.name} B">` +
+                          `</div></figure></div>`
+                        : `<p>One or more snapshot files were missing.</p>`;
+                return `<section><h2>${item.name} <span>(${item.status})</span></h2>${diffLink}${images}</section>`;
+            })
+            .join("\n");
+
+        const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Crest Desktop Snapshot Diff</title>
+<style>
+  body { margin: 24px; font: 14px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; background: #141416; color: #f2f2f7; }
+  h1 { margin: 0 0 8px; }
+  p.meta { margin: 0 0 24px; color: #a1a1aa; }
+  section { margin: 0 0 32px; padding: 16px; border: 1px solid #2c2c30; border-radius: 10px; background: #1c1c1f; }
+  h2 { margin: 0 0 8px; font-size: 16px; }
+  h2 span { color: #f59e0b; font-weight: 500; }
+  a { color: #60a5fa; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  figcaption { margin: 0 0 6px; font-size: 12px; color: #a1a1aa; }
+  img { display: block; width: 100%; height: auto; border: 1px solid #333; border-radius: 6px; }
+  .overlay { position: relative; background: #000; border-radius: 6px; overflow: hidden; }
+  .overlay img.diff-layer { position: absolute; inset: 0; mix-blend-mode: difference; border: none; }
+</style>
+</head>
+<body>
+<h1>Crest Desktop Snapshot Diff</h1>
+<p class="meta">A: ${relative(diffDirectory, this.dirA)} &middot; B: ${relative(diffDirectory, this.dirB)}</p>
+${sections}
+</body>
+</html>
+`;
+        await writeFile(join(diffDirectory, "index.html"), html, "utf8");
+    }
+
+    // #endregion
+}
+
+/** Handles the `capture` subcommand and its CLI options. */
+class CaptureCommand {
+    // #region Variables
+
+    name;
+    root;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(root) {
+        this.name = "capture";
+        this.root = root;
+    }
+
+    // #endregion
+
+    // #region Actions - Running
+
+    async run(args) {
+        let outputDirectory = null;
+        let noBuild = false;
+        let browserOverride = null;
+        const onlyScenes = [];
+
+        let index = 0;
+        while (index < args.length) {
+            const token = args[index];
+            if (token === "--no-build") {
+                noBuild = true;
+                index += 1;
+                continue;
+            }
+            if (token === "--browser") {
+                browserOverride = args[index + 1] ?? null;
+                if (!browserOverride) throw new Error("--browser requires a path");
+                index += 2;
+                continue;
+            }
+            if (token === "--only") {
+                index += 1;
+                const collected = this.readOnlyValues(args, index);
+                if (collected.values.length === 0) throw new Error("--only requires at least one scene name");
+                onlyScenes.push(...collected.values);
+                index = collected.nextIndex;
+                continue;
+            }
+            if (token.startsWith("--")) throw new Error(`Unknown option: ${token}`);
+            if (outputDirectory) throw new Error(`Unexpected argument: ${token}`);
+            outputDirectory = token;
+            index += 1;
+        }
+        if (!outputDirectory) throw new Error("Usage: capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]");
+        const snapshotRun = new SnapshotRun(this.root, outputDirectory, noBuild, browserOverride, onlyScenes);
+        return snapshotRun.execute();
+    }
+
+    readOnlyValues(args, startIndex) {
+        const values = [];
+        let cursor = startIndex;
+        while (cursor < args.length && !args[cursor].startsWith("--")) {
+            for (const part of args[cursor].split(",")) {
+                const trimmed = part.trim();
+                if (trimmed) values.push(trimmed);
+            }
+            cursor += 1;
+        }
+        return { values, nextIndex: cursor };
+    }
+
+    // #endregion
+}
+
+/** Handles the `compare` subcommand. */
+class CompareCommand {
+    // #region Variables
+
+    name;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor() {
+        this.name = "compare";
+    }
+
+    // #endregion
+
+    // #region Actions - Running
+
+    async run(args) {
+        if (args.length !== 2) throw new Error("Usage: compare <dir-a> <dir-b>");
+        return new SnapshotComparison(args[0], args[1]).run();
+    }
+
+    // #endregion
+}
+
+/** Dispatches command-line arguments to the matching subcommand object. */
+class Cli {
+    // #region Variables
+
+    args;
+    commands;
+
+    // #endregion
+
+    // #region Constructors
+
+    constructor(args) {
+        this.args = args;
+        const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+        const root = resolve(scriptDirectory, "..");
+        this.commands = [new CaptureCommand(root), new CompareCommand()];
+    }
+
+    // #endregion
+
+    // #region Actions - Dispatch
+
+    async run() {
+        const [commandName, ...rest] = this.args;
+        const command = this.commands.find((entry) => entry.name === commandName);
+        if (!command) {
+            throw new Error(
+                "Usage:\n" +
+                "  node Scripts/desktop-snapshots.mjs capture <output-dir> [--no-build] [--browser <path>] [--only <scene>...]\n" +
+                "  node Scripts/desktop-snapshots.mjs compare <dir-a> <dir-b>",
+            );
+        }
+        return command.run(rest);
+    }
+
+    // #endregion
+}
+
+new Cli(process.argv.slice(2)).run().then(
+    (code) => { process.exitCode = code; },
+    (error) => { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; },
+);
