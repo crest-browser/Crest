@@ -2029,6 +2029,7 @@ class SceneCatalog {
         list.push(...this.spaceQuestionScenes());
         list.push(...this.bridgeFidelityScenes());
         list.push(...this.wholeSurfaceScenes());
+        list.push(...this.aboutAndAdvancedScenes());
         return list;
     }
 
@@ -3875,6 +3876,95 @@ class SceneCatalog {
                     10_000,
                     "Shortcuts settings page in the palette",
                 );
+            }),
+        ];
+    }
+
+    // #endregion
+
+    // #region Actions - About and Advanced Scenes
+
+    /**
+     * Settings' About and Advanced pages, in light and dark, and Setup opened from Advanced and
+     * cancelled back to it. The development bridge's engine does not register Feature Flags, so
+     * Advanced does not show that row here.
+     */
+    aboutAndAdvancedScenes() {
+        const liveSettings = '.space-content-page.live [data-testid="settings"]';
+        const heading = `document.querySelector('${liveSettings} .settings-page-header h2')?.textContent?.trim()`;
+        const buttonByTitle = (title) =>
+            `[...document.querySelectorAll('${liveSettings} button')].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const setupPage = `document.querySelector(".setup-page .setup-page-heading")?.textContent?.trim()`;
+        return [
+            new Scene("settings-about-page", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(liveSettings, 10_000);
+                await this.selectSettingsNav(page, "About");
+                await page.waitForCondition(
+                    `${heading} === "About" && Boolean(${buttonByTitle("Share Feedback on r/CrestBrowser")})`,
+                    10_000,
+                    "About page shown",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-about-dark", ColorScheme.dark, async (page) => {
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark colour scheme on About",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-advanced-page", ColorScheme.light, async (page) => {
+                await page.setColorScheme(ColorScheme.light);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "light"`,
+                    10_000,
+                    "light colour scheme",
+                );
+                await this.selectSettingsNav(page, "Advanced");
+                await page.waitForCondition(
+                    `${heading} === "Advanced" && Boolean(${buttonByTitle("Rerun onboarding")})`,
+                    10_000,
+                    "Advanced page shown",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-advanced-rerun-setup", ColorScheme.light, async (page) => {
+                await page.clickElement(buttonByTitle("Rerun onboarding"), 'button "Rerun onboarding"');
+                await page.waitForSelector('.setup-window [data-testid="setup-continue"]', 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-advanced-setup-cancelled", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-window [data-testid="setup-cancel"]');
+                await page.waitForCondition(
+                    `!document.querySelector(".setup-window") && ${heading} === "Advanced"`,
+                    10_000,
+                    "Setup cancelled back to Advanced",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-advanced-customize-setup", ColorScheme.light, async (page) => {
+                await page.clickElement(
+                    buttonByTitle("Review & Customize Setup…"),
+                    'button "Review & Customize Setup…"',
+                );
+                await page.waitForCondition(
+                    `Boolean(document.querySelector(".setup-window")) && ${setupPage} === "Spaces"`,
+                    10_000,
+                    "Setup opened on Spaces",
+                );
+                await page.waitUntilIdle();
             }),
         ];
     }
