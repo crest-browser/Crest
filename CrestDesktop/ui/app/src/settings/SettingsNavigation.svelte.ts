@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import type { SettingsDestination as SettingsPageDestination, SettingsPageContent } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
 import type { PreparedAnswer } from "../core/PreparedAnswer";
@@ -102,9 +103,17 @@ export class SettingsNavigation<Tab extends string> implements SettingsPageNavig
         this.shownTab = tab;
     }
 
+    /**
+     * Shows `selection` once its page's answer is in. A page the core refuses
+     * shows without one; any other failure, such as an answer that cannot be
+     * read, was reported where it happened and leaves the page shown as it is.
+     */
     private async reach(selection: SettingsSelection): Promise<void> {
         const ticket = ++this.asked;
-        const prepared = await this.prepare(selection).catch(() => null);
+        const prepared = await this.prepare(selection).catch((error: unknown) => {
+            if (error instanceof CoreRejection) return null;
+            throw error;
+        });
         // A later choice made meanwhile wins, so a slow answer never takes the page back.
         if (ticket !== this.asked) return;
         this.kept.selection = selection;
