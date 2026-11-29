@@ -103,7 +103,10 @@ public sealed class DevicePlatform {
         listsSystemPermissions: true,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
-        defaultBrowserRequest: DefaultBrowserRequest.Direct);
+        defaultBrowserRequest: DefaultBrowserRequest.Direct,
+        usesOptionKey: true,
+        usesTouchGuide: false,
+        dragsSplitCards: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -202,7 +205,10 @@ public sealed class DevicePlatform {
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: false,
         refusesOlderDisplayedUpdate: false,
-        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings);
+        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
+        usesOptionKey: true,
+        usesTouchGuide: true,
+        dragsSplitCards: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -299,7 +305,10 @@ public sealed class DevicePlatform {
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
-        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings);
+        defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
+        usesOptionKey: false,
+        usesTouchGuide: false,
+        dragsSplitCards: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -749,6 +758,38 @@ public sealed class DevicePlatform {
     /// `openDefaultApps`). The core's own rule, which no platform reads.
     internal DefaultBrowserRequest DefaultBrowserRequest { get; }
 
+    /// Whether the platform's modifier key for Clear All is Option rather than
+    /// Alt, so the Getting Started Clear lesson names Option on Apple platforms
+    /// and Alt on Windows. The Mac names Option in
+    /// `CrestShared/Features/GettingStarted/BrowserGettingStartedState.swift:120`
+    /// and holds Option in
+    /// `CrestShared/Features/Sidebar/Components/BrowserSidebarTabList/Components/BrowserCurrentTabsDivider.swift:5,45`;
+    /// iPhone and iPad hardware keyboards carry Option (`DevicePlatform.cs:162`);
+    /// Windows names Alt in `CrestDesktop/ui/app/src/guide/guide.ts:77` and holds
+    /// Alt in `CrestDesktop/ui/app/src/shell/Sidebar/CurrentTabsDivider.svelte:25`.
+    public bool UsesOptionKey { get; }
+
+    /// Whether Getting Started presents its touch lessons and touch buttons
+    /// rather than the pointer guide. The Mac presents the pointer guide in
+    /// `CrestMac/Features/GettingStarted/BrowserGettingStartedView.swift:139-140`
+    /// (`BrowserGettingStartedPracticeWindow.swift:14`, `supportsTouch: false`);
+    /// iPhone and iPad present the touch guide in
+    /// `CrestMobile/Features/GettingStarted/BrowserMobileGettingStartedView.swift:90,105-106`;
+    /// Windows presents the pointer guide in
+    /// `CrestDesktop/ui/app/src/guide/GettingStartedView.svelte:201-202`.
+    public bool UsesTouchGuide { get; }
+
+    /// Whether holding Shift+Command lets a person drag Split View cards to
+    /// rearrange them, which the Split View practice card describes only where
+    /// the platform implements it. The Mac installs its pointer monitor in
+    /// `CrestMac/Features/SplitView/Components/BrowserSplitCardPointerMonitor.swift:4`
+    /// and mentions it in
+    /// `CrestMac/Features/GettingStarted/BrowserGettingStartedPracticeWindow.swift:144`;
+    /// iPhone and iPad do not ship that monitor (`CrestMac/` only); Windows only
+    /// drags column dividers (`CrestDesktop/ui/app/src/shell/PageColumns.svelte:239`)
+    /// and omits the card-drag sentence (`CrestDesktop/ui/app/src/guide/PracticeWindow.svelte:163`).
+    public bool DragsSplitCards { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -817,7 +858,8 @@ public sealed class DevicePlatform {
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
-        DefaultBrowserRequest defaultBrowserRequest) {
+        DefaultBrowserRequest defaultBrowserRequest,
+        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -918,6 +960,9 @@ public sealed class DevicePlatform {
         ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
         RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
         DefaultBrowserRequest = defaultBrowserRequest;
+        UsesOptionKey = usesOptionKey;
+        UsesTouchGuide = usesTouchGuide;
+        DragsSplitCards = dragsSplitCards;
     }
 
     #endregion
