@@ -33,12 +33,15 @@ struct BrowserAgentFailure: Error, Sendable {
     static let passwordsOff = Self("Crest Passwords is off in this tab’s Space. Ask the person to sign in.")
     static let passwordsElsewhere = Self(
         "An extension handles passwords in this tab’s Space, so Crest doesn’t fill them. Ask the person to sign in.")
-    static let insecurePage = Self("Crest fills saved passwords only on pages served over HTTPS.")
+    static let insecurePage = Self("Crest fills saved passwords only on pages it shows as secure.")
     static let notSignInField = Self(
         "That element isn’t a field of a sign-in form Crest can fill. Use the uid of the form’s username or password field."
     )
     static let otherSiteField = Self(
         "The sign-in form isn’t the tab’s own page’s, such as one in a frame from another site. Crest fills only the page’s own sign-in forms."
+    )
+    static let formSendsElsewhere = Self(
+        "The sign-in form would send the password to another site or put it in an address, so Crest doesn’t fill it. Ask the person to sign in."
     )
     static let noSavedLogin = Self(
         "This Space’s Crest Passwords has no saved login for this site. Ask the person to sign in.")

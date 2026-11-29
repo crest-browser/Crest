@@ -19,7 +19,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         <!doctype html>
         <style>input { display: block; width: 220px; height: 32px; }</style>
         <h1>Sign in</h1>
-        <form>
+        <form method="post">
           <input autocomplete="username">
           <input type="password" autocomplete="current-password">
           <button type="button">Sign In</button>
@@ -27,14 +27,14 @@ final class BrowserAgentSignInTests: XCTestCase {
         """
     private static let usernameStepDocument = """
         <!doctype html>
-        <form>
+        <form method="post">
           <input autocomplete="username">
           <button type="button">Next</button>
         </form>
         """
     private static let passwordStepDocument = """
         <!doctype html>
-        <form>
+        <form method="post">
           <input type="password" autocomplete="current-password">
           <button type="button">Sign In</button>
         </form>
@@ -103,6 +103,24 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertEqual(asked.logins.map(\.username), [Self.username])
         XCTAssertNil(page.credentialFillRequest, "A declined fill leaves no popup behind.")
         try await assertFields(of: page, hold: ["", ""])
+
+        // A form that would send the password to another site or put it in
+        // an address is never filled or asked about: one without a method,
+        // one that posts elsewhere, or one whose button does either.
+        let form = #"<form method="post">"#
+        let button = #"<button type="button">"#
+        let elsewhere = "https://elsewhere.crest.test/sign-in"
+        for document in [
+            Self.signInDocument.replacingOccurrences(of: form, with: "<form>"),
+            Self.signInDocument.replacingOccurrences(of: form, with: #"<form method="post" action="\#(elsewhere)">"#),
+            Self.signInDocument.replacingOccurrences(of: button, with: #"<button formaction="\#(elsewhere)">"#),
+            Self.signInDocument.replacingOccurrences(of: button, with: #"<button formmethod="get">"#),
+        ] {
+            let field = try await show(document, in: page, tab: tab, fixture)
+            await assertRefused(
+                fixture, ["tab": .string(tab.uuidString), "uid": .string(field)], .formSendsElsewhere)
+        }
+        XCTAssertEqual(fixture.answers.signIns.count, 1, "No form that sends the password elsewhere asks the person.")
     }
 
     // MARK: - Actions - Filling
@@ -220,6 +238,19 @@ final class BrowserAgentSignInTests: XCTestCase {
             URLRequest(url: try XCTUnwrap(URL(string: Self.address))), responseHTML: document)
         try await waitUntil { page.completedNavigationCount > loaded && page.live.url == Self.address }
         return (tab, page)
+    }
+
+    /// Shows `document` at the sign-in address in `page` of tab `tab`, and
+    /// answers the uid of its password field.
+    private func show(_ document: String, in page: BrowserPage, tab: UUID, _ fixture: BrowserAgentFixture)
+        async throws -> String
+    {
+        let loaded = page.completedNavigationCount
+        page.webView.loadSimulatedRequest(
+            URLRequest(url: try XCTUnwrap(URL(string: Self.address))), responseHTML: document)
+        try await waitUntil { page.completedNavigationCount > loaded }
+        let outline = try await fixture.message("take_snapshot", ["tab": .string(tab.uuidString)])
+        return try Self.uid(in: outline) { $0.contains("[password]") }
     }
 
     /// A tab of the fixture's Space showing a sign-in form, its page, and the

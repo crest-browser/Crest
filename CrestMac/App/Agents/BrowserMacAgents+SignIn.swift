@@ -6,8 +6,9 @@ import Foundation
 /// only this sign-in fills and that opens no popup for the person, and fills
 /// the login the person chooses, asking every time. It works only while the
 /// person lets agents sign in and doesn't let them run scripts in pages,
-/// which could read what was filled, and only on a secure page's own form in
-/// a Space whose Crest Passwords fills.
+/// which could read what was filled, and only on a page Crest shows as
+/// secure, in its own form that sends the password back to it by POST, in a
+/// Space whose Crest Passwords fills.
 extension BrowserMacAgents {
     // MARK: - Types
 
@@ -16,12 +17,25 @@ extension BrowserMacAgents {
         let uid: String
     }
 
+    /// Where a sign-in form would send what it holds: to `action`, in the
+    /// body of a POST when `posts`.
+    private struct Submission: Decodable {
+        let action: String
+        let posts: Bool
+    }
+
     /// Where the field the agent focused is in the viewport, in CSS pixels,
-    /// and whether it took the focus.
+    /// whether it took the focus, and where its form would send it.
     private struct FocusedField: Decodable {
         let x: Double
         let y: Double
         let focused: Bool
+        let submissions: [Submission]
+    }
+
+    /// Where the form of the field the agent named would send it now.
+    private struct SignInForm: Decodable {
+        let submissions: [Submission]
     }
 
     // MARK: - Static Variables
@@ -57,6 +71,10 @@ extension BrowserMacAgents {
                 throw .signInChanged
             }
             try self.fillsPasswords(on: page)
+            let form = try await self.run(BrowserAgentPageScript.signInForm(signIn.uid), on: page)
+            guard form["error"] == nil, let reading = try? form.decoded(as: SignInForm.self),
+                Self.keepsHome(reading.submissions, on: page)
+            else { throw .signInChanged }
             guard logins.contains(where: { $0.id == chosen }),
                 let credential = try? await self.application.browser.credential(id: chosen, in: page.spaceID)
             else { throw .signInChanged }
@@ -80,13 +98,15 @@ extension BrowserMacAgents {
     }
 
     /// Refuses unless Crest Passwords fills on `page`: on in its Space, not
-    /// left to an extension, and on a page served over HTTPS.
+    /// left to an extension, and on a page Crest shows as secure, as the
+    /// address field's padlock does. A page reached past a certificate
+    /// warning, or with content that wasn't delivered securely, isn't.
     private func fillsPasswords(on page: BrowserPage) throws(BrowserAgentFailure) {
         guard page.isCredentialAccessEnabled,
             let access = try? application.browser.credentialAccess(.fill, in: page.spaceID), access.refusal == nil
         else { throw .passwordsOff }
         guard !page.credentialState.passwordsHandledElsewhere else { throw .passwordsElsewhere }
-        guard Self.origin(of: page)?.isSecure == true else { throw .insecurePage }
+        guard page.live.security.isSecure else { throw .insecurePage }
     }
 
     /// The request Crest raises for the agent's sign-in by focusing the
@@ -104,6 +124,7 @@ extension BrowserMacAgents {
             }
             page.pointAgent(at: PagePoint(x: field.x, y: field.y), presses: true)
             guard field.focused else { throw .notSignInField }
+            guard Self.keepsHome(field.submissions, on: page) else { throw .formSendsElsewhere }
             repeat {
                 if let request = page.credentialFillRequest, request.isAgentSignIn { return request }
                 try? await Task.sleep(for: .milliseconds(50))
@@ -135,6 +156,17 @@ extension BrowserMacAgents {
     {
         let suggestions = try? await application.browser.credentialSuggestions(for: request.origin, in: page.spaceID)
         return (suggestions ?? []).filter { $0.spaceID == page.spaceID && $0.origin == request.origin }
+    }
+
+    /// Whether a form that would send what it holds as `submissions` keeps
+    /// a password to `page`'s own site and out of any address: each goes to
+    /// the page's origin, in the body of a POST. A form without a method
+    /// sends by GET.
+    private static func keepsHome(_ submissions: [Submission], on page: BrowserPage) -> Bool {
+        guard let origin = origin(of: page) else { return false }
+        return submissions.allSatisfy { submission in
+            submission.posts && URL(string: submission.action).flatMap(CredentialOrigin.init(url:)) == origin
+        }
     }
 
     /// The origin of the document `page` shows now.

@@ -30,6 +30,26 @@ struct BrowserAgentPageScript {
         const isPassword = (node) => node.tagName === "INPUT" && (node.type === "password" || state.passwords.has(node));
         """#
 
+    /// Where the form of a sign-in field would send what it holds: the
+    /// form's own action and method, and those each of its submit buttons
+    /// may put in their place, read past any field the page named after
+    /// them. A field outside a form sends nothing by itself.
+    private static let submissions = #"""
+        const submissionsOf = (field) => {
+          const form = field.form;
+          if (!form) return [];
+          const read = (name) => Object.getOwnPropertyDescriptor(HTMLFormElement.prototype, name).get.call(form);
+          const action = read("action");
+          const method = read("method");
+          return [{ action, posts: method === "post" }].concat(Array.from(read("elements"))
+            .filter((control) => control.type === "submit" || control.type === "image")
+            .map((control) => ({
+              action: control.hasAttribute("formaction") ? control.formAction : action,
+              posts: (control.hasAttribute("formmethod") ? control.formMethod : method) === "post"
+            })));
+        };
+        """#
+
     /// The page as an accessibility outline: each meaningful element's role,
     /// name and state with a uid, and the text between them, within a bound.
     /// A password field's value is never part of it, even once the page shows
@@ -206,12 +226,12 @@ struct BrowserAgentPageScript {
     /// Focuses the field `uid` names, as a person's click on it would, so
     /// the page's credential bridge offers to fill its form, after
     /// remembering every password field the document holds; answers where
-    /// the field is in the viewport, in CSS pixels, and whether it took the
-    /// focus, or an error. A field that has the focus already is focused
-    /// again, since focusing it raises nothing.
+    /// the field is in the viewport, in CSS pixels, whether it took the
+    /// focus and where its form would send it, or an error. A field that has
+    /// the focus already is focused again, since focusing it raises nothing.
     static func focusSignIn(_ uid: String) -> Self {
         Self(
-            source: state + """
+            source: state + submissions + """
                 rememberPasswords(document);
                 const target = element(\(json(uid)));
                 if (!target) return { error: "unknown" };
@@ -222,7 +242,18 @@ struct BrowserAgentPageScript {
                   target.focus();
                 }
                 return { x: box.left + box.width / 2, y: box.top + box.height / 2,
-                  focused: target.getRootNode().activeElement === target };
+                  focused: target.getRootNode().activeElement === target, submissions: submissionsOf(target) };
+                """)
+    }
+
+    /// Where the form of the sign-in field `uid` names would send it now, or
+    /// an error.
+    static func signInForm(_ uid: String) -> Self {
+        Self(
+            source: state + submissions + """
+                const target = element(\(json(uid)));
+                if (!target) return { error: "unknown" };
+                return { submissions: submissionsOf(target) };
                 """)
     }
 
