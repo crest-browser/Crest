@@ -63,6 +63,11 @@ extension BrowserMacAgents {
             }
             try self.allowsSignIn()
             try self.fillsPasswords(on: page)
+            // Who asks and in which Space is settled before anything about
+            // the site, so no answer after it tells a saved login apart.
+            let agentName = try self.allowedName(of: try self.connectedSession(call))
+            guard let spaceName = try self.reach(call).spaces.first(where: { $0.spaceID == page.spaceID })?.name
+            else { throw .signInUnavailable }
             let request = try await self.signInRequest(for: signIn.uid, on: page)
             // The request goes with the sign-in, however it ends.
             defer {
@@ -71,15 +76,18 @@ extension BrowserMacAgents {
             try self.check(request, on: page)
             let logins = await self.savedLogins(for: request, on: page)
             guard !logins.isEmpty else { throw .signInUnavailable }
-            let agentName = try self.allowedName(of: try self.connectedSession(call))
-            guard let spaceName = try self.reach(call).spaces.first(where: { $0.spaceID == page.spaceID })?.name
-            else { throw .signInUnavailable }
-            guard
-                let chosen = try await self.approvals.approve(
+            // Too many questions waiting gets the answer every refusal before
+            // the question gets, which says nothing of a saved login.
+            let answer: UUID?
+            do {
+                answer = try await self.approvals.approve(
                     BrowserAgentSignIn(
                         agentName: agentName, site: request.origin.host, spaceName: spaceName, logins: logins),
                     for: ObjectIdentifier(call.link))
-            else {
+            } catch {
+                throw .signInUnavailable
+            }
+            guard let chosen = answer else {
                 call.link.declinedSignIns[page.spaceID, default: []].insert(request.origin)
                 throw .signInDeclined
             }
