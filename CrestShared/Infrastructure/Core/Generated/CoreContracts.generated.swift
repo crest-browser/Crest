@@ -724,6 +724,10 @@ enum Rejection: Equatable, Error, Sendable {
     case notPrivateWorkspace(NotPrivateWorkspace)
     case pageNotLoadable(PageNotLoadable)
     case pageProfileMismatch(PageProfileMismatch)
+    case paletteHistoryUnavailable(PaletteHistoryUnavailable)
+    case paletteOpeningUnavailable(PaletteOpeningUnavailable)
+    case paletteProviderUnavailable(PaletteProviderUnavailable)
+    case paletteSourceChanged(PaletteSourceChanged)
     case persistentWorkspaceRequired(PersistentWorkspaceRequired)
     case pinnedTabsDragAlone(PinnedTabsDragAlone)
     case pinnedTabsFull(PinnedTabsFull)
@@ -1360,6 +1364,26 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `PageProfileMismatch` this rejection carries, or nil for another member.
     var pageProfileMismatch: PageProfileMismatch? {
         if case .pageProfileMismatch(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteHistoryUnavailable` this rejection carries, or nil for another member.
+    var paletteHistoryUnavailable: PaletteHistoryUnavailable? {
+        if case .paletteHistoryUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteOpeningUnavailable` this rejection carries, or nil for another member.
+    var paletteOpeningUnavailable: PaletteOpeningUnavailable? {
+        if case .paletteOpeningUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteProviderUnavailable` this rejection carries, or nil for another member.
+    var paletteProviderUnavailable: PaletteProviderUnavailable? {
+        if case .paletteProviderUnavailable(let value) = self { value } else { nil }
+    }
+
+    /// The `PaletteSourceChanged` this rejection carries, or nil for another member.
+    var paletteSourceChanged: PaletteSourceChanged? {
+        if case .paletteSourceChanged(let value) = self { value } else { nil }
     }
 
     /// The `PersistentWorkspaceRequired` this rejection carries, or nil for another member.
@@ -2083,6 +2107,69 @@ extension MenuRow {
         case .menuToggleRow(let value): visitor.menuToggleRow(value)
         }
     }
+}
+
+/// A `PaletteMove` value carried by the core.
+enum PaletteMove: Equatable, Sendable {
+    case paletteAcceptMove(PaletteAcceptMove)
+    case paletteCommandMove(PaletteCommandMove)
+    case paletteCommitMove(PaletteCommitMove)
+    case paletteCopyMove(PaletteCopyMove)
+    case paletteNativeOpenMove(PaletteNativeOpenMove)
+    case paletteNextMove(PaletteNextMove)
+    case paletteProviderMove(PaletteProviderMove)
+    case paletteScopeMove(PaletteScopeMove)
+    case paletteSettingsMove(PaletteSettingsMove)
+    case paletteSpaceMove(PaletteSpaceMove)
+}
+
+/// Performs each case of `PaletteMove`, one method per member so a member added in
+/// the core fails to compile until every platform handles it.
+@MainActor
+protocol PaletteMovePerformer {
+    func paletteAcceptMove(_ value: PaletteAcceptMove)
+    func paletteCommandMove(_ value: PaletteCommandMove)
+    func paletteCommitMove(_ value: PaletteCommitMove)
+    func paletteCopyMove(_ value: PaletteCopyMove)
+    func paletteNativeOpenMove(_ value: PaletteNativeOpenMove)
+    func paletteNextMove(_ value: PaletteNextMove)
+    func paletteProviderMove(_ value: PaletteProviderMove)
+    func paletteScopeMove(_ value: PaletteScopeMove)
+    func paletteSettingsMove(_ value: PaletteSettingsMove)
+    func paletteSpaceMove(_ value: PaletteSpaceMove)
+}
+
+extension PaletteMove {
+    /// Forwards this value to the matching method on `performer`.
+    @MainActor func perform(on performer: any PaletteMovePerformer) {
+        switch self {
+        case .paletteAcceptMove(let value): performer.paletteAcceptMove(value)
+        case .paletteCommandMove(let value): performer.paletteCommandMove(value)
+        case .paletteCommitMove(let value): performer.paletteCommitMove(value)
+        case .paletteCopyMove(let value): performer.paletteCopyMove(value)
+        case .paletteNativeOpenMove(let value): performer.paletteNativeOpenMove(value)
+        case .paletteNextMove(let value): performer.paletteNextMove(value)
+        case .paletteProviderMove(let value): performer.paletteProviderMove(value)
+        case .paletteScopeMove(let value): performer.paletteScopeMove(value)
+        case .paletteSettingsMove(let value): performer.paletteSettingsMove(value)
+        case .paletteSpaceMove(let value): performer.paletteSpaceMove(value)
+        }
+    }
+}
+
+/// A `PaletteNarrowing` value carried by the core.
+enum PaletteNarrowing: Equatable, Sendable {
+    case paletteProviderFilter(PaletteProviderFilter)
+    case paletteScopeFilter(PaletteScopeFilter)
+    case paletteUnfiltered(PaletteUnfiltered)
+}
+
+/// A `PalettePickTarget` value carried by the core.
+enum PalettePickTarget: Equatable, Sendable {
+    case paletteAddressTarget(PaletteAddressTarget)
+    case paletteArchiveTarget(PaletteArchiveTarget)
+    case paletteSpaceTarget(PaletteSpaceTarget)
+    case paletteTabTarget(PaletteTabTarget)
 }
 
 /// A `PlatformAction` value carried by the core.
@@ -2891,6 +2978,11 @@ struct AddressCompletion: Equatable, Sendable {
     let typed: String
     let suffix: String
     let accepted: String
+}
+
+struct AddressContinuation: Equatable, Sendable {
+    let completion: AddressCompletion
+    let foldedThrough: Int
 }
 
 struct AddressFill: Query, Equatable, Sendable {
@@ -4340,6 +4432,14 @@ struct CommandPageFacts: Equatable, Sendable {
     var canOpenNextExtension: Bool
     var canAddToHomeScreen: Bool
     var canHideToolbar: Bool
+}
+
+struct CommitPalettePick: Intent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let text: String
+    let target: PalettePickTarget
+    let opening: PaletteOpening
+    let remember: RememberPalettePick?
 }
 
 struct ConfigureCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
@@ -6285,6 +6385,12 @@ struct ForgetPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
     let windowID: UUID
     let row: PaletteRow.Seed
     let spaceID: UUID?
+}
+
+struct ForgetPalettePick: Intent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let destination: PaletteDestination?
+    let historyAddress: String?
 }
 
 struct ForgetSitePermissionChoice: Equatable, Sendable {
@@ -8375,6 +8481,14 @@ struct PageViewUnavailable: Equatable, Sendable {
     let pageID: UUID
 }
 
+struct PaletteAcceptMove: Equatable, Sendable {
+}
+
+struct PaletteAddressTarget: Equatable, Sendable {
+    let address: String
+    let httpFallback: String?
+}
+
 struct PaletteAnswer: Equatable, Sendable {
     let groups: [PaletteGroup]
     let completion: AddressCompletion?
@@ -8385,10 +8499,32 @@ struct PaletteAnswer: Equatable, Sendable {
     let entry: PaletteEntry?
 }
 
+struct PaletteArchiveTarget: Equatable, Sendable {
+    let tabID: UUID
+}
+
 struct PaletteCommand: Equatable, Sendable {
     var command: ShortcutCommand
     var title: String
     var sectionTitle: String
+}
+
+struct PaletteCommandMove: Equatable, Sendable {
+    let command: ShortcutCommand
+    let remember: RememberPalettePick?
+}
+
+struct PaletteCommitMove: Equatable, Sendable {
+    let commit: CommitPalettePick
+}
+
+struct PaletteCopyMove: Equatable, Sendable {
+    let text: String
+}
+
+struct PaletteDestination: Equatable, Sendable {
+    var kind: PaletteDestinationKind
+    var value: String
 }
 
 struct PaletteEdit: Equatable, Sendable {
@@ -8401,6 +8537,22 @@ struct PaletteEntry: Equatable, Sendable {
     let text: String
 }
 
+struct PaletteFieldText: Equatable, Sendable {
+    let placeholder: String
+    let leaveSearchTitle: String?
+    let leaveSearchLabel: String?
+}
+
+struct PaletteFrame: Equatable, Sendable {
+    let groups: [PaletteRankedGroup]
+    let continuation: AddressContinuation?
+    let tab: PaletteTabChoices
+    let matchingProviders: [SearchProvider]
+    let entry: PaletteMove?
+    let suggestionAddress: String?
+    let field: PaletteFieldText
+}
+
 struct PaletteGradients: Equatable, Sendable {
     var slots: [BrandGradient]
 }
@@ -8408,6 +8560,16 @@ struct PaletteGradients: Equatable, Sendable {
 struct PaletteGroup: Equatable, Sendable {
     let section: PaletteSection
     let rows: [PaletteRow]
+}
+
+struct PaletteHistoryUnavailable: Equatable, Sendable {
+    let spaceID: UUID
+}
+
+struct PaletteKeyChoice: Equatable, Sendable {
+    let modifiers: ShortcutModifiers
+    let opening: PaletteOpening
+    let move: PaletteMove
 }
 
 struct PaletteLimiting: Query, Equatable, Sendable {
@@ -8418,12 +8580,50 @@ struct PaletteLimiting: Query, Equatable, Sendable {
     let limit: Int
 }
 
+struct PaletteMatches: Query, Equatable, Sendable {
+    typealias Answer = PaletteFrame
+
+    let origin: PaletteOrigin
+    let text: String
+    let narrowing: PaletteNarrowing
+    let allowsCompletion: Bool
+    let pasteboard: String?
+    let remote: PaletteRemoteReply?
+}
+
+struct PaletteNativeOpenMove: Equatable, Sendable {
+    let origin: PaletteOrigin
+    let address: String
+    let opening: PaletteOpening
+    let remember: RememberPalettePick?
+    let httpFallback: String?
+}
+
+struct PaletteNextMove: Equatable, Sendable {
+}
+
 struct PaletteOffering: Query, Equatable, Sendable {
     typealias Answer = PalettePreferences
 
     let preferences: PalettePreferences
     let source: PaletteSource
     let isEnabled: Bool
+}
+
+struct PaletteOpeningUnavailable: Equatable, Sendable {
+    let opening: PaletteOpening
+}
+
+struct PaletteOrigin: Equatable, Sendable {
+    var windowID: UUID
+    var spaceID: UUID
+    var tabID: UUID?
+    var pageID: UUID?
+    var surface: PaletteSurface
+}
+
+struct PaletteParsedSuggestions: Equatable, Sendable {
+    let suggestions: [String]
 }
 
 struct PalettePreferences: Equatable, Sendable {
@@ -8465,6 +8665,40 @@ struct PalettePreferences: Equatable, Sendable {
     var showsReasons: Bool
     var providerSpaceTrigger: SearchProviderSpaceTrigger
     var prefersSitesOverSearch: Bool
+}
+
+struct PaletteProviderFilter: Equatable, Sendable {
+    let name: String
+}
+
+struct PaletteProviderMove: Equatable, Sendable {
+    let provider: SearchProvider
+    let text: String
+    let tabHint: String
+}
+
+struct PaletteProviderUnavailable: Equatable, Sendable {
+    let name: String
+}
+
+struct PaletteRankedGroup: Equatable, Sendable {
+    let section: PaletteSection
+    let rows: [PaletteRankedRow]
+}
+
+struct PaletteRankedRow: Equatable, Sendable, Identifiable {
+    let id: String
+    let row: PaletteRow
+    let primary: PaletteKeyChoice
+    let alternates: [PaletteKeyChoice]
+    let forget: ForgetPalettePick?
+    let isProminent: Bool
+    let showsCategory: Bool
+}
+
+struct PaletteRemoteReply: Equatable, Sendable {
+    var address: String
+    var suggestions: [String]
 }
 
 struct PaletteRow: Equatable, Sendable {
@@ -8523,6 +8757,16 @@ struct PaletteRow: Equatable, Sendable {
     }
 }
 
+struct PaletteScopeFilter: Equatable, Sendable {
+    let scope: PaletteScope
+}
+
+struct PaletteScopeMove: Equatable, Sendable {
+    let scope: PaletteScope
+    let text: String
+    let accessibleTitle: String
+}
+
 struct PaletteSectionMove: Query, Equatable, Sendable {
     typealias Answer = PalettePreferences
 
@@ -8537,16 +8781,34 @@ struct PaletteSectionOrder: Query, Equatable, Sendable {
     let preferences: PalettePreferences
 }
 
+struct PaletteSettingsMove: Equatable, Sendable {
+    let destination: SettingsDestination
+    let remember: RememberPalettePick?
+}
+
 struct PaletteSettingsPage: Equatable, Sendable {
     var name: String
     var title: String
     var terms: String
 }
 
+struct PaletteSourceChanged: Equatable, Sendable {
+    let windowID: UUID
+}
+
 struct PaletteSourceChoice: Equatable, Sendable {
     var source: PaletteSource
     var isEnabled: Bool
     var limit: Int?
+}
+
+struct PaletteSpaceMove: Equatable, Sendable {
+    let spaceID: UUID
+    let commit: CommitPalettePick
+}
+
+struct PaletteSpaceTarget: Equatable, Sendable {
+    let spaceID: UUID
 }
 
 struct PaletteSuggestions: Query, Equatable, Sendable {
@@ -8564,16 +8826,35 @@ struct PaletteSuggestions: Query, Equatable, Sendable {
     let spaceID: UUID?
 }
 
+struct PaletteTabChoices: Equatable, Sendable {
+    let withCompletion: PaletteMove
+    let withoutCompletion: PaletteMove
+    let awayFromEnd: PaletteMove
+}
+
+struct PaletteTabTarget: Equatable, Sendable {
+    let tabID: UUID
+}
+
 struct PaletteTilePaint: Equatable, Sendable {
     let palette: SpacePalette
     let background: DrawnFill
     let accent: DrawnFill
 }
 
+struct PaletteUnfiltered: Equatable, Sendable {
+}
+
 struct ParseCodeSetup: Query, Equatable, Sendable {
     typealias Answer = ParsedCodeSetup
 
     let text: String
+}
+
+struct ParseOpenSearchSuggestions: Query, Equatable, Sendable {
+    typealias Answer = PaletteParsedSuggestions
+
+    let body: Data
 }
 
 struct ParsedCodeSetup: Equatable, Sendable {
@@ -9105,6 +9386,13 @@ struct ReloadPage: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let bypassesCache: Bool
+}
+
+struct RememberPalettePick: Intent, PaletteIntent, Equatable, Sendable {
+    let origin: PaletteOrigin
+    let text: String
+    let destination: PaletteDestination
+    let address: String?
 }
 
 struct RememberQuickWindowSpace: Intent, LinkIntent, Equatable, Sendable {
@@ -24786,6 +25074,7 @@ struct PageZoomStep: Hashable, Sendable {
 }
 
 /// The members of the core's `PaletteActivation`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `project`.
 struct PaletteActivation: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -24885,6 +25174,124 @@ struct PaletteActivation: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PaletteDestinationKind`. A member's wire tag is its index in `all`.
+struct PaletteDestinationKind: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let address = PaletteDestinationKind(tag: 0, name: "address")
+    static let folder = PaletteDestinationKind(tag: 1, name: "folder")
+    static let command = PaletteDestinationKind(tag: 2, name: "command")
+    static let space = PaletteDestinationKind(tag: 3, name: "space")
+    static let settingsPage = PaletteDestinationKind(tag: 4, name: "settingsPage")
+    static let scope = PaletteDestinationKind(tag: 5, name: "scope")
+
+    static let all: [PaletteDestinationKind] = [address, folder, command, space, settingsPage, scope]
+
+    static func named(_ name: String?) -> PaletteDestinationKind? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteDestinationKind, rhs: PaletteDestinationKind) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `PaletteLabel`. A member's wire tag is its index in `all`.
+struct PaletteLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let dialogTitle = PaletteLabel(tag: 0, name: "dialogTitle", text: LocalizedStringResource("Command Palette"))
+    static let resultsTitle = PaletteLabel(tag: 1, name: "resultsTitle", text: LocalizedStringResource("Results"))
+    static let providersTitle = PaletteLabel(
+        tag: 2,
+        name: "providersTitle",
+        text: LocalizedStringResource("Search providers")
+    )
+    static let close = PaletteLabel(tag: 3, name: "close", text: LocalizedStringResource("Close"))
+    static let tabKey = PaletteLabel(tag: 4, name: "tabKey", text: LocalizedStringResource("Tab"))
+    static let acceptCompletion = PaletteLabel(
+        tag: 5,
+        name: "acceptCompletion",
+        text: LocalizedStringResource("Accept URL completion")
+    )
+    static let acceptCompletionHelp = PaletteLabel(
+        tag: 6,
+        name: "acceptCompletionHelp",
+        text: LocalizedStringResource("Accept URL completion (Tab or Right Arrow)")
+    )
+    static let placeholder = PaletteLabel(
+        tag: 7,
+        name: "placeholder",
+        text: LocalizedStringResource("Search or Enter URL…")
+    )
+    static let showAllResults = PaletteLabel(
+        tag: 8,
+        name: "showAllResults",
+        text: LocalizedStringResource("Show all results")
+    )
+
+    static let all: [PaletteLabel] = [
+        dialogTitle,
+        resultsTitle,
+        providersTitle,
+        close,
+        tabKey,
+        acceptCompletion,
+        acceptCompletionHelp,
+        placeholder,
+        showAllResults
+    ]
+
+    static func named(_ name: String?) -> PaletteLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteLabel, rhs: PaletteLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `PaletteLayout`. A member's wire tag is its index in `all`.
 struct PaletteLayout: Hashable, Sendable {
     let tag: Int
@@ -24934,6 +25341,80 @@ struct PaletteLayout: Hashable, Sendable {
             self.name = name
             self.title = title
             self.groupsByKind = groupsByKind
+        }
+    }
+}
+
+/// The members of the core's `PaletteOpening`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `offered`, `move`, `open`.
+struct PaletteOpening: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var modifiers: ShortcutModifiers { facts.modifiers }
+    var title: LocalizedStringResource? { facts.title }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, modifiers: ShortcutModifiers, title: LocalizedStringResource?, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, modifiers: modifiers, title: title, symbol: symbol)
+    }
+
+    static let here = PaletteOpening(tag: 0, name: "here", modifiers: [], title: nil, symbol: "arrow.turn.down.left")
+    static let backgroundTab = PaletteOpening(
+        tag: 1,
+        name: "backgroundTab",
+        modifiers: [.command],
+        title: LocalizedStringResource("Open in Background"),
+        symbol: "square.on.square"
+    )
+    static let newTab = PaletteOpening(
+        tag: 2,
+        name: "newTab",
+        modifiers: [.command, .shift],
+        title: LocalizedStringResource("Open in New Tab"),
+        symbol: "plus.square.on.square"
+    )
+    static let splitView = PaletteOpening(
+        tag: 3,
+        name: "splitView",
+        modifiers: [.shift],
+        title: LocalizedStringResource("Open in Split View"),
+        symbol: "rectangle.split.2x1"
+    )
+    static let quickWindow = PaletteOpening(
+        tag: 4,
+        name: "quickWindow",
+        modifiers: [.option],
+        title: LocalizedStringResource("Open in Quick Window"),
+        symbol: "macwindow"
+    )
+
+    static let all: [PaletteOpening] = [here, backgroundTab, newTab, splitView, quickWindow]
+
+    static func named(_ name: String?) -> PaletteOpening? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteOpening, rhs: PaletteOpening) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let modifiers: ShortcutModifiers
+        let title: LocalizedStringResource?
+        let symbol: String
+
+        init(name: String, modifiers: ShortcutModifiers, title: LocalizedStringResource?, symbol: String) {
+            self.name = name
+            self.modifiers = modifiers
+            self.title = title
+            self.symbol = symbol
         }
     }
 }
@@ -25735,6 +26216,123 @@ struct PaletteSource: Hashable, Sendable {
             self.restingSection = restingSection
             self.defaultLimit = defaultLimit
             self.isArranged = isArranged
+        }
+    }
+}
+
+/// The members of the core's `PaletteSurface`. A member's wire tag is its index in `all`.
+struct PaletteSurface: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var startsNewTab: Bool { facts.startsNewTab }
+    var offersCommands: Bool { facts.offersCommands }
+    var offersRestingCommands: Bool { facts.offersRestingCommands }
+    var offersSettings: Bool { facts.offersSettings }
+    var offersAlternateOpenings: Bool { facts.offersAlternateOpenings }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        startsNewTab: Bool,
+        offersCommands: Bool,
+        offersRestingCommands: Bool,
+        offersSettings: Bool,
+        offersAlternateOpenings: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            startsNewTab: startsNewTab,
+            offersCommands: offersCommands,
+            offersRestingCommands: offersRestingCommands,
+            offersSettings: offersSettings,
+            offersAlternateOpenings: offersAlternateOpenings
+        )
+    }
+
+    static let newTab = PaletteSurface(
+        tag: 0,
+        name: "newTab",
+        startsNewTab: true,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: true
+    )
+    static let location = PaletteSurface(
+        tag: 1,
+        name: "location",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: true
+    )
+    static let embedded = PaletteSurface(
+        tag: 2,
+        name: "embedded",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: false,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
+    static let detached = PaletteSurface(
+        tag: 3,
+        name: "detached",
+        startsNewTab: false,
+        offersCommands: false,
+        offersRestingCommands: false,
+        offersSettings: false,
+        offersAlternateOpenings: false
+    )
+    static let compact = PaletteSurface(
+        tag: 4,
+        name: "compact",
+        startsNewTab: false,
+        offersCommands: true,
+        offersRestingCommands: true,
+        offersSettings: true,
+        offersAlternateOpenings: false
+    )
+
+    static let all: [PaletteSurface] = [newTab, location, embedded, detached, compact]
+
+    static func named(_ name: String?) -> PaletteSurface? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PaletteSurface, rhs: PaletteSurface) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let startsNewTab: Bool
+        let offersCommands: Bool
+        let offersRestingCommands: Bool
+        let offersSettings: Bool
+        let offersAlternateOpenings: Bool
+
+        init(
+            name: String,
+            startsNewTab: Bool,
+            offersCommands: Bool,
+            offersRestingCommands: Bool,
+            offersSettings: Bool,
+            offersAlternateOpenings: Bool
+        ) {
+            self.name = name
+            self.startsNewTab = startsNewTab
+            self.offersCommands = offersCommands
+            self.offersRestingCommands = offersRestingCommands
+            self.offersSettings = offersSettings
+            self.offersAlternateOpenings = offersAlternateOpenings
         }
     }
 }
