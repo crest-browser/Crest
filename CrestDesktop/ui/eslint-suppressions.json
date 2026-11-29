@@ -9,11 +9,6 @@
       "count": 3
     }
   },
-  "app/src/attachments.ts": {
-    "crest/no-module-functions": {
-      "count": 1
-    }
-  },
   "app/src/boot.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 5
@@ -23,28 +18,6 @@
     },
     "crest/no-string-comparison": {
       "count": 6
-    }
-  },
-  "app/src/branding.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
-  "app/src/browsing.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 6
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 6
-    },
-    "crest/class-regions": {
-      "count": 7
-    },
-    "crest/file-names": {
-      "count": 1
     }
   },
   "app/src/comparison-guests.ts": {
