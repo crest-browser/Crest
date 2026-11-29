@@ -127,7 +127,7 @@ protocol WindowIntent: Intent {}
 protocol WorkspaceIntent: Intent {}
 
 /// Everything an intent can change. `CoreState.apply` keeps the read model current.
-enum Change: Equatable, Sendable {
+enum Change: Sendable {
     case agentPreferencesChanged(AgentPreferencesChanged)
     case agentSessionsChanged(AgentSessionsChanged)
     case appPreferencesChanged(AppPreferencesChanged)
@@ -2086,7 +2086,7 @@ extension MenuRow {
 }
 
 /// A `PlatformAction` value carried by the core.
-enum PlatformAction: Equatable, Sendable {
+enum PlatformAction: Sendable {
     case addFolderToSidebarSelection(AddFolderToSidebarSelection)
     case addPageToHomeScreen(AddPageToHomeScreen)
     case addTabToSidebarSelection(AddTabToSidebarSelection)
@@ -3419,6 +3419,12 @@ struct BeginDeletingSpace: Intent, SessionIntent, Equatable, Sendable {
     let newPrimaryID: UUID?
 }
 
+struct BeginDeletingSpaceGroup: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+}
+
 struct BeginDownload: Intent, DownloadIntent, Equatable, Sendable {
     let downloadID: UUID
     let profileID: UUID
@@ -3446,8 +3452,12 @@ struct BeginImportCommit: Intent, SetupFlowIntent, Equatable, Sendable {
 struct BeginReopeningPages: Intent, WindowIntent, Equatable, Sendable {
 }
 
-struct BeginSpaceLockRemoval: Equatable, Sendable {
+struct BeginSpaceLockRemoval: Sendable {
     let spaceID: UUID
+    let reason: String
+    let failureMessage: String
+    let relockedMessage: String
+    let intent: any Intent
 }
 
 struct BeginSpaceRename: Equatable, Sendable {
@@ -3707,7 +3717,7 @@ struct CatchUp: Query, Equatable, Sendable {
 
 }
 
-struct CaughtUp: Equatable, Sendable {
+struct CaughtUp: Sendable {
     let changes: [Change]
 }
 
@@ -4237,17 +4247,24 @@ struct ConfirmDeleteFolder: Equatable, Sendable {
     let folderID: UUID
 }
 
-struct ConfirmDeleteSpace: Equatable, Sendable {
+struct ConfirmDeleteSpace: Sendable {
     let spaceID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
+    let successors: [SpaceDeletionSuccessor]
 }
 
-struct ConfirmDeleteSpaceWithSubSpaces: Equatable, Sendable {
+struct ConfirmDeleteSpaceWithSubSpaces: Sendable {
     let spaceID: UUID
+    let question: SettingsConfirmedCommit
 }
 
-struct ConfirmJoinSpaceGroup: Equatable, Sendable {
+struct ConfirmJoinSpaceGroup: Sendable {
     let spaceID: UUID
     let destinationPrimaryID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
+    let updateNotice: String
 }
 
 struct ConfirmRemoveExtension: Equatable, Sendable {
@@ -4255,8 +4272,10 @@ struct ConfirmRemoveExtension: Equatable, Sendable {
     let extensionID: String
 }
 
-struct ConfirmSeparateSpace: Equatable, Sendable {
+struct ConfirmSeparateSpace: Sendable {
     let spaceID: UUID
+    let unlockingSpaceIDs: [UUID]
+    let question: SettingsConfirmedCommit
 }
 
 struct ContentBlockingApplies: Query, Equatable, Sendable {
@@ -8553,7 +8572,7 @@ struct PlaceSiteControlTopAction: Intent, DevicePreferenceIntent, Equatable, Sen
     let slot: Int
 }
 
-struct PlatformActionRequested: CoreChange, Equatable, Sendable {
+struct PlatformActionRequested: CoreChange, Sendable {
     let windowID: UUID?
     let action: PlatformAction
 }
@@ -10521,6 +10540,12 @@ struct SpaceDeletionState: Equatable, Sendable, Identifiable {
             successorID: successorID
         )
     }
+}
+
+struct SpaceDeletionSuccessor: Sendable {
+    let spaceID: UUID
+    let name: String
+    let intent: any Intent
 }
 
 struct SpaceDeletionUnderway: Equatable, Sendable {
@@ -35939,6 +35964,165 @@ struct SpaceMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `SpaceQuestionLabel`. A member's wire tag is its index in `all`.
+struct SpaceQuestionLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let separateTitle = SpaceQuestionLabel(
+        tag: 0,
+        name: "separateTitle",
+        text: LocalizedStringResource("Separate “%@” from “%@”?")
+    )
+    static let separateMessage = SpaceQuestionLabel(
+        tag: 1,
+        name: "separateMessage",
+        text: LocalizedStringResource("%@ will use sign-ins and extensions of its own. It keeps its tabs.")
+    )
+    static let separateConfirm = SpaceQuestionLabel(
+        tag: 2,
+        name: "separateConfirm",
+        text: LocalizedStringResource("Separate")
+    )
+    static let joinTitle = SpaceQuestionLabel(
+        tag: 3,
+        name: "joinTitle",
+        text: LocalizedStringResource("Make “%@” a Sub-Space of “%@”?")
+    )
+    static let joinMessage = SpaceQuestionLabel(
+        tag: 4,
+        name: "joinMessage",
+        text: LocalizedStringResource("%@ will use %@’s sign-ins, history and extensions. Its own sign-ins and website data stay on this device and come back if you separate it.")
+    )
+    static let joinConfirm = SpaceQuestionLabel(
+        tag: 5,
+        name: "joinConfirm",
+        text: LocalizedStringResource("Make Sub-Space")
+    )
+    static let groupUpdateNotice = SpaceQuestionLabel(
+        tag: 6,
+        name: "groupUpdateNotice",
+        text: LocalizedStringResource("Update Crest on your other devices to share sign-ins there.")
+    )
+    static let deleteSpaceTitle = SpaceQuestionLabel(
+        tag: 7,
+        name: "deleteSpaceTitle",
+        text: LocalizedStringResource("Delete “%@”?")
+    )
+    static let deleteSubSpaceMessage = SpaceQuestionLabel(
+        tag: 8,
+        name: "deleteSubSpaceMessage",
+        text: LocalizedStringResource("Deletes its tabs. %@’s sign-ins, history, passwords and extensions stay.")
+    )
+    static let deleteSubSpaceConfirm = SpaceQuestionLabel(
+        tag: 9,
+        name: "deleteSubSpaceConfirm",
+        text: LocalizedStringResource("Delete Sub-Space")
+    )
+    static let deleteStandaloneMessage = SpaceQuestionLabel(
+        tag: 10,
+        name: "deleteStandaloneMessage",
+        text: LocalizedStringResource("This permanently removes this Space’s browser data from Crest. Downloaded files you already saved are kept.")
+    )
+    static let deleteStandaloneConfirm = SpaceQuestionLabel(
+        tag: 11,
+        name: "deleteStandaloneConfirm",
+        text: LocalizedStringResource("Delete Space and Data")
+    )
+    static let deleteGroupTitle = SpaceQuestionLabel(
+        tag: 12,
+        name: "deleteGroupTitle",
+        text: LocalizedStringResource("Delete “%@” and its %lld Sub-Spaces?")
+    )
+    static let deleteGroupMessage = SpaceQuestionLabel(
+        tag: 13,
+        name: "deleteGroupMessage",
+        text: LocalizedStringResource("This permanently removes their tabs and browser data from Crest. Downloaded files you already saved are kept.")
+    )
+    static let deleteGroupConfirm = SpaceQuestionLabel(
+        tag: 14,
+        name: "deleteGroupConfirm",
+        text: LocalizedStringResource("Delete Spaces and Data")
+    )
+    static let deletePrimaryMessage = SpaceQuestionLabel(
+        tag: 15,
+        name: "deletePrimaryMessage",
+        text: LocalizedStringResource("Choose the Space that keeps %@’s sign-ins, history, passwords and pinned tabs.")
+    )
+    static let deletePrimaryConfirm = SpaceQuestionLabel(
+        tag: 16,
+        name: "deletePrimaryConfirm",
+        text: LocalizedStringResource("Delete %@")
+    )
+    static let unlockReason = SpaceQuestionLabel(
+        tag: 17,
+        name: "unlockReason",
+        text: LocalizedStringResource("Authenticate to unlock the %@ Space in Crest.")
+    )
+    static let lockChangeFailed = SpaceQuestionLabel(
+        tag: 18,
+        name: "lockChangeFailed",
+        text: LocalizedStringResource("Couldn’t change the lock on “%@”")
+    )
+    static let spaceRelocked = SpaceQuestionLabel(
+        tag: 19,
+        name: "spaceRelocked",
+        text: LocalizedStringResource("“%@” locked again. Try again.")
+    )
+
+    static let all: [SpaceQuestionLabel] = [
+        separateTitle,
+        separateMessage,
+        separateConfirm,
+        joinTitle,
+        joinMessage,
+        joinConfirm,
+        groupUpdateNotice,
+        deleteSpaceTitle,
+        deleteSubSpaceMessage,
+        deleteSubSpaceConfirm,
+        deleteStandaloneMessage,
+        deleteStandaloneConfirm,
+        deleteGroupTitle,
+        deleteGroupMessage,
+        deleteGroupConfirm,
+        deletePrimaryMessage,
+        deletePrimaryConfirm,
+        unlockReason,
+        lockChangeFailed,
+        spaceRelocked
+    ]
+
+    static func named(_ name: String?) -> SpaceQuestionLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceQuestionLabel, rhs: SpaceQuestionLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
