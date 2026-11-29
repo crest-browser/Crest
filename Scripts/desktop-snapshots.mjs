@@ -1436,12 +1436,66 @@ class SceneCatalog {
                 await page.clickSelector('button[title="Archive, History, and Downloads"]');
                 await page.waitForSelector('button[aria-label="History"][aria-pressed]');
                 await page.clickSelector('button[aria-label="History"][aria-pressed]');
-                await page.waitForSelector('section[aria-label="History"]');
+                await page.waitForCondition(
+                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    5000,
+                    "populated history list",
+                );
+            }),
+
+            new Scene("utility-history-search", ColorScheme.light, async (page) => {
+                await page.clickSelector('section[aria-label="History"] .utility-search-input');
+                await page.type("beta");
+                await page.waitForCondition(
+                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length === 1`,
+                    5000,
+                    "filtered history search result",
+                );
+            }),
+
+            new Scene("utility-history-filter-menu", ColorScheme.light, async (page) => {
+                await page.clickSelector('section[aria-label="History"] .utility-search-clear');
+                await page.waitForCondition(
+                    `document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    5000,
+                    "restored history list",
+                );
+                await page.waitUntilIdle();
+                await page.clickSelector('section[aria-label="History"] button[aria-label="Filter History"]');
+                await page.waitForMenu(1);
+            }),
+
+            new Scene("utility-history-filtered", ColorScheme.light, async (page) => {
+                await page.clickMenuItem("Today");
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "filter menu close");
+                await page.waitForCondition(
+                    `document.querySelector('section[aria-label="History"] button[aria-label="Filter History"]')?.getAttribute("aria-description") === "Today"` +
+                        ` && document.querySelectorAll('section[aria-label="History"] .utility-row').length >= 3`,
+                    5000,
+                    "history filtered to Today",
+                );
+                await page.focusWindow();
             }),
 
             new Scene("utility-archive", ColorScheme.light, async (page) => {
                 await page.clickSelector('button[aria-label="Archive"][aria-pressed]');
-                await page.waitForSelector('section[aria-label="Archive"]');
+                await page.waitForCondition(
+                    `document.querySelectorAll('section[aria-label="Archive"] .utility-row').length >= 1`,
+                    5000,
+                    "populated archive list",
+                );
+            }),
+
+            new Scene("utility-archive-filtered", ColorScheme.light, async (page) => {
+                await page.clickSelector('section[aria-label="Archive"] button[aria-label="Filter Archive"]');
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Automatically Cleaned");
+                await page.waitForCondition(`!document.querySelector('[role="menu"]')`, 5000, "archive filter menu close");
+                await page.waitForCondition(
+                    `Boolean(document.querySelector('section[aria-label="Archive"] .utility-empty'))`,
+                    5000,
+                    "archive filtered empty state",
+                );
             }),
 
             new Scene("utility-downloads", ColorScheme.light, async (page) => {
