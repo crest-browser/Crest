@@ -252,6 +252,8 @@ export default {
             invalidTopLevelRegion: "Use // #region Types for a file-level region (found '{{name}}').",
             typesRegionAfterClass: "Move // #region Types before the first class in the file.",
             invalidTypesRegionMember: "Keep only interfaces, type aliases, and enums inside // #region Types.",
+            functionField:
+                "Declare '{{name}}' as a method. A field that holds a function is behavior kept among the variables.",
         },
     },
     create(context) {
@@ -393,6 +395,17 @@ export default {
                 });
 
                 for (const member of node.body) {
+                    if (
+                        member.type === "PropertyDefinition" &&
+                        member.value &&
+                        (member.value.type === "ArrowFunctionExpression" || member.value.type === "FunctionExpression")
+                    ) {
+                        context.report({
+                            node: member,
+                            messageId: "functionField",
+                            data: { name: sourceCode.getText(member.key) },
+                        });
+                    }
                     const owner = analyzed.find(
                         (region) => member.range[0] >= region.start && member.range[1] <= region.end,
                     );

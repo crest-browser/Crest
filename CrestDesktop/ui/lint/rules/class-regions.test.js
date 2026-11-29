@@ -173,6 +173,23 @@ export abstract class Widget {
     ],
     invalid: [
         {
+            name: "a field that holds a function",
+            code: `export class Handlers {
+    // #region Variables
+
+    private count = 0;
+    public readonly begin = (event: PointerEvent): void => {
+        this.count = event.clientX;
+    };
+    public static readonly make = function (): Handlers {
+        return new Handlers();
+    };
+
+    // #endregion
+}`,
+            errors: [{ messageId: "functionField" }, { messageId: "functionField" }, { messageId: "wrongRegion" }],
+        },
+        {
             name: "members outside any region",
             code: `export class Unsectioned {
     public value = 1;

@@ -14,7 +14,7 @@
       "count": 11
     },
     "crest/no-module-functions": {
-      "count": 9
+      "count": 11
     },
     "crest/no-string-comparison": {
       "count": 9
@@ -75,7 +75,7 @@
       "count": 7
     },
     "crest/no-module-functions": {
-      "count": 4
+      "count": 6
     },
     "crest/no-string-comparison": {
       "count": 1
@@ -126,7 +126,7 @@
       "count": 8
     },
     "crest/class-regions": {
-      "count": 17
+      "count": 18
     },
     "crest/file-names": {
       "count": 1
@@ -186,13 +186,13 @@
       "count": 14
     },
     "crest/class-regions": {
-      "count": 16
+      "count": 17
     },
     "crest/file-names": {
       "count": 1
     },
     "crest/no-module-functions": {
-      "count": 5
+      "count": 6
     },
     "crest/no-string-comparison": {
       "count": 1
@@ -476,7 +476,7 @@
       "count": 3
     },
     "crest/class-regions": {
-      "count": 4
+      "count": 5
     },
     "crest/file-names": {
       "count": 1
@@ -1565,7 +1565,7 @@
       "count": 6
     },
     "crest/class-regions": {
-      "count": 15
+      "count": 16
     },
     "crest/file-names": {
       "count": 1
@@ -1612,7 +1612,7 @@
       "count": 1
     },
     "crest/class-regions": {
-      "count": 20
+      "count": 21
     },
     "crest/file-names": {
       "count": 1
@@ -1885,7 +1885,7 @@
   },
   "app/src/shell/split-drop.ts": {
     "crest/no-module-functions": {
-      "count": 3
+      "count": 4
     }
   },
   "app/src/shortcuts.ts": {
@@ -1902,7 +1902,7 @@
       "count": 1
     },
     "crest/no-module-functions": {
-      "count": 8
+      "count": 9
     },
     "no-restricted-syntax": {
       "count": 7
@@ -2056,7 +2056,7 @@
       "count": 9
     },
     "crest/class-regions": {
-      "count": 14
+      "count": 15
     },
     "crest/file-names": {
       "count": 1
@@ -2125,7 +2125,7 @@
       "count": 7
     },
     "crest/no-module-functions": {
-      "count": 34
+      "count": 35
     },
     "crest/no-string-comparison": {
       "count": 1
@@ -2145,13 +2145,13 @@
       "count": 3
     },
     "crest/class-regions": {
-      "count": 91
+      "count": 93
     },
     "crest/file-names": {
       "count": 1
     },
     "crest/no-module-functions": {
-      "count": 15
+      "count": 16
     },
     "crest/no-string-comparison": {
       "count": 11
@@ -2261,7 +2261,7 @@
       "count": 3
     },
     "crest/no-module-functions": {
-      "count": 11
+      "count": 15
     },
     "crest/no-string-comparison": {
       "count": 8
@@ -2301,7 +2301,7 @@
       "count": 1
     },
     "crest/no-module-functions": {
-      "count": 2
+      "count": 3
     }
   },
   "packages/core-client/src/crest-core.ts": {

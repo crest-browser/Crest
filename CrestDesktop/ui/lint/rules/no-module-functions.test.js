@@ -17,6 +17,16 @@ const tester = new RuleTester({
 tester.run("crest/no-module-functions", rule, {
     valid: [
         {
+            name: "plain data tables and declarations stay",
+            filename: "app/src/SidebarWidths.ts",
+            code: `export const widths = { minimum: 220, maximum: 420 } as const;
+export const names = ["a", "b"];
+export interface Width {
+    readonly value: number;
+}
+export class SidebarWidths {}`,
+        },
+        {
             filename: "app/src/SidebarResize.ts",
             code: `export class SidebarResize {
     public run(): void {
@@ -52,6 +62,36 @@ export const run = () => flag;`,
         },
     ],
     invalid: [
+        {
+            name: "an object of closures at module scope",
+            filename: "app/src/commands.ts",
+            code: `export const handlers = {
+    open(): number {
+        return 1;
+    },
+    close: (): number => 2,
+};`,
+            errors: [{ messageId: "noModuleClosureTable" }],
+        },
+        {
+            name: "an array of closures, and closures nested in a table",
+            filename: "app/src/steps.ts",
+            code: `const steps = [(): number => 1, (): number => 2];
+export const pages = { first: { build: (): number => 1 } } as const;`,
+            errors: [{ messageId: "noModuleClosureTable" }, { messageId: "noModuleClosureTable" }],
+        },
+        {
+            name: "statements that run at module scope",
+            filename: "app/src/resize.ts",
+            code: `const size = { width: 0 };
+window.addEventListener("resize", () => {
+    size.width = innerWidth;
+});
+if (size.width > 0) {
+    console.log(size.width);
+}`,
+            errors: [{ messageId: "noModuleStatement" }, { messageId: "noModuleStatement" }],
+        },
         {
             filename: "app/src/actions.ts",
             code: `export function doWork(): void {}`,
