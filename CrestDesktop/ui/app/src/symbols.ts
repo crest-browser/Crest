@@ -154,6 +154,8 @@ import {
 } from "@lucide/svelte";
 import type { Component } from "svelte";
 
+import { DrawnSymbol } from "./DrawnSymbols/DrawnSymbol";
+
 /** An icon the interface ships, drawn at a size and stroke. */
 export type LucideIcon = Component<IconProps>;
 
@@ -382,8 +384,8 @@ export const symbols: Readonly<Record<string, LucideIcon>> = {
     "2.circle": Combine,
 };
 
-/** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself. */
-export const drawnSymbols: readonly string[] = ["lock.fill", "lock.open.fill", "slider.horizontal.3"];
+/** The SF Symbols drawn to their own shapes, which `SymbolIcon` draws itself (`DrawnSymbol`). */
+export const drawnSymbols: readonly string[] = DrawnSymbol.all.map((symbol) => symbol.name);
 
 /** Every SF Symbol name this interface draws, which a Space's icon may wear. */
 export const symbolNames: readonly string[] = [...new Set([...Object.keys(symbols), ...drawnSymbols])].sort();
