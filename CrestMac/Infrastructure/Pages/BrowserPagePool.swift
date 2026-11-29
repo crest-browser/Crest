@@ -739,8 +739,9 @@ final class BrowserPagePool:
     /// An engine that focuses a page it shows, as Chromium does, gives the
     /// Peek the keyboard when it opens.
     func returnFocus(fromPeek peek: BrowserPage) {
-        guard let page = activePage, page !== peek,
-            let responder = peek.nativeView.window?.firstResponder as? NSView,
+        guard let page = activePage, page !== peek else { return }
+        if page.engineAdapter.restorePresentation(replacing: peek.engineAdapter) { return }
+        guard let responder = peek.nativeView.window?.firstResponder as? NSView,
             responder.isDescendant(of: peek.nativeView)
         else { return }
         page.focusRestoration.requestPageFocus(displacing: peek.nativeView)

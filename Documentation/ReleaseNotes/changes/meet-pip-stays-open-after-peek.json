@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "meet-pip-stays-open-after-peek",
+      "category": "fixed",
+      "platforms": [
+        "mac"
+      ],
+      "message": "Closing an unrelated Peek keeps Google Meet’s Picture-in-Picture window open. Thanks to Shaheer Sarfaraz (@DaKheera47)."
+    }
+  ]
+}

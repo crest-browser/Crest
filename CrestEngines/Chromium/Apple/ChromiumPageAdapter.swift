@@ -94,6 +94,12 @@
 
         /// Chromium's page view takes focus through its own responder chain.
         func install(_ focusRestoration: BrowserWebFocusRestorationController) {}
+
+        func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool {
+            guard let peek = peek as? ChromiumPageAdapter else { return false }
+            return native.restorePresentation(replacing: peek.native)
+        }
+
         /// The engine presents a person's input as `PageInteracted`.
         func monitorUserActivity(for page: BrowserPage) {}
         /// Chromium styles visited links from its own history.

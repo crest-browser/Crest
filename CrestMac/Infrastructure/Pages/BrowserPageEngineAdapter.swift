@@ -47,6 +47,8 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
 
     /// Lets the engine view take part in restoring the page's editing focus.
     func install(_ focusRestoration: BrowserWebFocusRestorationController)
+    /// Restores the engine's active page before the Peek it showed is removed.
+    func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool
     /// Starts reporting the person's input in the page as `.userActivity`.
     func monitorUserActivity(for page: BrowserPage)
     func styleVisitedLinks(history: [HistoryEntryState]) async
@@ -54,6 +56,10 @@ protocol BrowserPageEngineAdapter: EngineHostedPage {
     /// engine, so bridges the adapter runs inside the page follow it.
     func sitePermissionDidChange(_ permission: SitePermission, on page: BrowserPage)
     func setPrivateBrowsing(_ isPrivate: Bool)
+}
+
+extension BrowserPageEngineAdapter {
+    func restorePresentation(replacing peek: any BrowserPageEngineAdapter) -> Bool { false }
 }
 
 /// The page's PiP lifecycle follows tab presentation, regardless of which
