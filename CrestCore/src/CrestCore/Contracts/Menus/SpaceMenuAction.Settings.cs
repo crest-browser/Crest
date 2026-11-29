@@ -46,7 +46,7 @@ public sealed partial class SpaceMenuAction {
     /// holds, so the Space has a primary then.
     public static readonly SpaceMenuAction SeparateFromPrimary = Requesting(name: "separateFromPrimary",
         MenuLabel.SeparateFromSpace, symbol: "rectangle.portrait.and.arrow.right",
-        scope => new ConfirmSeparateSpace(scope.Space.Id),
+        scope => scope.Session.GroupOf(scope.Space.Id)?.SeparationQuestion(scope.WorkspaceId, scope.Space),
         offers: IsSubSpace, enables: scope => scope.Allows(new SeparateSpace(scope.WorkspaceId, scope.Space.Id)),
         title: scope =>
             MenuLabel.SeparateFromSpace.WithName(scope.Session.Space(scope.Space.PrimaryId!.Value)?.Settings.Name ?? ""));
@@ -60,14 +60,16 @@ public sealed partial class SpaceMenuAction {
 
     /// Lets the Space open freely again, once the device owner authenticates:
     /// the platform runs the unlock exchange (`BeginUnlockingSpace`,
-    /// `FinishUnlockingSpace`) and then sets the Space's access open.
+    /// `FinishUnlockingSpace`) and then sends the intent the action carries.
     public static readonly SpaceMenuAction TurnLockOff = Requesting(name: "turnLockOff", MenuLabel.LockSpace, symbol: "lock",
-        scope => new BeginSpaceLockRemoval(scope.Space.Id),
+        scope => scope.Space.LockRemoval(scope.WorkspaceId),
         offers: scope => scope.Workspace.Kind.LocksSpaces && scope.Space.Settings.RequiresAuthentication);
 
     /// Asks the person to confirm deleting the Space, while another stays.
     public static readonly SpaceMenuAction Delete = Requesting(name: "delete", MenuLabel.DeleteSpace, symbol: "trash",
-        scope => new ConfirmDeleteSpace(scope.Space.Id), offers: _ => true,
+        (scope, turn) => scope.Session.GroupOf(scope.Space.Id)?.DeletionQuestion(scope.WorkspaceId,
+            scope.WindowId ?? Guid.Empty, scope.Space, turn.App.Ids.Next()),
+        offers: _ => true,
         enables: scope => scope.Session.StayingSpaces.Count > 1 && !scope.IsDeleting
             && scope.Allows(new BeginDeletingSpace(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, scope.Space.Id,
                 MenuSpace.CheckIds.Next())),
@@ -76,10 +78,12 @@ public sealed partial class SpaceMenuAction {
     /// Asks the person to confirm deleting a primary with its Sub-Spaces,
     /// while a Space outside its group stays.
     public static readonly SpaceMenuAction DeleteWithSubSpaces = Requesting(name: "deleteWithSubSpaces",
-        MenuLabel.DeleteSpaceAndSubSpaces, symbol: "trash", scope => new ConfirmDeleteSpaceWithSubSpaces(scope.Space.Id),
+        MenuLabel.DeleteSpaceAndSubSpaces, symbol: "trash",
+        (scope, _) => scope.Session.GroupOf(scope.Space.Id)?.GroupDeletionQuestion(scope.WorkspaceId,
+            scope.WindowId ?? Guid.Empty),
         offers: scope => scope.Session.Leads(scope.Space.Id),
         enables: scope => !scope.IsDeleting
-            && (scope.Session.GroupOf(scope.Space.Id)?.Members.Count ?? 0) < scope.Session.StayingSpaces.Count,
+            && scope.Allows(new BeginDeletingSpaceGroup(scope.WorkspaceId, scope.WindowId ?? Guid.Empty, scope.Space.Id)),
         title: scope => MenuLabel.DeleteSpaceAndSubSpaces.WithName(scope.Space.Settings.Name), isDestructive: true);
 
     /// Puts the Space back in the look of the house or scheme it started

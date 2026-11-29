@@ -237,23 +237,54 @@ public sealed record ConfirmDeleteFolder(Guid SpaceId, Guid FolderId) : Platform
 /// Prompts the person to confirm clearing browsing history for `SpaceId`.
 public sealed record ConfirmClearHistory(Guid SpaceId) : PlatformAction;
 
-/// Prompts the person to confirm separating `SpaceId` from its Space group.
-public sealed record ConfirmSeparateSpace(Guid SpaceId) : PlatformAction;
+/// A Sub-Space that may take over a deleted primary's group, with the concrete
+/// intent the platform sends unchanged when the person chooses it.
+public sealed record SpaceDeletionSuccessor(Guid SpaceId, string Name, Intent Intent);
+
+/// Prompts the person to confirm separating `SpaceId` from its Space group,
+/// unlocking `UnlockingSpaceIds` first and then sending `Question`'s intent.
+public sealed record ConfirmSeparateSpace(
+    Guid SpaceId,
+    IReadOnlyList<Guid> UnlockingSpaceIds,
+    SettingsConfirmedCommit Question) : PlatformAction;
 
 /// Prompts the person to confirm joining `SpaceId` into the Space group led by
-/// `DestinationPrimaryId`.
-public sealed record ConfirmJoinSpaceGroup(Guid SpaceId, Guid DestinationPrimaryId) : PlatformAction;
+/// `DestinationPrimaryId`, unlocking `UnlockingSpaceIds` first, sending
+/// `Question`'s intent, and showing `UpdateNotice` on the device's first group.
+public sealed record ConfirmJoinSpaceGroup(
+    Guid SpaceId,
+    Guid DestinationPrimaryId,
+    IReadOnlyList<Guid> UnlockingSpaceIds,
+    SettingsConfirmedCommit Question,
+    SettingsText UpdateNotice) : PlatformAction;
 
-/// Prompts the person to confirm deleting `SpaceId`.
-public sealed record ConfirmDeleteSpace(Guid SpaceId) : PlatformAction;
+/// Prompts the person to confirm deleting `SpaceId`, unlocking
+/// `UnlockingSpaceIds` first when it hands a group over, and sending
+/// `Question`'s intent — or the chosen successor's intent from `Successors`
+/// when a primary with Sub-Spaces goes alone.
+public sealed record ConfirmDeleteSpace(
+    Guid SpaceId,
+    IReadOnlyList<Guid> UnlockingSpaceIds,
+    SettingsConfirmedCommit Question,
+    IReadOnlyList<SpaceDeletionSuccessor> Successors) : PlatformAction;
 
-/// Prompts the person to confirm deleting `SpaceId` along with its sub-Spaces.
-public sealed record ConfirmDeleteSpaceWithSubSpaces(Guid SpaceId) : PlatformAction;
+/// Prompts the person to confirm deleting `SpaceId` along with its Sub-Spaces,
+/// then sending `Question`'s intent.
+public sealed record ConfirmDeleteSpaceWithSubSpaces(
+    Guid SpaceId,
+    SettingsConfirmedCommit Question) : PlatformAction;
 
 /// Starts the platform's device-owner authentication exchange
-/// (`BeginUnlockingSpace` / `FinishUnlockingSpace`) to unlock `SpaceId` and
-/// then set its access policy to `SpaceAccessPolicy.Open`.
-public sealed record BeginSpaceLockRemoval(Guid SpaceId) : PlatformAction;
+/// (`BeginUnlockingSpace` / `FinishUnlockingSpace`) showing `Reason` to unlock
+/// `SpaceId`, then sends `Intent`. Shows `RelockedMessage` when the Space
+/// relocked during authentication, or `FailureMessage` when changing the lock
+/// fails.
+public sealed record BeginSpaceLockRemoval(
+    Guid SpaceId,
+    SettingsText Reason,
+    SettingsText FailureMessage,
+    SettingsText RelockedMessage,
+    Intent Intent) : PlatformAction;
 
 #endregion
 

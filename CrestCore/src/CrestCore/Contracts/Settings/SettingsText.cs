@@ -41,4 +41,16 @@ public sealed record SettingsNewTabPositionText(NewTabPosition Position) : Setti
 /// Where a closed pinned or saved tab opens, `SavedTabClosePolicy.Title`.
 public sealed record SettingsClosePolicyText(SavedTabClosePolicy Policy) : SettingsText;
 
+/// Plain words from a `SpaceQuestionLabel`, such as a confirmation button.
+public sealed record SettingsSpaceQuestionText(SpaceQuestionLabel Label) : SettingsText;
+
+/// Words from a `SpaceQuestionLabel` naming one Space.
+public sealed record SettingsSpaceQuestionNamedText(SpaceQuestionLabel Label, string Argument) : SettingsText;
+
+/// Words from a `SpaceQuestionLabel` naming two Spaces.
+public sealed record SettingsSpaceQuestionPairText(SpaceQuestionLabel Label, string First, string Second) : SettingsText;
+
+/// Words from a `SpaceQuestionLabel` naming a Space and counting its Sub-Spaces.
+public sealed record SettingsSpaceQuestionCountText(SpaceQuestionLabel Label, string Argument, int Count) : SettingsText;
+
 #endregion

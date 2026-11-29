@@ -135,11 +135,20 @@ public sealed partial class SpaceMenuAction {
 
     /// A row that asks the platform for the action `action` makes, enabled
     /// when `enables` holds.
-    private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol, Func<MenuSpace, PlatformAction> action,
+    private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol, Func<MenuSpace, PlatformAction?> action,
         Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null, Func<MenuSpace, MenuTitle>? title = null,
         bool isDestructive = false) =>
-        new(name, label, symbol, offers, enables ?? (_ => true), (scope, turn) => turn.Request(action(scope)), title,
-            isDestructive);
+        Requesting(name, label, symbol, (scope, _) => action(scope), offers, enables, title, isDestructive);
+
+    /// A row that asks the platform for the action `action` makes in the turn
+    /// it was chosen in, enabled when `enables` holds, doing nothing when
+    /// `action` returns null.
+    private static SpaceMenuAction Requesting(string name, MenuLabel label, string symbol,
+        Func<MenuSpace, MenuTurn, PlatformAction?> action, Func<MenuSpace, bool> offers, Func<MenuSpace, bool>? enables = null,
+        Func<MenuSpace, MenuTitle>? title = null, bool isDestructive = false) =>
+        new(name, label, symbol, offers, enables ?? (_ => true), (scope, turn) => {
+            if (action(scope, turn) is { } requested) turn.Request(requested);
+        }, title, isDestructive);
 
     /// A row that moves the Space one place by `step` in the workspace's
     /// order, enabled while it can move that way.
