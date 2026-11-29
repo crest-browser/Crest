@@ -360,6 +360,8 @@ const appliers: ChangeAppliers = {
     OfferedWindowAdopted: unread,
     PageRehosted: unread,
     PageUnloaded: unread,
+    // A later package delivers requested platform actions to the matching window performer.
+    PlatformActionRequested: unread,
     QuitWithDownloadsAsked: unread,
     Saved: unread,
     SessionAdopted: unread,

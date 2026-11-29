@@ -161,6 +161,7 @@ enum Change: Equatable, Sendable {
     case pageRemoved(PageRemoved)
     case pageUnloaded(PageUnloaded)
     case permissionAsked(PermissionAsked)
+    case platformActionRequested(PlatformActionRequested)
     case promptSettled(PromptSettled)
     case quitWithDownloadsAsked(QuitWithDownloadsAsked)
     case releaseNotesDue(ReleaseNotesDue)
@@ -382,6 +383,11 @@ enum Change: Equatable, Sendable {
     /// The `PermissionAsked` this change carries, or nil for another member.
     var permissionAsked: PermissionAsked? {
         if case .permissionAsked(let value) = self { value } else { nil }
+    }
+
+    /// The `PlatformActionRequested` this change carries, or nil for another member.
+    var platformActionRequested: PlatformActionRequested? {
+        if case .platformActionRequested(let value) = self { value } else { nil }
     }
 
     /// The `PromptSettled` this change carries, or nil for another member.
@@ -2012,6 +2018,7 @@ extension MenuRow {
 /// A `PlatformAction` value carried by the core.
 enum PlatformAction: Equatable, Sendable {
     case addFolderToSidebarSelection(AddFolderToSidebarSelection)
+    case addPageToHomeScreen(AddPageToHomeScreen)
     case addTabToSidebarSelection(AddTabToSidebarSelection)
     case applyPageZoom(ApplyPageZoom)
     case beginFolderRename(BeginFolderRename)
@@ -2019,6 +2026,8 @@ enum PlatformAction: Equatable, Sendable {
     case beginSplitGroupRename(BeginSplitGroupRename)
     case beginTabRename(BeginTabRename)
     case checkForUpdates(CheckForUpdates)
+    case chooseUtilityFilter(ChooseUtilityFilter)
+    case chooseUtilitySurface(ChooseUtilitySurface)
     case clearSidebarSelection(ClearSidebarSelection)
     case closeHostWindow(CloseHostWindow)
     case closePrivateBrowsing(ClosePrivateBrowsing)
@@ -2029,11 +2038,14 @@ enum PlatformAction: Equatable, Sendable {
     case confirmJoinSpaceGroup(ConfirmJoinSpaceGroup)
     case confirmRemoveExtension(ConfirmRemoveExtension)
     case confirmSeparateSpace(ConfirmSeparateSpace)
+    case copyLinkMarkdown(CopyLinkMarkdown)
+    case copyLinkURLs(CopyLinkUrls)
     case copyPlainText(CopyPlainText)
     case editSpaceCrest(EditSpaceCrest)
     case exportPageAsPdf(ExportPageAsPdf)
     case findNextInPage(FindNextInPage)
     case findPreviousInPage(FindPreviousInPage)
+    case hideCompactToolbar(HideCompactToolbar)
     case openBlankWindow(OpenBlankWindow)
     case openDownloadFile(OpenDownloadFile)
     case openGettingStarted(OpenGettingStarted)
@@ -2062,8 +2074,10 @@ enum PlatformAction: Equatable, Sendable {
     case revealDownloadInFolder(RevealDownloadInFolder)
     case savePageAsWebArchive(SavePageAsWebArchive)
     case selectAllSidebarItems(SelectAllSidebarItems)
+    case shareHostPage(ShareHostPage)
     case showAbout(ShowAbout)
     case showArtworkCredits(ShowArtworkCredits)
+    case showPageQrCode(ShowPageQrCode)
     case showPasswords(ShowPasswords)
     case showRejectionNotice(ShowRejectionNotice)
     case showWebInspector(ShowWebInspector)
@@ -2077,6 +2091,7 @@ enum PlatformAction: Equatable, Sendable {
     case toggleReaderMode(ToggleReaderMode)
     case toggleSidebar(ToggleSidebar)
     case toggleTranslationToolbar(ToggleTranslationToolbar)
+    case toggleUtility(ToggleUtility)
     case translateHostPage(TranslateHostPage)
     case unloadHostTabs(UnloadHostTabs)
 }
@@ -2086,6 +2101,7 @@ enum PlatformAction: Equatable, Sendable {
 @MainActor
 protocol PlatformActionPerformer {
     func addFolderToSidebarSelection(_ value: AddFolderToSidebarSelection)
+    func addPageToHomeScreen(_ value: AddPageToHomeScreen)
     func addTabToSidebarSelection(_ value: AddTabToSidebarSelection)
     func applyPageZoom(_ value: ApplyPageZoom)
     func beginFolderRename(_ value: BeginFolderRename)
@@ -2093,6 +2109,8 @@ protocol PlatformActionPerformer {
     func beginSplitGroupRename(_ value: BeginSplitGroupRename)
     func beginTabRename(_ value: BeginTabRename)
     func checkForUpdates(_ value: CheckForUpdates)
+    func chooseUtilityFilter(_ value: ChooseUtilityFilter)
+    func chooseUtilitySurface(_ value: ChooseUtilitySurface)
     func clearSidebarSelection(_ value: ClearSidebarSelection)
     func closeHostWindow(_ value: CloseHostWindow)
     func closePrivateBrowsing(_ value: ClosePrivateBrowsing)
@@ -2103,11 +2121,14 @@ protocol PlatformActionPerformer {
     func confirmJoinSpaceGroup(_ value: ConfirmJoinSpaceGroup)
     func confirmRemoveExtension(_ value: ConfirmRemoveExtension)
     func confirmSeparateSpace(_ value: ConfirmSeparateSpace)
+    func copyLinkMarkdown(_ value: CopyLinkMarkdown)
+    func copyLinkURLs(_ value: CopyLinkUrls)
     func copyPlainText(_ value: CopyPlainText)
     func editSpaceCrest(_ value: EditSpaceCrest)
     func exportPageAsPdf(_ value: ExportPageAsPdf)
     func findNextInPage(_ value: FindNextInPage)
     func findPreviousInPage(_ value: FindPreviousInPage)
+    func hideCompactToolbar(_ value: HideCompactToolbar)
     func openBlankWindow(_ value: OpenBlankWindow)
     func openDownloadFile(_ value: OpenDownloadFile)
     func openGettingStarted(_ value: OpenGettingStarted)
@@ -2136,8 +2157,10 @@ protocol PlatformActionPerformer {
     func revealDownloadInFolder(_ value: RevealDownloadInFolder)
     func savePageAsWebArchive(_ value: SavePageAsWebArchive)
     func selectAllSidebarItems(_ value: SelectAllSidebarItems)
+    func shareHostPage(_ value: ShareHostPage)
     func showAbout(_ value: ShowAbout)
     func showArtworkCredits(_ value: ShowArtworkCredits)
+    func showPageQrCode(_ value: ShowPageQrCode)
     func showPasswords(_ value: ShowPasswords)
     func showRejectionNotice(_ value: ShowRejectionNotice)
     func showWebInspector(_ value: ShowWebInspector)
@@ -2151,6 +2174,7 @@ protocol PlatformActionPerformer {
     func toggleReaderMode(_ value: ToggleReaderMode)
     func toggleSidebar(_ value: ToggleSidebar)
     func toggleTranslationToolbar(_ value: ToggleTranslationToolbar)
+    func toggleUtility(_ value: ToggleUtility)
     func translateHostPage(_ value: TranslateHostPage)
     func unloadHostTabs(_ value: UnloadHostTabs)
 }
@@ -2160,6 +2184,7 @@ extension PlatformAction {
     @MainActor func perform(on performer: any PlatformActionPerformer) {
         switch self {
         case .addFolderToSidebarSelection(let value): performer.addFolderToSidebarSelection(value)
+        case .addPageToHomeScreen(let value): performer.addPageToHomeScreen(value)
         case .addTabToSidebarSelection(let value): performer.addTabToSidebarSelection(value)
         case .applyPageZoom(let value): performer.applyPageZoom(value)
         case .beginFolderRename(let value): performer.beginFolderRename(value)
@@ -2167,6 +2192,8 @@ extension PlatformAction {
         case .beginSplitGroupRename(let value): performer.beginSplitGroupRename(value)
         case .beginTabRename(let value): performer.beginTabRename(value)
         case .checkForUpdates(let value): performer.checkForUpdates(value)
+        case .chooseUtilityFilter(let value): performer.chooseUtilityFilter(value)
+        case .chooseUtilitySurface(let value): performer.chooseUtilitySurface(value)
         case .clearSidebarSelection(let value): performer.clearSidebarSelection(value)
         case .closeHostWindow(let value): performer.closeHostWindow(value)
         case .closePrivateBrowsing(let value): performer.closePrivateBrowsing(value)
@@ -2177,11 +2204,14 @@ extension PlatformAction {
         case .confirmJoinSpaceGroup(let value): performer.confirmJoinSpaceGroup(value)
         case .confirmRemoveExtension(let value): performer.confirmRemoveExtension(value)
         case .confirmSeparateSpace(let value): performer.confirmSeparateSpace(value)
+        case .copyLinkMarkdown(let value): performer.copyLinkMarkdown(value)
+        case .copyLinkURLs(let value): performer.copyLinkURLs(value)
         case .copyPlainText(let value): performer.copyPlainText(value)
         case .editSpaceCrest(let value): performer.editSpaceCrest(value)
         case .exportPageAsPdf(let value): performer.exportPageAsPdf(value)
         case .findNextInPage(let value): performer.findNextInPage(value)
         case .findPreviousInPage(let value): performer.findPreviousInPage(value)
+        case .hideCompactToolbar(let value): performer.hideCompactToolbar(value)
         case .openBlankWindow(let value): performer.openBlankWindow(value)
         case .openDownloadFile(let value): performer.openDownloadFile(value)
         case .openGettingStarted(let value): performer.openGettingStarted(value)
@@ -2210,8 +2240,10 @@ extension PlatformAction {
         case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
         case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
         case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
+        case .shareHostPage(let value): performer.shareHostPage(value)
         case .showAbout(let value): performer.showAbout(value)
         case .showArtworkCredits(let value): performer.showArtworkCredits(value)
+        case .showPageQrCode(let value): performer.showPageQrCode(value)
         case .showPasswords(let value): performer.showPasswords(value)
         case .showRejectionNotice(let value): performer.showRejectionNotice(value)
         case .showWebInspector(let value): performer.showWebInspector(value)
@@ -2225,6 +2257,7 @@ extension PlatformAction {
         case .toggleReaderMode(let value): performer.toggleReaderMode(value)
         case .toggleSidebar(let value): performer.toggleSidebar(value)
         case .toggleTranslationToolbar(let value): performer.toggleTranslationToolbar(value)
+        case .toggleUtility(let value): performer.toggleUtility(value)
         case .translateHostPage(let value): performer.translateHostPage(value)
         case .unloadHostTabs(let value): performer.unloadHostTabs(value)
         }
@@ -2271,6 +2304,7 @@ extension Change {
         case .pageRemoved(let change): change.apply(to: state)
         case .pageUnloaded(let change): change.apply(to: state)
         case .permissionAsked(let change): change.apply(to: state)
+        case .platformActionRequested(let change): change.apply(to: state)
         case .promptSettled(let change): change.apply(to: state)
         case .quitWithDownloadsAsked(let change): change.apply(to: state)
         case .releaseNotesDue(let change): change.apply(to: state)
@@ -2356,6 +2390,7 @@ extension Change {
         case .pageRemoved(let change): change.apply(to: core, in: &batch)
         case .pageUnloaded(let change): change.apply(to: core, in: &batch)
         case .permissionAsked(let change): change.apply(to: core, in: &batch)
+        case .platformActionRequested(let change): change.apply(to: core, in: &batch)
         case .promptSettled(let change): change.apply(to: core, in: &batch)
         case .quitWithDownloadsAsked(let change): change.apply(to: core, in: &batch)
         case .releaseNotesDue(let change): change.apply(to: core, in: &batch)
@@ -2441,6 +2476,7 @@ extension Change {
         case .pageRemoved(let change): change.note(in: &receipts)
         case .pageUnloaded(let change): change.note(in: &receipts)
         case .permissionAsked(let change): change.note(in: &receipts)
+        case .platformActionRequested(let change): change.note(in: &receipts)
         case .promptSettled(let change): change.note(in: &receipts)
         case .quitWithDownloadsAsked(let change): change.note(in: &receipts)
         case .releaseNotesDue(let change): change.note(in: &receipts)
@@ -2527,6 +2563,10 @@ struct AddLinkRoute: Intent, LinkIntent, Equatable, Sendable {
 
     let routeID: UUID
     let destinationSpaceID: UUID
+}
+
+struct AddPageToHomeScreen: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct AddSetupSpace: Intent, SetupDraftIntent, Equatable, Sendable {
@@ -3521,6 +3561,15 @@ struct ChooseTabIcon: Intent, SessionIntent, Equatable, Sendable {
     let accent: TabIconAccent?
 }
 
+struct ChooseUtilityFilter: Equatable, Sendable {
+    let surface: UtilitySurface
+    let filter: UtilityFilter
+}
+
+struct ChooseUtilitySurface: Equatable, Sendable {
+    let surface: UtilitySurface
+}
+
 struct ClaimAgentTab: Intent, AgentIntent, Equatable, Sendable {
     let sessionID: UUID
     let tabID: UUID
@@ -3798,6 +3847,29 @@ struct ColorPalette: Equatable, Sendable {
     var colors: [BrandColor]
 }
 
+struct CommandContext: Equatable, Sendable {
+    var windowID: UUID?
+    var pageID: UUID?
+    var layoutDirection: InterfaceLayoutDirection
+    var pageFacts: CommandPageFacts?
+    var selectionRevision: Int?
+}
+
+struct CommandPageFacts: Equatable, Sendable {
+    var hasDocument: Bool
+    var currentZoom: Double?
+    var canToggleReaderMode: Bool
+    var isReaderModeActive: Bool
+    var canFindAgain: Bool
+    var canSearchUtility: Bool
+    var hasDeveloperViewport: Bool
+    var isDeveloperModeEnabled: Bool
+    var canCapture: Bool
+    var canOpenNextExtension: Bool
+    var canAddToHomeScreen: Bool
+    var canHideToolbar: Bool
+}
+
 struct ConfigureCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
     let canReachCloud: Bool
 }
@@ -3911,6 +3983,26 @@ struct ContentScriptEvaluated: Equatable, Sendable {
 }
 
 struct ContinueImport: Intent, SetupFlowIntent, Equatable, Sendable {
+}
+
+struct CopiedLink: Hashable, Sendable {
+    let cleanedURL: String
+    let markdown: String
+
+    /// The wire's initializer: the codec's alone, for values the core wrote after
+    /// normalizing them. Anything else makes one with `init(cleanedURL:markdown:)`, which normalizes.
+    init(normalized cleanedURL: String, markdown: String) {
+        self.cleanedURL = cleanedURL
+        self.markdown = markdown
+    }
+}
+
+struct CopyLinkMarkdown: Equatable, Sendable {
+    let link: CopiedLink
+}
+
+struct CopyLinkUrls: Equatable, Sendable {
+    let links: [CopiedLink]
 }
 
 struct CopyPlainText: Equatable, Sendable {
@@ -5467,6 +5559,9 @@ struct HasSidePanel: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let extensionID: String
+}
+
+struct HideCompactToolbar: Equatable, Sendable {
 }
 
 struct HidePage: PageRequest, Equatable, Sendable {
@@ -7586,12 +7681,22 @@ struct PendingUploads: Query, Equatable, Sendable {
 
 }
 
+struct PerformCommand: Intent, Equatable, Sendable {
+    let command: ShortcutCommand
+    let context: CommandContext
+}
+
 struct PerformMediaAction: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
     let document: String
     let action: MediaSessionAction
+}
+
+struct PerformSiteControlAction: Intent, Equatable, Sendable {
+    let action: SiteControlAction
+    let context: CommandContext
 }
 
 struct PermissionAsked: CoreChange, Equatable, Sendable {
@@ -7690,6 +7795,11 @@ struct PlaceImportTab: Intent, SetupFlowIntent, Equatable, Sendable {
 struct PlaceSiteControlTopAction: Intent, DevicePreferenceIntent, Equatable, Sendable {
     let action: SiteControlAction
     let slot: Int
+}
+
+struct PlatformActionRequested: CoreChange, Equatable, Sendable {
+    let windowID: UUID?
+    let action: PlatformAction
 }
 
 struct PopupBlocked: Equatable, Sendable {
@@ -8960,6 +9070,11 @@ struct SetupSummary: Equatable, Sendable {
     let unsavedPasswordCount: Int
 }
 
+struct ShareHostPage: Equatable, Sendable {
+    let pageID: UUID
+    let link: CopiedLink
+}
+
 struct ShareSourcesOffered: Equatable, Sendable {
     let pageID: UUID
     let shareID: UUID
@@ -9052,6 +9167,11 @@ struct ShowPage: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
+}
+
+struct ShowPageQrCode: Equatable, Sendable {
+    let pageID: UUID
+    let link: CopiedLink
 }
 
 struct ShowPasswords: Equatable, Sendable {
@@ -10192,6 +10312,10 @@ struct ToggleSidebar: Equatable, Sendable {
 }
 
 struct ToggleTranslationToolbar: Equatable, Sendable {
+}
+
+struct ToggleUtility: Equatable, Sendable {
+    let surface: UtilitySurface
 }
 
 struct TransientAlreadyCompleted: Equatable, Sendable {
@@ -16522,6 +16646,22 @@ struct DevicePlatform: Hashable, Sendable {
     var importsBrowsers: Bool { facts.importsBrowsers }
     var downloadDestinations: [DownloadDestination] { facts.downloadDestinations }
     var primaryDownloadDestination: DownloadDestination { facts.primaryDownloadDestination }
+    var supportsBlankWindows: Bool { facts.supportsBlankWindows }
+    var supportsQuickWindows: Bool { facts.supportsQuickWindows }
+    var supportsSystemShare: Bool { facts.supportsSystemShare }
+    var supportsTabSharing: Bool { facts.supportsTabSharing }
+    var supportsTabTidying: Bool { facts.supportsTabTidying }
+    var supportsMultipleWindows: Bool { facts.supportsMultipleWindows }
+    var supportsSplitView: Bool { facts.supportsSplitView }
+    var supportsMenuBar: Bool { facts.supportsMenuBar }
+    var supportsMenuSelectionActions: Bool { facts.supportsMenuSelectionActions }
+    var supportsCompactHeaderActions: Bool { facts.supportsCompactHeaderActions }
+    var supportsDeveloperTools: Bool { facts.supportsDeveloperTools }
+    var supportsPageCapture: Bool { facts.supportsPageCapture }
+    var supportsHardReload: Bool { facts.supportsHardReload }
+    var supportsMultipleEngines: Bool { facts.supportsMultipleEngines }
+    var supportsHomeScreenShortcuts: Bool { facts.supportsHomeScreenShortcuts }
+    var supportsCollapsibleToolbar: Bool { facts.supportsCollapsibleToolbar }
     private let facts: Facts
 
     private init(
@@ -16530,7 +16670,23 @@ struct DevicePlatform: Hashable, Sendable {
         keepsSetupDraft: Bool,
         importsBrowsers: Bool,
         downloadDestinations: [DownloadDestination],
-        primaryDownloadDestination: DownloadDestination
+        primaryDownloadDestination: DownloadDestination,
+        supportsBlankWindows: Bool,
+        supportsQuickWindows: Bool,
+        supportsSystemShare: Bool,
+        supportsTabSharing: Bool,
+        supportsTabTidying: Bool,
+        supportsMultipleWindows: Bool,
+        supportsSplitView: Bool,
+        supportsMenuBar: Bool,
+        supportsMenuSelectionActions: Bool,
+        supportsCompactHeaderActions: Bool,
+        supportsDeveloperTools: Bool,
+        supportsPageCapture: Bool,
+        supportsHardReload: Bool,
+        supportsMultipleEngines: Bool,
+        supportsHomeScreenShortcuts: Bool,
+        supportsCollapsibleToolbar: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -16538,7 +16694,23 @@ struct DevicePlatform: Hashable, Sendable {
             keepsSetupDraft: keepsSetupDraft,
             importsBrowsers: importsBrowsers,
             downloadDestinations: downloadDestinations,
-            primaryDownloadDestination: primaryDownloadDestination
+            primaryDownloadDestination: primaryDownloadDestination,
+            supportsBlankWindows: supportsBlankWindows,
+            supportsQuickWindows: supportsQuickWindows,
+            supportsSystemShare: supportsSystemShare,
+            supportsTabSharing: supportsTabSharing,
+            supportsTabTidying: supportsTabTidying,
+            supportsMultipleWindows: supportsMultipleWindows,
+            supportsSplitView: supportsSplitView,
+            supportsMenuBar: supportsMenuBar,
+            supportsMenuSelectionActions: supportsMenuSelectionActions,
+            supportsCompactHeaderActions: supportsCompactHeaderActions,
+            supportsDeveloperTools: supportsDeveloperTools,
+            supportsPageCapture: supportsPageCapture,
+            supportsHardReload: supportsHardReload,
+            supportsMultipleEngines: supportsMultipleEngines,
+            supportsHomeScreenShortcuts: supportsHomeScreenShortcuts,
+            supportsCollapsibleToolbar: supportsCollapsibleToolbar
         )
     }
 
@@ -16548,7 +16720,23 @@ struct DevicePlatform: Hashable, Sendable {
         keepsSetupDraft: false,
         importsBrowsers: true,
         downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInFinder],
-        primaryDownloadDestination: DownloadDestination.revealInFinder
+        primaryDownloadDestination: DownloadDestination.revealInFinder,
+        supportsBlankWindows: true,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTabSharing: true,
+        supportsTabTidying: true,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        supportsMenuBar: true,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: true,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false
     )
     static let mobile = DevicePlatform(
         tag: 1,
@@ -16556,7 +16744,23 @@ struct DevicePlatform: Hashable, Sendable {
         keepsSetupDraft: true,
         importsBrowsers: false,
         downloadDestinations: [DownloadDestination.quickLook, DownloadDestination.share, DownloadDestination.files],
-        primaryDownloadDestination: DownloadDestination.quickLook
+        primaryDownloadDestination: DownloadDestination.quickLook,
+        supportsBlankWindows: false,
+        supportsQuickWindows: true,
+        supportsSystemShare: true,
+        supportsTabSharing: false,
+        supportsTabTidying: false,
+        supportsMultipleWindows: true,
+        supportsSplitView: false,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: false,
+        supportsCompactHeaderActions: true,
+        supportsDeveloperTools: false,
+        supportsPageCapture: false,
+        supportsHardReload: false,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: true,
+        supportsCollapsibleToolbar: true
     )
     static let windows = DevicePlatform(
         tag: 2,
@@ -16564,7 +16768,23 @@ struct DevicePlatform: Hashable, Sendable {
         keepsSetupDraft: false,
         importsBrowsers: false,
         downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
-        primaryDownloadDestination: DownloadDestination.open
+        primaryDownloadDestination: DownloadDestination.open,
+        supportsBlankWindows: false,
+        supportsQuickWindows: false,
+        supportsSystemShare: false,
+        supportsTabSharing: false,
+        supportsTabTidying: false,
+        supportsMultipleWindows: true,
+        supportsSplitView: true,
+        supportsMenuBar: false,
+        supportsMenuSelectionActions: true,
+        supportsCompactHeaderActions: false,
+        supportsDeveloperTools: true,
+        supportsPageCapture: true,
+        supportsHardReload: true,
+        supportsMultipleEngines: false,
+        supportsHomeScreenShortcuts: false,
+        supportsCollapsibleToolbar: false
     )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
@@ -16587,19 +16807,67 @@ struct DevicePlatform: Hashable, Sendable {
         let importsBrowsers: Bool
         let downloadDestinations: [DownloadDestination]
         let primaryDownloadDestination: DownloadDestination
+        let supportsBlankWindows: Bool
+        let supportsQuickWindows: Bool
+        let supportsSystemShare: Bool
+        let supportsTabSharing: Bool
+        let supportsTabTidying: Bool
+        let supportsMultipleWindows: Bool
+        let supportsSplitView: Bool
+        let supportsMenuBar: Bool
+        let supportsMenuSelectionActions: Bool
+        let supportsCompactHeaderActions: Bool
+        let supportsDeveloperTools: Bool
+        let supportsPageCapture: Bool
+        let supportsHardReload: Bool
+        let supportsMultipleEngines: Bool
+        let supportsHomeScreenShortcuts: Bool
+        let supportsCollapsibleToolbar: Bool
 
         init(
             name: String,
             keepsSetupDraft: Bool,
             importsBrowsers: Bool,
             downloadDestinations: [DownloadDestination],
-            primaryDownloadDestination: DownloadDestination
+            primaryDownloadDestination: DownloadDestination,
+            supportsBlankWindows: Bool,
+            supportsQuickWindows: Bool,
+            supportsSystemShare: Bool,
+            supportsTabSharing: Bool,
+            supportsTabTidying: Bool,
+            supportsMultipleWindows: Bool,
+            supportsSplitView: Bool,
+            supportsMenuBar: Bool,
+            supportsMenuSelectionActions: Bool,
+            supportsCompactHeaderActions: Bool,
+            supportsDeveloperTools: Bool,
+            supportsPageCapture: Bool,
+            supportsHardReload: Bool,
+            supportsMultipleEngines: Bool,
+            supportsHomeScreenShortcuts: Bool,
+            supportsCollapsibleToolbar: Bool
         ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
             self.importsBrowsers = importsBrowsers
             self.downloadDestinations = downloadDestinations
             self.primaryDownloadDestination = primaryDownloadDestination
+            self.supportsBlankWindows = supportsBlankWindows
+            self.supportsQuickWindows = supportsQuickWindows
+            self.supportsSystemShare = supportsSystemShare
+            self.supportsTabSharing = supportsTabSharing
+            self.supportsTabTidying = supportsTabTidying
+            self.supportsMultipleWindows = supportsMultipleWindows
+            self.supportsSplitView = supportsSplitView
+            self.supportsMenuBar = supportsMenuBar
+            self.supportsMenuSelectionActions = supportsMenuSelectionActions
+            self.supportsCompactHeaderActions = supportsCompactHeaderActions
+            self.supportsDeveloperTools = supportsDeveloperTools
+            self.supportsPageCapture = supportsPageCapture
+            self.supportsHardReload = supportsHardReload
+            self.supportsMultipleEngines = supportsMultipleEngines
+            self.supportsHomeScreenShortcuts = supportsHomeScreenShortcuts
+            self.supportsCollapsibleToolbar = supportsCollapsibleToolbar
         }
     }
 }
@@ -19158,6 +19426,49 @@ struct ImportSource: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `InterfaceLayoutDirection`. A member's wire tag is its index in `all`.
+struct InterfaceLayoutDirection: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var leftOffset: Int { facts.leftOffset }
+    var rightOffset: Int { facts.rightOffset }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, leftOffset: Int, rightOffset: Int) {
+        self.tag = tag
+        facts = Facts(name: name, leftOffset: leftOffset, rightOffset: rightOffset)
+    }
+
+    static let leftToRight = InterfaceLayoutDirection(tag: 0, name: "leftToRight", leftOffset: -1, rightOffset: 1)
+    static let rightToLeft = InterfaceLayoutDirection(tag: 1, name: "rightToLeft", leftOffset: 1, rightOffset: -1)
+
+    static let all: [InterfaceLayoutDirection] = [leftToRight, rightToLeft]
+
+    static func named(_ name: String?) -> InterfaceLayoutDirection? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: InterfaceLayoutDirection, rhs: InterfaceLayoutDirection) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let leftOffset: Int
+        let rightOffset: Int
+
+        init(name: String, leftOffset: Int, rightOffset: Int) {
+            self.name = name
+            self.leftOffset = leftOffset
+            self.rightOffset = rightOffset
+        }
+    }
+}
+
 /// The members of the core's `KeySystem`. A member's wire tag is its index in `all`.
 struct KeySystem: Hashable, Sendable {
     let tag: Int
@@ -20407,6 +20718,50 @@ struct PageSecurity: Hashable, Sendable {
             self.detail = detail
             self.isSecure = isSecure
             self.isHazardous = isHazardous
+        }
+    }
+}
+
+/// The members of the core's `PageZoomStep`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `nextFactor`.
+struct PageZoomStep: Hashable, Sendable {
+    static let tolerance = 0.001
+
+    let tag: Int
+    var name: String { facts.name }
+    var appliesWhenUnchanged: Bool { facts.appliesWhenUnchanged }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, appliesWhenUnchanged: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, appliesWhenUnchanged: appliesWhenUnchanged)
+    }
+
+    static let `in` = PageZoomStep(tag: 0, name: "in", appliesWhenUnchanged: false)
+    static let out = PageZoomStep(tag: 1, name: "out", appliesWhenUnchanged: false)
+    static let reset = PageZoomStep(tag: 2, name: "reset", appliesWhenUnchanged: true)
+
+    static let all: [PageZoomStep] = [`in`, out, reset]
+
+    static func named(_ name: String?) -> PageZoomStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PageZoomStep, rhs: PageZoomStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let appliesWhenUnchanged: Bool
+
+        init(name: String, appliesWhenUnchanged: Bool) {
+            self.name = name
+            self.appliesWhenUnchanged = appliesWhenUnchanged
         }
     }
 }
@@ -23362,7 +23717,7 @@ struct SetupStep: Hashable, Sendable {
 }
 
 /// The members of the core's `ShortcutCommand`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `availableWhen`.
+/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `perform`.
 struct ShortcutCommand: Hashable, Sendable {
     enum Kinds: Sendable {
         case newWindow
@@ -23451,6 +23806,11 @@ struct ShortcutCommand: Hashable, Sendable {
     var isOptionAlternate: Bool { facts.isOptionAlternate }
     var isReservedFromPages: Bool { facts.isReservedFromPages }
     var defaultPreference: ShortcutPreference { facts.defaultPreference }
+    var actsOnPage: Bool { facts.actsOnPage }
+    var managesPalette: Bool { facts.managesPalette }
+    var waitsInPaletteUntilAvailable: Bool { facts.waitsInPaletteUntilAvailable }
+    var recentTabDirection: AdjacentDirection? { facts.recentTabDirection }
+    var runsWithoutWindow: Bool { facts.runsWithoutWindow }
     private let facts: Facts
 
     private init(
@@ -23470,7 +23830,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: Bool,
         isOptionAlternate: Bool,
         isReservedFromPages: Bool,
-        defaultPreference: ShortcutPreference
+        defaultPreference: ShortcutPreference,
+        actsOnPage: Bool,
+        managesPalette: Bool,
+        waitsInPaletteUntilAvailable: Bool,
+        recentTabDirection: AdjacentDirection?,
+        runsWithoutWindow: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -23489,7 +23854,12 @@ struct ShortcutCommand: Hashable, Sendable {
             offersInPalette: offersInPalette,
             isOptionAlternate: isOptionAlternate,
             isReservedFromPages: isReservedFromPages,
-            defaultPreference: defaultPreference
+            defaultPreference: defaultPreference,
+            actsOnPage: actsOnPage,
+            managesPalette: managesPalette,
+            waitsInPaletteUntilAvailable: waitsInPaletteUntilAvailable,
+            recentTabDirection: recentTabDirection,
+            runsWithoutWindow: runsWithoutWindow
         )
     }
 
@@ -23526,7 +23896,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let newBlankWindow = ShortcutCommand(
         tag: 1,
@@ -23551,7 +23926,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let newTab = ShortcutCommand(
         tag: 2,
@@ -23586,7 +23966,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let newQuickWindow = ShortcutCommand(
         tag: 3,
@@ -23616,7 +24001,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let newPrivateWindow = ShortcutCommand(
         tag: 4,
@@ -23651,7 +24041,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let closeTabOrWindow = ShortcutCommand(
         tag: 5,
@@ -23686,7 +24081,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let closeWindow = ShortcutCommand(
         tag: 6,
@@ -23721,7 +24121,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let openLocation = ShortcutCommand(
         tag: 7,
@@ -23756,7 +24161,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: true,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let back = ShortcutCommand(
         tag: 8,
@@ -23791,7 +24201,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let forward = ShortcutCommand(
         tag: 9,
@@ -23826,7 +24241,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let reloadPage = ShortcutCommand(
         tag: 10,
@@ -23861,7 +24281,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let stopLoading = ShortcutCommand(
         tag: 11,
@@ -23896,7 +24321,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let reloadFromOrigin = ShortcutCommand(
         tag: 12,
@@ -23931,7 +24361,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSelectedTabPinned = ShortcutCommand(
         tag: 13,
@@ -23966,7 +24401,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let duplicateTab = ShortcutCommand(
         tag: 14,
@@ -23985,7 +24425,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let reopenClosedTab = ShortcutCommand(
         tag: 15,
@@ -24020,7 +24465,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let clearOtherTabs = ShortcutCommand(
         tag: 16,
@@ -24055,7 +24505,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let archiveTab = ShortcutCommand(
         tag: 17,
@@ -24090,7 +24545,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let previousTab = ShortcutCommand(
         tag: 18,
@@ -24125,7 +24585,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let nextTab = ShortcutCommand(
         tag: 19,
@@ -24160,7 +24625,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let mostRecentTab = ShortcutCommand(
         tag: 20,
@@ -24195,7 +24665,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: AdjacentDirection.next,
+        runsWithoutWindow: false
     )
     static let selectTab1 = ShortcutCommand(
         tag: 21,
@@ -24230,7 +24705,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab2 = ShortcutCommand(
         tag: 22,
@@ -24265,7 +24745,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab3 = ShortcutCommand(
         tag: 23,
@@ -24300,7 +24785,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab4 = ShortcutCommand(
         tag: 24,
@@ -24335,7 +24825,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab5 = ShortcutCommand(
         tag: 25,
@@ -24370,7 +24865,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab6 = ShortcutCommand(
         tag: 26,
@@ -24405,7 +24905,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab7 = ShortcutCommand(
         tag: 27,
@@ -24440,7 +24945,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab8 = ShortcutCommand(
         tag: 28,
@@ -24475,7 +24985,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectTab9 = ShortcutCommand(
         tag: 29,
@@ -24510,7 +25025,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let previousSpace = ShortcutCommand(
         tag: 30,
@@ -24545,7 +25065,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let nextSpace = ShortcutCommand(
         tag: 31,
@@ -24580,7 +25105,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace1 = ShortcutCommand(
         tag: 32,
@@ -24615,7 +25145,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace2 = ShortcutCommand(
         tag: 33,
@@ -24650,7 +25185,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace3 = ShortcutCommand(
         tag: 34,
@@ -24685,7 +25225,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace4 = ShortcutCommand(
         tag: 35,
@@ -24720,7 +25265,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace5 = ShortcutCommand(
         tag: 36,
@@ -24755,7 +25305,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace6 = ShortcutCommand(
         tag: 37,
@@ -24790,7 +25345,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace7 = ShortcutCommand(
         tag: 38,
@@ -24825,7 +25385,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace8 = ShortcutCommand(
         tag: 39,
@@ -24860,7 +25425,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let selectSpace9 = ShortcutCommand(
         tag: 40,
@@ -24895,7 +25465,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: false,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleReaderMode = ShortcutCommand(
         tag: 41,
@@ -24914,7 +25489,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleContentBlocking = ShortcutCommand(
         tag: 42,
@@ -24933,7 +25513,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let blockElement = ShortcutCommand(
         tag: 43,
@@ -24952,7 +25537,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showBlockedElements = ShortcutCommand(
         tag: 44,
@@ -24971,7 +25561,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let findInPage = ShortcutCommand(
         tag: 45,
@@ -25006,7 +25601,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let zoomIn = ShortcutCommand(
         tag: 46,
@@ -25041,7 +25641,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let zoomOut = ShortcutCommand(
         tag: 47,
@@ -25076,7 +25681,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let actualSize = ShortcutCommand(
         tag: 48,
@@ -25111,7 +25721,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageLink = ShortcutCommand(
         tag: 49,
@@ -25146,7 +25761,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageLinkAsMarkdown = ShortcutCommand(
         tag: 50,
@@ -25176,7 +25796,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let sharePage = ShortcutCommand(
         tag: 51,
@@ -25195,7 +25820,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let exportPDF = ShortcutCommand(
         tag: 52,
@@ -25214,7 +25844,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let saveWebArchive = ShortcutCommand(
         tag: 53,
@@ -25233,7 +25868,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let printPage = ShortcutCommand(
         tag: 54,
@@ -25268,7 +25908,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSidebar = ShortcutCommand(
         tag: 55,
@@ -25303,7 +25948,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showHistory = ShortcutCommand(
         tag: 56,
@@ -25338,7 +25988,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showArchive = ShortcutCommand(
         tag: 57,
@@ -25357,7 +26012,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showDownloads = ShortcutCommand(
         tag: 58,
@@ -25392,7 +26052,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showWebInspector = ShortcutCommand(
         tag: 59,
@@ -25427,7 +26092,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let splitWithNextTab = ShortcutCommand(
         tag: 60,
@@ -25446,7 +26116,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let focusNextSplitCard = ShortcutCommand(
         tag: 61,
@@ -25476,7 +26151,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let focusPreviousSplitCard = ShortcutCommand(
         tag: 62,
@@ -25506,7 +26186,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let removeTabFromSplit = ShortcutCommand(
         tag: 63,
@@ -25525,7 +26210,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let separateSplitTabs = ShortcutCommand(
         tag: 64,
@@ -25555,7 +26245,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let moveSplitCardLeft = ShortcutCommand(
         tag: 65,
@@ -25590,7 +26285,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let moveSplitCardRight = ShortcutCommand(
         tag: 66,
@@ -25625,7 +26325,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleDeveloperToolbar = ShortcutCommand(
         tag: 67,
@@ -25660,7 +26365,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleTranslationToolbar = ShortcutCommand(
         tag: 68,
@@ -25695,7 +26405,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let openFile = ShortcutCommand(
         tag: 69,
@@ -25714,7 +26429,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let findNext = ShortcutCommand(
         tag: 70,
@@ -25744,7 +26464,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let findPrevious = ShortcutCommand(
         tag: 71,
@@ -25774,7 +26499,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let capturePage = ShortcutCommand(
         tag: 72,
@@ -25804,7 +26534,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let mostRecentTabBackward = ShortcutCommand(
         tag: 73,
@@ -25839,7 +26574,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: true,
-        defaultPreference: ShortcutPreference.preferCrest
+        defaultPreference: ShortcutPreference.preferCrest,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: AdjacentDirection.previous,
+        runsWithoutWindow: false
     )
     static let clearSiteCookies = ShortcutCommand(
         tag: 74,
@@ -25858,7 +26598,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let clearSiteCache = ShortcutCommand(
         tag: 75,
@@ -25877,7 +26622,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let toggleSelectedTabSaved = ShortcutCommand(
         tag: 76,
@@ -25896,7 +26646,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let openNextExtension = ShortcutCommand(
         tag: 77,
@@ -25926,7 +26681,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: true
     )
     static let clearAllTabs = ShortcutCommand(
         tag: 78,
@@ -25961,7 +26721,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: true,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let collapseAllFolders = ShortcutCommand(
         tag: 79,
@@ -25980,7 +26745,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let copyPageTitle = ShortcutCommand(
         tag: 80,
@@ -25999,7 +26769,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let showPageQRCode = ShortcutCommand(
         tag: 81,
@@ -26018,7 +26793,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let openPageInPrivateWindow = ShortcutCommand(
         tag: 82,
@@ -26037,7 +26817,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.preferWebsite
+        defaultPreference: ShortcutPreference.preferWebsite,
+        actsOnPage: true,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: false,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
     static let returnToSavedAddress = ShortcutCommand(
         tag: 83,
@@ -26056,7 +26841,12 @@ struct ShortcutCommand: Hashable, Sendable {
         offersInPalette: true,
         isOptionAlternate: false,
         isReservedFromPages: false,
-        defaultPreference: ShortcutPreference.useBoth
+        defaultPreference: ShortcutPreference.useBoth,
+        actsOnPage: false,
+        managesPalette: false,
+        waitsInPaletteUntilAvailable: true,
+        recentTabDirection: nil,
+        runsWithoutWindow: false
     )
 
     static let all: [ShortcutCommand] = [
@@ -26175,6 +26965,11 @@ struct ShortcutCommand: Hashable, Sendable {
         let isOptionAlternate: Bool
         let isReservedFromPages: Bool
         let defaultPreference: ShortcutPreference
+        let actsOnPage: Bool
+        let managesPalette: Bool
+        let waitsInPaletteUntilAvailable: Bool
+        let recentTabDirection: AdjacentDirection?
+        let runsWithoutWindow: Bool
 
         init(
             kind: Kinds,
@@ -26192,7 +26987,12 @@ struct ShortcutCommand: Hashable, Sendable {
             offersInPalette: Bool,
             isOptionAlternate: Bool,
             isReservedFromPages: Bool,
-            defaultPreference: ShortcutPreference
+            defaultPreference: ShortcutPreference,
+            actsOnPage: Bool,
+            managesPalette: Bool,
+            waitsInPaletteUntilAvailable: Bool,
+            recentTabDirection: AdjacentDirection?,
+            runsWithoutWindow: Bool
         ) {
             self.kind = kind
             self.name = name
@@ -26210,6 +27010,11 @@ struct ShortcutCommand: Hashable, Sendable {
             self.isOptionAlternate = isOptionAlternate
             self.isReservedFromPages = isReservedFromPages
             self.defaultPreference = defaultPreference
+            self.actsOnPage = actsOnPage
+            self.managesPalette = managesPalette
+            self.waitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable
+            self.recentTabDirection = recentTabDirection
+            self.runsWithoutWindow = runsWithoutWindow
         }
     }
 }
@@ -26981,6 +27786,7 @@ struct SidebarRowKind: Hashable, Sendable {
 }
 
 /// The members of the core's `SiteControlAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`, `perform`.
 struct SiteControlAction: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
@@ -27116,7 +27922,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.sharePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27133,7 +27939,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.capturePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27252,7 +28058,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.splitWithNextTab,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27337,7 +28143,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.reloadFromOrigin,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -27490,7 +28296,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.toggleDeveloperToolbar,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -27507,7 +28313,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27524,7 +28330,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27541,7 +28347,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: EngineCapability.inspector,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -27558,7 +28364,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: nil,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: true
     )
