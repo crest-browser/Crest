@@ -2,16 +2,13 @@ import SwiftUI
 
 /// Setup on iPhone and iPad. The core holds the step, the manual setup, and
 /// what finishing does. The welcome, the look and the manual setup are one
-/// screen of steps beside a live preview; the tour of Crest's features and
-/// bringing tabs in on a Mac have pages of their own.
+/// screen of steps beside a live preview.
 struct MobileBrowserOnboardingView: View {
     let request: BrowserOnboardingRequest
     let browser: BrowserStore
     @Bindable var cloudSync: BrowserCloudSyncController
     @Bindable var progress: BrowserOnboardingProgressStore
     @Bindable var coordinator: BrowserOnboardingCoordinator
-    let tutorialPersonalSpace: SpaceModel
-    let tutorialWorkSpace: SpaceModel
     let spaceAccess: BrowserSpaceAccessController
     let didOpenGettingStarted: (BrowserTabRuntimeAssignment) -> Void
 
@@ -40,11 +37,7 @@ struct MobileBrowserOnboardingView: View {
         progress: BrowserOnboardingProgressStore,
         coordinator: BrowserOnboardingCoordinator,
         spaceAccess: BrowserSpaceAccessController = BrowserSpaceAccessController(),
-        didOpenGettingStarted: @escaping (BrowserTabRuntimeAssignment) -> Void = { _ in },
-        tutorialPersonalSpace: SpaceModel =
-            MobileOnboardingPreviewFixtures.tutorialPersonalSpace,
-        tutorialWorkSpace: SpaceModel =
-            MobileOnboardingPreviewFixtures.tutorialWorkSpace
+        didOpenGettingStarted: @escaping (BrowserTabRuntimeAssignment) -> Void = { _ in }
     ) {
         self.request = request
         self.browser = browser
@@ -53,8 +46,6 @@ struct MobileBrowserOnboardingView: View {
         self.coordinator = coordinator
         self.didOpenGettingStarted = didOpenGettingStarted
         self.spaceAccess = spaceAccess
-        self.tutorialPersonalSpace = tutorialPersonalSpace
-        self.tutorialWorkSpace = tutorialWorkSpace
         _setup = State(initialValue: BrowserManualSetupModel(core: browser.core))
     }
 
@@ -71,12 +62,10 @@ struct MobileBrowserOnboardingView: View {
                 .ignoresSafeArea()
                 .opacity(isTakingOver ? 0 : 1)
 
+            // No else: the core's flow stays complete after setup finishes, so a
+            // window whose own hand-over is not running shows only the paper.
             if showsSetup {
                 setupView
-            } else {
-                MobileOnboardingCurrentPage(context: pageContext)
-                    .browserSetupPaperContent()
-                    .transition(.opacity)
             }
         }
         .crestFieldSurfaceRole(.brand)
@@ -113,38 +102,9 @@ struct MobileBrowserOnboardingView: View {
         )
     }
 
-    private var pageContext: MobileOnboardingPageContext {
-        MobileOnboardingPageContext(
-            step: step,
-            previewWidth: previewWidth,
-            personalSpace: tutorialPersonalSpace,
-            workSpace: tutorialWorkSpace,
-            featureCloseTitle: featureCloseTitle,
-            featureCloseAction: featureCloseAction,
-            advance: advance,
-            close: close,
-            reviewFeatures: { move(to: .featureSpaces) }
-        )
-    }
-
     private var welcomeAction: BrowserOnboardingWelcomeAction {
         BrowserOnboardingWelcomeAction(
             flow: flow, cloudPhase: cloudSync.phase, wait: cloudWait.stage, forcesSetup: progress.forcesSetup)
-    }
-
-    private var featureCloseTitle: String? {
-        request.entryPoint == .firstRun ? nil : "Close"
-    }
-
-    private var featureCloseAction: (() -> Void)? {
-        guard request.entryPoint != .firstRun else { return nil }
-        return { close() }
-    }
-
-    private var previewWidth: CGFloat {
-        horizontalSizeClass == .regular
-            ? MobileOnboardingLayout.regularPreviewWidth
-            : MobileOnboardingLayout.compactPreviewWidth
     }
 
     /// Finishes setup with the manual setup applied, then makes `edits`,
@@ -153,12 +113,6 @@ struct MobileBrowserOnboardingView: View {
         if step != .manualSetup { move(to: .manualSetup) }
         carriedEdits = edits
         completeSetup()
-    }
-
-    /// Goes on to the step the core says follows this one.
-    private func advance() {
-        guard let next = flow?.nextStep else { return }
-        move(to: next)
     }
 
     private func move(to newStep: SetupStep) {
@@ -282,9 +236,7 @@ extension MobileBrowserOnboardingView: BrowserSetupFinishReceiver {
         browser: fixture.browser,
         cloudSync: fixture.cloudSync,
         progress: progress,
-        coordinator: fixture.onboardingCoordinator,
-        tutorialPersonalSpace: fixture.alternateSpace,
-        tutorialWorkSpace: fixture.space
+        coordinator: fixture.onboardingCoordinator
     )
 }
 
