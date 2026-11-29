@@ -13,7 +13,9 @@ on:
       - "Scripts/crest_version.py"
       - "Scripts/export-release-history.py"
       - "Scripts/release_note_catalog.py"
-  # Each published Mac release adds a release page.
+  # Each published Mac release adds a release page. A run can fail after its
+  # Mac release is out (in its Windows job, say), so every finished run
+  # refreshes the site; a run that published nothing leaves it as it was.
   workflow_run:
     workflows: ["Publish macOS release"]
     types: [completed]
@@ -27,9 +29,7 @@ permissions: {}
 jobs:
   deploy-site:
     # Forks hold neither the app's key nor a site to deploy.
-    if: >-
-      github.repository == 'crest-browser/Crest' &&
-      (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success')
+    if: github.repository == 'crest-browser/Crest'
     runs-on: ubuntu-latest
     steps:
       # The automation app is installed on the site repository alone, and the
