@@ -182,6 +182,11 @@ export async function boot(bridgeUrl: string): Promise<Session> {
                 workspaceKind = WorkspaceKind.private;
             }
         }
+        // Only the snapshot harness loads the website data a Space's Privacy lists.
+        if (engine && address.has("websiteDataSnapshotFixture")) {
+            const { WebsiteDataSnapshotFixture } = await import("./dev-engine/WebsiteDataSnapshotFixture");
+            engine.websiteDataSnapshot = WebsiteDataSnapshotFixture.install();
+        }
         if (engine && address.has("siteControlsSnapshotFixture")) {
             const { SiteControlsSnapshotFixture } = await import("./dev-engine/SiteControlsSnapshotFixture");
             engine.siteControlsSnapshot = new SiteControlsSnapshotFixture(engine);

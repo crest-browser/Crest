@@ -248,6 +248,7 @@ export class DevEngineCommands implements EngineCommandAnswers {
 
     /** The engine keeps nothing of a profile's own, so nothing is left. */
     public EraseBrowsingData(command: EraseBrowsingData, engine: RegisteredEngine): void {
+        if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.eraseBrowsing(command, engine);
         void engine.report(DataErased({ erasureId: command.erasureId, erased: true }));
     }
 
@@ -257,11 +258,13 @@ export class DevEngineCommands implements EngineCommandAnswers {
     }
 
     public EraseSiteData(command: EraseSiteData, engine: RegisteredEngine): void {
+        if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.eraseSites(command, engine);
         void engine.report(DataErased({ erasureId: command.erasureId, erased: true }));
     }
 
-    /** No site keeps data the engine holds. */
+    /** No site keeps data the engine holds, unless a snapshot session asked it to keep some. */
     public ReadSiteData(command: ReadSiteData, engine: RegisteredEngine): void {
+        if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.read(command, engine);
         void engine.report(SiteDataRead({ readingId: command.readingId, sites: [], read: true }));
     }
 

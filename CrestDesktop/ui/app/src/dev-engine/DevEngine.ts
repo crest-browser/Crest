@@ -21,6 +21,7 @@ import { FindSnapshotFixture } from "./FindSnapshotFixture";
 import type { ShellStandIn } from "./ShellSnapshotFixture";
 import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
+import type { WebsiteDataSnapshotFixture } from "./WebsiteDataSnapshotFixture";
 
 /**
  * The engine the interface runs against in an ordinary browser: each page is
@@ -72,6 +73,9 @@ export class DevEngine implements EngineBindingHandler {
 
     /** Extra engine readings requested by the Site Controls snapshot session. */
     public siteControlsSnapshot?: SiteControlsSnapshotFixture;
+
+    /** The website data a Settings snapshot session asked the engine to keep. */
+    public websiteDataSnapshot?: WebsiteDataSnapshotFixture;
 
     /**
      * What stands in for the shell's readings in a snapshot session that asked

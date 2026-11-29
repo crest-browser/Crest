@@ -8575,8 +8575,11 @@ class SceneCatalog {
      * Archive Now; Separate Pinned Tabs in a group of two; the Privacy tab scrolled through, a
      * retention choice shortened (asked, cancelled, then confirmed) and lengthened with no question; a
      * site permission the core saves and its reset; Clear browsing data asked and cancelled; and
-     * moving between the two Spaces' pages and between tabs. The development engine lists no website
-     * data, so the Privacy tab shows its empty state. Each scene puts back what it changed, but for the
+     * moving between the two Spaces' pages and between tabs. The development engine keeps three sites'
+     * data for these scenes (`websiteDataSnapshotFixture`), so Website data lists them, finds one,
+     * removes one, fails to remove one and removes them all after asking, and Clear browsing data
+     * changes its range and categories and clears while the engine holds its report, then clears and
+     * fails to. Each scene puts back what it changed, but for the website data it removed and the
      * second Space's lock, which the development bridge cannot open again, so it comes after them;
      * last, a private window's Space shows its Browsing, Privacy and Appearance tabs whole.
      */
@@ -8606,6 +8609,15 @@ class SceneCatalog {
             .map((spaceId) => core.state.space(workspaceId, spaceId))
             .map((space) => ({ id: space.id, name: space.settings.name, profileId: space.profileId }))`;
         const spaces = { practice: null, second: null };
+        const fixture = "window.crestWebsiteDataSnapshotFixture";
+        const search = `document.querySelector(${JSON.stringify(`${live} input[placeholder="Search Websites"]`)})`;
+        const siteRow = (site) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(site)})`;
+        const removeButton = (site) =>
+            `[...((${siteRow(site)})?.querySelectorAll("button") ?? [])].find((candidate) => candidate.textContent?.trim() === "Remove")`;
+        const statusShows = (words) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-actions-status`)})].some((status) => status.textContent?.includes(${JSON.stringify(words)}) && getComputedStyle(status).opacity === "1")`;
+        const clearSearch = `(() => { const input = ${search}; if (!input) return true; input.value = ""; input.dispatchEvent(new Event("input", { bubbles: true })); input.blur(); return true; })()`;
         // Waits until the page is idle and the overlay scroll bar a scroll showed has faded.
         const rest = async (page) => {
             await page.waitUntilIdle();
@@ -8731,7 +8743,7 @@ class SceneCatalog {
 
         return [
             scene("settings-privacy-spaces", ColorScheme.light, async (page) => {
-                await this.restartInterface(page, []);
+                await this.restartInterface(page, ["websiteDataSnapshotFixture"]);
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await page.waitUntilIdle();
                 // A second Space, made as Add Space makes one, after which the window goes back to the Practice Space.
@@ -8859,7 +8871,13 @@ class SceneCatalog {
                 await privacy.toggle(page, "Separate Pinned Tabs");
             }),
 
+            scene("settings-space-privacy-group-shared", ColorScheme.light, async (page) => {
+                await privacy.showTab(page, "Privacy", "History");
+                await privacy.scrollToEnd(page);
+            }),
+
             scene("settings-space-browsing-sub-space-deleted", ColorScheme.light, async (page) => {
+                await privacy.showTab(page, "Browsing", "Separate Pinned Tabs");
                 await privacy.toggle(page, "Separate Pinned Tabs");
                 const subSpace = (await page.callInSession(readSpaces)).find(
                     (candidate) => candidate.id !== spaces.practice.id && candidate.id !== spaces.second.id,
@@ -8954,6 +8972,73 @@ class SceneCatalog {
                 );
             }),
 
+            scene("settings-space-privacy-website-data", ColorScheme.light, async (page) => {
+                await page.waitForCondition(`Boolean(${siteRow("alpha.crest.test")})`, 10_000, "the sites listed");
+                await page.evaluate(`(${siteRow("alpha.crest.test")})?.scrollIntoView({ block: "center" }) ?? true`);
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-website-data-found", ColorScheme.light, async (page) => {
+                await page.clickElement(search, "Search Websites");
+                await page.type("news");
+                await page.waitForCondition(
+                    `!(${siteRow("alpha.crest.test")}) && Boolean(${siteRow("news.crest.test")})`,
+                    5000,
+                    "one site found",
+                );
+                await page.evaluate(`(() => { document.activeElement instanceof HTMLElement && document.activeElement.blur(); return true; })()`);
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-website-data-site-removed", ColorScheme.light, async (page) => {
+                await page.evaluate(clearSearch);
+                await page.waitForCondition(`Boolean(${siteRow("alpha.crest.test")})`, 5000, "every site listed again");
+                await page.clickElement(removeButton("alpha.crest.test"), 'Remove "alpha.crest.test"');
+                await page.waitForCondition(`!(${siteRow("alpha.crest.test")})`, 10_000, "the site removed");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-website-data-remove-failed", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => { ${fixture}.failNext(); return true; })()`);
+                await page.clickElement(removeButton("beta.crest.test"), 'Remove "beta.crest.test"');
+                await page.waitForCondition(
+                    `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-actions-status`)})].some((status) => status.textContent?.includes("Some data couldn’t be removed"))`,
+                    10_000,
+                    "the failure said",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-website-data-remove-all-asked", ColorScheme.light, async (page) => {
+                await privacy.press(page, "Remove All…");
+                await privacy.asked(page);
+            }),
+
+            scene("settings-space-privacy-website-data-remove-all-cancelled", ColorScheme.light, async (page) => {
+                await privacy.answer(page, "cancel");
+                await page.waitForCondition(`Boolean(${siteRow("news.crest.test")})`, 5000, "the sites still listed");
+            }),
+
+            scene("settings-space-privacy-website-data-removed-all", ColorScheme.light, async (page) => {
+                await privacy.press(page, "Remove All…");
+                await privacy.asked(page);
+                await privacy.answer(page, "confirm");
+                await page.waitForCondition(`!(${siteRow("news.crest.test")})`, 10_000, "every site removed");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-clear-range-menu", ColorScheme.light, async (page) => {
+                await privacy.openMenu(page, "Time range");
+            }),
+
+            scene("settings-space-privacy-clear-range-changed", ColorScheme.light, async (page) => {
+                await privacy.chooseNamed(page, "Time range", "Last 24 Hours");
+            }),
+
+            scene("settings-space-privacy-clear-category-off", ColorScheme.light, async (page) => {
+                await privacy.toggle(page, "Cached Images and Files");
+            }),
+
             scene("settings-space-privacy-clear-asked", ColorScheme.light, async (page) => {
                 await privacy.press(page, "Clear…");
                 await privacy.asked(page);
@@ -8961,6 +9046,36 @@ class SceneCatalog {
 
             scene("settings-space-privacy-clear-cancelled", ColorScheme.light, async (page) => {
                 await privacy.answer(page, "cancel");
+            }),
+
+            scene("settings-space-privacy-clear-in-progress", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => { ${fixture}.hold(); return true; })()`);
+                await privacy.press(page, "Clear…");
+                await privacy.asked(page);
+                await privacy.answer(page, "confirm");
+                await page.waitForCondition(`${fixture}.heldErasures > 0`, 10_000, "the clearing held");
+                await page.waitForCondition(`(${button("Clear…")})?.disabled === true`, 10_000, "Clear waits");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-clear-succeeded", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => { ${fixture}.release(); return true; })()`);
+                await page.waitForCondition(statusShows("Cleared"), 10_000, "Cleared said");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-clear-failed", ColorScheme.light, async (page) => {
+                await page.evaluate(`(() => { ${fixture}.failNext(); return true; })()`);
+                await privacy.press(page, "Clear…");
+                await privacy.asked(page);
+                await privacy.answer(page, "confirm");
+                await page.waitForCondition(statusShows("Couldn’t clear everything"), 10_000, "the failure said");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-space-privacy-clear-restored", ColorScheme.light, async (page) => {
+                await privacy.toggle(page, "Cached Images and Files");
+                await privacy.chooseNamed(page, "Time range", "Last Hour");
                 await privacy.scrollTo(page, 0);
             }),
 
