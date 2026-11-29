@@ -11,10 +11,10 @@ let rememberedStep: CrestStep = "shape";
 
 /** The step the studio opens on: the one last shown. */
 export function initialCrestStep(): CrestStep {
-  return rememberedStep;
+    return rememberedStep;
 }
 
 /** Remembers a step the page opened, such as a crest swatch's. */
 export function rememberCrestStep(step: CrestStep) {
-  rememberedStep = step;
+    rememberedStep = step;
 }

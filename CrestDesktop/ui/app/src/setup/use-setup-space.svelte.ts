@@ -1,8 +1,8 @@
 import {
-  CustomizeSetupSpace,
-  messageOfRejection,
-  type SetupDraftSpace,
-  type SpaceCustomization,
+    CustomizeSetupSpace,
+    messageOfRejection,
+    type SetupDraftSpace,
+    type SpaceCustomization,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 import { untrack } from "svelte";
@@ -15,17 +15,17 @@ export const unexplained = "Crest couldn’t complete that. Try again.";
 
 /** A refusal in the core's own words, or the Mac's fallback. */
 export function explanation(error: unknown): string {
-  return error instanceof CoreRejection ? messageOfRejection(error.rejection) ?? unexplained : unexplained;
+    return error instanceof CoreRejection ? (messageOfRejection(error.rejection) ?? unexplained) : unexplained;
 }
 
 /** The draft Space a Setup page edits, as `useSetupSpace` answers it. */
 export interface SetupSpace {
-  readonly space: SetupDraftSpace | null;
-  /** The customization the page shows: the person's newest change, or the draft's. */
-  readonly customization: SpaceCustomization | null;
-  /** The Space with `change` made to its newest customization. */
-  readonly customize: (change: (current: SpaceCustomization) => SpaceCustomization) => void;
-  readonly error: string | null;
+    readonly space: SetupDraftSpace | null;
+    /** The customization the page shows: the person's newest change, or the draft's. */
+    readonly customization: SpaceCustomization | null;
+    /** The Space with `change` made to its newest customization. */
+    readonly customize: (change: (current: SpaceCustomization) => SpaceCustomization) => void;
+    readonly error: string | null;
 }
 
 /**
@@ -39,67 +39,70 @@ export interface SetupSpace {
  * Call during a component's initialization.
  */
 export function useSetupSpace(session: Session, spaceId: () => string | null): { readonly current: SetupSpace } {
-  const space = $derived.by(() => {
-    useCoreVersion(session);
-    const id = spaceId();
-    return session.core.state.setupDraft?.spaces.find((each) => each.spaceId === id) ?? null;
-  });
-  let local = $state.raw<SpaceCustomization | null>(null);
-  let error = $state<string | null>(null);
-  let latest: SpaceCustomization | null = null;
-  let frame: number | null = null;
-  let sending = 0;
-
-  const send = (id: string | null) => {
-    frame = null;
-    const customization = latest;
-    if (!customization || !id) return;
-    const ticket = ++sending;
-    session.core.send(CustomizeSetupSpace({ spaceId: id, customization })).then(() => {
-      error = null;
-      // The core's draft holds it now, unless the person changed it again since.
-      if (ticket === sending && frame === null) {
-        latest = null;
-        local = null;
-      }
-    }, (failure: unknown) => {
-      error = explanation(failure);
+    const space = $derived.by(() => {
+        useCoreVersion(session);
+        const id = spaceId();
+        return session.core.state.setupDraft?.spaces.find((each) => each.spaceId === id) ?? null;
     });
-  };
+    let local = $state.raw<SpaceCustomization | null>(null);
+    let error = $state<string | null>(null);
+    let latest: SpaceCustomization | null = null;
+    let frame: number | null = null;
+    let sending = 0;
 
-  // Another Space's page starts from that Space, once what is pending for
-  // the last one has gone to it.
-  $effect(() => {
-    const id = spaceId();
-    untrack(() => {
-      latest = null;
-      local = null;
-    });
-    return () => {
-      if (frame !== null) {
-        cancelAnimationFrame(frame);
-        send(id);
-      }
+    const send = (id: string | null) => {
+        frame = null;
+        const customization = latest;
+        if (!customization || !id) return;
+        const ticket = ++sending;
+        session.core.send(CustomizeSetupSpace({ spaceId: id, customization })).then(
+            () => {
+                error = null;
+                // The core's draft holds it now, unless the person changed it again since.
+                if (ticket === sending && frame === null) {
+                    latest = null;
+                    local = null;
+                }
+            },
+            (failure: unknown) => {
+                error = explanation(failure);
+            },
+        );
     };
-  });
 
-  const customization = $derived(local ?? space?.customization ?? null);
+    // Another Space's page starts from that Space, once what is pending for
+    // the last one has gone to it.
+    $effect(() => {
+        const id = spaceId();
+        untrack(() => {
+            latest = null;
+            local = null;
+        });
+        return () => {
+            if (frame !== null) {
+                cancelAnimationFrame(frame);
+                send(id);
+            }
+        };
+    });
 
-  /** The Space with `change` made to its newest customization. */
-  const customize = (change: (current: SpaceCustomization) => SpaceCustomization) => {
-    const base = latest ?? local ?? space?.customization;
-    if (!base) return;
-    const next = change(base);
-    latest = next;
-    local = next;
-    const id = spaceId();
-    if (frame === null) frame = requestAnimationFrame(() => send(id));
-  };
+    const customization = $derived(local ?? space?.customization ?? null);
 
-  const current = $derived<SetupSpace>({ space, customization, customize, error });
-  return {
-    get current() {
-      return current;
-    },
-  };
+    /** The Space with `change` made to its newest customization. */
+    const customize = (change: (current: SpaceCustomization) => SpaceCustomization) => {
+        const base = latest ?? local ?? space?.customization;
+        if (!base) return;
+        const next = change(base);
+        latest = next;
+        local = next;
+        const id = spaceId();
+        if (frame === null) frame = requestAnimationFrame(() => send(id));
+    };
+
+    const current = $derived<SetupSpace>({ space, customization, customize, error });
+    return {
+        get current() {
+            return current;
+        },
+    };
 }

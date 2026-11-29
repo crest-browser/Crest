@@ -9,8 +9,8 @@ export { default as Switch } from "./Switch.svelte";
 export { default as Toggle } from "./Toggle.svelte";
 
 export interface Choice<T> {
-  readonly value: T;
-  readonly label: string;
+    readonly value: T;
+    readonly label: string;
 }
 
 /**
@@ -19,15 +19,19 @@ export interface Choice<T> {
  * and the arrow keys choose and focus the next or previous one, wrapping.
  */
 export function radioKeys<T>(choices: readonly { readonly value: T }[], index: number, choose: (value: T) => void) {
-  return (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
-    const by = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1
-      : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
-    if (by === 0 || choices.length === 0) return;
-    event.preventDefault();
-    const next = (index + by + choices.length) % choices.length;
-    choose(choices[next].value);
-    event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
-  };
+    return (event: KeyboardEvent & { currentTarget: HTMLElement }) => {
+        const by =
+            event.key === "ArrowRight" || event.key === "ArrowDown"
+                ? 1
+                : event.key === "ArrowLeft" || event.key === "ArrowUp"
+                  ? -1
+                  : 0;
+        if (by === 0 || choices.length === 0) return;
+        event.preventDefault();
+        const next = (index + by + choices.length) % choices.length;
+        choose(choices[next].value);
+        event.currentTarget.parentElement?.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+    };
 }
 
 /**
@@ -35,10 +39,11 @@ export function radioKeys<T>(choices: readonly { readonly value: T }[], index: n
  * `<div class="settings-scroll" {...keptScroll(scrolls, key)}>`.
  */
 export function keptScroll(scrolls: Map<string, number>, key: string) {
-  return {
-    [createAttachmentKey()]: (element: HTMLDivElement) => {
-      element.scrollTop = scrolls.get(key) ?? 0;
-    },
-    onscroll: (event: Event & { currentTarget: HTMLDivElement }) => void scrolls.set(key, event.currentTarget.scrollTop),
-  };
+    return {
+        [createAttachmentKey()]: (element: HTMLDivElement) => {
+            element.scrollTop = scrolls.get(key) ?? 0;
+        },
+        onscroll: (event: Event & { currentTarget: HTMLDivElement }) =>
+            void scrolls.set(key, event.currentTarget.scrollTop),
+    };
 }

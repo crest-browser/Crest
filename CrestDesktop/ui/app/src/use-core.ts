@@ -14,12 +14,15 @@ const engineReaders = new WeakMap<Session, () => number>();
  * `$derived.by(() => (useCoreVersion(session), session.core.state.pages.get(id)))`.
  */
 export function useCoreVersion(session: Session): number {
-  let read = coreReaders.get(session);
-  if (!read) {
-    read = reader((listener) => session.core.state.subscribe(listener), () => session.core.state.version);
-    coreReaders.set(session, read);
-  }
-  return read();
+    let read = coreReaders.get(session);
+    if (!read) {
+        read = reader(
+            (listener) => session.core.state.subscribe(listener),
+            () => session.core.state.version,
+        );
+        coreReaders.set(session, read);
+    }
+    return read();
 }
 
 /**
@@ -28,16 +31,19 @@ export function useCoreVersion(session: Session): number {
  * until the core replaces it, and a derived record moves only then.
  */
 export function coreState(session: Session): CoreState {
-  useCoreVersion(session);
-  return session.core.state;
+    useCoreVersion(session);
+    return session.core.state;
 }
 
 /** The development engine's frames' version, followed as `useCoreVersion` follows the core's. */
 export function useEngineVersion(session: Session): number {
-  let read = engineReaders.get(session);
-  if (!read) {
-    read = reader((listener) => session.engine?.subscribe(listener) ?? (() => {}), () => session.engine?.version ?? 0);
-    engineReaders.set(session, read);
-  }
-  return read();
+    let read = engineReaders.get(session);
+    if (!read) {
+        read = reader(
+            (listener) => session.engine?.subscribe(listener) ?? (() => {}),
+            () => session.engine?.version ?? 0,
+        );
+        engineReaders.set(session, read);
+    }
+    return read();
 }

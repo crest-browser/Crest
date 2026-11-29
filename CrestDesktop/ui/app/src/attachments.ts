@@ -13,16 +13,16 @@ import type { Attachment } from "svelte/attachments";
  * would be left behind, so give it a block, or a wrapper, of its own.
  */
 export function portal(target: () => Element | null = () => document.body): Attachment {
-  return (node) => {
-    const destination = target();
-    if (!destination) return;
-    const container = document.createElement("div");
-    container.style.display = "contents";
-    destination.appendChild(container);
-    container.appendChild(node);
-    return () => {
-      node.remove();
-      container.remove();
+    return (node) => {
+        const destination = target();
+        if (!destination) return;
+        const container = document.createElement("div");
+        container.style.display = "contents";
+        destination.appendChild(container);
+        container.appendChild(node);
+        return () => {
+            node.remove();
+            container.remove();
+        };
     };
-  };
 }

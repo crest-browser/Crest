@@ -14,7 +14,7 @@ let releases = 0;
 const listeners = new Set<() => void>();
 
 function changed() {
-  for (const listener of listeners) listener();
+    for (const listener of listeners) listener();
 }
 
 /**
@@ -23,30 +23,35 @@ function changed() {
  * change has drawn.
  */
 export function holdCards(): () => void {
-  holds++;
-  if (holds === 1 && !settling) changed();
-  let released = false;
-  return () => {
-    if (released) return;
-    released = true;
-    holds--;
-    if (holds > 0) return;
-    settling = true;
-    const release = ++releases;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (release !== releases) return;
-      settling = false;
-      if (holds === 0) changed();
-    }));
-  };
+    holds++;
+    if (holds === 1 && !settling) changed();
+    let released = false;
+    return () => {
+        if (released) return;
+        released = true;
+        holds--;
+        if (holds > 0) return;
+        settling = true;
+        const release = ++releases;
+        requestAnimationFrame(() =>
+            requestAnimationFrame(() => {
+                if (release !== releases) return;
+                settling = false;
+                if (holds === 0) changed();
+            }),
+        );
+    };
 }
 
 /** Whether the cards take a change of size at once now. */
-const readCardsSnap = reader((listener) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}, () => holds > 0 || settling);
+const readCardsSnap = reader(
+    (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    },
+    () => holds > 0 || settling,
+);
 
 export function useCardsSnap(): boolean {
-  return readCardsSnap();
+    return readCardsSnap();
 }

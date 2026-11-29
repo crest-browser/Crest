@@ -13,9 +13,9 @@ import { spacePager } from "./space-pager";
  * Where the strip can't slide, the core is asked at once.
  */
 export function showSpace(core: CrestCore, windowId: string, spaceId: string): Promise<unknown> {
-  if (spacePager.lead(spaceId, true)) return Promise.resolve();
-  pageStills.leaving(core);
-  return core.send(ShowSpace({ windowId, spaceId }));
+    if (spacePager.lead(spaceId, true)) return Promise.resolve();
+    pageStills.leaving(core);
+    return core.send(ShowSpace({ windowId, spaceId }));
 }
 
 /**
@@ -26,24 +26,27 @@ export function showSpace(core: CrestCore, windowId: string, spaceId: string): P
  * back.
  */
 export function showSpaceNow(core: CrestCore, windowId: string, spaceId: string): Promise<unknown> {
-  pageStills.leaving(core);
-  const led = spacePager.lead(spaceId);
-  return afterSlideStarts(led, () => core.send(ShowSpace({ windowId, spaceId }))).catch((error: unknown) => {
-    spacePager.abandon(spaceId);
-    throw error;
-  });
+    pageStills.leaving(core);
+    const led = spacePager.lead(spaceId);
+    return afterSlideStarts(led, () => core.send(ShowSpace({ windowId, spaceId }))).catch((error: unknown) => {
+        spacePager.abandon(spaceId);
+        throw error;
+    });
 }
 
 /** Shows the next or previous Space, around the ends, as `showSpaceNow` does. */
 export function showAdjacentSpace(core: CrestCore, windowId: string, direction: 1 | -1): Promise<unknown> {
-  const target = spacePager.noteStep(direction);
-  pageStills.leaving(core);
-  const led = target !== null && spacePager.lead(target);
-  const intent = ShowAdjacentSpace({ windowId, direction: direction > 0 ? AdjacentDirection.next : AdjacentDirection.previous });
-  return afterSlideStarts(led, () => core.send(intent)).catch((error: unknown) => {
-    if (target) spacePager.abandon(target);
-    throw error;
-  });
+    const target = spacePager.noteStep(direction);
+    pageStills.leaving(core);
+    const led = target !== null && spacePager.lead(target);
+    const intent = ShowAdjacentSpace({
+        windowId,
+        direction: direction > 0 ? AdjacentDirection.next : AdjacentDirection.previous,
+    });
+    return afterSlideStarts(led, () => core.send(intent)).catch((error: unknown) => {
+        if (target) spacePager.abandon(target);
+        throw error;
+    });
 }
 
 /**
@@ -55,15 +58,15 @@ export function showAdjacentSpace(core: CrestCore, windowId: string, direction: 
  * slide, it asks at once.
  */
 function afterSlideStarts<T>(led: boolean, ask: () => Promise<T>): Promise<T> {
-  if (!led) return ask();
-  return new Promise<T>((resolve, reject) => {
-    let asked = false;
-    const once = () => {
-      if (asked) return;
-      asked = true;
-      ask().then(resolve, reject);
-    };
-    requestAnimationFrame(once);
-    setTimeout(once, 50);
-  });
+    if (!led) return ask();
+    return new Promise<T>((resolve, reject) => {
+        let asked = false;
+        const once = () => {
+            if (asked) return;
+            asked = true;
+            ask().then(resolve, reject);
+        };
+        requestAnimationFrame(once);
+        setTimeout(once, 50);
+    });
 }

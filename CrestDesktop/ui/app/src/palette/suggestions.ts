@@ -15,34 +15,36 @@ const maximumSuggestions = 20;
  * unreadable answer gives none, and the palette keeps its own rows.
  */
 export async function fetchSuggestions(shell: ShellTransport, address: string): Promise<readonly string[]> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), timeout);
-  });
-  try {
-    const fetched = await Promise.race([shell.fetchText(address, "searchSuggestions"), late]);
-    if (!fetched || fetched.status < 200 || fetched.status > 299 || fetched.text === null) return [];
-    if (new TextEncoder().encode(fetched.text).length > maximumResponseBytes) return [];
-    return suggestionsIn(fetched.text);
-  } catch {
-    return [];
-  } finally {
-    clearTimeout(timer);
-  }
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), timeout);
+    });
+    try {
+        const fetched = await Promise.race([shell.fetchText(address, "searchSuggestions"), late]);
+        if (!fetched || fetched.status < 200 || fetched.status > 299 || fetched.text === null) return [];
+        if (new TextEncoder().encode(fetched.text).length > maximumResponseBytes) return [];
+        return suggestionsIn(fetched.text);
+    } catch {
+        return [];
+    } finally {
+        clearTimeout(timer);
+    }
 }
 
 /** The Mac's BrowserSearchSuggestionResponseParser: the strings of an OpenSearch answer's second entry. */
 export function suggestionsIn(text: string): readonly string[] {
-  try {
-    const payload: unknown = JSON.parse(text);
-    if (!Array.isArray(payload) || payload.length < 2 || !Array.isArray(payload[1])) return [];
-    return payload[1].filter((value): value is string => typeof value === "string").slice(0, maximumSuggestions);
-  } catch {
-    return [];
-  }
+    try {
+        const payload: unknown = JSON.parse(text);
+        if (!Array.isArray(payload) || payload.length < 2 || !Array.isArray(payload[1])) return [];
+        return payload[1].filter((value): value is string => typeof value === "string").slice(0, maximumSuggestions);
+    } catch {
+        return [];
+    }
 }
 
 /** The palette host's fetcher where Crest's Chromium can fetch, or none in a development window. */
-export function suggestionFetcher(shell: ShellTransport | null): ((address: string) => Promise<readonly string[]>) | undefined {
-  return shell ? (address) => fetchSuggestions(shell, address) : undefined;
+export function suggestionFetcher(
+    shell: ShellTransport | null,
+): ((address: string) => Promise<readonly string[]>) | undefined {
+    return shell ? (address) => fetchSuggestions(shell, address) : undefined;
 }

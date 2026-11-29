@@ -12,30 +12,30 @@ import { createSubscriber } from "svelte/reactivity";
  * follows a page, `$derived(read())` never moves.
  */
 export function reader<T>(subscribe: (listener: () => void) => () => void, get: () => T): () => T {
-  const track = createSubscriber((update) => subscribe(update));
-  return () => {
-    track();
-    return get();
-  };
+    const track = createSubscriber((update) => subscribe(update));
+    return () => {
+        track();
+        return get();
+    };
 }
 
 /** A set of listeners and the reader that follows them, for a module's own store. */
 export class Listeners {
-  readonly #listeners = new Set<() => void>();
+    readonly #listeners = new Set<() => void>();
 
-  /** Adds `listener` until the returned function removes it. */
-  readonly subscribe = (listener: () => void): (() => void) => {
-    this.#listeners.add(listener);
-    return () => this.#listeners.delete(listener);
-  };
+    /** Adds `listener` until the returned function removes it. */
+    readonly subscribe = (listener: () => void): (() => void) => {
+        this.#listeners.add(listener);
+        return () => this.#listeners.delete(listener);
+    };
 
-  /** Tells every listener the store changed. */
-  notify(): void {
-    for (const listener of this.#listeners) listener();
-  }
+    /** Tells every listener the store changed. */
+    notify(): void {
+        for (const listener of this.#listeners) listener();
+    }
 
-  /** A reader of `get()` that follows these listeners. */
-  reader<T>(get: () => T): () => T {
-    return reader(this.subscribe, get);
-  }
+    /** A reader of `get()` that follows these listeners. */
+    reader<T>(get: () => T): () => T {
+        return reader(this.subscribe, get);
+    }
 }

@@ -18,7 +18,7 @@ import { rowPlacement } from "../sidebar-layout";
  * example tab, since its pages never load.
  */
 export interface PracticeSidebar {
-  readonly openExampleTab: () => void;
+    readonly openExampleTab: () => void;
 }
 
 /**
@@ -27,63 +27,65 @@ export interface PracticeSidebar {
  * shows whole, and no address the prompt.
  */
 export function addressPresentation(text: string): { domain: string; route: string | null } {
-  if (!text) return { domain: "Search or enter website", route: null };
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    return { domain: text, route: null };
-  }
-  if (!url.hostname) return { domain: text, route: null };
-  const host = url.hostname.startsWith("www.") ? url.hostname.slice(4) : url.hostname;
-  const detail = `${url.pathname === "/" ? "" : url.pathname}${url.search.length > 1 ? url.search : ""}${url.hash.length > 1 ? url.hash : ""}`;
-  let route = detail;
-  try {
-    route = decodeURIComponent(detail);
-  } catch {
-    // An address that is not valid percent-encoding shows as it is.
-  }
-  return { domain: url.port ? `${host}:${url.port}` : host, route: route || null };
+    if (!text) return { domain: "Search or enter website", route: null };
+    let url: URL;
+    try {
+        url = new URL(text);
+    } catch {
+        return { domain: text, route: null };
+    }
+    if (!url.hostname) return { domain: text, route: null };
+    const host = url.hostname.startsWith("www.") ? url.hostname.slice(4) : url.hostname;
+    const detail = `${url.pathname === "/" ? "" : url.pathname}${url.search.length > 1 ? url.search : ""}${url.hash.length > 1 ? url.hash : ""}`;
+    let route = detail;
+    try {
+        route = decodeURIComponent(detail);
+    } catch {
+        // An address that is not valid percent-encoding shows as it is.
+    }
+    return { domain: url.port ? `${host}:${url.port}` : host, route: route || null };
 }
 
 /** Tabs in a folder, including nested folders and splits, in the core's sidebar order. */
 export function folderTabIds(space: SpaceState, folderId: string): string[] {
-  const lists = new Map(space.sidebar.lists.map(list => [list.folderId, list.rows]));
-  const visited = new Set<string>();
-  const ids: string[] = [];
-  function walk(id: string) {
-    if (visited.has(id)) return;
-    visited.add(id);
-    for (const row of lists.get(id) ?? []) {
-      if (row.kind.opensList) walk(row.id);
-      else ids.push(...row.members);
+    const lists = new Map(space.sidebar.lists.map((list) => [list.folderId, list.rows]));
+    const visited = new Set<string>();
+    const ids: string[] = [];
+    function walk(id: string) {
+        if (visited.has(id)) return;
+        visited.add(id);
+        for (const row of lists.get(id) ?? []) {
+            if (row.kind.opensList) walk(row.id);
+            else ids.push(...row.members);
+        }
     }
-  }
-  walk(folderId);
-  return ids;
+    walk(folderId);
+    return ids;
 }
 
 /** How many tabs each folder of the Space holds, nested folders and splits included, counted in one walk of the outline. */
 export function folderTabCounts(space: SpaceState): ReadonlyMap<string, number> {
-  const lists = new Map(space.sidebar.lists.map(list => [list.folderId, list.rows]));
-  const counts = new Map<string, number>();
-  function count(id: string): number {
-    const known = counts.get(id);
-    if (known !== undefined) return known;
-    // A folder met again inside itself adds nothing.
-    counts.set(id, 0);
-    let total = 0;
-    for (const row of lists.get(id) ?? []) total += row.kind.opensList ? count(row.id) : row.members.length;
-    counts.set(id, total);
-    return total;
-  }
-  for (const folder of space.folders) count(folder.id);
-  return counts;
+    const lists = new Map(space.sidebar.lists.map((list) => [list.folderId, list.rows]));
+    const counts = new Map<string, number>();
+    function count(id: string): number {
+        const known = counts.get(id);
+        if (known !== undefined) return known;
+        // A folder met again inside itself adds nothing.
+        counts.set(id, 0);
+        let total = 0;
+        for (const row of lists.get(id) ?? []) total += row.kind.opensList ? count(row.id) : row.members.length;
+        counts.set(id, total);
+        return total;
+    }
+    for (const folder of space.folders) count(folder.id);
+    return counts;
 }
 
 /** Where a row stands inside the folders and splits that hold it (`rowPlacement`), as its style attribute. */
 export function rowStyle(depth: number, inSplit: boolean): string {
-  return Object.entries(rowPlacement(depth, inSplit)).map(([name, value]) => `${name}: ${value}`).join("; ");
+    return Object.entries(rowPlacement(depth, inSplit))
+        .map(([name, value]) => `${name}: ${value}`)
+        .join("; ");
 }
 
 /**
@@ -91,58 +93,67 @@ export function rowStyle(depth: number, inSplit: boolean): string {
  * wear; inside Crest, its page's engine's; in development, the site's.
  * Call during a component's initialization; read `.current`.
  */
-export function useTabIconSource(session: Session, tab: () => TabState, pageId: () => string | null): { readonly current: string | null } {
-  const engineIcon = useTabIcon(() => ({ session, tabId: tab().id, pageId: pageId(), iconAddress: tab().faviconUrl }));
-  return {
-    get current() {
-      const shown = tab();
-      const bundled = bundledTabIcons.get(shown.id);
-      if (bundled) return bundled;
-      return insideCrest ? engineIcon.current : (shown.faviconUrl ?? (shown.url ? faviconFor(shown.url) : null));
-    },
-  };
+export function useTabIconSource(
+    session: Session,
+    tab: () => TabState,
+    pageId: () => string | null,
+): { readonly current: string | null } {
+    const engineIcon = useTabIcon(() => ({
+        session,
+        tabId: tab().id,
+        pageId: pageId(),
+        iconAddress: tab().faviconUrl,
+    }));
+    return {
+        get current() {
+            const shown = tab();
+            const bundled = bundledTabIcons.get(shown.id);
+            if (bundled) return bundled;
+            return insideCrest ? engineIcon.current : (shown.faviconUrl ?? (shown.url ? faviconFor(shown.url) : null));
+        },
+    };
 }
 
 /** Whether a tab shows the Getting Started guide, which wears Crest's app icon, as the Mac's does. */
 export function isGuide(tab: TabState): boolean {
-  return tab.surface === TabSurface.nativeView && tab.nativeView === NativeView.gettingStarted;
+    return tab.surface === TabSurface.nativeView && tab.nativeView === NativeView.gettingStarted;
 }
 
 function faviconFor(url: string): string | null {
-  try {
-    const { origin, protocol } = new URL(url);
-    return protocol.startsWith("http") ? `${origin}/favicon.ico` : null;
-  } catch {
-    return null;
-  }
+    try {
+        const { origin, protocol } = new URL(url);
+        return protocol.startsWith("http") ? `${origin}/favicon.ico` : null;
+    } catch {
+        return null;
+    }
 }
 
 /** Whether Alt is held, which the keys and the pointer both report. Call during a component's initialization. */
 export function useAltHeld(): { readonly current: boolean } {
-  let held = $state(false);
-  $effect(() => {
-    const follow = (event: KeyboardEvent | PointerEvent) => {
-      held = event.altKey;
+    let held = $state(false);
+    $effect(() => {
+        const follow = (event: KeyboardEvent | PointerEvent) => {
+            held = event.altKey;
+        };
+        const letGo = () => {
+            held = false;
+        };
+        window.addEventListener("keydown", follow, true);
+        window.addEventListener("keyup", follow, true);
+        window.addEventListener("pointermove", follow, true);
+        window.addEventListener("blur", letGo);
+        return () => {
+            window.removeEventListener("keydown", follow, true);
+            window.removeEventListener("keyup", follow, true);
+            window.removeEventListener("pointermove", follow, true);
+            window.removeEventListener("blur", letGo);
+        };
+    });
+    return {
+        get current() {
+            return held;
+        },
     };
-    const letGo = () => {
-      held = false;
-    };
-    window.addEventListener("keydown", follow, true);
-    window.addEventListener("keyup", follow, true);
-    window.addEventListener("pointermove", follow, true);
-    window.addEventListener("blur", letGo);
-    return () => {
-      window.removeEventListener("keydown", follow, true);
-      window.removeEventListener("keyup", follow, true);
-      window.removeEventListener("pointermove", follow, true);
-      window.removeEventListener("blur", letGo);
-    };
-  });
-  return {
-    get current() {
-      return held;
-    },
-  };
 }
 
 // MARK: - Rows moving
@@ -160,45 +171,52 @@ export function useAltHeld(): { readonly current: boolean } {
  * there fades in as SwiftUI's insertion does; a lift moves its rows itself
  * (`lifting`). Call during the sidebar's initialization.
  */
-export function useRowMotion(page: () => Element | null | undefined, version: () => number, lifting: () => boolean):
-  { prepare(): void } {
-  let disclosed: Map<HTMLElement, { readonly left: number; readonly top: number }> | null = null;
-  let last: Map<HTMLElement, { readonly left: number; readonly top: number }> | null = null;
-  $effect(() => {
-    version();
-    untrack(() => {
-      const now = layoutOf(page());
-      const before = disclosed ?? last;
-      const timing = disclosed ? tokens.disclosure : tokens.dragSource;
-      const changed = disclosed !== null || (last !== null && rowsChanged(last, now));
-      disclosed = null;
-      last = now;
-      if (!before || !changed || lifting() || reducesMotion()) return;
-      const { duration, delay, css } = timed(timing);
-      for (const [element, to] of now) {
-        const from = before.get(element);
-        if (!from) {
-          element.animate([{ opacity: 0 }, { opacity: 1 }], { duration, delay, easing: css });
-          continue;
-        }
-        const dx = from.left - to.left;
-        const dy = from.top - to.top;
-        if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
-        element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" }],
-          { duration, delay, easing: css, composite: "add" });
-      }
+export function useRowMotion(
+    page: () => Element | null | undefined,
+    version: () => number,
+    lifting: () => boolean,
+): { prepare(): void } {
+    let disclosed: Map<HTMLElement, { readonly left: number; readonly top: number }> | null = null;
+    let last: Map<HTMLElement, { readonly left: number; readonly top: number }> | null = null;
+    $effect(() => {
+        version();
+        untrack(() => {
+            const now = layoutOf(page());
+            const before = disclosed ?? last;
+            const timing = disclosed ? tokens.disclosure : tokens.dragSource;
+            const changed = disclosed !== null || (last !== null && rowsChanged(last, now));
+            disclosed = null;
+            last = now;
+            if (!before || !changed || lifting() || reducesMotion()) return;
+            const { duration, delay, css } = timed(timing);
+            for (const [element, to] of now) {
+                const from = before.get(element);
+                if (!from) {
+                    element.animate([{ opacity: 0 }, { opacity: 1 }], { duration, delay, easing: css });
+                    continue;
+                }
+                const dx = from.left - to.left;
+                const dy = from.top - to.top;
+                if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) continue;
+                element.animate([{ transform: `translate(${dx}px, ${dy}px)` }, { transform: "translate(0px, 0px)" }], {
+                    duration,
+                    delay,
+                    easing: css,
+                    composite: "add",
+                });
+            }
+        });
     });
-  });
-  return {
-    prepare() {
-      disclosed = layoutOf(page());
-    },
-  };
+    return {
+        prepare() {
+            disclosed = layoutOf(page());
+        },
+    };
 }
 
 /** Whether a row came or went between two layouts. */
 function rowsChanged(before: ReadonlyMap<Element, unknown>, after: ReadonlyMap<Element, unknown>): boolean {
-  if (before.size !== after.size) return true;
-  for (const element of after.keys()) if (!before.has(element)) return true;
-  return false;
+    if (before.size !== after.size) return true;
+    for (const element of after.keys()) if (!before.has(element)) return true;
+    return false;
 }

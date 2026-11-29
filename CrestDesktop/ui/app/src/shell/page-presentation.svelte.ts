@@ -8,8 +8,13 @@ type Question = Omit<PresentPage, "$kind">;
 const answers = new Map<string, PagePresentation>();
 
 function keyOf(question: Question): string {
-  return [question.surface?.name ?? "", question.hasPage, question.hasNavigationFailure, question.hasProcessFailure,
-    question.restoresUnloaded].join("|");
+    return [
+        question.surface?.name ?? "",
+        question.hasPage,
+        question.hasNavigationFailure,
+        question.hasProcessFailure,
+        question.restoresUnloaded,
+    ].join("|");
 }
 
 /**
@@ -18,32 +23,35 @@ function keyOf(question: Question): string {
  * failure, or nothing yet. An answer is asked once and remembered; until it
  * arrives, the card keeps what it showed.
  */
-export function usePagePresentation(core: CrestCore, question: () => Question): { readonly current: PagePresentation | null } {
-  let answered = $state(0);
-  let last: PagePresentation | null = null;
-  const key = $derived(keyOf(question()));
-  const current = $derived.by(() => {
-    void answered;
-    const known = answers.get(key);
-    if (known) last = known;
-    return known ?? last;
-  });
-  // The key is the question.
-  $effect(() => {
-    const asked = key;
-    if (answers.has(asked)) return;
-    let current = true;
-    void core.query(PresentPage(untrack(question))).then((answer) => {
-      answers.set(asked, answer.presentation);
-      if (current) answered += 1;
+export function usePagePresentation(
+    core: CrestCore,
+    question: () => Question,
+): { readonly current: PagePresentation | null } {
+    let answered = $state(0);
+    let last: PagePresentation | null = null;
+    const key = $derived(keyOf(question()));
+    const current = $derived.by(() => {
+        void answered;
+        const known = answers.get(key);
+        if (known) last = known;
+        return known ?? last;
     });
-    return () => {
-      current = false;
+    // The key is the question.
+    $effect(() => {
+        const asked = key;
+        if (answers.has(asked)) return;
+        let current = true;
+        void core.query(PresentPage(untrack(question))).then((answer) => {
+            answers.set(asked, answer.presentation);
+            if (current) answered += 1;
+        });
+        return () => {
+            current = false;
+        };
+    });
+    return {
+        get current() {
+            return current;
+        },
     };
-  });
-  return {
-    get current() {
-      return current;
-    },
-  };
 }

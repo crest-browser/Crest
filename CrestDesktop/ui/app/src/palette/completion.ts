@@ -7,42 +7,49 @@ import type { AddressCompletion } from "@crest/contracts";
  * being composed, and the last edit added text rather than deleting it.
  */
 export class CompletionEditing {
-  #text = "";
-  #selectionStart = 0;
-  #selectionEnd = 0;
-  #composing = false;
-  #suppressed = true;
+    #text = "";
+    #selectionStart = 0;
+    #selectionEnd = 0;
+    #composing = false;
+    #suppressed = true;
 
-  update(text: string, selectionStart: number, selectionEnd: number, composing: boolean) {
-    if (text !== this.#text) this.#suppressed = text.length < this.#text.length;
-    this.#text = text;
-    this.#selectionStart = selectionStart;
-    this.#selectionEnd = selectionEnd;
-    this.#composing = composing;
-  }
+    update(text: string, selectionStart: number, selectionEnd: number, composing: boolean) {
+        if (text !== this.#text) this.#suppressed = text.length < this.#text.length;
+        this.#text = text;
+        this.#selectionStart = selectionStart;
+        this.#selectionEnd = selectionEnd;
+        this.#composing = composing;
+    }
 
-  reject() {
-    this.#suppressed = true;
-  }
+    reject() {
+        this.#suppressed = true;
+    }
 
-  get isComposing(): boolean {
-    return this.#composing;
-  }
+    get isComposing(): boolean {
+        return this.#composing;
+    }
 
-  /** The caret rests at the end of the text with nothing being composed. */
-  get isAtEnd(): boolean {
-    return !this.#composing && this.#selectionStart === this.#text.length && this.#selectionEnd === this.#text.length;
-  }
+    /** The caret rests at the end of the text with nothing being composed. */
+    get isAtEnd(): boolean {
+        return (
+            !this.#composing && this.#selectionStart === this.#text.length && this.#selectionEnd === this.#text.length
+        );
+    }
 
-  canPropose(query: string): boolean {
-    return !this.#suppressed && !this.#composing && this.#text === query &&
-      this.#selectionStart === query.length && this.#selectionEnd === query.length;
-  }
+    canPropose(query: string): boolean {
+        return (
+            !this.#suppressed &&
+            !this.#composing &&
+            this.#text === query &&
+            this.#selectionStart === query.length &&
+            this.#selectionEnd === query.length
+        );
+    }
 }
 
 /** What accepting `completion` types: its suffix when it only adds to what was typed, else the whole accepted address. */
 export function completedText(completion: AddressCompletion): string {
-  return completion.typed + completion.suffix;
+    return completion.typed + completion.suffix;
 }
 
 /**
@@ -54,31 +61,31 @@ export function completedText(completion: AddressCompletion): string {
  * core compares them.
  */
 export function continued(completion: AddressCompletion, text: string): AddressCompletion | null {
-  const typed = completion.typed;
-  if (text === typed) return completion;
-  if (!text.startsWith(typed)) return null;
-  const completed = completedText(completion);
-  if (text.length >= completed.length) return null;
-  const pathStart = pathStartOf(completed);
-  for (let position = typed.length; position < text.length; position++) {
-    const unit = text[position];
-    const expected = completed[position];
-    const matches = position < pathStart ? sameIgnoringCase(unit, expected) : unit === expected;
-    if (!matches) return null;
-  }
-  return { typed: text, suffix: completed.slice(text.length), accepted: completion.accepted };
+    const typed = completion.typed;
+    if (text === typed) return completion;
+    if (!text.startsWith(typed)) return null;
+    const completed = completedText(completion);
+    if (text.length >= completed.length) return null;
+    const pathStart = pathStartOf(completed);
+    for (let position = typed.length; position < text.length; position++) {
+        const unit = text[position];
+        const expected = completed[position];
+        const matches = position < pathStart ? sameIgnoringCase(unit, expected) : unit === expected;
+        if (!matches) return null;
+    }
+    return { typed: text, suffix: completed.slice(text.length), accepted: completion.accepted };
 }
 
 /** Where the path begins in `address`: its first `/` after an `http://` or `https://` it starts with, or its end. */
 function pathStartOf(address: string): number {
-  const scheme = ["https://", "http://"].find((prefix) => address.slice(0, prefix.length).toLowerCase() === prefix);
-  const slash = address.indexOf("/", scheme?.length ?? 0);
-  return slash < 0 ? address.length : slash;
+    const scheme = ["https://", "http://"].find((prefix) => address.slice(0, prefix.length).toLowerCase() === prefix);
+    const slash = address.indexOf("/", scheme?.length ?? 0);
+    return slash < 0 ? address.length : slash;
 }
 
 function sameIgnoringCase(unit: string, other: string): boolean {
-  if (unit === other) return true;
-  const isSurrogate = (value: string) => /[\uD800-\uDFFF]/.test(value);
-  if (isSurrogate(unit) || isSurrogate(other)) return false;
-  return unit.toLowerCase() === other.toLowerCase();
+    if (unit === other) return true;
+    const isSurrogate = (value: string) => /[\uD800-\uDFFF]/.test(value);
+    if (isSurrogate(unit) || isSurrogate(other)) return false;
+    return unit.toLowerCase() === other.toLowerCase();
 }

@@ -8,38 +8,38 @@ import type { Session } from "./boot";
  * view work, asked of it directly.
  */
 export class Browsing {
-  constructor(private readonly session: Session) {}
+    constructor(private readonly session: Session) {}
 
-  back(pageId: string) {
-    return this.session.core.send(StepHistory({ pageId, offset: -1 }));
-  }
+    back(pageId: string) {
+        return this.session.core.send(StepHistory({ pageId, offset: -1 }));
+    }
 
-  forward(pageId: string) {
-    return this.session.core.send(StepHistory({ pageId, offset: 1 }));
-  }
+    forward(pageId: string) {
+        return this.session.core.send(StepHistory({ pageId, offset: 1 }));
+    }
 
-  reload(pageId: string, bypassesCache = false) {
-    return this.direct(ReloadPage({ pageId, bypassesCache }));
-  }
+    reload(pageId: string, bypassesCache = false) {
+        return this.direct(ReloadPage({ pageId, bypassesCache }));
+    }
 
-  stop(pageId: string) {
-    return this.direct(StopLoading({ pageId }));
-  }
+    stop(pageId: string) {
+        return this.direct(StopLoading({ pageId }));
+    }
 
-  closeTab(spaceId: string, tabId: string) {
-    return this.session.core.send(
-      CloseTab({
-        workspaceId: this.session.workspaceId,
-        windowId: this.session.windowId,
-        spaceId,
-        tabId,
-        returnTabId: null,
-      }),
-    );
-  }
+    closeTab(spaceId: string, tabId: string) {
+        return this.session.core.send(
+            CloseTab({
+                workspaceId: this.session.workspaceId,
+                windowId: this.session.windowId,
+                spaceId,
+                tabId,
+                returnTabId: null,
+            }),
+        );
+    }
 
-  /** View work only Crest's Chromium carries; the development engine has none. */
-  private direct(request: Parameters<Session["core"]["request"]>[0]) {
-    return this.session.shell ? this.session.core.request(request) : Promise.resolve(false);
-  }
+    /** View work only Crest's Chromium carries; the development engine has none. */
+    private direct(request: Parameters<Session["core"]["request"]>[0]) {
+        return this.session.shell ? this.session.core.request(request) : Promise.resolve(false);
+    }
 }

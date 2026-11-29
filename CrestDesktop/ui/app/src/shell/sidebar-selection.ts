@@ -16,29 +16,35 @@ export type SelectionUnit = readonly SelectionItem[];
  * engages it, and only an engaged selection is drawn or acted on.
  */
 export interface SidebarSelection {
-  readonly items: ReadonlySet<SelectionItem>;
-  /** Where a Shift range starts. */
-  readonly anchor: SelectionItem | null;
-  /** Where the arrow keys move from, and what Enter opens. */
-  readonly focused: SelectionItem | null;
-  readonly engaged: boolean;
-  /** What a range adds to, kept while Shift extends the same range. */
-  readonly rangeBase: ReadonlySet<SelectionItem> | null;
+    readonly items: ReadonlySet<SelectionItem>;
+    /** Where a Shift range starts. */
+    readonly anchor: SelectionItem | null;
+    /** Where the arrow keys move from, and what Enter opens. */
+    readonly focused: SelectionItem | null;
+    readonly engaged: boolean;
+    /** What a range adds to, kept while Shift extends the same range. */
+    readonly rangeBase: ReadonlySet<SelectionItem> | null;
 }
 
-export const noSelection: SidebarSelection = { items: new Set(), anchor: null, focused: null, engaged: false, rangeBase: null };
+export const noSelection: SidebarSelection = {
+    items: new Set(),
+    anchor: null,
+    focused: null,
+    engaged: false,
+    rangeBase: null,
+};
 
 export const tabItem = (id: string): SelectionItem => `tab:${id}`;
 export const folderItem = (id: string): SelectionItem => `folder:${id}`;
 
 /** The id an item names, and whether it is a folder. */
 export function itemParts(item: SelectionItem): { readonly kind: "tab" | "folder"; readonly id: string } {
-  return item.startsWith("tab:") ? { kind: "tab", id: item.slice(4) } : { kind: "folder", id: item.slice(7) };
+    return item.startsWith("tab:") ? { kind: "tab", id: item.slice(4) } : { kind: "folder", id: item.slice(7) };
 }
 
 /** Whether the selection holds `item` while it is engaged, as the Mac's `contains` answers. */
 export function holds(selection: SidebarSelection, item: SelectionItem): boolean {
-  return selection.engaged && selection.items.has(item);
+    return selection.engaged && selection.items.has(item);
 }
 
 /**
@@ -50,9 +56,9 @@ export function holds(selection: SidebarSelection, item: SelectionItem): boolean
  * window's own sidebar and the Getting Started practice's each keep theirs.
  */
 export function unitsShown(sidebar: HTMLElement | null): SelectionUnit[] {
-  return [...(sidebar ?? document).querySelectorAll<HTMLElement>(sidebar ? "[data-unit]" : ".sidebar [data-unit]")]
-    .filter((element) => element.offsetParent !== null && !inOtherSpace(element))
-    .map((element) => element.dataset.unit!.split(" ") as SelectionItem[]);
+    return [...(sidebar ?? document).querySelectorAll<HTMLElement>(sidebar ? "[data-unit]" : ".sidebar [data-unit]")]
+        .filter((element) => element.offsetParent !== null && !inOtherSpace(element))
+        .map((element) => element.dataset.unit!.split(" ") as SelectionItem[]);
 }
 
 /**
@@ -61,7 +67,7 @@ export function unitsShown(sidebar: HTMLElement | null): SelectionUnit[] {
  * across the sidebar meets their rows too.
  */
 export function inOtherSpace(element: Element): boolean {
-  return element.closest(".space-page[aria-hidden]") !== null;
+    return element.closest(".space-page[aria-hidden]") !== null;
 }
 
 /**
@@ -70,45 +76,53 @@ export function inOtherSpace(element: Element): boolean {
  * when Ctrl is held too; Ctrl adds or removes the unit; a plain click selects
  * the unit quietly.
  */
-export function clicked(selection: SidebarSelection, item: SelectionItem, units: readonly SelectionUnit[],
-  keys: { readonly command: boolean; readonly shift: boolean }, activeItem: SelectionItem | null): SidebarSelection {
-  const target = units.findIndex((unit) => unit.includes(item));
-  if (target < 0) return selection;
-  const focused = units[target][0];
-  let anchor = selection.anchor;
-  let rangeBase = selection.rangeBase;
-  if (keys.shift && anchor === null && activeItem) {
-    const active = units.find((unit) => unit.includes(activeItem));
-    // A new anchor starts a new range, never one over a base an earlier anchor left.
-    if (active) {
-      anchor = active[0];
-      rangeBase = null;
+export function clicked(
+    selection: SidebarSelection,
+    item: SelectionItem,
+    units: readonly SelectionUnit[],
+    keys: { readonly command: boolean; readonly shift: boolean },
+    activeItem: SelectionItem | null,
+): SidebarSelection {
+    const target = units.findIndex((unit) => unit.includes(item));
+    if (target < 0) return selection;
+    const focused = units[target][0];
+    let anchor = selection.anchor;
+    let rangeBase = selection.rangeBase;
+    if (keys.shift && anchor === null && activeItem) {
+        const active = units.find((unit) => unit.includes(activeItem));
+        // A new anchor starts a new range, never one over a base an earlier anchor left.
+        if (active) {
+            anchor = active[0];
+            rangeBase = null;
+        }
     }
-  }
-  const from = anchor === null ? -1 : units.findIndex((unit) => unit.includes(anchor!));
-  if (keys.shift && from >= 0) {
-    const base = rangeBase ?? (keys.command ? selection.items : new Set<SelectionItem>());
-    const range = units.slice(Math.min(from, target), Math.max(from, target) + 1).flat();
-    return { items: new Set([...base, ...range]), anchor, focused, engaged: true, rangeBase: base };
-  }
-  const unit = units[target];
-  let items: Set<SelectionItem>;
-  if (keys.command) {
-    items = new Set(selection.items);
-    if (unit.every((member) => items.has(member))) for (const member of unit) items.delete(member);
-    else for (const member of unit) items.add(member);
-  } else {
-    items = new Set(unit);
-  }
-  return { items, anchor: unit[0], focused, engaged: keys.command || keys.shift, rangeBase: null };
+    const from = anchor === null ? -1 : units.findIndex((unit) => unit.includes(anchor!));
+    if (keys.shift && from >= 0) {
+        const base = rangeBase ?? (keys.command ? selection.items : new Set<SelectionItem>());
+        const range = units.slice(Math.min(from, target), Math.max(from, target) + 1).flat();
+        return { items: new Set([...base, ...range]), anchor, focused, engaged: true, rangeBase: base };
+    }
+    const unit = units[target];
+    let items: Set<SelectionItem>;
+    if (keys.command) {
+        items = new Set(selection.items);
+        if (unit.every((member) => items.has(member))) for (const member of unit) items.delete(member);
+        else for (const member of unit) items.add(member);
+    } else {
+        items = new Set(unit);
+    }
+    return { items, anchor: unit[0], focused, engaged: keys.command || keys.shift, rangeBase: null };
 }
 
 /** Every unit the sidebar shows, as Select All takes them. */
 export function allSelected(units: readonly SelectionUnit[]): SidebarSelection {
-  return {
-    items: new Set(units.flat()), anchor: units[0]?.[0] ?? null, focused: units.at(-1)?.[0] ?? null, engaged: true,
-    rangeBase: null,
-  };
+    return {
+        items: new Set(units.flat()),
+        anchor: units[0]?.[0] ?? null,
+        focused: units.at(-1)?.[0] ?? null,
+        engaged: true,
+        rangeBase: null,
+    };
 }
 
 /**
@@ -117,56 +131,69 @@ export function allSelected(units: readonly SelectionUnit[]): SidebarSelection {
  * selection when nothing changed.
  */
 export function reconciled(selection: SidebarSelection, units: readonly SelectionUnit[]): SidebarSelection {
-  if (selection.items.size === 0 && selection.anchor === null && selection.focused === null) return selection;
-  const available = new Set(units.flat());
-  const items = new Set([...selection.items].filter((item) => available.has(item)));
-  // A changed split is never partly selected after a live update.
-  for (const unit of units) {
-    if (unit.some((member) => items.has(member)) && !unit.every((member) => items.has(member))) {
-      for (const member of unit) items.delete(member);
+    if (selection.items.size === 0 && selection.anchor === null && selection.focused === null) return selection;
+    const available = new Set(units.flat());
+    const items = new Set([...selection.items].filter((item) => available.has(item)));
+    // A changed split is never partly selected after a live update.
+    for (const unit of units) {
+        if (unit.some((member) => items.has(member)) && !unit.every((member) => items.has(member))) {
+            for (const member of unit) items.delete(member);
+        }
     }
-  }
-  const anchor = selection.anchor && available.has(selection.anchor) ? selection.anchor : null;
-  const focused = selection.focused && available.has(selection.focused) ? selection.focused : null;
-  const rangeBase = selection.rangeBase && new Set([...selection.rangeBase].filter((item) => available.has(item)));
-  if (items.size === selection.items.size && anchor === selection.anchor && focused === selection.focused
-    && rangeBase?.size === selection.rangeBase?.size) {
-    return selection;
-  }
-  return { ...selection, items, anchor, focused, rangeBase };
+    const anchor = selection.anchor && available.has(selection.anchor) ? selection.anchor : null;
+    const focused = selection.focused && available.has(selection.focused) ? selection.focused : null;
+    const rangeBase = selection.rangeBase && new Set([...selection.rangeBase].filter((item) => available.has(item)));
+    if (
+        items.size === selection.items.size &&
+        anchor === selection.anchor &&
+        focused === selection.focused &&
+        rangeBase?.size === selection.rangeBase?.size
+    ) {
+        return selection;
+    }
+    return { ...selection, items, anchor, focused, rangeBase };
 }
 
 /**
  * The selected items in sidebar order when the selection holds `item`, as
  * the Mac's capture finds them, or null when it does not.
  */
-export function pickedWith(selection: SidebarSelection, item: SelectionItem, units: readonly SelectionUnit[]): SelectionItem[] | null {
-  if (!holds(selection, item)) return null;
-  const picked = units.flat().filter((candidate) => selection.items.has(candidate));
-  return picked.includes(item) ? picked : null;
+export function pickedWith(
+    selection: SidebarSelection,
+    item: SelectionItem,
+    units: readonly SelectionUnit[],
+): SelectionItem[] | null {
+    if (!holds(selection, item)) return null;
+    const picked = units.flat().filter((candidate) => selection.items.has(candidate));
+    return picked.includes(item) ? picked : null;
 }
 
 /** What `items`, picked in the Space the window shows, hold there, as the core previews it. */
 export function preview(session: Session, spaceId: string, items: readonly SelectionItem[]): Promise<SelectedTabs> {
-  const parts = items.map(itemParts);
-  return session.core.query(SelectionPreview({
-    workspaceId: session.workspaceId, spaceId,
-    tabIds: parts.filter((part) => part.kind === "tab").map((part) => part.id),
-    folderIds: parts.filter((part) => part.kind === "folder").map((part) => part.id),
-  }));
+    const parts = items.map(itemParts);
+    return session.core.query(
+        SelectionPreview({
+            workspaceId: session.workspaceId,
+            spaceId,
+            tabIds: parts.filter((part) => part.kind === "tab").map((part) => part.id),
+            folderIds: parts.filter((part) => part.kind === "folder").map((part) => part.id),
+        }),
+    );
 }
 
 /** The items a preview's picks name, a copy standing in for each source an action copied. */
 export function rootItems(selected: SelectedTabs, copies: ReadonlyMap<string, string> = new Map()): SelectionUnit[] {
-  return selected.roots.map((root) => [root.kind.opensList ? folderItem(root.id) : tabItem(copies.get(root.id) ?? root.id)]);
+    return selected.roots.map((root) => [
+        root.kind.opensList ? folderItem(root.id) : tabItem(copies.get(root.id) ?? root.id),
+    ]);
 }
 
 /** A key pressed while the selection may have the keyboard, by Windows virtual-key code. */
 export interface SelectionKey {
-  readonly code: number;
-  readonly control: boolean;
-  readonly shift: boolean;
-  readonly alt: boolean;
+    readonly code: number;
+    readonly control: boolean;
+    readonly shift: boolean;
+    readonly alt: boolean;
 }
 
 /** What answers for one sidebar's selection: whether it took the command or key. */
@@ -187,14 +214,14 @@ const takers = new Set<SelectionTaker>();
  * command's, as the Mac's selection monitor sees keys first.
  */
 export function selectionTakes(command: string | null, key: SelectionKey | null): boolean {
-  for (const take of takers) if (take(command, key)) return true;
-  return false;
+    for (const take of takers) if (take(command, key)) return true;
+    return false;
 }
 
 /** Registers what answers `selectionTakes` while a sidebar shows. */
 export function registerSelectionTaker(take: SelectionTaker): () => void {
-  takers.add(take);
-  return () => void takers.delete(take);
+    takers.add(take);
+    return () => void takers.delete(take);
 }
 
 /**
@@ -202,9 +229,9 @@ export function registerSelectionTaker(take: SelectionTaker): () => void {
  * text field nor an open menu has them, as the Mac's `hasKeyboard` decides.
  */
 export function selectionHasKeyboard(selection: SidebarSelection): boolean {
-  if (!selection.engaged || isMenuOpen()) return false;
-  const active = document.activeElement;
-  if (active instanceof HTMLEmbedElement) return false;
-  if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return false;
-  return !(active instanceof HTMLElement && active.isContentEditable);
+    if (!selection.engaged || isMenuOpen()) return false;
+    const active = document.activeElement;
+    if (active instanceof HTMLEmbedElement) return false;
+    if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) return false;
+    return !(active instanceof HTMLElement && active.isContentEditable);
 }

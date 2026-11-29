@@ -12,22 +12,25 @@ let aimed: { windowId: string | null; index: number | null } = { windowId: null,
 const listeners = new Set<() => void>();
 
 export const splitDrop = {
-  set(index: number | null, windowId: string) {
-    if (index === aimed.index && (index === null || windowId === aimed.windowId)) return;
-    aimed = { windowId: index === null ? null : windowId, index };
-    for (const listener of listeners) listener();
-  },
+    set(index: number | null, windowId: string) {
+        if (index === aimed.index && (index === null || windowId === aimed.windowId)) return;
+        aimed = { windowId: index === null ? null : windowId, index };
+        for (const listener of listeners) listener();
+    },
 };
 
 /** The slot a lift in `windowId` would join its cards at, or null. */
-const readAimed = reader((listener) => {
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}, () => aimed);
+const readAimed = reader(
+    (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+    },
+    () => aimed,
+);
 
 export function useSplitDropIndex(windowId: string): number | null {
-  const current = readAimed();
-  return current.windowId === windowId ? current.index : null;
+    const current = readAimed();
+    return current.windowId === windowId ? current.index : null;
 }
 
 /**
@@ -37,22 +40,22 @@ export function useSplitDropIndex(windowId: string): number | null {
  * `practice` for a lift from the Getting Started practice's sidebar.
  */
 export function splitInsertionIndex(x: number, y: number, practice: HTMLElement | null): number | null {
-  const row = practice
-    ? practice.querySelector<HTMLElement>(".page-columns")
-    : document.querySelector<HTMLElement>(".space-content-page.live .page-columns");
-  if (!row) return null;
-  const bounds = row.getBoundingClientRect();
-  if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
-  // A sidebar floating over the cards is the sidebar's.
-  if (document.elementsFromPoint(x, y).some((element) => element.closest(".sidebar"))) return null;
-  const cards = [...row.querySelectorAll<HTMLElement>(":scope > .page-column:not(.page-placeholder)")]
-    .map((column) => column.getBoundingClientRect())
-    .filter((rect) => rect.width > 0)
-    .sort((left, right) => left.left - right.left);
-  let passed = 0;
-  for (const card of cards) {
-    if (x <= card.left + card.width / 2) break;
-    passed++;
-  }
-  return passed;
+    const row = practice
+        ? practice.querySelector<HTMLElement>(".page-columns")
+        : document.querySelector<HTMLElement>(".space-content-page.live .page-columns");
+    if (!row) return null;
+    const bounds = row.getBoundingClientRect();
+    if (x < bounds.left || x > bounds.right || y < bounds.top || y > bounds.bottom) return null;
+    // A sidebar floating over the cards is the sidebar's.
+    if (document.elementsFromPoint(x, y).some((element) => element.closest(".sidebar"))) return null;
+    const cards = [...row.querySelectorAll<HTMLElement>(":scope > .page-column:not(.page-placeholder)")]
+        .map((column) => column.getBoundingClientRect())
+        .filter((rect) => rect.width > 0)
+        .sort((left, right) => left.left - right.left);
+    let passed = 0;
+    for (const card of cards) {
+        if (x <= card.left + card.width / 2) break;
+        passed++;
+    }
+    return passed;
 }
