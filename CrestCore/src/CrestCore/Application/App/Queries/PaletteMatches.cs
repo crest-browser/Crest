@@ -3,13 +3,13 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Ranks the palette for one edit and gives the field and each row their moves.</summary>
-/// <param name="Origin">The window, Space and source this palette speaks for.</param>
-/// <param name="Text">The exact field text.</param>
-/// <param name="Narrowing">The filter the field has entered.</param>
-/// <param name="AllowsCompletion">Whether this edit can show a continuation.</param>
-/// <param name="Pasteboard">The opening pasteboard text, when the host can offer it.</param>
-/// <param name="Remote">Suggestions from the request address the previous answer supplied.</param>
+/// Ranks the palette for one edit and gives the field and each row their moves.
+/// `Origin`: The window, Space and source this palette speaks for.
+/// `Text`: The exact field text.
+/// `Narrowing`: The filter the field has entered.
+/// `AllowsCompletion`: Whether this edit can show a continuation.
+/// `Pasteboard`: The opening pasteboard text, when the host can offer it.
+/// `Remote`: Suggestions from the request address the previous answer supplied.
 [RefreshedBy(typeof(WindowChanged), typeof(WindowClosed), typeof(WorkspaceChanged), typeof(WorkspaceClosed),
     typeof(SpacesChanged), typeof(TabsChanged), typeof(FoldersChanged), typeof(HistoryChanged), typeof(ArchiveChanged),
     typeof(SpaceLockChanged), typeof(SpaceSettingsChanged), typeof(AppPreferencesChanged),

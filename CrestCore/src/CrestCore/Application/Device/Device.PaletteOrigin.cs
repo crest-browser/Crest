@@ -5,11 +5,11 @@ namespace CrestCore.Application;
 
 #region Types
 
-/// <summary>The current state required to commit a palette pick.</summary>
-/// <param name="App">The app receiving the pick.</param>
-/// <param name="Changes">The turn's change feed.</param>
-/// <param name="Workspace">The workspace owning the origin.</param>
-/// <param name="Space">The validated origin Space.</param>
+/// The current state required to commit a palette pick.
+/// `App`: The app receiving the pick.
+/// `Changes`: The turn's change feed.
+/// `Workspace`: The workspace owning the origin.
+/// `Space`: The validated origin Space.
 internal sealed record PaletteCommitContext(CrestApp App, ChangeFeed Changes, NativeSessionAuthority Workspace, SpaceState Space);
 
 #endregion

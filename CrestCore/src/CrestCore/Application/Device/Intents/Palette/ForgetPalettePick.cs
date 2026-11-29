@@ -5,16 +5,16 @@ namespace CrestCore.Contracts;
 
 #region Types
 
-/// <summary>The requested history entry no longer belongs to the palette's Space.</summary>
-/// <param name="SpaceId">The Space whose history the intent searched.</param>
+/// The requested history entry no longer belongs to the palette's Space.
+/// `SpaceId`: The Space whose history the intent searched.
 public sealed record PaletteHistoryUnavailable(Guid SpaceId) : Rejection;
 
 #endregion
 
-/// <summary>Removes a result from history and clears its learned picks in one turn.</summary>
-/// <param name="Origin">The origin that supplied the result.</param>
-/// <param name="Destination">The learned destination to forget, when it has one.</param>
-/// <param name="HistoryAddress">The entry to remove from history, when the result belongs there.</param>
+/// Removes a result from history and clears its learned picks in one turn.
+/// `Origin`: The origin that supplied the result.
+/// `Destination`: The learned destination to forget, when it has one.
+/// `HistoryAddress`: The entry to remove from history, when the result belongs there.
 public sealed record ForgetPalettePick(PaletteOrigin Origin, PaletteDestination? Destination, string? HistoryAddress) : Intent {
     #region Actions - Routing
 

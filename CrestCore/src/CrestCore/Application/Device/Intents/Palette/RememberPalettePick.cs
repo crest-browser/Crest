@@ -3,11 +3,11 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Records a palette operation after the host accepted it.</summary>
-/// <param name="Origin">The Space and source from which the operation was picked.</param>
-/// <param name="Text">The typed text the person picked it for.</param>
-/// <param name="Destination">The destination that the ranker remembers.</param>
-/// <param name="Address">The picked address when the destination is a page.</param>
+/// Records a palette operation after the host accepted it.
+/// `Origin`: The Space and source from which the operation was picked.
+/// `Text`: The typed text the person picked it for.
+/// `Destination`: The destination that the ranker remembers.
+/// `Address`: The picked address when the destination is a page.
 public sealed record RememberPalettePick(PaletteOrigin Origin, string Text, PaletteDestination Destination, string? Address) : PaletteIntent {
     #region Actions - Remembering
 

@@ -3,9 +3,9 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Opens the row's address.</summary>
-/// <param name="Address">The address the ranker picked.</param>
-/// <param name="HttpFallback">The fallback offered for a schemeless address.</param>
+/// Opens the row's address.
+/// `Address`: The address the ranker picked.
+/// `HttpFallback`: The fallback offered for a schemeless address.
 public sealed record PaletteAddressTarget(string Address, string? HttpFallback) : PalettePickTarget {
     #region Actions - Opening
 

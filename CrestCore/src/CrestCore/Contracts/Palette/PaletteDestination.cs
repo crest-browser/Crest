@@ -5,8 +5,8 @@ namespace CrestCore.Contracts;
 /// Where a palette row leads, as the palette remembers a pick: a page by its
 /// place key, which the same site's open tab, saved tab and history share, or
 /// a folder, command, Space, settings page or scope by name.
-/// <param name="Kind">The sort of destination this pick learns.</param>
-/// <param name="Value">Its saved place key or name.</param>
+/// `Kind`: The sort of destination this pick learns.
+/// `Value`: Its saved place key or name.
 public sealed record PaletteDestination(PaletteDestinationKind Kind, string Value) {
     #region Actions - Making
 

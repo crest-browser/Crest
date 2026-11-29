@@ -5,8 +5,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Parses provider suggestions without reading state or making a request.</summary>
-/// <param name="Body">The raw response bytes, including any byte-order mark.</param>
+/// Parses provider suggestions without reading state or making a request.
+/// `Body`: The raw response bytes, including any byte-order mark.
 public sealed record ParseOpenSearchSuggestions(byte[] Body) : StandaloneQuery<PaletteParsedSuggestions> {
     #region Static Variables
 

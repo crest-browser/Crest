@@ -2,8 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Narrows the palette to one kind of result.</summary>
-/// <param name="Scope">The scope the field entered.</param>
+/// Narrows the palette to one kind of result.
+/// `Scope`: The scope the field entered.
 public sealed record PaletteScopeFilter(PaletteScope Scope) : PaletteNarrowing {
     #region Actions - Ranking
 

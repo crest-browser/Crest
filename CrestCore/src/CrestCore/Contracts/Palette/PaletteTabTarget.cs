@@ -3,8 +3,8 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Shows a tab in the origin Space.</summary>
-/// <param name="TabId">The tab to show.</param>
+/// Shows a tab in the origin Space.
+/// `TabId`: The tab to show.
 public sealed record PaletteTabTarget(Guid TabId) : PalettePickTarget {
     #region Actions - Selection
 

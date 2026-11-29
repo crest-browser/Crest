@@ -4,14 +4,14 @@ namespace CrestCore.Contracts;
 
 #region Types
 
-/// <summary>The filter's provider is no longer offered.</summary>
-/// <param name="Name">The catalog name of the provider.</param>
+/// The filter's provider is no longer offered.
+/// `Name`: The catalog name of the provider.
 public sealed record PaletteProviderUnavailable(string Name) : Rejection;
 
 #endregion
 
-/// <summary>Narrows the palette to a provider it offers.</summary>
-/// <param name="Name">The catalog name of the provider to enter.</param>
+/// Narrows the palette to a provider it offers.
+/// `Name`: The catalog name of the provider to enter.
 public sealed record PaletteProviderFilter(string Name) : PaletteNarrowing {
     #region Actions - Ranking
 

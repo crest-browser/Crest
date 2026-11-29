@@ -3,12 +3,12 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Commits a palette pick and learns only after the turn accepts it.</summary>
-/// <param name="Origin">The frozen source of the pick.</param>
-/// <param name="Text">The typed text that ranked the pick.</param>
-/// <param name="Target">The concrete subject to act on.</param>
-/// <param name="Opening">The opening the person chose.</param>
-/// <param name="Remember">The memory bound to the picked row, when it can learn.</param>
+/// Commits a palette pick and learns only after the turn accepts it.
+/// `Origin`: The frozen source of the pick.
+/// `Text`: The typed text that ranked the pick.
+/// `Target`: The concrete subject to act on.
+/// `Opening`: The opening the person chose.
+/// `Remember`: The memory bound to the picked row, when it can learn.
 public sealed record CommitPalettePick(PaletteOrigin Origin, string Text, PalettePickTarget Target, PaletteOpening Opening,
     RememberPalettePick? Remember) : Intent {
     #region Actions - Routing

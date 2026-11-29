@@ -3,8 +3,8 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Shows another Space in the window.</summary>
-/// <param name="SpaceId">The destination Space.</param>
+/// Shows another Space in the window.
+/// `SpaceId`: The destination Space.
 public sealed record PaletteSpaceTarget(Guid SpaceId) : PalettePickTarget {
     #region Actions - Selection
 

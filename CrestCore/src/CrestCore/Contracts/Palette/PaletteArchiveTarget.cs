@@ -2,8 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// <summary>Restores an archived tab in the origin Space.</summary>
-/// <param name="TabId">The archived tab to restore.</param>
+/// Restores an archived tab in the origin Space.
+/// `TabId`: The archived tab to restore.
 public sealed record PaletteArchiveTarget(Guid TabId) : PalettePickTarget {
     #region Actions - Restoration
 
