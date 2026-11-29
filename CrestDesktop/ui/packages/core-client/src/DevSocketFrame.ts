@@ -20,19 +20,13 @@ export class DevSocketFrame {
     // #region Static Variables
 
     /** A drained batch of core-initiated changes: `[0xf0][status: i32][bytes...]`. */
-    public static readonly changes = new DevSocketFrame(0xf0, (frame, view, receiver) => {
-        receiver.deliverChanges({ status: view.getInt32(1, true), bytes: frame.subarray(5) });
-    });
+    public static readonly changes = new DevSocketFrame(0xf0, true, false);
 
     /** A command the core issued to a registered engine: `[0xf1][engine: u64][bytes...]`. */
-    public static readonly command = new DevSocketFrame(0xf1, (frame, view, receiver) => {
-        receiver.deliverCommand(view.getBigUint64(1, true), frame.subarray(9));
-    });
+    public static readonly command = new DevSocketFrame(0xf1, false, true);
 
     /** A reply to an outstanding request: `[op | 0x80][id: u32][status: i32][bytes...]`. */
-    public static readonly reply = new DevSocketFrame(null, (frame, view, receiver) => {
-        receiver.deliverReply(view.getUint32(1, true), { status: view.getInt32(5, true), bytes: frame.subarray(9) });
-    });
+    public static readonly reply = new DevSocketFrame(null, false, false);
 
     /** Every incoming frame kind on the development bridge. */
     public static readonly all: readonly DevSocketFrame[] = [
@@ -41,29 +35,23 @@ export class DevSocketFrame {
         DevSocketFrame.reply,
     ];
 
-    private static readonly byTag: ReadonlyMap<number, DevSocketFrame> = new Map<number, DevSocketFrame>([
-        [0xf0, DevSocketFrame.changes],
-        [0xf1, DevSocketFrame.command],
-    ]);
-
     // #endregion
 
     // #region Variables
 
     /** The leading wire opcode byte for push frames, or null for request replies (`op | 0x80`). */
     public readonly tag: number | null;
-    private readonly delivery: (frame: Uint8Array, view: DataView, receiver: DevSocketReceiver) => void;
+    private readonly isChanges: boolean;
+    private readonly isCommand: boolean;
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(
-        tag: number | null,
-        delivery: (frame: Uint8Array, view: DataView, receiver: DevSocketReceiver) => void,
-    ) {
+    private constructor(tag: number | null, isChanges: boolean, isCommand: boolean) {
         this.tag = tag;
-        this.delivery = delivery;
+        this.isChanges = isChanges;
+        this.isCommand = isCommand;
     }
 
     // #endregion
@@ -72,12 +60,39 @@ export class DevSocketFrame {
 
     /** Selects the frame kind for the leading opcode byte `tag`, defaulting to a request reply. */
     public static forTag(tag: number | undefined): DevSocketFrame {
-        return (tag !== undefined ? DevSocketFrame.byTag.get(tag) : undefined) ?? DevSocketFrame.reply;
+        if (tag === DevSocketFrame.changes.tag) return DevSocketFrame.changes;
+        if (tag === DevSocketFrame.command.tag) return DevSocketFrame.command;
+        return DevSocketFrame.reply;
     }
 
-    /** Decodes `frame` through `view` and delivers it to `receiver`. */
-    public deliver(frame: Uint8Array, view: DataView, receiver: DevSocketReceiver): void {
-        this.delivery(frame, view, receiver);
+    /** Decodes `frame` and delivers it to `receiver`. */
+    public deliver(frame: Uint8Array, receiver: DevSocketReceiver): void {
+        if (this.isChanges) {
+            receiver.deliverChanges({ status: this.readInt32(frame, 1), bytes: frame.subarray(5) });
+            return;
+        }
+        if (this.isCommand) {
+            const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
+            receiver.deliverCommand(view.getBigUint64(1, true), frame.subarray(9));
+            return;
+        }
+        receiver.deliverReply(this.readUint32(frame, 1), {
+            status: this.readInt32(frame, 5),
+            bytes: frame.subarray(9),
+        });
+    }
+
+    private readInt32(frame: Uint8Array, offset: number): number {
+        return (
+            (frame[offset] ?? 0) |
+            ((frame[offset + 1] ?? 0) << 8) |
+            ((frame[offset + 2] ?? 0) << 16) |
+            ((frame[offset + 3] ?? 0) << 24)
+        );
+    }
+
+    private readUint32(frame: Uint8Array, offset: number): number {
+        return this.readInt32(frame, offset) >>> 0;
     }
 
     // #endregion

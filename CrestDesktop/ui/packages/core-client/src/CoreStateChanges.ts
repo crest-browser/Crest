@@ -93,10 +93,18 @@ export class CoreStateChanges implements ChangeAnswers {
 
     // #region Actions - Applying
 
+    /** Applies every published change in `changes` to the read model in order. */
+    public applyBatch(changes: readonly Change[]): void {
+        const table = this as unknown as Record<Change["$kind"], (change: Change) => void>;
+        for (let index = 0; index < changes.length; index++) {
+            const change = changes[index];
+            if (change !== undefined) table[change.$kind](change);
+        }
+    }
+
     /** Applies a single published `change` to the read model. */
     public apply(change: Change): void {
-        const answer = this[change.$kind] as (change: Change) => void;
-        answer.call(this, change);
+        (this as unknown as Record<Change["$kind"], (change: Change) => void>)[change.$kind](change);
     }
 
     /**

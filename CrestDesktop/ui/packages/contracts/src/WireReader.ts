@@ -19,6 +19,11 @@ export class WireReader {
     /** Maximum 31-bit signed integer accepted for tags, counts and flags. */
     private static readonly maxInt31 = 0x7fffffff;
 
+    /** Precomputed lowercase two-digit hex string for each byte value `0x00..0xff`. */
+    private static readonly hexBytes: readonly string[] = Array.from({ length: 256 }, (_, byte) =>
+        byte.toString(16).padStart(2, "0"),
+    );
+
     // #endregion
 
     // #region Variables
@@ -130,10 +135,15 @@ export class WireReader {
     /** Reads 16 big-endian bytes as a lowercase hyphenated GUID string. */
     public readGuid(): string {
         const start = this.take(16);
-        const hex = Array.from(this.bytes.subarray(start, start + 16), (byte) =>
-            byte.toString(16).padStart(2, "0"),
-        ).join("");
-        return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+        const bytes = this.bytes;
+        const hex = WireReader.hexBytes;
+        return (
+            `${hex[bytes[start] ?? 0]}${hex[bytes[start + 1] ?? 0]}${hex[bytes[start + 2] ?? 0]}${hex[bytes[start + 3] ?? 0]}-` +
+            `${hex[bytes[start + 4] ?? 0]}${hex[bytes[start + 5] ?? 0]}-` +
+            `${hex[bytes[start + 6] ?? 0]}${hex[bytes[start + 7] ?? 0]}-` +
+            `${hex[bytes[start + 8] ?? 0]}${hex[bytes[start + 9] ?? 0]}-` +
+            `${hex[bytes[start + 10] ?? 0]}${hex[bytes[start + 11] ?? 0]}${hex[bytes[start + 12] ?? 0]}${hex[bytes[start + 13] ?? 0]}${hex[bytes[start + 14] ?? 0]}${hex[bytes[start + 15] ?? 0]}`
+        );
     }
 
     /** Reads a finite double offset in seconds from 2001-01-01 UTC as a `Date`. */
@@ -151,9 +161,10 @@ export class WireReader {
     }
 
     private take(count: number): number {
-        if (count > this.remaining) throw new WireFormatError(`Needed ${count} bytes, ${this.remaining} remain.`);
+        const available = this.bytes.byteLength - this.offset;
+        if (count > available) throw new WireFormatError(`Needed ${count} bytes, ${available} remain.`);
         const start = this.offset;
-        this.offset += count;
+        this.offset = start + count;
         return start;
     }
 
@@ -166,16 +177,30 @@ export class WireReader {
 
     /** A varint no larger than `maximum`, which must fit a 31-bit integer. */
     private readBounded(maximum: number, what: string): number {
+        const bytes = this.bytes;
+        const end = bytes.byteLength;
+        let offset = this.offset;
         let value = 0;
         let shift = 0;
         for (;;) {
-            const byte = this.bytes[this.take(1)];
-            if (byte === undefined) throw new WireFormatError(`Unexpected end of message while reading ${what}.`);
+            if (offset >= end) {
+                this.offset = offset;
+                throw new WireFormatError("Needed 1 bytes, 0 remain.");
+            }
+            const byte = bytes[offset++];
+            if (byte === undefined) {
+                this.offset = offset;
+                throw new WireFormatError(`Unexpected end of message while reading ${what}.`);
+            }
             value += (byte & 0x7f) * 2 ** shift;
             if ((byte & 0x80) === 0) break;
             shift += 7;
-            if (shift > 35) throw new WireFormatError(`An overlong ${what}.`);
+            if (shift > 35) {
+                this.offset = offset;
+                throw new WireFormatError(`An overlong ${what}.`);
+            }
         }
+        this.offset = offset;
         if (value > maximum) throw new WireFormatError(`A ${what} of ${value} exceeds ${maximum}.`);
         return value;
     }

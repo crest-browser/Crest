@@ -13,41 +13,16 @@ export class ReplyStatus {
     // #region Static Variables
 
     /** The call succeeded and its bytes carry the expected payload. */
-    public static readonly ok = new ReplyStatus(
-        CoreStatus.ok,
-        () => {},
-        () => {},
-    );
+    public static readonly ok = new ReplyStatus(CoreStatus.ok, true, false);
 
     /** The core refused the call with a wire-encoded `Rejection`. */
-    public static readonly rejected = new ReplyStatus(
-        CoreStatus.rejected,
-        (reply, what) => {
-            throw new CoreRejection(UnreadableReply.read(what, reply.bytes, readRejection));
-        },
-        (reply, what) => {
-            throw new CoreFailure(reply.status, what);
-        },
-    );
+    public static readonly rejected = new ReplyStatus(CoreStatus.rejected, false, true);
 
     /** Any status other than OK or a domain rejection: a caller or build bug. */
-    public static readonly failed = new ReplyStatus(
-        null,
-        (reply, what) => {
-            throw new CoreFailure(reply.status, what);
-        },
-        (reply, what) => {
-            throw new CoreFailure(reply.status, what);
-        },
-    );
+    public static readonly failed = new ReplyStatus(null, false, false);
 
     /** Every reply status the core client distinguishes. */
     public static readonly all: readonly ReplyStatus[] = [ReplyStatus.ok, ReplyStatus.rejected, ReplyStatus.failed];
-
-    private static readonly byCode: ReadonlyMap<number, ReplyStatus> = new Map<number, ReplyStatus>([
-        [CoreStatus.ok, ReplyStatus.ok],
-        [CoreStatus.rejected, ReplyStatus.rejected],
-    ]);
 
     // #endregion
 
@@ -55,26 +30,21 @@ export class ReplyStatus {
 
     /** The wire `crest_status_t` code for a known status, or null for any other failure code. */
     public readonly code: number | null;
-    private readonly onRejectable: (reply: CoreReply, what: string) => void;
-    private readonly onDirect: (reply: CoreReply, what: string) => void;
 
     /** Whether this status represents `CoreStatus.ok`. */
-    public get isOk(): boolean {
-        return this === ReplyStatus.ok;
-    }
+    public readonly isOk: boolean;
+
+    /** Whether this status represents `CoreStatus.rejected`. */
+    public readonly isRejected: boolean;
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(
-        code: number | null,
-        onRejectable: (reply: CoreReply, what: string) => void,
-        onDirect: (reply: CoreReply, what: string) => void,
-    ) {
+    private constructor(code: number | null, isOk: boolean, isRejected: boolean) {
         this.code = code;
-        this.onRejectable = onRejectable;
-        this.onDirect = onDirect;
+        this.isOk = isOk;
+        this.isRejected = isRejected;
     }
 
     // #endregion
@@ -83,17 +53,21 @@ export class ReplyStatus {
 
     /** Resolves the status member for a raw `crest_status_t` code. */
     public static from(status: number): ReplyStatus {
-        return ReplyStatus.byCode.get(status) ?? ReplyStatus.failed;
+        if (status === CoreStatus.ok) return ReplyStatus.ok;
+        if (status === CoreStatus.rejected) return ReplyStatus.rejected;
+        return ReplyStatus.failed;
     }
 
     /** Validates a call that may answer OK or a domain rejection, throwing otherwise. */
     public verify(reply: CoreReply, what: string): void {
-        this.onRejectable(reply, what);
+        if (this.isOk) return;
+        if (this.isRejected) throw new CoreRejection(UnreadableReply.read(what, reply.bytes, readRejection));
+        throw new CoreFailure(reply.status, what);
     }
 
     /** Validates a call where any non-OK status is a `CoreFailure`, throwing otherwise. */
     public verifyOk(reply: CoreReply, what: string): void {
-        this.onDirect(reply, what);
+        if (!this.isOk) throw new CoreFailure(reply.status, what);
     }
 
     // #endregion

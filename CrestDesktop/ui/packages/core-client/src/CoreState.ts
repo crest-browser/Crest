@@ -157,7 +157,7 @@ export class CoreState {
      */
     public apply(changes: readonly Change[]): void {
         if (changes.length === 0) return;
-        for (const change of changes) this.changes.apply(change);
+        this.changes.applyBatch(changes);
         this.version++;
         for (const listener of this.listeners) listener(changes);
         this.platformActions.deliver();

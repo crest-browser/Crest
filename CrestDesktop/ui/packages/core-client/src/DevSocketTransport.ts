@@ -174,8 +174,7 @@ export class DevSocketTransport implements CoreTransport, DevSocketReceiver {
     }
 
     private receive(frame: Uint8Array): void {
-        const view = new DataView(frame.buffer, frame.byteOffset, frame.byteLength);
-        DevSocketFrame.forTag(frame[0]).deliver(frame, view, this);
+        DevSocketFrame.forTag(frame[0]).deliver(frame, this);
     }
 
     // #endregion

@@ -85,10 +85,8 @@ export class DevSocketOperation {
         const fingerprintOffset = prefixOffset + DevSocketOperation.lengthPrefixBytes;
         const payloadOffset = fingerprintOffset + fingerprint.byteLength;
         const frame = new Uint8Array(payloadOffset + payload.byteLength);
-        const view = new DataView(frame.buffer);
-        frame[0] = this.code;
-        view.setUint32(1, id, true);
-        view.setUint32(prefixOffset, fingerprint.byteLength, true);
+        this.writeHeader(frame, id);
+        this.writeUint32(frame, prefixOffset, fingerprint.byteLength);
         frame.set(fingerprint, fingerprintOffset);
         frame.set(payload, payloadOffset);
         return frame;
@@ -99,17 +97,22 @@ export class DevSocketOperation {
         const handleOffset = DevSocketOperation.headerBytes;
         const payloadOffset = handleOffset + DevSocketOperation.engineHandleBytes;
         const frame = new Uint8Array(payloadOffset + payload.byteLength);
-        const view = new DataView(frame.buffer);
-        frame[0] = this.code;
-        view.setUint32(1, id, true);
-        view.setBigUint64(handleOffset, engine, true);
+        this.writeHeader(frame, id);
+        new DataView(frame.buffer).setBigUint64(handleOffset, engine, true);
         frame.set(payload, payloadOffset);
         return frame;
     }
 
     private writeHeader(frame: Uint8Array, id: number): void {
         frame[0] = this.code;
-        new DataView(frame.buffer).setUint32(1, id, true);
+        this.writeUint32(frame, 1, id);
+    }
+
+    private writeUint32(frame: Uint8Array, offset: number, value: number): void {
+        frame[offset] = value & 0xff;
+        frame[offset + 1] = (value >>> 8) & 0xff;
+        frame[offset + 2] = (value >>> 16) & 0xff;
+        frame[offset + 3] = (value >>> 24) & 0xff;
     }
 
     // #endregion
