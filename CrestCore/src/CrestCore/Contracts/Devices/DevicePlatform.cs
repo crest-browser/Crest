@@ -54,7 +54,18 @@ public sealed class DevicePlatform {
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: true,
-        listsSpacesInSettings: true);
+        listsSpacesInSettings: true,
+        supportsStartingOnNewTab: false,
+        supportsCompactFloatingSidebar: false,
+        supportsPageTranslation: true,
+        supportsSpellChecking: true,
+        supportsPictureInPictureWindow: true,
+        supportsQuitConfirmation: true,
+        supportsSeparatePinnedTabClose: true,
+        supportsFaviconReturnToSavedUrl: true,
+        supportsSplitFocusFollowingPointer: true,
+        supportsRecentTabSwitcher: true,
+        supportsSidebarWidgets: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -77,7 +88,7 @@ public sealed class DevicePlatform {
         supportsQuickWindows: true,
         supportsSystemShare: true,
         supportsTabSharing: false,
-        supportsTabTidying: false,
+        supportsTabTidying: true,
         supportsMultipleWindows: true,
         supportsSplitView: true,
         offersSplitInSiteControls: false,
@@ -104,7 +115,18 @@ public sealed class DevicePlatform {
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: false,
-        listsSpacesInSettings: false);
+        listsSpacesInSettings: false,
+        supportsStartingOnNewTab: true,
+        supportsCompactFloatingSidebar: true,
+        supportsPageTranslation: true,
+        supportsSpellChecking: false,
+        supportsPictureInPictureWindow: false,
+        supportsQuitConfirmation: false,
+        supportsSeparatePinnedTabClose: true,
+        supportsFaviconReturnToSavedUrl: false,
+        supportsSplitFocusFollowingPointer: false,
+        supportsRecentTabSwitcher: false,
+        supportsSidebarWidgets: true);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -152,7 +174,18 @@ public sealed class DevicePlatform {
         supportsCloudSync: false,
         supportsAutofill: false,
         supportsFeatureFlags: true,
-        listsSpacesInSettings: true);
+        listsSpacesInSettings: true,
+        supportsStartingOnNewTab: false,
+        supportsCompactFloatingSidebar: false,
+        supportsPageTranslation: false,
+        supportsSpellChecking: false,
+        supportsPictureInPictureWindow: false,
+        supportsQuitConfirmation: false,
+        supportsSeparatePinnedTabClose: false,
+        supportsFaviconReturnToSavedUrl: true,
+        supportsSplitFocusFollowingPointer: true,
+        supportsRecentTabSwitcher: true,
+        supportsSidebarWidgets: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -315,6 +348,56 @@ public sealed class DevicePlatform {
     /// rather than listing Spaces and Extensions as rows in one destination list.
     public bool ListsSpacesInSettings { get; }
 
+    /// Whether a person chooses between a launch opening on a new tab in the
+    /// default Space and on the Start Page, which is a phone's tab viewer,
+    /// rather than between the Start Page and the tab that was active when
+    /// Crest last quit. The core's own rule, which no platform reads.
+    internal bool SupportsStartingOnNewTab { get; }
+
+    /// Whether a narrow window may float its sidebar over the page instead of
+    /// showing the full-screen tab viewer. The core's own rule, which no
+    /// platform reads.
+    internal bool SupportsCompactFloatingSidebar { get; }
+
+    /// Whether the platform translates whole pages through the system's own
+    /// translation, with rules for each language. The core's own rule, which
+    /// no platform reads.
+    internal bool SupportsPageTranslation { get; }
+
+    /// Whether Crest checks spelling as a person types in pages, by their
+    /// choice. The core's own rule, which no platform reads.
+    internal bool SupportsSpellChecking { get; }
+
+    /// Whether Crest floats a playing video in a picture-in-picture window of
+    /// its own, which wears the window border and opens when the person
+    /// leaves the video's tab, the app or Crest's desktop. The core's own
+    /// rule, which no platform reads.
+    internal bool SupportsPictureInPictureWindow { get; }
+
+    /// Whether quitting from the keyboard or the Quit menu item can ask first.
+    /// The core's own rule, which no platform reads.
+    internal bool SupportsQuitConfirmation { get; }
+
+    /// Whether a person chooses where a closed pinned tab opens apart from a
+    /// closed saved tab. The core's own rule, which no platform reads.
+    internal bool SupportsSeparatePinnedTabClose { get; }
+
+    /// Whether clicking a saved tab's favicon can return it to its saved URL.
+    /// The core's own rule, which no platform reads.
+    internal bool SupportsFaviconReturnToSavedUrl { get; }
+
+    /// Whether the page of a Split View the pointer moves over can take the
+    /// focus. The core's own rule, which no platform reads.
+    internal bool SupportsSplitFocusFollowingPointer { get; }
+
+    /// Whether holding a Most Recent Tab shortcut can show the recent tabs to
+    /// switch between. The core's own rule, which no platform reads.
+    internal bool SupportsRecentTabSwitcher { get; }
+
+    /// Whether the sidebar shows widgets, such as Now Playing, that a person
+    /// turns on or off. The core's own rule, which no platform reads.
+    internal bool SupportsSidebarWidgets { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -341,7 +424,10 @@ public sealed class DevicePlatform {
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
-        bool listsSpacesInSettings) {
+        bool listsSpacesInSettings, bool supportsStartingOnNewTab, bool supportsCompactFloatingSidebar,
+        bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
+        bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
+        bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -387,6 +473,17 @@ public sealed class DevicePlatform {
         SupportsAutofill = supportsAutofill;
         SupportsFeatureFlags = supportsFeatureFlags;
         ListsSpacesInSettings = listsSpacesInSettings;
+        SupportsStartingOnNewTab = supportsStartingOnNewTab;
+        SupportsCompactFloatingSidebar = supportsCompactFloatingSidebar;
+        SupportsPageTranslation = supportsPageTranslation;
+        SupportsSpellChecking = supportsSpellChecking;
+        SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
+        SupportsQuitConfirmation = supportsQuitConfirmation;
+        SupportsSeparatePinnedTabClose = supportsSeparatePinnedTabClose;
+        SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
+        SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
+        SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
+        SupportsSidebarWidgets = supportsSidebarWidgets;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
