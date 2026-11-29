@@ -22,6 +22,14 @@ internal sealed class ExtensionInstall {
     /// asking, and a Space that already has it is left out, the first too.
     public bool PreApproved { get; }
 
+    /// The window that reviews the install, its Space, and the store
+    /// listing's page when it began on one; null for an install no window
+    /// reviews in the core, as one `InstallExtension` begins.
+    public PromptOwner? Owner { get; }
+
+    /// The install's place among the reviews and prompts begun.
+    public long Arrival { get; } = Prompts.NextArrival();
+
     public ExtensionInstallStage Stage { get; private set; } = ExtensionInstallStage.Downloading;
     public int InstalledCount { get; private set; }
 
@@ -59,12 +67,13 @@ internal sealed class ExtensionInstall {
     #region Constructors
 
     public ExtensionInstall(Guid id, Engine engine, Guid spaceId, string extensionId, IReadOnlyList<Guid> copySpaceIds,
-        bool preApproved) {
+        bool preApproved, PromptOwner? owner = null) {
         Id = id;
         Engine = engine;
         SpaceId = spaceId;
         ExtensionId = extensionId;
         PreApproved = preApproved;
+        Owner = owner;
         pending = new([spaceId, .. copySpaceIds]);
     }
 
@@ -141,6 +150,27 @@ internal sealed class ExtensionInstall {
         Consent = (question, withholdsSiteAccess);
         Stage = ExtensionInstallStage.Installing;
     }
+
+    #endregion
+
+    #region Actions - Review
+
+    /// How the consent `question` asks for, under `promptId`, shows on the
+    /// install's review, as the Mac's `BrowserChromeWebStoreInstallView`
+    /// shows it: headed by the package's name, with its summary where it has
+    /// one; the Space it installs in, its version, the access it asks for and
+    /// the copies `copies` offers; Cancel, which stops the install and
+    /// answers Escape, then Add Extension, the default, which sends the
+    /// access and the copies the person chose.
+    public PromptSurface ConsentSurface(ExtensionInstallQuestion question, PromptContext context, ExtensionCopyDestinationList copies) =>
+        new ExtensionConsentPrompt(Id, new(new PromptLiteralText(question.Name),
+            question.Summary.Length > 0 ? [new PromptLiteralText(question.Summary)] : [], [
+                new(PromptLabel.Cancel.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: false, AnswersEscape: true,
+                    new PromptCommitMove(new CancelExtensionInstall(Id))),
+                new(ExtensionReviewLabel.AddExtension.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: true,
+                    AnswersEscape: false, new PromptSubmitConsentMove(context.Owner.WindowId, context.PromptId))
+            ], Warns: false), question, ExtensionReviewLabel.InstallIn.Plain(), ExtensionReviewLabel.NamedSpace.Naming(context.Space),
+            ExtensionReviewLabel.Version.Plain(), ExtensionReviewLabel.ReviewAccess.Plain(), ExtensionReviewLabel.ChooseCopies.Plain(), copies);
 
     #endregion
 

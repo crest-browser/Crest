@@ -74,6 +74,10 @@ public sealed record UnknownExtension(string ExtensionId) : Rejection {
     #endregion
 }
 
+/// The store listing a review names is not on the page `PageId` in the
+/// review's window and Space, on the install's engine, or that page is gone.
+public sealed record ExtensionReviewPageMismatch(Guid PageId) : Rejection;
+
 /// The person may not change the extension, as one a policy installed.
 public sealed record ExtensionNotChangeable(string ExtensionId) : Rejection {
     #region Variables

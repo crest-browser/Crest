@@ -16,6 +16,10 @@ public sealed record PromptAnswerMismatch(Guid PromptId) : Rejection;
 /// The intent names a prompt that no longer waits.
 public sealed record UnknownPrompt(Guid PromptId) : Rejection;
 
+/// The prompt waits on the person, but not in the window `WindowId`, which
+/// may not answer it.
+public sealed record PromptNotInWindow(Guid PromptId, Guid WindowId) : Rejection;
+
 #endregion
 
 #region Models

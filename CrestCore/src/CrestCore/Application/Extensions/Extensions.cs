@@ -15,6 +15,10 @@ namespace CrestCore.Application;
 internal sealed class Extensions(Device device, Engines engines, Prompts prompts) {
     #region Variables
 
+    /// The person's own workspace, whose Spaces keep extensions; empty while
+    /// none is attached, which `Reachable` refuses first.
+    internal Guid PersonalWorkspaceId => device.Persistent() is (var workspaceId, _) ? workspaceId : Guid.Empty;
+
     /// What each engine last listed for each profile.
     private readonly Dictionary<(EngineKind Engine, Guid ProfileId), IReadOnlyList<InstalledExtension>> listed = [];
 
@@ -191,7 +195,8 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
             return;
         }
         var declining = new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false);
-        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, issue)) return;
+        if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, issue,
+                context => install.ConsentSurface(question, context, Copies(install)), owner: install.Owner)) return;
         install.Ask(promptId, question);
         changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
         changes.Publish(new ExtensionInstallChanged(install.State));
@@ -236,19 +241,64 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// done, as a Space that locked or began to be deleted. A copy whose Space
     /// went out of reach is skipped and the install moves on, as a copy that
     /// failed is. The engine finishes an install it already began, and the
-    /// core ignores it.
+    /// core ignores it. A review the person has not consented to yet is
+    /// canceled once its window closes, or its store listing's page goes,
+    /// moves to another engine, window or Space; after consent the install
+    /// finishes the copies the person chose.
     public void Prune(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         foreach (var install in installs.Values.ToArray()) {
             var sourceGone = install.InstalledCount == 0 && Reach(install.SpaceId, install.Engine.Kind, out _) is null;
             var targetGone = install.InstallingSpaceId is { } target && Reach(target, install.Engine.Kind, out _) is null;
             if (sourceGone || targetGone && install.InstallingFirst) {
                 End(install, ExtensionInstallFailure.SpaceUnavailable, changes, issue);
-            } else if (targetGone) {
+                continue;
+            }
+            if (targetGone) {
                 install.Skipped();
                 Advance(install, changes, issue);
+                continue;
             }
+            if (install.Consent is null && install.Owner is { } owner && !Reviewable(owner, install.Engine))
+                End(install, ExtensionInstallFailure.Canceled, changes, issue);
         }
     }
+
+    /// Whether a review `owner` holds may still be answered: its window is
+    /// open, and its store listing's page, where it began on one, still
+    /// lives on `engine` in that window and Space.
+    private bool Reviewable(PromptOwner owner, Engine engine) =>
+        device.OpenWindow(owner.WindowId) is not null
+        && (owner.PageId is not { } pageId || prompts.Asking(pageId) is { } page && ReferenceEquals(page.Engine, engine) && owner.StillHolds(page));
+
+    #endregion
+
+    #region Actions - Reviews
+
+    /// Starts `install` for the review its owner holds: the window `WindowId`
+    /// names, over the person's own workspace, and, where it began on a store
+    /// listing, that listing's page, which must live on the install's engine
+    /// in that window and Space. Refused with `WindowNotOpen`, and with
+    /// `ExtensionReviewPageMismatch` for a page that does not.
+    internal void Review(ExtensionInstall install, SpaceState source, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        var owner = install.Owner!;
+        if (device.OpenWindow(owner.WindowId) is not { } window || window.WorkspaceId != owner.WorkspaceId)
+            throw new Rejected(new WindowNotOpen(owner.WindowId));
+        if (owner.PageId is { } pageId && !Reviewable(owner, install.Engine)) throw new Rejected(new ExtensionReviewPageMismatch(pageId));
+        Start(install, source, changes, issue);
+    }
+
+    /// The reviews `window` lists, each with its place among the reviews and
+    /// prompts begun.
+    internal IEnumerable<(long Arrival, RoutedExtensionReview Review)> Reviews(PromptWindow window) =>
+        installs.Values.Where(install => install.Owner is { } owner && window.Lists(owner))
+            .Select(install => (install.Arrival,
+                new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId, install.Owner.PageId, install.State)));
+
+    /// The Spaces a copy of `install`'s extension may go to now, or none
+    /// while its first Space is out of reach.
+    private ExtensionCopyDestinationList Copies(ExtensionInstall install) =>
+        Reach(install.SpaceId, install.Engine.Kind, out _)?.Space is { } source
+            ? Destinations(source, install.Engine, install.ExtensionId) : new([], Listed: false);
 
     #endregion
 }

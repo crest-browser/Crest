@@ -93,7 +93,10 @@ public sealed class DevicePlatform {
         holdsToPreviewTabs: false,
         changesAppIcon: true,
         startsPagesAtDefaultZoom: true,
-        keepsSplitProportions: false);
+        keepsSplitProportions: false,
+        publishesSiteControlDocuments: false,
+        signInScope: KeptSignInScope,
+        downloadMarking: PromptLabel.MacQuarantine);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -182,7 +185,10 @@ public sealed class DevicePlatform {
         holdsToPreviewTabs: true,
         changesAppIcon: true,
         startsPagesAtDefaultZoom: true,
-        keepsSplitProportions: false);
+        keepsSplitProportions: false,
+        publishesSiteControlDocuments: false,
+        signInScope: KeptSignInScope,
+        downloadMarking: null);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -270,7 +276,9 @@ public sealed class DevicePlatform {
         changesAppIcon: false,
         startsPagesAtDefaultZoom: false,
         keepsSplitProportions: true,
-        publishesSiteControlDocuments: true);
+        publishesSiteControlDocuments: true,
+        signInScope: _ => PromptLabel.SignInScope,
+        downloadMarking: PromptLabel.WindowsMarking);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -674,6 +682,18 @@ public sealed class DevicePlatform {
     /// whatever the device completed.
     private readonly Func<LaunchEnvironment, bool> forcesSetup;
 
+    /// What a sign-in question says about whose sign-in it is, over a
+    /// connection that is secure or not: on the Mac, iPhone and iPad, which
+    /// keep sign-ins, whether Crest may save it; on Windows, which keeps
+    /// none, only its Space. The core's own rule, which no platform reads.
+    private readonly Func<bool, PromptLabel> signInScope;
+
+    /// What the question whether to go on with a dangerous download says the
+    /// system does with the finished file: macOS quarantines it, Windows marks
+    /// it as from the internet, and iPhone and iPad say nothing. The core's
+    /// own rule, which no platform reads.
+    internal PromptLabel? DownloadMarking { get; }
+
     #endregion
 
     #region Constructors
@@ -703,7 +723,8 @@ public sealed class DevicePlatform {
         bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
-        bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments = false) {
+        bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
+        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -795,6 +816,8 @@ public sealed class DevicePlatform {
         OffersQuickWindowPaletteOpening = offersQuickWindowPaletteOpening;
         OffersSplitPaletteOpening = offersSplitPaletteOpening;
         KeepsSplitProportions = keepsSplitProportions;
+        this.signInScope = signInScope;
+        DownloadMarking = downloadMarking;
     }
 
     #endregion
@@ -802,6 +825,19 @@ public sealed class DevicePlatform {
     #region Actions - Lookup
 
     public static DevicePlatform? Named(string? name) => All.FirstOrDefault(platform => platform.Name == name);
+
+    #endregion
+
+    #region Actions - Prompts
+
+    /// What a sign-in over a `secure` connection or not says about whose
+    /// sign-in it is.
+    internal PromptLabel SignInScope(bool secure) => signInScope(secure);
+
+    /// Whose sign-in it is where Crest keeps sign-ins, as the Mac's
+    /// `BrowserDialogPresenter.authenticationMessage` says it: Crest saves one
+    /// only from a secure connection.
+    private static PromptLabel KeptSignInScope(bool secure) => secure ? PromptLabel.SignInKept : PromptLabel.SignInNotKept;
 
     #endregion
 

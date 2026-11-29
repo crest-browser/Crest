@@ -170,6 +170,23 @@ internal sealed partial class Device {
             return workspaces.TryGetValue(workspaceId, out var authority) ? authority : throw new Rejected(new UnknownWorkspace(workspaceId));
     }
 
+    /// What the open window `windowId` shows on screen: the workspace it is
+    /// over, the Space it shows and the cards of that Space it shows; null for
+    /// a window that is not open.
+    internal (Guid WorkspaceId, Guid SpaceId, IReadOnlyList<Guid> TabIds)? OnScreen(Guid windowId) {
+        Guid workspaceId;
+        lock (gate) {
+            if (!open.TryGetValue(windowId, out var window)) return null;
+            workspaceId = window.WorkspaceId;
+        }
+        // The session is read outside the device lock, as the windows' rules read it.
+        var session = Attached(workspaceId)?.Current;
+        lock (gate) {
+            if (!open.TryGetValue(windowId, out var window)) return null;
+            return (window.WorkspaceId, window.ShownSpaceId, session is null ? [] : window.OnScreen(session));
+        }
+    }
+
     /// The tabs the open windows over the workspace show on screen: the cards
     /// of the Space each one shows.
     internal IReadOnlySet<Guid> OnScreenTabs(Guid workspaceId) {
