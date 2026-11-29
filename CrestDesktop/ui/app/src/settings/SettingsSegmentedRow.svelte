@@ -3,8 +3,9 @@
 
     import type { SettingsRow, SettingsSegmentedControl } from "@crest/contracts";
 
-    import { Row, Segmented } from "./controls";
+    import { Segmented } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import SettingsRowFrame from "./SettingsRowFrame.svelte";
     import { SettingsSegmentedChoice } from "./SettingsSegmentedChoice";
 
     /** A row that chooses one of a few options shown side by side (`SettingsSegmentedControl`), as the Mac's segmented pickers. */
@@ -14,7 +15,7 @@
     const choice = new SettingsSegmentedChoice(untrack(() => page));
 </script>
 
-<Row title={row.title} subtitle={row.subtitle ?? undefined} testId={row.item.accessibilityIdentifier}>
+<SettingsRowFrame {row} {page}>
     <Segmented
         label={row.title}
         value={choice.selectedIn(control)}
@@ -22,4 +23,4 @@
         disabled={!row.isEnabled}
         onChange={(option) => choice.choose(option)}
     />
-</Row>
+</SettingsRowFrame>

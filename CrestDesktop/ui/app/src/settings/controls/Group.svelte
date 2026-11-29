@@ -15,6 +15,7 @@
         footer,
         onReset,
         disabled = false,
+        trailing,
         children,
     }: {
         title?: string;
@@ -23,6 +24,8 @@
         onReset?: (() => void) | null;
         /** Whether every row in this group is disabled and waits. */
         disabled?: boolean;
+        /** What sits on the header's trailing edge, as a Reset that keeps its place there. */
+        trailing?: Snippet;
         children?: Snippet;
     } = $props();
 
@@ -30,7 +33,7 @@
 </script>
 
 <section class={["settings-group", disabled && "disabled"]} aria-labelledby={title ? id : undefined}>
-    {#if title || onReset !== undefined}
+    {#if title || onReset !== undefined || trailing}
         <div class="settings-group-header">
             {#if title}<h3 {id}>{title}</h3>{/if}
             {#if onReset}
@@ -44,6 +47,7 @@
                     Reset
                 </button>
             {/if}
+            {@render trailing?.()}
         </div>
     {/if}
     <div class="settings-card" aria-disabled={disabled || undefined} inert={disabled}>{@render children?.()}</div>

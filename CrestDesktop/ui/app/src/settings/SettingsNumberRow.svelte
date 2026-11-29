@@ -3,8 +3,8 @@
 
     import type { SettingsNumberControl, SettingsRow } from "@crest/contracts";
 
-    import { Row } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
+    import SettingsRowFrame from "./SettingsRowFrame.svelte";
     import { SettingsSlider } from "./SettingsSlider.svelte";
 
     /** A row whose value is a number chosen with a slider (`SettingsNumberControl`), as the Mac's CrestSettingSlider. */
@@ -15,13 +15,7 @@
     const slider = new SettingsSlider(untrack(() => page));
 </script>
 
-<Row
-    title={row.title}
-    subtitle={row.subtitle ?? undefined}
-    htmlFor={id}
-    testId={row.item.accessibilityIdentifier}
-    onReset={slider.resetter(control, row.isEnabled)}
->
+<SettingsRowFrame {row} {page} htmlFor={id}>
     <input
         {id}
         type="range"
@@ -40,4 +34,4 @@
         onchange={() => slider.release()}
     />
     <span class="forge-readout">{slider.readout(control)}</span>
-</Row>
+</SettingsRowFrame>

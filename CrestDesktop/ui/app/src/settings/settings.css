@@ -307,6 +307,16 @@
     font-size: 12px;
 }
 
+/* A group's Reset that keeps its place on the header whether or not it shows,
+   as CrestSettingsGroup's does; hidden, it is inert. */
+.settings-group-reset-slot {
+    opacity: 0;
+}
+
+.settings-group-reset-slot.shown {
+    opacity: 1;
+}
+
 .settings-card {
     overflow: hidden;
     border-radius: 10px;
@@ -367,6 +377,29 @@
     border: 0;
     border-radius: 50%;
     background: rgb(var(--settings-primary) / 0.08);
+    color: var(--settings-secondary);
+}
+
+/* A row's reset that keeps its slot beside the title whether or not it shows,
+   as CrestSettingRow's does; it adds nothing to the line's height, so showing
+   it never moves the row, and hidden it is inert. */
+.settings-row-reset-slot {
+    flex: none;
+    margin-block: -9px;
+    opacity: 0;
+}
+
+.settings-row-reset-slot.shown {
+    opacity: 1;
+}
+
+.settings-row-reset-slot.shown:disabled {
+    opacity: 0.45;
+}
+
+/* The quiet note the core puts before a row's control, such as "Customized". */
+.settings-row-note {
+    font-size: 11px;
     color: var(--settings-secondary);
 }
 

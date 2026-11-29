@@ -67,11 +67,6 @@ export class SettingsSlider {
         return `${(100 * (this.value(control) - control.minimum)) / (control.maximum - control.minimum)}%`;
     }
 
-    /** The reset the row offers while the value shown differs from the standard and the row can change, or null. */
-    public resetter(control: SettingsNumberControl, enabled: boolean): (() => void) | null {
-        return enabled && this.value(control) !== control.standard ? () => this.pick(control, control.standard) : null;
-    }
-
     // #endregion
 
     // #region Actions - Dragging
