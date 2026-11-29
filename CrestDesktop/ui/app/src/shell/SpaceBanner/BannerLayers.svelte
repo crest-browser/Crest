@@ -1,10 +1,8 @@
 <script lang="ts" module>
-    import {
-        type FillBox,
-        type FillDefinition as Definition,
-        fillPaint,
-        type SpaceFill,
-    } from "../../spaces/space-fills";
+    import type { DrawnFill } from "@crest/contracts";
+
+    import type { FillDefinitionView as Definition } from "../../spaces/FillDefinitionView";
+    import { type FillBox, SvgFillPaint } from "../../spaces/SvgFillPaint";
 
     /** One shape of a banner's field, as an SVG `rect` or `polygon` draws it. */
     type FieldShape =
@@ -30,11 +28,11 @@
      * fill one color or a gradient of its own across the shape it paints: a
      * half or a band its own, the shapes laid over the whole banner the banner.
      */
-    function patternField(pattern: string, fills: readonly SpaceFill[], id: string, w: number, h: number): Field {
+    function patternField(pattern: string, fills: readonly DrawnFill[], id: string, w: number, h: number): Field {
         const definitions: Definition[] = [];
         const paint = (slot: number, box: FillBox) => {
             const index = Math.min(slot, fills.length - 1);
-            const painted = fillPaint(fills[index], `${id}-${definitions.length}`, box);
+            const painted = new SvgFillPaint(fills[index], `${id}-${definitions.length}`, box);
             if (painted.definition) definitions.push(painted.definition);
             return painted.paint;
         };
@@ -192,8 +190,8 @@
     }
 
     /** BrowserSpaceGradientField: the sidebar's colors as one gradient of its kind, across the banner. */
-    function gradientField(fill: SpaceFill, id: string, width: number, height: number): Field {
-        const painted = fillPaint(fill, `${id}-gradient`, { x: 0, y: 0, width, height });
+    function gradientField(fill: DrawnFill, id: string, width: number, height: number): Field {
+        const painted = new SvgFillPaint(fill, `${id}-gradient`, { x: 0, y: 0, width, height });
         return {
             definitions: painted.definition ? [painted.definition] : [],
             shapes: [{ kind: "rect", width, height, fill: painted.paint }],
@@ -204,14 +202,26 @@
 <script lang="ts">
     import { MediaQuery } from "svelte/reactivity";
 
-    import type { SpaceBranding } from "@crest/contracts";
+    import { type SpaceBranding, SpaceThemeModeKinds, SpaceWell } from "@crest/contracts";
 
+    import { DraftFills } from "../../spaces/DraftFills";
     import FillDefinition from "../../spaces/FillDefinition.svelte";
-    import { sidebarFill, slotFill } from "../../spaces/space-fills";
+    import type { LookFills } from "../../spaces/space-fills";
     import Grain from "./Grain.svelte";
 
-    /** The Space's sidebar field at `width` by `height`, as its banner draws it: the Space editor's stage shows it too. */
-    let { branding, width, height }: { branding: SpaceBranding; width: number; height: number } = $props();
+    /**
+     * The Space's sidebar field at `width` by `height`, as its banner draws it,
+     * in the colors the core draws the Space in (`paint`) under its readability
+     * `fade`; the Space editor's stage shows its draft look, which gives only
+     * the look.
+     */
+    let {
+        branding,
+        paint,
+        fade: shownFade,
+        width,
+        height,
+    }: { branding: SpaceBranding; paint?: LookFills; fade?: number; width: number; height: number } = $props();
 
     const reducedTransparency = new MediaQuery("(prefers-reduced-transparency: reduce)");
     const moreContrast = new MediaQuery("(prefers-contrast: more)");
@@ -220,24 +230,19 @@
     const fieldOpacity = $derived(
         reducesTransparency ? Math.max(branding.bannerStrength, 0.85) : branding.bannerStrength,
     );
-    const configuredFade = $derived(
-        reducesTransparency ? Math.max(branding.readabilityFade, 0.42) : branding.readabilityFade,
-    );
+    const readabilityFade = $derived(shownFade ?? branding.readabilityFade);
+    const configuredFade = $derived(reducesTransparency ? Math.max(readabilityFade, 0.42) : readabilityFade);
     const fade = $derived(Math.min(configuredFade * 0.55 + (increasesContrast ? 0.1 : 0), 0.7));
     const grain = $derived(branding.textureStrength * (reducesTransparency ? 0.24 : 0.38));
     // The palette's colors as the banner fills them, each running into its own gradient where it has one.
-    const fills = $derived(
-        (branding.colors.colors.length > 0 ? branding.colors.colors : [null]).map((_, slot) =>
-            slotFill(branding, slot),
-        ),
-    );
+    const fills = $derived(paint ?? new DraftFills(branding));
     // Banners blend over each other, so each one's gradients need names of their own.
     const uid = $props.id();
     const id = `space-banner-${uid.replace(/:/g, "")}`;
     const field = $derived(
-        branding.themeMode.name === "gradient"
-            ? gradientField(sidebarFill(branding), id, width, height)
-            : patternField(branding.bannerPattern.name, fills, id, width, height),
+        branding.themeMode.kind === SpaceThemeModeKinds.Gradient
+            ? gradientField(fills.wells[SpaceWell.background.slot], id, width, height)
+            : patternField(branding.bannerPattern.name, fills.slots, id, width, height),
     );
 </script>
 

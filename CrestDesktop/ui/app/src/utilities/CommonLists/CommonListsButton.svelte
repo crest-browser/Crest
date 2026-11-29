@@ -54,6 +54,7 @@
             count={button.badgeCount}
             usesDangerTint={button.badgeUsesDangerTint}
             accent={button.badgeColor}
+            tone={button.badgeTone}
             progress={button.badgeProgress}
         />
     {/if}

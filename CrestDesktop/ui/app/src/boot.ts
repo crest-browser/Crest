@@ -42,21 +42,28 @@ import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { softwareUpdates } from "./software-update";
 import { touchpadPhases } from "./spaces/space-pager";
+import { SpacePaints } from "./spaces/SpacePaints.svelte";
+
+/** What a question to the core goes through: the core, and in Crest's Chromium the shell that hosts it. */
+export interface CoreConnection {
+    readonly core: CrestCore;
+    /** Crest's Chromium, which embeds each page's own surface. */
+    readonly shell: ShellTransport | null;
+}
 
 /** What a window is opened over. */
-export interface Session {
-    readonly core: CrestCore;
+export interface Session extends CoreConnection {
     /** This device's appearance, kept current from the core's `DeviceAppearanceChanged`. */
     readonly appearance: WindowAppearance;
     /** Cached favicon and site-theme colors answered by the core for pinned tiles. */
     readonly faviconColors: FaviconColorReader;
+    /** The paint each Space wears as this window draws it, dimmed or its own. */
+    readonly paints: SpacePaints;
     readonly workspaceId: string;
     readonly windowId: string;
     /** The development engine's frames, outside Crest's Chromium. */
     readonly engine: DevEngine | null;
     readonly guests: ComparisonGuests | null;
-    /** Crest's Chromium, which embeds each page's own surface. */
-    readonly shell: ShellTransport | null;
     /** Set once the window is closing, when it opens no more pages. */
     readonly closing: { current: boolean };
     /** The launch this window holds back for first-run Setup, until Setup finishes and opens it. */
@@ -254,11 +261,15 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         // An installed Crest updates itself; the launch's window checks on schedule.
         void softwareUpdates.start(shell, launches);
     }
+    // A window that dims Space colors in the dark draws its first frame with the dimmed paints in.
+    const paints = new SpacePaints({ core, shell, appearance, workspaceId: workspace.workspaceId });
+    await paints.whenReady();
     if (guests) bridge?.comparisonReady();
     return {
         core,
         appearance,
         faviconColors,
+        paints,
         engine,
         guests,
         shell,

@@ -1,54 +1,43 @@
-<script lang="ts" module>
-    import type { BrandColor } from "@crest/contracts";
-
-    /** BrowserSetupPaperRoomMetrics.ground: parchment, or slate in the dark. */
-    const ground = {
-        light: { red: 0.965, green: 0.933, blue: 0.859, alpha: 1 },
-        dark: { red: 0.169, green: 0.227, blue: 0.361, alpha: 1 },
-    } satisfies Record<string, BrandColor>;
-</script>
-
 <script lang="ts">
-    import { type SpaceBranding, SpaceHouse } from "@crest/contracts";
+    import { untrack } from "svelte";
+
+    import { SetupRoom, type SpaceBranding } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-    import { css } from "../../branding";
+    import type { Session } from "../../boot";
+    import { CoreAnswer } from "../../core/CoreAnswer.svelte";
     import { presence } from "../../motion";
-    import { backgroundFill, fillColorAt, mixOklab } from "../../spaces/space-fills";
+    import { CssFillPaint } from "../../spaces/CssFillPaint";
     import TiledGrain from "./TiledGrain.svelte";
 
     /**
      * BrowserSetupPaperRoom: the room behind the preview, the shown Space's
-     * Background drawn 35% of the way toward the ground in OKLab, toward its
-     * angle, under a finer grain. It follows the Space the preview shows, Crest's
-     * own look before there is one, each new look fading in over the last.
+     * Background softened toward parchment, or slate in the dark, toward its
+     * angle, under a finer grain, as the core answers it (`SetupRoom`). It
+     * follows the Space the preview shows, Crest's own look before there is
+     * one, each new look fading in over the last once the core has answered it.
      */
-    let {
-        look,
-        appearance,
-        reducesMotion,
-    }: { look: SpaceBranding | null; appearance: WindowAppearance; reducesMotion: boolean } = $props();
+    let { session, look, reducesMotion }: { session: Session; look: SpaceBranding | null; reducesMotion: boolean } =
+        $props();
 
-    const background = $derived.by(() => {
-        const fill = backgroundFill(look ?? SpaceHouse.crest.look);
-        const toward = appearance.readsDark ? ground.dark : ground.light;
-        const mixed = { ...fill, colors: fill.colors.map((color) => mixOklab(color, toward, 0.35)) };
-        const steps = mixed.colors.length < 2 ? [0] : Array.from({ length: 13 }, (_, step) => step / 12);
-        const stops = steps.map((at) => `${css(fillColorAt(mixed, at))} ${Math.round(at * 100)}%`);
-        return stops.length === 1
-            ? css(mixed.colors[0])
-            : `linear-gradient(${mixed.degrees + 90}deg, ${stops.join(", ")})`;
-    });
+    const question = $derived(SetupRoom({ look }));
+    const room = new CoreAnswer(
+        untrack(() => session),
+        () => question,
+    );
+    const answer = $derived(room.current);
+    const background = $derived(
+        answer && new CssFillPaint(session.appearance.readsDark ? answer.overSlate : answer.overParchment).background,
+    );
     // Each look takes a layer above the one it replaces, which stays until the new one has come in;
-    // a look that comes back takes a new layer above too.
+    // a look that comes back takes a new layer above too. The room shows no layer until the core has answered.
     let stacked = 0;
-    const current = $derived({ background, layer: (void background, ++stacked) });
+    const layers = $derived(background ? [{ background, layer: ++stacked }] : []);
     const transition = $derived(reducesMotion ? { duration: 0 } : tokens.onboardingBackdropChange);
 </script>
 
 <span class="setup-room" aria-hidden="true">
-    {#each [current] as shown (shown.layer)}
+    {#each layers as shown (shown.layer)}
         <span
             class="setup-room-layer"
             style:background={shown.background}

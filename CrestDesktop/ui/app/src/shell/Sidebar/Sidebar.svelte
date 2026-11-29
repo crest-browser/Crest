@@ -190,7 +190,7 @@
         useCoreVersion(session),
         !!practice || residentNativeTabs.has(tabId)
     );
-    const close = (tabId: string) => void browsing.closeTab(space.id, tabId);
+    const close = (tabId: string): void => void browsing.closeTab(space.id, tabId);
     // The Space the sidebar shows, by its id alone, so what belongs to a Space
     // ends when another shows, never when the core changes this one, as it
     // does just before it asks the sidebar to rename or reselect something.
@@ -839,6 +839,7 @@
                             <SpaceIdentityIcon
                                 symbol={pageSpace.settings.symbol}
                                 branding={pageSpace.settings.look}
+                                paint={pageSpace.settings.paint}
                                 size={20}
                             />
                         </span>
@@ -928,13 +929,7 @@
     {/if}
 
     {#if !practice}
-        <SpacePageStrip
-            {spaces}
-            liveId={space.id}
-            appearance={session.appearance}
-            gestureArea={aside}
-            render={renderPage}
-        />
+        <SpacePageStrip {spaces} liveId={space.id} paints={session.paints} gestureArea={aside} render={renderPage} />
     {/if}
 
     {#if utilities}
@@ -942,6 +937,7 @@
             {spaces}
             selectedId={space.id}
             appearance={session.appearance}
+            paints={session.paints}
             onSelect={(spaceId) => void showSpace(session.core, session.windowId, spaceId).catch(() => undefined)}
         >
             {#snippet leading()}

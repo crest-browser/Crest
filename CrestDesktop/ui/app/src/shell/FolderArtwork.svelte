@@ -47,10 +47,10 @@
     import { untrack } from "svelte";
     import { Tween } from "svelte/motion";
 
-    import type { BrandColor } from "@crest/contracts";
+    import type { BrandColor, SpaceTextTone } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { css, emojiOf, toneOver } from "../branding";
+    import { css, emojiOf } from "../branding";
     import { reducesMotion, timed } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
 
@@ -58,12 +58,18 @@
      * The Mac's BrowserFolderFaces: a folder drawn as two flat faces in its own
      * colour, the back a shade darker with its tab, the front lit a little and
      * wearing the folder's emoji or symbol; opening the folder swings the faces
-     * apart about their foot, as a folder opens.
+     * apart about their foot, as a folder opens. Its glyph reads in `tone`,
+     * the core's tone over the folder's color (`FolderState.inkTone`).
      */
-    let { symbol, color, expanded }: { symbol: string; color: BrandColor; expanded: boolean } = $props();
+    let {
+        symbol,
+        color,
+        tone,
+        expanded,
+    }: { symbol: string; color: BrandColor; tone: SpaceTextTone; expanded: boolean } = $props();
 
     const fill = $derived(css(color));
-    const ink = $derived(toneOver(color) === "light" ? "white" : "black");
+    const ink = $derived(tone.readsLight ? "white" : "black");
     const emoji = $derived(emojiOf(symbol));
     const glyph = $derived(emoji ?? (symbol !== "folder" && symbol !== "folder.fill" ? symbol : null));
     // One openness drives both faces, the transform written out in the Mac's

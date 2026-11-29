@@ -74,7 +74,12 @@
     oncontextmenu={onContextMenu}
 >
     {#if !folder.isGroup}
-        <FolderArtwork symbol={folder.displaySymbol} color={folder.displayColor} expanded={!folder.isCollapsed} />
+        <FolderArtwork
+            symbol={folder.displaySymbol}
+            color={folder.displayColor}
+            tone={folder.inkTone}
+            expanded={!folder.isCollapsed}
+        />
     {/if}
     {#if renaming}
         <RenameField

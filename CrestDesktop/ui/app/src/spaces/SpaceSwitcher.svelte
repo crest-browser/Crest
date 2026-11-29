@@ -2,8 +2,8 @@
     import type { SpaceState } from "@crest/contracts";
 
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-    import { foregroundTone } from "../branding";
     import { interpolate, type PagerFrame } from "./space-pager";
+    import type { SpacePaints } from "./SpacePaints.svelte";
 
     // MARK: - Metrics
 
@@ -176,13 +176,13 @@
         spaces: readonly SpaceState[],
         geometry: TrackGeometry,
         position: number,
-        appearance: WindowAppearance,
+        paints: SpacePaints,
     ): HighlightFrames | null {
         const groups = groupRanges(spaces.map((space) => space.profileId));
         const outlinesGroups = groups.some((group) => group.last > group.first) && new Set(groups).size > 1;
         const sample = interpolate(position, geometry.count);
         if (!sample) return null;
-        const tone = toneAt(spaces, position, appearance);
+        const tone = toneAt(spaces, position, paints);
 
         let outline: { frame: Frame; opacity: number; background: string } | null = null;
         if (outlinesGroups) {
@@ -240,12 +240,10 @@
     function toneAt(
         spaces: readonly SpaceState[],
         position: number,
-        appearance: WindowAppearance,
+        paints: SpacePaints,
     ): { well: number; group: number; selector: number } {
         const toneOf = (index: number) =>
-            spaces[index] && foregroundTone(spaces[index].settings.look, appearance) === "light"
-                ? tones.onDark
-                : tones.onLight;
+            spaces[index] && paints.toneOf(spaces[index]).readsLight ? tones.onDark : tones.onLight;
         const sample = interpolate(position, spaces.length);
         const lower = toneOf(sample?.lower ?? 0);
         const upper = toneOf(sample?.upper ?? 0);
@@ -320,6 +318,7 @@
         spaces,
         selectedId,
         appearance,
+        paints,
         onSelect,
         leading,
         trailing,
@@ -327,6 +326,8 @@
         spaces: readonly SpaceState[];
         selectedId: string;
         appearance: WindowAppearance;
+        /** The paint each Space wears in this window, whose tone the picker reads over. */
+        paints: SpacePaints;
         onSelect: (spaceId: string) => void;
         leading?: Snippet;
         trailing?: Snippet;
@@ -370,7 +371,7 @@
             : selectedId,
     );
     const position = $derived(pickerPosition(frame, spaces, restingId));
-    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position, appearance));
+    const highlight = $derived(showsDots ? null : highlightFrames(spaces, geometry, position, paints));
     let lane: HTMLDivElement | undefined;
     let edges = $state.raw({ previous: null as number | null, next: null as number | null });
 
@@ -472,7 +473,7 @@
                 style:margin-inline-start="{geometry.offset}px"
                 style:padding="{style.trackPadding}px"
                 style:border-radius="{wellRadius(style)}px"
-                style:background={showsDots ? undefined : `rgb(0 0 0 / ${toneAt(spaces, position, appearance).well})`}
+                style:background={showsDots ? undefined : `rgb(0 0 0 / ${toneAt(spaces, position, paints).well})`}
             >
                 {#if highlight}
                     {@const outline = highlight.outline}
@@ -502,7 +503,7 @@
                     ></span>
                 {/if}
                 {#each spaces as space (space.id)}
-                    {@const { name, look, symbol, requiresAuthentication: locked } = space.settings}
+                    {@const { name, look, paint, symbol, requiresAuthentication: locked } = space.settings}
                     {@const selected = space.id === restingId}
                     {@const value = `${selected ? "Selected, " : ""}${locked ? "Private Space" : "Open Space"}`}
                     {@const diameter = 7 * Math.max(scale, 0.6)}
@@ -539,6 +540,7 @@
                                 <SpaceSymbolArtwork
                                     {symbol}
                                     branding={look}
+                                    {paint}
                                     {locked}
                                     size={2 * Math.round((24 * scale) / 2)}
                                     lockSize={Math.round(6 * scale)}

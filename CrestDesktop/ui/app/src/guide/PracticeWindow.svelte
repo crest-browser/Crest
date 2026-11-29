@@ -233,7 +233,12 @@
                 style:transition="{transitionStyle('width', transition)}, {transitionStyle('flex-grow', transition)}"
             >
                 <div class="practice-sidebar-header">
-                    <SpaceIdentityIcon symbol={space.settings.symbol} branding={space.settings.look} size={30} />
+                    <SpaceIdentityIcon
+                        symbol={space.settings.symbol}
+                        branding={space.settings.look}
+                        paint={space.settings.paint}
+                        size={30}
+                    />
                     <span>
                         <strong>Practice</strong>
                         <small>Your example Space</small>

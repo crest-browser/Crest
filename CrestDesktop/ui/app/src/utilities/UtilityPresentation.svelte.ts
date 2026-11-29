@@ -3,6 +3,8 @@ import {
     DownloadBadge,
     type DownloadBadgeState,
     type SpaceState,
+    SpaceTextTone,
+    SpaceWell,
     UtilityFilter,
     type UtilityList,
     type UtilityListAnswer,
@@ -101,9 +103,14 @@ export class UtilityPresentation {
         return this.downloadBadge.answeredQuestion?.profileId === profileId ? this.downloadBadge.current : null;
     }
 
-    /** The colour the badge and the fan's open list wear: the shown Space's first. */
+    /** The colour the badge and the fan's open list wear: the first of the shown Space's Background, as the core draws it. */
     public get badgeColor(): BrandColor {
-        return this.space?.settings.look.colors.colors[0] ?? indigo;
+        return this.space?.settings.paint.wells[SpaceWell.background.slot].picked.colors[0] ?? indigo;
+    }
+
+    /** The tone the badge's count reads in over `badgeColor`, as the core draws it. */
+    public get badgeTone(): SpaceTextTone {
+        return this.space?.settings.paint.wells[SpaceWell.background.slot].textTone ?? SpaceTextTone.light;
     }
 
     // #endregion

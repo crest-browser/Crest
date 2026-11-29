@@ -1,12 +1,30 @@
 import {
+    AngularDrawnFill,
     type BrandColor,
     type BrandGradient,
+    type ColorFill,
+    type DrawnFill,
+    FillLabel,
+    LinearDrawnFill,
+    RadialDrawnFill,
+    SolidDrawnFill,
     type SpaceBranding,
-    type SpaceGradientKind,
+    SpaceGradientKind,
     SpaceThemeModeKinds,
 } from "@crest/contracts";
 
-import { css, indigo } from "../branding";
+import { indigo } from "../branding";
+import { DraftTone } from "./DraftTone";
+import { type FillBox, SvgFillPaint } from "./SvgFillPaint";
+
+/*
+ * The Space editor's own copy of the Mac's fill rules, which it keeps until it
+ * edits through the core: every drawing of a Space reads the paint the core
+ * resolves (`SpaceSettings.paint`, `SpacePaints`), and only the editor, its
+ * color popover and the crest studio, which draw a look before it is saved,
+ * read these. `drawnFill` (through `DraftFills`) makes the editor's draft look
+ * into the core's drawn fills, so the shared drawings take one kind of paint.
+ */
 
 /**
  * A Space's colors as the Mac's SpaceBranding+Fill draws them: each one
@@ -76,129 +94,47 @@ export function crestLayerFill(branding: SpaceBranding, index: number): SpaceFil
     return into(palette[index] ?? palette[0], branding.crest.paletteGradients?.slots[index]);
 }
 
-/**
- * The colors the sidebar paints, which its text reads over: a solid sidebar
- * its Background and the colors that runs into, a pattern every color and
- * the colors each runs into, and a sidebar drawing its colors as one
- * gradient those colors. The Accent, which only the crest and highlights
- * wear on a solid sidebar, has no say.
- */
-export function paintedColors(branding: SpaceBranding): readonly BrandColor[] {
-    const colors = branding.colors.colors;
-    if (colors.length === 0) return [indigo];
-    if (branding.themeMode.kind === SpaceThemeModeKinds.Gradient) return colors;
-    if (branding.bannerPattern.name === "solid") return backgroundFill(branding).colors;
-    return colors.flatMap((_, slot) => slotFill(branding, slot).colors);
-}
-
 // MARK: - Drawing
 
-/** A box a fill spans, in the drawing's own units. */
-export interface FillBox {
-    readonly x: number;
-    readonly y: number;
-    readonly width: number;
-    readonly height: number;
+/** The fills a drawing of a look takes, as a `SpacePaint` holds them: its wells, its palette's slots and its crest's entries. */
+export interface LookFills {
+    readonly wells: readonly DrawnFill[];
+    readonly slots: readonly DrawnFill[];
+    readonly crestEntries: readonly DrawnFill[];
 }
 
-/** A gradient stop as SVG draws it: where along the gradient it stands, and its color. */
-export interface PaintStop {
-    readonly offset: number;
-    readonly color: string;
-}
-
-/**
- * The SVG definition a gradient fill's paint names, as `FillDefinition`
- * draws it inside an SVG's `<defs>`: the angular fill's wedges, or a
- * gradient's stops between its points.
- */
-export type FillDefinition =
-    | {
-          readonly kind: "angular";
-          readonly id: string;
-          readonly box: FillBox;
-          readonly wedges: readonly { readonly points: string; readonly fill: string }[];
-      }
-    | {
-          readonly kind: "radial";
-          readonly id: string;
-          readonly cx: number;
-          readonly cy: number;
-          readonly r: number;
-          readonly transform: string;
-          readonly stops: readonly PaintStop[];
-      }
-    | {
-          readonly kind: "linear";
-          readonly id: string;
-          readonly x1: number;
-          readonly y1: number;
-          readonly x2: number;
-          readonly y2: number;
-          readonly stops: readonly PaintStop[];
-      };
-
-/**
- * `fill` as an SVG paint over `box`: its color, or a gradient the returned
- * definition names `id`. A linear fill runs between the box's edges along its
- * angle, a radial one rings out from the middle to the box's edges, and an
- * angular one turns around the middle from its angle, back to its first
- * color. Every kind blends its colors as the Mac's perceptual gradients do.
- */
-export function fillPaint(
-    value: SpaceFill,
-    id: string,
-    box: FillBox,
-): { readonly paint: string; readonly definition: FillDefinition | null } {
-    if (value.colors.length < 2) return { paint: css(value.colors[0] ?? indigo), definition: null };
-    const at = (u: number, v: number) => ({ x: box.x + u * box.width, y: box.y + v * box.height });
-    if (value.kind === "angular") {
-        const stops = denseStops([...value.colors, value.colors[0]]);
-        const count = 96;
-        const center = at(0.5, 0.5);
-        const reach = Math.hypot(box.width, box.height);
-        const wedges: { points: string; fill: string }[] = [];
-        for (let wedge = 0; wedge < count; wedge++) {
-            const from = ((value.degrees + (wedge / count) * 360) * Math.PI) / 180;
-            const to = ((value.degrees + ((wedge + 1.02) / count) * 360) * Math.PI) / 180;
-            const point = (angle: number) =>
-                `${center.x + Math.cos(angle) * reach},${center.y + Math.sin(angle) * reach}`;
-            wedges.push({
-                points: `${center.x},${center.y} ${point(from)} ${point(to)}`,
-                fill: css(colorAlong(stops, (wedge + 0.5) / count)),
-            });
-        }
-        return { paint: `url(#${id})`, definition: { kind: "angular", id, box, wedges } };
-    }
-    const stops = denseStops(value.colors).map((stop) => ({ offset: stop.location, color: css(stop.color) }));
-    if (value.kind === "radial") {
-        const center = at(0.5, 0.5);
-        return {
-            paint: `url(#${id})`,
-            definition: {
-                kind: "radial",
-                id,
-                cx: center.x,
-                cy: center.y,
-                r: box.width / 2,
-                stops,
-                transform: `translate(${center.x} ${center.y}) scale(1 ${box.height / Math.max(1, box.width)}) translate(${-center.x} ${-center.y})`,
-            },
-        };
-    }
-    // SwiftUI's linear gradient from the unit point across the middle from its angle's to that one.
-    const radians = (value.degrees * Math.PI) / 180;
-    const end = at(0.5 + 0.5 * Math.cos(radians), 0.5 + 0.5 * Math.sin(radians));
-    const start = at(0.5 - 0.5 * Math.cos(radians), 0.5 - 0.5 * Math.sin(radians));
-    return {
-        paint: `url(#${id})`,
-        definition: { kind: "linear", id, x1: start.x, y1: start.y, x2: end.x, y2: end.y, stops },
+/** `value` as the core draws a fill (`ColorFill.Drawn()`): its one color, or its kind's gradient through dense stops. */
+export function drawnFill(value: SpaceFill): DrawnFill {
+    const first = value.colors[0] ?? indigo;
+    const picked: ColorFill = {
+        colors: value.colors,
+        kind: SpaceGradientKind.named(value.kind) ?? SpaceGradientKind.linear,
+        degrees: value.degrees,
+        isGradient: value.colors.length > 1,
+        canAddColor: value.colors.length < maximumColors,
+        canRemoveColor: value.colors.length > 1,
     };
+    const textTone = DraftTone.over(first);
+    if (value.colors.length < 2) return SolidDrawnFill({ picked, middle: first, textTone, label: FillLabel.color });
+    const stops = denseStops(value.colors);
+    const drawn = { picked, middle: colorAlong(stops, 0.5), textTone, label: FillLabel.gradient };
+    if (value.kind === "angular") {
+        const loop = denseStops([...value.colors, value.colors[0]]);
+        const sweep = Array.from({ length: sweepSamples }, (_, wedge) =>
+            colorAlong(loop, (wedge + 0.5) / sweepSamples),
+        );
+        return AngularDrawnFill({ ...drawn, sweep, degrees: value.degrees });
+    }
+    if (value.kind === "radial") return RadialDrawnFill({ ...drawn, stops });
+    return LinearDrawnFill({ ...drawn, stops, degrees: value.degrees });
 }
 
-/** The fill's color at `fraction` of the way along it, for the one color a small mark can wear. */
-export function fillColorAt(value: SpaceFill, fraction: number): BrandColor {
-    return value.colors.length < 2 ? (value.colors[0] ?? indigo) : colorAlong(denseStops(value.colors), fraction);
+/** ColorFill.SweepSamples: how many colors an angular fill is drawn with round its middle. */
+const sweepSamples = 96;
+
+/** `value` as an SVG paint over `box`, as `SvgFillPaint` draws the core's fills. */
+export function fillPaint(value: SpaceFill, id: string, box: FillBox): SvgFillPaint {
+    return new SvgFillPaint(drawnFill(value), id, box);
 }
 
 // MARK: - Perceptual blending

@@ -61,11 +61,11 @@
 
 <script lang="ts">
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-    import { readsLight } from "../branding";
     import ChromeButton from "../shell/ChromeButton.svelte";
     import { SpaceBanner } from "../shell/SpaceBanner";
     import StartPage from "../shell/StartPage.svelte";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
+    import type { SpacePaints } from "../spaces/SpacePaints.svelte";
     import SpaceSwitcher from "../spaces/SpaceSwitcher.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
 
@@ -80,7 +80,13 @@
         spaces,
         shownSpaceId,
         appearance,
-    }: { spaces: readonly SpaceState[]; shownSpaceId: string | null; appearance: WindowAppearance } = $props();
+        paints,
+    }: {
+        spaces: readonly SpaceState[];
+        shownSpaceId: string | null;
+        appearance: WindowAppearance;
+        paints: SpacePaints;
+    } = $props();
 
     const space = $derived(spaces.find((each) => each.id === shownSpaceId) ?? spaces[0]);
 </script>
@@ -88,13 +94,13 @@
 {#if space}
     {@const look = space.settings.look}
     <div
-        class="browser-window with-title-bar {readsLight(look, appearance)
+        class="browser-window with-title-bar {paints.toneOf(space).readsLight
             ? 'reads-light'
             : 'reads-dark'} sidebar-docked setup-preview-window"
         role="img"
         aria-label="Preview of Crest"
     >
-        <SpaceBanner {spaces} spaceId={space.id} {appearance} />
+        <SpaceBanner {spaces} spaceId={space.id} {paints} />
         <div class="sidebar-slot docked">
             <aside class="sidebar">
                 <div class="address-area">
@@ -111,7 +117,12 @@
                             <span class="space-header-title">
                                 <span class="space-header-identity">
                                     <span class="space-header-crest">
-                                        <SpaceIdentityIcon symbol={space.settings.symbol} branding={look} size={20} />
+                                        <SpaceIdentityIcon
+                                            symbol={space.settings.symbol}
+                                            branding={look}
+                                            paint={space.settings.paint}
+                                            size={20}
+                                        />
                                     </span>
                                 </span>
                                 <span class="space-name">{space.settings.name}</span>
@@ -128,7 +139,7 @@
                         </div>
                     </div>
                 </div>
-                <SpaceSwitcher {spaces} selectedId={space.id} {appearance} onSelect={() => {}}>
+                <SpaceSwitcher {spaces} selectedId={space.id} {appearance} {paints} onSelect={() => {}}>
                     {#snippet leading()}
                         <ChromeButton symbol="sidebar.left" label="Hide Sidebar" />
                     {/snippet}

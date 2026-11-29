@@ -27,19 +27,10 @@
   },
   "app/src/branding.ts": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
+      "count": 1
     },
     "crest/no-module-functions": {
-      "count": 14
-    },
-    "crest/no-string-comparison": {
       "count": 2
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
     }
   },
   "app/src/browsing.ts": {
@@ -683,9 +674,6 @@
     }
   },
   "app/src/settings/SpacePage.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
     "crest/no-string-comparison": {
       "count": 6
     },
@@ -828,11 +816,6 @@
       "count": 1
     }
   },
-  "app/src/setup/paper/PaperRoom.svelte": {
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
   "app/src/setup/paper/TiledGrain.svelte": {
     "@typescript-eslint/no-non-null-assertion": {
       "count": 1
@@ -865,7 +848,7 @@
   },
   "app/src/shell/BrowserWindow.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
+      "count": 1
     },
     "crest/no-string-comparison": {
       "count": 11
@@ -954,7 +937,7 @@
   },
   "app/src/shell/FolderArtwork.svelte": {
     "crest/no-string-comparison": {
-      "count": 3
+      "count": 2
     },
     "crest/thin-component": {
       "count": 15
@@ -1018,7 +1001,7 @@
       "count": 5
     },
     "crest/no-string-comparison": {
-      "count": 3
+      "count": 2
     },
     "crest/thin-component": {
       "count": 33
@@ -1077,7 +1060,7 @@
       "count": 1
     },
     "@typescript-eslint/explicit-function-return-type": {
-      "count": 24
+      "count": 23
     },
     "crest/no-string-comparison": {
       "count": 24
@@ -1176,7 +1159,7 @@
       "count": 1
     },
     "crest/no-string-comparison": {
-      "count": 7
+      "count": 6
     },
     "crest/thin-component": {
       "count": 9
@@ -1603,11 +1586,6 @@
       "count": 1
     }
   },
-  "app/src/spaces/FillDefinition.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    }
-  },
   "app/src/spaces/SpaceContentStrip/SpaceContentStrip.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 6
@@ -1669,7 +1647,7 @@
       "count": 12
     },
     "crest/no-string-comparison": {
-      "count": 4
+      "count": 3
     },
     "crest/no-string-union": {
       "count": 1
@@ -1755,14 +1733,11 @@
     }
   },
   "app/src/spaces/space-fills.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
     "crest/no-module-functions": {
-      "count": 31
+      "count": 30
     },
     "crest/no-string-comparison": {
-      "count": 5
+      "count": 4
     },
     "crest/no-string-union": {
       "count": 1

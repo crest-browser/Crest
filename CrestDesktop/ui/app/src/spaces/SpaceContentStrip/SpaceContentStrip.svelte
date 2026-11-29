@@ -188,8 +188,8 @@
     import { type Snippet, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
 
-    import { readsLight } from "../../branding";
     import { useSpacePager } from "../space-pager";
+    import type { SpacePaints } from "../SpacePaints.svelte";
     import PlaceProvider from "./PlaceProvider.svelte";
 
     /**
@@ -209,6 +209,7 @@
         spaces,
         liveId,
         appearance,
+        paints,
         shownPins,
         embedsPages,
         onRest,
@@ -222,6 +223,8 @@
         /** The Space the window shows, whose card is the live one. */
         liveId: string;
         appearance: WindowAppearance;
+        /** The paint each Space wears in this window, whose tone its card reads in. */
+        paints: SpacePaints;
         /** The pinned tab each Space shows, for the Spaces that show one. */
         shownPins: ReadonlyMap<string, string>;
         /** Hands the keyboard to the live card when the strip rests with nothing else holding it. */
@@ -359,7 +362,7 @@
             {@attach card(space.id)}
             class={[
                 "space-content-page",
-                readsLight(space.settings.look, appearance) ? "reads-light" : "reads-dark",
+                paints.toneOf(space).readsLight ? "reads-light" : "reads-dark",
                 live && "live",
                 space.id === leaving && "dissolving",
             ]}

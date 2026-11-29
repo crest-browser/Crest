@@ -114,6 +114,7 @@
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { portal } from "../attachments";
     import { presentationPickup, reducesMotion } from "../motion";
+    import type { SpacePaints } from "../spaces/SpacePaints.svelte";
     import { holdCards } from "./cards-snap";
     import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import { holdLiveResize } from "./PageCard.svelte";
@@ -138,6 +139,7 @@
      */
     let {
         appearance,
+        paints,
         presentation,
         onPresentation,
         morph,
@@ -152,6 +154,8 @@
         children,
     }: {
         appearance: WindowAppearance;
+        /** The paint each Space wears in this window, which its banner draws. */
+        paints: SpacePaints;
         presentation: SidebarPresentation;
         onPresentation: (presentation: SidebarPresentation) => void;
         /** Where the window reaches the sidebar's toggle. */
@@ -714,7 +718,7 @@
     class={`sidebar-slot ${presentation}${dressingClass}${morphing ? " morphing" : ""}`}
     onmouseleave={left}
 >
-    <SpaceBanner {spaces} {spaceId} {appearance} />
+    <SpaceBanner {spaces} {spaceId} {paints} />
     <div class="sidebar-card-sheen"></div>
     {@render children?.()}
 </div>

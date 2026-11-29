@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import { Tween } from "svelte/motion";
 
-import { type BrandColor, UtilityLabel, type UtilitySurface } from "@crest/contracts";
+import { type BrandColor, type SpaceTextTone, UtilityLabel, type UtilitySurface } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { KeyboardKey } from "../../core/KeyboardKey";
@@ -82,6 +82,10 @@ export class CommonListsButtonModel {
 
     public get badgeColor(): BrandColor {
         return this.presentation.badgeColor;
+    }
+
+    public get badgeTone(): SpaceTextTone {
+        return this.presentation.badgeTone;
     }
 
     // #endregion

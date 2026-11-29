@@ -21,6 +21,7 @@ import {
 import type { Session } from "../boot";
 import { bundledTabIcons } from "../page-icon.svelte";
 import { type SpaceCards, spaceCards } from "../shell/shown-cards";
+import { SpacePaints } from "../spaces/SpacePaints.svelte";
 
 /** The marks the practice's tabs wear, shared with the Mac, by asset name. */
 const artwork: Record<string, string> = Object.fromEntries(
@@ -68,10 +69,17 @@ export class Practice {
         const opened = changes.find((change): change is WorkspaceOpened => change.$kind === "WorkspaceOpened");
         if (!opened) throw new Error("The core opened no practice workspace.");
         const windowId = crypto.randomUUID();
+        const paints = new SpacePaints({
+            core: base.core,
+            shell: base.shell,
+            appearance: base.appearance,
+            workspaceId: opened.workspaceId,
+        });
         const session: Session = {
             core: base.core,
             appearance: base.appearance,
             faviconColors: base.faviconColors,
+            paints,
             workspaceId: opened.workspaceId,
             windowId,
             engine: null,
@@ -93,6 +101,7 @@ export class Practice {
                     restoresTabs: true,
                 }),
             );
+            await paints.whenReady();
             return new Practice(session, registerPracticeTabs(practiceSpace(session)));
         } catch (error) {
             // A practice that couldn't open its window leaves no workspace behind.
@@ -105,6 +114,7 @@ export class Practice {
     async close() {
         for (const tab of this.space?.tabs ?? []) bundledTabIcons.delete(tab.id);
         const { core, windowId, workspaceId } = this.session;
+        this.session.paints.dispose();
         await core.send(CloseWindow({ windowId })).catch(() => undefined);
         await core.send(CloseWorkspace({ workspaceId })).catch(() => undefined);
     }

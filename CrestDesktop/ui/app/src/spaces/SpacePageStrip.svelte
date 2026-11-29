@@ -57,9 +57,8 @@
     import { type Snippet, untrack } from "svelte";
     import type { Attachment } from "svelte/attachments";
 
-    import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-    import { readsLight } from "../branding";
     import { SpaceSwipe, touchpadPhases, useSpacePager } from "./space-pager";
+    import type { SpacePaints } from "./SpacePaints.svelte";
 
     /**
      * The sidebar's Space pages side by side, as the Mac's SpacePagerViewport
@@ -73,14 +72,15 @@
     let {
         spaces,
         liveId,
-        appearance,
+        paints,
         gestureArea,
         render,
     }: {
         spaces: readonly SpaceState[];
         /** The Space the window shows, whose page is the live one. */
         liveId: string;
-        appearance: WindowAppearance;
+        /** The paint each Space wears in this window, whose tone its page reads in. */
+        paints: SpacePaints;
         /**
          * Where a swipe moves the strip: the pages and the chrome above them. The
          * element as it is bound (`bind:this` to a `$state` variable), so the strip
@@ -160,7 +160,7 @@
         <!-- Each page wears its own Space's look, as it slides past the others. A page takes input only at rest, and only the shown Space's. -->
         <div
             {@attach page(space.id)}
-            class={["space-page", readsLight(space.settings.look, appearance) ? "reads-light" : "reads-dark"]}
+            class={["space-page", paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"]}
             data-space-page={space.id}
             inert={!live || moving}
             aria-hidden={!live || undefined}

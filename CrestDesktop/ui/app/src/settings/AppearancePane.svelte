@@ -12,7 +12,6 @@
         SpaceIconDisplay,
     } from "@crest/contracts";
 
-    import { primaryColor } from "../branding";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { AppearancePaneModel } from "./AppearancePaneModel";
     import { Group, Picker, Row, Segmented, Switch, Toggle } from "./controls";
@@ -78,7 +77,7 @@
         <Switch
             id={accentId}
             checked={!model.customAccentHex}
-            onChange={(follows) => model.setAccent(follows ? null : primaryColor(shownSpace.settings.look))}
+            onChange={(follows) => model.setAccent(follows ? null : shownSpace.settings.paint.primary)}
         />
     </Row>
     <Row

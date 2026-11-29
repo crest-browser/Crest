@@ -2,17 +2,22 @@
     import type { SpaceBranding } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { DraftFills } from "../DraftFills";
     import FillDefinition from "../FillDefinition.svelte";
+    import type { LookFills } from "../space-fills";
     import { crestDrawing, type PathShape } from "./crest-drawing";
 
     /**
      * BrowserSpaceCrestIcon: plate, field, band, edge, trim and charge, composed
-     * from paths and colored from the crest's own tinctures or the Space's.
+     * from paths and colored from the crest's own tinctures or the Space's, as
+     * the core draws them (`paint`); the Space editor, which draws its draft
+     * before saving it, gives only the look.
      */
-    let { branding, size }: { branding: SpaceBranding; size: number } = $props();
+    let { branding, paint, size }: { branding: SpaceBranding; paint?: LookFills; size: number } = $props();
 
     const id = $props.id();
-    const drawing = $derived(crestDrawing(branding, size, id));
+    const fills = $derived(paint ?? new DraftFills(branding));
+    const drawing = $derived(crestDrawing(branding, fills, size, id));
     const crest = $derived(branding.crest);
 </script>
 

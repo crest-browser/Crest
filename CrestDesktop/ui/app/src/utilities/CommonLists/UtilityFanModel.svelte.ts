@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { type BrandColor, UtilityLabel, UtilitySurface } from "@crest/contracts";
+import { type BrandColor, type SpaceTextTone, UtilityLabel, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
 import { css } from "../../branding";
@@ -73,6 +73,10 @@ export class UtilityFanModel {
 
     public get badgeColor(): BrandColor {
         return this.presentation.badgeColor;
+    }
+
+    public get badgeTone(): SpaceTextTone {
+        return this.presentation.badgeTone;
     }
 
     // #endregion

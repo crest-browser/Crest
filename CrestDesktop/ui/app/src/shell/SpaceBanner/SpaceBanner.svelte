@@ -66,9 +66,8 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-    import { displayedBranding } from "../../branding";
     import { useSpacePager } from "../../spaces/space-pager";
+    import type { SpacePaints } from "../../spaces/SpacePaints.svelte";
     import BannerLayers from "./BannerLayers.svelte";
 
     /**
@@ -81,11 +80,7 @@
      * neighbours wait drawn beneath it, unseen, each on its layer, so a slide
      * fades in banners the compositor already holds.
      */
-    let {
-        spaces,
-        spaceId,
-        appearance,
-    }: { spaces: readonly SpaceState[]; spaceId: string; appearance: WindowAppearance } = $props();
+    let { spaces, spaceId, paints }: { spaces: readonly SpaceState[]; spaceId: string; paints: SpacePaints } = $props();
 
     let frame: HTMLDivElement;
     const size = useElementSize(() => frame);
@@ -121,7 +116,9 @@
         <div class="space-banner-layer" {@attach layer(id)}>
             {#if size.current}
                 <BannerLayers
-                    branding={displayedBranding(space.settings.look, appearance)}
+                    branding={paints.lookOf(space)}
+                    paint={paints.of(space)}
+                    fade={paints.fadeOf(space)}
                     width={size.current.width}
                     height={size.current.height}
                 />

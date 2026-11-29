@@ -257,6 +257,7 @@
                                     <SpaceIdentityIcon
                                         symbol={space.settings.symbol}
                                         branding={space.settings.look}
+                                        paint={space.settings.paint}
                                         size={18}
                                     />
                                 </span>

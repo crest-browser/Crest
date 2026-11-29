@@ -1,6 +1,6 @@
-import type { BrandColor } from "@crest/contracts";
+import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 
-import { css, type ForegroundTone, toneOver } from "../../branding";
+import { css } from "../../branding";
 
 /**
  * Resolves the background, foreground and ring dash lengths of a utility
@@ -12,10 +12,8 @@ export class BadgeAppearance {
     public static readonly hiddenPose = { scale: 0.4, opacity: 0 } as const;
 
     private static readonly dangerBackground = "var(--danger)";
-    private static readonly foregroundByTone: Readonly<Record<ForegroundTone, string>> = {
-        light: "white",
-        dark: "black",
-    };
+    private static readonly lightForeground = "white";
+    private static readonly darkForeground = "black";
 
     // #endregion
 
@@ -29,9 +27,11 @@ export class BadgeAppearance {
 
     // #region Constructors
 
-    public constructor(usesDangerTint: boolean, accent: BrandColor, progress: number | null) {
+    /** The badge over `accent`, its count in `tone`, the tone the core gives over that color, or in the danger tint. */
+    public constructor(usesDangerTint: boolean, accent: BrandColor, tone: SpaceTextTone, progress: number | null) {
         this.background = usesDangerTint ? BadgeAppearance.dangerBackground : css(accent);
-        this.foreground = usesDangerTint ? "white" : BadgeAppearance.foregroundByTone[toneOver(accent)];
+        this.foreground =
+            usesDangerTint || tone.readsLight ? BadgeAppearance.lightForeground : BadgeAppearance.darkForeground;
         this.progressDash = progress !== null ? `${Math.max(Math.min(progress, 1), 0.04) * 100} 100` : null;
     }
 

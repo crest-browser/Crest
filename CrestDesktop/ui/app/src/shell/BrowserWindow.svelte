@@ -45,7 +45,7 @@
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
-    import { css, primaryColor, readsLight } from "../branding";
+    import { css } from "../branding";
     import { Browsing } from "../browsing";
     import { Downloads } from "../Downloads.svelte";
     import { extensions } from "../extensions";
@@ -335,7 +335,7 @@
     useChromeLook(
         () => windowRoot,
         () => (useCoreVersion(session), spaces),
-        opened.appearance,
+        opened.paints,
     );
     const restored = untrack(() => ({
         presented: initialSidebarIsPresented(session.windowId),
@@ -476,7 +476,7 @@
             if (byPointer) requestAnimationFrame(focusShownPage);
         });
     };
-    const editCardLocation = async (tabId: string) => {
+    const editCardLocation = async (tabId: string): Promise<void> => {
         await focusCard(tabId, false);
         await tick();
         if (shownTabId === tabId) palette.openLocation(null);
@@ -522,7 +522,7 @@
     {@const shell = session.shell}
     <div
         bind:this={windowRoot}
-        class={`browser-window ${shell ? "with-title-bar" : ""} ${readsLight(space.settings.look, session.appearance) ? "reads-light" : "reads-dark"} sidebar-${sidebar}${cornerless ? " cornerless" : ""}`}
+        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${sidebar}${cornerless ? " cornerless" : ""}`}
         class:paper-selection={appearance.tabs.selectedTabStyle.liesOnPaper}
         class:tint-selected-pins={appearance.tabs.tintsSelectedPins}
         class:dim-unloaded={appearance.tabs.dimsUnloadedTabs}
@@ -537,7 +537,7 @@
         style:--page-corner="{pageCorner}px"
         style:--chrome-accent={session.appearance.customAccent
             ? css(session.appearance.customAccent)
-            : css(primaryColor(space.settings.look))}
+            : css(space.settings.paint.primary)}
         style:--custom-chrome-accent={session.appearance.customAccent
             ? css(session.appearance.customAccent)
             : undefined}
@@ -552,9 +552,10 @@
         style:--sidebar-width="{sidebarWidth}px"
         style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
     >
-        <SpaceBanner {spaces} spaceId={space.id} appearance={session.appearance} />
+        <SpaceBanner {spaces} spaceId={space.id} paints={session.paints} />
         <SidebarSlot
             appearance={session.appearance}
+            paints={session.paints}
             presentation={sidebar}
             onPresentation={(next) => (sidebar = next)}
             morph={sidebarMorph}
@@ -600,6 +601,7 @@
             {spaces}
             liveId={space.id}
             appearance={session.appearance}
+            paints={session.paints}
             shownPins={shownPins(spaces, space.id, shownTabs, pages)}
             embedsPages={!!shell}
             onRest={focusShownPage}
@@ -649,7 +651,7 @@
                         windowId={session.windowId}
                         cards={rowCards}
                         focusedTabId={live ? shownTabId : (shownTabs.get(candidate.id) ?? null)}
-                        accent={primaryColor(candidate.settings.look)}
+                        accent={candidate.settings.paint.primary}
                         interactive={live}
                         onFocus={focusCard}
                         onResize={(shares) =>

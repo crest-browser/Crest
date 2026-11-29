@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { BrandColor } from "@crest/contracts";
+    import type { BrandColor, SpaceTextTone } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import { presence } from "../../motion";
@@ -7,22 +7,24 @@
 
     /**
      * BrowserUtilityNotificationBadge: the unseen count, up to 99, on a capsule
-     * of the Space's accent or danger tint, optionally ringed with aggregate
-     * download progress.
+     * of the Space's accent, its count in the tone that reads over it, or of the
+     * danger tint, optionally ringed with aggregate download progress.
      */
     let {
         count,
         usesDangerTint,
         accent,
+        tone,
         progress,
     }: {
         count: number;
         usesDangerTint: boolean;
         accent: BrandColor;
+        tone: SpaceTextTone;
         progress: number | null;
     } = $props();
 
-    const appearance = $derived(new BadgeAppearance(usesDangerTint, accent, progress));
+    const appearance = $derived(new BadgeAppearance(usesDangerTint, accent, tone, progress));
 </script>
 
 <span

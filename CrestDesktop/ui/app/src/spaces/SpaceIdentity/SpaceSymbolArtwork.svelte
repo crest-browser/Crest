@@ -1,5 +1,5 @@
 <script lang="ts">
-    import type { SpaceBranding } from "@crest/contracts";
+    import type { SpaceBranding, SpacePaint } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
     import SpaceIdentityIcon from "./SpaceIdentityIcon.svelte";
@@ -12,12 +12,15 @@
     let {
         symbol,
         branding,
+        paint,
         locked,
         size,
         lockSize,
     }: {
         symbol: string;
         branding: SpaceBranding;
+        /** The colors the core draws the Space in. */
+        paint: SpacePaint;
         locked: boolean;
         size: number;
         lockSize: number;
@@ -25,7 +28,7 @@
 </script>
 
 <span class="space-artwork" style:width="{size}px" style:height="{size}px" aria-hidden="true">
-    <SpaceIdentityIcon {symbol} {branding} {size} />
+    <SpaceIdentityIcon {symbol} {branding} {paint} {size} />
     {#if locked}
         <span class="space-artwork-lock" style:padding="2px">
             <SymbolIcon name="lock.fill" size={lockSize} strokeWidth={3} />

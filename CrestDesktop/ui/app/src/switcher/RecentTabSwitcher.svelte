@@ -273,7 +273,12 @@
             {/if}
             {#if badge}
                 <span class="recent-tabs-badge">
-                    <SpaceIdentityIcon symbol={badge.settings.symbol} branding={badge.settings.look} size={20} />
+                    <SpaceIdentityIcon
+                        symbol={badge.settings.symbol}
+                        branding={badge.settings.look}
+                        paint={badge.settings.paint}
+                        size={20}
+                    />
                 </span>
             {/if}
         </div>

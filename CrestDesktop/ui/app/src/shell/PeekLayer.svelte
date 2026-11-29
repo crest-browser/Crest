@@ -75,9 +75,9 @@
 </script>
 
 <script lang="ts">
-    import { PeekDestinationMenu, type SpaceState } from "@crest/contracts";
+    import { PeekDestinationMenu, type SpaceState, SpaceWell } from "@crest/contracts";
 
-    import { backgroundColor, css, toneOver } from "../branding";
+    import { css } from "../branding";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
@@ -127,7 +127,8 @@
     const page = $derived(coreState(session).pages.get(peek.pageId));
     // The page shows once it has committed something, a moment after, as the Mac's reveal does.
     const framed = $derived((useEngineVersion(session), session.engine?.pages.get(peek.pageId)?.url));
-    const tint = $derived(space ? backgroundColor(space.settings.look) : null);
+    // The bar wears the Space's Background's first color, and the tone that reads over it.
+    const tint = $derived(space?.settings.paint.wells[SpaceWell.background.slot] ?? null);
     // The Peek's page by its id alone, which is all that ends the Peek.
     const peekPageId = $derived(peek.pageId);
     $effect(() => {
@@ -239,8 +240,8 @@
                 <SymbolIcon name="xmark" size={18} strokeWidth={2.4} />
             </button>
             <div
-                class={`peek-destination${tint && toneOver(tint) === "light" ? " reads-light" : ""}`}
-                style:--peek-tint={tint ? css(tint) : undefined}
+                class={`peek-destination${tint?.textTone.readsLight ? " reads-light" : ""}`}
+                style:--peek-tint={tint ? css(tint.picked.colors[0]) : undefined}
             >
                 <button
                     class="peek-open-in"
@@ -250,7 +251,12 @@
                     onclick={() => onOpenIn(peek.spaceId)}
                 >
                     {#if space}
-                        <SpaceIdentityIcon symbol={space.settings.symbol} branding={space.settings.look} size={22} />
+                        <SpaceIdentityIcon
+                            symbol={space.settings.symbol}
+                            branding={space.settings.look}
+                            paint={space.settings.paint}
+                            size={22}
+                        />
                     {:else}
                         <SymbolIcon name="square.grid.2x2" size={18} />
                     {/if}

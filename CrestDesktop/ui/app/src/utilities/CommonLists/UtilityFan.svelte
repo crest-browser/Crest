@@ -45,6 +45,7 @@
                     count={fan.badgeCount}
                     usesDangerTint={fan.badgeUsesDangerTint}
                     accent={fan.badgeColor}
+                    tone={fan.badgeTone}
                     progress={fan.badgeProgress}
                 />
             {/if}

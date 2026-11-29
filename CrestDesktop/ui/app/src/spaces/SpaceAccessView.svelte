@@ -4,7 +4,7 @@
     import { LockedSpaceMenu, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
-    import { css, primaryColor } from "../branding";
+    import { css } from "../branding";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -47,11 +47,16 @@
     <div
         class="space-access"
         data-testid="private-space-lock"
-        style:--access-tint={css(primaryColor(space.settings.look), 0.1)}
+        style:--access-tint={css(space.settings.paint.primary, 0.1)}
     >
         <div class="space-access-content">
             <span class="space-access-icon">
-                <SpaceIdentityIcon symbol={space.settings.symbol} branding={space.settings.look} size={64} />
+                <SpaceIdentityIcon
+                    symbol={space.settings.symbol}
+                    branding={space.settings.look}
+                    paint={space.settings.paint}
+                    size={64}
+                />
                 <span class="space-access-badge"><SymbolIcon name="lock.fill" size={16} /></span>
             </span>
             <div class="space-access-heading">

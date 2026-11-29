@@ -2,9 +2,8 @@ import { untrack } from "svelte";
 
 import type { SpaceState } from "@crest/contracts";
 
-import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { readsLight } from "../branding";
 import { interpolate, type PagerFrame, spacePager } from "./space-pager";
+import type { SpacePaints } from "./SpacePaints.svelte";
 
 /**
  * The window's own chrome, which stays put as the Space pager moves: the title
@@ -87,7 +86,7 @@ function blend(dark: Palette, light: Palette, fraction: number): [string, string
 export function useChromeLook(
     root: () => HTMLElement | null | undefined,
     spaces: () => readonly SpaceState[],
-    appearance: WindowAppearance,
+    paints: SpacePaints,
 ) {
     let looks = new Map<string, boolean>();
     let following: {
@@ -101,7 +100,7 @@ export function useChromeLook(
     // variable to the value it holds changes nothing.
     $effect(() => {
         const element = root();
-        looks = new Map(spaces().map((space) => [space.id, readsLight(space.settings.look, appearance)]));
+        looks = new Map(spaces().map((space) => [space.id, paints.toneOf(space).readsLight]));
         untrack(() => {
             if (following && following.element !== element) {
                 following.stop();

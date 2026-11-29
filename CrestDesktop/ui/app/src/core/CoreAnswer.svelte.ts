@@ -11,7 +11,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { CoreConnection } from "../boot";
 import { AnswerRefreshCheck } from "./AnswerRefreshCheck";
 import type { PreparedAnswer } from "./PreparedAnswer";
 
@@ -27,7 +27,7 @@ import type { PreparedAnswer } from "./PreparedAnswer";
 export class CoreAnswer<Q extends Query> {
     // #region Variables
 
-    private readonly session: Session;
+    private readonly session: CoreConnection;
     private readonly buildQuestion: () => Q | null;
     private readonly refreshCheck: AnswerRefreshCheck;
     private latest = $state.raw<AnswerOfQuery<Q> | null>(null);
@@ -64,7 +64,11 @@ export class CoreAnswer<Q extends Query> {
 
     // #region Constructors
 
-    public constructor(session: Session, buildQuestion: () => Q | null, prepared: PreparedAnswer<Q> | null = null) {
+    public constructor(
+        session: CoreConnection,
+        buildQuestion: () => Q | null,
+        prepared: PreparedAnswer<Q> | null = null,
+    ) {
         this.session = session;
         this.buildQuestion = buildQuestion;
         this.refreshCheck = new AnswerRefreshCheck(session.core, session.shell === null);

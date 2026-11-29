@@ -18,11 +18,14 @@ import {
     CrestSymbol,
     type CrestTrim,
     CrestTrimKinds,
+    type DrawnFill,
     type SpaceBranding,
 } from "@crest/contracts";
 
 import { css } from "../../branding";
-import { crestLayerFill, fillColorAt, type FillDefinition, fillPaint } from "../space-fills";
+import type { FillDefinitionView } from "../FillDefinitionView";
+import type { LookFills } from "../space-fills";
+import { SvgFillPaint } from "../SvgFillPaint";
 
 /**
  * What `SpaceCrestIcon` draws, worked out from the crest: each layer's paint
@@ -31,7 +34,7 @@ import { crestLayerFill, fillColorAt, type FillDefinition, fillPaint } from "../
  */
 export interface CrestDrawing {
     /** The gradients the layers' paints name, in the order the layers first use them. */
-    readonly definitions: readonly FillDefinition[];
+    readonly definitions: readonly FillDefinitionView[];
     readonly plate: Rect;
     readonly plateSide: number;
     readonly plateD: string;
@@ -60,21 +63,24 @@ const plateFraction = 0.78;
 
 /**
  * BrowserSpaceCrestIcon: plate, field, band, edge, trim and charge, composed
- * from paths and colored from the crest's own tinctures or the Space's.
+ * from paths and colored from the crest's entries as the core draws them
+ * (`SpacePaint.crestEntries`): the crest's own tinctures or the Space's.
  */
-export function crestDrawing(branding: SpaceBranding, size: number, id: string): CrestDrawing {
+export function crestDrawing(branding: SpaceBranding, fills: LookFills, size: number, id: string): CrestDrawing {
     const crest = branding.crest;
     const plateSide = size * plateFraction * crest.plateScale;
     const plate: Rect = { x: (size - plateSide) / 2, y: (size - plateSide) / 2, width: plateSide, height: plateSide };
     // Each layer wears its palette entry's fill, one color or the gradient that
-    // entry runs into across the plate, as the Mac's crestLayerFill.
-    const definitions: FillDefinition[] = [];
+    // entry runs into across the plate, as the Mac's crestLayerFill; an index
+    // past the entries takes the first, as the core keeps every index.
+    const definitions: FillDefinitionView[] = [];
     const paints = new Map<number, string>();
+    const entryFill = (index: number): DrawnFill => fills.crestEntries[Math.max(0, index)] ?? fills.crestEntries[0];
     const color = (index: number) => {
         const entry = Math.max(0, index);
         let paint = paints.get(entry);
         if (paint === undefined) {
-            const painted = fillPaint(crestLayerFill(branding, entry), `crest-${id}-fill-${entry}`, plate);
+            const painted = new SvgFillPaint(entryFill(entry), `crest-${id}-fill-${entry}`, plate);
             if (painted.definition) definitions.push(painted.definition);
             paint = painted.paint;
             paints.set(entry, paint);
@@ -90,7 +96,7 @@ export function crestDrawing(branding: SpaceBranding, size: number, id: string):
         symbol: color(crest.symbolColorIndex),
     };
     // A figure drawn as a symbol takes one color: the middle of its fill.
-    const symbolColor = css(fillColorAt(crestLayerFill(branding, Math.max(0, crest.symbolColorIndex)), 0.5));
+    const symbolColor = css(entryFill(crest.symbolColorIndex).middle);
     const plateD = platePath(crest.backplate, plate, crest.sealTeeth);
     const depth =
         crest.depth.kind === CrestDepthKinds.Soft

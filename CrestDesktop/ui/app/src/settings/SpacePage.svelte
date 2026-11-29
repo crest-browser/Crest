@@ -126,7 +126,7 @@
                 )
         ),
     );
-    const commitName = () => {
+    const commitName = (): void => {
         if (!name || name.spaceId !== space.id) return;
         const next = name.draft.trim();
         name = null;
@@ -176,7 +176,12 @@
                             }),
                         )}
                 >
-                    <SpaceIdentityIcon symbol={member.settings.symbol} branding={member.settings.look} size={20} />
+                    <SpaceIdentityIcon
+                        symbol={member.settings.symbol}
+                        branding={member.settings.look}
+                        paint={member.settings.paint}
+                        size={20}
+                    />
                 </button>
             {/each}
         </div>
@@ -214,7 +219,12 @@
                 footer={failure ? failureMessages[failure] : "Unlock this Space to see its settings."}
             >
                 <div class="settings-row settings-locked-row" data-testid="settings-private-space-lock">
-                    <SpaceIdentityIcon symbol={space.settings.symbol} branding={space.settings.look} size={20} />
+                    <SpaceIdentityIcon
+                        symbol={space.settings.symbol}
+                        branding={space.settings.look}
+                        paint={space.settings.paint}
+                        size={20}
+                    />
                     <span class="settings-row-title">{space.settings.name}</span>
                     <span class="settings-spacer"></span>
                     <button
@@ -235,7 +245,12 @@
 {/snippet}
 
 <header class="settings-page-header space">
-    <SpaceIdentityIcon symbol={space.settings.symbol} branding={space.settings.look} size={26} />
+    <SpaceIdentityIcon
+        symbol={space.settings.symbol}
+        branding={space.settings.look}
+        paint={space.settings.paint}
+        size={26}
+    />
     <input
         {@attach rename?.field(spaceId)}
         class="settings-space-name"
