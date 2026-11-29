@@ -78,7 +78,8 @@ public sealed class DevicePlatform {
         supportsPasteAndGo: true,
         supportsEditingSearchProviders: true,
         offersQuickWindowPaletteOpening: true,
-        offersSplitPaletteOpening: true);
+        offersSplitPaletteOpening: true,
+        supportsPagePerformanceSettings: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -152,7 +153,8 @@ public sealed class DevicePlatform {
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: true,
         offersQuickWindowPaletteOpening: false,
-        offersSplitPaletteOpening: false);
+        offersSplitPaletteOpening: false,
+        supportsPagePerformanceSettings: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -224,7 +226,8 @@ public sealed class DevicePlatform {
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: false,
         offersQuickWindowPaletteOpening: false,
-        offersSplitPaletteOpening: true);
+        offersSplitPaletteOpening: true,
+        supportsPagePerformanceSettings: false);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -509,6 +512,12 @@ public sealed class DevicePlatform {
     /// Windows offers split with a source tab in palette-model.ts:223.
     internal bool OffersSplitPaletteOpening { get; }
 
+    /// Whether Feature Flags offers the WebKit performance settings (background
+    /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
+    /// does when WebKit is the default engine. The core's own rule, which no
+    /// platform reads.
+    internal bool SupportsPagePerformanceSettings { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -542,7 +551,7 @@ public sealed class DevicePlatform {
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
-        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening) {
+        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -611,6 +620,7 @@ public sealed class DevicePlatform {
         SupportsDataPortability = supportsDataPortability;
         SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
+        SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,

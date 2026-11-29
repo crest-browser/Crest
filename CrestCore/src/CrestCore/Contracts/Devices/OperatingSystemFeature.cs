@@ -11,7 +11,11 @@ public sealed class OperatingSystemFeature {
     /// iPhone and iPad release Crest runs on.
     public static readonly OperatingSystemFeature AutomaticTranslation = new(name: "automaticTranslation");
 
-    public static IReadOnlyList<OperatingSystemFeature> All { get; } = [AutomaticTranslation];
+    /// WebKit exposes the 60 frames a second page-rendering preference on this
+    /// operating system, so Feature Flags can offer Allow 120 FPS.
+    public static readonly OperatingSystemFeature HighFrameRateFeatureFlag = new(name: "highFrameRateFeatureFlag");
+
+    public static IReadOnlyList<OperatingSystemFeature> All { get; } = [AutomaticTranslation, HighFrameRateFeatureFlag];
 
     #endregion
 

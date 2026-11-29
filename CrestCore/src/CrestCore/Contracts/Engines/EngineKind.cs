@@ -21,9 +21,9 @@ public sealed class EngineKind {
     #region Static Variables
 
     public static readonly EngineKind Chromium = new(name: "chromium", title: "Chromium", mark: EngineMark.Globe,
-        pageDescription: "Runs in Chromium");
+        pageDescription: "Runs in Chromium", supportsPagePerformanceSettings: false);
     public static readonly EngineKind WebKit = new(name: "webkit", title: "WebKit", mark: EngineMark.StackedTile,
-        pageDescription: "Runs in WebKit");
+        pageDescription: "Runs in WebKit", supportsPagePerformanceSettings: true);
 
     public static IReadOnlyList<EngineKind> All { get; } = [Chromium, WebKit];
 
@@ -53,15 +53,22 @@ public sealed class EngineKind {
     public string PageDescriptionComment { get; } =
         "Said of a tab whose page runs in this browser engine rather than the default one. Keep the product name as it is.";
 
+    /// Whether Feature Flags offers the background tab activity and high
+    /// frame-rate controls when this engine is the default, as WebKit does on
+    /// the Mac. The core's own rule, which no platform reads.
+    internal bool SupportsPagePerformanceSettings { get; }
+
     #endregion
 
     #region Constructors
 
-    private EngineKind(string name, string title, EngineMark? mark, string pageDescription) {
+    private EngineKind(string name, string title, EngineMark? mark, string pageDescription,
+        bool supportsPagePerformanceSettings) {
         Name = name;
         Title = title;
         Mark = mark;
         PageDescription = pageDescription;
+        SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
     }
 
     #endregion
