@@ -92,7 +92,8 @@ public sealed class DevicePlatform {
         stylesFoldersAndGroups: true,
         holdsToPreviewTabs: false,
         changesAppIcon: true,
-        startsPagesAtDefaultZoom: true);
+        startsPagesAtDefaultZoom: true,
+        keepsSplitProportions: false);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -180,7 +181,8 @@ public sealed class DevicePlatform {
         stylesFoldersAndGroups: true,
         holdsToPreviewTabs: true,
         changesAppIcon: true,
-        startsPagesAtDefaultZoom: true);
+        startsPagesAtDefaultZoom: true,
+        keepsSplitProportions: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -266,7 +268,8 @@ public sealed class DevicePlatform {
         stylesFoldersAndGroups: false,
         holdsToPreviewTabs: false,
         changesAppIcon: false,
-        startsPagesAtDefaultZoom: false);
+        startsPagesAtDefaultZoom: false,
+        keepsSplitProportions: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -653,6 +656,12 @@ public sealed class DevicePlatform {
     /// platform reads.
     internal bool StartsPagesAtDefaultZoom { get; }
 
+    /// Whether a Split View's resized columns keep their proportions when a
+    /// column joins, leaves or moves; where false they return to equal widths,
+    /// as the Mac and iPad draw them until they adopt the rule. The core's own
+    /// rule, which no platform reads.
+    internal bool KeepsSplitProportions { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -690,7 +699,7 @@ public sealed class DevicePlatform {
         bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
-        bool changesAppIcon, bool startsPagesAtDefaultZoom) {
+        bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions) {
         Name = name;
         KeepsSetupDraft = keepsSetupDraft;
         ChoosesLook = choosesLook;
@@ -780,6 +789,7 @@ public sealed class DevicePlatform {
         };
         OffersQuickWindowPaletteOpening = offersQuickWindowPaletteOpening;
         OffersSplitPaletteOpening = offersSplitPaletteOpening;
+        KeepsSplitProportions = keepsSplitProportions;
     }
 
     #endregion

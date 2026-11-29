@@ -151,12 +151,16 @@ internal sealed class Window {
 
     /// The cards `State` publishes for `shown` in `space`, as the Space's
     /// sidebar shows it: with whether Clear Other Tabs has a tab to archive
-    /// there, and the deck of icons the split they show draws, if any.
-    private static ShownCards Published(SpaceState space, Guid shown) {
+    /// there, the deck of icons the split they show draws, and the settled
+    /// column shares for that split, if any.
+    private ShownCards Published(SpaceState space, Guid shown) {
         var cards = Cards(space, shown);
         return cards with {
             ClearsOthers = ClearCurrentTabs.ClearsOthers(space, shown),
-            Deck = cards.SplitGroupId is null ? [] : ShownCards.Decked(cards.TabIds, shown)
+            Deck = cards.SplitGroupId is null ? [] : ShownCards.Decked(cards.TabIds, shown),
+            SettledShares = cards.SplitGroupId is { } groupId
+                ? SplitColumnShares.Seeded(shares.GetValueOrDefault(groupId), cards.TabIds.Count)
+                : []
         };
     }
 
@@ -375,11 +379,21 @@ internal sealed class Window {
         return null;
     }
 
-    /// Repairs the window after `session` changed under it: a tab that is gone shows nothing, a
-    /// Space that is gone or being deleted gives way to the first remaining
-    /// one on its fallback tab, split shares survive only while their group
-    /// renders with as many columns, and the history forgets what is gone.
-    public void Repair(SessionState session) {
+    /// Repairs the window after `session` changed under it: a tab that is gone
+    /// shows nothing, a Space that is gone or being deleted gives way to the
+    /// first remaining one on its fallback tab, split shares survive only while
+    /// their group renders with as many columns, and the history forgets what
+    /// is gone.
+    public void Repair(SessionState session) => Repair(previous: null, session, keepsSplitProportions: false);
+
+    /// Repairs the window after `session` replaced `previous`: when
+    /// `keepsSplitProportions` is true and `previous` is given, a split group
+    /// whose membership changed remaps its resized shares by surviving column
+    /// ids so joining, leaving and reordered columns keep their proportions in
+    /// the same turn; otherwise shares survive only while their group renders
+    /// with as many columns. Dissolved groups lose their stored shares either
+    /// way.
+    public void Repair(SessionState? previous, SessionState session, bool keepsSplitProportions) {
         var spaces = session.Spaces.Select(session.Viewed).ToDictionary(space => space.Id);
         foreach (var (spaceId, tabId) in tabs.ToArray()) {
             if (!spaces.TryGetValue(spaceId, out var space)) tabs.Remove(spaceId);
@@ -387,8 +401,27 @@ internal sealed class Window {
         }
         if (!Showable(session).Any(space => space.Id == ShownSpaceId) && Showable(session).FirstOrDefault() is { } fallback)
             ShowSpace(fallback);
-        foreach (var groupId in shares.Keys.ToArray())
-            if (!session.Spaces.Any(space => RenderedColumns(space, groupId) == shares[groupId].Count)) shares.Remove(groupId);
+        foreach (var groupId in shares.Keys.ToArray()) {
+            var current = RenderedMembers(session, groupId);
+            if (current.Count == 0) {
+                shares.Remove(groupId);
+                continue;
+            }
+            if (!keepsSplitProportions || previous is null) {
+                if (current.Count != shares[groupId].Count) shares.Remove(groupId);
+                continue;
+            }
+            var old = RenderedMembers(previous, groupId);
+            if (old.Count == 0 || !current.Any(old.Contains)) {
+                shares.Remove(groupId);
+                continue;
+            }
+            if (old.SequenceEqual(current)) {
+                if (current.Count != shares[groupId].Count) shares.Remove(groupId);
+                continue;
+            }
+            shares[groupId] = new SplitColumnShares(groupId, shares[groupId]).Reordered(old, current).Shares;
+        }
         foreach (var (spaceId, history) in recent.ToArray()) {
             if (!spaces.TryGetValue(spaceId, out var space)) recent.Remove(spaceId);
             else history.RemoveAll(tabId => !Contains(space, tabId));
@@ -404,7 +437,7 @@ internal sealed class Window {
     /// Records one split group's column shares, normalized. Answers false for
     /// shares that cannot describe columns.
     public bool Resize(Guid groupId, IReadOnlyList<double> requested) {
-        if (SplitShares(requested) is not { } normalized) return false;
+        if (SplitColumnShares.Accepted(requested) is not { } normalized) return false;
         shares[groupId] = normalized;
         return true;
     }
@@ -428,31 +461,28 @@ internal sealed class Window {
 
     #region Actions - Rules
 
-    /// Shares that describe a split's columns, normalized to sum to one, or
-    /// null: there must be at least one and no more than a split holds, each a
-    /// finite share greater than zero and at most the whole.
-    public static IReadOnlyList<double>? SplitShares(IReadOnlyList<double> requested) {
-        ArgumentNullException.ThrowIfNull(requested);
-        const double tolerance = 0.0001;
-        if (requested.Count is 0 or > SplitGroupState.MaximumMembers
-            || requested.Any(value => !double.IsFinite(value) || value <= 0 || value > 1)) return null;
-        double total = requested.Sum();
-        return Math.Abs(total - 1) <= tolerance ? [.. requested] : [.. requested.Select(value => value / total)];
-    }
-
     /// The Spaces a window may show, in the session's order: every one not
     /// being deleted, as its sidebar shows it.
     internal static IEnumerable<SpaceState> Showable(SessionState session) => session.StayingSpaces.Select(session.Viewed);
 
     private static bool Contains(SpaceState space, Guid? tabId) => tabId is { } id && space.Tabs.Any(tab => tab.Id == id);
 
-    /// How many columns a split group renders with in `space`: the length of
-    /// its first contiguous run of tabs, when that run can render.
-    private static int RenderedColumns(SpaceState space, Guid groupId) {
+    /// The rendered column tab ids of `groupId` in `session` (the first
+    /// contiguous run of at least `SplitGroupState.MinimumMembers` tabs), or
+    /// empty when the group does not render.
+    internal static IReadOnlyList<Guid> RenderedMembers(SessionState session, Guid groupId) {
+        foreach (var space in session.Spaces) {
+            var members = RenderedMembers(space, groupId);
+            if (members.Count > 0) return members;
+        }
+        return [];
+    }
+
+    private static IReadOnlyList<Guid> RenderedMembers(SpaceState space, Guid groupId) {
         int start = space.Tabs.ToList().FindIndex(tab => tab.SplitGroupId == groupId);
-        if (start < 0) return 0;
-        int length = space.Tabs.Skip(start).TakeWhile(tab => tab.SplitGroupId == groupId).Count();
-        return length >= SplitGroupState.MinimumMembers ? length : 0;
+        if (start < 0) return [];
+        Guid[] members = [.. space.Tabs.Skip(start).TakeWhile(tab => tab.SplitGroupId == groupId).Select(tab => tab.Id)];
+        return members.Length >= SplitGroupState.MinimumMembers ? members : [];
     }
 
     #endregion

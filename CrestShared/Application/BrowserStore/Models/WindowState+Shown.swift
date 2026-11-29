@@ -24,7 +24,8 @@ extension WindowState {
             splitColumnShares: [],
             cards: tabs.map {
                 ShownCards(
-                    spaceID: $0.key, tabIDs: [$0.value], splitGroupID: nil, canClearOthers: false, focusedDeck: [])
+                    spaceID: $0.key, tabIDs: [$0.value], splitGroupID: nil, canClearOthers: false, focusedDeck: [],
+                    columnShares: [])
             },
             unavailableCommands: [])
     }

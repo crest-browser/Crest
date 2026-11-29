@@ -268,7 +268,7 @@ final class BrowserStore {
     /// The column shares this window keeps for a split group it resized.
     func resizeSplitColumns(_ fractions: [Double], for groupID: UUID) {
         sendWindowIntent(
-            ResizeSplitColumns(windowID: windowID, groupID: groupID, shares: fractions),
+            ResizeSplitColumns(windowID: windowID, groupID: groupID, shares: fractions, expectedMembers: nil),
             advancesRevision: false)
     }
 

@@ -27,6 +27,12 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
     [Resolved]
     public IReadOnlyList<Guid> FocusedDeck => Deck;
 
+    /// The settled column shares the shell draws for the shown split, in the
+    /// order of `TabIds`: normalized saved shares when valid, equal shares
+    /// when none are saved, and empty for a tab shown alone.
+    [Resolved]
+    public IReadOnlyList<double> ColumnShares => SettledShares;
+
     /// The value `CanClearOthers` publishes, set by the window that shows
     /// the cards.
     internal bool ClearsOthers { get; init; }
@@ -34,6 +40,13 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
     /// The members `FocusedDeck` publishes, set by the window that shows the
     /// cards. Owned when set.
     internal IReadOnlyList<Guid> Deck {
+        get;
+        init => field = [.. value];
+    } = [];
+
+    /// The shares `ColumnShares` publishes, set by the window that shows the
+    /// cards. Owned when set.
+    internal IReadOnlyList<double> SettledShares {
         get;
         init => field = [.. value];
     } = [];
@@ -64,9 +77,10 @@ public sealed record ShownCards(Guid SpaceId, IReadOnlyList<Guid> TabIds, Guid? 
 
     public bool Equals(ShownCards? other) => other is not null && SpaceId == other.SpaceId
         && TabIds.SequenceEqual(other.TabIds) && SplitGroupId == other.SplitGroupId
-        && ClearsOthers == other.ClearsOthers && Deck.SequenceEqual(other.Deck);
+        && ClearsOthers == other.ClearsOthers && Deck.SequenceEqual(other.Deck)
+        && SettledShares.SequenceEqual(other.SettledShares);
 
-    public override int GetHashCode() => HashCode.Combine(SpaceId, TabIds.Count, SplitGroupId, ClearsOthers);
+    public override int GetHashCode() => HashCode.Combine(SpaceId, TabIds.Count, SplitGroupId, ClearsOthers, SettledShares.Count);
 
     #endregion
 }
