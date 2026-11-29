@@ -3619,12 +3619,73 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
 
-            new Scene("bridge-setup-spaces", ColorScheme.light, async (page) => {
+            new Scene("bridge-setup-your-space", ColorScheme.light, async (page) => {
                 await page.clickSelector('[data-testid="setup-continue"]');
-                await page.waitForSelector('.setup-header [data-testid="setup-step-spaces"]', 10_000);
+                await page.waitForCondition(
+                    `${setupPage} === "Your Space" && !document.querySelector(".setup-steps").inert`,
+                    10_000,
+                    "Your Space shown",
+                );
                 await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-spaces", ColorScheme.light, async (page) => {
                 await page.clickSelector('.setup-header [data-testid="setup-step-spaces"]');
                 await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Setup's Spaces");
+            }),
+
+            new Scene("bridge-setup-back-to-your-space", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="setup-back"]');
+                await page.waitForCondition(`${setupPage} === "Your Space"`, 10_000, "Back reached Your Space");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-back-to-welcome", ColorScheme.light, async (page) => {
+                await page.clickSelector('[data-testid="setup-back"]');
+                await page.waitForSelector('.setup-landing [data-testid="setup-continue"]', 10_000);
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-home", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-landing [data-testid="setup-step-home"]');
+                await page.waitForSelector('[data-testid="setup-start-browsing"]', 10_000);
+                await page.waitForCondition(`${setupPage} === "Make It Home"`, 10_000, "Make It Home shown");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-chip-back", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-header [data-testid="setup-step-yourSpace"]');
+                await page.waitForCondition(`${setupPage} === "Your Space"`, 10_000, "Your Space chip taken");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-return", ColorScheme.light, async (page) => {
+                await page.evaluate('document.querySelector(".setup-window").focus()');
+                await page.press(KeySpec.enter);
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Return pressed Continue");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-space-opened", ColorScheme.light, async (page) => {
+                await page.clickElement(spaceRow("Personal"), "the Personal Space in Setup");
+                await page.waitForSelector('[data-testid="setup-done"]', 10_000);
+                await page.waitForCondition(`${setupPage} === "Personal"`, 10_000, "Personal's page shown");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-space-to-spaces-chip", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-header [data-testid="setup-step-spaces"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Spaces chip returned to its step");
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("bridge-setup-space-done", ColorScheme.light, async (page) => {
+                await page.clickElement(spaceRow("Personal"), "the Personal Space in Setup");
+                await page.waitForSelector('[data-testid="setup-done"]', 10_000);
+                await page.waitUntilIdle();
+                await page.clickSelector('[data-testid="setup-done"]');
+                await page.waitForCondition(`${setupPage} === "Spaces"`, 10_000, "Done returned to Spaces");
+                await page.waitUntilIdle();
             }),
 
             new Scene("bridge-setup-space-editing", ColorScheme.light, async (page) => {
@@ -4015,6 +4076,7 @@ class SceneCatalog {
             new Scene("settings-advanced-rerun-setup", ColorScheme.light, async (page) => {
                 await page.clickElement(buttonByTitle("Rerun onboarding"), 'button "Rerun onboarding"');
                 await page.waitForSelector('.setup-window [data-testid="setup-continue"]', 10_000);
+                await page.waitForSelector('.setup-window [data-testid="setup-cancel"]', 10_000);
                 await page.waitUntilIdle();
             }),
 
@@ -4038,6 +4100,16 @@ class SceneCatalog {
                     10_000,
                     "Setup opened on Spaces",
                 );
+                await page.waitUntilIdle();
+            }),
+
+            new Scene("settings-advanced-customize-setup-welcome", ColorScheme.light, async (page) => {
+                await page.clickSelector('.setup-window [data-testid="setup-back"]');
+                await page.waitForCondition(`${setupPage} === "Your Space"`, 10_000, "Back reached Your Space");
+                await page.waitUntilIdle();
+                await page.clickSelector('.setup-window [data-testid="setup-back"]');
+                await page.waitForSelector('.setup-landing [data-testid="setup-cancel"]:not([disabled])', 10_000);
+                await page.waitForSelector('.setup-landing [data-testid="setup-continue"]', 10_000);
                 await page.waitUntilIdle();
             }),
         ];
