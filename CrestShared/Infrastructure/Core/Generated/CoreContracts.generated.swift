@@ -9537,6 +9537,18 @@ struct SetTranslationRule: Intent, SessionIntent, Equatable, Sendable {
     let isEnabled: Bool
 }
 
+struct SettingsCatalog: Query, Equatable, Sendable {
+    typealias Answer = SettingsCatalogAnswer
+
+}
+
+struct SettingsCatalogAnswer: Equatable, Sendable {
+    let leading: [SettingsDestination]
+    let trailing: [SettingsDestination]
+    let offered: [SettingsDestination]
+    let spaceTabs: [SettingsSpaceTab]
+}
+
 struct SettleAuthentication: Equatable, Sendable {
     let promptID: UUID
     let credential: AuthenticationCredential?
@@ -18275,6 +18287,11 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsPageQrCode: Bool { facts.supportsPageQrCode }
     var supportsExtensionPopupCycling: Bool { facts.supportsExtensionPopupCycling }
     var supportsExtensionSidePanels: Bool { facts.supportsExtensionSidePanels }
+    var supportsKeyboardShortcuts: Bool { facts.supportsKeyboardShortcuts }
+    var supportsCloudSync: Bool { facts.supportsCloudSync }
+    var supportsAutofill: Bool { facts.supportsAutofill }
+    var supportsFeatureFlags: Bool { facts.supportsFeatureFlags }
+    var listsSpacesInSettings: Bool { facts.listsSpacesInSettings }
     private let facts: Facts
 
     private init(
@@ -18310,7 +18327,12 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: Bool,
         supportsPageQrCode: Bool,
         supportsExtensionPopupCycling: Bool,
-        supportsExtensionSidePanels: Bool
+        supportsExtensionSidePanels: Bool,
+        supportsKeyboardShortcuts: Bool,
+        supportsCloudSync: Bool,
+        supportsAutofill: Bool,
+        supportsFeatureFlags: Bool,
+        listsSpacesInSettings: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -18345,7 +18367,12 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPrinting: supportsPrinting,
             supportsPageQrCode: supportsPageQrCode,
             supportsExtensionPopupCycling: supportsExtensionPopupCycling,
-            supportsExtensionSidePanels: supportsExtensionSidePanels
+            supportsExtensionSidePanels: supportsExtensionSidePanels,
+            supportsKeyboardShortcuts: supportsKeyboardShortcuts,
+            supportsCloudSync: supportsCloudSync,
+            supportsAutofill: supportsAutofill,
+            supportsFeatureFlags: supportsFeatureFlags,
+            listsSpacesInSettings: listsSpacesInSettings
         )
     }
 
@@ -18382,7 +18409,12 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true
+        supportsExtensionSidePanels: true,
+        supportsKeyboardShortcuts: true,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true
     )
     static let mobile = DevicePlatform(
         tag: 1,
@@ -18417,7 +18449,12 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: true,
         supportsPageQrCode: true,
         supportsExtensionPopupCycling: true,
-        supportsExtensionSidePanels: true
+        supportsExtensionSidePanels: true,
+        supportsKeyboardShortcuts: false,
+        supportsCloudSync: true,
+        supportsAutofill: true,
+        supportsFeatureFlags: false,
+        listsSpacesInSettings: false
     )
     static let windows = DevicePlatform(
         tag: 2,
@@ -18452,7 +18489,12 @@ struct DevicePlatform: Hashable, Sendable {
         supportsPrinting: false,
         supportsPageQrCode: false,
         supportsExtensionPopupCycling: false,
-        supportsExtensionSidePanels: false
+        supportsExtensionSidePanels: false,
+        supportsKeyboardShortcuts: true,
+        supportsCloudSync: false,
+        supportsAutofill: false,
+        supportsFeatureFlags: true,
+        listsSpacesInSettings: true
     )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
@@ -18502,6 +18544,11 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsPageQrCode: Bool
         let supportsExtensionPopupCycling: Bool
         let supportsExtensionSidePanels: Bool
+        let supportsKeyboardShortcuts: Bool
+        let supportsCloudSync: Bool
+        let supportsAutofill: Bool
+        let supportsFeatureFlags: Bool
+        let listsSpacesInSettings: Bool
 
         init(
             name: String,
@@ -18535,7 +18582,12 @@ struct DevicePlatform: Hashable, Sendable {
             supportsPrinting: Bool,
             supportsPageQrCode: Bool,
             supportsExtensionPopupCycling: Bool,
-            supportsExtensionSidePanels: Bool
+            supportsExtensionSidePanels: Bool,
+            supportsKeyboardShortcuts: Bool,
+            supportsCloudSync: Bool,
+            supportsAutofill: Bool,
+            supportsFeatureFlags: Bool,
+            listsSpacesInSettings: Bool
         ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
@@ -18569,6 +18621,11 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsPageQrCode = supportsPageQrCode
             self.supportsExtensionPopupCycling = supportsExtensionPopupCycling
             self.supportsExtensionSidePanels = supportsExtensionSidePanels
+            self.supportsKeyboardShortcuts = supportsKeyboardShortcuts
+            self.supportsCloudSync = supportsCloudSync
+            self.supportsAutofill = supportsAutofill
+            self.supportsFeatureFlags = supportsFeatureFlags
+            self.listsSpacesInSettings = listsSpacesInSettings
         }
     }
 }
@@ -26489,6 +26546,527 @@ struct SelectionMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.isDestructive = isDestructive
+        }
+    }
+}
+
+/// The members of the core's `SettingsDestination`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`.
+struct SettingsDestination: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    var formAccessibilityIdentifier: String { facts.formAccessibilityIdentifier }
+    var title: LocalizedStringResource { facts.title }
+    var navigationTitle: LocalizedStringResource { facts.navigationTitle }
+    var subtitle: LocalizedStringResource { facts.subtitle }
+    var searchTerms: LocalizedStringResource { facts.searchTerms }
+    var symbol: String { facts.symbol }
+    var color: BrandColor { facts.color }
+    var placement: SettingsSidebarPlacement { facts.placement }
+    var parent: SettingsDestination? { facts.parent }
+    var requiredCapability: EngineCapability? { facts.requiredCapability }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        accessibilityIdentifier: String,
+        formAccessibilityIdentifier: String,
+        title: LocalizedStringResource,
+        navigationTitle: LocalizedStringResource,
+        subtitle: LocalizedStringResource,
+        searchTerms: LocalizedStringResource,
+        symbol: String,
+        color: BrandColor,
+        placement: SettingsSidebarPlacement,
+        parent: SettingsDestination?,
+        requiredCapability: EngineCapability?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            accessibilityIdentifier: accessibilityIdentifier,
+            formAccessibilityIdentifier: formAccessibilityIdentifier,
+            title: title,
+            navigationTitle: navigationTitle,
+            subtitle: subtitle,
+            searchTerms: searchTerms,
+            symbol: symbol,
+            color: color,
+            placement: placement,
+            parent: parent,
+            requiredCapability: requiredCapability
+        )
+    }
+
+    static let general = SettingsDestination(
+        tag: 0,
+        name: "general",
+        accessibilityIdentifier: "settings-general",
+        formAccessibilityIdentifier: "settings-form-general",
+        title: LocalizedStringResource("General"),
+        navigationTitle: LocalizedStringResource("General"),
+        subtitle: LocalizedStringResource("Browsing and startup"),
+        searchTerms: LocalizedStringResource("browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar"),
+        symbol: "gearshape.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let tabs = SettingsDestination(
+        tag: 1,
+        name: "tabs",
+        accessibilityIdentifier: "settings-tabs",
+        formAccessibilityIdentifier: "settings-form-tabs",
+        title: LocalizedStringResource("Tabs"),
+        navigationTitle: LocalizedStringResource("Tabs"),
+        subtitle: LocalizedStringResource("New, pinned and saved tabs"),
+        searchTerms: LocalizedStringResource("focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards"),
+        symbol: "square.fill.on.square.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let search = SettingsDestination(
+        tag: 2,
+        name: "search",
+        accessibilityIdentifier: "settings-search",
+        formAccessibilityIdentifier: "settings-form-search",
+        title: LocalizedStringResource("Search"),
+        navigationTitle: LocalizedStringResource("Search"),
+        subtitle: LocalizedStringResource("Search engine, command palette and site searches"),
+        searchTerms: LocalizedStringResource("search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons"),
+        symbol: "magnifyingglass",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let lookAndFeel = SettingsDestination(
+        tag: 3,
+        name: "lookAndFeel",
+        accessibilityIdentifier: "settings-lookAndFeel",
+        formAccessibilityIdentifier: "settings-form-lookAndFeel",
+        title: LocalizedStringResource("Appearance"),
+        navigationTitle: LocalizedStringResource("Appearance"),
+        subtitle: LocalizedStringResource("Window, tabs, zoom and motion"),
+        searchTerms: LocalizedStringResource("look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic"),
+        symbol: "paintpalette.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let links = SettingsDestination(
+        tag: 4,
+        name: "links",
+        accessibilityIdentifier: "settings-links",
+        formAccessibilityIdentifier: "settings-form-links",
+        title: LocalizedStringResource("Links"),
+        navigationTitle: LocalizedStringResource("Links"),
+        subtitle: LocalizedStringResource("Quick Window and Peek"),
+        searchTerms: LocalizedStringResource("external apps Quick Window Peek pinned saved routing open"),
+        symbol: "link",
+        color: BrandColor(red: 0.5529411764705883, green: 0.7490196078431373, blue: 0.6039215686274509, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let engines = SettingsDestination(
+        tag: 5,
+        name: "engines",
+        accessibilityIdentifier: "settings-engines",
+        formAccessibilityIdentifier: "settings-form-engines",
+        title: LocalizedStringResource("Engines"),
+        navigationTitle: LocalizedStringResource("Engines"),
+        subtitle: LocalizedStringResource("Default engine and website rules"),
+        searchTerms: LocalizedStringResource("Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility"),
+        symbol: "cpu.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let shortcuts = SettingsDestination(
+        tag: 6,
+        name: "shortcuts",
+        accessibilityIdentifier: "settings-shortcuts",
+        formAccessibilityIdentifier: "settings-form-shortcuts",
+        title: LocalizedStringResource("Shortcuts"),
+        navigationTitle: LocalizedStringResource("Shortcuts"),
+        subtitle: LocalizedStringResource("Keyboard commands"),
+        searchTerms: LocalizedStringResource("keyboard keys commands rebind remap hotkeys navigation tabs Spaces page"),
+        symbol: "keyboard.fill",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let spaces = SettingsDestination(
+        tag: 7,
+        name: "spaces",
+        accessibilityIdentifier: "settings-spaces",
+        formAccessibilityIdentifier: "settings-form-spaces",
+        title: LocalizedStringResource("Spaces"),
+        navigationTitle: LocalizedStringResource("Spaces"),
+        subtitle: LocalizedStringResource("Profiles and appearance"),
+        searchTerms: LocalizedStringResource("profile name identity icon color appearance theme search cleanup isolation reorder browsing archive independence folder intensity text color light dark automatic preview"),
+        symbol: "square.grid.2x2.fill",
+        color: BrandColor(red: 0.16862745098039217, green: 0.4235294117647059, blue: 0.7686274509803922, alpha: 1),
+        placement: SettingsSidebarPlacement.spacePage,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let sync = SettingsDestination(
+        tag: 8,
+        name: "sync",
+        accessibilityIdentifier: "settings-sync",
+        formAccessibilityIdentifier: "settings-form-sync",
+        title: LocalizedStringResource("Sync"),
+        navigationTitle: LocalizedStringResource("Sync"),
+        subtitle: LocalizedStringResource("iCloud setup and status"),
+        searchTerms: LocalizedStringResource("iCloud CloudKit account upload download conflict status monitor diagnostics pending records"),
+        symbol: "arrow.triangle.2.circlepath.icloud.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let privacy = SettingsDestination(
+        tag: 9,
+        name: "privacy",
+        accessibilityIdentifier: "settings-privacy",
+        formAccessibilityIdentifier: "settings-form-privacy",
+        title: LocalizedStringResource("Privacy & Permissions"),
+        navigationTitle: LocalizedStringResource("Privacy"),
+        subtitle: LocalizedStringResource("Site access and data"),
+        searchTerms: LocalizedStringResource("camera microphone site access history cookies data website cache clear browsing"),
+        symbol: "hand.raised.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let adBlocking = SettingsDestination(
+        tag: 10,
+        name: "adBlocking",
+        accessibilityIdentifier: "settings-adBlocking",
+        formAccessibilityIdentifier: "settings-form-adBlocking",
+        title: LocalizedStringResource("Ad Blocking"),
+        navigationTitle: LocalizedStringResource("Ad Blocking"),
+        subtitle: LocalizedStringResource("Filter lists, your rules and sites"),
+        searchTerms: LocalizedStringResource("ads trackers content blocking filter lists subscribe EasyList uBlock AdGuard my filters custom rules block element cookie notices strict balanced"),
+        symbol: "shield.fill",
+        color: BrandColor(red: 0.5529411764705883, green: 0.7490196078431373, blue: 0.6039215686274509, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: EngineCapability.contentBlocking
+    )
+    static let passwords = SettingsDestination(
+        tag: 11,
+        name: "passwords",
+        accessibilityIdentifier: "settings-passwords",
+        formAccessibilityIdentifier: "settings-form-passwords",
+        title: LocalizedStringResource("Autofill"),
+        navigationTitle: LocalizedStringResource("Autofill"),
+        subtitle: LocalizedStringResource("Passwords, codes, addresses and cards"),
+        searchTerms: LocalizedStringResource("passwords credentials autofill iCloud Keychain passkeys synchronization one-time codes authenticator two-factor addresses payment cards credit"),
+        symbol: "key.fill",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.leading,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let extensions = SettingsDestination(
+        tag: 12,
+        name: "extensions",
+        accessibilityIdentifier: "settings-extensions",
+        formAccessibilityIdentifier: "settings-form-extensions",
+        title: LocalizedStringResource("Extensions"),
+        navigationTitle: LocalizedStringResource("Extensions"),
+        subtitle: LocalizedStringResource("Space extensions and permissions"),
+        searchTerms: LocalizedStringResource("extensions permissions Chromium Chrome Web Store install copies Spaces"),
+        symbol: "puzzlepiece.extension.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.spacePage,
+        parent: nil,
+        requiredCapability: EngineCapability.extensions
+    )
+    static let agents = SettingsDestination(
+        tag: 13,
+        name: "agents",
+        accessibilityIdentifier: "settings-agents",
+        formAccessibilityIdentifier: "settings-form-agents",
+        title: LocalizedStringResource("Agents"),
+        navigationTitle: LocalizedStringResource("Agents"),
+        subtitle: LocalizedStringResource("Coding agents and scripts"),
+        searchTerms: LocalizedStringResource("agents AI MCP model context protocol coding agents scripts automation Claude Codex Cursor command line terminal"),
+        symbol: "sparkles",
+        color: BrandColor(red: 0.9490196078431372, green: 0.7568627450980392, blue: 0.3058823529411765, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let advanced = SettingsDestination(
+        tag: 14,
+        name: "advanced",
+        accessibilityIdentifier: "settings-advanced",
+        formAccessibilityIdentifier: "settings-form-advanced",
+        title: LocalizedStringResource("Advanced"),
+        navigationTitle: LocalizedStringResource("Advanced"),
+        subtitle: LocalizedStringResource("Import, export, and runtime"),
+        searchTerms: LocalizedStringResource("import export backup portability data records"),
+        symbol: "switch.2",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+    static let featureFlags = SettingsDestination(
+        tag: 15,
+        name: "featureFlags",
+        accessibilityIdentifier: "settings-featureFlags",
+        formAccessibilityIdentifier: "settings-form-featureFlags",
+        title: LocalizedStringResource("Feature Flags"),
+        navigationTitle: LocalizedStringResource("Feature Flags"),
+        subtitle: LocalizedStringResource("Engine experiments"),
+        searchTerms: LocalizedStringResource("WebKit Chromium experimental preview testable developer stable runtime flags features"),
+        symbol: "flag.2.crossed.fill",
+        color: BrandColor(red: 0.9137254901960784, green: 0.3764705882352941, blue: 0.29411764705882354, alpha: 1),
+        placement: SettingsSidebarPlacement.subpage,
+        parent: SettingsDestination.advanced,
+        requiredCapability: EngineCapability.featureFlags
+    )
+    static let about = SettingsDestination(
+        tag: 16,
+        name: "about",
+        accessibilityIdentifier: "settings-about",
+        formAccessibilityIdentifier: "settings-form-about",
+        title: LocalizedStringResource("About"),
+        navigationTitle: LocalizedStringResource("About"),
+        subtitle: LocalizedStringResource("Version, updates, and support"),
+        searchTerms: LocalizedStringResource("version build updates changelog what's new feedback Reddit GitHub issues roadmap support community"),
+        symbol: "info.circle.fill",
+        color: BrandColor(red: 0.3843137254901961, green: 0.6627450980392157, blue: 0.8470588235294118, alpha: 1),
+        placement: SettingsSidebarPlacement.trailing,
+        parent: nil,
+        requiredCapability: nil
+    )
+
+    static let all: [SettingsDestination] = [
+        general,
+        tabs,
+        search,
+        lookAndFeel,
+        links,
+        engines,
+        shortcuts,
+        spaces,
+        sync,
+        privacy,
+        adBlocking,
+        passwords,
+        extensions,
+        agents,
+        advanced,
+        featureFlags,
+        about
+    ]
+
+    static func named(_ name: String?) -> SettingsDestination? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsDestination, rhs: SettingsDestination) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let accessibilityIdentifier: String
+        let formAccessibilityIdentifier: String
+        let title: LocalizedStringResource
+        let navigationTitle: LocalizedStringResource
+        let subtitle: LocalizedStringResource
+        let searchTerms: LocalizedStringResource
+        let symbol: String
+        let color: BrandColor
+        let placement: SettingsSidebarPlacement
+        let parent: SettingsDestination?
+        let requiredCapability: EngineCapability?
+
+        init(
+            name: String,
+            accessibilityIdentifier: String,
+            formAccessibilityIdentifier: String,
+            title: LocalizedStringResource,
+            navigationTitle: LocalizedStringResource,
+            subtitle: LocalizedStringResource,
+            searchTerms: LocalizedStringResource,
+            symbol: String,
+            color: BrandColor,
+            placement: SettingsSidebarPlacement,
+            parent: SettingsDestination?,
+            requiredCapability: EngineCapability?
+        ) {
+            self.name = name
+            self.accessibilityIdentifier = accessibilityIdentifier
+            self.formAccessibilityIdentifier = formAccessibilityIdentifier
+            self.title = title
+            self.navigationTitle = navigationTitle
+            self.subtitle = subtitle
+            self.searchTerms = searchTerms
+            self.symbol = symbol
+            self.color = color
+            self.placement = placement
+            self.parent = parent
+            self.requiredCapability = requiredCapability
+        }
+    }
+}
+
+/// The members of the core's `SettingsSidebarPlacement`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `listsInLeading`, `listsInTrailing`.
+struct SettingsSidebarPlacement: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let leading = SettingsSidebarPlacement(tag: 0, name: "leading")
+    static let trailing = SettingsSidebarPlacement(tag: 1, name: "trailing")
+    static let spacePage = SettingsSidebarPlacement(tag: 2, name: "spacePage")
+    static let subpage = SettingsSidebarPlacement(tag: 3, name: "subpage")
+
+    static let all: [SettingsSidebarPlacement] = [leading, trailing, spacePage, subpage]
+
+    static func named(_ name: String?) -> SettingsSidebarPlacement? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSidebarPlacement, rhs: SettingsSidebarPlacement) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// The members of the core's `SettingsSpaceTab`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `supportedOn`.
+struct SettingsSpaceTab: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var searchTerms: LocalizedStringResource { facts.searchTerms }
+    var destination: SettingsDestination? { facts.destination }
+    var requiredCapability: EngineCapability? { facts.requiredCapability }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        searchTerms: LocalizedStringResource,
+        destination: SettingsDestination?,
+        requiredCapability: EngineCapability?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            searchTerms: searchTerms,
+            destination: destination,
+            requiredCapability: requiredCapability
+        )
+    }
+
+    static let appearance = SettingsSpaceTab(
+        tag: 0,
+        name: "appearance",
+        title: LocalizedStringResource("Appearance"),
+        searchTerms: LocalizedStringResource("crest studio name icon emblem colors theme banner background sidebar pattern gradient accent"),
+        destination: SettingsDestination.spaces,
+        requiredCapability: nil
+    )
+    static let browsing = SettingsSpaceTab(
+        tag: 1,
+        name: "browsing",
+        title: LocalizedStringResource("Browsing"),
+        searchTerms: LocalizedStringResource("search engine suggestions archive tabs cleanup downloads folder save location delete Space"),
+        destination: nil,
+        requiredCapability: nil
+    )
+    static let privacy = SettingsSpaceTab(
+        tag: 2,
+        name: "privacy",
+        title: LocalizedStringResource("Privacy"),
+        searchTerms: LocalizedStringResource("privacy lock Touch ID password private history retention archive downloads records content blocking ads trackers site permissions camera microphone location notifications"),
+        destination: nil,
+        requiredCapability: nil
+    )
+    static let extensions = SettingsSpaceTab(
+        tag: 3,
+        name: "extensions",
+        title: LocalizedStringResource("Extensions"),
+        searchTerms: LocalizedStringResource("extensions add-ons Chrome Web Store install remove"),
+        destination: SettingsDestination.extensions,
+        requiredCapability: EngineCapability.extensions
+    )
+
+    static let all: [SettingsSpaceTab] = [appearance, browsing, privacy, extensions]
+
+    static func named(_ name: String?) -> SettingsSpaceTab? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsSpaceTab, rhs: SettingsSpaceTab) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let searchTerms: LocalizedStringResource
+        let destination: SettingsDestination?
+        let requiredCapability: EngineCapability?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            searchTerms: LocalizedStringResource,
+            destination: SettingsDestination?,
+            requiredCapability: EngineCapability?
+        ) {
+            self.name = name
+            self.title = title
+            self.searchTerms = searchTerms
+            self.destination = destination
+            self.requiredCapability = requiredCapability
         }
     }
 }

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xf0, 0x23, 0xb9, 0x32, 0x94, 0xe9, 0xc0, 0xa6, 0x5a, 0xa2, 0xc4, 0x1f, 0x18, 0x9b, 0xf5, 0xf8, 0x8e, 0x46, 0xdd, 0x6f, 0x24, 0xf2, 0x1e, 0xe6, 0x52, 0x1b, 0xb9, 0xa6, 0x6f, 0x97, 0xa3, 0x71
+        0xf7, 0xc4, 0x3c, 0xfc, 0x85, 0x98, 0x7b, 0xc7, 0xbd, 0xa0, 0x6e, 0xd2, 0x9b, 0x2d, 0x7c, 0xb3, 0xcf, 0x4e, 0x26, 0xa4, 0x7d, 0xbe, 0xb0, 0xef, 0x02, 0xa1, 0xf9, 0xfc, 0x05, 0x52, 0x88, 0xe6
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -461,33 +461,34 @@ enum CoreCodec {
         case 116: return try SelectionContextMenu(from: &reader)
         case 117: return try SelectionPreview(from: &reader)
         case 118: return try SelectionSearch(from: &reader)
-        case 119: return try SetupSpaceMenu(from: &reader)
-        case 120: return try ShortcutRowMenu(from: &reader)
-        case 121: return try SidebarBackgroundMenu(from: &reader)
-        case 122: return try SiteDecision(from: &reader)
-        case 123: return try SitePermissionMenu(from: &reader)
-        case 124: return try SitePermissionRecordMenu(from: &reader)
-        case 125: return try SpaceGroupCrestMenu(from: &reader)
-        case 126: return try SpaceHeaderMenu(from: &reader)
-        case 127: return try SpacePageMenu(from: &reader)
-        case 128: return try SpaceSearch(from: &reader)
-        case 129: return try SpaceSettingsMenu(from: &reader)
-        case 130: return try SplitGroupContextMenu(from: &reader)
-        case 131: return try SplitJoinCandidate(from: &reader)
-        case 132: return try SpreadOneTimeCode(from: &reader)
-        case 133: return try StrongPassword(from: &reader)
-        case 134: return try SwipeNeighbors(from: &reader)
-        case 135: return try SystemPasswordOffer(from: &reader)
-        case 136: return try SystemPasswordWriteThrough(from: &reader)
-        case 137: return try TabContextMenu(from: &reader)
-        case 138: return try TranslationChoice(from: &reader)
-        case 139: return try UtilityFilterMenu(from: &reader)
-        case 140: return try UtilityList(from: &reader)
-        case 141: return try UtilitySurfaceMenu(from: &reader)
-        case 142: return try WearHouseCrest(from: &reader)
-        case 143: return try WebsiteDataMenu(from: &reader)
-        case 144: return try WindowToReopen(from: &reader)
-        case 145: return try WriteCodeSetup(from: &reader)
+        case 119: return try SettingsCatalog(from: &reader)
+        case 120: return try SetupSpaceMenu(from: &reader)
+        case 121: return try ShortcutRowMenu(from: &reader)
+        case 122: return try SidebarBackgroundMenu(from: &reader)
+        case 123: return try SiteDecision(from: &reader)
+        case 124: return try SitePermissionMenu(from: &reader)
+        case 125: return try SitePermissionRecordMenu(from: &reader)
+        case 126: return try SpaceGroupCrestMenu(from: &reader)
+        case 127: return try SpaceHeaderMenu(from: &reader)
+        case 128: return try SpacePageMenu(from: &reader)
+        case 129: return try SpaceSearch(from: &reader)
+        case 130: return try SpaceSettingsMenu(from: &reader)
+        case 131: return try SplitGroupContextMenu(from: &reader)
+        case 132: return try SplitJoinCandidate(from: &reader)
+        case 133: return try SpreadOneTimeCode(from: &reader)
+        case 134: return try StrongPassword(from: &reader)
+        case 135: return try SwipeNeighbors(from: &reader)
+        case 136: return try SystemPasswordOffer(from: &reader)
+        case 137: return try SystemPasswordWriteThrough(from: &reader)
+        case 138: return try TabContextMenu(from: &reader)
+        case 139: return try TranslationChoice(from: &reader)
+        case 140: return try UtilityFilterMenu(from: &reader)
+        case 141: return try UtilityList(from: &reader)
+        case 142: return try UtilitySurfaceMenu(from: &reader)
+        case 143: return try WearHouseCrest(from: &reader)
+        case 144: return try WebsiteDataMenu(from: &reader)
+        case 145: return try WindowToReopen(from: &reader)
+        case 146: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -27398,6 +27399,78 @@ extension SetTranslationRule {
     }
 }
 
+extension SettingsCatalog {
+    init(from reader: inout WireReader) throws(WireError) {
+        self.init()
+    }
+
+    func encode(into writer: inout WireWriter) {
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(119)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> SettingsCatalogAnswer {
+        let answer = try SettingsCatalogAnswer(from: &reader)
+        return answer
+    }
+}
+
+extension SettingsCatalogAnswer {
+    init(from reader: inout WireReader) throws(WireError) {
+        let leadingCount = try reader.readCount()
+        var leading: [SettingsDestination] = []
+        leading.reserveCapacity(leadingCount)
+        for _ in 0..<leadingCount {
+            let leadingElement = try SettingsDestination(from: &reader)
+            leading.append(leadingElement)
+        }
+        let trailingCount = try reader.readCount()
+        var trailing: [SettingsDestination] = []
+        trailing.reserveCapacity(trailingCount)
+        for _ in 0..<trailingCount {
+            let trailingElement = try SettingsDestination(from: &reader)
+            trailing.append(trailingElement)
+        }
+        let offeredCount = try reader.readCount()
+        var offered: [SettingsDestination] = []
+        offered.reserveCapacity(offeredCount)
+        for _ in 0..<offeredCount {
+            let offeredElement = try SettingsDestination(from: &reader)
+            offered.append(offeredElement)
+        }
+        let spaceTabsCount = try reader.readCount()
+        var spaceTabs: [SettingsSpaceTab] = []
+        spaceTabs.reserveCapacity(spaceTabsCount)
+        for _ in 0..<spaceTabsCount {
+            let spaceTabsElement = try SettingsSpaceTab(from: &reader)
+            spaceTabs.append(spaceTabsElement)
+        }
+        self.init(leading: leading, trailing: trailing, offered: offered, spaceTabs: spaceTabs)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(leading.count)
+        for element0 in leading {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(trailing.count)
+        for element0 in trailing {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(offered.count)
+        for element0 in offered {
+            element0.encode(into: &writer)
+        }
+        writer.writeCount(spaceTabs.count)
+        for element0 in spaceTabs {
+            element0.encode(into: &writer)
+        }
+    }
+}
+
 extension SettleAuthentication {
     init(from reader: inout WireReader) throws(WireError) {
         let promptID = try reader.readUUID()
@@ -28119,7 +28192,7 @@ extension SetupSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(119)
+        writer.writeTag(120)
         encode(into: &writer)
     }
 
@@ -28373,7 +28446,7 @@ extension ShortcutRowMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(120)
+        writer.writeTag(121)
         encode(into: &writer)
     }
 
@@ -28817,7 +28890,7 @@ extension SidebarBackgroundMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(121)
+        writer.writeTag(122)
         encode(into: &writer)
     }
 
@@ -29138,7 +29211,7 @@ extension SiteDecision {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(122)
+        writer.writeTag(123)
         encode(into: &writer)
     }
 
@@ -29243,7 +29316,7 @@ extension SitePermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(123)
+        writer.writeTag(124)
         encode(into: &writer)
     }
 
@@ -29266,7 +29339,7 @@ extension SitePermissionRecordMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(124)
+        writer.writeTag(125)
         encode(into: &writer)
     }
 
@@ -29913,7 +29986,7 @@ extension SpaceGroupCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(125)
+        writer.writeTag(126)
         encode(into: &writer)
     }
 
@@ -29942,7 +30015,7 @@ extension SpaceHeaderMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(126)
+        writer.writeTag(127)
         encode(into: &writer)
     }
 
@@ -30080,7 +30153,7 @@ extension SpacePageMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(127)
+        writer.writeTag(128)
         encode(into: &writer)
     }
 
@@ -30114,7 +30187,7 @@ extension SpaceSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(128)
+        writer.writeTag(129)
         encode(into: &writer)
     }
 
@@ -30388,7 +30461,7 @@ extension SpaceSettingsMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(129)
+        writer.writeTag(130)
         encode(into: &writer)
     }
 
@@ -30708,7 +30781,7 @@ extension SplitGroupContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(130)
+        writer.writeTag(131)
         encode(into: &writer)
     }
 
@@ -31004,7 +31077,7 @@ extension SplitJoinCandidate {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(131)
+        writer.writeTag(132)
         encode(into: &writer)
     }
 
@@ -31119,7 +31192,7 @@ extension SpreadOneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(132)
+        writer.writeTag(133)
         encode(into: &writer)
     }
 
@@ -31536,7 +31609,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(133)
+        writer.writeTag(134)
         encode(into: &writer)
     }
 
@@ -31688,7 +31761,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(134)
+        writer.writeTag(135)
         encode(into: &writer)
     }
 
@@ -31838,7 +31911,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(135)
+        writer.writeTag(136)
         encode(into: &writer)
     }
 
@@ -31876,7 +31949,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(136)
+        writer.writeTag(137)
         encode(into: &writer)
     }
 
@@ -32047,7 +32120,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(137)
+        writer.writeTag(138)
         encode(into: &writer)
     }
 
@@ -33179,7 +33252,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(138)
+        writer.writeTag(139)
         encode(into: &writer)
     }
 
@@ -33632,7 +33705,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(139)
+        writer.writeTag(140)
         encode(into: &writer)
     }
 
@@ -33695,7 +33768,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(140)
+        writer.writeTag(141)
         encode(into: &writer)
     }
 
@@ -33765,7 +33838,7 @@ extension UtilitySurfaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(141)
+        writer.writeTag(142)
         encode(into: &writer)
     }
 
@@ -33824,7 +33897,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(142)
+        writer.writeTag(143)
         encode(into: &writer)
     }
 
@@ -33909,7 +33982,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(143)
+        writer.writeTag(144)
         encode(into: &writer)
     }
 
@@ -34123,7 +34196,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(144)
+        writer.writeTag(145)
         encode(into: &writer)
     }
 
@@ -34218,7 +34291,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(145)
+        writer.writeTag(146)
         encode(into: &writer)
     }
 
@@ -36709,6 +36782,48 @@ extension SelectionMenuAction {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SelectionMenuAction \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SettingsDestination {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SettingsDestination \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SettingsSidebarPlacement {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SettingsSidebarPlacement \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SettingsSpaceTab {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SettingsSpaceTab \(tag)")
         }
         self = Self.all[tag]
     }
