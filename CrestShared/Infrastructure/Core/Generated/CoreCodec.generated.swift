@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x28, 0xf2, 0x05, 0xdc, 0x90, 0xa9, 0x86, 0x1d, 0x83, 0xbe, 0xe3, 0x5f, 0xb5, 0xd3, 0x30, 0x81, 0x8a, 0xff, 0xd6, 0x71, 0x65, 0xa5, 0xa4, 0x3f, 0x59, 0xcb, 0xf8, 0xc6, 0x1d, 0xcf, 0xed, 0xe2
+        0x95, 0x45, 0xe1, 0xaf, 0x3e, 0x33, 0x9e, 0x97, 0x21, 0xf5, 0xba, 0xb8, 0x98, 0xc8, 0x9e, 0x85, 0xfb, 0x44, 0x8a, 0xa6, 0x4f, 0xf7, 0x94, 0x7f, 0x17, 0x13, 0x84, 0x3b, 0x40, 0x3f, 0x95, 0x3b
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -396,155 +396,161 @@ enum CoreCodec {
         case 17: return try ChallengeHandling(from: &reader)
         case 18: return try CheckCustomFilterList(from: &reader)
         case 19: return try CheckShortcutAssignment(from: &reader)
-        case 20: return try ClearedTabs(from: &reader)
-        case 21: return try CloudComparison(from: &reader)
-        case 22: return try CloudFieldsOf(from: &reader)
-        case 23: return try CloudTransport(from: &reader)
-        case 24: return try ContentBlockingApplies(from: &reader)
-        case 25: return try ContentBridgeSource(from: &reader)
-        case 26: return try ContentRuleListSource(from: &reader)
-        case 27: return try ContentRuleLists(from: &reader)
-        case 28: return try CredentialAccess(from: &reader)
-        case 29: return try CredentialCapture(from: &reader)
-        case 30: return try CredentialExport(from: &reader)
-        case 31: return try CredentialFill(from: &reader)
-        case 32: return try CredentialImportPreview(from: &reader)
-        case 33: return try CredentialSave(from: &reader)
-        case 34: return try CredentialSaveCheck(from: &reader)
-        case 35: return try CredentialSaveMatch(from: &reader)
-        case 36: return try CredentialsFillingPage(from: &reader)
-        case 37: return try CredentialsToRespell(from: &reader)
-        case 38: return try DescribeFindCompletion(from: &reader)
-        case 39: return try DetachedSession(from: &reader)
-        case 40: return try DimmedSpaces(from: &reader)
-        case 41: return try DockMenu(from: &reader)
-        case 42: return try DocumentCosmetics(from: &reader)
-        case 43: return try DownloadBadge(from: &reader)
-        case 44: return try DownloadFileMenu(from: &reader)
-        case 45: return try DownloadRisk(from: &reader)
-        case 46: return try DownloadRowMenu(from: &reader)
-        case 47: return try DropTargets(from: &reader)
-        case 48: return try DueFilterDownloads(from: &reader)
-        case 49: return try EditedLook(from: &reader)
-        case 50: return try EnforcedLimits(from: &reader)
-        case 51: return try EngineWindowPlacement(from: &reader)
-        case 52: return try EscapedAddress(from: &reader)
-        case 53: return try ExportWorkspace(from: &reader)
-        case 54: return try ExtensionActionMenu(from: &reader)
-        case 55: return try ExtensionCopyDestinations(from: &reader)
-        case 56: return try ExtensionRemovalQuestion(from: &reader)
-        case 57: return try ExternalLocalDocument(from: &reader)
-        case 58: return try ExternalWebLink(from: &reader)
-        case 59: return try FallbackTab(from: &reader)
-        case 60: return try FaviconColors(from: &reader)
-        case 61: return try FindChromiumBrowsers(from: &reader)
-        case 62: return try FindImportData(from: &reader)
-        case 63: return try FirstInstallSession(from: &reader)
-        case 64: return try FolderContextMenu(from: &reader)
-        case 65: return try FolderDeletionTabs(from: &reader)
-        case 66: return try GetAgentPreferences(from: &reader)
-        case 67: return try GetEnginePreferences(from: &reader)
-        case 68: return try GetFilterLists(from: &reader)
-        case 69: return try GetSiteContentBlocking(from: &reader)
-        case 70: return try HarmonizedFill(from: &reader)
-        case 71: return try HistoryAddresses(from: &reader)
-        case 72: return try HttpAuthenticationChallengePlan(from: &reader)
-        case 73: return try HttpAuthenticationSavePlan(from: &reader)
-        case 74: return try ImportPasswordDestinations(from: &reader)
-        case 75: return try ImportPreview(from: &reader)
-        case 76: return try LanguagesMatching(from: &reader)
-        case 77: return try LaunchIsolation(from: &reader)
-        case 78: return try LaunchPlan(from: &reader)
-        case 79: return try LaunchSetup(from: &reader)
-        case 80: return try LaunchWindows(from: &reader)
-        case 81: return try LinkToCopy(from: &reader)
-        case 82: return try LocalDevelopmentAddress(from: &reader)
-        case 83: return try LockedSpaceMenu(from: &reader)
-        case 84: return try LookChoices(from: &reader)
-        case 85: return try LookPaint(from: &reader)
-        case 86: return try LookTiles(from: &reader)
-        case 87: return try MainMenuBar(from: &reader)
-        case 88: return try MediaSessionOrder(from: &reader)
-        case 89: return try MediaSessionReport(from: &reader)
-        case 90: return try MostRecentCredential(from: &reader)
-        case 91: return try NavigationHistoryMenu(from: &reader)
-        case 92: return try NormalizeBranding(from: &reader)
-        case 93: return try NotificationDisplayCheck(from: &reader)
-        case 94: return try NotificationPermissionRequest(from: &reader)
-        case 95: return try NumberedSelections(from: &reader)
-        case 96: return try OneTimeCode(from: &reader)
-        case 97: return try OpenedWindowSelection(from: &reader)
-        case 98: return try PageBlocksElements(from: &reader)
-        case 99: return try PageHistoryEntries(from: &reader)
-        case 100: return try PageScriptlets(from: &reader)
-        case 101: return try PaletteLimiting(from: &reader)
-        case 102: return try PaletteMatches(from: &reader)
-        case 103: return try PaletteOffering(from: &reader)
-        case 104: return try PaletteSectionMove(from: &reader)
-        case 105: return try PaletteSectionOrder(from: &reader)
-        case 106: return try PaletteSuggestions(from: &reader)
-        case 107: return try ParseCodeSetup(from: &reader)
-        case 108: return try ParseOpenSearchSuggestions(from: &reader)
-        case 109: return try PasskeyAccess(from: &reader)
-        case 110: return try PasswordHealth(from: &reader)
-        case 111: return try PasswordImportPreview(from: &reader)
-        case 112: return try PeekDestinationMenu(from: &reader)
-        case 113: return try PendingSave(from: &reader)
-        case 114: return try PendingUploads(from: &reader)
-        case 115: return try PopupPresentation(from: &reader)
-        case 116: return try PrepareSidebarLift(from: &reader)
-        case 117: return try PresentPage(from: &reader)
-        case 118: return try ProfileNotificationDisplayCheck(from: &reader)
-        case 119: return try ReadArchive(from: &reader)
-        case 120: return try ReadImport(from: &reader)
-        case 121: return try RecentTabs(from: &reader)
-        case 122: return try RecordsToUpload(from: &reader)
-        case 123: return try ResolveAddress(from: &reader)
-        case 124: return try RouteExternalLink(from: &reader)
-        case 125: return try RouteLocalDocument(from: &reader)
-        case 126: return try SamePage(from: &reader)
-        case 127: return try SavedSiteZoom(from: &reader)
-        case 128: return try SchemeHandling(from: &reader)
-        case 129: return try SearchProviderPreview(from: &reader)
-        case 130: return try SecureOriginCheck(from: &reader)
-        case 131: return try SelectionContextMenu(from: &reader)
-        case 132: return try SelectionPreview(from: &reader)
-        case 133: return try SelectionSearch(from: &reader)
-        case 134: return try SettingsCatalog(from: &reader)
-        case 135: return try SettingsPageContent(from: &reader)
-        case 136: return try SettingsSpaceTabContent(from: &reader)
-        case 137: return try SetupRoom(from: &reader)
-        case 138: return try SetupSpaceMenu(from: &reader)
-        case 139: return try ShortcutRowMenu(from: &reader)
-        case 140: return try SidebarBackgroundMenu(from: &reader)
-        case 141: return try SiteControls(from: &reader)
-        case 142: return try SiteControlsPermissionMenu(from: &reader)
-        case 143: return try SiteDecision(from: &reader)
-        case 144: return try SitePermissionMenu(from: &reader)
-        case 145: return try SitePermissionRecordMenu(from: &reader)
-        case 146: return try SpaceGroupCrestMenu(from: &reader)
-        case 147: return try SpaceHeaderMenu(from: &reader)
-        case 148: return try SpacePageMenu(from: &reader)
-        case 149: return try SpaceSearch(from: &reader)
-        case 150: return try SpaceSettingsMenu(from: &reader)
-        case 151: return try SplitGroupContextMenu(from: &reader)
-        case 152: return try SplitJoinCandidate(from: &reader)
-        case 153: return try SpreadOneTimeCode(from: &reader)
-        case 154: return try StoreListingExtension(from: &reader)
-        case 155: return try StrongPassword(from: &reader)
-        case 156: return try SwipeNeighbors(from: &reader)
-        case 157: return try SystemPasswordOffer(from: &reader)
-        case 158: return try SystemPasswordWriteThrough(from: &reader)
-        case 159: return try TabContextMenu(from: &reader)
-        case 160: return try TranslationChoice(from: &reader)
-        case 161: return try UtilityFilterMenu(from: &reader)
-        case 162: return try UtilityList(from: &reader)
-        case 163: return try UtilitySurfaceMenu(from: &reader)
-        case 164: return try WearHouseCrest(from: &reader)
-        case 165: return try WebsiteDataMenu(from: &reader)
-        case 166: return try WindowPromptQueue(from: &reader)
-        case 167: return try WindowToReopen(from: &reader)
-        case 168: return try WriteCodeSetup(from: &reader)
+        case 20: return try ChooseUpdateCandidate(from: &reader)
+        case 21: return try ClearedTabs(from: &reader)
+        case 22: return try CloudComparison(from: &reader)
+        case 23: return try CloudFieldsOf(from: &reader)
+        case 24: return try CloudTransport(from: &reader)
+        case 25: return try ContentBlockingApplies(from: &reader)
+        case 26: return try ContentBridgeSource(from: &reader)
+        case 27: return try ContentRuleListSource(from: &reader)
+        case 28: return try ContentRuleLists(from: &reader)
+        case 29: return try CredentialAccess(from: &reader)
+        case 30: return try CredentialCapture(from: &reader)
+        case 31: return try CredentialExport(from: &reader)
+        case 32: return try CredentialFill(from: &reader)
+        case 33: return try CredentialImportPreview(from: &reader)
+        case 34: return try CredentialSave(from: &reader)
+        case 35: return try CredentialSaveCheck(from: &reader)
+        case 36: return try CredentialSaveMatch(from: &reader)
+        case 37: return try CredentialsFillingPage(from: &reader)
+        case 38: return try CredentialsToRespell(from: &reader)
+        case 39: return try DefaultBrowserPresentation(from: &reader)
+        case 40: return try DescribeFindCompletion(from: &reader)
+        case 41: return try DetachedSession(from: &reader)
+        case 42: return try DimmedSpaces(from: &reader)
+        case 43: return try DockMenu(from: &reader)
+        case 44: return try DocumentCosmetics(from: &reader)
+        case 45: return try DownloadBadge(from: &reader)
+        case 46: return try DownloadFileMenu(from: &reader)
+        case 47: return try DownloadRisk(from: &reader)
+        case 48: return try DownloadRowMenu(from: &reader)
+        case 49: return try DropTargets(from: &reader)
+        case 50: return try DueFilterDownloads(from: &reader)
+        case 51: return try EditedLook(from: &reader)
+        case 52: return try EnforcedLimits(from: &reader)
+        case 53: return try EngineWindowPlacement(from: &reader)
+        case 54: return try EscapedAddress(from: &reader)
+        case 55: return try ExportWorkspace(from: &reader)
+        case 56: return try ExtensionActionMenu(from: &reader)
+        case 57: return try ExtensionCopyDestinations(from: &reader)
+        case 58: return try ExtensionRemovalQuestion(from: &reader)
+        case 59: return try ExternalLocalDocument(from: &reader)
+        case 60: return try ExternalWebLink(from: &reader)
+        case 61: return try FallbackTab(from: &reader)
+        case 62: return try FaviconColors(from: &reader)
+        case 63: return try FindChromiumBrowsers(from: &reader)
+        case 64: return try FindImportData(from: &reader)
+        case 65: return try FirstInstallSession(from: &reader)
+        case 66: return try FolderContextMenu(from: &reader)
+        case 67: return try FolderDeletionTabs(from: &reader)
+        case 68: return try GetAgentPreferences(from: &reader)
+        case 69: return try GetEnginePreferences(from: &reader)
+        case 70: return try GetFilterLists(from: &reader)
+        case 71: return try GetSiteContentBlocking(from: &reader)
+        case 72: return try HarmonizedFill(from: &reader)
+        case 73: return try HistoryAddresses(from: &reader)
+        case 74: return try HttpAuthenticationChallengePlan(from: &reader)
+        case 75: return try HttpAuthenticationSavePlan(from: &reader)
+        case 76: return try ImportPasswordDestinations(from: &reader)
+        case 77: return try ImportPreview(from: &reader)
+        case 78: return try LanguagesMatching(from: &reader)
+        case 79: return try LaunchIsolation(from: &reader)
+        case 80: return try LaunchPlan(from: &reader)
+        case 81: return try LaunchSetup(from: &reader)
+        case 82: return try LaunchWindows(from: &reader)
+        case 83: return try LinkToCopy(from: &reader)
+        case 84: return try LocalDevelopmentAddress(from: &reader)
+        case 85: return try LockedSpaceMenu(from: &reader)
+        case 86: return try LookChoices(from: &reader)
+        case 87: return try LookPaint(from: &reader)
+        case 88: return try LookTiles(from: &reader)
+        case 89: return try MainMenuBar(from: &reader)
+        case 90: return try MediaSessionOrder(from: &reader)
+        case 91: return try MediaSessionReport(from: &reader)
+        case 92: return try MostRecentCredential(from: &reader)
+        case 93: return try NavigationHistoryMenu(from: &reader)
+        case 94: return try NormalizeBranding(from: &reader)
+        case 95: return try NotificationDisplayCheck(from: &reader)
+        case 96: return try NotificationPermissionRequest(from: &reader)
+        case 97: return try NumberedSelections(from: &reader)
+        case 98: return try OneTimeCode(from: &reader)
+        case 99: return try OpenedWindowSelection(from: &reader)
+        case 100: return try PageBlocksElements(from: &reader)
+        case 101: return try PageHistoryEntries(from: &reader)
+        case 102: return try PageScriptlets(from: &reader)
+        case 103: return try PaletteLimiting(from: &reader)
+        case 104: return try PaletteMatches(from: &reader)
+        case 105: return try PaletteOffering(from: &reader)
+        case 106: return try PaletteSectionMove(from: &reader)
+        case 107: return try PaletteSectionOrder(from: &reader)
+        case 108: return try PaletteSuggestions(from: &reader)
+        case 109: return try ParseCodeSetup(from: &reader)
+        case 110: return try ParseOpenSearchSuggestions(from: &reader)
+        case 111: return try PasskeyAccess(from: &reader)
+        case 112: return try PasswordHealth(from: &reader)
+        case 113: return try PasswordImportPreview(from: &reader)
+        case 114: return try PeekDestinationMenu(from: &reader)
+        case 115: return try PendingSave(from: &reader)
+        case 116: return try PendingUploads(from: &reader)
+        case 117: return try PopupPresentation(from: &reader)
+        case 118: return try PrepareSidebarLift(from: &reader)
+        case 119: return try PreparedCopiedLink(from: &reader)
+        case 120: return try PresentPage(from: &reader)
+        case 121: return try ProfileNotificationDisplayCheck(from: &reader)
+        case 122: return try ReadArchive(from: &reader)
+        case 123: return try ReadImport(from: &reader)
+        case 124: return try RecentTabs(from: &reader)
+        case 125: return try RecordsToUpload(from: &reader)
+        case 126: return try ResolveAddress(from: &reader)
+        case 127: return try RouteExternalLink(from: &reader)
+        case 128: return try RouteLocalDocument(from: &reader)
+        case 129: return try SamePage(from: &reader)
+        case 130: return try SavedSiteZoom(from: &reader)
+        case 131: return try SchemeHandling(from: &reader)
+        case 132: return try SearchProviderPreview(from: &reader)
+        case 133: return try SecureOriginCheck(from: &reader)
+        case 134: return try SelectionContextMenu(from: &reader)
+        case 135: return try SelectionPreview(from: &reader)
+        case 136: return try SelectionSearch(from: &reader)
+        case 137: return try SettingsCatalog(from: &reader)
+        case 138: return try SettingsPageContent(from: &reader)
+        case 139: return try SettingsSpaceTabContent(from: &reader)
+        case 140: return try SetupRoom(from: &reader)
+        case 141: return try SetupSpaceMenu(from: &reader)
+        case 142: return try ShortcutRowMenu(from: &reader)
+        case 143: return try SidebarBackgroundMenu(from: &reader)
+        case 144: return try SiteControls(from: &reader)
+        case 145: return try SiteControlsPermissionMenu(from: &reader)
+        case 146: return try SiteDecision(from: &reader)
+        case 147: return try SitePermissionMenu(from: &reader)
+        case 148: return try SitePermissionRecordMenu(from: &reader)
+        case 149: return try SpaceGroupCrestMenu(from: &reader)
+        case 150: return try SpaceHeaderMenu(from: &reader)
+        case 151: return try SpacePageMenu(from: &reader)
+        case 152: return try SpaceSearch(from: &reader)
+        case 153: return try SpaceSettingsMenu(from: &reader)
+        case 154: return try SplitGroupContextMenu(from: &reader)
+        case 155: return try SplitJoinCandidate(from: &reader)
+        case 156: return try SpreadOneTimeCode(from: &reader)
+        case 157: return try StoreListingExtension(from: &reader)
+        case 158: return try StrongPassword(from: &reader)
+        case 159: return try SwipeNeighbors(from: &reader)
+        case 160: return try SystemPasswordOffer(from: &reader)
+        case 161: return try SystemPasswordWriteThrough(from: &reader)
+        case 162: return try TabContextMenu(from: &reader)
+        case 163: return try TranslationChoice(from: &reader)
+        case 164: return try UnavailableFeatureNotice(from: &reader)
+        case 165: return try UpdateChannels(from: &reader)
+        case 166: return try UpdateIsNewer(from: &reader)
+        case 167: return try UtilityFilterMenu(from: &reader)
+        case 168: return try UtilityList(from: &reader)
+        case 169: return try UtilitySurfaceMenu(from: &reader)
+        case 170: return try WearHouseCrest(from: &reader)
+        case 171: return try WebsiteDataMenu(from: &reader)
+        case 172: return try WindowPromptQueue(from: &reader)
+        case 173: return try WindowToReopen(from: &reader)
+        case 174: return try WriteCodeSetup(from: &reader)
         default: throw WireError.malformed("Unknown Query tag \(tag)")
         }
     }
@@ -7442,6 +7448,55 @@ extension ChooseTabStatusStyle {
     }
 }
 
+extension ChooseUpdateCandidate {
+    init(from reader: inout WireReader) throws(WireError) {
+        let platform = try DevicePlatform(from: &reader)
+        let channel = try UpdateChannel(from: &reader)
+        let runningBuild = try reader.readInt64()
+        let runningVersion: String?
+        if try reader.readPresence() {
+            let runningVersionValue = try reader.readString()
+            runningVersion = runningVersionValue
+        } else {
+            runningVersion = nil
+        }
+        let candidatesCount = try reader.readCount()
+        var candidates: [UpdateCandidate] = []
+        candidates.reserveCapacity(candidatesCount)
+        for _ in 0..<candidatesCount {
+            let candidatesElement = try UpdateCandidate(from: &reader)
+            candidates.append(candidatesElement)
+        }
+        self.init(platform: platform, channel: channel, runningBuild: runningBuild, runningVersion: runningVersion, candidates: candidates)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        platform.encode(into: &writer)
+        channel.encode(into: &writer)
+        writer.writeInt64(runningBuild)
+        if let present0 = runningVersion {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeCount(candidates.count)
+        for element0 in candidates {
+            element0.encode(into: &writer)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(20)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> UpdateCandidateChoice {
+        let answer = try UpdateCandidateChoice(from: &reader)
+        return answer
+    }
+}
+
 extension ChooseUtilityFilter {
     init(from reader: inout WireReader) throws(WireError) {
         let surface = try UtilitySurface(from: &reader)
@@ -7465,6 +7520,17 @@ extension ChooseUtilitySurface {
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(spaceID)
         surface.encode(into: &writer)
+    }
+}
+
+extension ChosenNotice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let notice = try ToastNotice(from: &reader)
+        self.init(notice: notice)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        notice.encode(into: &writer)
     }
 }
 
@@ -7660,7 +7726,7 @@ extension ClearedTabs {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(20)
+        writer.writeTag(21)
         encode(into: &writer)
     }
 
@@ -7917,7 +7983,7 @@ extension CloudComparison {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(21)
+        writer.writeTag(22)
         encode(into: &writer)
     }
 
@@ -8040,7 +8106,7 @@ extension CloudFieldsOf {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(22)
+        writer.writeTag(23)
         encode(into: &writer)
     }
 
@@ -8307,7 +8373,7 @@ extension CloudTransport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(23)
+        writer.writeTag(24)
         encode(into: &writer)
     }
 
@@ -8845,7 +8911,7 @@ extension ContentBlockingApplies {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(24)
+        writer.writeTag(25)
         encode(into: &writer)
     }
 
@@ -8883,7 +8949,7 @@ extension ContentBridgeSource {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(25)
+        writer.writeTag(26)
         encode(into: &writer)
     }
 
@@ -8992,7 +9058,7 @@ extension ContentRuleListSource {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(26)
+        writer.writeTag(27)
         encode(into: &writer)
     }
 
@@ -9022,7 +9088,7 @@ extension ContentRuleLists {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(27)
+        writer.writeTag(28)
         encode(into: &writer)
     }
 
@@ -9356,7 +9422,7 @@ extension CredentialAccess {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(28)
+        writer.writeTag(29)
         encode(into: &writer)
     }
 
@@ -9438,7 +9504,7 @@ extension CredentialCapture {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(29)
+        writer.writeTag(30)
         encode(into: &writer)
     }
 
@@ -9560,7 +9626,7 @@ extension CredentialExport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(30)
+        writer.writeTag(31)
         encode(into: &writer)
     }
 
@@ -9596,7 +9662,7 @@ extension CredentialFill {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(31)
+        writer.writeTag(32)
         encode(into: &writer)
     }
 
@@ -9934,7 +10000,7 @@ extension CredentialImportPreview {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(32)
+        writer.writeTag(33)
         encode(into: &writer)
     }
 
@@ -10142,7 +10208,7 @@ extension CredentialSave {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(33)
+        writer.writeTag(34)
         encode(into: &writer)
     }
 
@@ -10169,7 +10235,7 @@ extension CredentialSaveCheck {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(34)
+        writer.writeTag(35)
         encode(into: &writer)
     }
 
@@ -10201,7 +10267,7 @@ extension CredentialSaveMatch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(35)
+        writer.writeTag(36)
         encode(into: &writer)
     }
 
@@ -10296,7 +10362,7 @@ extension CredentialsFillingPage {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(36)
+        writer.writeTag(37)
         encode(into: &writer)
     }
 
@@ -10326,7 +10392,7 @@ extension CredentialsToRespell {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(37)
+        writer.writeTag(38)
         encode(into: &writer)
     }
 
@@ -10751,6 +10817,53 @@ extension DecideSitePermission {
     }
 }
 
+extension DefaultBrowserDisplay {
+    init(from reader: inout WireReader) throws(WireError) {
+        let reading = try DefaultBrowserReading(from: &reader)
+        let request: DefaultBrowserRequest?
+        if try reader.readPresence() {
+            let requestValue = try DefaultBrowserRequest(from: &reader)
+            request = requestValue
+        } else {
+            request = nil
+        }
+        self.init(reading: reading, request: request)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        reading.encode(into: &writer)
+        if let present0 = request {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension DefaultBrowserPresentation {
+    init(from reader: inout WireReader) throws(WireError) {
+        let platform = try DevicePlatform(from: &reader)
+        let reading = try DefaultBrowserReading(from: &reader)
+        self.init(platform: platform, reading: reading)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        platform.encode(into: &writer)
+        reading.encode(into: &writer)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(39)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> DefaultBrowserDisplay {
+        let answer = try DefaultBrowserDisplay(from: &reader)
+        return answer
+    }
+}
+
 extension DefaultEngineAlreadyRegistered {
     init(from reader: inout WireReader) throws(WireError) {
         let current = try EngineKind(from: &reader)
@@ -10967,7 +11080,7 @@ extension DescribeFindCompletion {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(38)
+        writer.writeTag(40)
         encode(into: &writer)
     }
 
@@ -10988,7 +11101,7 @@ extension DetachedSession {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(39)
+        writer.writeTag(41)
         encode(into: &writer)
     }
 
@@ -11222,7 +11335,7 @@ extension DimmedSpaces {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(40)
+        writer.writeTag(42)
         encode(into: &writer)
     }
 
@@ -11330,7 +11443,7 @@ extension DockMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(41)
+        writer.writeTag(43)
         encode(into: &writer)
     }
 
@@ -11459,7 +11572,7 @@ extension DocumentCosmetics {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(42)
+        writer.writeTag(44)
         encode(into: &writer)
     }
 
@@ -11545,7 +11658,7 @@ extension DownloadBadge {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(43)
+        writer.writeTag(45)
         encode(into: &writer)
     }
 
@@ -11654,7 +11767,7 @@ extension DownloadFileMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(44)
+        writer.writeTag(46)
         encode(into: &writer)
     }
 
@@ -11738,7 +11851,7 @@ extension DownloadRisk {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(45)
+        writer.writeTag(47)
         encode(into: &writer)
     }
 
@@ -11843,7 +11956,7 @@ extension DownloadRowMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(46)
+        writer.writeTag(48)
         encode(into: &writer)
     }
 
@@ -12369,7 +12482,7 @@ extension DropTargets {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(47)
+        writer.writeTag(49)
         encode(into: &writer)
     }
 
@@ -12388,7 +12501,7 @@ extension DueFilterDownloads {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(48)
+        writer.writeTag(50)
         encode(into: &writer)
     }
 
@@ -12664,7 +12777,7 @@ extension EditedLook {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(49)
+        writer.writeTag(51)
         encode(into: &writer)
     }
 
@@ -12721,7 +12834,7 @@ extension EnforcedLimits {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(50)
+        writer.writeTag(52)
         encode(into: &writer)
     }
 
@@ -13112,7 +13225,7 @@ extension EngineWindowPlacement {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(51)
+        writer.writeTag(53)
         encode(into: &writer)
     }
 
@@ -13258,7 +13371,7 @@ extension EscapedAddress {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(52)
+        writer.writeTag(54)
         encode(into: &writer)
     }
 
@@ -13464,7 +13577,7 @@ extension ExportWorkspace {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(53)
+        writer.writeTag(55)
         encode(into: &writer)
     }
 
@@ -13607,7 +13720,7 @@ extension ExtensionActionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(54)
+        writer.writeTag(56)
         encode(into: &writer)
     }
 
@@ -13685,7 +13798,7 @@ extension ExtensionCopyDestinations {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(55)
+        writer.writeTag(57)
         encode(into: &writer)
     }
 
@@ -13995,7 +14108,7 @@ extension ExtensionRemovalQuestion {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(56)
+        writer.writeTag(58)
         encode(into: &writer)
     }
 
@@ -14130,7 +14243,7 @@ extension ExternalLocalDocument {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(57)
+        writer.writeTag(59)
         encode(into: &writer)
     }
 
@@ -14175,7 +14288,7 @@ extension ExternalWebLink {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(58)
+        writer.writeTag(60)
         encode(into: &writer)
     }
 
@@ -14278,7 +14391,7 @@ extension FallbackTab {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(59)
+        writer.writeTag(61)
         encode(into: &writer)
     }
 
@@ -14338,7 +14451,7 @@ extension FaviconColors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(60)
+        writer.writeTag(62)
         encode(into: &writer)
     }
 
@@ -14747,7 +14860,7 @@ extension FindChromiumBrowsers {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(61)
+        writer.writeTag(63)
         encode(into: &writer)
     }
 
@@ -14802,7 +14915,7 @@ extension FindImportData {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(62)
+        writer.writeTag(64)
         encode(into: &writer)
     }
 
@@ -15031,7 +15144,7 @@ extension FirstInstallSession {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(63)
+        writer.writeTag(65)
         encode(into: &writer)
     }
 
@@ -15104,7 +15217,7 @@ extension FolderContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(64)
+        writer.writeTag(66)
         encode(into: &writer)
     }
 
@@ -15140,7 +15253,7 @@ extension FolderDeletionTabs {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(65)
+        writer.writeTag(67)
         encode(into: &writer)
     }
 
@@ -15795,7 +15908,7 @@ extension GetAgentPreferences {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(66)
+        writer.writeTag(68)
         encode(into: &writer)
     }
 
@@ -15814,7 +15927,7 @@ extension GetEnginePreferences {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(67)
+        writer.writeTag(69)
         encode(into: &writer)
     }
 
@@ -15833,7 +15946,7 @@ extension GetFilterLists {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(68)
+        writer.writeTag(70)
         encode(into: &writer)
     }
 
@@ -15852,7 +15965,7 @@ extension GetSiteContentBlocking {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(69)
+        writer.writeTag(71)
         encode(into: &writer)
     }
 
@@ -15961,7 +16074,7 @@ extension HarmonizedFill {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(70)
+        writer.writeTag(72)
         encode(into: &writer)
     }
 
@@ -16075,7 +16188,7 @@ extension HistoryAddresses {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(71)
+        writer.writeTag(73)
         encode(into: &writer)
     }
 
@@ -16299,7 +16412,7 @@ extension HttpAuthenticationChallengePlan {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(72)
+        writer.writeTag(74)
         encode(into: &writer)
     }
 
@@ -16380,7 +16493,7 @@ extension HttpAuthenticationSavePlan {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(73)
+        writer.writeTag(75)
         encode(into: &writer)
     }
 
@@ -16609,7 +16722,7 @@ extension ImportPasswordDestinations {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(74)
+        writer.writeTag(76)
         encode(into: &writer)
     }
 
@@ -16700,7 +16813,7 @@ extension ImportPreview {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(75)
+        writer.writeTag(77)
         encode(into: &writer)
     }
 
@@ -17953,7 +18066,7 @@ extension LanguagesMatching {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(76)
+        writer.writeTag(78)
         encode(into: &writer)
     }
 
@@ -18039,7 +18152,7 @@ extension LaunchIsolation {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(77)
+        writer.writeTag(79)
         encode(into: &writer)
     }
 
@@ -18064,7 +18177,7 @@ extension LaunchPlan {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(78)
+        writer.writeTag(80)
         encode(into: &writer)
     }
 
@@ -18085,7 +18198,7 @@ extension LaunchSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(79)
+        writer.writeTag(81)
         encode(into: &writer)
     }
 
@@ -18165,7 +18278,7 @@ extension LaunchWindows {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(80)
+        writer.writeTag(82)
         encode(into: &writer)
     }
 
@@ -18710,7 +18823,7 @@ extension LinkToCopy {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(81)
+        writer.writeTag(83)
         encode(into: &writer)
     }
 
@@ -18852,7 +18965,7 @@ extension LocalDevelopmentAddress {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(82)
+        writer.writeTag(84)
         encode(into: &writer)
     }
 
@@ -18974,7 +19087,7 @@ extension LockedSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(83)
+        writer.writeTag(85)
         encode(into: &writer)
     }
 
@@ -18995,7 +19108,7 @@ extension LookChoices {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(84)
+        writer.writeTag(86)
         encode(into: &writer)
     }
 
@@ -19102,7 +19215,7 @@ extension LookPaint {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(85)
+        writer.writeTag(87)
         encode(into: &writer)
     }
 
@@ -19121,7 +19234,7 @@ extension LookTiles {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(86)
+        writer.writeTag(88)
         encode(into: &writer)
     }
 
@@ -19212,7 +19325,7 @@ extension MainMenuBar {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(87)
+        writer.writeTag(89)
         encode(into: &writer)
     }
 
@@ -19507,7 +19620,7 @@ extension MediaSessionOrder {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(88)
+        writer.writeTag(90)
         encode(into: &writer)
     }
 
@@ -19534,7 +19647,7 @@ extension MediaSessionReport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(89)
+        writer.writeTag(91)
         encode(into: &writer)
     }
 
@@ -19729,7 +19842,7 @@ extension MostRecentCredential {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(90)
+        writer.writeTag(92)
         encode(into: &writer)
     }
 
@@ -20404,7 +20517,7 @@ extension NavigationHistoryMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(91)
+        writer.writeTag(93)
         encode(into: &writer)
     }
 
@@ -20566,7 +20679,7 @@ extension NormalizeBranding {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(92)
+        writer.writeTag(94)
         encode(into: &writer)
     }
 
@@ -20656,7 +20769,7 @@ extension NotificationDisplayCheck {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(93)
+        writer.writeTag(95)
         encode(into: &writer)
     }
 
@@ -20690,7 +20803,7 @@ extension NotificationPermissionRequest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(94)
+        writer.writeTag(96)
         encode(into: &writer)
     }
 
@@ -20784,7 +20897,7 @@ extension NumberedSelections {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(95)
+        writer.writeTag(97)
         encode(into: &writer)
     }
 
@@ -20950,7 +21063,7 @@ extension OneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(96)
+        writer.writeTag(98)
         encode(into: &writer)
     }
 
@@ -21667,7 +21780,7 @@ extension OpenedWindowSelection {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(97)
+        writer.writeTag(99)
         encode(into: &writer)
     }
 
@@ -21753,7 +21866,7 @@ extension PageBlocksElements {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(98)
+        writer.writeTag(100)
         encode(into: &writer)
     }
 
@@ -22150,7 +22263,7 @@ extension PageHistoryEntries {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(99)
+        writer.writeTag(101)
         encode(into: &writer)
     }
 
@@ -22983,7 +23096,7 @@ extension PageScriptlets {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(100)
+        writer.writeTag(102)
         encode(into: &writer)
     }
 
@@ -23631,7 +23744,7 @@ extension PaletteLimiting {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(101)
+        writer.writeTag(103)
         encode(into: &writer)
     }
 
@@ -23684,7 +23797,7 @@ extension PaletteMatches {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(102)
+        writer.writeTag(104)
         encode(into: &writer)
     }
 
@@ -23759,7 +23872,7 @@ extension PaletteOffering {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(103)
+        writer.writeTag(105)
         encode(into: &writer)
     }
 
@@ -24353,7 +24466,7 @@ extension PaletteSectionMove {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(104)
+        writer.writeTag(106)
         encode(into: &writer)
     }
 
@@ -24374,7 +24487,7 @@ extension PaletteSectionOrder {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(105)
+        writer.writeTag(107)
         encode(into: &writer)
     }
 
@@ -24584,7 +24697,7 @@ extension PaletteSuggestions {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(106)
+        writer.writeTag(108)
         encode(into: &writer)
     }
 
@@ -24665,7 +24778,7 @@ extension ParseCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(107)
+        writer.writeTag(109)
         encode(into: &writer)
     }
 
@@ -24686,7 +24799,7 @@ extension ParseOpenSearchSuggestions {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(108)
+        writer.writeTag(110)
         encode(into: &writer)
     }
 
@@ -24746,7 +24859,7 @@ extension PasskeyAccess {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(109)
+        writer.writeTag(111)
         encode(into: &writer)
     }
 
@@ -24787,7 +24900,7 @@ extension PasswordHealth {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(110)
+        writer.writeTag(112)
         encode(into: &writer)
     }
 
@@ -24848,7 +24961,7 @@ extension PasswordImportPreview {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(111)
+        writer.writeTag(113)
         encode(into: &writer)
     }
 
@@ -24959,7 +25072,7 @@ extension PeekDestinationMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(112)
+        writer.writeTag(114)
         encode(into: &writer)
     }
 
@@ -25006,7 +25119,7 @@ extension PendingSave {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(113)
+        writer.writeTag(115)
         encode(into: &writer)
     }
 
@@ -25067,7 +25180,7 @@ extension PendingUploads {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(114)
+        writer.writeTag(116)
         encode(into: &writer)
     }
 
@@ -25441,7 +25554,7 @@ extension PopupPresentation {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(115)
+        writer.writeTag(117)
         encode(into: &writer)
     }
 
@@ -25490,7 +25603,7 @@ extension PrepareSidebarLift {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(116)
+        writer.writeTag(118)
         encode(into: &writer)
     }
 
@@ -25570,6 +25683,40 @@ extension PrepareToQuit {
     }
 }
 
+extension PreparedCopiedLink {
+    init(from reader: inout WireReader) throws(WireError) {
+        let url = try reader.readString()
+        let title: String?
+        if try reader.readPresence() {
+            let titleValue = try reader.readString()
+            title = titleValue
+        } else {
+            title = nil
+        }
+        self.init(url: url, title: title)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeString(url)
+        if let present0 = title {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(119)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> CopiedLink {
+        let answer = try CopiedLink(from: &reader)
+        return answer
+    }
+}
+
 extension PreparedSidebarLift {
     init(from reader: inout WireReader) throws(WireError) {
         let picks = try SelectedTabs(from: &reader)
@@ -25646,7 +25793,7 @@ extension PresentPage {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(117)
+        writer.writeTag(120)
         encode(into: &writer)
     }
 
@@ -25808,7 +25955,7 @@ extension ProfileNotificationDisplayCheck {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(118)
+        writer.writeTag(121)
         encode(into: &writer)
     }
 
@@ -26157,7 +26304,7 @@ extension ReadArchive {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(119)
+        writer.writeTag(122)
         encode(into: &writer)
     }
 
@@ -26189,7 +26336,7 @@ extension ReadImport {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(120)
+        writer.writeTag(123)
         encode(into: &writer)
     }
 
@@ -26366,7 +26513,7 @@ extension RecentTabs {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(121)
+        writer.writeTag(124)
         encode(into: &writer)
     }
 
@@ -26485,7 +26632,7 @@ extension RecordsToUpload {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(122)
+        writer.writeTag(125)
         encode(into: &writer)
     }
 
@@ -27490,7 +27637,7 @@ extension ResolveAddress {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(123)
+        writer.writeTag(126)
         encode(into: &writer)
     }
 
@@ -27917,7 +28064,7 @@ extension RouteExternalLink {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(124)
+        writer.writeTag(127)
         encode(into: &writer)
     }
 
@@ -27947,7 +28094,7 @@ extension RouteLocalDocument {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(125)
+        writer.writeTag(128)
         encode(into: &writer)
     }
 
@@ -28004,7 +28151,7 @@ extension SamePage {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(126)
+        writer.writeTag(129)
         encode(into: &writer)
     }
 
@@ -28137,7 +28284,7 @@ extension SavedSiteZoom {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(127)
+        writer.writeTag(130)
         encode(into: &writer)
     }
 
@@ -28182,7 +28329,7 @@ extension SchemeHandling {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(128)
+        writer.writeTag(131)
         encode(into: &writer)
     }
 
@@ -28689,7 +28836,7 @@ extension SearchProviderPreview {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(129)
+        writer.writeTag(132)
         encode(into: &writer)
     }
 
@@ -28756,7 +28903,7 @@ extension SecureOriginCheck {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(130)
+        writer.writeTag(133)
         encode(into: &writer)
     }
 
@@ -28957,7 +29104,7 @@ extension SelectionContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(131)
+        writer.writeTag(134)
         encode(into: &writer)
     }
 
@@ -29028,7 +29175,7 @@ extension SelectionPreview {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(132)
+        writer.writeTag(135)
         encode(into: &writer)
     }
 
@@ -29053,7 +29200,7 @@ extension SelectionSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(133)
+        writer.writeTag(136)
         encode(into: &writer)
     }
 
@@ -30400,7 +30547,7 @@ extension SettingsCatalog {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(134)
+        writer.writeTag(137)
         encode(into: &writer)
     }
 
@@ -30582,7 +30729,7 @@ extension SettingsPageContent {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(135)
+        writer.writeTag(138)
         encode(into: &writer)
     }
 
@@ -30748,7 +30895,7 @@ extension SettingsSpaceTabContent {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(136)
+        writer.writeTag(139)
         encode(into: &writer)
     }
 
@@ -31570,7 +31717,7 @@ extension SetupRoom {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(137)
+        writer.writeTag(140)
         encode(into: &writer)
     }
 
@@ -31617,7 +31764,7 @@ extension SetupSpaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(138)
+        writer.writeTag(141)
         encode(into: &writer)
     }
 
@@ -31983,7 +32130,7 @@ extension ShortcutRowMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(139)
+        writer.writeTag(142)
         encode(into: &writer)
     }
 
@@ -32492,7 +32639,7 @@ extension SidebarBackgroundMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(140)
+        writer.writeTag(143)
         encode(into: &writer)
     }
 
@@ -33006,7 +33153,7 @@ extension SiteControls {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(141)
+        writer.writeTag(144)
         encode(into: &writer)
     }
 
@@ -33081,7 +33228,7 @@ extension SiteControlsPermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(142)
+        writer.writeTag(145)
         encode(into: &writer)
     }
 
@@ -33148,7 +33295,7 @@ extension SiteDecision {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(143)
+        writer.writeTag(146)
         encode(into: &writer)
     }
 
@@ -33253,7 +33400,7 @@ extension SitePermissionMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(144)
+        writer.writeTag(147)
         encode(into: &writer)
     }
 
@@ -33276,7 +33423,7 @@ extension SitePermissionRecordMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(145)
+        writer.writeTag(148)
         encode(into: &writer)
     }
 
@@ -33959,7 +34106,7 @@ extension SpaceGroupCrestMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(146)
+        writer.writeTag(149)
         encode(into: &writer)
     }
 
@@ -33988,7 +34135,7 @@ extension SpaceHeaderMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(147)
+        writer.writeTag(150)
         encode(into: &writer)
     }
 
@@ -34126,7 +34273,7 @@ extension SpacePageMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(148)
+        writer.writeTag(151)
         encode(into: &writer)
     }
 
@@ -34212,7 +34359,7 @@ extension SpaceSearch {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(149)
+        writer.writeTag(152)
         encode(into: &writer)
     }
 
@@ -34488,7 +34635,7 @@ extension SpaceSettingsMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(150)
+        writer.writeTag(153)
         encode(into: &writer)
     }
 
@@ -34808,7 +34955,7 @@ extension SplitGroupContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(151)
+        writer.writeTag(154)
         encode(into: &writer)
     }
 
@@ -35104,7 +35251,7 @@ extension SplitJoinCandidate {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(152)
+        writer.writeTag(155)
         encode(into: &writer)
     }
 
@@ -35219,7 +35366,7 @@ extension SpreadOneTimeCode {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(153)
+        writer.writeTag(156)
         encode(into: &writer)
     }
 
@@ -35590,7 +35737,7 @@ extension StoreListingExtension {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(154)
+        writer.writeTag(157)
         encode(into: &writer)
     }
 
@@ -35688,7 +35835,7 @@ extension StrongPassword {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(155)
+        writer.writeTag(158)
         encode(into: &writer)
     }
 
@@ -35840,7 +35987,7 @@ extension SwipeNeighbors {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(156)
+        writer.writeTag(159)
         encode(into: &writer)
     }
 
@@ -35990,7 +36137,7 @@ extension SystemPasswordOffer {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(157)
+        writer.writeTag(160)
         encode(into: &writer)
     }
 
@@ -36028,7 +36175,7 @@ extension SystemPasswordWriteThrough {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(158)
+        writer.writeTag(161)
         encode(into: &writer)
     }
 
@@ -36199,7 +36346,7 @@ extension TabContextMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(159)
+        writer.writeTag(162)
         encode(into: &writer)
     }
 
@@ -37344,7 +37491,7 @@ extension TranslationChoice {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(160)
+        writer.writeTag(163)
         encode(into: &writer)
     }
 
@@ -37455,6 +37602,27 @@ extension UnassignShortcut {
     func encodeIntent(into writer: inout WireWriter) {
         writer.writeTag(350)
         encode(into: &writer)
+    }
+}
+
+extension UnavailableFeatureNotice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let feature = try reader.readInt()
+        self.init(feature: feature)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeInt(feature)
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(164)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> ChosenNotice {
+        let answer = try ChosenNotice(from: &reader)
+        return answer
     }
 }
 
@@ -37734,6 +37902,235 @@ extension UnsupportedArchiveVersion {
     }
 }
 
+extension UpdateCandidate {
+    init(from reader: inout WireReader) throws(WireError) {
+        let build = try reader.readInt64()
+        let version: String?
+        if try reader.readPresence() {
+            let versionValue = try reader.readString()
+            version = versionValue
+        } else {
+            version = nil
+        }
+        let tag: String?
+        if try reader.readPresence() {
+            let tagValue = try reader.readString()
+            tag = tagValue
+        } else {
+            tag = nil
+        }
+        self.init(build: build, version: version, tag: tag)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeInt64(build)
+        if let present0 = version {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = tag {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension UpdateCandidateChoice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let index: Int?
+        if try reader.readPresence() {
+            let indexValue = try reader.readInt()
+            index = indexValue
+        } else {
+            index = nil
+        }
+        self.init(index: index)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        if let present0 = index {
+            writer.writePresence(true)
+            writer.writeInt(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+}
+
+extension UpdateChannelSelection {
+    init(from reader: inout WireReader) throws(WireError) {
+        let offeredCount = try reader.readCount()
+        var offered: [UpdateChannel] = []
+        offered.reserveCapacity(offeredCount)
+        for _ in 0..<offeredCount {
+            let offeredElement = try UpdateChannel(from: &reader)
+            offered.append(offeredElement)
+        }
+        let followed: UpdateChannel?
+        if try reader.readPresence() {
+            let followedValue = try UpdateChannel(from: &reader)
+            followed = followedValue
+        } else {
+            followed = nil
+        }
+        let forgetsSaved = try reader.readBool()
+        self.init(offered: offered, followed: followed, forgetsSaved: forgetsSaved)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeCount(offered.count)
+        for element0 in offered {
+            element0.encode(into: &writer)
+        }
+        if let present0 = followed {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeBool(forgetsSaved)
+    }
+}
+
+extension UpdateChannels {
+    init(from reader: inout WireReader) throws(WireError) {
+        let platform = try DevicePlatform(from: &reader)
+        let publishedCount = try reader.readCount()
+        var published: [UpdateChannel] = []
+        published.reserveCapacity(publishedCount)
+        for _ in 0..<publishedCount {
+            let publishedElement = try UpdateChannel(from: &reader)
+            published.append(publishedElement)
+        }
+        let packaged: UpdateChannel?
+        if try reader.readPresence() {
+            let packagedValue = try UpdateChannel(from: &reader)
+            packaged = packagedValue
+        } else {
+            packaged = nil
+        }
+        let previouslyPackaged: UpdateChannel?
+        if try reader.readPresence() {
+            let previouslyPackagedValue = try UpdateChannel(from: &reader)
+            previouslyPackaged = previouslyPackagedValue
+        } else {
+            previouslyPackaged = nil
+        }
+        let saved: UpdateChannel?
+        if try reader.readPresence() {
+            let savedValue = try UpdateChannel(from: &reader)
+            saved = savedValue
+        } else {
+            saved = nil
+        }
+        let fallback: UpdateChannel?
+        if try reader.readPresence() {
+            let fallbackValue = try UpdateChannel(from: &reader)
+            fallback = fallbackValue
+        } else {
+            fallback = nil
+        }
+        self.init(platform: platform, published: published, packaged: packaged, previouslyPackaged: previouslyPackaged, saved: saved, fallback: fallback)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        platform.encode(into: &writer)
+        writer.writeCount(published.count)
+        for element0 in published {
+            element0.encode(into: &writer)
+        }
+        if let present0 = packaged {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = previouslyPackaged {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = saved {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+        if let present0 = fallback {
+            writer.writePresence(true)
+            present0.encode(into: &writer)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(165)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> UpdateChannelSelection {
+        let answer = try UpdateChannelSelection(from: &reader)
+        return answer
+    }
+}
+
+extension UpdateIsNewer {
+    init(from reader: inout WireReader) throws(WireError) {
+        let platform = try DevicePlatform(from: &reader)
+        let runningBuild = try reader.readInt64()
+        let runningVersion: String?
+        if try reader.readPresence() {
+            let runningVersionValue = try reader.readString()
+            runningVersion = runningVersionValue
+        } else {
+            runningVersion = nil
+        }
+        let offeredBuild = try reader.readInt64()
+        let offeredVersion: String?
+        if try reader.readPresence() {
+            let offeredVersionValue = try reader.readString()
+            offeredVersion = offeredVersionValue
+        } else {
+            offeredVersion = nil
+        }
+        self.init(platform: platform, runningBuild: runningBuild, runningVersion: runningVersion, offeredBuild: offeredBuild, offeredVersion: offeredVersion)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        platform.encode(into: &writer)
+        writer.writeInt64(runningBuild)
+        if let present0 = runningVersion {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+        writer.writeInt64(offeredBuild)
+        if let present0 = offeredVersion {
+            writer.writePresence(true)
+            writer.writeString(present0)
+        } else {
+            writer.writePresence(false)
+        }
+    }
+
+    func encodeQuery(into writer: inout WireWriter) {
+        writer.writeTag(166)
+        encode(into: &writer)
+    }
+
+    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Bool {
+        let answer = try reader.readBool()
+        return answer
+    }
+}
+
 extension UploadBatch {
     init(from reader: inout WireReader) throws(WireError) {
         let recordsCount = try reader.readCount()
@@ -37797,7 +38194,7 @@ extension UtilityFilterMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(161)
+        writer.writeTag(167)
         encode(into: &writer)
     }
 
@@ -37860,7 +38257,7 @@ extension UtilityList {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(162)
+        writer.writeTag(168)
         encode(into: &writer)
     }
 
@@ -37930,7 +38327,7 @@ extension UtilitySurfaceMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(163)
+        writer.writeTag(169)
         encode(into: &writer)
     }
 
@@ -37989,7 +38386,7 @@ extension WearHouseCrest {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(164)
+        writer.writeTag(170)
         encode(into: &writer)
     }
 
@@ -38074,7 +38471,7 @@ extension WebsiteDataMenu {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(165)
+        writer.writeTag(171)
         encode(into: &writer)
     }
 
@@ -38233,7 +38630,7 @@ extension WindowPromptQueue {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(166)
+        writer.writeTag(172)
         encode(into: &writer)
     }
 
@@ -38342,7 +38739,7 @@ extension WindowToReopen {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(167)
+        writer.writeTag(173)
         encode(into: &writer)
     }
 
@@ -38437,7 +38834,7 @@ extension WriteCodeSetup {
     }
 
     func encodeQuery(into writer: inout WireWriter) {
-        writer.writeTag(168)
+        writer.writeTag(174)
         encode(into: &writer)
     }
 
@@ -39976,6 +40373,48 @@ extension DateTextStyle {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown DateTextStyle \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DefaultBrowserLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DefaultBrowserLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DefaultBrowserReading {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DefaultBrowserReading \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DefaultBrowserRequest {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DefaultBrowserRequest \(tag)")
         }
         self = Self.all[tag]
     }
@@ -42197,11 +42636,95 @@ extension Tincture {
     }
 }
 
+extension ToastNotice {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ToastNotice \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension TransientPresentation {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown TransientPresentation \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension UpdateChannel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown UpdateChannel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension UpdateCommand {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown UpdateCommand \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension UpdateFailure {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown UpdateFailure \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension UpdateLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown UpdateLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension UpdateStep {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown UpdateStep \(tag)")
         }
         self = Self.all[tag]
     }

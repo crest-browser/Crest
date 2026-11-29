@@ -4385,6 +4385,16 @@ struct ChooseTabStatusStyle: Intent, DeviceAppearanceIntent, Equatable, Sendable
     let style: TabStatusStyle
 }
 
+struct ChooseUpdateCandidate: Query, Equatable, Sendable {
+    typealias Answer = UpdateCandidateChoice
+
+    let platform: DevicePlatform
+    let channel: UpdateChannel
+    let runningBuild: Int64
+    let runningVersion: String?
+    let candidates: [UpdateCandidate]
+}
+
 struct ChooseUtilityFilter: Equatable, Sendable {
     let surface: UtilitySurface
     let filter: UtilityFilter
@@ -4393,6 +4403,10 @@ struct ChooseUtilityFilter: Equatable, Sendable {
 struct ChooseUtilitySurface: Equatable, Sendable {
     let spaceID: UUID
     let surface: UtilitySurface
+}
+
+struct ChosenNotice: Equatable, Sendable {
+    let notice: ToastNotice
 }
 
 struct ClaimAgentTab: Intent, AgentIntent, Equatable, Sendable {
@@ -5286,6 +5300,18 @@ struct DecideSitePermission: Intent, SitePermissionIntent, Equatable, Sendable {
     let permission: SitePermission
     let detail: String?
     let decision: SitePermissionDecision
+}
+
+struct DefaultBrowserDisplay: Equatable, Sendable {
+    let reading: DefaultBrowserReading
+    let request: DefaultBrowserRequest?
+}
+
+struct DefaultBrowserPresentation: Query, Equatable, Sendable {
+    typealias Answer = DefaultBrowserDisplay
+
+    let platform: DevicePlatform
+    let reading: DefaultBrowserReading
 }
 
 struct DefaultEngineAlreadyRegistered: Equatable, Sendable {
@@ -9516,6 +9542,13 @@ struct PrepareToQuit: Intent, CloseIntent, Equatable, Sendable {
     let requestID: UUID
 }
 
+struct PreparedCopiedLink: Query, Equatable, Sendable {
+    typealias Answer = CopiedLink
+
+    let url: String
+    let title: String?
+}
+
 struct PreparedSidebarLift: Equatable, Sendable {
     let picks: SelectedTabs
     let releasedPinIDs: [UUID]
@@ -12816,6 +12849,12 @@ struct UnassignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
     let command: ShortcutCommand
 }
 
+struct UnavailableFeatureNotice: Query, Equatable, Sendable {
+    typealias Answer = ChosenNotice
+
+    let feature: Int
+}
+
 struct UnblockElements: Intent, Equatable, Sendable {
     let pageURL: String
 }
@@ -12928,6 +12967,43 @@ struct UnsupportedArchiveVersion: Equatable, Sendable {
     var message: LocalizedStringResource {
         LocalizedStringResource("This Crest browser-data version (\(version)) is not supported.")
     }
+}
+
+struct UpdateCandidate: Equatable, Sendable {
+    var build: Int64
+    var version: String?
+    var tag: String?
+}
+
+struct UpdateCandidateChoice: Equatable, Sendable {
+    let index: Int?
+}
+
+struct UpdateChannelSelection: Equatable, Sendable {
+    let offered: [UpdateChannel]
+    let followed: UpdateChannel?
+    let forgetsSaved: Bool
+}
+
+struct UpdateChannels: Query, Equatable, Sendable {
+    typealias Answer = UpdateChannelSelection
+
+    let platform: DevicePlatform
+    let published: [UpdateChannel]
+    let packaged: UpdateChannel?
+    let previouslyPackaged: UpdateChannel?
+    let saved: UpdateChannel?
+    let fallback: UpdateChannel?
+}
+
+struct UpdateIsNewer: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let platform: DevicePlatform
+    let runningBuild: Int64
+    let runningVersion: String?
+    let offeredBuild: Int64
+    let offeredVersion: String?
 }
 
 struct UploadBatch: Equatable, Sendable {
@@ -21002,6 +21078,243 @@ struct DateTextStyle: Hashable, Sendable {
             self.jsDay = jsDay
             self.jsHour = jsHour
             self.jsMinute = jsMinute
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserLabel`. A member's wire tag is its index in `all`.
+struct DefaultBrowserLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let defaultBrowser = DefaultBrowserLabel(
+        tag: 0,
+        name: "defaultBrowser",
+        text: LocalizedStringResource("Default browser")
+    )
+    static let checking = DefaultBrowserLabel(tag: 1, name: "checking", text: LocalizedStringResource("Checking…"))
+    static let checkAgain = DefaultBrowserLabel(
+        tag: 2,
+        name: "checkAgain",
+        text: LocalizedStringResource("Check Again")
+    )
+
+    static let all: [DefaultBrowserLabel] = [defaultBrowser, checking, checkAgain]
+
+    static func named(_ name: String?) -> DefaultBrowserLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserLabel, rhs: DefaultBrowserLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserReading`. A member's wire tag is its index in `all`.
+struct DefaultBrowserReading: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var tone: StatusTone? { facts.tone }
+    var detail: LocalizedStringResource? { facts.detail }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        tone: StatusTone?,
+        detail: LocalizedStringResource?
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, tone: tone, detail: detail)
+    }
+
+    static let unchecked = DefaultBrowserReading(
+        tag: 0,
+        name: "unchecked",
+        title: LocalizedStringResource("Not checked"),
+        symbol: "circle.dotted",
+        tone: nil,
+        detail: nil
+    )
+    static let isDefault = DefaultBrowserReading(
+        tag: 1,
+        name: "isDefault",
+        title: LocalizedStringResource("Crest"),
+        symbol: "checkmark.circle.fill",
+        tone: StatusTone.success,
+        detail: nil
+    )
+    static let anotherBrowser = DefaultBrowserReading(
+        tag: 2,
+        name: "notDefault",
+        title: LocalizedStringResource("Another browser"),
+        symbol: "circle",
+        tone: nil,
+        detail: nil
+    )
+    static let unregistered = DefaultBrowserReading(
+        tag: 3,
+        name: "unregistered",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("Install Crest to make it your default browser.")
+    )
+    static let indeterminate = DefaultBrowserReading(
+        tag: 4,
+        name: "unknown",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("The system could not determine the default browser.")
+    )
+    static let unavailable = DefaultBrowserReading(
+        tag: 5,
+        name: "unavailable",
+        title: LocalizedStringResource("Unavailable"),
+        symbol: "exclamationmark.circle",
+        tone: StatusTone.warning,
+        detail: LocalizedStringResource("The system could not determine the default browser.")
+    )
+
+    static let all: [DefaultBrowserReading] = [
+        unchecked,
+        isDefault,
+        anotherBrowser,
+        unregistered,
+        indeterminate,
+        unavailable
+    ]
+
+    static func named(_ name: String?) -> DefaultBrowserReading? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserReading, rhs: DefaultBrowserReading) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let tone: StatusTone?
+        let detail: LocalizedStringResource?
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            tone: StatusTone?,
+            detail: LocalizedStringResource?
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.tone = tone
+            self.detail = detail
+        }
+    }
+}
+
+/// The members of the core's `DefaultBrowserRequest`. A member's wire tag is its index in `all`.
+struct DefaultBrowserRequest: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var accessibilityIdentifier: String { facts.accessibilityIdentifier }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource, accessibilityIdentifier: String) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, accessibilityIdentifier: accessibilityIdentifier)
+    }
+
+    static let direct = DefaultBrowserRequest(
+        tag: 0,
+        name: "direct",
+        title: LocalizedStringResource("Make Default"),
+        accessibilityIdentifier: "make-default-browser"
+    )
+    static let systemSettings = DefaultBrowserRequest(
+        tag: 1,
+        name: "systemSettings",
+        title: LocalizedStringResource("Open Settings…"),
+        accessibilityIdentifier: "open-default-apps-settings"
+    )
+
+    static let all: [DefaultBrowserRequest] = [direct, systemSettings]
+
+    static func named(_ name: String?) -> DefaultBrowserRequest? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DefaultBrowserRequest, rhs: DefaultBrowserRequest) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let accessibilityIdentifier: String
+
+        init(name: String, title: LocalizedStringResource, accessibilityIdentifier: String) {
+            self.name = name
+            self.title = title
+            self.accessibilityIdentifier = accessibilityIdentifier
+        }
+    }
+}
+
+/// Visits each member of `DefaultBrowserRequest` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DefaultBrowserRequestVisitor<Result> {
+    associatedtype Result
+    func direct() -> Result
+    func systemSettings() -> Result
+}
+
+extension DefaultBrowserRequest {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: DefaultBrowserRequestVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.direct.tag: visitor.direct()
+        case Self.systemSettings.tag: visitor.systemSettings()
+        default: preconditionFailure("Unknown DefaultBrowserRequest tag \(tag)")
         }
     }
 }
@@ -44871,6 +45184,146 @@ struct Tincture: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ToastNotice`. A member's wire tag is its index in `all`.
+struct ToastNotice: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    var symbol: String { facts.symbol }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource, symbol: String) {
+        self.tag = tag
+        facts = Facts(name: name, text: text, symbol: symbol)
+    }
+
+    static let copiedURL = ToastNotice(
+        tag: 0,
+        name: "copiedUrl",
+        text: LocalizedStringResource("URL Copied"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let copied = ToastNotice(
+        tag: 1,
+        name: "copied",
+        text: LocalizedStringResource("Copied"),
+        symbol: "checkmark.circle.fill"
+    )
+    static let unavailable = ToastNotice(
+        tag: 2,
+        name: "unavailable",
+        text: LocalizedStringResource("This is not available in Crest yet."),
+        symbol: "info.circle"
+    )
+    static let unavailableAutofill = ToastNotice(
+        tag: 3,
+        name: "unavailableAutofill",
+        text: LocalizedStringResource("Autofill is not connected in Crest yet."),
+        symbol: "person"
+    )
+    static let unavailablePaymentAutofill = ToastNotice(
+        tag: 4,
+        name: "unavailablePaymentAutofill",
+        text: LocalizedStringResource("Payment autofill is not available in Crest yet."),
+        symbol: "creditcard"
+    )
+    static let unavailableAddressAutofill = ToastNotice(
+        tag: 5,
+        name: "unavailableAddressAutofill",
+        text: LocalizedStringResource("Address autofill is not available in Crest yet."),
+        symbol: "person.text.rectangle"
+    )
+    static let unavailableAutofillAI = ToastNotice(
+        tag: 6,
+        name: "unavailableAutofillAI",
+        text: LocalizedStringResource("Autofill with AI is not available in Crest yet."),
+        symbol: "sparkles"
+    )
+    static let unavailableProfiles = ToastNotice(
+        tag: 7,
+        name: "unavailableProfiles",
+        text: LocalizedStringResource("Profiles are not available in Crest yet."),
+        symbol: "person.crop.circle"
+    )
+    static let unavailableEyeDropper = ToastNotice(
+        tag: 8,
+        name: "unavailableEyeDropper",
+        text: LocalizedStringResource("The eye dropper is not available in Crest yet."),
+        symbol: "eyedropper"
+    )
+    static let unavailableCaretBrowsing = ToastNotice(
+        tag: 9,
+        name: "unavailableCaretBrowsing",
+        text: LocalizedStringResource("Caret browsing is not available in Crest yet."),
+        symbol: "text.cursor"
+    )
+    static let unavailablePrivateBrowsing = ToastNotice(
+        tag: 10,
+        name: "unavailablePrivateBrowsing",
+        text: LocalizedStringResource("This private browsing option is not available in Crest yet."),
+        symbol: "eye.slash"
+    )
+    static let unavailableExperiments = ToastNotice(
+        tag: 11,
+        name: "unavailableExperiments",
+        text: LocalizedStringResource("Chrome Labs is not available in Crest."),
+        symbol: "flask"
+    )
+    static let unavailableTranslation = ToastNotice(
+        tag: 12,
+        name: "unavailableTranslation",
+        text: LocalizedStringResource("Translating a selection is not available in Crest yet."),
+        symbol: "translate"
+    )
+    static let updateAvailable = ToastNotice(
+        tag: 13,
+        name: "updateAvailable",
+        text: LocalizedStringResource("Crest %@ is available in Settings › About"),
+        symbol: "arrow.down.circle.fill"
+    )
+
+    static let all: [ToastNotice] = [
+        copiedURL,
+        copied,
+        unavailable,
+        unavailableAutofill,
+        unavailablePaymentAutofill,
+        unavailableAddressAutofill,
+        unavailableAutofillAI,
+        unavailableProfiles,
+        unavailableEyeDropper,
+        unavailableCaretBrowsing,
+        unavailablePrivateBrowsing,
+        unavailableExperiments,
+        unavailableTranslation,
+        updateAvailable
+    ]
+
+    static func named(_ name: String?) -> ToastNotice? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ToastNotice, rhs: ToastNotice) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+        let symbol: String
+
+        init(name: String, text: LocalizedStringResource, symbol: String) {
+            self.name = name
+            self.text = text
+            self.symbol = symbol
+        }
+    }
+}
+
 /// The members of the core's `TransientPresentation`. A member's wire tag is its index in `all`.
 struct TransientPresentation: Hashable, Sendable {
     let tag: Int
@@ -44908,6 +45361,483 @@ struct TransientPresentation: Hashable, Sendable {
         init(name: String, opensNewTabsInFront: Bool) {
             self.name = name
             self.opensNewTabsInFront = opensNewTabsInFront
+        }
+    }
+}
+
+/// The members of the core's `UpdateChannel`. A member's wire tag is its index in `all`.
+struct UpdateChannel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var guidance: LocalizedStringResource { facts.guidance }
+    var acceptsOwnTag: Bool { facts.acceptsOwnTag }
+    var offeredOnlyWhenPackaged: Bool { facts.offeredOnlyWhenPackaged }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        guidance: LocalizedStringResource,
+        acceptsOwnTag: Bool,
+        offeredOnlyWhenPackaged: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            guidance: guidance,
+            acceptsOwnTag: acceptsOwnTag,
+            offeredOnlyWhenPackaged: offeredOnlyWhenPackaged
+        )
+    }
+
+    static let stable = UpdateChannel(
+        tag: 0,
+        name: "stable",
+        title: LocalizedStringResource("Stable"),
+        guidance: LocalizedStringResource("Recommended for everyday use."),
+        acceptsOwnTag: false,
+        offeredOnlyWhenPackaged: false
+    )
+    static let nightly = UpdateChannel(
+        tag: 1,
+        name: "nightly",
+        title: LocalizedStringResource("Nightly"),
+        guidance: LocalizedStringResource("Daily builds. May be less reliable."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: false
+    )
+    static let development = UpdateChannel(
+        tag: 2,
+        name: "development",
+        title: LocalizedStringResource("Development"),
+        guidance: LocalizedStringResource("Updates several times a day."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: false
+    )
+    static let experimental = UpdateChannel(
+        tag: 3,
+        name: "experimental",
+        title: LocalizedStringResource("Experimental"),
+        guidance: LocalizedStringResource("Work in testing before it reaches Development."),
+        acceptsOwnTag: true,
+        offeredOnlyWhenPackaged: true
+    )
+
+    static let all: [UpdateChannel] = [stable, nightly, development, experimental]
+
+    static func named(_ name: String?) -> UpdateChannel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateChannel, rhs: UpdateChannel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let guidance: LocalizedStringResource
+        let acceptsOwnTag: Bool
+        let offeredOnlyWhenPackaged: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            guidance: LocalizedStringResource,
+            acceptsOwnTag: Bool,
+            offeredOnlyWhenPackaged: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.guidance = guidance
+            self.acceptsOwnTag = acceptsOwnTag
+            self.offeredOnlyWhenPackaged = offeredOnlyWhenPackaged
+        }
+    }
+}
+
+/// The members of the core's `UpdateCommand`. A member's wire tag is its index in `all`.
+struct UpdateCommand: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, title: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, title: title)
+    }
+
+    static let check = UpdateCommand(tag: 0, name: "check", title: LocalizedStringResource("Check for Updates…"))
+    static let install = UpdateCommand(tag: 1, name: "install", title: LocalizedStringResource("Download and Install"))
+    static let dismiss = UpdateCommand(tag: 2, name: "dismiss", title: LocalizedStringResource("Dismiss"))
+
+    static let all: [UpdateCommand] = [check, install, dismiss]
+
+    static func named(_ name: String?) -> UpdateCommand? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateCommand, rhs: UpdateCommand) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+
+        init(name: String, title: LocalizedStringResource) {
+            self.name = name
+            self.title = title
+        }
+    }
+}
+
+/// Visits each member of `UpdateCommand` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol UpdateCommandVisitor<Result> {
+    associatedtype Result
+    func check() -> Result
+    func install() -> Result
+    func dismiss() -> Result
+}
+
+extension UpdateCommand {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: UpdateCommandVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.check.tag: visitor.check()
+        case Self.install.tag: visitor.install()
+        case Self.dismiss.tag: visitor.dismiss()
+        default: preconditionFailure("Unknown UpdateCommand tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `UpdateFailure`. A member's wire tag is its index in `all`.
+struct UpdateFailure: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var message: LocalizedStringResource { facts.message }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, message: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, message: message)
+    }
+
+    static let unreachable = UpdateFailure(
+        tag: 0,
+        name: "unreachable",
+        message: LocalizedStringResource("Crest couldn't reach its updates. Check your connection, then try again.")
+    )
+    static let download = UpdateFailure(
+        tag: 1,
+        name: "download",
+        message: LocalizedStringResource("The update couldn't be downloaded. Try again later.")
+    )
+    static let length = UpdateFailure(
+        tag: 2,
+        name: "length",
+        message: LocalizedStringResource("The update didn't arrive whole, so Crest didn't install it.")
+    )
+    static let signature = UpdateFailure(
+        tag: 3,
+        name: "signature",
+        message: LocalizedStringResource("The update isn't signed by Crest's releases, so Crest didn't install it.")
+    )
+    static let launch = UpdateFailure(
+        tag: 4,
+        name: "launch",
+        message: LocalizedStringResource("The update's installer couldn't start.")
+    )
+    static let unavailable = UpdateFailure(
+        tag: 5,
+        name: "unavailable",
+        message: LocalizedStringResource("This copy of Crest can't install updates.")
+    )
+
+    static let all: [UpdateFailure] = [unreachable, download, length, signature, launch, unavailable]
+
+    static func named(_ name: String?) -> UpdateFailure? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateFailure, rhs: UpdateFailure) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let message: LocalizedStringResource
+
+        init(name: String, message: LocalizedStringResource) {
+            self.name = name
+            self.message = message
+        }
+    }
+}
+
+/// The members of the core's `UpdateLabel`. A member's wire tag is its index in `all`.
+struct UpdateLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let checksAutomatically = UpdateLabel(
+        tag: 0,
+        name: "checksAutomatically",
+        text: LocalizedStringResource("Check for updates automatically")
+    )
+    static let channel = UpdateLabel(tag: 1, name: "channel", text: LocalizedStringResource("Update channel"))
+    static let version = UpdateLabel(tag: 2, name: "version", text: LocalizedStringResource("Version %@"))
+    static let progress = UpdateLabel(
+        tag: 3,
+        name: "progress",
+        text: LocalizedStringResource("Software update progress")
+    )
+    static let uninstalled = UpdateLabel(
+        tag: 4,
+        name: "uninstalled",
+        text: LocalizedStringResource("Crest updates itself once it is installed.")
+    )
+
+    static let all: [UpdateLabel] = [checksAutomatically, channel, version, progress, uninstalled]
+
+    static func named(_ name: String?) -> UpdateLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateLabel, rhs: UpdateLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `UpdateStep`. A member's wire tag is its index in `all`.
+struct UpdateStep: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var showsStatus: Bool { facts.showsStatus }
+    var isWorking: Bool { facts.isWorking }
+    var isTransferring: Bool { facts.isTransferring }
+    var offers: [UpdateCommand] { facts.offers }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        showsStatus: Bool,
+        isWorking: Bool,
+        isTransferring: Bool,
+        offers: [UpdateCommand]
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            showsStatus: showsStatus,
+            isWorking: isWorking,
+            isTransferring: isTransferring,
+            offers: offers
+        )
+    }
+
+    static let idle = UpdateStep(
+        tag: 0,
+        name: "idle",
+        title: LocalizedStringResource("Software Update"),
+        showsStatus: false,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let permission = UpdateStep(
+        tag: 1,
+        name: "permission",
+        title: LocalizedStringResource("Keep Crest Up to Date"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let checking = UpdateStep(
+        tag: 2,
+        name: "checking",
+        title: LocalizedStringResource("Checking for Updates"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: false,
+        offers: []
+    )
+    static let available = UpdateStep(
+        tag: 3,
+        name: "available",
+        title: LocalizedStringResource("Update Available"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.install]
+    )
+    static let downloading = UpdateStep(
+        tag: 4,
+        name: "downloading",
+        title: LocalizedStringResource("Downloading Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: true,
+        offers: []
+    )
+    static let extracting = UpdateStep(
+        tag: 5,
+        name: "extracting",
+        title: LocalizedStringResource("Preparing Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: true,
+        offers: []
+    )
+    static let readyToInstall = UpdateStep(
+        tag: 6,
+        name: "readyToInstall",
+        title: LocalizedStringResource("Ready to Install"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+    static let installing = UpdateStep(
+        tag: 7,
+        name: "installing",
+        title: LocalizedStringResource("Installing Update"),
+        showsStatus: true,
+        isWorking: true,
+        isTransferring: false,
+        offers: []
+    )
+    static let upToDate = UpdateStep(
+        tag: 8,
+        name: "upToDate",
+        title: LocalizedStringResource("Crest Is Up to Date"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let failed = UpdateStep(
+        tag: 9,
+        name: "failed",
+        title: LocalizedStringResource("Update Check Failed"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let installed = UpdateStep(
+        tag: 10,
+        name: "installed",
+        title: LocalizedStringResource("Update Installed"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: [UpdateCommand.dismiss]
+    )
+    static let unavailable = UpdateStep(
+        tag: 11,
+        name: "unavailable",
+        title: LocalizedStringResource("Software Update Unavailable"),
+        showsStatus: true,
+        isWorking: false,
+        isTransferring: false,
+        offers: []
+    )
+
+    static let all: [UpdateStep] = [
+        idle,
+        permission,
+        checking,
+        available,
+        downloading,
+        extracting,
+        readyToInstall,
+        installing,
+        upToDate,
+        failed,
+        installed,
+        unavailable
+    ]
+
+    static func named(_ name: String?) -> UpdateStep? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: UpdateStep, rhs: UpdateStep) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let showsStatus: Bool
+        let isWorking: Bool
+        let isTransferring: Bool
+        let offers: [UpdateCommand]
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            showsStatus: Bool,
+            isWorking: Bool,
+            isTransferring: Bool,
+            offers: [UpdateCommand]
+        ) {
+            self.name = name
+            self.title = title
+            self.showsStatus = showsStatus
+            self.isWorking = isWorking
+            self.isTransferring = isTransferring
+            self.offers = offers
         }
     }
 }
