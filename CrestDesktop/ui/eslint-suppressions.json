@@ -645,17 +645,6 @@
       "count": 15
     }
   },
-  "app/src/shell/FolderPreviewCard.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 6
-    }
-  },
   "app/src/shell/Notices.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -687,11 +676,6 @@
   "app/src/shell/PageColumns.svelte": {
     "crest/thin-component": {
       "count": 9
-    }
-  },
-  "app/src/shell/PreviewSurface.svelte": {
-    "crest/thin-component": {
-      "count": 4
     }
   },
   "app/src/shell/RenamePinnedTab.svelte": {
@@ -866,25 +850,6 @@
       "count": 4
     }
   },
-  "app/src/shell/TabPreview.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    },
-    "crest/thin-component": {
-      "count": 14
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/src/shell/TabPreviewCard.svelte": {
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
   "app/src/shell/WindowControls.svelte": {
     "crest/thin-component": {
       "count": 6
@@ -920,34 +885,12 @@
       "count": 2
     }
   },
-  "app/src/shell/page-presentation.svelte.ts": {
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
   "app/src/shell/pointer-hold.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
     },
     "crest/no-module-functions": {
       "count": 4
-    }
-  },
-  "app/src/shell/preview-state.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/no-string-union": {
-      "count": 1
     }
   },
   "app/src/shell/prompts/DownloadApproval.svelte": {

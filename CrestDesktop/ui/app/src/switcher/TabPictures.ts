@@ -54,11 +54,6 @@ export class TabPictures {
 
     // #region Actions - Pictures
 
-    /** Registers a read for the preview caller while it still uses the original port. */
-    public static observe(pictures: TabPictures): void {
-        pictures.follow();
-    }
-
     /** Asks the page's engine for a picture of it, unless one was taken lately. */
     public capture(core: CrestCore, page: PicturedPage, fresh = false): void {
         const last = this.pictures.get(page.tabId);
