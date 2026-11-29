@@ -3,10 +3,11 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// A row whose value is a number chosen with a slider: how to read it, its
-/// range, step and standard, how its readout names it, and what the slider
-/// sets, which the platform sends back with the number the person picked.
-/// Numbers of the device's appearance describe themselves, so their rows are
-/// made from the member and the readout alone.
+/// range and step, how its readout names it, and what the slider sets, which
+/// the platform sends back with the number the person picked. Its standard is
+/// its default: the row's reset sets it again, as the Mac's
+/// `CrestSettingSlider` resets. Numbers of the device's appearance describe
+/// themselves, so their rows are made from the member and the readout alone.
 internal sealed class NumberRowDescription : SettingsRowDescription {
     #region Variables
 
@@ -14,7 +15,6 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
     private readonly double minimum;
     private readonly double maximum;
     private readonly double? step;
-    private readonly double standard;
     private readonly SettingsReadout readout;
     private readonly SettingsNumberTarget target;
 
@@ -30,9 +30,9 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
         this.minimum = minimum;
         this.maximum = maximum;
         this.step = step;
-        this.standard = standard;
         this.readout = readout;
         this.target = target;
+        Reset = new SettingsRowReset(isDefault: context => value(context) == standard, restoring: _ => target.Setting(standard));
     }
 
     /// The row of one of the device's appearance numbers.
@@ -48,7 +48,7 @@ internal sealed class NumberRowDescription : SettingsRowDescription {
 
     protected override SettingsControl Control(SettingsPageContext context) {
         double now = value(context);
-        return new SettingsNumberControl(now, minimum, maximum, step, standard, readout.Of(now, minimum, maximum), readout.Interval,
+        return new SettingsNumberControl(now, minimum, maximum, step, readout.Of(now, minimum, maximum), readout.Interval,
             readout.Along(minimum, maximum), target);
     }
 

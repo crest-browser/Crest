@@ -4,8 +4,10 @@ namespace CrestCore.Application;
 
 /// One group of rows on a Settings page as the core describes it: its
 /// section, its rows in order, the notes under it, of which a group reads the
-/// first written for its platform, and when this device offers the group. A
-/// group none of whose rows is offered is absent.
+/// first written for its platform, when this device offers the group, and
+/// whether it puts its rows back together with one Reset, as the Mac's
+/// `CrestSettingsGroup` does. A group none of whose rows is offered is
+/// absent.
 internal sealed class SettingsSectionDescription {
     #region Variables
 
@@ -14,6 +16,7 @@ internal sealed class SettingsSectionDescription {
     private readonly IReadOnlyList<SettingsFootnote> footnotes;
     private readonly Func<SettingsPageContext, SettingsText?>? footer;
     private readonly Func<SettingsPageContext, bool> offered;
+    private readonly bool offersReset;
 
     #endregion
 
@@ -21,12 +24,13 @@ internal sealed class SettingsSectionDescription {
 
     internal SettingsSectionDescription(SettingsSection section, IReadOnlyList<SettingsRowDescription> rows,
         IReadOnlyList<SettingsFootnote>? footnotes = null, Func<SettingsPageContext, bool>? offered = null,
-        Func<SettingsPageContext, SettingsText?>? footer = null) {
+        Func<SettingsPageContext, SettingsText?>? footer = null, bool offersReset = false) {
         this.section = section;
         this.rows = rows;
         this.footnotes = footnotes ?? [];
         this.footer = footer;
         this.offered = offered ?? (_ => true);
+        this.offersReset = offersReset;
     }
 
     #endregion
@@ -34,7 +38,9 @@ internal sealed class SettingsSectionDescription {
     #region Actions - Answering
 
     /// The group as `context` shows it, or null where it is not offered or
-    /// none of its rows is.
+    /// none of its rows is. A group that offers a Reset answers one while any
+    /// row it shows has moved off its default: each such row's own reset, in
+    /// the rows' order, done as one.
     internal SettingsPageSection? Section(SettingsPageContext context) {
         if (!offered(context)) return null;
         IReadOnlyList<SettingsRow> shown = [.. rows.Select(row => row.Row(context)).OfType<SettingsRow>()];
@@ -43,7 +49,9 @@ internal sealed class SettingsSectionDescription {
             ?? (footnotes.FirstOrDefault(note => note.ReadsOn(context.Platform)) is { } footnote
                 ? new SettingsFootnoteText(footnote)
                 : null);
-        return new SettingsPageSection(section, section.TitleText, resolvedFooter, shown);
+        IReadOnlyList<SettingsCommit> moved = offersReset ? [.. shown.Select(row => row.Reset).OfType<SettingsCommit>()] : [];
+        var reset = moved.Count > 0 ? new SettingsSequenceCommit(moved) : null;
+        return new SettingsPageSection(section, section.TitleText, resolvedFooter, shown, reset);
     }
 
     #endregion

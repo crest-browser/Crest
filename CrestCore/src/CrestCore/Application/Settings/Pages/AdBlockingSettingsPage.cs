@@ -3,8 +3,9 @@ using CrestCore.Contracts;
 namespace CrestCore.Application;
 
 /// Ad Blocking settings, as the Mac's `BrowserAdBlockingSettingsPane` shows
-/// them: the blocking level (with its summary beneath and a reset action while
-/// a list was turned against the level), the built-in filter lists by group,
+/// them: the blocking level (with its summary beneath, and, while a list was
+/// turned against the level, "Customized" beside it and its reset, which
+/// chooses the level in force again), the built-in filter lists by group,
 /// when they were last updated with Update Now, the person's own lists, their
 /// own filters, and the sites with blocking off. Every row below the level
 /// waits while blocking is off.
@@ -21,11 +22,11 @@ internal sealed class AdBlockingSettingsPage() : SettingsPageDescription(Section
                 options: _ => ContentBlockingLevel.All,
                 isSelected: (context, level) => context.FilterLists.Level == level,
                 title: level => new SettingsContentBlockingLevelText(level),
-                choosing: (_, level) => new SetContentBlockingLevel(level),
-                subtitle: context => context.FilterLists.IsCustomized ? new SettingsLabelText(SettingsLabel.Customized) : null),
-            new ActionRowDescription(SettingsItem.ResetContentBlockingLevel,
-                context => new SettingsImmediateCommit(new SetContentBlockingLevel(context.FilterLists.Level)),
-                offered: context => context.FilterLists.IsCustomized)
+                choosing: (_, level) => new SetContentBlockingLevel(level)) {
+                Note = context => context.FilterLists.IsCustomized ? new SettingsLabelText(SettingsLabel.Customized) : null,
+                Reset = new SettingsRowReset(isDefault: context => !context.FilterLists.IsCustomized,
+                    restoring: context => new SetContentBlockingLevel(context.FilterLists.Level))
+            }
         ], footer: context => new SettingsContentBlockingLevelSummaryText(context.FilterLists.Level)),
         new(SettingsSection.AdsAndTrackers, [
             new SurfaceRowDescription(SettingsItem.AdsAndTrackersFilterLists, SettingsSurface.AdsAndTrackersFilterLists,

@@ -7,8 +7,9 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// The Settings pages the core describes: which groups and rows each platform
-/// offers in order, what the engines and the operating system gate, and that
-/// every commit a page carries changes its own row's value and no other.
+/// offers in order, what the engines and the operating system gate, that
+/// every commit a page carries changes its own row's value and no other, and
+/// that a group that resets together puts back exactly the rows that moved.
 public sealed partial class BrowserContractsTests {
     #region Static Variables
 
@@ -191,7 +192,53 @@ public sealed partial class BrowserContractsTests {
 
     #endregion
 
+    #region Actions - Group Resets
+
+    /// A group that resets together answers a Reset only while one of its
+    /// rows has moved off its default; sending it puts every moved row back,
+    /// after which the group and its rows answer none.
+    [Fact]
+    public void AGroupThatResetsTogetherPutsBackEveryRowThatMoved() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var group = new PeekSlidersGroup(device.Workspace);
+        Assert.Null(device.Query(group).Reset);
+
+        device.Send(new SetAppearanceNumber(AppearanceNumber.PeekSize, 0.9));
+        device.Send(new SetAppearanceNumber(AppearanceNumber.PeekOpenLength, 500));
+        var moved = device.Query(group);
+        var reset = Assert.IsType<SettingsSequenceCommit>(moved.Reset);
+        Assert.Equal(moved.Rows.Select(row => row.Reset), reset.Commits);
+
+        foreach (var commit in reset.Commits) device.Send(Assert.IsType<SettingsImmediateCommit>(commit).Intent);
+        var restored = device.Query(group);
+        Assert.Equal([1.0, 240.0], restored.Rows.Select(row => Assert.IsType<SettingsNumberControl>(row.Control).Value));
+        Assert.All(restored.Rows, row => Assert.Null(row.Reset));
+        Assert.Null(restored.Reset);
+    }
+
+    #endregion
+
     #region Actions - Fixtures
+
+    /// Peek's two sliders as one group that resets together, answered for
+    /// `WorkspaceId` as a page answers its groups.
+    private sealed record PeekSlidersGroup(Guid WorkspaceId) : Query<SettingsPageSection> {
+        #region Static Variables
+
+        private static readonly SettingsSectionDescription Description = new(SettingsSection.Peek, [
+            new NumberRowDescription(SettingsItem.PeekSize, AppearanceNumber.PeekSize, SettingsReadout.Percent),
+            new NumberRowDescription(SettingsItem.PeekOpenLength, AppearanceNumber.PeekOpenLength, SettingsReadout.Milliseconds)
+        ], offersReset: true);
+
+        #endregion
+
+        #region Actions - Answering
+
+        internal override SettingsPageSection Answer(CrestApp app) =>
+            Description.Section(SettingsPageContext.Create(app, WorkspaceId, OperatingSystemFeature.All))!;
+
+        #endregion
+    }
 
     /// A device of `platform` over a session of two Spaces, whose engine
     /// offers `capabilities` beside the ones every engine must, every one

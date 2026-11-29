@@ -165,6 +165,20 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel ChromiumFeatureFlags = new(name: "chromiumFeatureFlags",
         text: "Chromium Feature Flags");
 
+    // Resets
+
+    /// The accessibility name and help of a row's reset, naming the row, as `CrestSettingRow` says it.
+    public static readonly SettingsLabel ResetSettingToDefault = new(name: "resetSettingToDefault", text: "Reset %@ to default");
+
+    /// The item of a row's menu that puts the row back, as `CrestSettingRow`'s context menu offers it.
+    public static readonly SettingsLabel ResetToDefault = new(name: "resetToDefault", text: "Reset to Default");
+
+    /// A group's one Reset on its header, as `CrestSettingsGroup` shows it.
+    public static readonly SettingsLabel Reset = new(name: "reset", text: "Reset");
+
+    /// The accessibility name of a group's Reset, naming the group, as `CrestSettingsGroup` says it.
+    public static readonly SettingsLabel ResetGroupToDefaults = new(name: "resetGroupToDefaults", text: "Reset %@ to defaults");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -174,7 +188,8 @@ public sealed class SettingsLabel {
         ShortcutActionsForCommand, ShortcutAlreadyInUse, ReplaceExistingShortcut, ResetAllShortcutsQuestion,
         ResetAllShortcutsMessage, ResetCrestShortcuts, ShortcutGuidance, InvalidShortcutWithCommand,
         InvalidShortcutWithCtrl, TypeShortcut, ShortcutRecorderHelp, ShortcutForCommand, NoResultsForQuery,
-        ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags
+        ShortcutAssignedSingle, ShortcutAssignedMultiple, FeatureFlagsUnavailable, ChromiumFeatureFlags,
+        ResetSettingToDefault, ResetToDefault, Reset, ResetGroupToDefaults
     ];
 
     #endregion

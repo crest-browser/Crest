@@ -18,15 +18,21 @@ public sealed record SettingsCatalogAnswer(
 public sealed record SettingsPageContentAnswer(SettingsText Title, IReadOnlyList<SettingsPageSection> Sections);
 
 /// One group of rows on a page: its heading and the note under it, where it
-/// has them, and its rows in order.
+/// has them, its rows in order, and what the group's one Reset commits:
+/// present only on a group that puts its rows back together, as the Mac's
+/// `CrestSettingsGroup` does, and only while at least one of them has moved
+/// off its default.
 public sealed record SettingsPageSection(SettingsSection Section, SettingsText? Title, SettingsText? Footer,
-    IReadOnlyList<SettingsRow> Rows);
+    IReadOnlyList<SettingsRow> Rows, SettingsCommit? Reset);
 
 /// One row of a page: what it is, its title and the line under it, whether
-/// the person can change it now, and the control that shows and changes its
-/// value.
+/// the person can change it now, the control that shows and changes its
+/// value, the quiet note beside that control while one applies, such as
+/// "Customized", and what putting the row back as it ships commits, present
+/// only while the row has moved off its default, as the Mac's
+/// `CrestSettingRow` shows its reset.
 public sealed record SettingsRow(SettingsItem Item, SettingsText Title, SettingsText? Subtitle, bool IsEnabled,
-    SettingsControl Control);
+    SettingsControl Control, SettingsText? Note, SettingsCommit? Reset);
 
 #endregion
 
@@ -49,14 +55,15 @@ public sealed record SettingsSurfaceControl(SettingsSurface Surface) : SettingsC
 
 /// A number chosen with a slider: its value now, between `Minimum` and
 /// `Maximum`, moving in `Step` from `Minimum` or freely where `Step` is null,
-/// the `Standard` a reset puts back, and the `Readout` for the value now.
+/// and the `Readout` for the value now; the row's reset puts its standard
+/// back.
 /// `Readouts` holds the readout of every value from `Minimum` to `Maximum` in
 /// increments of `ReadoutInterval`, so a platform shows the readout of a value
 /// the person is still dragging by the entry nearest it, half an interval
 /// rounding up, without asking the core or writing text. Picking a value sends
 /// `SetSettingsNumber` with `Target` as it came and the number picked, which
 /// the core holds to the range and step.
-public sealed record SettingsNumberControl(double Value, double Minimum, double Maximum, double? Step, double Standard,
+public sealed record SettingsNumberControl(double Value, double Minimum, double Maximum, double? Step,
     SettingsText Readout, double ReadoutInterval, IReadOnlyList<SettingsText> Readouts, SettingsNumberTarget Target) : SettingsControl;
 
 /// A button that does something: its `Title`, the SF Symbol drawn beside it
@@ -88,7 +95,8 @@ public sealed record SettingsSegmentedControl(IReadOnlyList<SettingsOption> Opti
 #region Commits
 
 /// What changing a row does: the core intent the platform sends back as it
-/// is, at once or once the person confirms. The platform performs every case
+/// is, at once or once the person confirms, or several such commits in
+/// order, as a group's Reset makes them. The platform performs every case
 /// through its performer, so a case added here fails to compile until each
 /// platform performs it.
 [ContractUnion(HasPerformer = true)]
@@ -102,5 +110,9 @@ public sealed record SettingsImmediateCommit(Intent Intent) : SettingsCommit;
 /// `Intent` once the person confirms.
 public sealed record SettingsConfirmedCommit(SettingsText Title, SettingsText Message, SettingsText ConfirmTitle, bool IsDestructive,
     Intent Intent) : SettingsCommit;
+
+/// Does each of `Commits` in order, as one press, as a group's Reset puts
+/// back each of its rows that moved with that row's own reset.
+public sealed record SettingsSequenceCommit(IReadOnlyList<SettingsCommit> Commits) : SettingsCommit;
 
 #endregion

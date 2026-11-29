@@ -8,8 +8,8 @@ namespace CrestCore.Tests;
 /// The Ad Blocking, Shortcuts and Feature Flags pages the core describes:
 /// which groups and rows each platform and engine offers in order, how
 /// blocking off disables every row below the level, how customizing a filter
-/// list shows Customized and a reset action, and what every commit and
-/// validation query sends.
+/// list puts Customized beside the level and gives its row a reset, and what
+/// every commit and validation query sends.
 public sealed partial class BrowserContractsTests {
     #region Actions - Ad Blocking
 
@@ -77,24 +77,22 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void CustomizingAFilterListShowsCustomizedAndResetActionThatRestoresTheLevel() {
+    public void CustomizingAFilterListNotesCustomizedOnTheLevelWhoseResetChoosesTheLevelAgain() {
         using var device = SettingsDevice(DevicePlatform.Windows);
+        var level = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
+        Assert.Equal((null, null), (level.Note, level.Reset));
 
         device.Send(new SetFilterList(FilterList.EasyList, IsOn: false));
-        var customized = SettingsPage(device, SettingsDestination.AdBlocking);
+        var customized = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
 
-        Assert.Equal(new SettingsLabelText(SettingsLabel.Customized),
-            Row(customized, SettingsItem.ContentBlockingLevel).Subtitle);
-        var reset = Row(customized, SettingsItem.ResetContentBlockingLevel);
-        var resetControl = Assert.IsType<SettingsActionControl>(reset.Control);
-        var resetIntent = Assert.IsType<SettingsImmediateCommit>(resetControl.Action).Intent;
+        Assert.Equal(new SettingsLabelText(SettingsLabel.Customized), customized.Note);
+        Assert.Null(customized.Subtitle);
+        var resetIntent = Assert.IsType<SettingsImmediateCommit>(customized.Reset).Intent;
         Assert.Equal(new SetContentBlockingLevel(ContentBlockingLevel.Balanced), resetIntent);
 
         device.Send(resetIntent);
-        var restored = SettingsPage(device, SettingsDestination.AdBlocking);
-        Assert.Null(Row(restored, SettingsItem.ContentBlockingLevel).Subtitle);
-        Assert.DoesNotContain(restored.Sections.SelectMany(section => section.Rows),
-            row => row.Item == SettingsItem.ResetContentBlockingLevel);
+        var restored = Row(SettingsPage(device, SettingsDestination.AdBlocking), SettingsItem.ContentBlockingLevel);
+        Assert.Equal((null, null), (restored.Note, restored.Reset));
     }
 
     [Fact]

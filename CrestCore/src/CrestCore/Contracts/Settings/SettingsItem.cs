@@ -266,10 +266,6 @@ public sealed class SettingsItem {
     public static readonly SettingsItem ContentBlockingLevel = new(name: "contentBlockingLevel", title: "Blocking",
         accessibilityIdentifier: "ad-blocking-level");
 
-    /// Restores the built-in filter lists to what the chosen blocking level turns on.
-    public static readonly SettingsItem ResetContentBlockingLevel = new(name: "resetContentBlockingLevel",
-        title: "Reset to Default");
-
     /// Built-in filter lists that block ads, trackers, badware and breakages.
     public static readonly SettingsItem AdsAndTrackersFilterLists = new(name: "adsAndTrackersFilterLists",
         title: "Ads and Trackers");
@@ -327,7 +323,7 @@ public sealed class SettingsItem {
         SpaceToSearchProviders, ResultsLayout, ShowsTopHit, PrefersOpenTabs, ShowsMatchReasons, PaletteSections, ResetPaletteSectionOrder,
         ShowsSettingsPages, ShowsScopeFilters, ShowsCalculator, ShowsPasteAndGo, PrefersSitesOverSearch, CompletesInline, LearnsChoices,
         ClearLearnedChoices, SearchProviders,
-        ContentBlockingLevel, ResetContentBlockingLevel, AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists,
+        ContentBlockingLevel, AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists,
         FilterListUpdates, CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, BackgroundTabActivity, AllowsHighFrameRate,
         EngineFeatureFlags
     ];

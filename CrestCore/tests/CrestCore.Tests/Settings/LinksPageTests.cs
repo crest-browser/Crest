@@ -5,8 +5,9 @@ using Xunit;
 namespace CrestCore.Tests;
 
 /// The Links page the core describes: which groups and rows each platform
-/// offers in order, the slider's range, step, standard and readouts, what
-/// committing a number does, and the sample Peek's request.
+/// offers in order, the slider's range, step and readouts, what committing a
+/// number does, how a slider's row resets to its standard, and the sample
+/// Peek's request.
 public sealed partial class BrowserContractsTests {
     #region Actions - Links Rows Each Platform Offers
 
@@ -98,12 +99,12 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Numbers
 
     [Fact]
-    public void ANumbersControlCarriesItsRangeStepStandardAndReadouts() {
+    public void ANumbersControlCarriesItsRangeStepAndReadouts() {
         using var device = SettingsDevice(DevicePlatform.Desktop);
         var links = SettingsPage(device, SettingsDestination.Links);
 
         var size = Number(links, SettingsItem.PeekSize);
-        Assert.Equal((1.0, 0.8, 1.0, (double?)null, 1.0), (size.Value, size.Minimum, size.Maximum, size.Step, size.Standard));
+        Assert.Equal((1.0, 0.8, 1.0, (double?)null), (size.Value, size.Minimum, size.Maximum, size.Step));
         Assert.Equal(0.01, size.ReadoutInterval);
         Assert.Equal(21, size.Readouts.Count);
         Assert.Equal(Percent(0.8), size.Readouts[0]);
@@ -113,7 +114,7 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new SettingsAppearanceNumberTarget(AppearanceNumber.PeekSize), size.Target);
 
         var time = Number(links, SettingsItem.PeekOpenLength);
-        Assert.Equal((240.0, 0.0, 800.0, (double?)10, 240.0), (time.Value, time.Minimum, time.Maximum, time.Step, time.Standard));
+        Assert.Equal((240.0, 0.0, 800.0, (double?)10), (time.Value, time.Minimum, time.Maximum, time.Step));
         Assert.Equal(10, time.ReadoutInterval);
         Assert.Equal(81, time.Readouts.Count);
         Assert.Equal(new SettingsLabelText(SettingsLabel.Instant), time.Readouts[0]);
@@ -137,6 +138,25 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(0.8, Number(SettingsPage(device, SettingsDestination.Links), SettingsItem.PeekSize).Value);
         device.Send(new SetSettingsNumber(size.Target, 0.8734));
         Assert.Equal(0.8734, Number(SettingsPage(device, SettingsDestination.Links), SettingsItem.PeekSize).Value);
+    }
+
+    /// A slider's row offers no reset at its standard; moved off it, the row
+    /// answers a reset that sets the standard again, after which it offers
+    /// none.
+    [Fact]
+    public void ASlidersRowResetsToItsStandardOnlyOnceMovedOffIt() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var standard = Row(SettingsPage(device, SettingsDestination.Links), SettingsItem.PeekOpenLength);
+        Assert.Null(standard.Reset);
+
+        device.Send(new SetSettingsNumber(Assert.IsType<SettingsNumberControl>(standard.Control).Target, 500));
+        var moved = Row(SettingsPage(device, SettingsDestination.Links), SettingsItem.PeekOpenLength);
+        Assert.Equal(500.0, Assert.IsType<SettingsNumberControl>(moved.Control).Value);
+
+        device.Send(Assert.IsType<SettingsImmediateCommit>(moved.Reset).Intent);
+        var restored = Row(SettingsPage(device, SettingsDestination.Links), SettingsItem.PeekOpenLength);
+        Assert.Equal(240.0, Assert.IsType<SettingsNumberControl>(restored.Control).Value);
+        Assert.Null(restored.Reset);
     }
 
     /// A free slider's readout, looked up while it drags as a platform does,
