@@ -1522,6 +1522,51 @@ class Page {
         });
     }
 
+    /**
+     * Presses at the first point and moves to the second in `steps`, keeping the button down, as a
+     * person still holding a slider's thumb does; `releasePoint` lets go.
+     */
+    async holdDragPoints(fromX, fromY, toX, toY, steps = 12) {
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseMoved",
+            x: fromX,
+            y: fromY,
+            button: "none",
+            buttons: 0,
+        });
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mousePressed",
+            x: fromX,
+            y: fromY,
+            button: "left",
+            buttons: 1,
+            clickCount: 1,
+        });
+        for (let step = 1; step <= steps; step++) {
+            const fraction = step / steps;
+            await this.client.send("Input.dispatchMouseEvent", {
+                type: "mouseMoved",
+                x: fromX + (toX - fromX) * fraction,
+                y: fromY + (toY - fromY) * fraction,
+                button: "left",
+                buttons: 1,
+            });
+            await delay(10);
+        }
+    }
+
+    /** Lets go of the button a held drag pressed, where the pointer rests. */
+    async releasePoint(x, y) {
+        await this.client.send("Input.dispatchMouseEvent", {
+            type: "mouseReleased",
+            x,
+            y,
+            button: "left",
+            buttons: 0,
+            clickCount: 1,
+        });
+    }
+
     async clickElementFraction(locatorExpression, xFraction, yFraction, label, timeoutMs = 10_000) {
         const box = await this.boundsOf(locatorExpression, label, timeoutMs);
         const x = Math.round(box.left + box.width * xFraction);
@@ -2037,6 +2082,7 @@ class SceneCatalog {
 
         list.push(...this.searchSettingsScenes());
         list.push(...this.adBlockingAndShortcutsScenes());
+        list.push(...this.appearanceSettingsScenes());
 
         list.push(
             new Scene("find-bar", ColorScheme.light, async (page) => {
@@ -2492,7 +2538,8 @@ class SceneCatalog {
             new Scene("appearance-tab-size", ColorScheme.light, async (page) => {
                 await this.openAppearanceSettings(page);
                 await page.evaluate(`(() => {
-                    const slider = document.querySelector('${liveSettings} [data-testid="tab-scale"]');
+                    const handle = document.querySelector('${liveSettings} [data-testid="tab-scale"]');
+                    const slider = handle?.matches('input') ? handle : handle?.querySelector('input[type="range"]');
                     if (slider instanceof HTMLElement) {
                         slider.scrollIntoView({ block: "nearest" });
                         slider.focus();
@@ -3506,12 +3553,15 @@ class SceneCatalog {
                 await this.selectLiveSettingsNav(page, liveSettings, "Appearance");
                 await page.waitForSelector(`${liveSettings} [data-testid="tab-scale"]`, 10_000);
 
-                const moreButton = `document.querySelector('${liveSettings} button.forge-more')`;
+                // More Customization folds open in place, or is a page of its own that its row opens.
+                const moreButton = `(document.querySelector('${liveSettings} button.forge-more') ?? document.querySelector('${liveSettings} [data-testid="more-customization"]'))`;
                 const expanded = await page.evaluate(`(${moreButton})?.getAttribute("aria-expanded") === "true"`);
                 if (!expanded) {
                     await page.clickElement(moreButton, 'Appearance "More Customization"');
                 }
-                const dimmingSlider = `document.querySelector('${liveSettings} [data-testid="dark-space-dimming"]')`;
+                // The slider carries the handle itself, or sits in the row that does.
+                const dimmingHandle = `document.querySelector('${liveSettings} [data-testid="dark-space-dimming"]')`;
+                const dimmingSlider = `((handle) => handle?.matches("input") ? handle : handle?.querySelector('input[type="range"]'))(${dimmingHandle})`;
                 await page.waitForCondition(`Boolean(${dimmingSlider})`, 10_000, "dark Space dimming slider");
                 await page.clickElementFraction(dimmingSlider, 0.6, 0.5, "dark Space dimming slider at 60%");
                 await page.waitForCondition(
@@ -3561,7 +3611,8 @@ class SceneCatalog {
             );
         }
 
-        const tabSizeReset = `[...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.querySelector('[data-testid="tab-scale"]'))?.querySelector('button[aria-label="Reset to Default"]')`;
+        // The row's reset: the one the hand-drawn row adds while it moved, or the one the core's row keeps in its slot.
+        const tabSizeReset = `((row) => row?.querySelector('button[aria-label="Reset to Default"]') ?? row?.querySelector(".settings-row-reset:not([inert])"))([...document.querySelectorAll('${liveSettings} .settings-row')].find((row) => row.matches('[data-testid="tab-scale"]') || row.querySelector('[data-testid="tab-scale"]')))`;
         if (await page.evaluate(`Boolean(${tabSizeReset})`)) {
             await page.clickElement(tabSizeReset, "Reset Tab size");
             await page.waitForCondition(
@@ -4930,6 +4981,314 @@ class SceneCatalog {
                     `document.querySelector(${JSON.stringify(`${live} input[aria-label="Search shortcuts"]`)})?.value === ""`,
                     5000,
                     "shortcut search cleared",
+                );
+                await page.waitUntilIdle();
+            }),
+        ];
+    }
+
+    /**
+     * Scenes of the Appearance page, from the Shortcuts page the scenes before left: the page as it
+     * opens in light and dark, then a viewport at a time down to its end so every row shows in
+     * some scene; a switch turned and its row reset; the Tab size slider dragged part-way with the
+     * pointer still down, let go and reset; Spacing's segments and Pin layout's menu changed, then
+     * their group's Reset; More Customization opened, a viewport at a time, and closed; Reset All
+     * asked and cancelled, then asked and confirmed over a switch turned for it. Windows has no live
+     * preview of its own, since its Settings sits beside the window's live sidebar, so no scene
+     * pins one. Each scene puts back what it changed.
+     */
+    appearanceSettingsScenes() {
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const scroller = `document.querySelector(${JSON.stringify(`${live} .settings-scroll`)})`;
+        const row = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} .settings-row`)})].find((candidate) => candidate.querySelector(".settings-row-title")?.textContent?.trim() === ${JSON.stringify(title)})`;
+        const navRow = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} aside[aria-label="Settings"] nav button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const button = (title) =>
+            `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(title)})`;
+        const switchOf = (title) => `(${row(title)})?.querySelector('button[role="switch"]')`;
+        const resetOf = (title) => `(${row(title)})?.querySelector(".settings-row-reset")`;
+        const resetShown = (title) => `(() => { const reset = ${resetOf(title)}; return Boolean(reset) && !reset.inert; })()`;
+        const slider = (title) => `(${row(title)})?.querySelector('input[type="range"]')`;
+        const readout = (title) => `(${row(title)})?.querySelector(".forge-readout")?.textContent?.trim() ?? null`;
+        const segment = (title, option) =>
+            `[...((${row(title)})?.querySelectorAll('[role="radio"]') ?? [])].find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(option)})`;
+        const groupHolding = (title) => `(${row(title)})?.closest(".settings-group")`;
+        const more = `[...document.querySelectorAll(${JSON.stringify(`${live} button`)})].find((candidate) => candidate.textContent?.trim() === "More Customization")`;
+        const back = `document.querySelector(${JSON.stringify(`${live} .settings-page-header button[aria-label^="Back to "]`)})`;
+        const menuShown = `Boolean(document.querySelector('.context-menu-layer [role="menu"]'))`;
+        const sheet = `document.querySelector('.sheet-backdrop [role="alertdialog"]')`;
+        const sheetShown = `(Boolean(${sheet}) && getComputedStyle(document.querySelector('.sheet-backdrop')).opacity === "1")`;
+        // Where the held drag of Tab size rests, so the scene after it lets go there.
+        const held = { x: 0, y: 0 };
+        // A scene of this page, which ends once the page is idle and the overlay scroll bar its scrolling
+        // showed has faded, so every run captures it at rest.
+        const scene = (name, scheme, act) =>
+            new Scene(name, scheme, async (page) => {
+                await act(page);
+                await page.waitUntilIdle();
+                await delay(1500);
+            });
+
+        const appearance = {
+            async show(page) {
+                await page.clickElement(navRow("Appearance"), 'settings nav "Appearance"');
+                await page.waitForCondition(
+                    `(${navRow("Appearance")})?.getAttribute("aria-current") === "true" && Boolean(${row("Sidebar on right")})`,
+                    10_000,
+                    'settings page "Appearance" shown',
+                );
+                await appearance.scrollTo(page, 0);
+            },
+            /** Scrolls the page to `pages` viewports down, no further than its end. */
+            async scrollTo(page, pages) {
+                await page.evaluate(`(() => {
+                    const scroll = ${scroller};
+                    if (scroll) scroll.scrollTop = Math.round(scroll.clientHeight * 0.85 * ${pages});
+                })()`);
+                await page.waitUntilIdle();
+            },
+            async scrollToEnd(page) {
+                await page.evaluate(`(() => {
+                    const scroll = ${scroller};
+                    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+                })()`);
+                await page.waitUntilIdle();
+            },
+            async toggle(page, title) {
+                const was = await page.evaluate(`${switchOf(title)}?.getAttribute("aria-checked")`);
+                await page.clickElement(switchOf(title), `switch "${title}"`);
+                await page.waitForCondition(
+                    `${switchOf(title)}?.getAttribute("aria-checked") !== ${JSON.stringify(was)}`,
+                    5000,
+                    `switch "${title}" turned`,
+                );
+                await page.waitUntilIdle();
+            },
+            /** Presses the row's reset; it goes, or stays in its place hidden, once the row is back as it ships. */
+            async reset(page, title) {
+                await page.clickElement(resetOf(title), `reset "${title}"`);
+                await page.waitForCondition(`!(${resetShown(title)})`, 5000, `"${title}" back as it ships`);
+                await page.waitUntilIdle();
+            },
+            async choose(page, title, option) {
+                await page.clickElement(segment(title, option), `"${title}" segment "${option}"`);
+                await page.waitForCondition(
+                    `(${segment(title, option)})?.getAttribute("aria-checked") === "true"`,
+                    5000,
+                    `"${title}" shows "${option}"`,
+                );
+                await page.waitUntilIdle();
+            },
+            /** Closes More Customization: back to Appearance where it is a page, or folded where it opens in place. */
+            async closeMore(page) {
+                if (await page.evaluate(`Boolean(${back})`)) {
+                    await page.clickElement(back, 'button "Back to Appearance"');
+                    await page.waitForCondition(`!${back} && Boolean(${more})`, 10_000, "back on Appearance");
+                } else {
+                    await page.clickElement(more, 'button "More Customization"');
+                    await page.waitForCondition(
+                        `(${more})?.getAttribute("aria-expanded") === "false"`,
+                        5000,
+                        "More Customization folded",
+                    );
+                }
+                await appearance.scrollTo(page, 0);
+            },
+            /** Asks Reset All where the page offers it, scrolled to the page's end. */
+            async askResetAll(page) {
+                await appearance.scrollToEnd(page);
+                if (!(await page.evaluate(`Boolean(${button("Reset All…")})`))) return false;
+                await page.clickElement(button("Reset All…"), 'button "Reset All…"');
+                await page.waitForCondition(sheetShown, 5000, "Reset All asked");
+                await page.waitUntilIdle();
+                return true;
+            },
+            async answer(page, answer) {
+                await page.clickElement(`${sheet}?.querySelector('[data-answer="${answer}"]')`, `question "${answer}"`);
+                await page.waitForCondition(`!document.querySelector('.sheet-backdrop')`, 10_000, "question closed");
+                await page.waitUntilIdle();
+            },
+        };
+
+        const pageScrolls = [1, 2, 3, 4].map(
+            (pages) =>
+                scene(`settings-appearance-scrolled-${pages}`, ColorScheme.light, async (page) => {
+                    await appearance.scrollTo(page, pages);
+                }),
+        );
+        const moreScrolls = [1, 2, 3].map(
+            (pages) =>
+                scene(`settings-appearance-more-scrolled-${pages}`, ColorScheme.light, async (page) => {
+                    await appearance.scrollTo(page, pages);
+                }),
+        );
+
+        return [
+            scene("settings-appearance-page", ColorScheme.light, async (page) => {
+                await appearance.show(page);
+            }),
+
+            scene("settings-appearance-dark", ColorScheme.dark, async (page) => {
+                await page.setColorScheme(ColorScheme.dark);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "dark"`,
+                    10_000,
+                    "dark colour scheme on Appearance",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-light", ColorScheme.light, async (page) => {
+                await page.setColorScheme(ColorScheme.light);
+                await page.waitForCondition(
+                    `document.documentElement.dataset.appearance === "light"`,
+                    10_000,
+                    "light colour scheme on Appearance",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            ...pageScrolls,
+
+            scene("settings-appearance-switch-turned", ColorScheme.light, async (page) => {
+                await appearance.scrollTo(page, 0);
+                await page.evaluate(`(${row("Website colors for pins")})?.scrollIntoView({ block: "center" }) ?? true`);
+                await appearance.toggle(page, "Website colors for pins");
+                await page.waitForCondition(resetShown("Website colors for pins"), 5000, "reset offered");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-switch-reset", ColorScheme.light, async (page) => {
+                await appearance.reset(page, "Website colors for pins");
+                await page.waitForCondition(
+                    `${switchOf("Website colors for pins")}?.getAttribute("aria-checked") === "true"`,
+                    5000,
+                    "switch back on",
+                );
+            }),
+
+            scene("settings-appearance-slider-held", ColorScheme.light, async (page) => {
+                await page.evaluate(`(${row("Tab size")})?.scrollIntoView({ block: "center" }) ?? true`);
+                await page.waitUntilIdle();
+                const before = await page.evaluate(readout("Tab size"));
+                const box = await page.boundsOf(slider("Tab size"), 'slider "Tab size"');
+                const at = await page.evaluate(`(() => {
+                    const input = ${slider("Tab size")};
+                    return (input.valueAsNumber - Number(input.min)) / (Number(input.max) - Number(input.min));
+                })()`);
+                const inset = 8;
+                const x = (share) => Math.round(box.left + inset + (box.width - 2 * inset) * share);
+                held.x = x(0.75);
+                held.y = Math.round(box.top + box.height / 2);
+                await page.holdDragPoints(x(at), held.y, held.x, held.y, 16);
+                await page.waitForCondition(
+                    `(${readout("Tab size")}) !== ${JSON.stringify(before)}`,
+                    5000,
+                    'slider "Tab size" readout follows the held drag',
+                );
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-slider-released", ColorScheme.light, async (page) => {
+                await page.releasePoint(held.x, held.y);
+                await page.waitForCondition(resetShown("Tab size"), 5000, "Tab size moved off its standard");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-slider-reset", ColorScheme.light, async (page) => {
+                await appearance.reset(page, "Tab size");
+            }),
+
+            scene("settings-appearance-segment-changed", ColorScheme.light, async (page) => {
+                await page.evaluate(`(${row("Spacing")})?.scrollIntoView({ block: "center" }) ?? true`);
+                await appearance.choose(page, "Spacing", "Relaxed");
+            }),
+
+            // The menu opens on the window's menu layer; a native menu opens outside the page, where no
+            // capture sees it, so the hand-drawn page's choice is made on its select instead.
+            scene("settings-appearance-menu-open", ColorScheme.light, async (page) => {
+                const trigger = `(${row("Pin layout")})?.querySelector(".settings-select-trigger")`;
+                if (await page.evaluate(`Boolean(${trigger})`)) {
+                    await page.clickElement(trigger, 'menu "Pin layout"');
+                    await page.waitForMenu(1);
+                }
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-menu-changed", ColorScheme.light, async (page) => {
+                if (await page.evaluate(menuShown)) {
+                    const option = `[...document.querySelectorAll('.context-menu-layer [role="menuitemradio"]')].find((candidate) => candidate.textContent?.trim() === "One per row")`;
+                    await page.clickElement(option, 'option "One per row"');
+                    await page.waitForCondition(`!${menuShown}`, 5000, "menu closed");
+                } else {
+                    await page.evaluate(`(() => {
+                        const select = (${row("Pin layout")})?.querySelector("select");
+                        const option = [...(select?.options ?? [])].find((candidate) => candidate.textContent?.trim() === "One per row");
+                        if (!select || !option) return;
+                        select.value = option.value;
+                        select.dispatchEvent(new Event("change", { bubbles: true }));
+                    })()`);
+                }
+                await page.waitForCondition(resetShown("Pin layout"), 5000, '"Pin layout" changed');
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-group-reset", ColorScheme.light, async (page) => {
+                const reset = `(${groupHolding("Pin layout")})?.querySelector(".settings-group-reset")`;
+                await page.clickElement(reset, 'group "Reset"');
+                await page.waitForCondition(
+                    `!(${resetShown("Pin layout")}) && !(${resetShown("Spacing")})`,
+                    5000,
+                    "the group back as it ships",
+                );
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-more-opened", ColorScheme.light, async (page) => {
+                await appearance.scrollToEnd(page);
+                await page.clickElement(more, 'button "More Customization"');
+                await page.waitForCondition(
+                    `Boolean(${row("Stretch pins to fill the row")})`,
+                    10_000,
+                    "More Customization shown",
+                );
+                await page.evaluate(`(() => {
+                    const header = ${back};
+                    if (header) return;
+                    (${more})?.scrollIntoView({ block: "start" });
+                })()`);
+                await page.waitUntilIdle();
+            }),
+
+            ...moreScrolls,
+
+            scene("settings-appearance-more-closed", ColorScheme.light, async (page) => {
+                await appearance.closeMore(page);
+            }),
+
+            scene("settings-appearance-reset-all-asked", ColorScheme.light, async (page) => {
+                await appearance.askResetAll(page);
+            }),
+
+            scene("settings-appearance-reset-all-cancelled", ColorScheme.light, async (page) => {
+                if (await page.evaluate(`Boolean(${sheet})`)) await appearance.answer(page, "cancel");
+                await page.waitUntilIdle();
+            }),
+
+            scene("settings-appearance-reset-all-confirmed", ColorScheme.light, async (page) => {
+                await page.evaluate(`(${row("Dim unloaded tabs")})?.scrollIntoView({ block: "center" }) ?? true`);
+                await appearance.toggle(page, "Dim unloaded tabs");
+                if (await appearance.askResetAll(page)) {
+                    await appearance.answer(page, "confirm");
+                } else {
+                    await page.evaluate(`(${row("Dim unloaded tabs")})?.scrollIntoView({ block: "center" }) ?? true`);
+                    await appearance.toggle(page, "Dim unloaded tabs");
+                }
+                await page.waitForCondition(
+                    `${switchOf("Dim unloaded tabs")}?.getAttribute("aria-checked") === "true"`,
+                    5000,
+                    "everything back as it ships",
                 );
                 await page.waitUntilIdle();
             }),
