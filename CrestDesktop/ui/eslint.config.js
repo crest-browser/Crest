@@ -11,6 +11,7 @@ const TS_SOURCE_FILES = [
     "packages/core-client/src/**/*.ts",
     "packages/design/src/**/*.ts",
     "packages/contracts/src/wire.ts",
+    "packages/contracts/src/TextFormat.ts",
 ];
 
 const SVELTE_SOURCE_FILES = ["app/src/**/*.svelte"];
