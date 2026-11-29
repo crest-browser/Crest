@@ -4,6 +4,7 @@ import {
     CollapseFolder,
     type FolderState,
     ReleasePage,
+    type SelectedTabs,
     SelectionMenuAction,
     ShortcutCommand,
     ShowTab,
@@ -14,9 +15,9 @@ import {
 import type { Session } from "../../boot";
 import type { Browsing } from "../../browsing";
 import { spacePager } from "../../spaces/space-pager";
-import { droppedJustNow, type LiftItem, useSidebarLift } from "../sidebar-drag.svelte";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
+import { type Landing, SidebarLift } from "./SidebarLift.svelte";
 import type { SidebarMenus } from "./SidebarMenus";
 import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -51,8 +52,8 @@ export class SidebarInput {
     private readonly browsing: Browsing;
     private liftRevision: number | null;
 
-    /** The existing drag binding, which owns lift geometry and the drop. */
-    public readonly drag: ReturnType<typeof useSidebarLift>;
+    /** This window's prepared drag and drop. */
+    public readonly drag: SidebarLift;
 
     /** Where the rows stood before a disclosure starts. */
     public readonly motion: SidebarRowMotion;
@@ -77,25 +78,7 @@ export class SidebarInput {
         this.browsing = browsing;
         this.liftRevision = null;
         this.shaken = $state.raw<ReadonlySet<string>>(new Set());
-        this.drag = useSidebarLift(
-            session,
-            () => sidebar.spaceId ?? "",
-            () => ({
-                releasePins: (pins) => this.releasePins(pins),
-                landed: ({ leftSpace, selected, copies }) => {
-                    if (this.liftRevision === null || sidebar.selection.changedSince(this.liftRevision)) return;
-                    if (leftSpace) sidebar.selection.clear();
-                    else
-                        sidebar.selection.selectAll(
-                            selected.roots.map((row) => [
-                                row.kind.opensList
-                                    ? SidebarItem.folder(row.id)
-                                    : SidebarItem.tab(copies.get(row.id) ?? row.id),
-                            ]),
-                        );
-                },
-            }),
-        );
+        this.drag = new SidebarLift(session, sidebar, this);
         this.motion = new SidebarRowMotion(session, sidebar, this.drag);
         $effect(() => this.listen());
         $effect(() => {
@@ -116,7 +99,7 @@ export class SidebarInput {
     // #region Actions - Pressing
 
     /** Begins a drag or takes a modifier press on a selectable row. */
-    public press(item: string, liftItem: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): void {
+    public press(item: string, event: PointerEvent & { currentTarget: HTMLElement }): void {
         if (event.button !== 0) return;
         const selection = this.sidebar.selection;
         if (event.ctrlKey || event.shiftKey) {
@@ -126,6 +109,7 @@ export class SidebarInput {
         const picks = selection.pickedWith(item);
         if (!picks) selection.click(item, false, false, this.active);
         this.liftRevision = selection.revision;
+        const liftItem = SidebarItem.parts(item);
         const parts = picks?.map(SidebarItem.parts);
         this.drag.press(
             parts
@@ -143,7 +127,7 @@ export class SidebarInput {
 
     /** Whether the release activates a row, as opposed to selecting or dropping it. */
     public activates(event: MouseEvent | KeyboardEvent): boolean {
-        return !event.ctrlKey && !event.shiftKey && !droppedJustNow();
+        return !event.ctrlKey && !event.shiftKey && !this.drag.suppressesActivation;
     }
 
     /** Shows a tab and quietly selects the corresponding visible unit. */
@@ -185,19 +169,15 @@ export class SidebarInput {
         if (spaceId) void this.browsing.closeTab(spaceId, tabId);
     }
 
-    private releasePins(pins: readonly string[]): void {
+    /** Releases the pins and moves a released anchor or focus to the first remaining tab. */
+    public releasePins(pins: readonly string[], remaining: SelectedTabs): void {
         const selection = this.sidebar.selection;
         if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
         const current = selection.current;
         const release = new Set(pins.map(SidebarItem.tab));
         const items = new Set([...current.items].filter((item) => !release.has(item)));
-        const first =
-            [...items].flatMap((item) => {
-                const { id, kind } = SidebarItem.parts(item);
-                return kind.opensList
-                    ? (this.sidebar.projection?.folderMembers.get(id) ?? []).map(SidebarItem.tab)
-                    : [item];
-            })[0] ?? null;
+        const member = remaining.members[0];
+        const first = member ? SidebarItem.tab(member.id) : null;
         selection.select({
             ...current,
             items,
@@ -207,6 +187,21 @@ export class SidebarInput {
         });
         this.liftRevision = selection.revision;
         this.shaken = new Set(pins);
+    }
+
+    /** Carries the picks to the rows the lift placed if the selection stayed current. */
+    public landed({ leftSpace, selected, copies }: Landing): void {
+        const { selection } = this.sidebar;
+        if (this.liftRevision === null || selection.changedSince(this.liftRevision)) return;
+        if (leftSpace) {
+            selection.clear();
+            return;
+        }
+        selection.selectAll(
+            selected.roots.map((row) => [
+                row.kind.opensList ? SidebarItem.folder(row.id) : SidebarItem.tab(copies.get(row.id) ?? row.id),
+            ]),
+        );
     }
 
     // #endregion

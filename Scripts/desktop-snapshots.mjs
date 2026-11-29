@@ -3318,7 +3318,11 @@ class SceneCatalog {
                     tab(second, "lifted"),
                     activate(first),
                 ]);
-                await settled(page, `Boolean(${tabRow(second)})`, "lift and anchor rows");
+                await settled(
+                    page,
+                    `Boolean(${tabRow(second)}) && Boolean(document.querySelector('[data-space-content="${spaceId}"].live'))`,
+                    "lift and anchor rows in the shown Space",
+                );
                 await page.evaluate("globalThis.crestAnswerDelay.hold()");
                 try {
                     await dragBetween(page, tabRow(second), tabRow(first));

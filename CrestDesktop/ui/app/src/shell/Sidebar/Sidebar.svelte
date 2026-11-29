@@ -176,7 +176,7 @@
 
     const liftedFolders = $derived.by(() => {
         const carried = lift?.item.carried;
-        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind === "folder" ? [lift.item.id] : []);
+        const found = new Set<string>(carried ? carried.folderIds : lift?.item.kind.opensList ? [lift.item.id] : []);
         if (found.size > 0) {
             for (let grew = true; grew;) {
                 grew = false;
@@ -192,13 +192,12 @@
     });
     const isLifted = (tabId: string) => {
         const carried = lift?.item.carried;
-        return carried ? carried.tabIds.includes(tabId) : lift?.item.kind === "tab" && lift.item.id === tabId;
+        return carried ? carried.tabIds.includes(tabId) : !!lift && !lift.item.kind.opensList && lift.item.id === tabId;
     };
     const gapAt = (section: TabPlacement, folderId: string | null, beforeRow: string | null) =>
-        lift?.aim?.kind === "list" &&
-        lift.aim.section === section &&
-        lift.aim.folderId === folderId &&
-        lift.aim.gapBefore === beforeRow;
+        lift?.aim?.gap?.section === section &&
+        lift.aim.gap.folderId === folderId &&
+        lift.aim.gap.beforeRowId === beforeRow;
     const toggleSavedTabs = (pageSpace: SpaceState) => {
         input.motion.prepare();
         void session.core.send(
@@ -327,10 +326,8 @@
                             held={view.live && owner.selection.contains(SidebarItem.folder(folder.id))}
                             lifted={view.liftedFolders.has(folder.id)}
                             {insertsBefore}
-                            aimedInto={view.lift?.aim?.kind === "folder" && view.lift.aim.folderId === folder.id}
-                            onPress={(event) =>
-                                !renamesFolder &&
-                                input.press(SidebarItem.folder(folder.id), { kind: "folder", id: folder.id }, event)}
+                            aimedInto={view.lift?.aim?.folderId === folder.id}
+                            onPress={(event) => !renamesFolder && input.press(SidebarItem.folder(folder.id), event)}
                             onToggle={(event) => {
                                 if (!input.activates(event)) return;
                                 owner.selectFolder(folder.id);
@@ -380,10 +377,8 @@
                                 lifted={view.isLifted(tab.id)}
                                 elements={owner.elements}
                                 insertsBefore={insertsBefore && !row.kind.groupsTabs}
-                                aimedAround={view.lift?.aim?.kind === "aroundTab" && view.lift.aim.tabId === tab.id}
-                                onPress={(event) =>
-                                    !renamesTab &&
-                                    input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event)}
+                                aimedAround={view.lift?.aim?.tabId === tab.id}
+                                onPress={(event) => !renamesTab && input.press(SidebarItem.tab(tab.id), event)}
                                 onSelect={(event) => input.activates(event) && input.activate(tab.id)}
                                 onClose={() => input.close(tab.id)}
                                 onMiddleClick={() => input.middleClick(tab, pagesByTab.get(tab.id))}
@@ -457,8 +452,7 @@
                         data-before-tab={tab.id}
                         {@attach owner.elements.mount(SidebarItem.tab(tab.id))}
                         aria-selected={view.live && owner.selection.contains(SidebarItem.tab(tab.id))}
-                        onpointerdown={(event) =>
-                            input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event)}
+                        onpointerdown={(event) => input.press(SidebarItem.tab(tab.id), event)}
                         onclick={(event) => input.activates(event) && input.activate(tab.id)}
                         onauxclick={(event) => event.button === 1 && input.middleClick(tab, pagesByTab.get(tab.id))}
                         oncontextmenu={(event) => menus.tab(event, space.id, tab.id)}
@@ -682,9 +676,9 @@
         <LiftPreview
             {session}
             {lift}
-            tab={lift.item.kind === "tab" ? tabs.get(lift.item.id) : undefined}
-            folder={lift.item.kind === "folder" ? folders.get(lift.item.id) : undefined}
-            pageId={lift.item.kind === "tab" ? (pagesByTab.get(lift.item.id) ?? null) : null}
+            tab={!lift.item.kind.opensList ? tabs.get(lift.item.id) : undefined}
+            folder={lift.item.kind.opensList ? folders.get(lift.item.id) : undefined}
+            pageId={!lift.item.kind.opensList ? (pagesByTab.get(lift.item.id) ?? null) : null}
         />
     {/if}
 </aside>
@@ -722,7 +716,7 @@
                 aimedAround={false}
                 onPress={(event) => {
                     if (!owner.elements.row(SidebarItem.tab(tab.id))) {
-                        input.press(SidebarItem.tab(tab.id), { kind: "tab", id: tab.id }, event);
+                        input.press(SidebarItem.tab(tab.id), event);
                     }
                 }}
                 onSelect={(event) => {

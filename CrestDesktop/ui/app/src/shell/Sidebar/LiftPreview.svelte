@@ -3,7 +3,7 @@
 
     import type { Session } from "../../boot";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { Lift } from "../sidebar-drag.svelte";
+    import type { Lift } from "./SidebarLift.svelte";
     import TabIcon from "./TabIcon.svelte";
 
     /**
@@ -25,12 +25,10 @@
         pageId: string | null;
     } = $props();
 
-    const tile = $derived(
-        tab?.placement === TabPlacement.pinned && lift.aim?.kind === "list" && lift.aim.section === TabPlacement.pinned,
-    );
+    const tile = $derived(tab?.placement === TabPlacement.pinned && lift.aim?.gap?.section === TabPlacement.pinned);
     // Over the page area the row becomes the page card it would be, as the
     // Mac's preview does: 240 by 160, the icon large over the title.
-    const card = $derived(lift.aim?.kind === "split");
+    const card = $derived(!!lift.aim?.split);
     const width = $derived(card ? 240 : tile ? 52 : Math.min(364, Math.max(220, lift.width)));
     const height = $derived(card ? 160 : tile ? 52 : 40);
     const left = $derived(lift.pointer.x - (card ? width / 2 : Math.min(lift.grab.x, width)));

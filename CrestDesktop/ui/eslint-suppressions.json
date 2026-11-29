@@ -739,11 +739,6 @@
       "count": 1
     }
   },
-  "app/src/shell/Sidebar/LiftPreview.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    }
-  },
   "app/src/shell/Sidebar/PageAddress.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -774,7 +769,7 @@
       "count": 11
     },
     "crest/no-string-comparison": {
-      "count": 11
+      "count": 3
     },
     "crest/thin-component": {
       "count": 21
@@ -1180,26 +1175,6 @@
     },
     "crest/no-module-functions": {
       "count": 8
-    }
-  },
-  "app/src/shell/sidebar-drag.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 25
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 9
-    },
-    "crest/no-module-functions": {
-      "count": 11
-    },
-    "crest/no-string-comparison": {
-      "count": 15
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 4
     }
   },
   "app/src/shell/sidebar-layout.ts": {

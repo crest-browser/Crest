@@ -5,8 +5,9 @@ import { motion } from "@crest/design";
 import type { Session } from "../../boot";
 import { reducesMotion, timed } from "../../motion";
 import { useCoreVersion } from "../../use-core";
-import { layoutOf, type useSidebarLift } from "../sidebar-drag.svelte";
 import { rowPlacement } from "../sidebar-layout";
+import type { SidebarLift } from "./SidebarLift.svelte";
+import { SidebarLiftGeometry } from "./SidebarLiftGeometry";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
 /** The sidebar's row measurement and disclosure motion. */
@@ -14,16 +15,16 @@ export class SidebarRowMotion {
     // #region Variables
 
     private readonly sidebar: WindowSidebar;
-    private readonly lift: ReturnType<typeof useSidebarLift>;
-    private disclosed: ReturnType<typeof layoutOf> | null;
-    private last: ReturnType<typeof layoutOf> | null;
+    private readonly lift: SidebarLift;
+    private disclosed: ReturnType<typeof SidebarLiftGeometry.layoutOf> | null;
+    private last: ReturnType<typeof SidebarLiftGeometry.layoutOf> | null;
 
     // #endregion
 
     // #region Constructors
 
     /** Measures the window's sidebar as its published rows move. */
-    public constructor(session: Session, sidebar: WindowSidebar, lift: ReturnType<typeof useSidebarLift>) {
+    public constructor(session: Session, sidebar: WindowSidebar, lift: SidebarLift) {
         this.sidebar = sidebar;
         this.lift = lift;
         this.disclosed = null;
@@ -51,9 +52,9 @@ export class SidebarRowMotion {
         this.disclosed = this.layout();
     }
 
-    private layout(): ReturnType<typeof layoutOf> {
+    private layout(): ReturnType<typeof SidebarLiftGeometry.layoutOf> {
         const aside = this.sidebar.element;
-        return layoutOf(aside?.querySelector(".space-page:not([aria-hidden])") ?? aside);
+        return SidebarLiftGeometry.layoutOf(aside?.querySelector(".space-page:not([aria-hidden])") ?? aside);
     }
 
     private update(): void {

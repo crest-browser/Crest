@@ -2197,7 +2197,7 @@ button {
 }
 
 /* Rows a lift moves aside to make room ease there on the Mac's dragSource
-   spring (sidebar-drag.svelte.ts's makeRoom sets their translate). */
+   spring (SidebarLift's makeRoom sets their translate). */
 .current-tabs-divider,
 .practice-saved-caption {
     transition: translate var(--crest-drag-source-duration) var(--crest-drag-source-easing);
