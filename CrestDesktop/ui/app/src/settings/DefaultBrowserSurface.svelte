@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { DefaultBrowserCheck } from "../default-browser";
+    import type { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
     import DefaultBrowserRow from "./DefaultBrowserRow.svelte";
 
     /** General's default browser row, which the core leaves to the platform (`SettingsSurface.defaultBrowser`). */

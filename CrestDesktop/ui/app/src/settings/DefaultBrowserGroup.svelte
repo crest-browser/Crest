@@ -1,8 +1,9 @@
 <script lang="ts">
-    import type { ShellTransport } from "@crest/core-client";
+    import { DefaultBrowserLabel } from "@crest/contracts";
 
-    import { DefaultBrowserCheck, useDefaultBrowserCheck } from "../default-browser";
+    import type { Session } from "../boot";
     import { Group } from "./controls";
+    import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
     import DefaultBrowserRow from "./DefaultBrowserRow.svelte";
 
     /**
@@ -10,13 +11,11 @@
      * default browser, and why the system could not say beneath it. Setup's
      * last step shows it under its heading.
      */
-    let { shell, title }: { shell: ShellTransport | null; title?: string } = $props();
+    let { session, title }: { session: Session; title?: string } = $props();
 
-    const check = $derived(new DefaultBrowserCheck(shell));
-    const status = $derived(useDefaultBrowserCheck(check).status);
-    const isChecking = $derived(useDefaultBrowserCheck(check).isChecking);
+    const check = $derived(DefaultBrowserCheck.of(session));
 </script>
 
-<Group {title} footer={!isChecking && status.message ? status.message : undefined}>
-    <DefaultBrowserRow {check} title="Default browser" />
+<Group {title} footer={check.detail ?? undefined}>
+    <DefaultBrowserRow {check} title={DefaultBrowserLabel.defaultBrowser.text} />
 </Group>

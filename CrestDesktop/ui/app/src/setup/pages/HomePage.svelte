@@ -24,7 +24,7 @@
 
 <div class="setup-page-content">
     <h2 class="setup-page-heading">Make It Home</h2>
-    <DefaultBrowserGroup shell={session.shell} />
+    <DefaultBrowserGroup {session} />
     {#if catalog}
         <Group title="Search">
             <Row title="Search with" htmlFor={searchId}>

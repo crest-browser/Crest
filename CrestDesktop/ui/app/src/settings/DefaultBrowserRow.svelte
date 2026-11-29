@@ -1,42 +1,41 @@
 <script lang="ts">
-    import { type DefaultBrowserCheck, useDefaultBrowserCheck } from "../default-browser";
+    import { DefaultBrowserLabel } from "@crest/contracts";
+
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";
+    import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 
     /**
      * BrowserDefaultBrowserSection's row, as Windows offers it:
-     * DefaultBrowserCheck's status, Open Settings… while Crest isn't the
-     * default, and Check Again.
+     * DefaultBrowserCheck's status, the way to make Crest the default the core
+     * offers while it would help, and Check Again.
      */
     let { check, title }: { check: DefaultBrowserCheck; title: string } = $props();
-
-    const status = $derived(useDefaultBrowserCheck(check).status);
-    const isChecking = $derived(useDefaultBrowserCheck(check).isChecking);
 </script>
 
 <Row {title}>
     <span class="settings-buttons default-browser-control">
-        {#if isChecking}
+        {#if check.isChecking}
             <span class="default-browser-status quiet" data-testid="default-browser-status">
                 <span class="settings-progress" aria-hidden="true"></span>
-                Checking…
+                {DefaultBrowserLabel.checking.text}
             </span>
         {:else}
-            <span class={["default-browser-status", status.tone]} data-testid="default-browser-status">
-                <SymbolIcon name={status.symbol} size={14} />
-                {status.title}
+            <span class={["default-browser-status", check.tone]} data-testid="default-browser-status">
+                <SymbolIcon name={check.reading.symbol} size={14} />
+                {check.reading.title}
             </span>
         {/if}
-        {#if status.offersSettings}
-            <Button onClick={() => check.openSettings()} disabled={!check.canOpenSettings}>Open Settings…</Button>
+        {#if check.request}
+            <Button onClick={() => check.requestDefault()} disabled={!check.canRequest}>{check.request.title}</Button>
         {/if}
         <button
             type="button"
             class="settings-icon-button"
-            title="Check Again"
-            aria-label="Check Again"
-            data-testid="check-default-browser-status"
-            disabled={isChecking}
+            title={DefaultBrowserLabel.checkAgain.text}
+            aria-label={DefaultBrowserLabel.checkAgain.text}
+            data-testid={DefaultBrowserCheck.checkAgainIdentifier}
+            disabled={check.isChecking}
             onclick={() => void check.refresh()}
         >
             <SymbolIcon name="arrow.clockwise" size={13} />

@@ -1,4 +1,4 @@
-import { type DefaultBrowserCheck, useDefaultBrowserCheck } from "../default-browser";
+import type { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import type { SettingsRowFootnote } from "./SettingsControlView";
 
 /**
@@ -11,8 +11,7 @@ export class DefaultBrowserFootnote implements SettingsRowFootnote {
     private readonly check: DefaultBrowserCheck;
 
     public get text(): string | null {
-        const check = useDefaultBrowserCheck(this.check);
-        return check.isChecking ? null : check.status.message;
+        return this.check.detail;
     }
 
     // #endregion

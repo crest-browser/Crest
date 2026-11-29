@@ -7,7 +7,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
-import { DefaultBrowserCheck } from "../default-browser";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { AddressBarPlacementCards } from "./AddressBarPlacementCards";
 import { AppearanceAccent } from "./AppearanceAccent";
@@ -17,6 +16,7 @@ import AppIdentitySurface from "./AppIdentitySurface.svelte";
 import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
 import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
 import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
+import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
 import { DefaultBrowserFootnote } from "./DefaultBrowserFootnote";
 import DefaultBrowserSurface from "./DefaultBrowserSurface.svelte";
 import EngineFeatureFlagsSurface from "./EngineFeatureFlagsSurface.svelte";
@@ -80,7 +80,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.menus = menus;
         this.commits = commits;
         this.spaceOf = spaceOf;
-        this.defaultBrowserCheck = new DefaultBrowserCheck(session.shell ?? session.engine?.shellStandIn ?? null);
+        this.defaultBrowserCheck = DefaultBrowserCheck.of(session);
         this.routes = new LinkRoutes(session);
         this.paletteSectionList = new PaletteSections(session);
         this.filterLists = new FilterListsModel(session);

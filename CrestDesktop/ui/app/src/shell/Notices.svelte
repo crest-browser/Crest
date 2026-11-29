@@ -1,35 +1,10 @@
-<script lang="ts" module>
-    import { unavailableNotice, type WindowNotice } from "../notices";
-
-    interface ShownNotice extends WindowNotice {
-        readonly id: number;
-    }
-
-    /**
-     * What the shell reports in Chromium's name: what a feature Crest does not
-     * offer here would have shown (UnavailableFeature in crest_desktop_host.h, in
-     * its order), with the Mac's own words for each.
-     */
-    const unavailable: readonly (readonly [message: string, symbol: string])[] = [
-        ["Autofill is not connected in Crest yet.", "person"],
-        ["Payment autofill is not available in Crest yet.", "creditcard"],
-        ["Address autofill is not available in Crest yet.", "person.text.rectangle"],
-        ["Autofill with AI is not available in Crest yet.", "sparkles"],
-        ["Profiles are not available in Crest yet.", "person.crop.circle"],
-        ["The eye dropper is not available in Crest yet.", "eyedropper"],
-        ["Caret browsing is not available in Crest yet.", "text.cursor"],
-        ["This private browsing option is not available in Crest yet.", "eye.slash"],
-        ["Chrome Labs is not available in Crest.", "flask"],
-        ["Translating a selection is not available in Crest yet.", "translate"],
-    ];
-</script>
-
 <script lang="ts">
-    import type { ShellTransport } from "@crest/core-client";
+    import { UnavailableFeatureNotice } from "@crest/contracts";
+    import type { CrestCore, ShellTransport } from "@crest/core-client";
     import { motion as tokens } from "@crest/design";
 
     import { presence, type Timing } from "../motion";
-    import { noticeDuration, notices } from "../notices";
+    import { noticeDuration, notices, type WindowNotice } from "../notices";
     import SymbolIcon from "../SymbolIcon.svelte";
 
     /**
@@ -38,9 +13,10 @@
      * still showing, each going by itself once it has been up long enough to
      * read.
      */
-    let { shell }: { shell: Pick<ShellTransport, "onNotice" | "onUnavailable"> | null } = $props();
+    let { shell, core }: { shell: Pick<ShellTransport, "onNotice" | "onUnavailable"> | null; core: CrestCore } =
+        $props();
 
-    let notice = $state<ShownNotice | null>(null);
+    let notice = $state<(WindowNotice & { readonly id: number }) | null>(null);
     let next = 0;
 
     $effect(() => {
@@ -55,10 +31,11 @@
         if (!transport) return stop;
         transport.onNotice = (message, kind) =>
             show({ message, symbol: kind === "link" ? "link" : "checkmark.circle.fill" });
-        transport.onUnavailable = (feature) => {
-            const [message, symbol] = unavailable[feature] ?? [unavailableNotice.message, unavailableNotice.symbol];
-            show({ message, symbol });
-        };
+        // The core names the feature the shell numbers, and has general words for a number it does not know.
+        transport.onUnavailable = (feature) =>
+            void core
+                .query(UnavailableFeatureNotice({ feature }))
+                .then(({ notice: unavailable }) => show({ message: unavailable.text, symbol: unavailable.symbol }));
         return () => {
             stop();
             transport.onNotice = undefined;
