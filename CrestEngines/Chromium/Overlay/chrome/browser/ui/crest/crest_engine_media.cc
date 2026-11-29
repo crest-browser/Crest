@@ -5,6 +5,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdlib>
+#include <functional>
 #include <numbers>
 #include <utility>
 
@@ -428,7 +429,7 @@ void PageMedia::DocumentChanged() {
   playing_videos_.clear();
   played_before_hidden_ = false;
   last_started_video_.reset();
-  video_before_hidden_.reset();
+  videos_before_hidden_.clear();
   hold_.Stop();
   previewed_.reset();
   playing_players_.clear();
@@ -448,30 +449,22 @@ void PageMedia::AddressChanged() {
 
 void PageMedia::VisibilityChanged(bool visible) {
   played_before_hidden_ = !visible && !playing_videos_.empty();
-  video_before_hidden_.reset();
+  videos_before_hidden_.clear();
   if (!visible) {
-    video_before_hidden_ = PlayingVideo();
+    videos_before_hidden_ = PlayingVideos();
     hidden_at_ = base::TimeTicks::Now();
   }
 }
 
-std::optional<content::MediaPlayerId> PageMedia::PlayingVideo() const {
+std::vector<content::MediaPlayerId> PageMedia::PlayingVideos() const {
   const auto sounds = [this](const content::MediaPlayerId& id) {
     return sounding_.contains(id) && !muted_.contains(id);
   };
-  if (last_started_video_ && playing_videos_.contains(*last_started_video_) && sounds(*last_started_video_)) {
-    return last_started_video_;
-  }
-  if (auto with_sound = std::ranges::find_if(playing_videos_, sounds); with_sound != playing_videos_.end()) {
-    return *with_sound;
-  }
-  if (last_started_video_ && playing_videos_.contains(*last_started_video_)) {
-    return last_started_video_;
-  }
-  if (!playing_videos_.empty()) {
-    return *playing_videos_.begin();
-  }
-  return std::nullopt;
+  std::vector<content::MediaPlayerId> videos(playing_videos_.begin(), playing_videos_.end());
+  std::ranges::stable_sort(videos, std::ranges::greater{}, [&](const content::MediaPlayerId& id) {
+    return std::pair(sounds(id), id == last_started_video_);
+  });
+  return videos;
 }
 
 void PageMedia::PictureInPictureChanged(bool active) {
@@ -517,10 +510,10 @@ bool PageMedia::ReturnsFromPictureInPicture() const {
 // page has not muted it. A page that floats its own picture, as a call floats
 // its document, handles the session's action itself and decides. A video that
 // plays without sound, or in a muted tab, never joins the session; when muted
-// video may float, the video playing now floats instead (one with sound first,
-// then the one that started last, or another still playing), or the one that
-// played as the page left the screen, and only when its page allows it and has
-// not paused it itself.
+// video may float, the first video playing now that its page allows floats
+// instead (one with sound first, then the one that started last), or else the
+// first that played as the page left the screen, as long as the page has not
+// paused it itself.
 bool PageMedia::EnterPictureInPicture(bool includes_muted) {
   if (contents_->HasPictureInPictureVideo() || contents_->HasPictureInPictureDocument()) {
     return false;
@@ -534,14 +527,17 @@ bool PageMedia::EnterPictureInPicture(bool includes_muted) {
     return false;
   }
   // The engine pauses a muted video as its page hides and resumes it as it
-  // enters Picture in Picture, so the video that still played as the page
-  // left the screen floats for an entry that follows that departure; one
-  // paused since stays.
-  std::optional<content::MediaPlayerId> video = PlayingVideo();
-  if (!video && video_before_hidden_ && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
-    video = video_before_hidden_;
+  // enters Picture in Picture, so the videos that still played as the page
+  // left the screen float for an entry that follows that departure; one the
+  // page paused since stays.
+  std::vector<content::MediaPlayerId> videos = PlayingVideos();
+  if (videos.empty() && base::TimeTicks::Now() - hidden_at_ < kHiddenDepartureWindow) {
+    videos = videos_before_hidden_;
   }
-  return video && content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, *video);
+  // The first its page allows floats.
+  return std::ranges::any_of(videos, [this](const content::MediaPlayerId& id) {
+    return content::VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(contents_, id);
+  });
 }
 
 bool PageMedia::SessionFloats(bool includes_muted) const {

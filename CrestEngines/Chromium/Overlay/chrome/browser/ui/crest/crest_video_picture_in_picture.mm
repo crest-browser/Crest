@@ -340,6 +340,14 @@ class SystemVideoPictureInPictureWindow final
   }
 
   void SetPlaybackState(PlaybackState state) override {
+    // A pending seek target moves on only while the video plays, so it takes
+    // the time played so far before playback starts or stops.
+    if (seek_target_) {
+      const base::TimeTicks now = base::TimeTicks::Now();
+      const double rate = is_playing_ ? position_->playback_rate() : 0;
+      seek_target_ = *seek_target_ + (now - seek_target_at_) * rate;
+      seek_target_at_ = now;
+    }
     is_playing_ = state == kPlaying;
     [presenter_ setPlaying:is_playing_];
     ReportPlaybackState();
