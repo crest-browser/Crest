@@ -520,6 +520,7 @@ public sealed class ContractGeneratorTests {
     [InlineData(typeof(RefreshedByAbstractChangeQuery), "concrete Change")]
     [InlineData(typeof(RefreshedByDuplicateQuery), "more than once")]
     [InlineData(typeof(RefreshedByEmptyQuery), "at least one Change")]
+    [InlineData(typeof(RefreshedByStandaloneQuery), "standalone query")]
     public void RefreshedByValidationRejectsMisuses(Type invalidType, string expectedFragment) {
         var error = Assert.Throws<ContractSchemaException>(() => ContractSchema.Load([
             invalidType,
@@ -531,12 +532,13 @@ public sealed class ContractGeneratorTests {
     }
 
     [Fact]
-    public void TypeScriptEmitsFrozenQueryRefreshedByTableForDeclaredAndUndeclaredQueries() {
+    public void TypeScriptEmitsFrozenQueryRefreshedByTableForDeclaredUndeclaredAndStandaloneQueries() {
         var schema = ContractSchema.Load([
             typeof(SampleRefreshChangeA),
             typeof(SampleRefreshChangeB),
             typeof(SampleDeclaredQuery),
-            typeof(SampleUndeclaredQuery)
+            typeof(SampleUndeclaredQuery),
+            typeof(SampleStandaloneQuery)
         ]);
 
         string ts = TypeScriptEmitter.Emit(schema);
@@ -546,6 +548,7 @@ public sealed class ContractGeneratorTests {
         Assert.Contains("Object.freeze({", table, StringComparison.Ordinal);
         Assert.Contains("SampleDeclaredQuery: Object.freeze({ SampleRefreshChangeA: true, SampleRefreshChangeB: true }),",
             table, StringComparison.Ordinal);
+        Assert.Contains("SampleStandaloneQuery: Object.freeze({}),", table, StringComparison.Ordinal);
         Assert.Contains("SampleUndeclaredQuery: null,", table, StringComparison.Ordinal);
 
         string lookup = Slice(ts, "export function isQueryRefreshedBy(query: Query, change: Change): boolean", "\n}\n");

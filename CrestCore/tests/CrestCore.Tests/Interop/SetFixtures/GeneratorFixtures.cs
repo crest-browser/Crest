@@ -708,6 +708,23 @@ public sealed record SampleUndeclaredQuery() : Query<int> {
     #endregion
 }
 
+public sealed record SampleStandaloneQuery() : StandaloneQuery<int> {
+    #region Actions - Answering
+
+    internal override int Answer(StandaloneContext context) => throw new NotSupportedException();
+
+    #endregion
+}
+
+[RefreshedBy(typeof(SampleRefreshChangeA))]
+public sealed record RefreshedByStandaloneQuery() : StandaloneQuery<int> {
+    #region Actions - Answering
+
+    internal override int Answer(StandaloneContext context) => throw new NotSupportedException();
+
+    #endregion
+}
+
 [RefreshedBy(typeof(SampleRefreshChangeA))]
 public sealed record RefreshedByIntent() : Intent {
     #region Actions - Routing

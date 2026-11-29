@@ -242,12 +242,14 @@ internal static class TypeScriptEmitter {
     }
 
     /// Emits a frozen table mapping each query to the changes declared by its
-    /// `[RefreshedBy]` attribute (or null when undeclared) and a function
-    /// answering whether a given change refreshes a given query.
+    /// `[RefreshedBy]` attribute, an empty object for standalone queries
+    /// (refreshed by no change), or null for undeclared app queries (refreshed
+    /// by every change), and a function answering whether a given change
+    /// refreshes a given query.
     private static void EmitQueryRefreshedBy(StringBuilder code, ContractSchema schema) {
         var queries = schema.Members(ContractRoot.Query);
         if (queries.Count == 0) {
-            code.Append("\n/** Whether `change` can alter the answer to `query`; true for every change when `query` declares nothing. */\n");
+            code.Append("\n/** Whether `change` can alter the answer to `query`; false for standalone queries and true for undeclared app queries. */\n");
             code.Append("export function isQueryRefreshedBy(_query: Query, _change: Change): boolean {\n");
             code.Append("    return true;\n}\n");
             return;
@@ -256,13 +258,15 @@ internal static class TypeScriptEmitter {
         foreach (var query in queries) {
             if (schema.RefreshedBy(query) is { } changes) {
                 string entries = string.Join(", ", changes.Select(change => $"{change.Name}: true"));
-                code.Append($"    {query.Name}: Object.freeze({{ {entries} }}),\n");
+                code.Append(changes.Count == 0
+                    ? $"    {query.Name}: Object.freeze({{}}),\n"
+                    : $"    {query.Name}: Object.freeze({{ {entries} }}),\n");
             } else {
                 code.Append($"    {query.Name}: null,\n");
             }
         }
         code.Append("});\n");
-        code.Append("/** Whether `change` can alter the answer to `query`; true for every change when `query` declares nothing. */\n");
+        code.Append("/** Whether `change` can alter the answer to `query`; false for standalone queries and true for undeclared app queries. */\n");
         code.Append("export function isQueryRefreshedBy(query: Query, change: Change): boolean {\n");
         code.Append("    const changes = Object.hasOwn(queryRefreshedBy, query.$kind) ? queryRefreshedBy[query.$kind] : null;\n");
         code.Append("    return changes === null || Object.hasOwn(changes, change.$kind);\n}\n");

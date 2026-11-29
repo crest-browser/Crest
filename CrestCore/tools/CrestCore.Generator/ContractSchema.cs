@@ -1172,8 +1172,10 @@ internal sealed class ContractSchema {
     }
 
     /// Validates `[RefreshedBy]` on every type in the schema: only concrete
-    /// `Query` records may declare it, and each must list one or more distinct
-    /// concrete `Change` records from this schema.
+    /// app `Query` records may declare it, and each must list one or more
+    /// distinct concrete `Change` records from this schema. Standalone queries
+    /// read no app state, so they record an empty refresh set and reject
+    /// `[RefreshedBy]`.
     private void ValidateRefreshedBy() {
         var queryTypes = roots[ContractRoot.Query].Select(member => member.Record.Type).ToHashSet();
         if (records.Keys.FirstOrDefault(type => type.IsDefined(typeof(RefreshedByAttribute), false) && !queryTypes.Contains(type))
@@ -1187,7 +1189,15 @@ internal sealed class ContractSchema {
 
         var changesByType = roots[ContractRoot.Change].ToDictionary(member => member.Record.Type);
         foreach (var query in roots[ContractRoot.Query]) {
-            if (query.Record.Type.GetCustomAttribute<RefreshedByAttribute>(inherit: false) is not { } attribute) continue;
+            bool isStandalone = IsStandaloneQuery(query.Record.Type);
+            if (query.Record.Type.GetCustomAttribute<RefreshedByAttribute>(inherit: false) is not { } attribute) {
+                if (isStandalone) refreshedBy[query.Record.Type] = [];
+                continue;
+            }
+            if (isStandalone) {
+                throw new ContractSchemaException(
+                    $"{query.Name}: [RefreshedBy] cannot be declared on a standalone query, which reads no app state and is refreshed by no change.");
+            }
             if (attribute.Changes.Count == 0)
                 throw new ContractSchemaException($"{query.Name}: [RefreshedBy] must list at least one Change type.");
             var seen = new HashSet<Type>();
@@ -1204,6 +1214,13 @@ internal sealed class ContractSchema {
             listed.Sort((left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
             refreshedBy[query.Record.Type] = listed;
         }
+    }
+
+    /// Whether `type` derives from `StandaloneQuery<>`.
+    private static bool IsStandaloneQuery(Type type) {
+        for (var current = type.BaseType; current is not null; current = current.BaseType)
+            if (current.IsGenericType && current.GetGenericTypeDefinition() == typeof(StandaloneQuery<>)) return true;
+        return false;
     }
 
     /// Resolves and validates every `[ContractUnion(ResolvesToText = true)]`
@@ -1566,8 +1583,9 @@ internal sealed class ContractSchema {
     public IReadOnlyList<TextCase> TextCases(ContractRoot root) => textCases[root];
 
     /// The concrete `Change` members that can alter `query`'s answer, in ordinal
-    /// name order, or null when `query` declares no `[RefreshedBy]` (meaning
-    /// every change refreshes it).
+    /// name order, an empty list for a standalone query (refreshed by no change),
+    /// or null for an app query that declares no `[RefreshedBy]` (refreshed by
+    /// every change).
     public IReadOnlyList<ContractMember>? RefreshedBy(ContractMember query) {
         ArgumentNullException.ThrowIfNull(query);
         return refreshedBy.GetValueOrDefault(query.Record.Type);
