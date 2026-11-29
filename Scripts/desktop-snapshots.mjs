@@ -3281,6 +3281,21 @@ class SceneCatalog {
                 tab(first, "find-fixture", { shows: true }),
             ]);
             await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
+            await page.callInSession(`({core, workspaceId}) => new Promise((resolve, reject) => {
+                const ready = () => [...core.state.pages.values()].some((page) =>
+                    page.workspaceId === workspaceId && page.live.url === "https://find-fixture.crest.test/");
+                if (ready()) return resolve();
+                const stop = core.state.subscribe(() => {
+                    if (!ready()) return;
+                    clearTimeout(timeout);
+                    stop();
+                    resolve();
+                });
+                const timeout = setTimeout(() => {
+                    stop();
+                    reject(new Error("The find fixture's document did not commit."));
+                }, 10000);
+            })`);
             await page.focusWindow();
             await page.press(KeySpec.ctrlF);
             await settled(page, `document.activeElement?.matches(".find-bar input")`, "find field focused");
