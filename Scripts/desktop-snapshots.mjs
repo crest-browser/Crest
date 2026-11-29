@@ -833,6 +833,8 @@ class HeadlessBrowser {
         this.child = spawn(
             this.executablePath,
             [
+                // Keep the settled preview's translucent layers on one raster path.
+                "--disable-gpu",
                 "--headless=new",
                 "--window-size=1440,900",
                 "--force-device-scale-factor=1",
