@@ -51,12 +51,14 @@ final class BrowserAgentSignInTests: XCTestCase {
         let (tab, page, fields) = try await openSignInPage(fixture)
         let arguments: [String: AgentJSON] = ["tab": .string(tab.uuidString), "uid": .string(fields.password)]
 
+        // Every refusal before the person is asked is the same answer, which
+        // tells the agent nothing, such as whether a login is saved.
         // Off until the person turns it on.
-        await assertRefused(fixture, arguments, .signInOff)
+        await assertRefused(fixture, arguments, .signInUnavailable)
         try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
         // A page-world script could read a filled password.
         try fixture.core.send(SetAgentScripts(runsScripts: true))
-        await assertRefused(fixture, arguments, .signInWithScripts)
+        await assertRefused(fixture, arguments, .signInUnavailable)
         try fixture.core.send(SetAgentScripts(runsScripts: false))
 
         // A login another Space keeps is never offered.
@@ -65,18 +67,19 @@ final class BrowserAgentSignInTests: XCTestCase {
         let url = try XCTUnwrap(URL(string: Self.address))
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: other.id)
-        await assertRefused(fixture, arguments, .noSavedLogin)
+        await assertRefused(fixture, arguments, .signInUnavailable)
         try await browser.saveCredential(
             username: Self.username, password: Self.password, for: url, in: fixture.space.id)
 
         // A button is no field of the form.
-        await assertRefused(fixture, ["tab": .string(tab.uuidString), "uid": .string(fields.button)], .notSignInField)
+        await assertRefused(
+            fixture, ["tab": .string(tab.uuidString), "uid": .string(fields.button)], .signInUnavailable)
 
         // Crest Passwords off for the Space.
         var preferences = fixture.space.settings.credentialPreferences
         preferences.isEnabled = false
         browser.updateCredentialPreferences(preferences, in: fixture.space.id)
-        await assertRefused(fixture, arguments, .passwordsOff)
+        await assertRefused(fixture, arguments, .signInUnavailable)
         preferences.isEnabled = true
         browser.updateCredentialPreferences(preferences, in: fixture.space.id)
 
@@ -118,7 +121,7 @@ final class BrowserAgentSignInTests: XCTestCase {
         ] {
             let field = try await show(document, in: page, tab: tab, fixture)
             await assertRefused(
-                fixture, ["tab": .string(tab.uuidString), "uid": .string(field)], .formSendsElsewhere)
+                fixture, ["tab": .string(tab.uuidString), "uid": .string(field)], .signInUnavailable)
         }
         XCTAssertEqual(fixture.answers.signIns.count, 1, "No form that sends the password elsewhere asks the person.")
     }

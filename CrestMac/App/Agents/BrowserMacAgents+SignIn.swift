@@ -48,9 +48,14 @@ extension BrowserMacAgents {
 
     func fillCredential(_ call: BrowserAgentCall) async throws(BrowserAgentFailure) -> AgentToolResult {
         let signIn = try call.arguments(SignIn.self)
-        try allowsSignIn()
         return try await serially(on: signIn.tab) { () async throws(BrowserAgentFailure) -> AgentToolResult in
+            // A tab or uid the agent can't use gets the answer every tool
+            // gives; every refusal before the person is asked is one answer.
             let page = try await self.settledPage(for: signIn.tab, call)
+            guard try await self.run(BrowserAgentPageScript.locate(signIn.uid), on: page)["error"] == nil else {
+                throw .unknownElement(signIn.uid)
+            }
+            try self.allowsSignIn()
             try self.fillsPasswords(on: page)
             let request = try await self.signInRequest(for: signIn.uid, on: page)
             // The request goes with the sign-in, however it ends.
@@ -59,7 +64,7 @@ extension BrowserMacAgents {
             }
             try self.check(request, on: page)
             let logins = await self.savedLogins(for: request, on: page)
-            guard !logins.isEmpty else { throw .noSavedLogin }
+            guard !logins.isEmpty else { throw .signInUnavailable }
             let agentName = try self.allowedName(of: try self.connectedSession(call))
             let chosen = try await self.approvals.approve(
                 BrowserAgentSignIn(agentName: agentName, site: request.origin.host, logins: logins),
@@ -93,8 +98,8 @@ extension BrowserMacAgents {
     /// password.
     private func allowsSignIn() throws(BrowserAgentFailure) {
         let preferences = core.state.agentPreferences
-        guard preferences.fillsPasswords else { throw .signInOff }
-        guard !preferences.runsScripts else { throw .signInWithScripts }
+        guard preferences.fillsPasswords else { throw .signInUnavailable }
+        guard !preferences.runsScripts else { throw .signInUnavailable }
     }
 
     /// Refuses unless Crest Passwords fills on `page`: on in its Space, not
@@ -104,9 +109,9 @@ extension BrowserMacAgents {
     private func fillsPasswords(on page: BrowserPage) throws(BrowserAgentFailure) {
         guard page.isCredentialAccessEnabled,
             let access = try? application.browser.credentialAccess(.fill, in: page.spaceID), access.refusal == nil
-        else { throw .passwordsOff }
-        guard !page.credentialState.passwordsHandledElsewhere else { throw .passwordsElsewhere }
-        guard page.live.security.isSecure else { throw .insecurePage }
+        else { throw .signInUnavailable }
+        guard !page.credentialState.passwordsHandledElsewhere else { throw .signInUnavailable }
+        guard page.live.security.isSecure else { throw .signInUnavailable }
     }
 
     /// The request Crest raises for the agent's sign-in by focusing the
@@ -123,13 +128,13 @@ extension BrowserMacAgents {
                 throw .unknownElement(uid)
             }
             page.pointAgent(at: PagePoint(x: field.x, y: field.y), presses: true)
-            guard field.focused else { throw .notSignInField }
-            guard Self.keepsHome(field.submissions, on: page) else { throw .formSendsElsewhere }
+            guard field.focused else { throw .signInUnavailable }
+            guard Self.keepsHome(field.submissions, on: page) else { throw .signInUnavailable }
             repeat {
                 if let request = page.credentialFillRequest, request.isAgentSignIn { return request }
                 try? await Task.sleep(for: .milliseconds(50))
             } while ContinuousClock.now < deadline
-            throw .notSignInField
+            throw .signInUnavailable
         }
     }
 
@@ -137,14 +142,14 @@ extension BrowserMacAgents {
     /// the tab's own page, such as a frame's from another site, or that
     /// Crest Passwords doesn't fill for its origin.
     private func check(_ request: BrowserCredentialFillRequest, on page: BrowserPage) throws(BrowserAgentFailure) {
-        guard request.takesSavedLogin else { throw .notSignInField }
+        guard request.takesSavedLogin else { throw .signInUnavailable }
         guard !request.isCrossOriginFrame, request.origin == request.topLevelOrigin,
             Self.origin(of: page) == request.topLevelOrigin
-        else { throw .otherSiteField }
-        guard request.origin.isSecure else { throw .insecurePage }
+        else { throw .signInUnavailable }
+        guard request.origin.isSecure else { throw .signInUnavailable }
         guard let access = try? application.browser.credentialAccess(.fill, in: page.spaceID, origin: request.origin),
             access.refusal == nil
-        else { throw .passwordsOff }
+        else { throw .signInUnavailable }
     }
 
     /// The logins `page`'s own Space keeps for exactly the request's site,

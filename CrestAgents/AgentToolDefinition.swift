@@ -130,7 +130,7 @@ struct AgentToolDefinition: Sendable {
     static let fillCredential = Self(
         name: "fill_credential", title: "Sign in with a saved password",
         description:
-            "Has Crest fill the login the person saved in Crest Passwords for the page into its sign-in form, once the person agrees. Give the uid of the form's username or password field from take_snapshot. Crest never gives you the password, and answers only whether it filled the login; submit the form yourself. Available only when the person lets agents sign in with saved passwords and doesn't let them run scripts in pages.",
+            "Has Crest fill a login the person saved in Crest Passwords into the page's sign-in form, once the person agrees. Give the uid of the form's username or password field from take_snapshot. Crest never gives you the password and answers only whether it filled a login, with the same answer for every reason it can't; submit the form yourself.",
         arguments: [tab, element], readOnly: false, destructive: false, idempotent: false, openWorld: false)
     static let typeText = Self(
         name: "type_text", title: "Type text",
