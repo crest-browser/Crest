@@ -256,7 +256,12 @@ internal sealed partial class Device {
                     foreach (var (_, spaceId, tabId) in followUp.Departed.Where(gone => gone.WindowId == window.Id))
                         window.Depart(spaceId, tabId);
             }, next));
-            if (FollowingSpaces(workspaceId, next) is { } setup) changes.Add(setup);
+            if (FollowingSpaces(workspaceId, next) is { } setup) {
+                changes.Add(setup);
+                var follow = new ChangeFeed();
+                FollowWalk(follow);
+                changes.AddRange(follow.Published);
+            }
             owner = workspaces.GetValueOrDefault(workspaceId);
         }
         foreach (var change in changes) announce(change);

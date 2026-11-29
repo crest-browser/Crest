@@ -18,7 +18,7 @@ public sealed class DevicePlatform {
         importsBrowsers: true,
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
-        setupHoldsFirstWindow: true, showcaseOpensStartPage: false, offersAgents: true, filterConditions: [],
+        setupHoldsFirstWindow: true, setupShowsOverWindow: false, showcaseOpensStartPage: false, offersAgents: true, filterConditions: [],
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
@@ -90,7 +90,7 @@ public sealed class DevicePlatform {
         criticalReleaseLimit: _ => 1, keepsSetupDraft: true, choosesLook: true, importsBrowsers: false,
         sharesPagesAcrossWindows: false,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesMobileSetup,
-        setupHoldsFirstWindow: false, showcaseOpensStartPage: true, offersAgents: false, filterConditions: ["env_mobile"],
+        setupHoldsFirstWindow: false, setupShowsOverWindow: false, showcaseOpensStartPage: true, offersAgents: false, filterConditions: ["env_mobile"],
         engineConditions: ["env_safari", "ext_ublock"],
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
@@ -160,7 +160,7 @@ public sealed class DevicePlatform {
         importsBrowsers: false,
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
-        setupHoldsFirstWindow: true, showcaseOpensStartPage: false, offersAgents: false, filterConditions: [],
+        setupHoldsFirstWindow: true, setupShowsOverWindow: true, showcaseOpensStartPage: false, offersAgents: false, filterConditions: [],
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
@@ -251,6 +251,12 @@ public sealed class DevicePlatform {
     /// the person left rather than their startup choice. The core's own rule,
     /// which no platform reads.
     internal bool SetupHoldsFirstWindow { get; }
+
+    /// Whether setup opened from the app shows over the window it was opened
+    /// from, as the Windows interface draws it, rather than in a window or
+    /// cover of its own, so its welcome offers Cancel for a rerun. The core's
+    /// own rule, which no platform reads.
+    internal bool SetupShowsOverWindow { get; }
 
     /// Whether a launch that presents the showcase always opens on the Start
     /// Page, as the mobile showcase does, rather than where the launch would.
@@ -501,7 +507,7 @@ public sealed class DevicePlatform {
 
     private DevicePlatform(string name, Func<int, int> warningReleaseLimit, Func<int, int> criticalReleaseLimit,
         bool keepsSetupDraft, bool choosesLook, bool importsBrowsers, bool sharesPagesAcrossWindows,
-        Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool showcaseOpensStartPage, bool offersAgents,
+        Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool setupShowsOverWindow, bool showcaseOpensStartPage, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
         ByteSizeStyle byteSizeStyle,
@@ -526,6 +532,7 @@ public sealed class DevicePlatform {
         ImportsBrowsers = importsBrowsers;
         SharesPagesAcrossWindows = sharesPagesAcrossWindows;
         SetupHoldsFirstWindow = setupHoldsFirstWindow;
+        SetupShowsOverWindow = setupShowsOverWindow;
         ShowcaseOpensStartPage = showcaseOpensStartPage;
         OffersAgents = offersAgents;
         FilterConditions = filterConditions;
