@@ -27769,6 +27769,121 @@ struct PasswordStyle: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PeekLabel`. A member's wire tag is its index in `all`.
+struct PeekLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let close = PeekLabel(tag: 0, name: "close", text: LocalizedStringResource("Close Peek"))
+    static let closeHelp = PeekLabel(
+        tag: 1,
+        name: "closeHelp",
+        text: LocalizedStringResource("Close Peek (Esc or Ctrl+W)")
+    )
+    static let openIn = PeekLabel(tag: 2, name: "openIn", text: LocalizedStringResource("Open In…"))
+    static let openInSpace = PeekLabel(tag: 3, name: "openInSpace", text: LocalizedStringResource("Open in %@"))
+    static let chooseDestinationSpace = PeekLabel(
+        tag: 4,
+        name: "chooseDestinationSpace",
+        text: LocalizedStringResource("Choose Destination Space")
+    )
+    static let openInAnotherSpace = PeekLabel(
+        tag: 5,
+        name: "openInAnotherSpace",
+        text: LocalizedStringResource("Open in another Space")
+    )
+    static let source = PeekLabel(tag: 6, name: "source", text: LocalizedStringResource("Peek from %@"))
+    static let unnamedSource = PeekLabel(tag: 7, name: "unnamedSource", text: LocalizedStringResource("page"))
+    static let openingHost = PeekLabel(tag: 8, name: "openingHost", text: LocalizedStringResource("Opening %@…"))
+    static let openingPage = PeekLabel(tag: 9, name: "openingPage", text: LocalizedStringResource("Opening page…"))
+
+    static let all: [PeekLabel] = [
+        close,
+        closeHelp,
+        openIn,
+        openInSpace,
+        chooseDestinationSpace,
+        openInAnotherSpace,
+        source,
+        unnamedSource,
+        openingHost,
+        openingPage
+    ]
+
+    static func named(_ name: String?) -> PeekLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PeekLabel, rhs: PeekLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `PickerLabel`. A member's wire tag is its index in `all`.
+struct PickerLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let customColor = PickerLabel(tag: 0, name: "customColor", text: LocalizedStringResource("Custom Color"))
+    static let emojiPrompt = PickerLabel(
+        tag: 1,
+        name: "emojiPrompt",
+        text: LocalizedStringResource("Type an emoji (Win + .)")
+    )
+
+    static let all: [PickerLabel] = [customColor, emojiPrompt]
+
+    static func named(_ name: String?) -> PickerLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PickerLabel, rhs: PickerLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `PinLayout`. A member's wire tag is its index in `all`.
 struct PinLayout: Hashable, Sendable {
     let tag: Int
@@ -28016,6 +28131,48 @@ struct QuickWindowArchivePolicy: Hashable, Sendable {
             self.name = name
             self.title = title
             self.lifetime = lifetime
+        }
+    }
+}
+
+/// The members of the core's `RecentTabLabel`. A member's wire tag is its index in `all`.
+struct RecentTabLabel: Hashable, Sendable {
+    static let position = "%@, %lld of %lld"
+    static let spacePosition = "%@, %@, %lld of %lld"
+
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let panel = RecentTabLabel(tag: 0, name: "panel", text: LocalizedStringResource("Recent tabs"))
+
+    static let all: [RecentTabLabel] = [panel]
+
+    static func named(_ name: String?) -> RecentTabLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: RecentTabLabel, rhs: RecentTabLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -43043,6 +43200,46 @@ struct TabPlacement: Hashable, Sendable {
             self.importedSymbol = importedSymbol
             self.isGrid = isGrid
             self.paletteRow = paletteRow
+        }
+    }
+}
+
+/// The members of the core's `TabPreviewLabel`. A member's wire tag is its index in `all`.
+struct TabPreviewLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let searchTabs = TabPreviewLabel(tag: 0, name: "searchTabs", text: LocalizedStringResource("Search Tabs"))
+    static let noTabs = TabPreviewLabel(tag: 1, name: "noTabs", text: LocalizedStringResource("No Tabs"))
+
+    static let all: [TabPreviewLabel] = [searchTabs, noTabs]
+
+    static func named(_ name: String?) -> TabPreviewLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: TabPreviewLabel, rhs: TabPreviewLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }

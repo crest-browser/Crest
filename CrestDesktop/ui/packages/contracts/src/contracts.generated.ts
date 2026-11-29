@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xe6, 0x00, 0xca, 0xb8, 0x88, 0x70, 0x59, 0xf5, 0x8d, 0xb8, 0x31, 0x76, 0xe4, 0x13, 0xd3, 0xed, 0x05, 0x44, 0x17, 0x07, 0x34, 0x70, 0x3e, 0xd7, 0xa6, 0x41, 0xda, 0x8b, 0xc0, 0xf7, 0xdf, 0xf0);
+export const fingerprint = Uint8Array.of(0x3e, 0x70, 0x5e, 0x4d, 0x46, 0xcb, 0x82, 0xe7, 0x39, 0xa1, 0x13, 0x0a, 0x2f, 0x0c, 0xfa, 0x8f, 0xaa, 0x67, 0xa1, 0x51, 0x8b, 0x70, 0x38, 0x7e, 0x13, 0x58, 0xc2, 0x43, 0xba, 0x37, 0x84, 0x29);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -5740,6 +5740,58 @@ export const PasswordStyle = Object.freeze({
     },
 });
 
+/** A member of the core's `PeekLabel`. Its wire tag is its index in `all`. */
+export interface PeekLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const PeekLabel_Close: PeekLabel = Object.freeze({ tag: 0, name: "close", text: "Close Peek" });
+const PeekLabel_CloseHelp: PeekLabel = Object.freeze({ tag: 1, name: "closeHelp", text: "Close Peek (Esc or Ctrl+W)" });
+const PeekLabel_OpenIn: PeekLabel = Object.freeze({ tag: 2, name: "openIn", text: "Open In…" });
+const PeekLabel_OpenInSpace: PeekLabel = Object.freeze({ tag: 3, name: "openInSpace", text: "Open in %@" });
+const PeekLabel_ChooseDestinationSpace: PeekLabel = Object.freeze({ tag: 4, name: "chooseDestinationSpace", text: "Choose Destination Space" });
+const PeekLabel_OpenInAnotherSpace: PeekLabel = Object.freeze({ tag: 5, name: "openInAnotherSpace", text: "Open in another Space" });
+const PeekLabel_Source: PeekLabel = Object.freeze({ tag: 6, name: "source", text: "Peek from %@" });
+const PeekLabel_UnnamedSource: PeekLabel = Object.freeze({ tag: 7, name: "unnamedSource", text: "page" });
+const PeekLabel_OpeningHost: PeekLabel = Object.freeze({ tag: 8, name: "openingHost", text: "Opening %@…" });
+const PeekLabel_OpeningPage: PeekLabel = Object.freeze({ tag: 9, name: "openingPage", text: "Opening page…" });
+export const PeekLabel = Object.freeze({
+    close: PeekLabel_Close,
+    closeHelp: PeekLabel_CloseHelp,
+    openIn: PeekLabel_OpenIn,
+    openInSpace: PeekLabel_OpenInSpace,
+    chooseDestinationSpace: PeekLabel_ChooseDestinationSpace,
+    openInAnotherSpace: PeekLabel_OpenInAnotherSpace,
+    source: PeekLabel_Source,
+    unnamedSource: PeekLabel_UnnamedSource,
+    openingHost: PeekLabel_OpeningHost,
+    openingPage: PeekLabel_OpeningPage,
+    all: [PeekLabel_Close, PeekLabel_CloseHelp, PeekLabel_OpenIn, PeekLabel_OpenInSpace, PeekLabel_ChooseDestinationSpace, PeekLabel_OpenInAnotherSpace, PeekLabel_Source, PeekLabel_UnnamedSource, PeekLabel_OpeningHost, PeekLabel_OpeningPage] as readonly PeekLabel[],
+    named(name: string | null | undefined): PeekLabel | undefined {
+        return PeekLabel.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `PickerLabel`. Its wire tag is its index in `all`. */
+export interface PickerLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const PickerLabel_CustomColor: PickerLabel = Object.freeze({ tag: 0, name: "customColor", text: "Custom Color" });
+const PickerLabel_EmojiPrompt: PickerLabel = Object.freeze({ tag: 1, name: "emojiPrompt", text: "Type an emoji (Win + .)" });
+export const PickerLabel = Object.freeze({
+    customColor: PickerLabel_CustomColor,
+    emojiPrompt: PickerLabel_EmojiPrompt,
+    all: [PickerLabel_CustomColor, PickerLabel_EmojiPrompt] as readonly PickerLabel[],
+    named(name: string | null | undefined): PickerLabel | undefined {
+        return PickerLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `PinLayout`. Its wire tag is its index in `all`. */
 export interface PinLayout {
     readonly tag: number;
@@ -5819,6 +5871,24 @@ export const QuickWindowArchivePolicy = Object.freeze({
     all: [QuickWindowArchivePolicy_After1Hour, QuickWindowArchivePolicy_After6Hours, QuickWindowArchivePolicy_After12Hours, QuickWindowArchivePolicy_After24Hours, QuickWindowArchivePolicy_Never] as readonly QuickWindowArchivePolicy[],
     named(name: string | null | undefined): QuickWindowArchivePolicy | undefined {
         return QuickWindowArchivePolicy.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `RecentTabLabel`. Its wire tag is its index in `all`. */
+export interface RecentTabLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const RecentTabLabel_Panel: RecentTabLabel = Object.freeze({ tag: 0, name: "panel", text: "Recent tabs" });
+export const RecentTabLabel = Object.freeze({
+    position: "%@, %lld of %lld",
+    spacePosition: "%@, %@, %lld of %lld",
+    panel: RecentTabLabel_Panel,
+    all: [RecentTabLabel_Panel] as readonly RecentTabLabel[],
+    named(name: string | null | undefined): RecentTabLabel | undefined {
+        return RecentTabLabel.all.find(member => member.name === name);
     },
 });
 
@@ -8453,6 +8523,24 @@ export const TabMenuAction = Object.freeze({
     all: [TabMenuAction_StopSharing, TabMenuAction_CopyLinkUrl, TabMenuAction_Rename, TabMenuAction_ReplaceWithCurrentUrl, TabMenuAction_ReturnToSavedUrl, TabMenuAction_PullNewIcon, TabMenuAction_ClearIcon, TabMenuAction_ChangeIcon, TabMenuAction_Pin, TabMenuAction_Unpin, TabMenuAction_Unsave, TabMenuAction_Save, TabMenuAction_NewGroup, TabMenuAction_NewFolder, TabMenuAction_RemoveFromFolder, TabMenuAction_RemoveFromGroup, TabMenuAction_SaveToSavedTabs, TabMenuAction_MoveToCurrentTabs, TabMenuAction_SplitWithCurrentTab, TabMenuAction_MoveLeft, TabMenuAction_MoveRight, TabMenuAction_RemoveFromSplit, TabMenuAction_KeepLoaded, TabMenuAction_StopKeepingLoaded, TabMenuAction_Unload, TabMenuAction_PutPageAway, TabMenuAction_Duplicate, TabMenuAction_Close, TabMenuAction_Delete, TabMenuAction_AddToSelection, TabMenuAction_SelectAllTabs] as readonly TabMenuAction[],
     named(name: string | null | undefined): TabMenuAction | undefined {
         return TabMenuAction.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `TabPreviewLabel`. Its wire tag is its index in `all`. */
+export interface TabPreviewLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const TabPreviewLabel_SearchTabs: TabPreviewLabel = Object.freeze({ tag: 0, name: "searchTabs", text: "Search Tabs" });
+const TabPreviewLabel_NoTabs: TabPreviewLabel = Object.freeze({ tag: 1, name: "noTabs", text: "No Tabs" });
+export const TabPreviewLabel = Object.freeze({
+    searchTabs: TabPreviewLabel_SearchTabs,
+    noTabs: TabPreviewLabel_NoTabs,
+    all: [TabPreviewLabel_SearchTabs, TabPreviewLabel_NoTabs] as readonly TabPreviewLabel[],
+    named(name: string | null | undefined): TabPreviewLabel | undefined {
+        return TabPreviewLabel.all.find(member => member.name === name);
     },
 });
 
@@ -51149,6 +51237,20 @@ export function writePasswordStyle(writer: WireWriter, value: PasswordStyle): vo
     writer.writeEnum(value.tag);
 }
 
+export function readPeekLabel(reader: WireReader): PeekLabel {
+    return PeekLabel.all[reader.readEnum(PeekLabel.all.length)]!;
+}
+export function writePeekLabel(writer: WireWriter, value: PeekLabel): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readPickerLabel(reader: WireReader): PickerLabel {
+    return PickerLabel.all[reader.readEnum(PickerLabel.all.length)]!;
+}
+export function writePickerLabel(writer: WireWriter, value: PickerLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readPinLayout(reader: WireReader): PinLayout {
     return PinLayout.all[reader.readEnum(PinLayout.all.length)]!;
 }
@@ -51167,6 +51269,13 @@ export function readQuickWindowArchivePolicy(reader: WireReader): QuickWindowArc
     return QuickWindowArchivePolicy.all[reader.readEnum(QuickWindowArchivePolicy.all.length)]!;
 }
 export function writeQuickWindowArchivePolicy(writer: WireWriter, value: QuickWindowArchivePolicy): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readRecentTabLabel(reader: WireReader): RecentTabLabel {
+    return RecentTabLabel.all[reader.readEnum(RecentTabLabel.all.length)]!;
+}
+export function writeRecentTabLabel(writer: WireWriter, value: RecentTabLabel): void {
     writer.writeEnum(value.tag);
 }
 
@@ -51699,6 +51808,13 @@ export function readTabPlacement(reader: WireReader): TabPlacement {
     return TabPlacement.all[reader.readEnum(TabPlacement.all.length)]!;
 }
 export function writeTabPlacement(writer: WireWriter, value: TabPlacement): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readTabPreviewLabel(reader: WireReader): TabPreviewLabel {
+    return TabPreviewLabel.all[reader.readEnum(TabPreviewLabel.all.length)]!;
+}
+export function writeTabPreviewLabel(writer: WireWriter, value: TabPreviewLabel): void {
     writer.writeEnum(value.tag);
 }
 

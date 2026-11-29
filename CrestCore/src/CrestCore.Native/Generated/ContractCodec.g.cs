@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xe6, 0x00, 0xca, 0xb8, 0x88, 0x70, 0x59, 0xf5, 0x8d, 0xb8, 0x31, 0x76, 0xe4, 0x13, 0xd3, 0xed, 0x05, 0x44, 0x17, 0x07, 0x34, 0x70, 0x3e, 0xd7, 0xa6, 0x41, 0xda, 0x8b, 0xc0, 0xf7, 0xdf, 0xf0
+        0x3e, 0x70, 0x5e, 0x4d, 0x46, 0xcb, 0x82, 0xe7, 0x39, 0xa1, 0x13, 0x0a, 0x2f, 0x0c, 0xfa, 0x8f, 0xaa, 0x67, 0xa1, 0x51, 0x8b, 0x70, 0x38, 0x7e, 0x13, 0x58, 0xc2, 0x43, 0xba, 0x37, 0x84, 0x29
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -35278,6 +35278,28 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(PasswordStyle.All, value));
     }
 
+    public static PeekLabel ReadPeekLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return PeekLabel.All[reader.ReadEnum(PeekLabel.All.Count)];
+    }
+
+    public static void WritePeekLabel(WireWriter writer, PeekLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(PeekLabel.All, value));
+    }
+
+    public static PickerLabel ReadPickerLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return PickerLabel.All[reader.ReadEnum(PickerLabel.All.Count)];
+    }
+
+    public static void WritePickerLabel(WireWriter writer, PickerLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(PickerLabel.All, value));
+    }
+
     public static PinLayout ReadPinLayout(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return PinLayout.All[reader.ReadEnum(PinLayout.All.Count)];
@@ -35309,6 +35331,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(QuickWindowArchivePolicy.All, value));
+    }
+
+    public static RecentTabLabel ReadRecentTabLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return RecentTabLabel.All[reader.ReadEnum(RecentTabLabel.All.Count)];
+    }
+
+    public static void WriteRecentTabLabel(WireWriter writer, RecentTabLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(RecentTabLabel.All, value));
     }
 
     public static RehostReason ReadRehostReason(WireReader reader) {
@@ -36145,6 +36178,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(TabPlacement.All, value));
+    }
+
+    public static TabPreviewLabel ReadTabPreviewLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return TabPreviewLabel.All[reader.ReadEnum(TabPreviewLabel.All.Count)];
+    }
+
+    public static void WriteTabPreviewLabel(WireWriter writer, TabPreviewLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(TabPreviewLabel.All, value));
     }
 
     public static TabStatusStyle ReadTabStatusStyle(WireReader reader) {

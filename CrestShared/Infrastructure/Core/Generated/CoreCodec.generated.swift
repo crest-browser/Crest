@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xe6, 0x00, 0xca, 0xb8, 0x88, 0x70, 0x59, 0xf5, 0x8d, 0xb8, 0x31, 0x76, 0xe4, 0x13, 0xd3, 0xed, 0x05, 0x44, 0x17, 0x07, 0x34, 0x70, 0x3e, 0xd7, 0xa6, 0x41, 0xda, 0x8b, 0xc0, 0xf7, 0xdf, 0xf0
+        0x3e, 0x70, 0x5e, 0x4d, 0x46, 0xcb, 0x82, 0xe7, 0x39, 0xa1, 0x13, 0x0a, 0x2f, 0x0c, 0xfa, 0x8f, 0xaa, 0x67, 0xa1, 0x51, 0x8b, 0x70, 0x38, 0x7e, 0x13, 0x58, 0xc2, 0x43, 0xba, 0x37, 0x84, 0x29
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -40279,6 +40279,34 @@ extension PasswordStyle {
     }
 }
 
+extension PeekLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown PeekLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension PickerLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown PickerLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension PinLayout {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -40312,6 +40340,20 @@ extension QuickWindowArchivePolicy {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown QuickWindowArchivePolicy \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension RecentTabLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown RecentTabLabel \(tag)")
         }
         self = Self.all[tag]
     }
@@ -41376,6 +41418,20 @@ extension TabPlacement {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown TabPlacement \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension TabPreviewLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown TabPreviewLabel \(tag)")
         }
         self = Self.all[tag]
     }
