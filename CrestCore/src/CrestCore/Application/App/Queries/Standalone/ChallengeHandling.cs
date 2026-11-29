@@ -4,12 +4,13 @@ namespace CrestCore.Contracts;
 
 /// How Crest answers one HTTP authentication challenge. No username or
 /// password crosses: a challenge is its method, whether a proxy asks, how many
-/// attempts the server has refused, and whether the system holds a credential
-/// for a method only such a credential answers. Proxy and non-HTTP challenges
+/// attempts the server has refused, and whether the system holds, or can get
+/// itself, a credential for a method only such a credential answers. Proxy and non-HTTP challenges
 /// keep the system's handling. Basic, Digest and NTLM prompt until the server
 /// has refused three attempts, then cancel. Negotiate is the system's on a
-/// first attempt it holds a ticket for; otherwise Crest steps aside so the
-/// server's next scheme, such as NTLM, can ask.
+/// first attempt it holds a ticket for, or a single sign-on extension can get
+/// one for; otherwise Crest steps aside so the server's next scheme, such as
+/// NTLM, can ask.
 public sealed record ChallengeHandling(AuthenticationMethod Method, bool IsProxy, int PreviousFailureCount, bool HasSystemCredential)
     : StandaloneQuery<ChallengeHandled> {
     #region Static Variables

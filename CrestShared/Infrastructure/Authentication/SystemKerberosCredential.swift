@@ -1,18 +1,24 @@
+import AuthenticationServices
 import Foundation
 import GSS
 
-/// The Kerberos credential the system holds for the person, such as a ticket
-/// from signing in to a domain or `kinit`, which answers a server's Negotiate
-/// challenge without asking. Crest only asks whether one is held; it never
-/// reads, creates or changes one.
+/// The Kerberos credential the system has for the person, which answers a
+/// server's Negotiate challenge without Crest asking: a ticket from signing in
+/// to a domain or `kinit`, or one that a single sign-on extension set up for
+/// the site gets, asking the person itself if it needs to. Crest only asks
+/// whether the system has or can get one; it never reads, creates or changes
+/// one.
 enum SystemKerberosCredential {
     // MARK: - Actions - Lookup
 
-    /// Whether the system holds a Kerberos credential that hasn't expired.
-    /// Asks the system's credential cache, a local service, off the main
-    /// actor; it never contacts a server.
-    static func isHeld() async -> Bool {
-        await Task.detached(priority: .userInitiated) { holdsCredential() }.value
+    /// Whether the system can answer a Negotiate challenge from `site` itself:
+    /// it holds a Kerberos credential that hasn't expired, or a single sign-on
+    /// extension covers the site. Both are questions for local services, asked
+    /// off the main actor; neither contacts a server.
+    static func isAvailable(for site: URL?) async -> Bool {
+        await Task.detached(priority: .userInitiated) {
+            holdsCredential() || site.map(singleSignOnCovers) == true
+        }.value
     }
 
     private static func holdsCredential() -> Bool {
@@ -34,5 +40,13 @@ enum SystemKerberosCredential {
                 return major == GSS_S_COMPLETE && lifetime > 0
             }
         }
+    }
+
+    /// A single sign-on extension covers `site`, such as Apple's Kerberos
+    /// extension that an organization's device management sets up for its
+    /// hosts. Without a ticket, the system's own Negotiate handling lets that
+    /// extension get one.
+    private static func singleSignOnCovers(_ site: URL) -> Bool {
+        ASAuthorizationSingleSignOnProvider(identityProvider: site).canPerformAuthorization
     }
 }

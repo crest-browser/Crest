@@ -13,8 +13,8 @@ public sealed class AuthenticationMethod {
     /// client certificate challenge.
     public static readonly AuthenticationMethod Other = new(name: "other", promptsForCredentials: false, usesSystemCredential: false);
     public static readonly AuthenticationMethod HttpNtlm = new(name: "httpNtlm", promptsForCredentials: true, usesSystemCredential: false);
-    /// Negotiate, which the system answers with a Kerberos ticket it already
-    /// holds. A typed password can't answer it.
+    /// Negotiate, which the system answers with a Kerberos ticket it holds or
+    /// a single sign-on extension gets. A typed password can't answer it.
     public static readonly AuthenticationMethod HttpNegotiate = new(name: "httpNegotiate", promptsForCredentials: false, usesSystemCredential: true);
 
     public static IReadOnlyList<AuthenticationMethod> All { get; } = [HttpBasic, HttpDigest, Other, HttpNtlm, HttpNegotiate];
@@ -29,8 +29,9 @@ public sealed class AuthenticationMethod {
     /// password; otherwise the system handles it.
     public bool PromptsForCredentials { get; }
 
-    /// Only a credential the system already holds answers the challenge.
-    /// Without one, Crest steps aside so the server's next scheme can ask.
+    /// Only a credential the system holds, or gets itself, answers the
+    /// challenge. Without one, Crest steps aside so the server's next scheme
+    /// can ask.
     public bool UsesSystemCredential { get; }
 
     #endregion

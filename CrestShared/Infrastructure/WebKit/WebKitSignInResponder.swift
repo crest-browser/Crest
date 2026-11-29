@@ -20,20 +20,34 @@ struct WebKitSignInResponder: AuthenticationResponder {
 
     let completionHandler: @MainActor @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
 
+    /// The site that sent the challenge, such as `https://intranet.example`,
+    /// which a single sign-on extension's hosts may cover.
+    private var site: URL? {
+        let space = challenge.protectionSpace
+        var components = URLComponents()
+        components.scheme = space.protocol
+        components.host = space.host
+        let defaultPort = space.protocol == NSURLProtectionSpaceHTTPS ? 443 : 80
+        components.port = space.port > 0 && space.port != defaultPort ? space.port : nil
+        return components.url
+    }
+
     // MARK: - Actions - Answering
 
     /// Answers the challenge the way the core's rules handle it. For a method
-    /// only a credential the system holds answers, such as Negotiate, the
-    /// rules first learn whether the system holds a Kerberos ticket.
+    /// only a credential the system has answers, such as Negotiate, the rules
+    /// first learn whether the system holds a Kerberos ticket or a single
+    /// sign-on extension for the site can get one.
     func answer() {
         let method = AuthenticationMethod(authenticationMethod: challenge.protectionSpace.authenticationMethod)
         guard method.usesSystemCredential else {
             BrowserAuthenticationChallenge(challenge).handling.respond(on: self)
             return
         }
+        let site = self.site
         Task { @MainActor in
-            let isHeld = await SystemKerberosCredential.isHeld()
-            BrowserAuthenticationChallenge(challenge, hasSystemCredential: isHeld).handling.respond(on: self)
+            let isAvailable = await SystemKerberosCredential.isAvailable(for: site)
+            BrowserAuthenticationChallenge(challenge, hasSystemCredential: isAvailable).handling.respond(on: self)
         }
     }
 
