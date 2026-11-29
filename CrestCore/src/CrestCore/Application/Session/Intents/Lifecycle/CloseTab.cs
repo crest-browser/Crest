@@ -5,34 +5,30 @@ namespace CrestCore.Contracts;
 
 /// Closes a tab the way its section closes one: an open tab is archived, and
 /// a saved or pinned tab keeps its place and only puts its page away, back at
-/// its saved address when the app's preferences say so for its section. A window that showed
-/// the tab shows `ReturnTabId` next while the Space holds it, as a tab going
-/// back past its first page returns to the tab that opened it, and otherwise
-/// returns to the tab it showed before. Closing an open tab turns to the tab
-/// beside it in the sidebar when none it showed before is left. A tab the
-/// window opened tabs behind first gives way to the nearest of them it has
-/// not shown yet, and those then count as opened behind the tab it would have
-/// returned to; a tab the window opened behind the tab it would return to
-/// gives way to the nearest tab opened behind it too that the window has not
-/// shown yet. Putting a page away gives way to the tabs opened behind it
-/// the same way, before the tab it returns to.
-/// Putting a page away never loads another: the window goes to a tab opened
-/// behind it, or to the tab it returns to, only while that tab shows without
-/// loading a page, and otherwise shows none. Refused with `LastStartPage`
-/// for the Start Page when it is its Space's only tab, which leaves only the
-/// window to close.
+/// its saved address when the app's preferences say so for its section.
+/// Either way a window that showed the tab never loads another to show next.
+/// It shows `ReturnTabId`, as a tab going back past its first page returns
+/// to the tab that opened it; else the nearest tab it opened behind the
+/// closed one and has not shown yet, and those then count as opened behind
+/// the tab it showed before; else, for a tab it opened behind the tab it
+/// showed before it, the nearest tab opened behind that one too that it has
+/// not shown yet; else the tabs it showed before, newest first. Each tab it
+/// shows must be one its Space holds and it shows without loading a page,
+/// and the window passes over any other; with none left it shows no tab,
+/// but for a closed card of a split, which turns to another card. Putting a
+/// page away passes over the tab's split, whose other members would present
+/// it again. Refused with `LastStartPage` for the Start Page when it is its
+/// Space's only tab, which leaves only the window to close.
 public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid TabId, Guid? ReturnTabId = null)
     : SessionIntent(WorkspaceId) {
     #region Actions - Session
 
     /// Closes the tab the way its section closes one: a saved or pinned tab
     /// puts its page away, and an open tab is archived. A window that showed
-    /// the tab shows `ReturnTabId`, a tab it opened behind it, or the one it
-    /// showed before; one that put a saved or pinned tab away skips its
-    /// split, whose other members would present it again, and any tab it
-    /// would have to load. A page put away keeps what brings it back unless
-    /// the tab returns to its saved address, and the window that asked lets
-    /// it go. A tab returning from another page wears its saved page's image
+    /// the tab shows the one `Fallback` picks among the tabs it shows without
+    /// loading a page. A page put away keeps what brings it back unless the
+    /// tab returns to its saved address, and the window that asked lets it
+    /// go. A tab returning from another page wears its saved page's image
     /// again.
     internal override SessionEdit? Edit(NativeSessionAuthority workspace, SessionTurn turn) {
         var space = workspace.Editable(turn.Basis, SpaceId);
@@ -42,14 +38,15 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         if (action.ClosesWindow) throw new Rejected(new LastStartPage(tab.Id));
         var followUp = new WindowFollowUp(workspace.IssuingWindow(WindowId));
         var shown = followUp.Window?.Tab(space.Id);
+        var group = tab.SplitGroupId;
+        var loaded = space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId, WindowId));
+        var cards = space.Tabs.Where(candidate => group is not null && candidate.SplitGroupId == group && candidate.Id != tab.Id)
+            .Select(candidate => candidate.Id).Where(loaded.Contains).ToHashSet();
+        var ready = loaded.Where(id => id != tab.Id && !(action.KeepsTab && cards.Contains(id))).ToHashSet();
+        var fallback = Fallback(followUp, space, ready, action.KeepsTab ? new HashSet<Guid>() : cards, walksOpened: group is null);
         Guid? selected;
         SessionTabEvents? events = null;
         if (action.KeepsTab) {
-            var group = tab.SplitGroupId;
-            var fallback = PutAwayFallback(followUp, space, space.Tabs
-                .Where(candidate => candidate.Id != tab.Id && (group is null || candidate.SplitGroupId != group))
-                .Select(candidate => candidate.Id).ToHashSet(),
-                space.ShownWithoutLoading(turn.Pages?.LoadedTabs(workspace.WorkspaceId)), walksOpened: group is null);
             var returns = workspace.ClosePolicy(turn.Basis, tab.Placement) == SavedTabClosePolicy.ReturnToSavedUrl
                 && (tab.SavedUrl ?? tab.Url) is not null;
             var restoresImage = returns && tab.State.ReturnRestoresImage;
@@ -59,8 +56,6 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
                 SavedImages = restoresImage ? [new(tab.Id, TabSavedImageChange.Restore, tab.State.SavedFaviconUrl)] : null
             };
         } else {
-            var fallback = Fallback(followUp, space, space.Tabs.Select(candidate => candidate.Id).ToHashSet(),
-                walksSiblings: tab.SplitGroupId is null);
             selected = edited.DismissTabs([tab.Id], shown, fallback, turn.Now, ArchiveReason.Closed, ensureSelection: false);
             edited.PruneSplitMetadata();
         }
@@ -68,52 +63,35 @@ public sealed record CloseTab(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Gui
         return new(turn.Basis.Replacing(edited.Capture(space)), SyncStaging.Creation, followUp, events);
     }
 
-    /// The tab a window that showed the closed tab shows next among
-    /// `available`: `ReturnTabId` when it is one; else, when `walksSiblings`,
-    /// the nearest tab in the sidebar the window opened behind the closed one
-    /// and has not shown yet, handing the tabs opened behind it to the one it
-    /// showed before, or to none, so closing them walks the rest before going
-    /// back;
-    /// else, when `walksSiblings` and the window would go back to the tab it
-    /// opened the closed one behind, the nearest tab in the sidebar it opened
-    /// behind that tab too and has not shown yet; else the one it showed
-    /// before, or with none left, the one beside it in the sidebar. None for a
-    /// window that did not show it.
-    private Guid? Fallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> available, bool walksSiblings) {
-        var before = followUp.FallbackAfterDismissing(space.Id, TabId, available);
-        if (followUp.Window?.Tab(space.Id) != TabId) return before;
-        if (ReturnTabId is { } returning && returning != TabId && available.Contains(returning)) return returning;
-        if (!walksSiblings) return before ?? space.Neighbor(TabId, available);
-        if (followUp.UnvisitedBehind(space.Id, TabId, available) is { Count: > 0 } opened
-            && space.Neighbor(TabId, opened) is { } nearest) {
-            followUp.HandOver(space.Id, TabId, before);
-            return nearest;
-        }
-        if (followUp.UnvisitedSiblings(space.Id, TabId, before, available) is { Count: > 0 } siblings
-            && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
-        return before ?? space.Neighbor(TabId, available);
-    }
-
-    /// The tab a window that showed the tab whose page goes away shows next
-    /// among `available`, only ever one among `ready`, the tabs it shows
-    /// without loading a page: `ReturnTabId` when it is one; else, when
-    /// `walksOpened`, the nearest tab in the sidebar the window opened behind
-    /// it and has not shown yet, handing the rest to the one it showed
-    /// before, as `Fallback` does; else the one it showed before. None
-    /// otherwise, and for a window that did not show it: putting a page away
-    /// never loads another, so it never turns to the tab beside it.
-    private Guid? PutAwayFallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> available,
-        IReadOnlySet<Guid> ready, bool walksOpened) {
-        var before = followUp.FallbackAfterDismissing(space.Id, TabId, available);
+    /// The tab a window that showed the closed tab shows next among `ready`,
+    /// the tabs it shows without loading a page: `ReturnTabId` when it is
+    /// one; else, when `walksOpened`, the nearest tab in the sidebar the
+    /// window opened behind the closed one and has not shown yet, handing the
+    /// tabs opened behind it to the tab it showed before, or to none, so
+    /// closing them walks the rest before going back; else, when
+    /// `walksOpened` and the tab it showed before is the one it opened the
+    /// closed one behind, loaded or not, the nearest tab it opened behind
+    /// that tab too and has not shown yet; else the latest tab it showed
+    /// before among `ready`, past any that is not; else the nearest of
+    /// `cards`, the other cards of the closed card's split. None otherwise,
+    /// and for a window that did not show it.
+    private Guid? Fallback(WindowFollowUp followUp, SpaceState space, IReadOnlySet<Guid> ready, IReadOnlySet<Guid> cards,
+        bool walksOpened) {
+        var history = followUp.ShownBeforeDismissing(space.Id, TabId);
         if (followUp.Window?.Tab(space.Id) != TabId) return null;
-        if (ReturnTabId is { } returning && returning != TabId && available.Contains(returning)
-            && ready.Contains(returning)) return returning;
-        if (walksOpened && followUp.UnvisitedBehind(space.Id, TabId, available.Where(ready.Contains).ToHashSet())
-                is { Count: > 0 } opened && space.Neighbor(TabId, opened) is { } nearest) {
-            followUp.HandOver(space.Id, TabId, before);
+        var held = space.Tabs.Select(tab => tab.Id).ToHashSet();
+        var previous = history.Where(held.Contains).Cast<Guid?>().FirstOrDefault();
+        var before = history.Where(ready.Contains).Cast<Guid?>().FirstOrDefault();
+        if (ReturnTabId is { } returning && ready.Contains(returning)) return returning;
+        if (!walksOpened) return before ?? space.Neighbor(TabId, cards);
+        if (followUp.UnvisitedBehind(space.Id, TabId, ready) is { Count: > 0 } opened
+            && space.Neighbor(TabId, opened) is { } nearest) {
+            followUp.HandOver(space.Id, TabId, previous);
             return nearest;
         }
-        return before is { } previous && ready.Contains(previous) ? previous : null;
+        if (followUp.UnvisitedSiblings(space.Id, TabId, previous, ready) is { Count: > 0 } siblings
+            && space.Neighbor(TabId, siblings) is { } sibling) return sibling;
+        return before;
     }
 
     #endregion
