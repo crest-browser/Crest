@@ -100,7 +100,9 @@ public sealed class DevicePlatform {
         refusesStrandedPagePrompts: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
-        listsSystemPermissions: true);
+        listsSystemPermissions: true,
+        resetsUpdateChannelWhenRepackaged: true,
+        refusesOlderDisplayedUpdate: true);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -196,7 +198,9 @@ public sealed class DevicePlatform {
         refusesStrandedPagePrompts: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
-        listsSystemPermissions: false);
+        listsSystemPermissions: false,
+        resetsUpdateChannelWhenRepackaged: false,
+        refusesOlderDisplayedUpdate: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -290,7 +294,9 @@ public sealed class DevicePlatform {
         refusesStrandedPagePrompts: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
-        listsSystemPermissions: false);
+        listsSystemPermissions: false,
+        resetsUpdateChannelWhenRepackaged: true,
+        refusesOlderDisplayedUpdate: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -714,6 +720,24 @@ public sealed class DevicePlatform {
     /// platform reads.
     internal bool ListsSystemPermissions { get; }
 
+    /// Whether the updater forgets the channel the person chose when a build
+    /// packaged for another channel replaces the one they chose it in, and
+    /// follows the new build's channel, as the Mac's
+    /// `BrowserSoftwareUpdateService.launchChannel` does
+    /// (BrowserSoftwareUpdateService.swift:155-178). Windows follows the Mac;
+    /// iPhone and iPad have no updater (`SupportsSoftwareUpdates`). The core's
+    /// own rule, which no platform reads.
+    internal bool ResetsUpdateChannelWhenRepackaged { get; }
+
+    /// Whether the updater refuses a release whose shown version is not
+    /// newer than the running one's, where both spell comparable versions,
+    /// even when its build number is greater, as the Mac's
+    /// `BrowserSoftwareUpdateUserDriver.isNewerThanRunning` refuses a stale
+    /// offer (BrowserSoftwareUpdateUserDriver.swift:350-358). Windows follows
+    /// the Mac; iPhone and iPad have no updater. The core's own rule, which no
+    /// platform reads.
+    internal bool RefusesOlderDisplayedUpdate { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -780,7 +804,8 @@ public sealed class DevicePlatform {
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
-        bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions) {
+        bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
+        bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -878,6 +903,8 @@ public sealed class DevicePlatform {
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;
+        ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
+        RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
     }
 
     #endregion
