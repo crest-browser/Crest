@@ -2236,6 +2236,7 @@ class SceneCatalog {
         list.push(...this.shellReadingScenes());
         list.push(...this.spacePagerScenes());
         list.push(...this.guideScenes());
+        list.push(...this.updateFeedScenes());
         return list;
     }
 
@@ -5006,6 +5007,90 @@ class SceneCatalog {
                 await this.pressRecordingNotices(page, [KeySpec.ctrlShiftC]);
                 const seen = await page.evaluate("document.documentElement.dataset.snapshotNotices");
                 if (seen) throw new Error(`A copy the clipboard refused showed "${seen}".`);
+            }),
+        ];
+    }
+
+    /**
+     * Probes the Windows updater's feed reading and its gate with real feed
+     * documents the stand-in serves (`ShellSnapshotFixture.feedDocument`):
+     * each scene checks for updates through About and asserts what the
+     * settings show, and that no install was asked for where none may be.
+     */
+    updateFeedScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const fixture = "globalThis.crestShellSnapshotFixture";
+        const sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";
+        const button = (title) =>
+            `[...document.querySelectorAll('${settings} button')].find((candidate) => candidate.textContent.trim() === ${JSON.stringify(title)})`;
+        const rowTitled = (title) =>
+            `[...document.querySelectorAll('${settings} .settings-row-title')].some((row) => row.textContent.trim() === ${JSON.stringify(title)})`;
+        const detail = (text) =>
+            `[...document.querySelectorAll('${settings} .settings-row-subtitle')].some((line) => line.textContent.trim() === ${JSON.stringify(text)})`;
+        const item = ({
+            version = "0.11.99",
+            build = "1099",
+            length = "1048576",
+            address = "https://updates.invalid/Crest-Setup.exe",
+            signature = "AAAA",
+            tag = null,
+        } = {}) =>
+            `<item><title>Crest ${version}</title><sparkle:version>${build}</sparkle:version>` +
+            `<sparkle:shortVersionString>${version}</sparkle:shortVersionString>` +
+            (tag === null ? "" : `<sparkle:channel>${tag}</sparkle:channel>`) +
+            `<enclosure url="${address}" length="${length}" sparkle:os="windows" sparkle:edSignature="${signature}"` +
+            ` type="application/octet-stream"/></item>`;
+        const feed = (items, prolog = "") =>
+            `<?xml version="1.0" encoding="utf-8"?>${prolog}<rss version="2.0" xmlns:sparkle="${sparkle}">` +
+            `<channel><title>Crest</title>${items.join("")}</channel></rss>`;
+        const tell = (page, call) => page.evaluate(`${fixture}.${call}`);
+        const press = async (page, title) => {
+            await page.waitForCondition(`(${button(title)})?.disabled === false`, 5000, `"${title}" enabled`);
+            await page.clickElement(button(title), `button "${title}"`);
+        };
+        const step = (page, title) => page.waitForCondition(rowTitled(title), 15_000, `the update step "${title}"`);
+        const shows = async (page, text) => {
+            if (!(await page.evaluate(detail(text)))) throw new Error(`The update step does not read "${text}".`);
+        };
+        const idle = async (page) => {
+            if (await page.evaluate(`Boolean(${button("Dismiss")})`)) await press(page, "Dismiss");
+            await page.waitForCondition(`Boolean(${button("Check for Updates…")})`, 5000, "nothing under way");
+        };
+        const check = async (page, document, title) => {
+            await idle(page);
+            await tell(page, `feedDocument(${JSON.stringify(document)})`);
+            await press(page, "Check for Updates…");
+            await step(page, title);
+        };
+        const noInstall = async (page) => {
+            const requests = await page.evaluate(`${fixture}.installRequests`);
+            if (requests !== 0) throw new Error(`The updater asked the shell to install ${requests} time(s).`);
+        };
+
+        return [
+            new Scene("update-feed-number-spellings", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["shellSnapshotFixture"]);
+                await page.waitForSelector(".browser-window");
+                await this.clearPracticeTabs(page);
+                await this.openFixtureTab(page, url, host);
+                await this.choosePromptPaletteRow(page, "General");
+                await page.waitForSelector(settings);
+                await this.selectSettingsNav(page, "About");
+                // Builds and lengths spelled any way but plain decimal digits drop their release.
+                const spelled = ["0x500", "1e4", "+1100", "1100.0", "0b10101010101", "9007199254740993", "1 100", "１２００"];
+                await check(
+                    page,
+                    feed([
+                        ...spelled.map((build) => item({ version: "0.12.0", build })),
+                        item({ version: "0.12.1", build: "1200", length: "1e6" }),
+                        item({ version: "0.12.2", build: "1201", length: "0x100000" }),
+                        item({ version: "0.11.95", build: " 1095\n" }),
+                    ]),
+                    "Update Available",
+                );
+                await shows(page, "Version 0.11.95");
+                await noInstall(page);
             }),
         ];
     }

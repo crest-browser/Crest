@@ -77,6 +77,15 @@ export class ShellSnapshotFixture implements ShellStandIn {
     private progress: readonly [received: number, total: number] | null;
     private outcome: ShellUpdateInstall | null;
     private defaultBrowserAnswer: DefaultBrowserState | null;
+    private requests: number;
+
+    /** The settings the next read answers in place of the installed build's, once; undefined reads as installed. */
+    private nextSettings: ShellUpdateSettings | null | undefined;
+
+    /** How many times the interface asked the shell to install an update. */
+    public get installRequests(): number {
+        return this.requests;
+    }
 
     // #endregion
 
@@ -92,6 +101,8 @@ export class ShellSnapshotFixture implements ShellStandIn {
         this.progress = null;
         this.outcome = null;
         this.defaultBrowserAnswer = null;
+        this.requests = 0;
+        this.nextSettings = undefined;
     }
 
     // #endregion
@@ -110,9 +121,21 @@ export class ShellSnapshotFixture implements ShellStandIn {
 
     // #region Actions - Updates
 
-    /** The installed build's update settings. */
+    /** The installed build's update settings, or what the next read was told to answer. */
     public updateSettings(): Promise<ShellUpdateSettings | null> {
-        return Promise.resolve(ShellSnapshotFixture.installed);
+        const next = this.nextSettings;
+        this.nextSettings = undefined;
+        return Promise.resolve(next === undefined ? ShellSnapshotFixture.installed : next);
+    }
+
+    /** The next read of the settings finds the installed build now at `build`, showing `version`. */
+    public reinstalled(version: string, build: number): void {
+        this.nextSettings = { ...ShellSnapshotFixture.installed, version, build };
+    }
+
+    /** The next read of the settings finds none, as a shell that cannot read update.json answers. */
+    public unreadableSettings(): void {
+        this.nextSettings = null;
     }
 
     /** The feed's text, as the next check finds it. */
@@ -126,6 +149,7 @@ export class ShellSnapshotFixture implements ShellStandIn {
 
     /** Downloads nothing: reports the progress it was told to and answers the outcome it was told to. */
     public installUpdate(_url: string, _length: number, _signature: string): Promise<ShellUpdateInstall> {
+        this.requests += 1;
         const progress = this.progress;
         if (progress) this.onUpdateProgress?.(progress[0], progress[1]);
         const outcome = this.outcome;
@@ -143,6 +167,11 @@ export class ShellSnapshotFixture implements ShellStandIn {
     /** The next check finds nothing newer than the installed build. */
     public upToDate(): void {
         this.feed = { text: ShellSnapshotFixture.appcast([["0.11.80", 1080]]), holds: false };
+    }
+
+    /** The next check finds `text`, as a feed's server sent it. */
+    public feedDocument(text: string): void {
+        this.feed = { text, holds: false };
     }
 
     /** The next check reaches no feed. */

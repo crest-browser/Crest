@@ -54,6 +54,13 @@ export class Appcast {
      */
     private static readonly maximumShownVersionLength = 256;
 
+    /**
+     * A whole number as a feed must spell a build or a length: ASCII decimal
+     * digits alone, around the white space XML formatting leaves, so no sign,
+     * point, exponent, hexadecimal or binary spelling reads as one.
+     */
+    private static readonly wholeNumber = /^[ \t\r\n]*([0-9]{1,16})[ \t\r\n]*$/;
+
     /** Control and bidirectional formatting characters, which a feed's text must not carry into the settings. */
     private static readonly controlCharacters = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
 
@@ -95,14 +102,14 @@ export class Appcast {
 
     /** The release `item` lists, or null where it lists no build, or no installer the shell could download and check. */
     private release(item: Element): UpdateRelease | null {
-        const build = Number(this.sparkleText(item, "version") ?? Number.NaN);
+        const build = Appcast.number(item.getElementsByTagNameNS(Appcast.sparkle, "version")[0]?.textContent);
         const enclosure = item.getElementsByTagName("enclosure")[0];
-        if (!Number.isSafeInteger(build) || build < 0 || !enclosure) return null;
+        if (build === null || !enclosure) return null;
         if (enclosure.getAttributeNS(Appcast.sparkle, "os") !== Appcast.windows) return null;
         const url = enclosure.getAttribute("url");
-        const length = Number(enclosure.getAttribute("length"));
+        const length = Appcast.number(enclosure.getAttribute("length"));
         const signature = enclosure.getAttributeNS(Appcast.sparkle, "edSignature");
-        if (!url || !signature || !Number.isSafeInteger(length) || length <= 0) return null;
+        if (!url || !signature || length === null || length <= 0) return null;
         const shownVersion = item.getElementsByTagNameNS(Appcast.sparkle, "shortVersionString")[0]?.textContent ?? null;
         if (shownVersion !== null && shownVersion.length > Appcast.maximumShownVersionLength) return null;
         return {
@@ -117,6 +124,17 @@ export class Appcast {
             length,
             signature,
         };
+    }
+
+    /**
+     * The whole number `raw` spells (`wholeNumber`), within the range a
+     * JavaScript number holds exactly, or null for any other spelling.
+     */
+    private static number(raw: string | null | undefined): number | null {
+        const digits = Appcast.wholeNumber.exec(raw ?? "")?.[1];
+        if (digits === undefined) return null;
+        const value = Number(digits);
+        return Number.isSafeInteger(value) ? value : null;
     }
 
     private sparkleText(item: Element, name: string): string | null {
