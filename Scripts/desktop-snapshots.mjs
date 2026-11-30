@@ -5039,7 +5039,10 @@ class SceneCatalog {
             new Scene("prompt-permission-split-focus-away", ColorScheme.light, async (page) => {
                 const second = "a5100000-0000-4000-8000-000000000002";
                 const id = await page.evaluate(`document.querySelector(".site-permission-request")?.dataset.promptId`);
-                await page.clickSelector(`.page-column[data-tab-id="${second}"] .page-card`);
+                await page.callInSession(`({ core, windowId }) => core.send({
+                    $kind: "ShowTab", windowId, spaceId: core.state.windows.get(windowId).shownSpaceId,
+                    tabId: ${JSON.stringify(second)},
+                })`);
                 await page.waitForSelector(`.page-column.focused[data-tab-id="${second}"]`);
                 await gone(page, ".site-control-panel");
                 await page.waitUntilIdle();
