@@ -550,6 +550,20 @@ public sealed class SettingsItem {
     /// The live extensions registry and its controls for one Space.
     public static readonly SettingsItem SpaceExtensions = new(name: "spaceExtensions", title: "Extensions");
 
+    // A Space's saved permissions, website data and clearing
+
+    /// Each choice a Space saved for a site, with the menu that changes or forgets it.
+    public static readonly SettingsItem SavedSitePermissions = new(name: "savedSitePermissions", title: "Site permissions");
+
+    /// Asks before every site's saved choice in a Space is forgotten.
+    public static readonly SettingsItem ResetSitePermissions = new(name: "resetSitePermissions", title: "Reset All…");
+
+    /// The sites that keep data in a Space, with Remove for one and Remove All.
+    public static readonly SettingsItem WebsiteData = new(name: "websiteData", title: "Website data");
+
+    /// Clearing what a Space browsed within a time range, by category.
+    public static readonly SettingsItem ClearBrowsingData = new(name: "clearBrowsingData", title: "Clear browsing data");
+
     public static IReadOnlyList<SettingsItem> All { get; } = [
         DefaultBrowser, StartupBehavior, StartsOnNewTab, DefaultSpace, AllowsFloatingSidebar, OffersTranslation,
         AutomaticallyTranslates, TranslationLanguages, ChecksSpelling, PictureInPicturePreview, ShowsPictureInPictureBorder,
@@ -577,7 +591,8 @@ public sealed class SettingsItem {
         AnimatesIntoCommandPalette, FoldersTintTitle, FoldersAlwaysVisible, FoldersShowBorders, GroupsTintTitle,
         GroupsAlwaysVisible, GroupsShowBorders, SpaceSearch, SpaceSearchSuggestions, CurrentTabCleanup, ArchiveCurrentTabsNow,
         SpaceAutofill, SeparatePinnedTabs, AsksWhereToSaveDownloads, DownloadLocation, SpaceLock, KeepsHistory, KeepsArchivedTabs,
-        KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions
+        KeepsDownloadRecords, SystemPermissions, SpacePrivacyLinks, ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions,
+        ResetSitePermissions, WebsiteData, ClearBrowsingData
     ];
 
     #endregion

@@ -66,8 +66,17 @@ internal sealed class SettingsPageContext {
     internal SpaceDownloadPreferences SpaceDownloads =>
         downloads.FirstOrDefault(preferences => preferences.SpaceId == Space.Id) ?? new(Space.Id, AsksWhereToSave: false, Folder: null);
 
+    /// The primary of the shown Space's group while the group holds other
+    /// Spaces, whose sign-ins, history and site data they all share, or null
+    /// for a Space on its own.
+    internal SpaceState? SharingPrimary => Session.GroupOf(Space.Id) is { Members.Count: > 1 } group ? group.Primary : null;
+
+    /// The choices the shown Space keeps for sites, its group's.
+    internal IReadOnlyList<SitePermissionRecordState> SpacePermissions => spacePermissions;
+
     private readonly SpaceState? space;
     private readonly IReadOnlyList<SpaceDownloadPreferences> downloads;
+    private readonly IReadOnlyList<SitePermissionRecordState> spacePermissions;
 
     private readonly IReadOnlyCollection<EngineCapability> capabilities;
     private readonly IReadOnlyCollection<OperatingSystemFeature> systemFeatures;
@@ -80,7 +89,7 @@ internal sealed class SettingsPageContext {
         AppPreferences preferences, Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
         SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine,
-        IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space) {
+        IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space, IReadOnlyList<SitePermissionRecordState> spacePermissions) {
         Platform = platform;
         WorkspaceId = workspaceId;
         Session = session;
@@ -97,6 +106,7 @@ internal sealed class SettingsPageContext {
         DefaultEngine = defaultEngine;
         this.downloads = downloads;
         this.space = space;
+        this.spacePermissions = spacePermissions;
     }
 
     #endregion
@@ -117,9 +127,14 @@ internal sealed class SettingsPageContext {
         var engines = app.RegisteredEngines();
         var defaultEngine = engines.Engines.FirstOrDefault(engine => engine.IsDefault)?.Kind;
         var space = spaceId is { } id ? session.Space(id) ?? throw new Rejected(new UnknownSpace(id)) : null;
+        IReadOnlyList<SitePermissionRecordState> permissions = [];
+        if (space is not null) {
+            var groups = device.PermissionGroups();
+            lock (device.Gate) permissions = device.PermissionRecords(space.Id, groups);
+        }
         return new(device.Platform, workspaceId, session, workspace.Kind, workspace.Preferences(session), owner, device.Links,
             device.Appearance, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
-            defaultEngine, device.Downloads, space);
+            defaultEngine, device.Downloads, space, permissions);
     }
 
     #endregion

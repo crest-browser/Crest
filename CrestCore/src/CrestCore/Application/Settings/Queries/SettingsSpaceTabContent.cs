@@ -12,11 +12,12 @@ namespace CrestCore.Contracts;
 /// for a locked Space too, whose settings the session publishes anyway; the
 /// platform shows them only once the Space is unlocked. A Space's settings,
 /// the Spaces joining or leaving its group, the Space deletions under way, the
-/// device's search providers and where downloads go each change what it
-/// shows.
+/// device's search providers, where downloads go and the choices the Space
+/// saved for sites each change what it shows.
 [RefreshedBy(
     typeof(DownloadPreferencesChanged),
     typeof(SearchCatalogChanged),
+    typeof(SitePermissionsChanged),
     typeof(SpaceSettingsChanged),
     typeof(SpacesChanged),
     typeof(WorkspaceChanged))]

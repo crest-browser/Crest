@@ -284,6 +284,88 @@ public sealed class SettingsLabel {
     public static readonly SettingsLabel UpdatingSpaceProtection = new(name: "updatingSpaceProtection",
         text: "Updating Space protection…");
 
+    // A Space's saved permissions, website data and clearing
+
+    /// Shown where a Space has saved no choice for any site, as `BrowserSavedSitePermissionSection` says it.
+    public static readonly SettingsLabel NoSavedPermissions = new(name: "noSavedPermissions", text: "No saved permissions");
+
+    /// What a saved choice covers when it names one way of a capability, its title then the detail, as
+    /// `SitePermissionRecordState.displayLabel` writes it.
+    public static readonly SettingsLabel PermissionWithDetail = new(name: "permissionWithDetail", text: "%@ (%@)");
+
+    /// The accessible name of a saved choice's menu, naming what it covers and the site, as `BrowserSitePermissionRecordRow` says it.
+    public static readonly SettingsLabel PermissionForSite = new(name: "permissionForSite", text: "%@ for %@");
+
+    /// What forgetting a Space's saved choices does, under the Reset All question.
+    public static readonly SettingsLabel ResetPermissionsMessage = new(name: "resetPermissionsMessage",
+        text: "Makes every site ask again in this Space");
+
+    /// What forgetting the saved choices a group shares does, under the Reset All question.
+    public static readonly SettingsLabel ResetGroupPermissionsMessage = new(name: "resetGroupPermissionsMessage",
+        text: "Makes every site ask again in this Space and the others of its group");
+
+    /// The placeholder and accessible name of the field that finds a site, as `BrowserWebsiteDataSection` names it.
+    public static readonly SettingsLabel SearchWebsites = new(name: "searchWebsites", text: "Search Websites");
+
+    /// Shown where no site keeps data in the Space and every engine listed its own.
+    public static readonly SettingsLabel NoWebsiteData = new(name: "noWebsiteData", text: "No website data");
+
+    /// The button that removes one site's data.
+    public static readonly SettingsLabel Remove = new(name: "remove", text: "Remove");
+
+    /// The accessible name of that button, naming the site, as `BrowserWebsiteDataRow` says it.
+    public static readonly SettingsLabel RemoveDataForSite = new(name: "removeDataForSite", text: "Remove data for %@");
+
+    /// Shown once a removal left something an engine could not clear.
+    public static readonly SettingsLabel WebsiteDataNotAllRemoved = new(name: "websiteDataNotAllRemoved",
+        text: "Some data couldn’t be removed");
+
+    /// The button that asks before removing every site's data.
+    public static readonly SettingsLabel RemoveAllEllipsis = new(name: "removeAllEllipsis", text: "Remove All…");
+
+    /// Shown where an engine could not list its own sites.
+    public static readonly SettingsLabel SomeSitesMissing = new(name: "someSitesMissing", text: "Some sites may be missing.");
+
+    /// The accessible name of the website data's progress while the engines list the sites, which the Mac's
+    /// `ProgressView` leaves unnamed.
+    public static readonly SettingsLabel Loading = new(name: "loading", text: "Loading");
+
+    /// The question asked before every site's data in a Space is removed, naming the Space.
+    public static readonly SettingsLabel RemoveAllWebsiteDataQuestion = new(name: "removeAllWebsiteDataQuestion",
+        text: "Remove all website data in “%@”?");
+
+    /// What removing every site's data does, under that question.
+    public static readonly SettingsLabel SignedOutOfSpace = new(name: "signedOutOfSpace",
+        text: "You’ll be signed out of every site in this Space.");
+
+    /// What removing the website data a group shares does, under that question.
+    public static readonly SettingsLabel SignedOutOfGroup = new(name: "signedOutOfGroup",
+        text: "You’ll be signed out of every site in this Space and the others of its group.");
+
+    /// The button that confirms removing every site's data.
+    public static readonly SettingsLabel RemoveAll = new(name: "removeAll", text: "Remove All");
+
+    /// The menu of how far back clearing reaches, as `BrowserClearBrowsingDataSection` names it.
+    public static readonly SettingsLabel TimeRange = new(name: "timeRange", text: "Time range");
+
+    /// The button that asks before clearing what is chosen.
+    public static readonly SettingsLabel ClearEllipsis = new(name: "clearEllipsis", text: "Clear…");
+
+    /// The question asked before clearing what a Space browsed, naming the Space.
+    public static readonly SettingsLabel ClearBrowsingDataQuestion = new(name: "clearBrowsingDataQuestion",
+        text: "Clear browsing data in “%@”?");
+
+    /// What clearing does, under that question: the range, then the categories as a list.
+    public static readonly SettingsLabel ClearBrowsingDataMessage = new(name: "clearBrowsingDataMessage",
+        text: "%@: %@. Other Spaces aren’t affected.");
+
+    /// The button that confirms clearing.
+    public static readonly SettingsLabel Clear = new(name: "clear", text: "Clear");
+
+    /// The note after a Space's privacy while its group shares it, naming the group's primary, as
+    /// `BrowserSpaceGroupSharingNote` says it.
+    public static readonly SettingsLabel SharedBySubSpaces = new(name: "sharedBySubSpaces", text: "Shared by %@’s Sub-Spaces.");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -298,7 +380,10 @@ public sealed class SettingsLabel {
         Strong, Neutral, Accent, Thin, Compact, StandardSize, Comfortable, Large, Opaque, CustomValue, CustomAccent,
         ResetLookAndFeelQuestion, ResetLookAndFeelMessage, ResetAll, DefaultNamed, DefaultOn, DefaultOff, On,
         RetentionShorteningQuestion, RetentionShorteningMessage, UseRetention, OwnPinnedTabs, SharedPinnedTabs, RequireWindowsHello,
-        UpdatingSpaceProtection
+        UpdatingSpaceProtection, NoSavedPermissions, PermissionWithDetail, PermissionForSite, ResetPermissionsMessage,
+        ResetGroupPermissionsMessage, SearchWebsites, NoWebsiteData, Remove, RemoveDataForSite, WebsiteDataNotAllRemoved,
+        RemoveAllEllipsis, SomeSitesMissing, Loading, RemoveAllWebsiteDataQuestion, SignedOutOfSpace, SignedOutOfGroup, RemoveAll,
+        TimeRange, ClearEllipsis, ClearBrowsingDataQuestion, ClearBrowsingDataMessage, Clear, SharedBySubSpaces
     ];
 
     #endregion

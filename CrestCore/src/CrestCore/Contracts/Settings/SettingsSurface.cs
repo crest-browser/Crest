@@ -129,13 +129,26 @@ public sealed class SettingsSurface {
     /// The live extensions registry and its controls for one Space.
     public static readonly SettingsSurface SpaceExtensions = new(name: "spaceExtensions");
 
+    /// Each choice a Space saved for a site, with the menu that allows,
+    /// blocks or forgets it, or that it saved none.
+    public static readonly SettingsSurface SavedSitePermissions = new(name: "savedSitePermissions");
+
+    /// The sites that keep data in a Space, as the engines list them: a
+    /// field that finds one, Remove for each, Remove All, and what a removal
+    /// or a listing left out.
+    public static readonly SettingsSurface WebsiteData = new(name: "websiteData");
+
+    /// Clearing what a Space browsed: the time range and the categories the
+    /// person chooses, Clear, and how the last clearing went.
+    public static readonly SettingsSurface ClearBrowsingData = new(name: "clearBrowsingData");
+
     public static IReadOnlyList<SettingsSurface> All { get; } = [
         DefaultBrowser, TranslationLanguages, PictureInPicturePreview, TabTidying, SidebarWidgets, LinkRoutes,
         AppIdentity, SoftwareUpdates, ReleaseNotes, DataPortability, PaletteSections, SearchProviders,
         AdsAndTrackersFilterLists, RegionalFilterLists, AnnoyancesFilterLists, FilterListUpdates,
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, EngineFeatureFlags, LookAndFeelPreview,
         AddressBarPlacement, SpaceIconDisplay, AppearanceAccent, AppIcon, DownloadLocation, SpaceLock, SystemPermissions,
-        ChosenSpacePrivacy, SpaceExtensions
+        ChosenSpacePrivacy, SpaceExtensions, SavedSitePermissions, WebsiteData, ClearBrowsingData
     ];
 
     #endregion

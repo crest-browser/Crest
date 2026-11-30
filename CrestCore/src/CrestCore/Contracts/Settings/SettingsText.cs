@@ -155,6 +155,16 @@ public sealed record SettingsLabelNamedText(SettingsLabel Label, SettingsText Ar
 /// Words from `SettingsLabel` that spell two `%@` placeholders for the texts `First` and `Second` resolve to.
 public sealed record SettingsLabelTextPairText(SettingsLabel Label, SettingsText First, SettingsText Second) : SettingsText;
 
+/// How far back clearing reaches, `BrowsingDataRange.Title`.
+public sealed record SettingsBrowsingDataRangeText(BrowsingDataRange Range) : SettingsText;
+
+/// What clearing removes, `BrowsingDataCategory.Title`.
+[LocalizedSource(nameof(BrowsingDataCategory.Title))]
+public sealed record SettingsBrowsingDataCategoryText(BrowsingDataCategory Category) : SettingsText;
+
+/// Several texts read as one list in the person's language, joined as `Style` joins them.
+public sealed record SettingsJoinedText(TextJoinStyle Style, IReadOnlyList<SettingsText> Parts) : SettingsText;
+
 #endregion
 
 #region Values

@@ -132,6 +132,18 @@ public sealed class SettingsSection {
     /// The live extensions registry and its controls for one Space.
     public static readonly SettingsSection SpaceExtensions = new(name: "spaceExtensions", title: null);
 
+    /// The choices a Space saved for sites.
+    public static readonly SettingsSection SitePermissions = new(name: "sitePermissions", title: "Site permissions");
+
+    /// The sites that keep data in a Space.
+    public static readonly SettingsSection WebsiteData = new(name: "websiteData", title: "Website data");
+
+    /// Clearing what a Space browsed within a time range.
+    public static readonly SettingsSection ClearBrowsingData = new(name: "clearBrowsingData", title: "Clear browsing data");
+
+    /// The note that a group's Spaces share a Space's privacy, on its own after the other groups.
+    public static readonly SettingsSection SpaceGroupSharing = new(name: "spaceGroupSharing", title: null);
+
     public static IReadOnlyList<SettingsSection> All { get; } = [
         DefaultBrowser, Startup, Sidebar, Translation, TranslationLanguages, Webpages, PictureInPicture, Developer, Quitting,
         NewTabs, PinnedAndSavedTabs, SplitView, Switching, Tidy, SidebarWidgets, ExternalLinks, QuickWindow, Peek, Routing,
@@ -141,7 +153,8 @@ public sealed class SettingsSection {
         CustomFilterLists, CustomFilters, BlockingSites, Shortcuts, Performance, EngineFeatureFlags,
         LookAndFeelPreview, AddressBar, SpaceIcons, Window, TabsAndPins, TabStatus, AddressField, Folders, Groups,
         HoverPreviews, HoldPreviews, Page, AppIcon, MoreCustomization, LookAndFeelReset, SpaceBrowsing, SpaceAutofill, SpacePinnedTabs,
-        SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy, SpaceExtensions
+        SpaceDownloads, SpaceLock, Keep, SystemPermissions, SpacesPrivacy, ChosenSpacePrivacy, SpaceExtensions,
+        SitePermissions, WebsiteData, ClearBrowsingData, SpaceGroupSharing
     ];
 
     #endregion

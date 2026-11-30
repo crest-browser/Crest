@@ -31,7 +31,10 @@ public sealed partial class BrowserContractsTests {
         ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
         AssertLayout([
             (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords])
+            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
+            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
+            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
+            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
         ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
     }
 
@@ -48,7 +51,10 @@ public sealed partial class BrowserContractsTests {
         ], SpaceTab(device, SettingsSpaceTab.Browsing, space));
         AssertLayout([
             (SettingsSection.SpaceLock, [SettingsItem.SpaceLock]),
-            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords])
+            (SettingsSection.Keep, [SettingsItem.KeepsHistory, SettingsItem.KeepsArchivedTabs, SettingsItem.KeepsDownloadRecords]),
+            (SettingsSection.SitePermissions, [SettingsItem.SavedSitePermissions]),
+            (SettingsSection.WebsiteData, [SettingsItem.WebsiteData]),
+            (SettingsSection.ClearBrowsingData, [SettingsItem.ClearBrowsingData])
         ], SpaceTab(device, SettingsSpaceTab.Privacy, space));
     }
 
@@ -60,7 +66,8 @@ public sealed partial class BrowserContractsTests {
 
         var privacy = device.Query(new SettingsSpaceTabContent(SettingsSpaceTab.Privacy, workspace, space, OperatingSystemFeature.All));
 
-        Assert.Equal([SettingsSection.Keep], privacy.Sections.Select(section => section.Section));
+        Assert.Equal([SettingsSection.Keep, SettingsSection.SitePermissions, SettingsSection.WebsiteData, SettingsSection.ClearBrowsingData],
+            privacy.Sections.Select(section => section.Section));
     }
 
     [Fact]
@@ -237,6 +244,88 @@ public sealed partial class BrowserContractsTests {
         Assert.IsType<UnknownSpace>(refused.Rejection);
     }
 
+    [Fact]
+    public void ResetAllShowsOnlyWithSavedChoicesAndAsksBeforeForgettingThem() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = FirstSpace(device);
+        Assert.DoesNotContain(Section(SpaceTab(device, SettingsSpaceTab.Privacy, space), SettingsSection.SitePermissions).Rows,
+            row => row.Item == SettingsItem.ResetSitePermissions);
+        device.Send(new DecideSitePermission(space, new SiteOrigin("https", "news.example", 443), SitePermission.Camera, null,
+            SitePermissionDecision.DenyPersistently));
+
+        var reset = Assert.IsType<SettingsActionControl>(Row(SpaceTab(device, SettingsSpaceTab.Privacy, space),
+            SettingsItem.ResetSitePermissions).Control);
+        var asked = Assert.IsType<SettingsConfirmedCommit>(reset.Action);
+        Assert.True(reset.IsDestructive);
+        Assert.Equal(new SettingsLabelText(SettingsLabel.ResetPermissionsMessage), asked.Message);
+        Assert.Equal(new ResetSpacePermissions(space), asked.Intent);
+        device.Send(asked.Intent);
+
+        Assert.DoesNotContain(Section(SpaceTab(device, SettingsSpaceTab.Privacy, space), SettingsSection.SitePermissions).Rows,
+            row => row.Item == SettingsItem.ResetSitePermissions);
+    }
+
+    [Fact]
+    public void AGroupsSpaceSaysItSharesItsPrivacyAndWhatClearingReachesInTheOthers() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var primary = FirstSpace(device);
+        Assert.DoesNotContain(SpaceTab(device, SettingsSpaceTab.Privacy, primary).Sections,
+            section => section.Section == SettingsSection.SpaceGroupSharing);
+        Assert.Equal(new SettingsLabelText(SettingsLabel.SignedOutOfSpace),
+            device.Query(new WebsiteDataRemoval(device.Workspace, primary, Guid.NewGuid())).Message);
+
+        var subSpace = AddSubSpace(device, primary);
+
+        string name = device.Authority.Current.Space(primary)!.Settings.Name;
+        Assert.Equal(new SettingsLabelNamedText(SettingsLabel.SharedBySubSpaces, new SettingsLiteralText(name)),
+            Section(SpaceTab(device, SettingsSpaceTab.Privacy, subSpace), SettingsSection.SpaceGroupSharing).Footer);
+        Assert.Equal(new SettingsLabelText(SettingsLabel.SignedOutOfGroup),
+            device.Query(new WebsiteDataRemoval(device.Workspace, subSpace, Guid.NewGuid())).Message);
+    }
+
+    [Fact]
+    public void RemoveAllAsksAboutTheSpaceAndDeletesEverySitesDataUnderThePlatformsRequest() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = device.Authority.Current.Spaces[0];
+        var request = Guid.NewGuid();
+
+        var asked = device.Query(new WebsiteDataRemoval(device.Workspace, space.Id, request));
+
+        Assert.Equal(new SettingsLabelNamedText(SettingsLabel.RemoveAllWebsiteDataQuestion, new SettingsLiteralText(space.Settings.Name)),
+            asked.Title);
+        Assert.True(asked.IsDestructive);
+        var deletion = Assert.IsType<DeleteBrowsingData>(asked.Intent);
+        Assert.Equal((request, space.ProfileId, BrowsingDataRange.AllTime), (deletion.RequestId, deletion.ProfileId, deletion.Range));
+        Assert.Equal(BrowsingDataCategory.All.Where(category => category.ClearsBySite), deletion.Categories);
+    }
+
+    [Fact]
+    public void ClearAsksWithTheChosenRangeAndCategoriesAndClearsTheSpacesHistoryWithTheEngines() {
+        using var device = SettingsDevice(DevicePlatform.Windows);
+        var space = FirstSpace(device);
+        var request = Guid.NewGuid();
+        Assert.IsType<NoBrowsingDataCategory>(Assert.Throws<Rejected>(() => device.Query(
+            new BrowsingDataClearing(device.Workspace, space, request, BrowsingDataRange.AllTime, []))).Rejection);
+
+        var asked = device.Query(new BrowsingDataClearing(device.Workspace, space, request, BrowsingDataRange.AllTime,
+            [BrowsingDataCategory.Cache, BrowsingDataCategory.History]));
+
+        var message = Assert.IsType<SettingsLabelTextPairText>(asked.Message);
+        Assert.Equal((SettingsLabel.ClearBrowsingDataMessage, new SettingsBrowsingDataRangeText(BrowsingDataRange.AllTime)),
+            (message.Label, message.First));
+        var categories = Assert.IsType<SettingsJoinedText>(message.Second);
+        Assert.Equal(TextJoinStyle.Conjunction, categories.Style);
+        Assert.Equal([new SettingsBrowsingDataCategoryText(BrowsingDataCategory.History), new SettingsBrowsingDataCategoryText(BrowsingDataCategory.Cache)],
+            categories.Parts);
+        var clearing = Assert.IsType<ClearSpaceBrowsingData>(asked.Intent);
+        Assert.Equal(request, clearing.RequestId);
+        Assert.NotEmpty(device.Authority.Current.Space(space)!.History);
+
+        device.Send(clearing);
+
+        Assert.Empty(device.Authority.Current.Space(space)!.History);
+    }
+
     #endregion
 
     #region Actions - Refreshes
@@ -263,6 +352,8 @@ public sealed partial class BrowserContractsTests {
         var other = SearchProviderOtherThan(device, device.Query(new SettingsPageContent(SettingsDestination.Search, device.Workspace,
             OperatingSystemFeature.All)));
         Proves<SearchCatalogChanged>(primary, SettingsSpaceTab.Browsing, new ChooseDefaultSearch(other));
+        Proves<SitePermissionsChanged>(primary, SettingsSpaceTab.Privacy, new DecideSitePermission(primary,
+            new SiteOrigin("https", "news.example", 443), SitePermission.Camera, null, SitePermissionDecision.DenyPersistently));
         Proves<DownloadPreferencesChanged>(primary, SettingsSpaceTab.Browsing,
             new SetSpaceDownloads(new SpaceDownloadPreferences(primary, AsksWhereToSave: true, Folder: null)));
         var window = device.Open(primary);
