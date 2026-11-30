@@ -5053,12 +5053,17 @@ class SceneCatalog {
         const shows = async (page, text) => {
             if (!(await page.evaluate(detail(text)))) throw new Error(`The update step does not read "${text}".`);
         };
-        const idle = async (page) => {
-            if (await page.evaluate(`Boolean(${button("Dismiss")})`)) await press(page, "Dismiss");
+        // An offered update stays offered on Windows, so each check starts in a fresh window on About.
+        const fresh = async (page) => {
+            await this.restartInterface(page, ["shellSnapshotFixture"]);
+            await page.waitForSelector(".browser-window");
+            await this.choosePromptPaletteRow(page, "General");
+            await page.waitForSelector(settings);
+            await this.selectSettingsNav(page, "About");
             await page.waitForCondition(`Boolean(${button("Check for Updates…")})`, 5000, "nothing under way");
         };
         const check = async (page, document, title) => {
-            await idle(page);
+            await fresh(page);
             await tell(page, `feedDocument(${JSON.stringify(document)})`);
             await press(page, "Check for Updates…");
             await step(page, title);
@@ -5074,9 +5079,6 @@ class SceneCatalog {
                 await page.waitForSelector(".browser-window");
                 await this.clearPracticeTabs(page);
                 await this.openFixtureTab(page, url, host);
-                await this.choosePromptPaletteRow(page, "General");
-                await page.waitForSelector(settings);
-                await this.selectSettingsNav(page, "About");
                 // Builds and lengths spelled any way but plain decimal digits drop their release.
                 const spelled = ["0x500", "1e4", "+1100", "1100.0", "0b10101010101", "9007199254740993", "1 100", "１２００"];
                 await check(
@@ -5090,6 +5092,68 @@ class SceneCatalog {
                     "Update Available",
                 );
                 await shows(page, "Version 0.11.95");
+                await noInstall(page);
+            }),
+            new Scene("update-feed-doctype", ColorScheme.light, async (page) => {
+                // A feed that declares a document type is refused before it is parsed, whatever its case.
+                const good = [item({ version: "0.11.99", build: "1099" })];
+                await check(page, feed(good, '<!DOCTYPE rss [<!ENTITY v "0.11.99">]>'), "Update Check Failed");
+                await check(page, feed(good, "<!doctype rss>"), "Update Check Failed");
+                // Markup a release's notes quote as character data is only text.
+                const quoted = item({ version: "0.11.99", build: "1099" }).replace(
+                    "</item>",
+                    "<description><![CDATA[<!DOCTYPE html><p>Notes</p>]]></description></item>",
+                );
+                await check(page, feed([quoted]), "Update Available");
+                await noInstall(page);
+            }),
+            new Scene("update-feed-many-items", ColorScheme.light, async (page) => {
+                // Only the first items are walked: a release after ten thousand others is never read.
+                const old = Array.from({ length: 10_000 }, () => item({ version: "0.10.0", build: "1000" }));
+                await check(page, feed([...old, item({ version: "0.11.99", build: "1099" })]), "Crest Is Up to Date");
+                await noInstall(page);
+            }),
+            new Scene("update-feed-ineligible-first", ColorScheme.light, async (page) => {
+                // Releases of another channel and older builds take no place the good release needs.
+                const nightly = Array.from({ length: 64 }, (_, index) =>
+                    item({ version: "0.12.0", build: String(1200 + index), tag: "nightly" }),
+                );
+                const older = Array.from({ length: 64 }, () => item({ version: "0.10.0", build: "1000" }));
+                await check(
+                    page,
+                    feed([...nightly, ...older, item({ version: "0.11.99", build: "1099" })]),
+                    "Update Available",
+                );
+                await shows(page, "Version 0.11.99");
+                await noInstall(page);
+            }),
+            new Scene("update-feed-oversized-fields", ColorScheme.light, async (page) => {
+                // A field longer than it may be drops its release, however new.
+                await check(
+                    page,
+                    feed([
+                        item({ version: "0.12.0", build: "1200", address: `https://updates.invalid/${"a".repeat(3000)}` }),
+                        item({ version: "0.12.1", build: "1201", signature: "A".repeat(200) }),
+                        item({ version: "0.12.2", build: "1202", length: `${"0".repeat(70)}1` }),
+                        item({ version: `0.12.3${" ".repeat(300)}`, build: "1203" }),
+                        item({ version: "0.12.4", build: "1204", tag: `development${" ".repeat(100)}` }),
+                        item({ version: "0.11.95", build: "1095" }),
+                    ]),
+                    "Update Available",
+                );
+                await shows(page, "Version 0.11.95");
+                await noInstall(page);
+            }),
+            new Scene("update-feed-separators", ColorScheme.light, async (page) => {
+                // A line or paragraph separator never reaches the settings; around a version, it is not part of it.
+                const line = String.fromCharCode(0x2028);
+                const paragraph = String.fromCharCode(0x2029);
+                await check(page, feed([item({ version: `${paragraph}0.11.95${line}`, build: "1095" })]), "Update Available");
+                await shows(page, "Version 0.11.95");
+                const separated = await page.evaluate(
+                    `[...document.querySelectorAll('${settings} .settings-row-subtitle')].some((text) => /[\\u2028\\u2029]/.test(text.textContent))`,
+                );
+                if (separated) throw new Error("A separator from the feed reached the settings.");
                 await noInstall(page);
             }),
         ];
