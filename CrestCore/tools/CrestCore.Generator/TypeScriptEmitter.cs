@@ -403,26 +403,28 @@ internal static class TypeScriptEmitter {
         string parameters = root.HasAnswer ? "TContext = void" : "TContext = void, TResult = void";
         string result = root.HasAnswer ? $"AnswerOf{root.Name}" : "TResult";
         code.Append('\n').Append($"/** Responds to selected members of `{root.Name}`, one method per case. */\n");
+        code.Append($"export interface {root.Name}Responder<{parameters}> {{\n");
+        foreach (var member in members) {
+            string caseResult = root.HasAnswer ? $"{result}<{member.Name}>" : result;
+            code.Append($"    {Member(member.Name)}?(value: {member.Name}, context: TContext): {caseResult} | undefined;\n");
+        }
+        code.Append("}\n");
         code.Append($"export abstract class {root.Name}Responder<{parameters}> {{\n");
         code.Append("    /** Forwards `value` to its case method and returns its response, if any. */\n");
         string resultType = root.HasAnswer ? $"{result}<{root.Name}>" : result;
         code.Append($"    public respond(value: {root.Name}, context: TContext): {resultType} | undefined {{\n");
-        EmitCaseCalls(code, members, "this", "        ");
-        code.Append("        return undefined;\n    }\n");
-        foreach (var member in members) {
-            string caseResult = root.HasAnswer ? $"{result}<{member.Name}>" : result;
-            code.Append($"\n    /** Ignores `{member.Name}` unless overridden. */\n");
-            code.Append($"    public {Member(member.Name)}(_value: {member.Name}, _context: TContext): {caseResult} | undefined {{ return undefined; }}\n");
-        }
-        code.Append("}\n");
+        EmitCaseCalls(code, members, "this", "        ", optional: true);
+        code.Append("        return undefined;\n    }\n}\n");
     }
 
     /// Emits direct, narrowed calls on the supplied receiver.
-    private static void EmitCaseCalls(StringBuilder code, IReadOnlyList<ContractMember> members, string receiver, string indent) {
+    private static void EmitCaseCalls(StringBuilder code, IReadOnlyList<ContractMember> members, string receiver,
+        string indent, bool optional = false) {
         if (members.Count == 0) return;
+        string invocation = optional ? "?." : "";
         code.Append($"{indent}switch (value.$kind) {{\n");
         foreach (var member in members)
-            code.Append($"{indent}    case \"{member.Name}\": return {receiver}.{Member(member.Name)}(value, context);\n");
+            code.Append($"{indent}    case \"{member.Name}\": return {receiver}.{Member(member.Name)}{invocation}(value, context);\n");
         code.Append($"{indent}}}\n");
     }
 

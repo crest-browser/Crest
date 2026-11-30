@@ -254,12 +254,16 @@ public sealed class ContractGeneratorTests {
         var schema = ContractSchema.Load([typeof(SampleAction), typeof(RunAlpha), typeof(RunBeta)]);
 
         string ts = TypeScriptEmitter.Emit(schema);
+        string methods = Slice(ts, "export interface SampleActionResponder<TContext = void, TResult = void>", "\n}\n");
+        Assert.Contains("runAlpha?(value: RunAlpha, context: TContext): TResult | undefined;", methods, StringComparison.Ordinal);
+        Assert.Contains("runBeta?(value: RunBeta, context: TContext): TResult | undefined;", methods, StringComparison.Ordinal);
+
         string responder = Slice(ts, "export abstract class SampleActionResponder<TContext = void, TResult = void>", "\n}\n");
         Assert.Contains("public respond(value: SampleAction, context: TContext): TResult | undefined", responder, StringComparison.Ordinal);
-        Assert.Contains("case \"RunAlpha\": return this.runAlpha(value, context);", responder, StringComparison.Ordinal);
-        Assert.Contains("case \"RunBeta\": return this.runBeta(value, context);", responder, StringComparison.Ordinal);
-        Assert.Contains("runAlpha(_value: RunAlpha, _context: TContext): TResult | undefined { return undefined; }", responder, StringComparison.Ordinal);
-        Assert.Contains("runBeta(_value: RunBeta, _context: TContext): TResult | undefined { return undefined; }", responder, StringComparison.Ordinal);
+        Assert.Contains("case \"RunAlpha\": return this.runAlpha?.(value, context);", responder, StringComparison.Ordinal);
+        Assert.Contains("case \"RunBeta\": return this.runBeta?.(value, context);", responder, StringComparison.Ordinal);
+        Assert.DoesNotContain("runAlpha(", responder, StringComparison.Ordinal);
+        Assert.DoesNotContain("runBeta(", responder, StringComparison.Ordinal);
         Assert.DoesNotContain("SampleActionResponder", SwiftEmitter.EmitContracts(schema), StringComparison.Ordinal);
     }
 
