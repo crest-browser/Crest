@@ -1,8 +1,13 @@
-import { SetSiteContentBlocking, SettingsLabel, type SiteContentBlocking, TextFormat } from "@crest/contracts";
+import {
+    SetSiteContentBlocking,
+    SettingsLabel,
+    type SiteContentBlocking,
+    type SiteOrigin,
+    TextFormat,
+} from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { originName } from "../shell/prompts/prompt-text";
 import { coreState } from "../use-core";
 
 /**
@@ -16,6 +21,8 @@ export class BlockingSitesModel {
     /** How many sites the section lists before it offers a field that finds one. */
     private static readonly searchableCount = 10;
     private static readonly textFormat = new TextFormat();
+    /** The port each scheme takes when an address names none, which a site's name leaves out. */
+    private static readonly defaultPorts: Readonly<Record<string, number>> = { http: 80, https: 443 };
 
     // #endregion
 
@@ -33,7 +40,7 @@ export class BlockingSitesModel {
     public get uniqueSites(): readonly SiteContentBlocking[] {
         const seen = new Set<string>();
         return coreState(this.session).blockingSites.filter((site) => {
-            const key = originName(site.origin);
+            const key = BlockingSitesModel.originName(site.origin);
             if (seen.has(key)) return false;
             seen.add(key);
             return true;
@@ -49,7 +56,9 @@ export class BlockingSitesModel {
     public get matches(): readonly SiteContentBlocking[] {
         const wanted = this.query.trim().toLowerCase();
         if (!this.isSearchable || !wanted) return this.uniqueSites;
-        return this.uniqueSites.filter((site) => originName(site.origin).toLowerCase().includes(wanted));
+        return this.uniqueSites.filter((site) =>
+            BlockingSitesModel.originName(site.origin).toLowerCase().includes(wanted),
+        );
     }
 
     /** Empty-state notice when there are no sites or no matches, else null. */
@@ -74,7 +83,7 @@ export class BlockingSitesModel {
 
     /** Display name for `site`'s origin. */
     public displayName(site: SiteContentBlocking): string {
-        return originName(site.origin);
+        return BlockingSitesModel.originName(site.origin);
     }
 
     /** Accessibility label and tooltip for turning blocking back on for `site`. */
@@ -98,6 +107,16 @@ export class BlockingSitesModel {
             .catch((error: unknown) => {
                 if (!(error instanceof CoreRejection)) throw error;
             });
+    }
+
+    // #endregion
+
+    // #region Actions - Names
+
+    /** A site as the core names it (`SiteOrigin.DisplayName`): its scheme and host, with a port that is not the scheme's own. */
+    private static originName(origin: SiteOrigin): string {
+        const base = `${origin.scheme}://${origin.host}`;
+        return BlockingSitesModel.defaultPorts[origin.scheme] === origin.port ? base : `${base}:${origin.port}`;
     }
 
     // #endregion
