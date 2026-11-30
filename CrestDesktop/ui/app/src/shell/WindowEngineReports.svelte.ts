@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import {
     type ContentMessagePosted,
+    EnginePresentationResponder,
     type PageCaptured,
     type PageNavigationCommitted,
     type PeekRequested,
@@ -18,7 +19,6 @@ import { blockedPopups } from "./BlockedPopups";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
-import { WindowPresentationCase } from "./WindowPresentationCase";
 
 // #region Types
 
@@ -30,7 +30,7 @@ interface EngineReportSource {
 // #endregion
 
 /** Routes shell page reports and applies saved pop-up permissions to the current documents. */
-export class WindowEngineReports {
+export class WindowEngineReports extends EnginePresentationResponder {
     // #region Variables
 
     /** The window's find bars, which receive each presentation. */
@@ -53,6 +53,7 @@ export class WindowEngineReports {
         windowPeek: WindowPeek,
         pictures: TabPictures,
     ) {
+        super();
         this.pageFinds = pageFinds;
         this.windowPeek = windowPeek;
         this.pictures = pictures;
@@ -85,28 +86,28 @@ export class WindowEngineReports {
     private present(session: Session, bytes: Uint8Array): void {
         const presentation = readEnginePresentation(new WireReader(bytes));
         this.pageFinds.presented(presentation);
-        WindowPresentationCase.present(presentation, this);
+        this.respond(presentation);
         extensions.presented(session, presentation);
         void blockedPopups.presented(session.core, presentation, session.workspaceId);
     }
 
     /** Marks a committed Peek navigation. */
-    public navigationCommitted(report: PageNavigationCommitted): void {
+    public override pageNavigationCommitted(report: PageNavigationCommitted): void {
         this.windowPeek.committed(report.pageId);
     }
 
     /** Marks a Peek as painted when its isolated main frame acknowledges first paint. */
-    public contentMessagePosted(report: ContentMessagePosted): void {
+    public override contentMessagePosted(report: ContentMessagePosted): void {
         if (PeekPaintMessage.firstContentfulPaint.matches(report)) this.windowPeek.painted(report.pageId);
     }
 
     /** Presents a request to open a link over its source card. */
-    public peekRequested(report: PeekRequested): void {
+    public override peekRequested(report: PeekRequested): void {
         this.windowPeek.requested(report);
     }
 
     /** Gives a captured still to both picture stores. */
-    public pageCaptured(report: PageCaptured): void {
+    public override pageCaptured(report: PageCaptured): void {
         this.pictures.received(report);
         pageStills.received(report);
     }

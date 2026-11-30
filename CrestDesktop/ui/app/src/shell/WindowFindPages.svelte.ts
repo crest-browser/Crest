@@ -1,14 +1,20 @@
 import { untrack } from "svelte";
 import { SvelteMap } from "svelte/reactivity";
 
-import type { EnginePresentation, FindFinished, PageState } from "@crest/contracts";
+import {
+    type EnginePresentation,
+    EnginePresentationResponder,
+    type FindFinished,
+    type PageNavigationCommitted,
+    type PageState,
+} from "@crest/contracts";
 
 import type { Session } from "../boot";
 import { useCoreVersion } from "../use-core";
 import { PageFindSession } from "./PageFindSession.svelte";
 
 /** The find sessions of the pages this window has opened a find bar on. */
-export class WindowFindPages {
+export class WindowFindPages extends EnginePresentationResponder {
     // #region Variables
 
     private readonly session: Session;
@@ -20,6 +26,7 @@ export class WindowFindPages {
 
     /** Follows the window's page navigation and lifetime. */
     public constructor(session: Session) {
+        super();
         this.session = session;
         this.pages = new SvelteMap();
         $effect(() => {
@@ -79,8 +86,17 @@ export class WindowFindPages {
 
     /** Delivers the native engine's completion or document commit to its own page. */
     public presented(report: EnginePresentation): void {
-        if ("activeMatch" in report) this.finished(report);
-        if ("isLoading" in report && "url" in report) this.pages.get(report.pageId)?.reset();
+        this.respond(report);
+    }
+
+    /** Clears stale matches when the page commits a new document. */
+    public override pageNavigationCommitted(report: PageNavigationCommitted): void {
+        this.pages.get(report.pageId)?.reset();
+    }
+
+    /** Delivers the native completion to the page that issued the search. */
+    public override findFinished(report: FindFinished): void {
+        this.finished(report);
     }
 
     /** Delivers a completion to the page which issued the search. */
