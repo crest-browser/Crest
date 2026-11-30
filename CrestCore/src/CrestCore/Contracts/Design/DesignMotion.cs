@@ -1,0 +1,245 @@
+namespace CrestCore.Contracts;
+
+/// Shared motion roles for Crest-authored transitions: spring parameters
+/// (visual duration in milliseconds and bounce) or timed curve durations and
+/// easing curves. Each platform renders these parameters with its native
+/// animation system. `All` is append-only.
+public sealed class DesignMotion {
+    #region Static Variables
+
+    /// Starting scale for a card, preview or control that grows into view in place.
+    public const double EntranceScale = 0.8;
+
+    /// Reference length in milliseconds of the sidebar reveal slide against
+    /// which sidebar-slide motions scale from `AppearanceNumber.SidebarSlideLength`.
+    public const int SidebarSlideStandardMilliseconds = 180;
+
+    /// Default bounce of SwiftUI's snappy spring preset.
+    public const double SnappyBounce = 0.15;
+
+    /// Default bounce of SwiftUI's smooth (critically damped) spring preset.
+    public const double SmoothBounce = 0;
+
+    /// A control acknowledging a press.
+    public static readonly DesignMotion Press = new(
+        name: "press", durationMilliseconds: 100, ease: DesignMotionEase.EaseOut);
+
+    /// Hover and selection changes on compact interactive surfaces.
+    public static readonly DesignMotion Surface = new(
+        name: "surface", durationMilliseconds: 100, ease: DesignMotionEase.EaseInOut);
+
+    /// Hover feedback for sidebar rows.
+    public static readonly DesignMotion Hover = new(
+        name: "hover", durationMilliseconds: 100, ease: DesignMotionEase.EaseInOut);
+
+    /// Choosing one of a few, such as a color wheel's handle, and controls coming with it.
+    public static readonly DesignMotion Selection = new(
+        name: "selection", durationMilliseconds: 150, ease: DesignMotionEase.EaseInOut);
+
+    /// A color popping in or out, or springing to where it was put.
+    public static readonly DesignMotion ColorPop = new(
+        name: "colorPop", durationMilliseconds: 300, bounce: 0.3);
+
+    /// Advancing or retreating a step in a multi-step flow.
+    public static readonly DesignMotion Step = new(
+        name: "step", durationMilliseconds: 220, bounce: SnappyBounce);
+
+    /// Inserting, removing, or reordering items in a collection.
+    public static readonly DesignMotion Collection = new(
+        name: "collection", durationMilliseconds: 170, bounce: SnappyBounce);
+
+    /// Morphing the content represented by an active drag preview.
+    public static readonly DesignMotion DragPreview = new(
+        name: "dragPreview", durationMilliseconds: 140, bounce: SmoothBounce);
+
+    /// Rows making room or closing up as a row comes or goes.
+    public static readonly DesignMotion DragSource = new(
+        name: "dragSource", durationMilliseconds: 150, bounce: SnappyBounce);
+
+    /// Selecting a destination or changing a window's browsing mode.
+    public static readonly DesignMotion Navigation = new(
+        name: "navigation", durationMilliseconds: 200, bounce: SnappyBounce);
+
+    /// Showing or hiding the app's primary browser chrome.
+    public static readonly DesignMotion Chrome = new(
+        name: "chrome", durationMilliseconds: 200, bounce: SmoothBounce);
+
+    /// Handing the sidebar surface between its docked and floating placements.
+    public static readonly DesignMotion SidebarMorph = new(
+        name: "sidebarMorph", durationMilliseconds: 210, bounce: SmoothBounce);
+
+    /// Showing or changing a secondary pane layered over browser chrome.
+    public static readonly DesignMotion FloatingPane = new(
+        name: "floatingPane", durationMilliseconds: 180, bounce: SmoothBounce);
+
+    /// Sliding the docked sidebar drawer open or closed, scaled by the chosen sidebar slide length.
+    public static readonly DesignMotion SidebarDrawer = new(
+        name: "sidebarDrawer", durationMilliseconds: 210, bounce: SmoothBounce, scalesWithSidebarSlide: true);
+
+    /// Moving the page aside before a floating sidebar takes its seat, scaled by the chosen sidebar slide length.
+    public static readonly DesignMotion SidebarDockApproach = new(
+        name: "sidebarDockApproach", durationMilliseconds: 160, bounce: SmoothBounce, scalesWithSidebarSlide: true);
+
+    /// The floating sidebar's short last step into its seat, scaled by the chosen sidebar slide length.
+    public static readonly DesignMotion SidebarDockAttachment = new(
+        name: "sidebarDockAttachment", durationMilliseconds: 120, bounce: SmoothBounce, scalesWithSidebarSlide: true);
+
+    /// Sliding a hidden sidebar out over the page, scaled by the chosen sidebar slide length.
+    public static readonly DesignMotion SidebarReveal = new(
+        name: "sidebarReveal", durationMilliseconds: 180, bounce: SmoothBounce, scalesWithSidebarSlide: true);
+
+    /// Letting an undocked sidebar retreat after pointer interaction ends, scaled by the chosen sidebar slide length.
+    public static readonly DesignMotion SidebarRetreat = new(
+        name: "sidebarRetreat", durationMilliseconds: 220, bounce: SmoothBounce, scalesWithSidebarSlide: true);
+
+    /// Opening a hover tab preview card.
+    public static readonly DesignMotion TabPreview = new(
+        name: "tabPreview", durationMilliseconds: 220, bounce: 0.12);
+
+    /// Showing or hiding compact toolbars within web content.
+    public static readonly DesignMotion Toolbar = new(
+        name: "toolbar", durationMilliseconds: 180, bounce: SnappyBounce);
+
+    /// Presenting transient confirmation feedback in browser chrome.
+    public static readonly DesignMotion FeedbackPresentation = new(
+        name: "feedbackPresentation", durationMilliseconds: 160, bounce: SnappyBounce);
+
+    /// Removing transient feedback or secondary chrome.
+    public static readonly DesignMotion Dismissal = new(
+        name: "dismissal", durationMilliseconds: 140, ease: DesignMotionEase.EaseOut);
+
+    /// Expanding or collapsing a sidebar disclosure group.
+    public static readonly DesignMotion Disclosure = new(
+        name: "disclosure", durationMilliseconds: 160, bounce: SnappyBounce);
+
+    /// Settling an interactive horizontal Space swipe.
+    public static readonly DesignMotion SpaceSwipe = new(
+        name: "spaceSwipe", durationMilliseconds: 280, bounce: SnappyBounce);
+
+    /// Aligning a chosen item within a scrolling picker.
+    public static readonly DesignMotion ScrollAlignment = new(
+        name: "scrollAlignment", durationMilliseconds: 200, bounce: SnappyBounce);
+
+    /// A change of style, such as Space icons turning into dots.
+    public static readonly DesignMotion StyleChange = new(
+        name: "styleChange", durationMilliseconds: 250, ease: DesignMotionEase.EaseInOut);
+
+    /// Growing a held link's Peek out of the link on Apple platforms.
+    public static readonly DesignMotion PeekEntrance = new(
+        name: "peekEntrance", durationMilliseconds: 200, bounce: 0.2);
+
+    /// A Peek coming in on the desktop interface at the default Peek animation time (240 ms).
+    public static readonly DesignMotion DesktopPeekEntrance = new(
+        name: "desktopPeekEntrance", durationMilliseconds: 240, bounce: 0.2);
+
+    /// Dismissing a Peek card back into browser chrome.
+    public static readonly DesignMotion PeekDismissal = new(
+        name: "peekDismissal", durationMilliseconds: 160, bounce: SnappyBounce);
+
+    /// Updating a favicon-derived palette or comparable content state.
+    public static readonly DesignMotion Palette = new(
+        name: "palette", durationMilliseconds: 140, ease: DesignMotionEase.EaseInOut);
+
+    /// Contents showing on a surface as it arrives, or clearing as it goes.
+    public static readonly DesignMotion ContentReveal = new(
+        name: "contentReveal", durationMilliseconds: 120, ease: DesignMotionEase.EaseOut);
+
+    /// The old Space's address and site controls popping out of the address field.
+    public static readonly DesignMotion AddressSwapOut = new(
+        name: "addressSwapOut", durationMilliseconds: 100, ease: DesignMotionEase.EaseIn);
+
+    /// The new Space's address and site controls popping in, starting as the old ones finish.
+    public static readonly DesignMotion AddressSwapIn = new(
+        name: "addressSwapIn", durationMilliseconds: 280, bounce: 0.25, delayMilliseconds: 70);
+
+    /// Handing visible content from the start page to a destination page.
+    public static readonly DesignMotion ContentNavigation = new(
+        name: "contentNavigation", durationMilliseconds: 300, bounce: 0.19);
+
+    /// The archive, history and downloads destinations coming out of the lists button.
+    public static readonly DesignMotion UtilityFanReveal = new(
+        name: "utilityFanReveal", durationMilliseconds: 300, bounce: 0.05);
+
+    /// Setup's pages sliding from one step to the next.
+    public static readonly DesignMotion OnboardingStep = new(
+        name: "onboardingStep", durationMilliseconds: 260, bounce: SnappyBounce);
+
+    /// Setup's sheet drawing back from the welcome to the steps.
+    public static readonly DesignMotion OnboardingSheet = new(
+        name: "onboardingSheet", durationMilliseconds: 400, bounce: SmoothBounce);
+
+    /// The room behind Setup's preview taking the shown Space's look.
+    public static readonly DesignMotion OnboardingBackdropChange = new(
+        name: "onboardingBackdropChange", durationMilliseconds: 250, ease: DesignMotionEase.EaseInOut);
+
+    /// Setup handing over to the browser window it held back.
+    public static readonly DesignMotion OnboardingHandOver = new(
+        name: "onboardingHandOver", durationMilliseconds: 320, bounce: SmoothBounce);
+
+    /// Setup's step chips as the walk moves: their color, lift and title.
+    public static readonly DesignMotion SetupChips = new(
+        name: "setupChips", durationMilliseconds: 450, bounce: SmoothBounce);
+
+    /// The Getting Started guide changing chapter: its lessons coming and going.
+    public static readonly DesignMotion GuideChapter = new(
+        name: "guideChapter", durationMilliseconds: 200, ease: DesignMotionEase.EaseInOut);
+
+    /// The guide's practice window taking its place for a chapter.
+    public static readonly DesignMotion GuideStage = new(
+        name: "guideStage", durationMilliseconds: 550, bounce: 0.1);
+
+    /// Every motion token, in wire tag order.
+    public static IReadOnlyList<DesignMotion> All { get; } = [
+        Press, Surface, Hover, Selection, ColorPop, Step, Collection, DragPreview, DragSource, Navigation, Chrome,
+        SidebarMorph, FloatingPane, SidebarDrawer, SidebarDockApproach, SidebarDockAttachment, SidebarReveal,
+        SidebarRetreat, TabPreview, Toolbar, FeedbackPresentation, Dismissal, Disclosure, SpaceSwipe, ScrollAlignment,
+        StyleChange, PeekEntrance, DesktopPeekEntrance, PeekDismissal, Palette, ContentReveal, AddressSwapOut,
+        AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
+        OnboardingHandOver, SetupChips, GuideChapter, GuideStage
+    ];
+
+    #endregion
+
+    #region Variables
+
+    /// The token's stable name.
+    public string Name { get; }
+
+    /// The fixed duration or spring visual duration, in milliseconds.
+    public int DurationMilliseconds { get; }
+
+    /// Spring bounce (0 for critically damped smooth, 0.15 for snappy), or null for an eased curve.
+    public double? Bounce { get; }
+
+    /// Easing curve for a timed transition, or null for a spring.
+    public DesignMotionEase? Ease { get; }
+
+    /// Delay before the motion starts, in milliseconds, or null when it starts immediately.
+    public int? DelayMilliseconds { get; }
+
+    /// Whether the motion scales with the device's chosen sidebar slide length against `SidebarSlideStandardMilliseconds`.
+    public bool ScalesWithSidebarSlide { get; }
+
+    #endregion
+
+    #region Constructors
+
+    private DesignMotion(string name, int durationMilliseconds, double? bounce = null, DesignMotionEase? ease = null,
+        int? delayMilliseconds = null, bool scalesWithSidebarSlide = false) {
+        Name = name;
+        DurationMilliseconds = durationMilliseconds;
+        Bounce = bounce;
+        Ease = ease;
+        DelayMilliseconds = delayMilliseconds;
+        ScalesWithSidebarSlide = scalesWithSidebarSlide;
+    }
+
+    #endregion
+
+    #region Actions - Lookup
+
+    /// The motion token named `name`, or null if none matches.
+    public static DesignMotion? Named(string? name) => All.FirstOrDefault(motion => motion.Name == name);
+
+    #endregion
+}
