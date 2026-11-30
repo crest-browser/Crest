@@ -27,21 +27,21 @@ internal sealed class ContractRoot {
     public static readonly ContractRoot Intent = new(typeof(Intent), travelsToCore: true,
         swiftDocumentation: "A request to change the core's state, sent with `CrestCore.send`.");
     public static readonly ContractRoot Change = new(typeof(Change), travelsToCore: false, takenByType: true,
-        swiftDocumentation: "Everything an intent can change. `CoreState.apply` keeps the read model current.");
+        swiftDocumentation: "Everything an intent can change. `CoreState.apply` keeps the read model current.", hasTypeScriptPerformer: true, hasResponder: true);
     public static readonly ContractRoot Rejection = new(typeof(Rejection), travelsToCore: false, takenByType: true,
-        swiftDocumentation: "The rule that refused an intent or a query.", swiftConformances: "Error, Sendable");
+        swiftDocumentation: "The rule that refused an intent or a query.", swiftConformances: "Error, Sendable", hasResponder: true);
     public static readonly ContractRoot Query = new(typeof(Query<>), travelsToCore: true,
         swiftDocumentation: "A question the core answers without changing state, asked with `CrestCore.query`.");
     public static readonly ContractRoot EngineCommand = new(typeof(EngineCommand), travelsToCore: false, isEngine: true,
-        swiftDocumentation: "What the core asks an engine binding to do, run by `EngineBinding.run`.");
+        swiftDocumentation: "What the core asks an engine binding to do, run by `EngineBinding.run`.", hasTypeScriptPerformer: true, hasResponder: true);
     public static readonly ContractRoot EngineEvent = new(typeof(EngineEvent), travelsToCore: true, isEngine: true,
         swiftDocumentation: "What happened to one of an engine binding's pages, reported with `CrestCore.report`.");
     public static readonly ContractRoot PageRequest = new(typeof(PageRequest<>), travelsToCore: false, isEngine: true,
         reachesCore: false, platformSends: true,
-        swiftDocumentation: "What the platform asks a page's engine binding directly, answered at once.");
+        swiftDocumentation: "What the platform asks a page's engine binding directly, answered at once.", hasResponder: true);
     public static readonly ContractRoot EnginePresentation = new(typeof(EnginePresentation), travelsToCore: false, isEngine: true,
         reachesCore: false, platformSends: false,
-        swiftDocumentation: "What an engine binding tells the platform directly about one of its pages.");
+        swiftDocumentation: "What an engine binding tells the platform directly about one of its pages.", hasResponder: true);
     public static readonly ContractRoot EngineQuestion = new(typeof(EngineQuestion<>), travelsToCore: true, isEngine: true,
         swiftDocumentation: "What an engine binding asks the core about one of its pages while the engine waits, answered at once.");
 
