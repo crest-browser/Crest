@@ -15,6 +15,7 @@ protocol Query: Sendable {
     associatedtype Answer: Sendable
     func encodeQuery(into writer: inout WireWriter)
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Answer
+    func isRefreshed(by change: Change) -> Bool
 }
 
 /// What happened to one of an engine binding's pages, reported with `CrestCore.report`.
@@ -37,6 +38,478 @@ protocol EngineQuestion: Sendable {
     associatedtype Answer: Sendable
     func encodeEngineQuestion(into writer: inout WireWriter)
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Answer
+}
+
+extension Query {
+    func isRefreshed(by change: Change) -> Bool { true }
+}
+
+extension AddressFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ApplyHouse {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AuthenticationSource {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutofillCapture {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutofillSectionAt {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension AutomaticDownloadCheck {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension BlockedPopupTransition {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension BrowsingDataClearing {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged: true
+        default: false
+        }
+    }
+}
+
+extension CardDetails {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension CardFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ChallengeHandling {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ChooseUpdateCandidate {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ContentBridgeSource {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DefaultBrowserPresentation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DescribeFindCompletion {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DescribePageZoomStep {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DetachedSession {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension DimmedSpaces {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .deviceAppearanceChanged, .spaceSettingsChanged, .spacesChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension DownloadBadge {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadUpdated, .downloadsRemoved: true
+        default: false
+        }
+    }
+}
+
+extension EditedLook {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension EnforcedLimits {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension EscapedAddress {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ExternalLocalDocument {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ExternalWebLink {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FaviconColors {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FindChromiumBrowsers {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FindImportData {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension FirstInstallSession {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HarmonizedFill {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HistoryAddresses {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HttpAuthenticationChallengePlan {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension HttpAuthenticationSavePlan {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LanguagesMatching {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LaunchIsolation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LocalDevelopmentAddress {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookChoices {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookPaint {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension LookTiles {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension MediaSessionOrder {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension MediaSessionReport {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension NormalizeBranding {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension NotificationPermissionRequest {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteLimiting {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteMatches {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .appPreferencesChanged, .archiveChanged, .enginesChanged, .foldersChanged, .historyChanged, .pageChanged, .pageOpened, .pageRemoved, .searchCatalogChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .tabsChanged, .transientPagePromoted, .windowChanged, .windowClosed, .workspaceChanged, .workspaceClosed: true
+        default: false
+        }
+    }
+}
+
+extension PaletteOffering {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteSectionMove {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PaletteSectionOrder {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension ParseOpenSearchSuggestions {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PopupPresentation {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension PracticeLessons {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .archiveChanged, .foldersChanged, .spacesChanged, .tabsChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension PrepareSidebarLift {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .foldersChanged, .sidebarChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .tabsChanged, .windowChanged, .windowClosed, .workspaceChanged, .workspaceClosed: true
+        default: false
+        }
+    }
+}
+
+extension PreparedCopiedLink {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .filterListsChanged, .linkPreferencesChanged: true
+        default: false
+        }
+    }
+}
+
+extension PresentPage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SamePage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SchemeHandling {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SearchProviderPreview {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SecureOriginCheck {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SettingsCatalog {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .enginesChanged: true
+        default: false
+        }
+    }
+}
+
+extension SettingsPageContent {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .appPreferencesChanged, .deviceAppearanceChanged, .enginesChanged, .filterListsChanged, .linkPreferencesChanged, .pagePreferencesChanged, .searchCatalogChanged, .shortcutsChanged, .siteContentBlockingChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension SettingsSpaceTabContent {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .downloadPreferencesChanged, .searchCatalogChanged, .sitePermissionsChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension SetupRoom {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension SiteControls {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .enginesChanged, .filterListsChanged, .pageChanged, .pageRemoved, .siteContentBlockingChanged, .sitePermissionsChanged, .spaceLockChanged, .spaceSettingsChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension StoreListingExtension {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension TranslationChoice {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UnavailableFeatureNotice {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UpdateChannels {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UpdateIsNewer {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension UtilityList {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .archiveChanged, .downloadUpdated, .downloadsRemoved, .historyChanged, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .workspaceChanged, .workspaceClosed, .workspaceOpened: true
+        default: false
+        }
+    }
+}
+
+extension WearHouseCrest {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
+extension WebsiteDataRemoval {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .spaceSettingsChanged, .spacesChanged, .workspaceChanged: true
+        default: false
+        }
+    }
+}
+
+extension WindowPromptQueue {
+    func isRefreshed(by change: Change) -> Bool {
+        switch change {
+        case .authenticationAsked, .downloadApprovalAsked, .downloadDestinationAsked, .downloadPreferencesChanged, .extensionInstallChanged, .installedExtensionsChanged, .pageChanged, .permissionAsked, .promptSettled, .scriptDialogAsked, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        default: false
+        }
+    }
 }
 
 /// The members of `Intent` that derive from the core's `AgentIntent`.
