@@ -96,11 +96,18 @@ export class PageColumnsModel {
         return this.source.cards.tabIds.length > 1;
     }
 
+    private readonly slotShares = $derived.by(() => {
+        const placeholder = this.placeholder;
+        return placeholder === null ? this.shares : SplitColumnLayout.inserting(placeholder, this.shares);
+    });
+
+    private readonly widths = $derived(
+        this.rowWidth > 0 ? SplitColumnLayout.widths(this.rowWidth, this.slotShares) : [],
+    );
+
     /** The ordered member, placeholder, and divider entries rendered in the row. */
     public readonly entries = $derived.by<readonly ColumnEntry[]>(() => {
         const placeholder = this.placeholder;
-        const slotShares = placeholder === null ? this.shares : SplitColumnLayout.inserting(placeholder, this.shares);
-        const widths = this.rowWidth > 0 ? SplitColumnLayout.widths(this.rowWidth, slotShares) : [];
         const slots = this.source.cards.tabIds.map((id, member) => ({ id, member }));
         if (placeholder !== null) slots.splice(placeholder, 0, { id: "", member: -1 });
         const drawn: ColumnEntry[] = [];
@@ -115,26 +122,25 @@ export class PageColumnsModel {
                     }),
                 );
             }
-            const fraction = slotShares[index] ?? 1;
-            const width = widths[index];
+            const fraction = this.slotShares[index] ?? 1;
             if (id) {
                 drawn.push(
                     ColumnEntry.forMember({
                         key: this.identity.keys.get(id) ?? id,
                         tabId: id,
+                        index,
                         fraction,
-                        width,
                     }),
                 );
             } else {
-                drawn.push(ColumnEntry.forPlaceholder({ key: "placeholder", fraction, width }));
+                drawn.push(ColumnEntry.forPlaceholder({ key: "placeholder", index, fraction }));
             }
         }
         return drawn;
     });
 
     /** A serialized layout token that changes whenever any entry's key or width changes. */
-    private readonly layout = $derived(this.entries.map((entry) => entry.layoutToken).join());
+    private readonly layout = $derived(this.entries.map((entry) => entry.layoutToken(this.widths)).join());
 
     /** The label shown inside the Split View drop placeholder column. */
     public get addToSplitViewLabel(): string {
@@ -175,6 +181,16 @@ export class PageColumnsModel {
     /** Focuses a card column when the row is interactive. */
     public focusCard(tabId: string, byPointer: boolean): void {
         if (this.source.interactive) this.source.focus(tabId, byPointer);
+    }
+
+    // #endregion
+
+    // #region Actions - Layout
+
+    /** Reads the changing column size without rebuilding the row's members. */
+    public basis(index: number): string | undefined {
+        const width = this.widths[index];
+        return width === undefined ? undefined : `${width}px`;
     }
 
     // #endregion

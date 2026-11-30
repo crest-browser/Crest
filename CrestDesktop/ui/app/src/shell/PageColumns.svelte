@@ -69,7 +69,7 @@
     <div
         class={`page-column${focused ? " focused" : ""}`}
         data-tab-id={slot.tabId}
-        style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
+        style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
@@ -85,7 +85,7 @@
     <!-- The drag that summoned it owns every event, so the column takes none. -->
     <div
         class="page-column page-placeholder"
-        style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
+        style:flex-basis={model.basis(slot.index)}
         style:flex-grow={slot.fraction}
         aria-label={model.addToSplitViewLabel}
         in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.collection }}

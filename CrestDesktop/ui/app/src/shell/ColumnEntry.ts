@@ -2,15 +2,15 @@
 export interface ColumnMemberSlot {
     readonly key: string;
     readonly tabId: string;
+    readonly index: number;
     readonly fraction: number;
-    readonly width: number | undefined;
 }
 
 /** A drop-placeholder slot rendered while a sidebar lift aims at the row. */
 export interface ColumnPlaceholderSlot {
     readonly key: string;
+    readonly index: number;
     readonly fraction: number;
-    readonly width: number | undefined;
 }
 
 /** A gap slot between adjacent cards or placeholders, optionally holding an interactive divider. */
@@ -35,9 +35,6 @@ export class ColumnEntry {
     /** The gap details when this entry separates two columns. */
     public readonly gap: ColumnGapSlot | null;
 
-    /** The layout signature value contributing to row-motion invalidation. */
-    public readonly layoutToken: string;
-
     // #endregion
 
     // #region Constructors
@@ -47,13 +44,11 @@ export class ColumnEntry {
         member: ColumnMemberSlot | null,
         placeholder: ColumnPlaceholderSlot | null,
         gap: ColumnGapSlot | null,
-        layoutToken: string,
     ) {
         this.key = key;
         this.member = member;
         this.placeholder = placeholder;
         this.gap = gap;
-        this.layoutToken = layoutToken;
     }
 
     // #endregion
@@ -62,17 +57,27 @@ export class ColumnEntry {
 
     /** Creates a member card entry. */
     public static forMember(slot: ColumnMemberSlot): ColumnEntry {
-        return new ColumnEntry(slot.key, slot, null, null, `${slot.key} ${slot.width ?? slot.fraction}`);
+        return new ColumnEntry(slot.key, slot, null, null);
     }
 
     /** Creates a drop placeholder entry. */
     public static forPlaceholder(slot: ColumnPlaceholderSlot): ColumnEntry {
-        return new ColumnEntry(slot.key, null, slot, null, `${slot.key} ${slot.width ?? slot.fraction}`);
+        return new ColumnEntry(slot.key, null, slot, null);
     }
 
     /** Creates a divider gap entry. */
     public static forGap(slot: ColumnGapSlot): ColumnEntry {
-        return new ColumnEntry(slot.key, null, null, slot, `${slot.key} `);
+        return new ColumnEntry(slot.key, null, null, slot);
+    }
+
+    // #endregion
+
+    // #region Actions - Layout
+
+    /** The key and drawn size that can change the row's motion. */
+    public layoutToken(widths: readonly number[]): string {
+        const slot = this.member ?? this.placeholder;
+        return `${this.key} ${slot ? (widths[slot.index] ?? slot.fraction) : ""}`;
     }
 
     // #endregion
