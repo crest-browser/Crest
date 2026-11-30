@@ -59,6 +59,11 @@ public sealed partial class BrowserContractsTests {
     private static ScriptDialogQuestion Dialog(JavaScriptDialogKind kind, string message = "Continue?", string defaultText = "") =>
         new(kind, message, defaultText, "https://example.com:8443/form");
 
+    /// A full path to `name` as the machine running the tests spells one: a
+    /// POSIX path on the Mac, a drive path on Windows. The core accepts a
+    /// destination only as a full path on the device it runs on.
+    private static string HostFile(string name) => Path.Combine(Path.GetTempPath(), "Downloads", name);
+
     private static AuthenticationQuestion SignInQuestion(string url = "https://intranet.example/", int failures = 0) =>
         new(url, "intranet.example", 443, "Staff", AuthenticationScheme.Basic, IsProxy: false, failures);
 
@@ -472,8 +477,9 @@ public sealed partial class BrowserContractsTests {
             new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(destination.PromptId, "setup.pkg"))));
         Assert.Equal(commands, desk.Binding.Commands.Count);
         Assert.Equal([destination.PromptId], desk.Waiting(desk.Window));
-        desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(destination.PromptId, "/tmp/setup.pkg")));
-        Assert.Equal(new SettleDownloadDestination(destination.PromptId, "/tmp/setup.pkg"), desk.Binding.Commands[^1]);
+        var kept = HostFile("setup.pkg");
+        desk.App.Send(new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(destination.PromptId, kept)));
+        Assert.Equal(new SettleDownloadDestination(destination.PromptId, kept), desk.Binding.Commands[^1]);
 
         // Its page goes; a warning about the file still asks in its window:
         // Cancel first and by default, Keep Download second.
@@ -1017,24 +1023,28 @@ public sealed partial class BrowserContractsTests {
 
     /// A destination must be a full path to a file on this device, the form
     /// every platform sends: anything else is refused before the question
-    /// settles, so it keeps waiting and the engine hears nothing, and the
-    /// path a Mac sends, a file URL's POSIX path, settles it and names the
-    /// download's file, whether the answer comes bare, as the Apple apps send
-    /// it, or from its window.
+    /// settles, so it keeps waiting and the engine hears nothing, and a full
+    /// path as this device spells one (on a Mac, a file URL's POSIX path)
+    /// settles it and names the download's file, whether the answer comes
+    /// bare, as the Apple apps send it, or from its window. `path` is null
+    /// for that full path, which each machine running the tests spells its
+    /// own way.
     [Theory]
-    [InlineData("https://files.example/setup.pkg", false, false)]
-    [InlineData("file:///tmp/setup.pkg", false, false)]
-    [InlineData("setup.pkg", false, false)]
-    [InlineData("../Downloads/setup.pkg", false, false)]
-    [InlineData("/Users/person/Downloads/setup.pkg", true, false)]
-    [InlineData("/Users/person/Downloads/setup.pkg", true, true)]
-    public void ADestinationIsAcceptedOnlyAsAFullPathToAFileHere(string path, bool accepted, bool bare) {
+    [InlineData("https://files.example/setup.pkg", false)]
+    [InlineData("file:///tmp/setup.pkg", false)]
+    [InlineData("setup.pkg", false)]
+    [InlineData("../Downloads/setup.pkg", false)]
+    [InlineData(null, false)]
+    [InlineData(null, true)]
+    public void ADestinationIsAcceptedOnlyAsAFullPathToAFileHere(string? path, bool bare) {
         using var desk = Desk();
         var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
         desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.pkg"));
         desk.App.Drain();
         var prompt = Assert.Single(desk.Waiting(desk.Window));
         var commands = desk.Binding.Commands.Count;
+        var accepted = path is null;
+        path ??= HostFile("setup.pkg");
         Intent answer = bare ? new AnswerDownloadDestination(prompt, path)
             : new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, path));
         if (!accepted) {
@@ -1185,7 +1195,7 @@ public sealed partial class BrowserContractsTests {
             new AnswerScriptDialog(dialog, Accepted: true, Text: null),
             new AnswerAuthentication(signIn, Credential: null),
             new AnswerPermission(permission, Grants: false, Remembers: false),
-            new AnswerDownloadDestination(destination, "/tmp/notes.txt"),
+            new AnswerDownloadDestination(destination, HostFile("notes.txt")),
             new AnswerDownloadApproval(approval, Approved: false)
         ];
         Assert.Equal(answers.Select(answer => answer.PromptId).Order(), waiting.Order());
