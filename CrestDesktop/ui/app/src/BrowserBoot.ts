@@ -271,6 +271,14 @@ export class BrowserBoot {
         ]);
         core.state.apply(catchUp.changes);
         core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
+        // Settings and Setup each present their catalogs whole. An ordinary
+        // browsing window has no use for these answers until one of them opens.
+        const settings = new SettingsDestinations(core, shell === null);
+        const looks = HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null));
+        const catalogs = Promise.all([settings.ready, looks]).then(([, lookTiles]) => ({ settings, looks: lookTiles }));
+        // A restored surface awaits these in boot. Otherwise the mounted
+        // window reports a preparation failure when it takes over the session.
+        void catalogs.catch(() => undefined);
         const setup: { current: HeldLaunch | null } = { current: null };
         if (shell && launches) {
             const plan = await core.query(LaunchWindows({ environment: LaunchEnvironmentStatics.installed }));
@@ -333,12 +341,6 @@ export class BrowserBoot {
             engine && address.has("windowSnapshotShell")
                 ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install()
                 : null;
-        // Settings and Setup each present their catalogs whole. An ordinary
-        // browsing window has no use for these answers until one of them opens.
-        const catalogs = Promise.all([
-            SettingsDestinations.ask(core, shell === null),
-            HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null)),
-        ]).then(([settings, looks]) => ({ settings, looks }));
         const session = new Session({
             core,
             platform: this.configuration.platform,

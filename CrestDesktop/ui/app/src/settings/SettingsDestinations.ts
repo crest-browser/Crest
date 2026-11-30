@@ -18,29 +18,31 @@ import type { SettingsSearch } from "./SettingsSearch";
 export class SettingsDestinations {
     // #region Variables
 
-    private readonly answer: HeldAnswer<SettingsCatalog>;
+    private answer: HeldAnswer<SettingsCatalog> | null = null;
+
+    /** Settles when the first catalog is ready to draw. */
+    public readonly ready: Promise<void>;
+
+    private get held(): HeldAnswer<SettingsCatalog> {
+        if (!this.answer) throw new Error("The Settings catalog is still pending.");
+        return this.answer;
+    }
 
     /** Each Space page's tabs, in tab-bar order. */
     public get spaceTabs(): readonly SettingsSpaceTab[] {
-        return this.answer.current.spaceTabs;
+        return this.held.current.spaceTabs;
     }
 
     // #endregion
 
     // #region Constructors
 
-    private constructor(answer: HeldAnswer<SettingsCatalog>) {
-        this.answer = answer;
-    }
-
-    // #endregion
-
-    // #region Actions - Asking
-
-    /** The catalog `core` answers now, held for the session; `development` checks its refreshes. */
-    public static async ask(core: CrestCore, development: boolean): Promise<SettingsDestinations> {
-        return new SettingsDestinations(
-            await HeldAnswer.ask(core, SettingsCatalog(), new AnswerRefreshCheck(core, development)),
+    /** Starts asking for the session catalog and keeps the answer for its first reader. */
+    public constructor(core: CrestCore, development: boolean) {
+        this.ready = HeldAnswer.ask(core, SettingsCatalog(), new AnswerRefreshCheck(core, development)).then(
+            (answer) => {
+                this.answer = answer;
+            },
         );
     }
 
@@ -50,17 +52,17 @@ export class SettingsDestinations {
 
     /** The sidebar's pages before the Spaces that `search` finds, in the Mac's order. */
     public leading(search: SettingsSearch): readonly SettingsDestination[] {
-        return this.answer.current.leading.filter((destination) => search.finds(destination));
+        return this.held.current.leading.filter((destination) => search.finds(destination));
     }
 
     /** The sidebar's pages after the Spaces that `search` finds, in the Mac's order. */
     public trailing(search: SettingsSearch): readonly SettingsDestination[] {
-        return this.answer.current.trailing.filter((destination) => search.finds(destination));
+        return this.held.current.trailing.filter((destination) => search.finds(destination));
     }
 
     /** Whether this device offers `destination` now. */
     public offers(destination: SettingsDestination): boolean {
-        return this.answer.current.offered.includes(destination);
+        return this.held.current.offered.includes(destination);
     }
 
     // #endregion
