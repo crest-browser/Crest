@@ -1,8 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type PageState, readEnginePresentation, type SpaceState, WireReader } from "@crest/contracts";
-    import { CoreRejection } from "@crest/core-client";
+    import { type PageState, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
     import { css } from "../branding";
@@ -14,18 +13,14 @@
     import { WindowSettings } from "../settings/WindowSettings";
     import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
-    import { pageStills } from "../spaces/PageStills";
-    import { spaceAccess } from "../spaces/SpaceAccess";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
     import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
-    import { TabPictures } from "../switcher/tab-pictures";
     import { coreState } from "../use-core";
     import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
     import { WindowClipboard } from "../WindowClipboard";
-    import { blockedPopups } from "./blocked-popups";
     import ChromeButton from "./ChromeButton.svelte";
     import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
@@ -37,7 +32,6 @@
     import Notices from "./Notices.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import { PageZoom } from "./PageZoom";
-    import { firstPaintHandler } from "./peek-paint";
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
     import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
@@ -58,7 +52,9 @@
     import { WindowCommandContext } from "./WindowCommandContext";
     import { WindowCommands } from "./WindowCommands";
     import { WindowContents } from "./WindowContents.svelte";
+    import { WindowEngineReports } from "./WindowEngineReports.svelte";
     import { WindowFindPages } from "./WindowFindPages.svelte";
+    import { WindowPagePictures } from "./WindowPagePictures.svelte";
     import { WindowPeek } from "./WindowPeek.svelte";
     import { WindowShortcuts } from "./WindowShortcuts.svelte";
     import { WindowSpaceState } from "./WindowSpaceState.svelte";
@@ -149,74 +145,11 @@
         spaceQuestions,
     );
 
-    // Pictures of the pages the window shows, for the recent-tab switcher:
-    // taken once a page has shown for a second and a half, and again after it
-    // finishes loading or goes somewhere else.
-    const pictures = new TabPictures();
-    $effect(() => () => {
-        pictures.clear();
-        pageStills.clear();
-    });
-    const pictured = $derived(
-        projection.shownCards.flatMap((tabId) => {
-            const shownPage = projection.pages.find((candidate) => candidate.tabId === tabId);
-            return shownPage?.phase.name === "live" && shownPage.live.url && !shownPage.live.isLoading
-                ? [{ pageId: shownPage.id, tabId, address: shownPage.live.url }]
-                : [];
-        }),
-    );
-    const picturedKey = $derived(pictured.map((entry) => `${entry.pageId} ${entry.address}`).join());
-    $effect(() => {
-        if (!session.shell || !picturedKey) return;
-        const timer = setTimeout(() => {
-            for (const entry of pictured) pictures.capture(session.core, entry);
-        }, 1500);
-        return () => clearTimeout(timer);
-    });
-
+    const { pictures } = new WindowPagePictures(projection);
     const bindings = $derived(coreState(session).shortcuts?.bindings);
 
     const layout = new WindowChromeLayout(opened, projection, windowSidebar);
-    // What a page's engine reports reaches the page's find bar, and the
-    // pop-ups it blocked and the pop-up choice it enforces follow its documents.
-    $effect(() => {
-        const shell = session.shell;
-        if (!shell) return;
-        shell.onPresentation = (bytes) => {
-            const presentation = readEnginePresentation(new WireReader(bytes));
-            pageFinds.presented(presentation);
-            if (presentation.$kind === "PageNavigationCommitted") windowPeek.committed(presentation.pageId);
-            if (
-                presentation.$kind === "ContentMessagePosted" &&
-                presentation.handler === firstPaintHandler &&
-                presentation.frame.isMainFrame &&
-                presentation.body === "true"
-            ) {
-                windowPeek.painted(presentation.pageId);
-            }
-            if (presentation.$kind === "PeekRequested") windowPeek.requested(presentation);
-            if (presentation.$kind === "PageCaptured") {
-                pictures.received(presentation);
-                pageStills.received(presentation);
-            }
-            extensions.presented(session, presentation);
-            void blockedPopups.presented(session.core, presentation, session.workspaceId);
-        };
-        return () => {
-            shell.onPresentation = undefined;
-        };
-    });
-    // The engine takes each current document's saved pop-up decision.
-    $effect(() => {
-        const model = coreState(session);
-        untrack(() => {
-            if (!session.shell) return;
-            const pages = [...model.pages.values()].filter(
-                (candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage,
-            );
-            blockedPopups.synchronizePages(session.core, pages, model.sitePermissionRevision);
-        });
-    });
+    new WindowEngineReports(projection, pageFinds, windowPeek, pictures);
 
     const host: CardHost = {
         finds: pageFinds,
