@@ -1235,46 +1235,9 @@ class Page {
         return result.result?.value;
     }
 
-    /**
-     * Runs `functionSource`, a function of the window's session, in the page and answers what it
-     * returns. A production build keeps its session in closures only, so this finds it among the
-     * page's live objects through DevTools (the one plain object holding the window's core, its
-     * paints and its workspace), for a scene that must reach a state no control in the interface
-     * makes, such as a look that another device saved.
-     */
-    async callInSession(functionSource) {
-        const group = "snapshot-session";
-        try {
-            const prototype = await this.client.send("Runtime.evaluate", {
-                expression: "Object.prototype",
-                objectGroup: group,
-            });
-            const { objects } = await this.client.send("Runtime.queryObjects", {
-                prototypeObjectId: prototype.result.objectId,
-                objectGroup: group,
-            });
-            const result = await this.client.send("Runtime.callFunctionOn", {
-                objectId: objects.objectId,
-                functionDeclaration: `function () {
-                    const session = this.find((candidate) =>
-                        candidate !== null && typeof candidate === "object" && Object.getPrototypeOf(candidate) === Object.prototype &&
-                        Object.hasOwn(candidate, "workspaceId") && Object.hasOwn(candidate, "paints") && Object.hasOwn(candidate, "core"));
-                    if (!session) throw new Error("The window's session was not found.");
-                    return (${functionSource})(session);
-                }`,
-                awaitPromise: true,
-                returnByValue: true,
-                objectGroup: group,
-            });
-            if (result.exceptionDetails) {
-                const detail =
-                    result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "call error";
-                throw new Error(`Session call failed: ${detail}`);
-            }
-            return result.result?.value;
-        } finally {
-            await this.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
-        }
+    /** Runs a scene against the opt-in fixture and returns the scene's answer. */
+    async callSnapshot(functionSource) {
+        return this.evaluate(`(${functionSource})(globalThis.crestSessionSnapshotFixture)`);
     }
 
     async waitForSelector(selector, timeoutMs = 15_000) {
@@ -2286,9 +2249,10 @@ class SceneCatalog {
         const [spaceId, folderId, ...tabs] = ids;
         const row = (id) => `document.querySelector('${live} .tab-row[data-row="${id}"]')`;
         const folder = `document.querySelector('${live} [data-folder="${folderId}"]')`;
-        const send = (page, intents) => page.callInSession(`async ({core, workspaceId, windowId}) => {
+        const send = (page, intents) => page.callSnapshot(`async (snapshot) => {
+            const { workspaceId, windowId } = snapshot;
             for (const intent of ${JSON.stringify(intents)}) {
-                await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+                await snapshot.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
             }
             return true;
         }`);
@@ -3218,8 +3182,8 @@ class SceneCatalog {
             "empty narrowed provider answer",
         );
         const createStartPage = async (page) => {
-            await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
-                $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+            await page.callSnapshot(`(snapshot) => snapshot.send({
+                $kind: "CreateSpace", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId, spaceId: crypto.randomUUID()
             })`);
             await page.waitForSelector('.space-content-page.live .start-page input[role="combobox"]');
         };
@@ -3246,15 +3210,11 @@ class SceneCatalog {
                 throw new Error("A superseded row was announced as active");
             await assertNothingOpened(page);
         };
-        const refuseBetaRank = (page) => page.callInSession(`({ core }) => {
-            const ask = core.query;
-            core.query = function (question) {
-                if (question.text !== ${JSON.stringify(beta.url)} || !question.origin) return ask.call(this, question);
-                delete core.query;
-                // The core refuses a rank whose source tab does not exist.
-                return ask.call(this, { ...question, origin: { ...question.origin, tabId: crypto.randomUUID() } });
-            };
-        }`);
+        const refuseBetaRank = (page) => page.callSnapshot(`(fixture) => fixture.reviseNextQuestion((question) => {
+            if (question.text !== ${JSON.stringify(beta.url)} || !question.origin) return undefined;
+            // The core refuses a rank whose source tab does not exist.
+            return { ...question, origin: { ...question.origin, tabId: crypto.randomUUID() } };
+        })`);
         const waitWithSupersededRows = async (page, refuse = false) => {
             await open(page);
             await type(page, known.host);
@@ -3288,7 +3248,7 @@ class SceneCatalog {
                 delayed.searchParams.set("answerDelay", "150");
                 await page.navigate(delayed.href);
                 await page.waitForSelector('button[aria-label="Space Actions"]', 30_000);
-                await page.callInSession(`({ core }) => core.send({ $kind: "SetSearchSuggestions", enabled: true })`);
+                await page.callSnapshot(`(snapshot) => snapshot.send({ $kind: "SetSearchSuggestions", enabled: true })`);
                 await this.clearPracticeTabs(page);
                 await this.openFixtureTab(page, known.url, known.host);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
@@ -3497,12 +3457,13 @@ class SceneCatalog {
                 await page.waitForSelector(`iframe.page-frame[src="${beta.url}"]`);
                 await page.waitUntilIdle();
                 if ((await page.evaluate(betaTabs)) !== 1) throw new Error("The held address opened more than once");
-                await page.callInSession(`async ({ core, workspaceId, windowId }) => {
-                    const spaceId = core.state.windows.get(windowId).shownSpaceId;
-                    const tabs = core.state.space(workspaceId, spaceId).tabs;
+                await page.callSnapshot(`async (snapshot) => {
+                    const spaceId = snapshot.window().shownSpaceId;
+                    const { workspaceId, windowId } = snapshot;
+                    const tabs = snapshot.space(spaceId).tabs;
                     const tabId = tabs.find((tab) => tab.url === ${JSON.stringify(beta.url)}).id;
                     const returnTabId = tabs.find((tab) => tab.url === ${JSON.stringify(alpha.url)}).id;
-                    await core.send({ $kind: "CloseTab", workspaceId, windowId, spaceId, tabId, returnTabId });
+                    await snapshot.send({ $kind: "CloseTab", workspaceId, windowId, spaceId, tabId, returnTabId });
                 }`);
                 await page.waitForCondition(`${betaTabs} === 0`, 5000, "the opened tab closed");
             }),
@@ -3595,9 +3556,9 @@ class SceneCatalog {
                     10000,
                     "first Space at rest",
                 );
-                await page.callInSession(`async ({ core }) => {
-                    const page = [...core.state.pages.values()].find((candidate) => candidate.live.url === ${JSON.stringify(beta.url)});
-                    if (page) await core.send({ $kind: "ReleasePage", pageId: page.id, keepsState: true });
+                await page.callSnapshot(`async (snapshot) => {
+                    const page = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(beta.url)});
+                    if (page) await snapshot.send({ $kind: "ReleasePage", pageId: page.id, keepsState: true });
                 }`);
                 const neighbor = '.space-content-page[aria-hidden="true"][inert] .start-page';
                 await page.waitForSelector(`${neighbor} [role="option"]`);
@@ -3631,9 +3592,10 @@ class SceneCatalog {
         const [spaceId, outer, inner, resident, cold, shown, group, groupTab, first, second, third, fourth, last] = ids;
         const currentPlacement = { tag: 2 };
         const send = (page, intents) =>
-            page.callInSession(`async ({core, workspaceId, windowId}) => {
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
                 for (const intent of ${JSON.stringify(intents)}) {
-                    await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+                    await snapshot.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
                 }
                 return true;
             }`);
@@ -3732,32 +3694,22 @@ class SceneCatalog {
                 tab(first, "find-fixture", { shows: true }),
             ]);
             await settled(page, `Boolean(document.querySelector(".space-content-page.live iframe.page-frame"))`, "hosted page");
-            await page.callInSession(`({core, workspaceId}) => new Promise((resolve, reject) => {
-                const ready = () => [...core.state.pages.values()].some((page) =>
-                    page.workspaceId === workspaceId && page.live.url === "https://find-fixture.crest.test/");
-                if (ready()) return resolve();
-                const stop = core.state.subscribe(() => {
-                    if (!ready()) return;
-                    clearTimeout(timeout);
-                    stop();
-                    resolve();
-                });
-                const timeout = setTimeout(() => {
-                    stop();
-                    reject(new Error("The find fixture's document did not commit."));
-                }, 10000);
-            })`);
+            await page.waitForCondition(
+                `globalThis.crestSessionSnapshotFixture.pages().some((page) =>
+                    page.live.url === "https://find-fixture.crest.test/")`,
+                10_000, "the Find fixture's document committed",
+            );
             await page.focusWindow();
             await page.press(KeySpec.ctrlF);
             await settled(page, `document.activeElement?.matches(".find-bar input")`, "find field focused");
         };
         const findResult = `document.querySelector('[data-testid="find-result"]')`;
         const completeFind = async (page, matches, activeMatch) => {
-            const provided = await page.callInSession(`({engine}) => Boolean(engine.findFixture)`);
+            const provided = await page.callSnapshot(`({engine}) => Boolean(engine.findFixture)`);
             if (provided) {
                 await page.type("notes");
                 await page.waitForCondition(`(${findResult})?.textContent.trim() === "Searching"`, 10_000, "search in flight");
-                await page.callInSession(`({engine}) => engine.findFixture.complete(${matches}, ${activeMatch})`);
+                await page.callSnapshot(`({engine}) => engine.findFixture.complete(${matches}, ${activeMatch})`);
                 return;
             }
             // The baseline engine exposes no completion path. Deliver its
@@ -3878,9 +3830,9 @@ class SceneCatalog {
             ...[2, 3, 4].map((count) => scene(`split-widths-${count}`, async (page) => {
                 const members = await splitFixture(page, count);
                 const leading = count === 2 ? 0.62 : 0.5;
-                await page.callInSession(`async ({core, windowId}) => {
-                    const shown = core.state.windows.get(windowId).cards.find((cards) => cards.spaceId === ${JSON.stringify(spaceId)});
-                    await core.send({$kind: "ResizeSplitColumns", windowId, groupId: shown.splitGroupId,
+                await page.callSnapshot(`async (snapshot) => {
+                    const shown = snapshot.window().cards.find((cards) => cards.spaceId === ${JSON.stringify(spaceId)});
+                    await snapshot.send({$kind: "ResizeSplitColumns", windowId: snapshot.windowId, groupId: shown.splitGroupId,
                         expectedMembers: shown.tabIds, shares: ${JSON.stringify([leading, ...members.slice(1).map(() => (1 - leading) / (count - 1))])}});
                 }`);
                 await settled(page, `${columns}[0].offsetWidth > ${columns}[1].offsetWidth`, "settled unequal shares");
@@ -4035,8 +3987,8 @@ class SceneCatalog {
                 await settled(page, `(${tabRow(shown)})?.classList.contains("selected")`, "listed tab shown beside the Start Page");
             }),
             scene("clear-one-tab", async (page) => {
-                const startPageId = await page.callInSession(`({core, workspaceId}) =>
-                    core.state.space(workspaceId, ${JSON.stringify(spaceId)}).tabs.find((tab) => tab.surface.name === "startPage")?.id ?? null`);
+                const startPageId = await page.callSnapshot(`(snapshot) =>
+                    snapshot.space(${JSON.stringify(spaceId)}).tabs.find((tab) => tab.surface.name === "startPage")?.id ?? null`);
                 if (startPageId) await send(page, [{ $kind: "CloseTab", returnTabId: null, tabId: startPageId }]);
                 await settled(page, `!(${clear}) && Boolean(${row("only.crest.test")})`, "no Clear for the only listed tab");
             }),
@@ -4068,15 +4020,8 @@ class SceneCatalog {
                     if (name === "scheme-relative") {
                         // A scheme-relative spelling arrived in the stored tab. Hold its first
                         // navigation so the field keeps showing the tab's spelling for capture.
-                        await page.callInSession(`({core}) => {
-                            const send = core.send;
-                            core.send = (intent) => {
-                                if (intent.$kind !== "Navigate" || intent.input !== ${JSON.stringify(address)})
-                                    return send.call(core, intent);
-                                delete core.send;
-                                return Promise.resolve([]);
-                            };
-                        }`);
+                        await page.callSnapshot(`(fixture) => fixture.skipNextIntent((intent) =>
+                            intent.$kind === "Navigate" && intent.input === ${JSON.stringify(address)}))`);
                     }
                     await send(page, [tab(tabId, name, { content: { address, view: null, title: name }, shows: true })]);
                     await settled(
@@ -4330,9 +4275,10 @@ class SceneCatalog {
         const resting = '!document.querySelector(".space-pages.moving, .space-content.moving, .sidebar-slot.morphing")';
         const livePage = '.space-page:not([aria-hidden])';
         const send = (page, intents) =>
-            page.callInSession(`async ({ core, workspaceId, windowId }) => {
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
                 for (const intent of ${JSON.stringify(intents)}) {
-                    await core.send({ workspaceId, windowId, ...intent });
+                    await snapshot.send({ workspaceId, windowId, ...intent });
                 }
                 return true;
             }`);
@@ -4375,13 +4321,14 @@ class SceneCatalog {
             );
         };
         const looks = (page) =>
-            page.callInSession(`async ({ core, workspaceId }) => {
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId } = snapshot;
                 for (const [id, red, green, blue] of [
                     [${JSON.stringify(ids[0])}, 0.15, 0.24, 0.61],
                     [${JSON.stringify(ids[1])}, 0.94, 0.72, 0.29],
                 ]) {
-                    const look = core.state.space(workspaceId, id).settings.look;
-                    await core.send({
+                    const look = snapshot.space(id).settings.look;
+                    await snapshot.send({
                         $kind: "SetSpaceBranding", workspaceId, spaceId: id,
                         branding: {
                             ...look, colors: { colors: [{ red, green, blue, alpha: 1 }] },
@@ -4766,10 +4713,10 @@ class SceneCatalog {
         const settled = (page, selector) => this.waitForPromptSurface(page, selector);
         const fixtureCall = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
         const raise = (page, method, ...args) =>
-            page.callInSession(`({ core, workspaceId }) => {
+            page.callSnapshot(`(snapshot) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
-                const page = [...core.state.pages.values()].find((page) =>
-                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                const page = snapshot.pages().find((page) =>
+                    page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The prompt's page is missing.");
                 return fixture.${method}(page.id, ...${JSON.stringify(args)});
             }`);
@@ -5100,10 +5047,10 @@ class SceneCatalog {
     promptOwnershipAndFrameScenes() {
         const { url, host } = OfflineFixtures.pages[0];
         const raise = (page, method, ...args) =>
-            page.callInSession(`({ core, workspaceId }) => {
+            page.callSnapshot(`(snapshot) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
-                const page = [...core.state.pages.values()].find((page) =>
-                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                const page = snapshot.pages().find((page) =>
+                    page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The prompt's page is missing.");
                 return fixture.${method}(page.id, ...${JSON.stringify(args)});
             }`);
@@ -5176,16 +5123,16 @@ class SceneCatalog {
                 await page.type("crest-marker-user");
                 await page.press(KeySpec.tab);
                 await page.type("crest-marker-secret");
-                await page.callInSession(`async (session) => {
+                await page.callSnapshot(`async (session) => {
                     const fixture = globalThis.crestPromptSnapshotFixture;
                     const fields = [...document.querySelectorAll(".sheet input")];
-                    fixture.interruptSheet(session);
+                    session.interruptSheet();
                     if (fields.some((field) => field.value.includes("crest-marker")))
                         throw new Error("The outgoing question still holds typed fields.");
                     await new Promise(requestAnimationFrame);
                     if (!document.querySelector('[data-answer="confirm"]'))
                         throw new Error("The local question never took the sheet.");
-                    fixture.resumeSheet(session);
+                    session.resumeSheet();
                 }`);
                 await this.waitForPromptSurface(page, sheet);
                 if (await page.evaluate(`[...document.querySelectorAll(".sheet input")].some((field) => field.value)`))
@@ -5244,20 +5191,21 @@ class SceneCatalog {
             new Scene("prompt-permission-unfocused-split", ColorScheme.light, async (page) => {
                 const first = "a5100000-0000-4000-8000-000000000001";
                 const second = "a5100000-0000-4000-8000-000000000002";
-                await page.callInSession(`async ({ core, workspaceId, windowId }) => {
-                    const { shownSpaceId: spaceId } = core.state.windows.get(windowId);
+                await page.callSnapshot(`async (snapshot) => {
+                    const { workspaceId, windowId } = snapshot;
+                    const { shownSpaceId: spaceId } = snapshot.window();
                     const first = ${JSON.stringify(first)}, second = ${JSON.stringify(second)};
                     for (const [tabId, address] of [[first, ${JSON.stringify(url)}], [second, ${JSON.stringify(beta.url)}]]) {
-                        await core.send({ $kind: "OpenTab", workspaceId, windowId, spaceId, tabId,
+                        await snapshot.send({ $kind: "OpenTab", workspaceId, windowId, spaceId, tabId,
                             content: { address, view: null, title: null }, placement: { tag: 2 }, afterTabId: null,
                             shows: true, placesAsNewTab: true, savesInSavedFolder: false });
                     }
-                    await core.send({ $kind: "JoinSplit", workspaceId, windowId, spaceId, tabId: first, targetTabId: second, index: null });
-                    await core.send({ $kind: "ShowTab", windowId, spaceId, tabId: second });
+                    await snapshot.send({ $kind: "JoinSplit", workspaceId, windowId, spaceId, tabId: first, targetTabId: second, index: null });
+                    await snapshot.send({ $kind: "ShowTab", windowId, spaceId, tabId: second });
                 }`);
                 await page.waitForSelector(`.page-column.focused[data-tab-id="${second}"]`);
-                const id = await page.callInSession(`({ core, windowId }) => {
-                    const page = [...core.state.pages.values()].find((page) =>
+                const id = await page.callSnapshot(`(snapshot) => {
+                    const page = snapshot.pages().find((page) =>
                         page.tabId === ${JSON.stringify(first)});
                     if (!page) throw new Error("The split card's page is missing.");
                     return globalThis.crestPromptSnapshotFixture.camera(page.id, ${JSON.stringify(host)}, ${JSON.stringify(host)});
@@ -5268,8 +5216,8 @@ class SceneCatalog {
             new Scene("prompt-permission-split-focus-away", ColorScheme.light, async (page) => {
                 const second = "a5100000-0000-4000-8000-000000000002";
                 const id = await page.evaluate(`document.querySelector(".site-permission-request")?.dataset.promptId`);
-                await page.callInSession(`({ core, windowId }) => core.send({
-                    $kind: "ShowTab", windowId, spaceId: core.state.windows.get(windowId).shownSpaceId,
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "ShowTab", windowId: snapshot.windowId, spaceId: snapshot.window().shownSpaceId,
                     tabId: ${JSON.stringify(second)},
                 })`);
                 await page.waitForSelector(`.page-column.focused[data-tab-id="${second}"]`);
@@ -5317,10 +5265,10 @@ class SceneCatalog {
             if (partial.length > 0) throw new Error(`The ${kind} was drawn part-filled: ${JSON.stringify(partial[0])} before ${JSON.stringify(last)}.`);
         };
         const raise = (page, call) =>
-            page.callInSession(`(session) => {
+            page.callSnapshot(`(session) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
-                const page = [...session.core.state.pages.values()].find((page) =>
-                    page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)});
+                const page = session.pages().find((page) =>
+                    page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The prompt's page is missing.");
                 return ${call};
             }`);
@@ -5335,8 +5283,8 @@ class SceneCatalog {
                 await this.openFixtureTab(page, url, host);
                 // The page's address reaches the core's state one held answer later.
                 for (let attempt = 0; ; attempt += 1) {
-                    const loaded = await page.callInSession(`(session) => [...session.core.state.pages.values()].some((page) =>
-                        page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)})`);
+                    const loaded = await page.callSnapshot(`(session) => session.pages().some((page) =>
+                        page.live.url === ${JSON.stringify(url)})`);
                     if (loaded) break;
                     if (attempt === 40) throw new Error("The fixture page never loaded.");
                     await delay(250);
@@ -5363,7 +5311,7 @@ class SceneCatalog {
             }),
             new Scene("prompt-first-frame-review", ColorScheme.light, async (page) => {
                 await page.evaluate(sample);
-                await raise(page, `fixture.storeInstall(session, page.id, ${JSON.stringify("b".repeat(32))})`);
+                await raise(page, `session.storeInstall(page.id, ${JSON.stringify("b".repeat(32))})`);
                 await page.waitForSelector(".extension-review");
                 await this.waitForPromptSurface(page, ".extension-review");
                 await verify(page, "install review");
@@ -5440,12 +5388,12 @@ class SceneCatalog {
         const sheet = ".sheet-backdrop .sheet";
         const extensionId = "a".repeat(32);
         const inSession = (page, call) =>
-            page.callInSession(`(session) => {
+            page.callSnapshot(`(session) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
-                const page = [...session.core.state.pages.values()].find((page) =>
-                    page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)});
+                const page = session.pages().find((page) =>
+                    page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The listing's page is missing.");
-                const space = session.core.state.workspaces.get(session.workspaceId)?.spaces.get(page.spaceId);
+                const space = session.space(page.spaceId);
                 return ${call};
             }`);
         const fixture = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
@@ -5461,9 +5409,9 @@ class SceneCatalog {
         const showOtherSheet = async (page) => {
             // The sheet follows the Space's ink tone independently of the window's system appearance.
             originalBranding = await inSession(page, `(async () => {
-                const { core, workspaceId } = session;
+                const { workspaceId } = session;
                 const branding = space.settings.branding ?? space.settings.accent.house;
-                await core.send({ $kind: "SetSpaceBranding", workspaceId, spaceId: space.id,
+                await session.send({ $kind: "SetSpaceBranding", workspaceId, spaceId: space.id,
                     branding: { ...branding, textColorMode: { tag: 2 } } });
                 return branding;
             })()`);
@@ -5471,7 +5419,7 @@ class SceneCatalog {
             await shown(page);
         };
         const restoreSheetTone = async (page) => {
-            await inSession(page, `session.core.send({ $kind: "SetSpaceBranding", workspaceId: session.workspaceId,
+            await inSession(page, `session.send({ $kind: "SetSpaceBranding", workspaceId: session.workspaceId,
                 spaceId: space.id, branding: ${JSON.stringify(originalBranding)} })`);
             await page.waitForSelector(".browser-window.reads-light .extension-review");
         };
@@ -5479,7 +5427,7 @@ class SceneCatalog {
         let reviewSpaces = null;
         return [
             new Scene("prompt-extension-review-downloading", ColorScheme.light, async (page) => {
-                await inSession(page, `fixture.storeInstall(session, page.id, ${JSON.stringify(extensionId)})`);
+                await inSession(page, `session.storeInstall(page.id, ${JSON.stringify(extensionId)})`);
                 await shown(page);
             }),
             new Scene("prompt-extension-review-preparing", ColorScheme.light, async (page) => {
@@ -5530,7 +5478,7 @@ class SceneCatalog {
                 await page.press(KeySpec.enter, "\r");
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "Return acknowledged the review");
                 await inSession(page, `fixture.listExtension(space.profileId, ${JSON.stringify(extensionId)})`);
-                await inSession(page, `fixture.storeRemoval(session, page.id, ${JSON.stringify(extensionId)})`);
+                await inSession(page, `session.storeRemoval(page.id, ${JSON.stringify(extensionId)})`);
                 await page.waitForSelector(sheet);
                 await this.waitForPromptSurface(page, sheet);
             }),
@@ -5541,11 +5489,11 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
             new Scene("prompt-extension-removal-refused", ColorScheme.light, async (page) => {
-                await inSession(page, `fixture.storeRemoval(session, page.id, "b".repeat(32))`);
+                await inSession(page, `session.storeRemoval(page.id, "b".repeat(32))`);
                 await page.waitUntilIdle();
             }),
             new Scene("prompt-extension-review-failed", ColorScheme.light, async (page) => {
-                await inSession(page, `fixture.storeInstall(session, page.id, "c".repeat(32))`);
+                await inSession(page, `session.storeInstall(page.id, "c".repeat(32))`);
                 await shown(page);
                 const cancel = await page.centerOf(`document.querySelector("${review} .sheet-actions button")`, "Cancel");
                 await page.holdDragPoints(cancel.x, cancel.y, cancel.x, cancel.y);
@@ -5567,11 +5515,11 @@ class SceneCatalog {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the failed review acknowledged");
                 reviewSpaces = await inSession(page, `(async () => {
-                    const { core, workspaceId, windowId } = session;
+                    const { workspaceId, windowId } = session;
                     const spaceId = crypto.randomUUID();
-                    await core.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId });
-                    await core.send({ $kind: "ShowSpace", windowId, spaceId: space.id });
-                    await fixture.settingsInstall(session, spaceId, "d".repeat(32));
+                    await session.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId });
+                    await session.send({ $kind: "ShowSpace", windowId, spaceId: space.id });
+                    await session.settingsInstall(spaceId, "d".repeat(32));
                     return { added: spaceId, original: space.id };
                 })()`);
                 await shown(page);
@@ -5582,11 +5530,11 @@ class SceneCatalog {
             }),
             new Scene("prompt-extension-review-copy-labels", ColorScheme.light, async (page) => {
                 await inSession(page, `(async () => {
-                    const { core, workspaceId } = session;
-                    const other = core.state.space(workspaceId, ${JSON.stringify(reviewSpaces.added)});
-                    await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
+                    const { workspaceId } = session;
+                    const other = session.space(${JSON.stringify(reviewSpaces.added)});
+                    await session.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
                         name: "Re\\u202Esearch", symbol: other.settings.symbol, accent: other.settings.accent });
-                    await fixture.settingsInstall(session, space.id, "e".repeat(32));
+                    await session.settingsInstall(space.id, "e".repeat(32));
                 })()`);
                 await shown(page);
                 await page.evaluate(fixture("extensionDownloaded()"));
@@ -5602,7 +5550,7 @@ class SceneCatalog {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the copy review canceled");
                 const { added, original } = reviewSpaces;
-                await inSession(page, `fixture.removeReviewSpace(session, ${JSON.stringify(added)}, ${JSON.stringify(original)})`);
+                await inSession(page, `session.removeReviewSpace(${JSON.stringify(added)}, ${JSON.stringify(original)})`);
                 await page.waitForCondition(
                     `document.querySelector(".space-content-page.live")?.dataset.spaceContent === ${JSON.stringify(original)} &&
                         !document.querySelector('[data-space-content="${added}"], [data-space-page="${added}"]')`,
@@ -5621,12 +5569,12 @@ class SceneCatalog {
         const sheet = ".sheet-backdrop .sheet";
         let downloadId = null;
         const raise = (page, method, ...args) =>
-            page.callInSession(`({ core, workspaceId }) => {
+            page.callSnapshot(`(snapshot) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
-                const page = [...core.state.pages.values()].find((page) =>
-                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                const page = snapshot.pages().find((page) =>
+                    page.live.url === ${JSON.stringify(url)});
                 if (!page) throw new Error("The download's page is missing.");
-                const space = core.state.workspaces.get(workspaceId)?.spaces.get(page.spaceId);
+                const space = snapshot.space(page.spaceId);
                 if (!space) throw new Error("The download's Space is missing.");
                 return fixture.${method}(page.id, space.profileId, ...${JSON.stringify(args)});
             }`);
@@ -5756,8 +5704,8 @@ class SceneCatalog {
             }),
             new Scene("notice-nothing-to-copy", ColorScheme.light, async (page) => {
                 await page.waitForCondition(`!document.querySelector("${notice}")`, 5000, "previous notice dismissed");
-                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
-                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "CreateSpace", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId, spaceId: crypto.randomUUID()
                 })`);
                 await page.waitForSelector('.space-content-page.live .start-page');
                 await page.evaluate('delete document.documentElement.dataset.snapshotClipboard');
@@ -5790,10 +5738,10 @@ class SceneCatalog {
             await page.waitForCondition(`!document.querySelector("${panel}")`, 5000, "Site Controls closed");
         };
         const reloadCount = (page) =>
-            page.callInSession(`({ core, engine, workspaceId }) => {
-                const page = [...core.state.pages.values()].find((candidate) =>
-                    candidate.workspaceId === workspaceId && candidate.live.url === ${JSON.stringify(url)});
-                return page ? engine.siteControlsSnapshot.reloadCount(page.id) : 0;
+            page.callSnapshot(`(snapshot) => {
+                const page = snapshot.pages().find((candidate) =>
+                    candidate.live.url === ${JSON.stringify(url)});
+                return page ? snapshot.reloadCount(page.id) : 0;
             }`);
         const changedBlocking = async (page, blocks, reloads) => {
             await page.clickSelector(toggle);
@@ -5830,10 +5778,10 @@ class SceneCatalog {
                 await changedBlocking(page, true, 2);
             }),
             ...this.promptScenePair("site-controls-popup-waiting", popup, async (page) => {
-                await page.callInSession(`(session) => {
-                    const page = [...session.core.state.pages.values()].find((candidate) =>
-                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
-                    return session.engine.siteControlsSnapshot.blockPopup(session, page.id);
+                await page.callSnapshot(`(session) => {
+                    const page = session.pages().find((candidate) =>
+                        candidate.live.url === ${JSON.stringify(url)});
+                    return session.blockPopup(page.id);
                 }`);
                 await page.waitForSelector(`${popup} .site-popup-allow`);
             }),
@@ -5843,7 +5791,7 @@ class SceneCatalog {
             }),
             ...this.promptScenePair("site-controls-certificate-present", panel, async (page) => {
                 await close(page);
-                await page.callInSession(`({ engine }) => engine.siteControlsSnapshot.certify(${JSON.stringify(certified.url)})`);
+                await page.callSnapshot(`(snapshot) => snapshot.certify(${JSON.stringify(certified.url)})`);
                 await this.openFixtureTab(page, certified.url, certified.host);
                 await page.waitForSelector(".address-security:not([disabled])");
                 await open(page);
@@ -5861,10 +5809,10 @@ class SceneCatalog {
             }),
             ...this.promptScenePair("site-controls-internal", panel, async (page) => {
                 await close(page);
-                await page.callInSession(`(session) => {
-                    const page = [...session.core.state.pages.values()].find((candidate) =>
-                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(insecure.href)});
-                    return session.engine.siteControlsSnapshot.navigate(page.id, "about:blank");
+                await page.callSnapshot(`(session) => {
+                    const page = session.pages().find((candidate) =>
+                        candidate.live.url === ${JSON.stringify(insecure.href)});
+                    return session.navigate(page.id, "about:blank");
                 }`);
                 await page.waitForSelector('.page-frame[src="about:blank"]');
                 await open(page);
@@ -5885,11 +5833,11 @@ class SceneCatalog {
         const trigger = ".site-control-trigger";
         const camera = `${panel} [aria-label="Camera: Allow"]`;
         const popup = `${panel} .site-popup-allow`;
-        const pageId = (page) => page.callInSession(`({ core, workspaceId }) =>
-            [...core.state.pages.values()].find((page) =>
-                page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)})?.id`);
-        const popupRequests = (page, id) => page.callInSession(`({ engine }) =>
-            engine.siteControlsSnapshot.popupRequests(${JSON.stringify(id)})`);
+        const pageId = (page) => page.callSnapshot(`(snapshot) =>
+            snapshot.pages().find((page) =>
+                page.live.url === ${JSON.stringify(url)})?.id`);
+        const popupRequests = (page, id) => page.callSnapshot(`(snapshot) =>
+            snapshot.popupRequests(${JSON.stringify(id)})`);
 
         return [
             new Scene("site-controls-prepared-first-frame", ColorScheme.light, async (page) => {
@@ -5944,8 +5892,8 @@ class SceneCatalog {
             }),
             new Scene("site-controls-popup-navigation-before-native", ColorScheme.light, async (page) => {
                 const id = await pageId(page);
-                const spaceId = await page.callInSession(`({ core }) => core.state.pages.get(${JSON.stringify(id)})?.spaceId`);
-                await page.callInSession(`(session) => session.engine.siteControlsSnapshot.blockPopup(session, ${JSON.stringify(id)})`);
+                const spaceId = await page.callSnapshot(`(snapshot) => snapshot.page(${JSON.stringify(id)})?.spaceId`);
+                await page.callSnapshot(`(session) => session.blockPopup(${JSON.stringify(id)})`);
                 await page.waitForSelector(popup);
                 await page.waitUntilIdle();
                 const before = await popupRequests(page, id);
@@ -5953,8 +5901,8 @@ class SceneCatalog {
                 try {
                     await page.clickSelector(popup);
                     await page.waitForCondition("window.crestAnswerDelay.heldAnswers > 0", 5000, "the accepted Allow reply held");
-                    await page.callInSession(`(session) =>
-                        session.engine.siteControlsSnapshot.navigate(${JSON.stringify(id)}, ${JSON.stringify(next.url)})`);
+                    await page.callSnapshot(`(session) =>
+                        session.navigate(${JSON.stringify(id)}, ${JSON.stringify(next.url)})`);
                     await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
                     await page.waitForCondition(`!document.querySelector(${JSON.stringify(popup)})`, 5000, "the published document changed");
                 } finally {
@@ -5963,8 +5911,8 @@ class SceneCatalog {
                 const after = await popupRequests(page, id);
                 await page.waitUntilIdle();
                 const settled = await popupRequests(page, id);
-                const saved = await page.callInSession(`({ core }) =>
-                    core.state.sitePermissions.get(${JSON.stringify(spaceId)})?.some((record) =>
+                const saved = await page.callSnapshot(`(snapshot) =>
+                    snapshot.sitePermissions(${JSON.stringify(spaceId)})?.some((record) =>
                         record.origin.host === ${JSON.stringify(host)} && record.permission.name === "popups" && record.decision.grants)`);
                 console.log(`Site Controls native popup calls after navigation: ${JSON.stringify(settled)}`);
                 if (!saved) throw new Error("The core did not save the original site's popup permission.");
@@ -5983,12 +5931,12 @@ class SceneCatalog {
         const next = "https://chromewebstore.google.com/detail/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
         return [
             new Scene("site-controls-stale-listing-install", ColorScheme.light, async (page) => {
-                const skipped = await page.callInSession(`(session) => {
-                    const page = [...session.core.state.pages.values()].find((candidate) =>
-                        candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
+                const skipped = await page.callSnapshot(`(session) => {
+                    const page = session.pages().find((candidate) =>
+                        candidate.live.url === ${JSON.stringify(url)});
                     if (!page) throw new Error("The preceding navigation's page was not found.");
-                    return session.engine.siteControlsSnapshot.skipsMovedListing(
-                        session, page.id, ${JSON.stringify(first)}, ${JSON.stringify(next)});
+                    return session.skipsMovedListing(
+                        page.id, ${JSON.stringify(first)}, ${JSON.stringify(next)});
                 }`);
                 if (!skipped) throw new Error("A stale listing offer was not fenced from installation.");
             }),
@@ -6264,27 +6212,26 @@ class SceneCatalog {
             await page.press(KeySpec.escape);
             await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "extension sheet closed");
         };
-        const seedSource = (page, populated) => page.callInSession(`async ({core, workspaceId}) => {
-            const workspace = core.state.workspaces.get(workspaceId);
-            const space = core.state.space(workspaceId, workspace.order[0]);
+        const seedSource = (page, populated) => page.callSnapshot(`async (snapshot) => {
+            const space = snapshot.space(snapshot.spaceOrder()[0]);
             globalThis.crestExtensionSnapshotFixture.seed(space.profileId, ${populated});
-            await core.send({$kind: "ListExtensions", spaceId: space.id, engine: {tag: 0}});
+            await snapshot.send({$kind: "ListExtensions", spaceId: space.id, engine: {tag: 0}});
         }`);
-        const anotherSpace = (page, grouped) => page.callInSession(`async ({core, workspaceId, windowId}) => {
-            const workspace = core.state.workspaces.get(workspaceId);
-            const source = core.state.space(workspaceId, workspace.order[0]);
+        const anotherSpace = (page, grouped) => page.callSnapshot(`async (snapshot) => {
+            const { workspaceId, windowId } = snapshot;
+            const source = snapshot.space(snapshot.spaceOrder()[0]);
             const ids = ["e0100000-0000-4000-8000-000000000001", "e0100000-0000-4000-8000-000000000002"];
             if (${grouped}) {
-                await core.send({$kind: "AddSubSpace", workspaceId, windowId, spaceId: "e0100000-0000-4000-8000-000000000003", fromSpaceId: source.id});
+                await snapshot.send({$kind: "AddSubSpace", workspaceId, windowId, spaceId: "e0100000-0000-4000-8000-000000000003", fromSpaceId: source.id});
             } else {
                 for (const [index, spaceId] of ids.entries()) {
-                    await core.send({$kind: "CreateSpace", workspaceId, windowId, spaceId});
-                    const space = core.state.space(workspaceId, spaceId);
+                    await snapshot.send({$kind: "CreateSpace", workspaceId, windowId, spaceId});
+                    const space = snapshot.space(spaceId);
                     globalThis.crestExtensionSnapshotFixture.seed(space.profileId, index === 0);
-                    await core.send({$kind: "ListExtensions", spaceId, engine: {tag: 0}});
+                    await snapshot.send({$kind: "ListExtensions", spaceId, engine: {tag: 0}});
                 }
             }
-            await core.send({$kind: "ShowSpace", windowId, spaceId: source.id});
+            await snapshot.send({$kind: "ShowSpace", windowId, spaceId: source.id});
         }`);
         return [
             ...this.promptScenePair("extension-settings-empty", settings, async (page) => {
@@ -6691,6 +6638,7 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("shellSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "1");
                 await page.evaluate(`localStorage.removeItem("crest.softwareUpdates.lastCheck")`);
@@ -7934,6 +7882,7 @@ class SceneCatalog {
         const address = new URL(await page.evaluate("location.href"));
         const next = new URL(address.origin);
         next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+        next.searchParams.set("sessionSnapshotFixture", "");
         for (const flag of flags) {
             if (Array.isArray(flag)) next.searchParams.set(...flag);
             else next.searchParams.set(flag, "");
@@ -8049,6 +7998,7 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
                 await page.waitForCondition(
@@ -9094,6 +9044,7 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("setup", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
@@ -9195,11 +9146,11 @@ class SceneCatalog {
         // Saves the shown Space's Background as a two-colour gradient of the kind `tag` names, toward `angle`.
         const saveBackgroundKind = (tag, angle) => `async (session) => {
             const spaceId = document.querySelector(".space-page:not([aria-hidden])")?.dataset.spacePage;
-            const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
+            const look = session.space(spaceId).settings.look;
             const slots = [...(look.colorGradients?.slots ?? [])];
             while (slots.length < 3) slots.push({ colors: { colors: [] }, kind: null, angle: 0 });
             slots[0] = { colors: { colors: [{ red: 0.95, green: 0.74, blue: 0.32, alpha: 1 }] }, kind: { tag: ${tag} }, angle: ${angle} };
-            await session.core.send({
+            await session.send({
                 $kind: "SetSpaceBranding",
                 workspaceId: session.workspaceId,
                 spaceId,
@@ -9330,7 +9281,7 @@ class SceneCatalog {
 
             new Scene("color-popover-radial", ColorScheme.light, async (page) => {
                 await this.dismissColourPopoverByClick(page, stage, "Background");
-                await page.callInSession(saveBackgroundKind(1, 0));
+                await page.callSnapshot(saveBackgroundKind(1, 0));
                 await page.waitForCondition(
                     `Boolean(document.querySelector('${stage} .space-banner-field radialGradient'))`,
                     10_000,
@@ -9351,7 +9302,7 @@ class SceneCatalog {
 
             new Scene("color-popover-angular", ColorScheme.light, async (page) => {
                 await this.dismissColourPopoverByClick(page, stage, "Background");
-                await page.callInSession(saveBackgroundKind(2, 30));
+                await page.callSnapshot(saveBackgroundKind(2, 30));
                 await page.waitForCondition(
                     `document.querySelectorAll('${stage} .space-banner-field pattern polygon').length >= 96`,
                     10_000,
@@ -9456,12 +9407,12 @@ class SceneCatalog {
             });
         // Gives the window's last Space a crest that follows its colors, each running on into a gradient.
         const saveGradientCrest = `async (session) => {
-            const order = session.core.state.workspaces.get(session.workspaceId).order;
+            const order = session.spaceOrder();
             const spaceId = order[order.length - 1];
-            const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
+            const look = session.space(spaceId).settings.look;
             const amber = { red: 0.95, green: 0.74, blue: 0.32, alpha: 1 };
             const slots = look.colors.colors.map(() => ({ colors: { colors: [amber] }, kind: { tag: 0 }, angle: 45 }));
-            await session.core.send({
+            await session.send({
                 $kind: "SetSpaceBranding",
                 workspaceId: session.workspaceId,
                 spaceId,
@@ -9542,7 +9493,7 @@ class SceneCatalog {
                     "second Space created",
                 );
                 await page.waitUntilIdle();
-                await page.callInSession(saveGradientCrest);
+                await page.callSnapshot(saveGradientCrest);
                 await page.waitUntilIdle();
                 await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "first Space");
                 await page.waitForCondition(
@@ -9566,6 +9517,7 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
                 await page.waitForCondition(
@@ -9938,12 +9890,11 @@ class SceneCatalog {
                     paletteGradients: null,
                 },
             });
-            await page.callInSession(`async (session) => {
+            await page.callSnapshot(`async (session) => {
                 const config = ${payload};
-                const workspace = session.core.state.workspaces.get(session.workspaceId);
-                const spaceId = workspace.order[0];
-                const look = session.core.state.space(session.workspaceId, spaceId).settings.look;
-                await session.core.send({
+                const spaceId = session.spaceOrder()[0];
+                const look = session.space(spaceId).settings.look;
+                await session.send({
                     $kind: "SetSpaceBranding",
                     workspaceId: session.workspaceId,
                     spaceId,
@@ -10026,9 +9977,10 @@ class SceneCatalog {
         const savedPlacement = { tag: 1 };
         const currentPlacement = { tag: 2 };
         const send = (page, intents) =>
-            page.callInSession(`async ({core, workspaceId, windowId}) => {
+            page.callSnapshot(`async (snapshot) => {
+                const { workspaceId, windowId } = snapshot;
                 for (const intent of ${JSON.stringify(intents)}) {
-                    await core.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
+                    await snapshot.send({workspaceId, windowId, spaceId: ${JSON.stringify(spaceId)}, ...intent});
                 }
                 return true;
             }`);
@@ -10104,57 +10056,8 @@ class SceneCatalog {
             }
         };
         const bootWithShell = async (page) => {
-            await this.restartInterface(page, ["setup"]);
+            await this.restartInterface(page, ["setup", "windowSnapshotShell"]);
             await page.waitForSelector('.setup-landing [data-testid="setup-continue"]', 10_000);
-            await page.callInSession(`async (session) => {
-                const listeners = new Set();
-                let frame = { maximized: false, fullscreen: false, active: true };
-                const shellStub = {
-                    get frame() { return frame; },
-                    setFrame(next) {
-                        frame = { ...frame, ...next };
-                        for (const listener of listeners) listener();
-                    },
-                    subscribeFrame(listener) {
-                        listeners.add(listener);
-                        return () => listeners.delete(listener);
-                    },
-                    async window() {},
-                    async embed() { return ""; },
-                    async shortcuts() {},
-                    async copy() {},
-                    async certificate() {},
-                    async openDownload() {},
-                    async showDownload() {},
-                    async downloadDestination() { return null; },
-                    async fetchText() { return null; },
-                    async runExtension() {},
-                    async verifyOwner() { return { outcome: "unavailable" }; },
-                    async adoptWindow() {},
-                    async reopenWindow() {},
-                    async focusWindow() {},
-                    async takeLaunchOpens() { return { urls: [], stack: [] }; },
-                    async defaultBrowser() { return null; },
-                    async openDefaultApps() { return false; },
-                    async updateSettings() { return null; },
-                    async updateFeed() { return null; },
-                    async installUpdate() { return { outcome: "unavailable" }; },
-                    onPresentation: undefined,
-                    onNotice: undefined,
-                    onShortcut: undefined,
-                    onPageKept: undefined,
-                    onCloseRequested: undefined,
-                    onOpenExternal: undefined,
-                    onUpdateProgress: undefined,
-                };
-                Object.defineProperty(session, "shell", {
-                    configurable: true,
-                    enumerable: true,
-                    get() { return session.setup.current ? null : shellStub; },
-                });
-                window.__c2ShellSession = session;
-                return true;
-            }`);
             await page.clickSelector('.setup-landing [data-testid="setup-step-home"]');
             await page.waitForSelector('[data-testid="setup-start-browsing"]', 10_000);
             await page.waitUntilIdle();
@@ -10167,10 +10070,10 @@ class SceneCatalog {
                 "browser window with shell controls",
             );
             await page.evaluate(`(async () => {
-                const session = window.__c2ShellSession;
-                const win = session.core.state.windows.get(session.windowId);
+                const session = globalThis.crestSessionSnapshotFixture;
+                const win = session.window();
                 const shownSpaceId = win.shownSpaceId;
-                await session.core.send({
+                await session.send({
                     $kind: "OpenTab",
                     workspaceId: session.workspaceId,
                     windowId: session.windowId,
@@ -10554,10 +10457,10 @@ class SceneCatalog {
                     performance.now = () => window.__c2FrozenNow;
                 })()`);
                 await page.evaluate(`(async () => {
-                    const session = window.__c2ShellSession;
-                    const win = session.core.state.windows.get(session.windowId);
-                    const space = session.core.state.space(session.workspaceId, win.shownSpaceId);
-                    await session.core.send({
+                    const session = globalThis.crestSessionSnapshotFixture;
+                    const win = session.window();
+                    const space = session.space(win.shownSpaceId);
+                    await session.send({
                         $kind: "BeginDownload",
                         downloadId: "c2000000-0000-4000-8000-000000000701",
                         profileId: space.profileId,
@@ -10603,7 +10506,7 @@ class SceneCatalog {
                 ["restored", { maximized: false, fullscreen: false }, false],
             ].map(([name, frame, cornerless]) =>
                 new Scene(`window-frame-${name}`, ColorScheme.light, async (page) => {
-                    await page.evaluate(`window.__c2ShellSession.shell.setFrame(${JSON.stringify(frame)})`);
+                    await page.evaluate(`globalThis.crestWindowSnapshotShell.setFrame(${JSON.stringify(frame)})`);
                     await page.waitForCondition(
                         `document.querySelector(".browser-window").classList.contains("cornerless") === ${cornerless}`,
                         5000, `${name} window frame`,
@@ -10613,23 +10516,14 @@ class SceneCatalog {
 
             new Scene("window-close-request", ColorScheme.light, async (page) => {
                 const command = await page.evaluate(`(() => {
-                    const shell = window.__c2ShellSession.shell;
-                    const original = shell.window;
-                    let request;
-                    shell.window = async (action) => { request = action; };
-                    try {
-                        document.querySelector(".window-control.close").click();
-                        return request;
-                    } finally {
-                        shell.window = original;
-                    }
+                    document.querySelector(".window-control.close").click();
+                    return globalThis.crestWindowSnapshotShell.windowAction;
                 })()`);
                 if (command !== "requestClose") throw Error("The close button did not reach the shell.");
             }),
 
             new Scene("c2-window-controls-hover-light", ColorScheme.light, async (page) => {
                 await page.evaluate(`(() => {
-                    delete window.__c2ShellSession;
                     if (window.__c2OrigPerfNow) {
                         performance.now = window.__c2OrigPerfNow;
                         delete window.__c2OrigPerfNow;
@@ -10749,8 +10643,8 @@ class SceneCatalog {
         const spaceMenuButton = `document.querySelector(${JSON.stringify(`${live} [data-testid="space-settings-menu"]`)})`;
         const crests = `document.querySelectorAll(${JSON.stringify(`${live} [data-testid^="space-group-crest-"]`)}).length`;
         // The Spaces of the window's workspace, in order, as the core holds them.
-        const readSpaces = `({ core, workspaceId }) => core.state.workspaces.get(workspaceId).order
-            .map((spaceId) => core.state.space(workspaceId, spaceId))
+        const readSpaces = `(snapshot) => snapshot.spaceOrder()
+            .map((spaceId) => snapshot.space(spaceId))
             .map((space) => ({ id: space.id, name: space.settings.name, profileId: space.profileId }))`;
         const spaces = { practice: null, second: null };
         const fixture = "window.crestWebsiteDataSnapshotFixture";
@@ -10891,8 +10785,8 @@ class SceneCatalog {
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await page.waitUntilIdle();
                 // A second Space, made as Add Space makes one, after which the window goes back to the Practice Space.
-                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
-                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "CreateSpace", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId, spaceId: crypto.randomUUID()
                 })`);
                 await page.waitForCondition(
                     `document.querySelectorAll('.space-strip .space-segment').length === 2`,
@@ -10900,7 +10794,7 @@ class SceneCatalog {
                     "second Space made",
                 );
                 await page.waitUntilIdle();
-                [spaces.practice, spaces.second] = await page.callInSession(readSpaces);
+                [spaces.practice, spaces.second] = await page.callSnapshot(readSpaces);
                 await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "Practice Space");
                 await page.waitForCondition(
                     `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim() === ${JSON.stringify(spaces.practice.name)}`,
@@ -11023,7 +10917,7 @@ class SceneCatalog {
             scene("settings-space-browsing-sub-space-deleted", ColorScheme.light, async (page) => {
                 await privacy.showTab(page, "Browsing", "Separate Pinned Tabs");
                 await privacy.toggle(page, "Separate Pinned Tabs");
-                const subSpace = (await page.callInSession(readSpaces)).find(
+                const subSpace = (await page.callSnapshot(readSpaces)).find(
                     (candidate) => candidate.id !== spaces.practice.id && candidate.id !== spaces.second.id,
                 );
                 await page.clickElement(spaceMenuButton, "Space actions");
@@ -11031,7 +10925,7 @@ class SceneCatalog {
                 await page.clickMenuItem(`Delete “${subSpace.name}”…`);
                 await privacy.asked(page);
                 await privacy.answer(page, "confirm");
-                for (let waited = 0; (await page.callInSession(readSpaces)).length > 2; waited += 100) {
+                for (let waited = 0; (await page.callSnapshot(readSpaces)).length > 2; waited += 100) {
                     if (waited > 10_000) throw new Error("The Sub-Space was not deleted.");
                     await delay(100);
                 }
@@ -11085,7 +10979,7 @@ class SceneCatalog {
             }),
 
             scene("settings-space-privacy-permission-saved", ColorScheme.light, async (page) => {
-                await page.callInSession(`({ core }) => core.send({
+                await page.callSnapshot(`(snapshot) => snapshot.send({
                     $kind: "DecideSitePermission",
                     spaceId: ${JSON.stringify(spaces.practice.id)},
                     origin: { scheme: "https", host: "example.com", port: 443 },
@@ -11257,7 +11151,7 @@ class SceneCatalog {
                 await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await page.waitUntilIdle();
-                const [privateSpace] = await page.callInSession(readSpaces);
+                const [privateSpace] = await page.callSnapshot(readSpaces);
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlComma);
                 await page.waitForSelector(live, 10_000);
@@ -11296,7 +11190,7 @@ class SceneCatalog {
         const fixtures = [
             ["prompt", "promptSnapshotFixture", "globalThis.crestPromptSnapshotFixture"],
             ["website-data", "websiteDataSnapshotFixture", "globalThis.crestWebsiteDataSnapshotFixture"],
-            ["site-controls", "siteControlsSnapshotFixture", "session.engine.siteControlsSnapshot"],
+            ["site-controls", "siteControlsSnapshotFixture", "session.hasSiteControls()"],
             ["extensions", "extensionSnapshotFixture", "globalThis.crestExtensionSnapshotFixture"],
             ["shell", "shellSnapshotFixture", shell],
         ];
@@ -11325,7 +11219,7 @@ class SceneCatalog {
                 new Scene(`boot-fixture-${name}`, light, async (page) => {
                     await this.restartInterface(page, [flag]);
                     await page.waitForSelector(".browser-window");
-                    if (!(await page.callInSession(`(session) => Boolean(${fixture})`)))
+                    if (!(await page.callSnapshot(`(session) => Boolean(${fixture})`)))
                         throw new Error(`The ${name} fixture did not load.`);
                 }),
             ),
@@ -11336,7 +11230,7 @@ class SceneCatalog {
             new Scene("boot-private-window", light, async (page) => {
                 await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
                 await page.waitForSelector(".browser-window");
-                if (!(await page.callInSession(`({ core, workspaceId }) => core.state.workspaces.get(workspaceId)?.kind.isPrivate`)))
+                if (!(await page.callSnapshot(`(snapshot) => snapshot.isPrivate()`)))
                     throw new Error("The fixture window is not private.");
             }),
             new Scene("settings-sidebar-general", light, async (page) => {
@@ -11370,8 +11264,8 @@ class SceneCatalog {
             }),
             new Scene("settings-sidebar-space-return", light, async (page) => {
                 await this.selectSettingsNav(page, "Tabs");
-                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
-                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "CreateSpace", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId, spaceId: crypto.randomUUID()
                 })`);
                 await page.waitForCondition(`document.querySelectorAll('.space-strip .space-segment').length === 2`, 5000, "second Space made");
                 await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[1]`, "second Space");
@@ -11629,7 +11523,7 @@ class SnapshotRun {
 
             const page = new Page(client, diagnostics, new DomNormalizer());
             await page.initialize();
-            const entryUrl = `${this.server.origin}/?bridge=${encodeURIComponent(this.bridge.url)}`;
+            const entryUrl = `${this.server.origin}/?bridge=${encodeURIComponent(this.bridge.url)}&sessionSnapshotFixture`;
             await page.navigate(entryUrl);
             await page.waitForCondition(
                 `Boolean(document.querySelector(".browser-window, .setup-window, .boot-failure"))`,

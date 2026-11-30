@@ -1,0 +1,71 @@
+import {
+    type CoreReply,
+    CoreStatus,
+    ShellChannel,
+    type ShellFrame,
+    type ShellHostReceiver,
+    ShellRequest,
+    ShellTransport,
+} from "@crest/core-client";
+
+// #region Types
+
+/** The global installed only for the harness's window-frame scenes. */
+interface WindowSnapshotHost {
+    crestWindowSnapshotShell?: WindowSnapshotShell;
+}
+
+// #endregion
+
+/** Stands in for the native window channel after the harness finishes Setup. */
+export class WindowSnapshotShell extends ShellChannel {
+    // #region Static Variables
+
+    /** The shell acknowledged a window or shortcut action. */
+    private static readonly acknowledged: CoreReply = { status: CoreStatus.ok, bytes: new Uint8Array() };
+
+    // #endregion
+
+    // #region Variables
+
+    /** The window transport that accepts the stand-in's frame notifications. */
+    public readonly transport: ShellTransport;
+
+    /** The latest window action requested through the transport. */
+    public windowAction: string | undefined;
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Connects a shell transport that sends nothing to the browser's native bridge. */
+    private constructor() {
+        super();
+        this.transport = new ShellTransport(this);
+    }
+
+    // #endregion
+
+    // #region Actions - Channel
+
+    /** Publishes the stand-in only in the window-frame snapshot session. */
+    public static install(): WindowSnapshotShell {
+        return ((globalThis as WindowSnapshotHost).crestWindowSnapshotShell = new WindowSnapshotShell());
+    }
+
+    /** Leaves the real host's callbacks alone. */
+    public override bind(_receiver: ShellHostReceiver): void {}
+
+    /** Supplies an empty embed and acknowledges window and shortcut actions. */
+    public override callOne(request: ShellRequest, value: string): Promise<CoreReply> {
+        if (request === ShellRequest.window) this.windowAction = value;
+        return Promise.resolve(WindowSnapshotShell.acknowledged);
+    }
+
+    /** Updates the same frame state a native shell notification updates. */
+    public setFrame(frame: Partial<ShellFrame>): void {
+        this.transport.deliverWindowState({ ...this.transport.frame, ...frame });
+    }
+
+    // #endregion
+}

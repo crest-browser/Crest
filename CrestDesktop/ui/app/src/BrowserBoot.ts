@@ -366,7 +366,12 @@ export class BrowserBoot {
         const paints = new SpacePaints({ core, shell, appearance, workspaceId: workspace.workspaceId });
         await paints.whenReady();
         if (guests) bridge?.comparisonReady();
-        return {
+        const address = new URLSearchParams(location.search);
+        const snapshotShell =
+            engine && address.has("windowSnapshotShell")
+                ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install()
+                : null;
+        const session: Session = {
             core,
             platform: this.configuration.platform,
             appearance,
@@ -374,7 +379,9 @@ export class BrowserBoot {
             paints,
             engine,
             guests,
-            shell,
+            get shell(): ShellTransport | null {
+                return shell ?? (setup.current ? null : (snapshotShell?.transport ?? null));
+            },
             workspaceId: workspace.workspaceId,
             windowId,
             closing,
@@ -382,6 +389,11 @@ export class BrowserBoot {
             settingsCatalog: await settingsCatalog,
             lookTiles: await lookTiles,
         };
+        if (engine && address.has("sessionSnapshotFixture")) {
+            const { SessionSnapshotFixture } = await import("./dev-engine/SessionSnapshotFixture");
+            SessionSnapshotFixture.install(session);
+        }
+        return session;
     }
 
     // #endregion
