@@ -1,8 +1,19 @@
 import { untrack } from "svelte";
 
-import { AppearanceNumber, type SpaceState } from "@crest/contracts";
+import {
+    AppearanceNumber,
+    PeekLabel,
+    SettingsSection,
+    SidebarChromeLabel,
+    type SpaceState,
+    type TabState,
+    TextFormat,
+    WindowChromeLabel,
+} from "@crest/contracts";
 
 import type { Session } from "../boot";
+import { css } from "../branding";
+import { presentationPickup } from "../motion";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { spacePager } from "../spaces/space-pager";
 import { useCoreVersion } from "../use-core";
@@ -23,6 +34,13 @@ interface ChromeLayoutSource {
 
 /** The desktop window's page and sidebar geometry, as the Mac's BrowserWindowState keeps it. */
 export class WindowChromeLayout {
+    // #region Static Variables
+
+    /** Formats the split card's accessibility label. */
+    private static readonly text = new TextFormat();
+
+    // #endregion
+
     // #region Variables
 
     /** The window and its Spaces. */
@@ -69,6 +87,39 @@ export class WindowChromeLayout {
         return this.appearance.windowBorderWidth + this.pageSeam;
     }
 
+    /** The symbol on the leading card's sidebar toggle. */
+    public get dockSymbol(): string {
+        return this.appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left";
+    }
+
+    /** The leading card's sidebar toggle label. */
+    public get dockLabel(): string {
+        return SidebarChromeLabel.dockSidebar.text;
+    }
+
+    /** The common address bar's accessibility label. */
+    public get addressBarLabel(): string | undefined {
+        return SettingsSection.addressBar.title ?? undefined;
+    }
+
+    /** The pointer pickup respects the device's motion preference. */
+    public get sidebarHoverPickup(): string {
+        return this.source.session.appearance.sidebarMotionFactor ? `${presentationPickup.pointer}ms` : "0ms";
+    }
+
+    /** The chosen accent, where the window's accent overrides its Space's color. */
+    public get customAccent(): string | undefined {
+        const accent = this.source.session.appearance.customAccent;
+        return accent ? css(accent) : undefined;
+    }
+
+    /** The selected-tab fill used with a device accent override. */
+    public get customSelectedFill(): string | undefined {
+        return this.source.session.appearance.customAccent
+            ? "color-mix(in srgb, var(--chrome-accent) 18%, var(--surface-selected))"
+            : undefined;
+    }
+
     // #endregion
 
     // #region Constructors
@@ -113,6 +164,33 @@ export class WindowChromeLayout {
             const presented = this.sidebar.isDocked;
             untrack(() => this.commitSidebarPresentation(presented));
         });
+    }
+
+    // #endregion
+
+    // #region Actions - Window chrome
+
+    /** Applies the Space's foreground tone and current frame and sidebar placement. */
+    public windowClass(space: SpaceState): string {
+        const { shell, paints } = this.source.session;
+        return `browser-window ${shell ? "with-title-bar" : ""} ${paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${this.sidebar.name}${this.cornerless ? " cornerless" : ""}`;
+    }
+
+    /** Takes the device's chosen accent, or the Space's own when no override is set. */
+    public chromeAccent(space: SpaceState): string {
+        return this.customAccent ?? css(space.settings.paint.primary);
+    }
+
+    /** Shows the dock toggle only on the leading card while the sidebar is away from its dock. */
+    public showsDockButton(leading: boolean): boolean {
+        return leading && !this.sidebar.isDocked;
+    }
+
+    /** Speaks the name of the split card whose address bar this is. */
+    public splitAddressLabel(tab: TabState | undefined): string {
+        return WindowChromeLayout.text.format(WindowChromeLabel.splitPageBar.text, [
+            tab?.displayTitle ?? PeekLabel.unnamedSource.text,
+        ]);
     }
 
     // #endregion

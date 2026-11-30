@@ -3,189 +3,47 @@
 
     import { type PageState, type SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
-    import { css } from "../branding";
-    import { Browsing } from "../browsing";
-    import { Downloads } from "../Downloads.svelte";
-    import { extensions } from "../extensions";
-    import { presentationPickup } from "../motion";
     import { CommandPalette } from "../palette/CommandPalette";
-    import { WindowSettings } from "../settings/WindowSettings";
-    import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
-    import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
-    import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
-    import { coreState } from "../use-core";
-    import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
-    import { WindowClipboard } from "../WindowClipboard";
+    import { BrowserWindowModel, type BrowserWindowSource } from "./BrowserWindowModel.svelte";
     import ChromeButton from "./ChromeButton.svelte";
-    import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
-    import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
-    import { HeldModifiers } from "./HeldModifiers.svelte";
-    import { HostPages } from "./HostPages";
-    import { HostWindow } from "./HostWindow";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
-    import { PageZoom } from "./PageZoom";
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
-    import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
     import QuestionSheets from "./questions/QuestionSheets.svelte";
-    import { WindowQuestions } from "./questions/WindowQuestions.svelte";
     import { Sidebar } from "./Sidebar";
     import PageAddress from "./Sidebar/PageAddress.svelte";
-    import { SidebarMenus } from "./Sidebar/SidebarMenus";
-    import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
     import SidebarSlot from "./SidebarSlot.svelte";
     import { SpaceBanner } from "./SpaceBanner";
-    import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
+    import SpaceCard from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
-    import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
-    import { WindowCardFocus } from "./WindowCardFocus";
-    import { WindowChromeLayout } from "./WindowChromeLayout.svelte";
-    import { WindowCommandContext } from "./WindowCommandContext";
-    import { WindowCommands } from "./WindowCommands";
-    import { WindowContents } from "./WindowContents.svelte";
-    import { WindowEngineReports } from "./WindowEngineReports.svelte";
-    import { WindowFindPages } from "./WindowFindPages.svelte";
-    import { WindowPagePictures } from "./WindowPagePictures.svelte";
-    import { WindowPeek } from "./WindowPeek.svelte";
-    import { WindowShortcuts } from "./WindowShortcuts.svelte";
-    import { WindowSpaceState } from "./WindowSpaceState.svelte";
 
-    /**
-     * One Crest window: the Space's banner behind everything, the sidebar over it
-     * and the page card beside it. What the window shows is the core's window
-     * state; the window opens a page for the tab it shows when none is open.
-     */
-    let { session, menuLayer }: { session: Session; menuLayer: MenuLayer } = $props();
-
-    const browsing = $derived(new Browsing(session));
-    // The parts of the window: what it shows, its sidebar, lists, Settings,
-    // Peek, recent-tab switcher and page zoom, which its commands and the
-    // platform actions the core asks of it act on.
-    const opened = untrack(() => session);
-    const downloads = new Downloads(opened);
-    const contents = new WindowContents(opened);
-    const clipboard = new WindowClipboard(opened.shell);
-    const modifiers = new HeldModifiers();
-    const windowQuestions = new WindowQuestions(opened);
-    const windowSidebar = new WindowSidebar(opened, contents, modifiers, windowQuestions);
-    const utilities = new UtilityPresentation(opened);
-    const windowSettings = new WindowSettings(opened, contents);
-    const windowPeek = new WindowPeek(opened, contents);
-    const recentTabs = new RecentTabHold(opened);
-    const pageFinds = new WindowFindPages(opened);
-    const pageZoom = new PageZoom(opened.core);
-    const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
-    new WindowPrompts(opened, windowQuestions, downloads);
-    const commandContext = new WindowCommandContext(
-        opened,
-        contents,
-        windowPeek,
-        windowSidebar,
-        utilities,
-        pageFinds,
-        pageZoom,
-    );
-    const commands = new WindowCommands(
-        opened,
-        contents,
-        commandContext,
-        windowPeek,
-        windowSettings,
-        recentTabs,
-        clipboard,
-        modifiers,
-    );
-    const palette = commands.palette;
-    const windowMenus = new CoreMenuPresenter(
-        opened,
-        commandContext,
-        untrack(() => menuLayer),
-    );
-    const sidebarMenus = new SidebarMenus(opened, windowSidebar, windowMenus);
-    new WindowShortcuts(
-        opened,
-        commands,
-        palette,
-        windowPeek,
-        recentTabs,
-        untrack(() => menuLayer),
-    );
-    new WindowActionPerformer(opened, {
-        window: new HostWindow(opened.shell),
-        pages: new HostPages(opened, contents, pageFinds),
-        zoom: pageZoom,
-        sidebar: windowSidebar,
-        palette,
-        utilities,
-        settings: windowSettings,
-        setup: SetupLauncher.shared,
-        spaces: spaceQuestions,
-        peek: windowPeek,
+    const props: BrowserWindowSource = $props();
+    const model = untrack(() => new BrowserWindowModel(props));
+    const {
+        projection,
+        layout,
+        focus,
         downloads,
-        extensions,
-        clipboard,
-    });
-    const projection = new WindowSpaceState(
-        {
-            get session() {
-                return session;
-            },
-        },
-        opened,
-        contents,
+        windowSidebar,
+        sidebarMenus,
+        utilities,
+        palette,
+        windowPeek,
+        pictures,
+        recentTabs,
         spaceQuestions,
-    );
-
-    const { pictures } = new WindowPagePictures(projection);
-    const bindings = $derived(coreState(session).shortcuts?.bindings);
-
-    const layout = new WindowChromeLayout(opened, projection, windowSidebar);
-    new WindowEngineReports(projection, pageFinds, windowPeek, pictures);
-
-    const host: CardHost = {
-        finds: pageFinds,
-        get session() {
-            return session;
-        },
-        opening: projection.opening,
-        loading: projection.loading,
-        entering: projection.enteringSpace,
-        adopting: windowPeek.adopting,
-        get entries() {
-            return contents.entryCount;
-        },
-        commands,
-        get bindings() {
-            return bindings ?? [];
-        },
-        get obscured() {
-            return palette.isOpen;
-        },
-        get isPrivate() {
-            return projection.isPrivate;
-        },
-        get startPageFocus() {
-            return palette.startPageFocus;
-        },
-        get livePageIds() {
-            return projection.livePageIds;
-        },
-        get spaces() {
-            return projection.spaces;
-        },
+        windowQuestions,
         menus: windowMenus,
-        menuLayer: untrack(() => menuLayer),
-    };
-    const focus = new WindowCardFocus(projection, palette);
+        layers,
+    } = model;
 </script>
 
 {#snippet pageBar(
@@ -195,10 +53,12 @@
     focused: boolean,
     leading: boolean,
 )}
-    {#if leading && !layout.sidebar.isDocked}
+    {@const session = model.session}
+    {@const browsing = model.browsing}
+    {#if layout.showsDockButton(leading)}
         <ChromeButton
-            symbol={layout.appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
-            label="Dock Sidebar"
+            symbol={layout.dockSymbol}
+            label={layout.dockLabel}
             className="page-bar-dock"
             onClick={() => layout.toggleDock()}
         />
@@ -224,31 +84,26 @@
     <!-- Inside Crest's own window the title bar is the interface's; in a
        development browser the browser's window has one. -->
     {@const space = projection.space}
+    {@const session = model.session}
+    {@const browsing = model.browsing}
     {@const shell = session.shell}
+    {@const host = model}
     <div
         bind:this={layout.windowRoot}
-        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${layout.sidebar.name}${layout.cornerless ? " cornerless" : ""}`}
+        class={layout.windowClass(space)}
         class:paper-selection={layout.appearance.tabs.selectedTabStyle.liesOnPaper}
         class:tint-selected-pins={layout.appearance.tabs.tintsSelectedPins}
         class:dim-unloaded={layout.appearance.tabs.dimsUnloadedTabs}
         class:top-address={layout.topAddress}
         class:sidebar-right={layout.appearance.sidebarOnRight}
-        style:--sidebar-hover-pickup={session.appearance.sidebarMotionFactor
-            ? `${presentationPickup.pointer}ms`
-            : "0ms"}
+        style:--sidebar-hover-pickup={layout.sidebarHoverPickup}
         style:--window-inset="{layout.windowInset}px"
         style:--sidebar-gap="{layout.pageSeam}px"
         style:--page-seam="{layout.pageSeam}px"
         style:--page-corner="{layout.pageCorner}px"
-        style:--chrome-accent={session.appearance.customAccent
-            ? css(session.appearance.customAccent)
-            : css(space.settings.paint.primary)}
-        style:--custom-chrome-accent={session.appearance.customAccent
-            ? css(session.appearance.customAccent)
-            : undefined}
-        style:--selected-tab-fill={session.appearance.customAccent
-            ? "color-mix(in srgb, var(--chrome-accent) 18%, var(--surface-selected))"
-            : undefined}
+        style:--chrome-accent={layout.chromeAccent(space)}
+        style:--custom-chrome-accent={layout.customAccent}
+        style:--selected-tab-fill={layout.customSelectedFill}
         style:--selected-paper-opacity={layout.appearance.tabs.selectedTabOpacity}
         style:--tab-scale={layout.appearance.tabSize}
         style:--tab-content-scale={layout.appearance.tabContentScale}
@@ -271,7 +126,7 @@
             spaces={projection.spaces}
             {shell}
             edgeHost={layout.edgeHost}
-            {menuLayer}
+            menuLayer={props.menuLayer}
         >
             <Sidebar
                 {session}
@@ -282,15 +137,7 @@
                 shownTabs={projection.shownTabs}
                 page={projection.page}
                 pagesByTab={projection.pagesByTab}
-                previews={{
-                    pictures,
-                    enabled:
-                        !layout.sidebar.isCollapsed &&
-                        !palette.isOpen &&
-                        !recentTabs.held &&
-                        !windowSidebar.dialog &&
-                        !windowQuestions.current,
-                }}
+                previews={layers}
                 addressInSidebar={!layout.topAddress}
                 showsNavigation={!shell && !layout.topAddress}
                 downloads={shell ? downloads : null}
@@ -311,11 +158,11 @@
             onRest={() => focus.restore()}
         >
             {#snippet toolbar()}
-                {#if layout.topAddress && projection.cards.tabIds.length < 2 && !windowPeek.coversToolbar}
+                {#if layers.showsPageToolbar}
                     <div
                         class="page-address-toolbar"
                         role="group"
-                        aria-label="Address bar"
+                        aria-label={layout.addressBarLabel}
                         inert={projection.shownSpaceLocked}
                     >
                         {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
@@ -367,7 +214,7 @@
                                 <div
                                     class="page-address-toolbar split-address-toolbar"
                                     role="group"
-                                    aria-label={`Page bar for ${candidate.tabs.find((tab) => tab.id === tabId)?.displayTitle ?? "page"}`}
+                                    aria-label={layout.splitAddressLabel(projection.tabIn(candidate, tabId))}
                                 >
                                     {@render pageBar(
                                         candidate,
@@ -411,12 +258,13 @@
          window: Chromium lays each box's drag area over those before it. -->
         <div bind:this={layout.edgeHost} class="sidebar-edge-host"></div>
         {#if palette.model}
+            {@const bindings = model.currentBindings}
             <CommandPalette model={palette.model} morph={palette.morph} bindings={bindings ?? []} tabs={space.tabs} />
         {/if}
         <DownloadFlights
-            downloads={coreState(session).downloads}
+            downloads={model.liveDownloads}
             profileId={space.profileId}
-            shows={!palette.isOpen && !!shell}
+            shows={layers.showsDownloadFlights}
         />
         {#if recentTabs.held}
             {#key recentTabs.held.key}
