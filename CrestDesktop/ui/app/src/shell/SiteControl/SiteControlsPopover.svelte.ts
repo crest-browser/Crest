@@ -12,6 +12,8 @@ import { CoreFailure, CoreRejection } from "@crest/core-client";
 import type { Session } from "../../boot";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
 import { useCoreVersion } from "../../use-core";
+import type { WaitingPermission } from "../prompts/WaitingPermission";
+import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteCertificate, type SiteCertificateSource } from "./SiteCertificate.svelte";
 
@@ -24,7 +26,15 @@ export interface SiteControlsPopoverSource extends SiteCertificateSource {
 
 // #endregion
 
-/** Prepares Site Controls before showing it and keeps the address lock on the same classifier. */
+/**
+ * Prepares Site Controls before showing it and keeps the address lock on the
+ * same classifier. A permission request the page makes opens it on its own,
+ * waiting under its header, as the Mac's `BrowserSiteControlButton` opens
+ * its popover for one (lines 57-64, 71-78); opened that way it leaves the
+ * keyboard where it was, so no key meant for the page reaches the request,
+ * and it closes again once the request is answered unless the person opened
+ * it (lines 58-60, 65-67).
+ */
 export class SiteControlsPopover {
     // #region Variables
 
@@ -33,6 +43,10 @@ export class SiteControlsPopover {
     private readonly pageId: string | null;
     private generation: number;
     private opening: boolean;
+    /** The waiting request Site Controls last opened for, or null. */
+    private request: string | null;
+    /** Whether the open Site Controls were opened for a request rather than by the person. */
+    private openedForRequest: boolean;
 
     /** The shared native certificate handle. */
     public readonly certificate: SiteCertificate;
@@ -42,6 +56,17 @@ export class SiteControlsPopover {
 
     /** The prepared first frame, only present while the popover is open. */
     public prepared: PreparedAnswer<SiteControls> | null;
+
+    /** Whether the open panel takes the keyboard, as it does when the person opened it. */
+    public get takesFocus(): boolean {
+        return !this.openedForRequest;
+    }
+
+    /** The permission request waiting on the address field's page, which the panel shows under its header. */
+    public get waiting(): WaitingPermission | null {
+        const pageId = this.pageId;
+        return pageId ? (WindowPrompts.of(this.session)?.permissionOn(pageId) ?? null) : null;
+    }
 
     /** Uses the published reading for the platform's current certificate fact. */
     public get reading(): SiteConnectionReading | null {
@@ -60,6 +85,8 @@ export class SiteControlsPopover {
         this.source = source;
         this.generation = 0;
         this.opening = false;
+        this.request = null;
+        this.openedForRequest = false;
         this.pageId = $derived(this.source.page?.id ?? null);
         this.preparedExtensions = [];
         this.prepared = $state.raw(null);
@@ -68,6 +95,11 @@ export class SiteControlsPopover {
             void this.pageId;
             void this.source.canOpen;
             untrack(() => this.close());
+        });
+        $effect(() => {
+            const request = this.waiting?.promptId ?? null;
+            const canOpen = this.source.canOpen;
+            untrack(() => this.follow(request, canOpen));
         });
     }
 
@@ -85,10 +117,28 @@ export class SiteControlsPopover {
         void this.prepare(++this.generation);
     }
 
+    /**
+     * Follows the request waiting on the page, `request`: a new one opens Site
+     * Controls where they can open, and one answered closes what it opened.
+     */
+    private follow(request: string | null, canOpen: boolean): void {
+        if (!request) {
+            if (this.openedForRequest) this.close();
+            this.request = null;
+            return;
+        }
+        if (!canOpen || request === this.request) return;
+        this.request = request;
+        if (this.prepared || this.opening) return;
+        this.openedForRequest = true;
+        void this.prepare(++this.generation);
+    }
+
     /** Discards the pending or displayed answer. */
     public close(): void {
         this.generation++;
         this.opening = false;
+        this.openedForRequest = false;
         this.prepared = null;
         this.preparedExtensions = [];
     }

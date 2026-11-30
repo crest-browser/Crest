@@ -16,6 +16,7 @@
     import SiteBlocking from "./SiteBlocking.svelte";
     import { SiteControlPanelActions } from "./SiteControlPanelActions";
     import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
+    import SitePermissionRequest from "./SitePermissionRequest.svelte";
 
     /** The connection, site actions and permission rows the core prepared for this window. */
     let {
@@ -39,6 +40,9 @@
     const content = $derived(
         !answer.refusal && answer.current && popover.canShow(answer.current) ? answer.current : null,
     );
+    // What waits under the header, the most urgent first, as the Mac's SiteControlsWaitingItem chooses it (lines 37-45).
+    const waiting = $derived(popover.waiting);
+    const shownNotice = $derived(waiting ? null : notice);
 
     let panel = $state<HTMLDivElement>();
     let arrowX = $state<number | null>(null);
@@ -51,7 +55,7 @@
         if (!element || !area || !trigger) return;
         const bounds = trigger.getBoundingClientRect();
         arrowX = bounds.left + bounds.width / 2 - area.getBoundingClientRect().left - element.offsetLeft;
-        element.focus();
+        if (popover.takesFocus) element.focus();
     });
 
     $effect(() => {
@@ -94,8 +98,11 @@
                     <span class="site-control-title">{content.heading}</span>
                     {#if content.host}<span class="site-control-host">{content.host}</span>{/if}
                 </div>
-                {#if notice}
-                    {@const cue = notice.presentation}
+                {#if waiting}
+                    <SitePermissionRequest {waiting} />
+                {/if}
+                {#if shownNotice}
+                    {@const cue = shownNotice.presentation}
                     <div class="site-popup-notice" role="group" aria-label={cue.title}>
                         <span class="site-popup-title">
                             <SymbolIcon name={cue.symbol} size={12} />
@@ -107,7 +114,7 @@
                                 classes="setup-button primary site-popup-allow"
                                 label={cue.allowAccessibilityTitle ?? undefined}
                                 title={cue.allowHint ?? undefined}
-                                onClick={() => actions.allow(notice)}
+                                onClick={() => actions.allow(shownNotice)}
                             >
                                 {cue.allowTitle}
                             </Button>

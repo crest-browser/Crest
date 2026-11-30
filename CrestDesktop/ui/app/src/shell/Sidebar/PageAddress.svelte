@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { PageState, PermissionAsked, SpaceState, TabState } from "@crest/contracts";
+    import type { PageState, SpaceState, TabState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
@@ -9,7 +9,6 @@
     import { useCoreVersion } from "../../use-core";
     import { blockedPopups } from "../blocked-popups";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
-    import PermissionPrompt from "../prompts/PermissionPrompt.svelte";
     import { SiteControlPanel } from "../SiteControl";
     import { SiteControlsPopover } from "../SiteControl/SiteControlsPopover.svelte";
     import { WindowCommands } from "../WindowCommands";
@@ -21,7 +20,6 @@
         space,
         page,
         tab,
-        permission,
         focused = true,
         activate,
     }: {
@@ -32,7 +30,6 @@
         space: SpaceState;
         page: PageState | null;
         tab: TabState | undefined;
-        permission: PermissionAsked | null;
         focused?: boolean;
         activate?: () => void;
     } = $props();
@@ -41,7 +38,7 @@
     const siteControlPage = $derived(
         !shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null,
     );
-    const canOpenSiteControls = $derived(focused && !permission && !!siteControlPage);
+    const canOpenSiteControls = $derived(focused && !!siteControlPage);
     const popover = untrack(
         () =>
             new SiteControlsPopover(session, {
@@ -63,6 +60,7 @@
                   reviewCertificate: () => popover.certificate.review(),
                   open: !!popover.prepared,
                   notice: popupNotice?.presentation ?? null,
+                  waiting: popover.waiting !== null,
                   toggle: () => popover.toggle(),
               }
             : null,
@@ -81,7 +79,6 @@
     loading={!!live?.isLoading}
     accent="var(--chrome-accent)"
 />
-<PermissionPrompt {session} asked={shownLocked ? null : permission} spaceName={space.settings.name} />
-{#if siteControlPage && popover.prepared && !permission}
+{#if siteControlPage && popover.prepared}
     <SiteControlPanel {session} {menus} {space} {popover} page={siteControlPage} notice={popupNotice} />
 {/if}

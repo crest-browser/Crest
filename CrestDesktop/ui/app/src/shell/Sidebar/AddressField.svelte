@@ -42,6 +42,7 @@
             readonly reviewCertificate: () => void;
             readonly open: boolean;
             readonly notice: BlockedPopupNotice | null;
+            readonly waiting: boolean;
             readonly toggle: () => void;
         } | null;
         secure: boolean;
@@ -91,7 +92,7 @@
     </button>
     <AddressSwap {swap} shows={!!site}>
         {#if site}
-            <SiteControlTrigger open={site.open} notice={site.notice} onToggle={site.toggle} />
+            <SiteControlTrigger open={site.open} notice={site.notice} waiting={site.waiting} onToggle={site.toggle} />
         {/if}
     </AddressSwap>
 </div>

@@ -211,7 +211,6 @@
                     page={null}
                     pagesByTab={model.emptyPages}
                     showsNavigation={false}
-                    permission={null}
                     downloads={null}
                     docked
                     windowSidebar={model.sidebar}

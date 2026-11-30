@@ -82,7 +82,6 @@
     import { firstPaintHandler } from "./peek-paint";
     import PeekLayer from "./PeekLayer.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
-    import { permissionPrompt } from "./prompts/prompt-text";
     import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
     import QuestionSheets from "./questions/QuestionSheets.svelte";
     import { WindowQuestions } from "./questions/WindowQuestions.svelte";
@@ -500,7 +499,6 @@
             page={barPage}
             {focused}
             tab={barSpace.tabs.find((candidate) => candidate.id === barTab)}
-            permission={focused ? permissionPrompt(coreState(session), barPage?.id ?? null) : null}
             activate={barTab ? () => void editCardLocation(barTab) : undefined}
         />
     </div>
@@ -580,7 +578,6 @@
                 }}
                 addressInSidebar={!topAddress}
                 showsNavigation={!shell && !topAddress}
-                permission={permissionPrompt(coreState(session), page?.id ?? null)}
                 downloads={shell ? downloads : null}
                 {windowSidebar}
                 {sidebarMenus}

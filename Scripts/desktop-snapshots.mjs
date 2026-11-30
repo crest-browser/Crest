@@ -4391,7 +4391,8 @@ class SceneCatalog {
         // The button Return presses, and the one beside it.
         const primary = "button[data-default]";
         const secondary = "button:not([data-default])";
-        const permission = ".permission-prompt";
+        // A permission request waits in Site Controls, which open on their own for it.
+        const permission = ".site-control-panel .site-permission-request";
         const browser = ".browser-window";
         const focus = (selector) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
         const value = (selector, text) =>
@@ -4399,6 +4400,7 @@ class SceneCatalog {
         const gone = (page, selector) =>
             page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} closed`);
         const settled = (page, selector) => this.waitForPromptSurface(page, selector);
+        const fixtureCall = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
         const raise = (page, method, ...args) =>
             page.callInSession(`({ core, workspaceId }) => {
                 const fixture = globalThis.crestPromptSnapshotFixture;
@@ -4439,9 +4441,29 @@ class SceneCatalog {
                 await this.openFixtureTab(page, url, host);
                 await raise(page, "alert", url);
             }),
-            ...this.promptScenePair("prompt-permission-camera", permission, async (page) => {
+            ...this.promptScenePair("prompt-permission-camera", ".site-control-panel", async (page) => {
                 await closeSheet(page, primary);
                 permissionId = await raise(page, "camera", host, host);
+            }),
+            new Scene("prompt-permission-camera-keys", ColorScheme.light, async (page) => {
+                // The panel opened for the request leaves the keyboard where it was, and neither Return nor
+                // Escape pressed in Crest's own window answers it: Escape puts the panel away, and the
+                // request waits on behind the trigger's dot.
+                await page.waitForSelector(permission);
+                if (await page.evaluate(`document.activeElement?.closest(".site-control-panel") !== null`))
+                    throw new Error("The panel took the keyboard for a request.");
+                await page.evaluate(`(document.activeElement?.blur(), true)`);
+                await page.press(KeySpec.enter, "\r");
+                await page.press(KeySpec.escape);
+                await page.bringToFront();
+                await gone(page, ".site-control-panel");
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(permissionId)})`))) !== 0)
+                    throw new Error("A key answered the permission request.");
+                await page.waitForSelector(".site-control-trigger.warning");
+                await page.clickSelector(".site-control-trigger");
+                await page.waitForSelector(permission);
+                await settled(page, ".site-control-panel");
             }),
             ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
                 await withdrawPermission(page);
@@ -4510,15 +4532,28 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 if (!(await page.evaluate(signedIn))) throw new Error("The engine received more than one sign-in reply.");
             }),
-            ...this.promptScenePair("prompt-permission-camera-child", permission, async (page) => {
+            ...this.promptScenePair("prompt-permission-camera-child", ".site-control-panel", async (page) => {
                 permissionId = await raise(page, "camera", host, OfflineFixtures.pages[1].host);
                 await page.waitForCondition(
-                    `document.querySelector(".permission-inside")?.textContent.trim() === ${JSON.stringify(`Inside https://${host}`)}`,
+                    `document.querySelector(".site-permission-detail")?.textContent.trim() === ${JSON.stringify(`https://${OfflineFixtures.pages[1].host}, inside https://${host}`)}`,
                     5000,
                     "the child request names its embedding site",
                 );
             }),
             new Scene("prompt-permission-camera-withdrawn", ColorScheme.light, withdrawPermission),
+            new Scene("prompt-permission-camera-answered", ColorScheme.light, async (page) => {
+                // The remember switch goes out as the person left it, and the panel opened for the request closes.
+                const id = await raise(page, "camera", host, host);
+                await page.waitForSelector(permission);
+                await settled(page, ".site-control-panel");
+                await page.clickSelector(`${permission} input[type="checkbox"]`);
+                await page.clickSelector(`${permission} button[aria-label^="Allow"]`);
+                await gone(page, ".site-control-panel");
+                const permitted = fixtureCall(`permitted(${JSON.stringify(id)}, true, false)`);
+                await page.waitForCondition(permitted, 5000, "one grant, not remembered");
+                await page.waitUntilIdle();
+                if (!(await page.evaluate(permitted))) throw new Error("The engine received more than one permission reply.");
+            }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
         ];

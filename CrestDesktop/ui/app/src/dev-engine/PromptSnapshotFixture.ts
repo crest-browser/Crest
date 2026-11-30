@@ -155,6 +155,11 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         return answer?.count === 1 && answer.grants === grants && answer.remembers === remembers;
     }
 
+    /** Reports how many replies the core sent a permission request. */
+    public permissionReplies(promptId: string): number {
+        return this.permissions.get(promptId)?.count ?? 0;
+    }
+
     /** Reports how many destination replies a destination question had. */
     public destinationReplies(promptId: string): number {
         return this.destinations.get(promptId) ?? 0;

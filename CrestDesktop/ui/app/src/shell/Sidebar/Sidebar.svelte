@@ -1,5 +1,5 @@
 <script lang="ts" module>
-    import type { PageState, PermissionAsked, SpaceState } from "@crest/contracts";
+    import type { PageState, SpaceState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
@@ -24,8 +24,6 @@
         /** Whether the navigation buttons head the sidebar, as on the Mac, rather than the window's title bar. */
         readonly showsNavigation: boolean;
         readonly addressInSidebar?: boolean;
-        /** The shown page's permission request waiting on the person, if any. */
-        readonly permission: PermissionAsked | null;
         /** The window's downloads, inside Crest's own window; none in development. */
         readonly downloads: Downloads | null;
         /** The window's sidebar as the rest of the window reaches it, or the practice window's own. */
@@ -108,7 +106,6 @@
         pagesByTab,
         addressInSidebar = true,
         showsNavigation,
-        permission,
         downloads,
         windowSidebar,
         sidebarMenus,
@@ -570,15 +567,7 @@
     {/if}
     {#if !practice && addressInSidebar && !utilities?.surface}
         <div class="address-area">
-            <PageAddress
-                {session}
-                menus={menus.presenter}
-                {browsing}
-                {space}
-                {page}
-                {permission}
-                tab={tabs.get(shownTabId ?? "")}
-            />
+            <PageAddress {session} menus={menus.presenter} {browsing} {space} {page} tab={tabs.get(shownTabId ?? "")} />
         </div>
     {/if}
 
