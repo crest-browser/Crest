@@ -72,7 +72,7 @@ public sealed class DevicePlatform {
             showcaseOpensStartPage: false,
             supportsManualEntry: true),
         prompts: new PromptRules(
-            refusesStrandedPagePrompts: false,
+            refusesStrandedPagePrompts: true,
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
@@ -199,7 +199,7 @@ public sealed class DevicePlatform {
             showcaseOpensStartPage: true,
             supportsManualEntry: false),
         prompts: new PromptRules(
-            refusesStrandedPagePrompts: false,
+            refusesStrandedPagePrompts: true,
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,

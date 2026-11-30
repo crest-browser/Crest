@@ -160,36 +160,39 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new SettleScriptDialog(shown, Accepted: false, Text: null), desk.Binding.Commands[^1]);
     }
 
-    /// A page's question settles once when its page goes. On Windows a page
-    /// that moves to another window or Space has its question refused to its
-    /// engine once; on the Mac, iPhone and iPad it goes on waiting exactly as
-    /// before the core described prompts: nothing settles, the engine hears
-    /// nothing, and the page's own answer still settles it.
+    [Fact]
+    public void AHiddenPageCanPrepareItsOwnQuestionButAnotherPageCannotReadIt() {
+        using var desk = Desk();
+        var prompt = Guid.NewGuid();
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(prompt, desk.Hidden, Dialog(JavaScriptDialogKind.Confirm)));
+        Assert.Empty(desk.Waiting(desk.Window));
+        var question = new PreparedPagePrompt(desk.Hidden, prompt);
+        Assert.IsType<ButtonPrompt>(desk.App.Query(question));
+        Assert.Equal(new UnknownPrompt(prompt),
+            Assert.Throws<Rejected>(() => desk.App.Query(question with { PageId = desk.Shown })).Rejection);
+
+        desk.App.Report(desk.Engine, new PromptWithdrawn(prompt));
+
+        Assert.Equal(new UnknownPrompt(prompt), Assert.Throws<Rejected>(() => desk.App.Query(question)).Rejection);
+    }
+
+    /// A page going away settles its question. Moving its page to another
+    /// window or Space refuses the question to its engine once.
     [Theory]
-    [InlineData("windows", true)]
-    [InlineData("desktop", false)]
-    [InlineData("mobile", false)]
-    public void APromptWhosePageGoesSettlesOnceAndOneWhosePageMovesIsRefusedOnlyOnWindows(string platform, bool refuses) {
+    [InlineData("windows")]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void APromptWhosePageGoesOrMovesSettlesOnce(string platform) {
         using var desk = Desk(DevicePlatform.Named(platform));
         int Settles(Guid prompt) => desk.Binding.Commands.Count(command => command is SettleScriptDialog settle && settle.PromptId == prompt);
         void Moved(Guid prompt, IReadOnlyList<Change> changes, int commandsBefore) {
-            if (refuses) {
-                Assert.Single(changes.OfType<PromptSettled>(), settled => settled.PromptId == prompt);
-                Assert.Equal(commandsBefore + 1, desk.Binding.Commands.Count);
-                Assert.Equal(new SettleScriptDialog(prompt, Accepted: false, Text: null), desk.Binding.Commands[^1]);
-                desk.App.Send(new ShowSpace(desk.Other, desk.First));
-                Assert.Equal(1, Settles(prompt));
-                Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
-                    new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(prompt, Accepted: true, Text: null))));
-                return;
-            }
-            Assert.DoesNotContain(changes, change => change is PromptSettled);
-            Assert.Equal(commandsBefore, desk.Binding.Commands.Count);
+            Assert.Single(changes.OfType<PromptSettled>(), settled => settled.PromptId == prompt);
+            Assert.Equal(commandsBefore + 1, desk.Binding.Commands.Count);
+            Assert.Equal(new SettleScriptDialog(prompt, Accepted: false, Text: null), desk.Binding.Commands[^1]);
             desk.App.Send(new ShowSpace(desk.Other, desk.First));
-            Assert.Equal(0, Settles(prompt));
-            Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
-            Assert.Equal(new SettleScriptDialog(prompt, Accepted: true, Text: null), desk.Binding.Commands[^1]);
             Assert.Equal(1, Settles(prompt));
+            Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
+                new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(prompt, Accepted: true, Text: null))));
         }
 
         // A page that closes takes its question with it: it settles once, and
@@ -282,11 +285,10 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
-    [InlineData("windows", true)]
-    [InlineData("desktop", false)]
-    [InlineData("mobile", false)]
-    public void AReplacementBeforeUnloadDialogSurvivesTheOldWithdrawalAndOnlyWindowsRefusesItWhenItsWindowCloses(
-        string platform, bool refuses) {
+    [InlineData("windows")]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void AReplacementBeforeUnloadDialogSurvivesTheOldWithdrawalUntilItsWindowCloses(string platform) {
         using var desk = Desk(platform: DevicePlatform.Named(platform), kind: EngineKind.Chromium);
         var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
         var question = Dialog(JavaScriptDialogKind.BeforeUnload, message: "");
@@ -305,18 +307,11 @@ public sealed partial class BrowserContractsTests {
 
         var closed = desk.App.Send(new CloseWindow(WindowId: desk.Window));
         var refusal = new SettleScriptDialog(PromptId: second, Accepted: false, Text: null);
-        Assert.Equal(refuses, closed.Contains(new PromptSettled(PromptId: second)));
-        Assert.Equal(refuses ? [refusal] : [], desk.Binding.Commands.OfType<SettleScriptDialog>());
+        Assert.Contains(new PromptSettled(PromptId: second), closed);
         var answer = new AnswerScriptDialog(PromptId: second, Accepted: true, Text: null);
-        if (refuses) {
-            Assert.Equal(new UnknownPrompt(PromptId: second),
-                Refusal(desk.App, new AnswerWindowPrompt(WindowId: desk.Other, Answer: answer)));
-            Assert.Equal(refusal, Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
-        } else {
-            Assert.Contains(new PromptSettled(PromptId: second), desk.App.Send(answer));
-            Assert.Equal(new SettleScriptDialog(PromptId: second, Accepted: true, Text: null),
-                Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
-        }
+        Assert.Equal(new UnknownPrompt(PromptId: second),
+            Refusal(desk.App, new AnswerWindowPrompt(WindowId: desk.Other, Answer: answer)));
+        Assert.Equal(refusal, Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
     }
 
     #endregion
@@ -809,18 +804,17 @@ public sealed partial class BrowserContractsTests {
     /// engine's binding retires; on the Mac, iPhone and iPad it settles only as
     /// it always did, when its page goes.
     [Theory]
-    [InlineData("windows", true)]
-    [InlineData("desktop", false)]
-    [InlineData("mobile", false)]
-    public void APagesQuestionLeftByItsWindowOrEngineSettlesOnlyWhereThePlatformRefusesIt(string platform, bool refuses) {
+    [InlineData("windows")]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    public void APagesQuestionLeftByItsWindowOrEngineSettles(string platform) {
         using (var desk = Desk(DevicePlatform.Named(platform))) {
             var prompt = Guid.NewGuid();
             desk.App.Report(desk.Engine, new ScriptDialogOpened(prompt, desk.Quick, Dialog(JavaScriptDialogKind.Alert)));
             desk.App.Drain();
             var closed = desk.App.Send(new CloseWindow(desk.Other));
-            var pageLives = desk.App.Pages.Hosted(desk.Quick) is not null;
-            Assert.Equal(refuses || !pageLives, closed.Contains(new PromptSettled(prompt)));
-            Assert.Equal(!refuses && pageLives, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
+            Assert.Contains(new PromptSettled(prompt), closed);
+            Assert.False(desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
             Assert.True(desk.Binding.Commands.Count(command => command is SettleScriptDialog settle && settle.PromptId == prompt) <= 1);
         }
         using (var desk = Desk(DevicePlatform.Named(platform))) {
@@ -828,8 +822,8 @@ public sealed partial class BrowserContractsTests {
             desk.App.Report(desk.Engine, new ScriptDialogOpened(prompt, desk.Shown, Dialog(JavaScriptDialogKind.Confirm)));
             desk.App.Drain();
             desk.App.UnregisterEngine(desk.Engine);
-            Assert.Equal(refuses, desk.App.Drain().Contains(new PromptSettled(prompt)));
-            Assert.Equal(!refuses, desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
+            Assert.Contains(new PromptSettled(prompt), desk.App.Drain());
+            Assert.False(desk.App.Prompts.WaitingPrompts.ContainsKey(prompt));
         }
     }
 

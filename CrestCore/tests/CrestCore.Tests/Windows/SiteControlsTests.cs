@@ -134,6 +134,17 @@ public sealed partial class BrowserContractsTests {
 
     #region Actions - Readings and refreshes
 
+    [Fact]
+    public void APageScopedPanelUsesItsOwningWindowAndRefusesALockedSpace() {
+        using var host = new SiteControlsHost(platform: DevicePlatform.Desktop);
+        var question = new PageSiteControls(host.Page, HasCertificate: false);
+        Assert.Equal(host.Read().Target, host.App.Query(question).Target);
+
+        host.App.Send(new SetSpaceAccess(host.Workspace, host.Space, SpaceAccessPolicy.DeviceOwnerAuthentication));
+
+        Assert.IsType<UnknownPage>(Assert.Throws<Rejected>(() => host.App.Query(question)).Rejection);
+    }
+
     /// Apple surfaces receive their existing page state without a Site Controls document.
     [Theory]
     [InlineData(false)]

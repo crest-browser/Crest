@@ -15,9 +15,7 @@ public sealed class HttpAuthenticationPlanTests {
             IsSecureOrigin: true,
             PreviousFailureCount: 0,
             HasStoredCredential: true,
-            AttemptedSameProtectionSpace: false,
-            ProposedUsername: null,
-            AttemptedUsername: null));
+            AttemptedSameProtectionSpace: false));
 
         Assert.True(decision.UsesStoredCredential);
         Assert.False(decision.StoredCredentialRejected);
@@ -25,7 +23,7 @@ public sealed class HttpAuthenticationPlanTests {
     }
 
     [Fact]
-    public void FailedAttemptMarksMatchingStoredCredentialRejectedAndSuggestsItsUsername() {
+    public void FailedAttemptMarksMatchingStoredCredentialRejected() {
         using var app = new CrestApp(new(StorageDirectory: null, Platform: DevicePlatform.Desktop));
 
         var decision = app.Query(new HttpAuthenticationChallengePlan(
@@ -33,13 +31,10 @@ public sealed class HttpAuthenticationPlanTests {
             IsSecureOrigin: true,
             PreviousFailureCount: 1,
             HasStoredCredential: false,
-            AttemptedSameProtectionSpace: true,
-            ProposedUsername: null,
-            AttemptedUsername: "alice"));
+            AttemptedSameProtectionSpace: true));
 
         Assert.False(decision.UsesStoredCredential);
         Assert.True(decision.StoredCredentialRejected);
-        Assert.Equal("alice", decision.SuggestedUsername);
         Assert.True(decision.AllowsSaving);
     }
 
@@ -52,19 +47,15 @@ public sealed class HttpAuthenticationPlanTests {
             IsSecureOrigin: false,
             PreviousFailureCount: 0,
             HasStoredCredential: true,
-            AttemptedSameProtectionSpace: false,
-            ProposedUsername: "bob",
-            AttemptedUsername: null));
+            AttemptedSameProtectionSpace: false));
         var save = app.Query(new HttpAuthenticationSavePlan(
             AllowsCredentialSaving: true,
             IsSecureOrigin: false,
             UserRequestedSave: true,
-            SubmittedUsername: "bob",
-            RejectedUsername: "bob"));
+            MatchesRejectedAccount: true));
 
         Assert.False(challenge.UsesStoredCredential);
         Assert.False(challenge.AllowsSaving);
-        Assert.Equal("bob", challenge.SuggestedUsername);
         Assert.False(save.ShouldSave);
         Assert.False(save.ReplacesRejectedCredential);
     }
@@ -77,14 +68,12 @@ public sealed class HttpAuthenticationPlanTests {
             AllowsCredentialSaving: true,
             IsSecureOrigin: true,
             UserRequestedSave: true,
-            SubmittedUsername: "alice",
-            RejectedUsername: "alice"));
+            MatchesRejectedAccount: true));
         var differentAccount = app.Query(new HttpAuthenticationSavePlan(
             AllowsCredentialSaving: true,
             IsSecureOrigin: true,
             UserRequestedSave: true,
-            SubmittedUsername: "charlie",
-            RejectedUsername: "alice"));
+            MatchesRejectedAccount: false));
 
         Assert.True(sameAccount.ShouldSave);
         Assert.True(sameAccount.ReplacesRejectedCredential);
