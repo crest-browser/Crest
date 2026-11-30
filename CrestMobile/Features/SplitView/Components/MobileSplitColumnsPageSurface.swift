@@ -48,6 +48,7 @@ struct MobileSplitColumnsPageSurface: View {
             liftedTabID: nil,
             widthTransaction: foldFractions.map { .constant(BrowserSplitWidthTransaction(persistedFractions: $0)) }
                 ?? model.splitWidthTransactionBinding,
+            settledCards: foldFractions == nil ? model.browser.windowModel?.cards(in: space.id) : nil,
             // The fold's columns are never the person's, so none are kept.
             onResizeCommit: foldFractions == nil ? model.commitSplitColumnFractions : { _ in },
             onFocus: model.focusSplitCard,
@@ -98,7 +99,6 @@ struct MobileSplitColumnsPageSurface: View {
             }
         )
         .onChange(of: members.map(\.id), initial: true) { _, _ in
-            model.seedSplitColumnFractions()
             model.prepareSplitCardPages()
         }
     }

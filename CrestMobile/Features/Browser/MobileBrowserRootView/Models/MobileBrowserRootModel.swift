@@ -391,13 +391,6 @@ extension MobileBrowserRootModel {
 // MARK: - Split Layout
 
 extension MobileBrowserRootModel {
-    /// The widths the columns of `space`'s split take in this window, as
-    /// fractions of its row, for a split another Space shows.
-    func splitColumnFractions(in space: SpaceModel) -> [Double] {
-        layoutPersistence.splitColumnFractions(
-            groupID: browser.shownSplitGroupID(in: space), memberCount: browser.cards(in: space).count)
-    }
-
     func focusSplitCard(_ tabID: UUID) {
         guard presentedSplitMembers.contains(where: { $0.id == tabID }) else { return }
         showInPlace(tabID)

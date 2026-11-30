@@ -20,22 +20,9 @@ struct BrowserWindowLayoutPersistence {
         return committedWidth
     }
 
-    func seedSplitLayout(
-        groupID: UUID?, memberCount: Int, transaction: inout BrowserSplitWidthTransaction
-    ) {
-        guard memberCount > 0 else { return }
-        transaction.begin(fractions: splitColumnFractions(groupID: groupID, memberCount: memberCount))
-    }
-
-    /// The widths the columns of the split `groupID` take in this window, as
-    /// fractions of its row: the ones the window keeps for it, or even ones.
-    func splitColumnFractions(groupID: UUID?, memberCount: Int) -> [Double] {
-        let persisted = groupID.flatMap { windowState?.splitColumnFractions(for: $0) }
-        return BrowserSplitColumnLayout.seedFractions(persisted: persisted, memberCount: memberCount)
-    }
-
-    func commitSplitLayout(_ fractions: [Double], groupID: UUID?) {
-        guard let windowState, let groupID else { return }
-        windowState.captureSplitLayout(fractions: fractions, for: groupID)
+    func commitSplitLayout(_ resize: BrowserSplitWidthTransaction.Resize) {
+        guard let windowState, let groupID = resize.groupID else { return }
+        windowState.captureSplitLayout(
+            fractions: resize.fractions, for: groupID, expectedMembers: resize.expectedMembers)
     }
 }

@@ -104,13 +104,6 @@ extension BrowserWindowRootModel {
         browser.shownCards
     }
 
-    /// The group the presented cards belong to, or `nil` when one tab presents
-    /// alone. Column fractions are stored per group, so a lone tab has no
-    /// layout to store.
-    var presentedSplitGroupID: UUID? {
-        browser.shownSpace.flatMap(browser.shownSplitGroupID(in:))
-    }
-
     var splitWidthTransactionBinding: Binding<BrowserSplitWidthTransaction> {
         Binding(
             get: { self.splitWidthTransaction },
@@ -118,15 +111,8 @@ extension BrowserWindowRootModel {
         )
     }
 
-    func seedSplitColumnFractions() {
-        layoutPersistence.seedSplitLayout(
-            groupID: presentedSplitGroupID, memberCount: presentedSplitMembers.count,
-            transaction: &splitWidthTransaction
-        )
-    }
-
-    func commitSplitColumnFractions(_ fractions: [Double]) {
-        layoutPersistence.commitSplitLayout(fractions, groupID: presentedSplitGroupID)
+    func commitSplitColumnFractions(_ resize: BrowserSplitWidthTransaction.Resize) {
+        layoutPersistence.commitSplitLayout(resize)
     }
 }
 

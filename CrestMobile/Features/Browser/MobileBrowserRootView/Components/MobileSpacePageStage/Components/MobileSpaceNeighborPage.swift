@@ -73,8 +73,8 @@ struct MobileSpaceNeighborPage: View {
             accent: space.settings.look.primaryColor.color,
             placeholderIndex: nil,
             liftedTabID: nil,
-            widthTransaction: .constant(
-                BrowserSplitWidthTransaction(persistedFractions: model.splitColumnFractions(in: space))),
+            widthTransaction: .constant(BrowserSplitWidthTransaction(persistedFractions: [])),
+            settledCards: browser.windowModel?.cards(in: space.id),
             onResizeCommit: { _ in },
             onFocus: { _ in },
             usesTransparentInnerSurface: { member in

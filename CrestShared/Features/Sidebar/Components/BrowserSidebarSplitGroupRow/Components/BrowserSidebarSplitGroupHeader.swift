@@ -270,10 +270,13 @@ private struct BrowserSidebarSplitGroupIcon: View {
     }
 
     private var deckMembers: [TabStateModel] {
-        BrowserSidebarSplitGroupIconDeck.orderedMembers(
-            configuration.members,
-            focusedMemberID: configuration.focusedMemberID
-        )
+        let cards = configuration.context.window.cards(in: configuration.spaceID)
+        guard let cards, cards.splitGroupID == configuration.groupID, !cards.focusedDeck.isEmpty else {
+            return Array(configuration.members.prefix(3))
+        }
+        return cards.focusedDeck.compactMap { id in
+            configuration.members.first { $0.id == id }
+        }
     }
 
     private var frontIndex: Int {
@@ -298,37 +301,5 @@ private struct BrowserSidebarSplitGroupIcon: View {
 
     private var deckAnimation: Animation? {
         CrestMotion.collection.unlessReducingMotion(reduceMotion)
-    }
-}
-
-/// A split may contain more members than the compact header can draw. The
-/// focused member is always admitted to the visible deck and placed last so it
-/// renders above the other cards; stable tab identity then lets SwiftUI move
-/// each favicon through the deck instead of replacing the whole stack.
-enum BrowserSidebarSplitGroupIconDeck {
-    static let visibleLimit = 3
-
-    static func orderedMembers<Member: Identifiable>(
-        _ members: [Member],
-        focusedMemberID: UUID?,
-        limit: Int = visibleLimit
-    ) -> [Member] where Member.ID == UUID {
-        guard limit > 0 else { return [] }
-
-        var visible = Array(members.prefix(limit))
-        guard let focused = members.first(where: { $0.id == focusedMemberID })
-        else { return visible }
-
-        if !visible.contains(where: { $0.id == focused.id }) {
-            if visible.isEmpty {
-                visible.append(focused)
-            } else {
-                visible[visible.index(before: visible.endIndex)] = focused
-            }
-        }
-
-        visible.removeAll { $0.id == focused.id }
-        visible.append(focused)
-        return visible
     }
 }

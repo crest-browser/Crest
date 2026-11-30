@@ -26,12 +26,13 @@ struct BrowserSplitCardResizeHandle: View {
     /// the reading direction.
     let resize: (CGFloat) -> Void
     let commit: () -> Void
+    var cancel: () -> Void = {}
     var accessibilityTitle: LocalizedStringKey = "Resize Split View Columns"
     var accessibilityMeasurement: String?
     var accessibilityDirection: CGFloat = 1
 
     @Environment(\.layoutDirection) private var layoutDirection
-    @State private var isDragging = false
+    @GestureState private var isDragging = false
 
     var body: some View {
         Color.clear
@@ -58,9 +59,13 @@ struct BrowserSplitCardResizeHandle: View {
                     minimumDistance: 0,
                     coordinateSpace: BrowserSplitResizeSpace.coordinateSpace
                 )
+                .updating($isDragging) { _, active, _ in active = true }
                 .onChanged(dragChanged)
                 .onEnded(dragEnded)
             )
+            .onChange(of: isDragging) { _, dragging in
+                if !dragging { cancel() }
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityTitle)
             .accessibilityValue(accessibilityMeasurement ?? String(localized: "Divider \(dividerIndex + 1)"))
@@ -72,12 +77,10 @@ struct BrowserSplitCardResizeHandle: View {
     }
 
     private func dragChanged(_ value: DragGesture.Value) {
-        isDragging = true
         resize(semanticTranslation(value.translation.width))
     }
 
     private func dragEnded(_ value: DragGesture.Value) {
-        isDragging = false
         resize(semanticTranslation(value.translation.width))
         commit()
     }
