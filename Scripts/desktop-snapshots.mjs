@@ -4556,6 +4556,7 @@ class SceneCatalog {
             }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
+            ...this.promptExtensionScenes(url),
         ];
     }
 
@@ -4614,6 +4615,77 @@ class SceneCatalog {
                 const id = await typeSignIn(page);
                 await page.press(KeySpec.escape);
                 await answered(page, fixture(`signInDeclined(${JSON.stringify(id)})`), "one sign-in reply without a credential");
+            }),
+        ];
+    }
+
+    /**
+     * Walks an extension install a store listing on the fixture page begins through its review's stages,
+     * the fixture standing in for the engine's download, question and install, then asks to remove an
+     * extension the profile lists and puts the question away.
+     */
+    promptExtensionScenes(url) {
+        const review = ".window-dialog-layer .extension-review";
+        const sheet = ".sheet-backdrop .sheet";
+        const extensionId = "a".repeat(32);
+        const inSession = (page, call) =>
+            page.callInSession(`(session) => {
+                const fixture = globalThis.crestPromptSnapshotFixture;
+                const page = [...session.core.state.pages.values()].find((page) =>
+                    page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)});
+                if (!page) throw new Error("The listing's page is missing.");
+                const space = session.core.state.workspaces.get(session.workspaceId)?.spaces.get(page.spaceId);
+                return ${call};
+            }`);
+        const fixture = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
+        const shown = async (page) => {
+            await page.waitForSelector(review);
+            await this.waitForPromptSurface(page, review);
+        };
+        let consentId = null;
+        return [
+            new Scene("prompt-extension-review-downloading", ColorScheme.light, async (page) => {
+                await inSession(page, `fixture.storeInstall(session, page.id, ${JSON.stringify(extensionId)})`);
+                await shown(page);
+            }),
+            new Scene("prompt-extension-review-preparing", ColorScheme.light, async (page) => {
+                await page.evaluate(fixture("extensionDownloaded()"));
+                await page.waitUntilIdle();
+                await shown(page);
+            }),
+            new Scene("prompt-extension-review-asking", ColorScheme.light, async (page) => {
+                consentId = await page.evaluate(fixture("extensionAsks()"));
+                // Add Extension takes a press only once the question has shown for a moment.
+                await page.waitForSelector(`${review} button.primary:not(:disabled)`);
+                await shown(page);
+            }),
+            new Scene("prompt-extension-review-installing", ColorScheme.light, async (page) => {
+                await page.clickSelector(`${review} button.primary`);
+                const consented = fixture(`consented(${JSON.stringify(consentId)}, true, false)`);
+                await page.waitForCondition(consented, 5000, "one consent reply");
+                await page.waitUntilIdle();
+                if (!(await page.evaluate(consented))) throw new Error("The engine received more than one consent reply.");
+            }),
+            new Scene("prompt-extension-review-installed", ColorScheme.light, async (page) => {
+                await page.evaluate(fixture("extensionInstalled()"));
+                await page.waitUntilIdle();
+            }),
+            new Scene("prompt-extension-removal", ColorScheme.light, async (page) => {
+                // A review still showing that it finished is put away first, with its one button.
+                if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(review)}))`)) {
+                    await page.clickSelector(`${review} button.primary`);
+                    await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the review put away");
+                }
+                await inSession(page, `fixture.listExtension(space.profileId, ${JSON.stringify(extensionId)})`);
+                await inSession(page, `fixture.storeRemoval(session, page.id, ${JSON.stringify(extensionId)})`);
+                await page.waitForSelector(sheet);
+                await this.waitForPromptSurface(page, sheet);
+            }),
+            new Scene("prompt-extension-removal-cancelled", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.bringToFront();
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "the removal put away");
+                await page.waitUntilIdle();
             }),
         ];
     }

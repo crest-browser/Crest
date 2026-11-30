@@ -3,24 +3,35 @@ import {
     AuthenticationChallenged,
     AuthenticationScheme,
     type CancelEngineDownload,
+    type DownloadExtension,
     type EngineCommand,
     type EngineDownload,
     EngineDownloadChanged,
     EngineDownloadDestinationRequested,
     EngineDownloadState,
     EngineDownloadWarning,
+    ExtensionDownloaded,
+    ExtensionInstalled,
+    ExtensionInstallRequested,
+    ExtensionsListed,
+    type InstallExtensionPackage,
     JavaScriptDialogKind,
     PermissionRequested,
     PromptWithdrawn,
     ScriptDialogOpened,
     type SettleAuthentication,
     type SettleDownloadDestination,
+    type SettleExtensionInstall,
     type SettlePermission,
     type SettleScriptDialog,
     SitePermission,
+    StoreInstallRequested,
+    StoreRemovalRequested,
 } from "@crest/contracts";
 import type { EngineBindingHandler, RegisteredEngine } from "@crest/core-client";
 
+import type { Session } from "../boot";
+import { extensions } from "../extensions";
 import type { DevEngine } from "./DevEngine";
 
 // #region Types
@@ -45,6 +56,19 @@ interface PermissionSettlement {
     remembers: boolean;
 }
 
+/** An extension install the core asked the engine for, which the fixture moves on step by step. */
+interface FixtureInstall {
+    readonly installId: string;
+    readonly profileId: string;
+    readonly extensionId: string;
+}
+
+interface ConsentSettlement {
+    count: number;
+    accepted: boolean;
+    withholds: boolean;
+}
+
 /** A download the fixture reported, which its later reports and the engine's replies name. */
 interface FixtureDownload {
     readonly report: EngineDownload;
@@ -66,6 +90,9 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     /** How many destination replies each destination question had, keeping no path. */
     private readonly destinations: Map<string, number>;
     private readonly downloads: Map<string, FixtureDownload>;
+    /** The install the core last asked for, which the engine holds until the fixture moves it on. */
+    private install: FixtureInstall | null;
+    private readonly consents: Map<string, ConsentSettlement>;
 
     private get registered(): RegisteredEngine {
         if (!this.engine) throw new Error("The development engine has received no commands.");
@@ -84,6 +111,8 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         this.permissions = new Map();
         this.destinations = new Map();
         this.downloads = new Map();
+        this.install = null;
+        this.consents = new Map();
     }
 
     // #endregion
@@ -108,9 +137,13 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
                 | "SettleDownloadDestination"
                 | "ApproveEngineDownload"
                 | "CancelEngineDownload"
+                | "DownloadExtension"
+                | "InstallExtensionPackage"
+                | "SettleExtensionInstall"
             >
-        ] as ((answer: EngineCommand) => void) | undefined;
-        observer?.call(this, command);
+        ] as ((answer: EngineCommand) => boolean | undefined) | undefined;
+        // An install's download and package go to the fixture, which moves them on as a scene asks.
+        if (observer?.call(this, command) === true) return;
         this.development.run(command, engine);
     }
 
@@ -147,6 +180,33 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     public CancelEngineDownload(command: CancelEngineDownload): void {
         const download = this.downloads.get(command.downloadId);
         if (download) download.cancellations += 1;
+    }
+
+    /** Holds the install's download, which the fixture reports arriving when a scene asks. */
+    public DownloadExtension(command: DownloadExtension): boolean {
+        this.install = { installId: command.installId, profileId: command.profileId, extensionId: command.extensionId };
+        return true;
+    }
+
+    /** Holds the install's package going in, which the fixture reports done when a scene asks. */
+    public InstallExtensionPackage(command: InstallExtensionPackage): boolean {
+        return command.installId === this.install?.installId;
+    }
+
+    /** Counts the engine's consent replies and records what each chose. */
+    public SettleExtensionInstall(command: SettleExtensionInstall): void {
+        const count = (this.consents.get(command.promptId)?.count ?? 0) + 1;
+        this.consents.set(command.promptId, {
+            count,
+            accepted: command.accepted,
+            withholds: command.withholdsSiteAccess,
+        });
+    }
+
+    /** Reports whether the core settled a consent exactly once as expected. */
+    public consented(promptId: string, accepted: boolean, withholds: boolean): boolean {
+        const answer = this.consents.get(promptId);
+        return answer?.count === 1 && answer.accepted === accepted && answer.withholds === withholds;
     }
 
     /** Reports whether the core settled a permission request exactly once as expected. */
@@ -306,9 +366,86 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         );
     }
 
+    /**
+     * A store listing on the page asked to install `extensionId`, as the engine
+     * presents its button's press to the window (`StoreInstallRequested`),
+     * through the entry the shell's presentations reach.
+     */
+    public storeInstall(session: Session, pageId: string, extensionId: string): void {
+        extensions.presented(session, StoreInstallRequested({ pageId, extensionId }));
+    }
+
+    /** A store listing on the page asked to remove `extensionId`, presented the same way. */
+    public storeRemoval(session: Session, pageId: string, extensionId: string): void {
+        extensions.presented(session, StoreRemovalRequested({ pageId, extensionId }));
+    }
+
+    /** Reports that the profile lists one extension, which a removal can ask about. */
+    public listExtension(profileId: string, extensionId: string): Promise<void> {
+        return this.registered.report(
+            ExtensionsListed({
+                profileId,
+                extensions: [
+                    {
+                        id: extensionId,
+                        name: "Draft Helper",
+                        version: "1.2.0",
+                        description: "Keeps drafts tidy.",
+                        enabled: true,
+                        changeable: true,
+                        permissions: [],
+                        fromWebStore: true,
+                        optionsUrl: null,
+                    },
+                ],
+            }),
+        );
+    }
+
+    /** Reports that the held install's package arrived. */
+    public extensionDownloaded(): Promise<void> {
+        return this.registered.report(ExtensionDownloaded({ installId: this.held().installId }));
+    }
+
+    /** Reports the engine's question whether to install the held package, and answers its prompt. */
+    public async extensionAsks(): Promise<string> {
+        const promptId = crypto.randomUUID();
+        const install = this.held();
+        await this.registered.report(
+            ExtensionInstallRequested({
+                promptId,
+                installId: install.installId,
+                question: {
+                    extensionId: install.extensionId,
+                    name: "Draft Helper",
+                    version: "1.2.0",
+                    summary: "Keeps drafts tidy.",
+                    permissions: ["Read and change your data on alpha.crest.test"],
+                    icon: null,
+                    canWithholdSiteAccess: true,
+                    withholdsSiteAccess: false,
+                },
+            }),
+        );
+        return promptId;
+    }
+
+    /** Reports that the held install's package went into its first Space. */
+    public extensionInstalled(): Promise<void> {
+        const install = this.held();
+        return this.registered.report(
+            ExtensionInstalled({ installId: install.installId, profileId: install.profileId }),
+        );
+    }
+
     /** Withdraws a permission request the fixture no longer needs. */
     public withdrawPermission(promptId: string): Promise<void> {
         return this.registered.report(PromptWithdrawn({ promptId }));
+    }
+
+    private held(): FixtureInstall {
+        if (!this.install) throw new Error("The core asked for no extension install.");
+        return this.install;
     }
 
     private download(
