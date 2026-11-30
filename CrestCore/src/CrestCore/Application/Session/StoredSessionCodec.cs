@@ -173,6 +173,7 @@ internal static partial class StoredSessionCodec {
         public const string SplitGroups = "splitGroups";
         public const string StartingPresetId = "startingPresetID";
         public const string StartupBehavior = "startupBehavior";
+        public const string StaysOnDevice = "staysOnDevice";
         public const string StoredIconMode = "storedIconMode";
         public const string Style = "style";
         public const string SuccessorSpaceId = "successorSpaceID";

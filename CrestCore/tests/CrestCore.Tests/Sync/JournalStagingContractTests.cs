@@ -167,6 +167,33 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Theory]
+    [InlineData("current")]
+    [InlineData("pinned")]
+    public void KeepingATabOnTheDeviceDeletesItsRecordFromTheOthersUntilItSyncsAgain(string placement) {
+        var session = OneSpaceSession();
+        var tab = FirstSpace(session)["tabs"]![0]!.AsObject();
+        tab["placement"] = placement;
+        var journal = new JournalUnderTest(Fixed(302));
+        journal.Stage(session);
+        journal.MarkUploaded();
+
+        tab["staysOnDevice"] = true;
+        journal.Stage(session, SyncDeletionReason.Superseded, at: 200);
+
+        var record = journal.Record(SyncRecordKind.Tab, Fixed(102))!;
+        Assert.Null(record["payload"]);
+        Assert.Equal("superseded", record["tombstone"]!["reason"]!.GetValue<string>());
+        Assert.Contains(Name(SyncRecordKind.Tab, Fixed(102)), journal.Pending);
+        string text = System.Text.Encoding.UTF8.GetString(journal.Journal.Read());
+        Assert.DoesNotContain("staysOnDevice", text, StringComparison.Ordinal);
+
+        tab.Remove("staysOnDevice");
+        journal.Stage(session, SyncDeletionReason.Superseded, at: 300);
+
+        Assert.Equal(placement, journal.Value(SyncRecordKind.Tab, Fixed(102))!["placement"]!.GetValue<string>());
+    }
+
+    [Theory]
     [InlineData("pinned")]
     [InlineData("saved")]
     public void AnOrdinaryArchiveNeverDeletesAPinnedOrSavedTab(string placement) {

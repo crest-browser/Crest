@@ -29,7 +29,8 @@ internal static partial class StoredSessionCodec {
             Text(value[Key.CustomTitle]), OptionalDate(value[Key.TitleModifiedAt]),
             Flag(value[Key.KeepsPageLoaded]) ?? false,
             native is null ? Text(value[Key.SavedTitle]) : null, native is null ? Text(value[Key.SavedFaviconUrl]) : null,
-            native is null && value[Key.SavedIconAccent] is JsonObject savedAccent ? DecodeIconAccent(savedAccent) : null);
+            native is null && value[Key.SavedIconAccent] is JsonObject savedAccent ? DecodeIconAccent(savedAccent) : null,
+            Flag(value[Key.StaysOnDevice]) ?? false);
     }
 
     internal static JsonObject Encode(TabState tab) {
@@ -56,6 +57,7 @@ internal static partial class StoredSessionCodec {
         Put(value, Key.CustomTitle, tab.CustomTitle);
         PutEdit(value, Key.TitleModifiedAt, tab.TitleModifiedAt);
         value[Key.KeepsPageLoaded] = tab.KeepsPageLoaded;
+        if (tab.StaysOnDevice) value[Key.StaysOnDevice] = true;
         return value;
     }
 
