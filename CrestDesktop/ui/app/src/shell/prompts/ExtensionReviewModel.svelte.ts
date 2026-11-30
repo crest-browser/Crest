@@ -25,14 +25,6 @@ export class ExtensionReviewModel {
     /** How long, in milliseconds, a consent shows before Add Extension takes a press, as Windows' review always had. */
     private static readonly armingDelay = 500;
 
-    /**
-     * What the review says about the package under its heading while it asks,
-     * which Windows has always shown there. The Mac names the store here,
-     * which the core leaves out on purpose; this stays until the owner
-     * decides what the core says in its place.
-     */
-    public static readonly verifiedPackage = "Verified Chrome Web Store package";
-
     // #endregion
 
     // #region Variables

@@ -5282,7 +5282,10 @@ class SceneCatalog {
                 await page.waitForSelector(`${review} button.primary:not(:disabled)`);
                 await shown(page);
             }),
-            new Scene("prompt-extension-review-asking-dark", ColorScheme.dark, showOtherSheet),
+            new Scene("prompt-extension-review-asking-dark", ColorScheme.dark, async (page) => {
+                await showOtherSheet(page);
+                await page.waitForSelector(`${review} button.primary:not(:disabled)`);
+            }),
             new Scene("prompt-extension-review-consent-reasked", ColorScheme.light, async (page) => {
                 await restoreSheetTone(page);
                 const withhold = `${review} .extension-withhold input`;

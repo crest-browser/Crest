@@ -39,9 +39,9 @@ export class ExtensionInstallReview {
         return this.consent?.surface.destinations ?? [];
     }
 
-    /** Whether the review shows what the package asks for, and the choices to make about it. */
-    public get asks(): boolean {
-        return this.consent !== null;
+    /** The core's label for the verified package while its consent is showing. */
+    public get verifiedPackage(): string | null {
+        return this.consent?.surface.verifiedPackage ?? null;
     }
 
     // #endregion

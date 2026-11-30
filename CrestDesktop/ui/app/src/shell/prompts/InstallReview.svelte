@@ -2,7 +2,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { motionDefaults } from "../motion-defaults";
     import type { ExtensionInstallReview } from "./ExtensionInstallReview";
-    import { ExtensionReviewModel } from "./ExtensionReviewModel.svelte";
+    import type { ExtensionReviewModel } from "./ExtensionReviewModel.svelte";
 
     /**
      * One install's review, as the Mac's BrowserChromeWebStoreInstallView
@@ -38,10 +38,10 @@
             </span>
             <div>
                 <h2 class="sheet-title" id="crest-review-{review.key}-title">{review.title}</h2>
-                {#if review.asks}
+                {#if review.verifiedPackage}
                     <span class="extension-verified">
                         <SymbolIcon name="checkmark.seal.fill" size={12} />
-                        {ExtensionReviewModel.verifiedPackage}
+                        {review.verifiedPackage}
                     </span>
                 {/if}
             </div>
