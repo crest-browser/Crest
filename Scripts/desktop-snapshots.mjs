@@ -11183,7 +11183,7 @@ class SceneCatalog {
         const noPreparation = async () => {};
         return [
             new Scene("window-frame-unhosted", light, async (page) => {
-                await this.restartInterface(page, []);
+                await this.restartInterface(page, ["shortcutSnapshotFixture"]);
                 await this.openFixtureTab(page, url, host);
                 await page.waitForSelector(".browser-window.cornerless");
                 await docked(page);
@@ -11216,64 +11216,9 @@ class SceneCatalog {
         ];
     }
 
-    /** Delivers every current binding in this focus context while leaving the command's own state alone. */
+    /** Delivers each current binding from the focused source through the window's keyboard listener. */
     async verifyWindowShortcutRouting(page, selector) {
-        const group = "window-shortcut-routing";
-        try {
-            const prototype = await page.client.send("Runtime.evaluate", {
-                expression: "Object.prototype", objectGroup: group,
-            });
-            const { objects } = await page.client.send("Runtime.queryObjects", {
-                prototypeObjectId: prototype.result.objectId, objectGroup: group,
-            });
-            const { exceptionDetails } = await page.client.send("Runtime.callFunctionOn", {
-                objectId: objects.objectId,
-                functionDeclaration: `function () {
-                    const target = document.querySelector(${JSON.stringify(selector)});
-                    if (target !== document.activeElement) throw new Error("The shortcut source does not have focus.");
-                    const shortcuts = this.find((candidate) => {
-                        try {
-                            return Array.isArray(candidate?.table) && typeof candidate.pressed === "function"
-                                && typeof candidate.ran === "function";
-                        } catch {
-                            return false;
-                        }
-                    });
-                    if (!shortcuts?.table.length) throw new Error("The window's shortcuts are missing.");
-                    const firstBindingFor = new Map();
-                    for (const binding of shortcuts.table) {
-                        const keys = [binding.key, binding.control, binding.shift, binding.alt].join();
-                        if (!firstBindingFor.has(keys)) firstBindingFor.set(keys, binding);
-                    }
-                    const original = shortcuts.ran;
-                    let ran;
-                    shortcuts.ran = (name) => { ran = name; };
-                    try {
-                        for (const binding of firstBindingFor.values()) {
-                            ran = undefined;
-                            const event = new KeyboardEvent("keydown", {
-                                keyCode: binding.key, ctrlKey: binding.control, shiftKey: binding.shift,
-                                altKey: binding.alt, bubbles: true, cancelable: true,
-                            });
-                            target.dispatchEvent(event);
-                            const yields = binding.yieldsToText && target instanceof HTMLInputElement;
-                            if (ran !== (yields ? undefined : binding.command) || event.defaultPrevented === yields) {
-                                throw new Error("Unexpected shortcut dispatch for " + binding.command);
-                            }
-                        }
-                    } finally {
-                        shortcuts.ran = original;
-                    }
-                }`,
-                objectGroup: group,
-                returnByValue: true,
-            });
-            if (exceptionDetails) {
-                throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
-            }
-        } finally {
-            await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
-        }
+        await page.evaluate(`globalThis.crestShortcutSnapshotFixture.verifyRouting(${JSON.stringify(selector)})`);
     }
 
     // #endregion

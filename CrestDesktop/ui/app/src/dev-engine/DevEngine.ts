@@ -20,6 +20,7 @@ import { DevTransport } from "./DevTransport";
 import { FindSnapshotFixture } from "./FindSnapshotFixture";
 import type { PeekSnapshotFixture } from "./PeekSnapshotFixture";
 import type { ShellStandIn } from "./ShellSnapshotFixture";
+import type { ShortcutSnapshotFixture } from "./ShortcutSnapshotFixture";
 import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
 import type { WebsiteDataSnapshotFixture } from "./WebsiteDataSnapshotFixture";
@@ -74,6 +75,9 @@ export class DevEngine implements EngineBindingHandler {
 
     /** Simulated link presentations, installed only for the Peek snapshot scene. */
     public peekSnapshot?: PeekSnapshotFixture;
+
+    /** Records keyboard routing in the session requested by the shortcut snapshot scenes. */
+    public shortcutSnapshot?: ShortcutSnapshotFixture;
 
     /** Extra engine readings requested by the Site Controls snapshot session. */
     public siteControlsSnapshot?: SiteControlsSnapshotFixture;

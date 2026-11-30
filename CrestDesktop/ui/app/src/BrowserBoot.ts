@@ -229,6 +229,10 @@ export class BrowserBoot {
                 const { PeekSnapshotFixture } = await import("./dev-engine/PeekSnapshotFixture");
                 engine.peekSnapshot = PeekSnapshotFixture.install();
             }
+            if (engine && address.has("shortcutSnapshotFixture")) {
+                const { ShortcutSnapshotFixture } = await import("./dev-engine/ShortcutSnapshotFixture");
+                engine.shortcutSnapshot = ShortcutSnapshotFixture.install();
+            }
             // Only the snapshot harness loads the stand-in that raises engine prompts.
             if (engine && address.has("promptSnapshotFixture")) {
                 const { PromptSnapshotFixture } = await import("./dev-engine/PromptSnapshotFixture");
