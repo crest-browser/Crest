@@ -107,6 +107,7 @@
   import { focusShownPage } from "./PageCard.svelte";
   import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
   import { usePagePresentation } from "./page-presentation.svelte";
+  import { reconcileTabPages } from "./page-reconciliation";
   import { pageTools, usePageTools } from "./page-tools";
   import { firstPaintHandler, firstPaintScript } from "./peek-paint";
   import { sampleAddress, setSamplePeek } from "./peek-sample";
@@ -168,6 +169,8 @@
   $effect(() => untrack(() => void resumeSpaceDeletions(session)));
   // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
   $effect(() => untrack(() => lockWhenCrestInactive(session)));
+  // Pages whose tabs closed, were archived, moved away or put their pages away go too, as on the Mac.
+  $effect(() => untrack(() => reconcileTabPages(session)));
   const pages = $derived([...coreState(session).pages.values()].filter((candidate) => candidate.phase.holdsEnginePage));
   const pagesByTab = $derived(new Map(pages.flatMap((candidate) => (candidate.tabId ? [[candidate.tabId, candidate.id] as const] : []))));
   const page = $derived(pages.find((candidate) => candidate.tabId === shownTabId) ?? null);

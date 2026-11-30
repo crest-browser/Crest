@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-release-closed-tab-pages",
+      "category": "fixed",
+      "platforms": ["windows"],
+      "message": "Closing, archiving or putting away a tab now stops its page and audio right away instead of leaving the page running in the background. Thanks to zhuPian (@zhupian)."
+    }
+  ]
+}

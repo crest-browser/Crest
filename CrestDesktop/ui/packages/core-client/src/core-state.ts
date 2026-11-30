@@ -30,6 +30,7 @@ import {
   type SpaceLockChanged,
   type SpaceState,
   type SplitGroupState,
+  type TabPagePutAway,
   type TabState,
   type TransientPageClosed,
   type TransientPagePromoted,
@@ -127,18 +128,34 @@ export class CoreState {
   version = 0;
 
   #listeners = new Set<() => void>();
+  #pendingPutAways: TabPagePutAway[] = [];
+  #putAwayListeners = new Set<(change: TabPagePutAway) => void>();
 
   /** Applies a batch the core published, in order, then tells the listeners once. */
   apply(changes: readonly Change[]): void {
     if (changes.length === 0) return;
     for (const change of changes) (appliers[change.$kind] as (state: CoreState, change: Change) => void)(this, change);
+    const putAways = this.#pendingPutAways.splice(0);
     this.version++;
     for (const listener of this.#listeners) listener();
+    for (const putAway of putAways) {
+      for (const listener of this.#putAwayListeners) listener(putAway);
+    }
   }
 
   subscribe(listener: () => void): () => void {
     this.#listeners.add(listener);
     return () => this.#listeners.delete(listener);
+  }
+
+  /** Follows saved and pinned tabs putting their pages away, as `BrowserPageOwner.followPutAwayPages` does. */
+  followPutAwayPages(listener: (change: TabPagePutAway) => void): () => void {
+    this.#putAwayListeners.add(listener);
+    return () => this.#putAwayListeners.delete(listener);
+  }
+
+  stagePutAway(change: TabPagePutAway): void {
+    this.#pendingPutAways.push(change);
   }
 
   space(workspaceId: string, spaceId: string): SpaceState | undefined {
@@ -357,7 +374,7 @@ const appliers: ChangeAppliers = {
   SyncStagingFailed: unread,
   TabCopied: unread,
   TabFaviconAssigned: unread,
-  TabPagePutAway: unread,
+  TabPagePutAway: (state, change) => state.stagePutAway(change),
   TabSavedImageChanged: unread,
   TabsImported: unread,
   TransientPageClosed: (state, change) => void state.transientOutcomes.set(change.pageId, change),
