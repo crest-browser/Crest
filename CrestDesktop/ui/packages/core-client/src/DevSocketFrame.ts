@@ -20,13 +20,13 @@ export class DevSocketFrame {
     // #region Static Variables
 
     /** A drained batch of core-initiated changes: `[0xf0][status: i32][bytes...]`. */
-    public static readonly changes = new DevSocketFrame(0xf0, true, false);
+    public static readonly changes = new DevSocketFrame(0xf0, "changes", 5, true, false);
 
     /** A command the core issued to a registered engine: `[0xf1][engine: u64][bytes...]`. */
-    public static readonly command = new DevSocketFrame(0xf1, false, true);
+    public static readonly command = new DevSocketFrame(0xf1, "command", 9, false, true);
 
     /** A reply to an outstanding request: `[op | 0x80][id: u32][status: i32][bytes...]`. */
-    public static readonly reply = new DevSocketFrame(null, false, false);
+    public static readonly reply = new DevSocketFrame(null, "reply", 9, false, false);
 
     /** Every incoming frame kind on the development bridge. */
     public static readonly all: readonly DevSocketFrame[] = [
@@ -41,6 +41,8 @@ export class DevSocketFrame {
 
     /** The leading wire opcode byte for push frames, or null for request replies (`op | 0x80`). */
     public readonly tag: number | null;
+    private readonly name: string;
+    private readonly minimumBytes: number;
     private readonly isChanges: boolean;
     private readonly isCommand: boolean;
 
@@ -48,8 +50,16 @@ export class DevSocketFrame {
 
     // #region Constructors
 
-    private constructor(tag: number | null, isChanges: boolean, isCommand: boolean) {
+    private constructor(
+        tag: number | null,
+        name: string,
+        minimumBytes: number,
+        isChanges: boolean,
+        isCommand: boolean,
+    ) {
         this.tag = tag;
+        this.name = name;
+        this.minimumBytes = minimumBytes;
         this.isChanges = isChanges;
         this.isCommand = isCommand;
     }
@@ -65,8 +75,16 @@ export class DevSocketFrame {
         return DevSocketFrame.reply;
     }
 
-    /** Decodes `frame` and delivers it to `receiver`. */
+    /** Decodes `frame` and delivers it to `receiver`, reporting truncated frames instead of throwing. */
     public deliver(frame: Uint8Array, receiver: DevSocketReceiver): void {
+        if (frame.byteLength < this.minimumBytes) {
+            globalThis.reportError(
+                new Error(
+                    `Truncated development bridge ${this.name} frame: needed at least ${this.minimumBytes} bytes, got ${frame.byteLength}.`,
+                ),
+            );
+            return;
+        }
         if (this.isChanges) {
             receiver.deliverChanges({ status: this.readInt32(frame, 1), bytes: frame.subarray(5) });
             return;

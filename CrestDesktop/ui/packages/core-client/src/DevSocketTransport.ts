@@ -29,6 +29,9 @@ export class DevSocketTransport implements CoreTransport, DevSocketReceiver {
     private readonly pending = new Map<number, PendingRequest>();
     private nextId = 1;
     private lost: Error | undefined;
+    private reportedUnknownReply = false;
+    private reportedUnboundChanges = false;
+    private reportedUnboundCommand = false;
 
     // #endregion
 
@@ -43,7 +46,13 @@ export class DevSocketTransport implements CoreTransport, DevSocketReceiver {
             this.socket.addEventListener("error", () => reject(new Error(`Cannot reach the core bridge at ${url}`)), {
                 once: true,
             });
+            this.socket.addEventListener("close", () => reject(new Error(`Cannot reach the core bridge at ${url}`)), {
+                once: true,
+            });
         });
+        // A failed connection before any call awaits `opened` must not become an
+        // unhandled rejection; callers awaiting `this.opened` still receive the error.
+        this.opened.catch(() => {});
         this.socket.addEventListener("message", (event) => this.receive(new Uint8Array(event.data as ArrayBuffer)));
         // A lost bridge answers nothing more, so what is outstanding fails rather
         // than waiting forever. Nothing is replayed: the core may already have
@@ -57,9 +66,9 @@ export class DevSocketTransport implements CoreTransport, DevSocketReceiver {
 
     // #region Actions - Core
 
-    /** Lets the local launcher know the comparison window finished opening. */
+    /** Lets the local launcher know the comparison window finished opening once the bridge connects. */
     public comparisonReady(): void {
-        this.socket.send("comparison-ready");
+        void this.sendComparisonReady();
     }
 
     /** Creates the core app on the bridge using `fingerprint` and `configuration`. */
@@ -112,19 +121,54 @@ export class DevSocketTransport implements CoreTransport, DevSocketReceiver {
 
     /** Delivers a core-initiated change batch received from the bridge. */
     public deliverChanges(reply: CoreReply): void {
-        this.onChanges?.(reply);
+        if (!this.onChanges) {
+            if (!this.reportedUnboundChanges) {
+                this.reportedUnboundChanges = true;
+                globalThis.reportError(new Error("Received development bridge changes before onChanges was attached."));
+            }
+            return;
+        }
+        this.onChanges(reply);
     }
 
     /** Delivers a core-issued engine command received from the bridge. */
     public deliverCommand(engine: bigint, command: Uint8Array): void {
-        this.onCommand?.(engine, command);
+        if (!this.onCommand) {
+            if (!this.reportedUnboundCommand) {
+                this.reportedUnboundCommand = true;
+                globalThis.reportError(
+                    new Error(
+                        `Received a development bridge command for engine ${engine} before onCommand was attached.`,
+                    ),
+                );
+            }
+            return;
+        }
+        this.onCommand(engine, command);
     }
 
     /** Resolves the outstanding request identified by `id` with `reply`. */
     public deliverReply(id: number, reply: CoreReply): void {
         const request = this.pending.get(id);
+        if (!request) {
+            if (!this.reportedUnknownReply) {
+                this.reportedUnknownReply = true;
+                globalThis.reportError(new Error(`Received a development bridge reply for unknown request ${id}.`));
+            }
+            return;
+        }
         this.pending.delete(id);
-        request?.resolve(reply);
+        request.resolve(reply);
+    }
+
+    private async sendComparisonReady(): Promise<void> {
+        try {
+            await this.opened;
+        } catch {
+            return;
+        }
+        if (this.lost) return;
+        this.socket.send("comparison-ready");
     }
 
     private async sendEmpty(operation: DevSocketOperation): Promise<CoreReply> {
