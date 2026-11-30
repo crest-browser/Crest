@@ -37,17 +37,17 @@ internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(
                 tone => new SettingsSurfaceToneText(tone), tone => new ChooseSurfaceTone(tone),
                 offered: context => context.Platform.DrawsSurfaceMaterial),
             new NumberRowDescription(SettingsItem.DarkSpaceDimming, AppearanceNumber.DarkSpaceDimming, SettingsReadout.PercentOffToFull,
-                offered: context => context.Platform.OffersDesktopWindowChoices),
+                offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             new NumberRowDescription(SettingsItem.SidebarRevealWidth, AppearanceNumber.SidebarRevealWidth, SettingsReadout.Points,
-                offered: context => context.Platform.OffersDesktopWindowChoices)
+                offered: context => context.Platform.Appearance.OffersDesktopWindowChoices)
         ], offersReset: true),
         new(SettingsSection.TabsAndPins, [
             LookAndFeelSettingsPage.Switch(SettingsItem.PinsFillRow, AppearanceSwitch.PinsFillRow),
             LookAndFeelSettingsPage.Segments(SettingsItem.TabBorders, TabBorderScope.All, appearance => appearance.Tabs.Borders,
                 scope => new SettingsTabBorderScopeText(scope), scope => new ChooseTabBorders(scope),
-                offered: context => context.Platform.DrawsTabColorTreatments),
+                offered: context => context.Platform.Appearance.DrawsTabColorTreatments),
             LookAndFeelSettingsPage.Switch(SettingsItem.OutlinesSelectedTabs, AppearanceSwitch.OutlinesSelectedTabs,
-                offered: context => context.Platform.DrawsTabColorTreatments),
+                offered: context => context.Platform.Appearance.DrawsTabColorTreatments),
             LookAndFeelSettingsPage.Segments(SettingsItem.SelectedTabStyle, SelectedTabStyle.All,
                 appearance => appearance.Tabs.SelectedTabStyle, style => new SettingsSelectedTabStyleText(style),
                 style => new ChooseSelectedTabStyle(style)),
@@ -56,40 +56,40 @@ internal sealed class MoreCustomizationSettingsPage() : SettingsPageDescription(
             LookAndFeelSettingsPage.Switch(SettingsItem.TintsSelectedPins, AppearanceSwitch.TintsSelectedPins,
                 enabled: LookAndFeelSettingsPage.SelectionLiesOnPaper),
             new NumberRowDescription(SettingsItem.PinFill, AppearanceNumber.PinFill, SettingsReadout.PercentNoneToStrong,
-                offered: context => context.Platform.DrawsTabColorTreatments),
+                offered: context => context.Platform.Appearance.DrawsTabColorTreatments),
             new NumberRowDescription(SettingsItem.PinGlow, AppearanceNumber.PinGlow, SettingsReadout.PercentNoneToStrong,
-                offered: context => context.Platform.DrawsTabColorTreatments),
+                offered: context => context.Platform.Appearance.DrawsTabColorTreatments),
             new NumberRowDescription(SettingsItem.HoverFill, AppearanceNumber.HoverFill, SettingsReadout.PercentNeutralToAccent,
-                offered: context => context.Platform.DrawsTabColorTreatments)
+                offered: context => context.Platform.Appearance.DrawsTabColorTreatments)
         ], offersReset: true),
         new(SettingsSection.TabStatus, [
             LookAndFeelSettingsPage.Switch(SettingsItem.ShowsAudioVisualizer, AppearanceSwitch.ShowsAudioVisualizer,
-                offered: context => context.Platform.DrawsTabStatusStyles)
+                offered: context => context.Platform.Appearance.DrawsTabStatusStyles)
         ], offersReset: true),
         new(SettingsSection.AddressField, [
             new NumberRowDescription(SettingsItem.AddressFill, AppearanceNumber.AddressFill, SettingsReadout.PercentNoneToStrong,
-                offered: context => context.Platform.StylesAddressField),
+                offered: context => context.Platform.Appearance.StylesAddressField),
             new NumberRowDescription(SettingsItem.AddressBorder, AppearanceNumber.AddressBorder, SettingsReadout.PercentNoneToStrong,
-                offered: context => context.Platform.StylesAddressField),
+                offered: context => context.Platform.Appearance.StylesAddressField),
             LookAndFeelSettingsPage.Switch(SettingsItem.UsesAccentWhenEditing, AppearanceSwitch.UsesAccentWhenEditing,
-                offered: context => context.Platform.StylesAddressField),
+                offered: context => context.Platform.Appearance.StylesAddressField),
             LookAndFeelSettingsPage.Switch(SettingsItem.AnimatesIntoCommandPalette, AppearanceSwitch.AnimatesIntoCommandPalette)
         ], offersReset: true),
         new(SettingsSection.Folders, [
             LookAndFeelSettingsPage.Switch(SettingsItem.FoldersTintTitle, AppearanceSwitch.FoldersTintTitle,
-                offered: context => context.Platform.StylesFoldersAndGroups),
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
             LookAndFeelSettingsPage.Switch(SettingsItem.FoldersAlwaysVisible, AppearanceSwitch.FoldersAlwaysVisible,
-                offered: context => context.Platform.StylesFoldersAndGroups),
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
             LookAndFeelSettingsPage.Switch(SettingsItem.FoldersShowBorders, AppearanceSwitch.FoldersShowBorders,
-                offered: context => context.Platform.StylesFoldersAndGroups)
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
         ], offersReset: true),
         new(SettingsSection.Groups, [
             LookAndFeelSettingsPage.Switch(SettingsItem.GroupsTintTitle, AppearanceSwitch.GroupsTintTitle,
-                offered: context => context.Platform.StylesFoldersAndGroups),
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
             LookAndFeelSettingsPage.Switch(SettingsItem.GroupsAlwaysVisible, AppearanceSwitch.GroupsAlwaysVisible,
-                offered: context => context.Platform.StylesFoldersAndGroups),
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
             LookAndFeelSettingsPage.Switch(SettingsItem.GroupsShowBorders, AppearanceSwitch.GroupsShowBorders,
-                offered: context => context.Platform.StylesFoldersAndGroups)
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
         ], offersReset: true)
     ];
 

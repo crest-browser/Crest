@@ -60,7 +60,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.LookAndFeelPreview, [
             new SurfaceRowDescription(SettingsItem.LookAndFeelPreview, SettingsSurface.LookAndFeelPreview)
-        ], offered: context => context.Platform.DrawsLookAndFeelPreview),
+        ], offered: context => context.Platform.Appearance.DrawsPreview),
         new(SettingsSection.AddressBar, [AddressBarCards], offersReset: true),
         new(SettingsSection.SpaceIcons, [SpaceIconCards], offersReset: true),
         new(SettingsSection.Window, [
@@ -68,14 +68,14 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             AccentRow,
             Segments(SettingsItem.AppearanceMode, AppearanceMode.All, appearance => appearance.Mode,
                 mode => new SettingsAppearanceModeText(mode), mode => new ChooseAppearanceMode(mode),
-                offered: context => context.Platform.OffersDesktopWindowChoices),
+                offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             Switch(SettingsItem.AnimatesSpacePages, AppearanceSwitch.AnimatesSpacePages),
             new NumberRowDescription(SettingsItem.SidebarRevealDelay, AppearanceNumber.SidebarRevealDelay, SettingsReadout.Milliseconds,
-                offered: context => context.Platform.OffersDesktopWindowChoices),
+                offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             new NumberRowDescription(SettingsItem.SidebarSlideLength, AppearanceNumber.SidebarSlideLength,
-                SettingsReadout.MillisecondsOrSnap, offered: context => context.Platform.OffersDesktopWindowChoices),
+                SettingsReadout.MillisecondsOrSnap, offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             Switch(SettingsItem.RevealsSidebarInFullScreen, AppearanceSwitch.RevealsSidebarInFullScreen,
-                offered: context => context.Platform.OffersDesktopWindowChoices),
+                offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             Switch(SettingsItem.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.RevealsSidebarOnSpaceShortcut,
                 offered: context => context.Platform.RevealsSidebarOnSpaceShortcut)
         ], offersReset: true),
@@ -92,16 +92,16 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         new(SettingsSection.TabStatus, [
             Segments(SettingsItem.TabStatusStyle, TabStatusStyle.All, appearance => appearance.Tabs.StatusStyle,
                 style => new SettingsTabStatusStyleText(style), style => new ChooseTabStatusStyle(style),
-                offered: context => context.Platform.DrawsTabStatusStyles)
+                offered: context => context.Platform.Appearance.DrawsTabStatusStyles)
         ], offersReset: true),
         new(SettingsSection.AddressField, [
             Segments(SettingsItem.AddressDisplay, AddressDisplay.All, appearance => appearance.Address.Display,
                 display => new SettingsAddressDisplayText(display), display => new ChooseAddressDisplay(display),
-                offered: context => context.Platform.StylesAddressField),
+                offered: context => context.Platform.Appearance.StylesAddressField),
             Switch(SettingsItem.TintsPaletteWithSpaceAccent, AppearanceSwitch.TintsPaletteWithSpaceAccent,
-                offered: context => context.Platform.StylesAddressField),
+                offered: context => context.Platform.Appearance.StylesAddressField),
             Switch(SettingsItem.ShowsCopyUrlButton, AppearanceSwitch.ShowsCopyUrlButton,
-                offered: context => context.Platform.OffersCopyUrlButton),
+                offered: context => context.Platform.Appearance.OffersCopyUrlButton),
             new SwitchRowDescription(SettingsItem.CleansCopiedLinks, LinkBehavior.CleansCopiedLinks) {
                 Reset = new SettingsRowReset(
                     isDefault: context => LinkBehavior.CleansCopiedLinks.IsOn(context.Links)
@@ -112,20 +112,20 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ], footnotes: [SettingsFootnote.SuperCopy], offersReset: true),
         new(SettingsSection.Folders, [
             Switch(SettingsItem.FoldersIconOnly, AppearanceSwitch.FoldersIconOnly,
-                offered: context => context.Platform.StylesFoldersAndGroups),
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups),
             Switch(SettingsItem.FoldersShowTabCounts, AppearanceSwitch.FoldersShowTabCounts,
-                offered: context => context.Platform.StylesFoldersAndGroups)
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
         ], offersReset: true),
         new(SettingsSection.Groups, [
             Switch(SettingsItem.GroupsShowTabCounts, AppearanceSwitch.GroupsShowTabCounts,
-                offered: context => context.Platform.StylesFoldersAndGroups)
+                offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
         ], offersReset: true),
         new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.Page, [DefaultPageZoom()], offered: context => context.Platform.StartsPagesAtDefaultZoom,
             offersReset: true),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
-            offered: context => context.Platform.ChangesAppIcon),
+            offered: context => context.Platform.Appearance.ChangesAppIcon),
         new(SettingsSection.MoreCustomization, [
             new DestinationRowDescription(SettingsItem.MoreCustomization, () => SettingsDestination.MoreCustomization)
         ]),
