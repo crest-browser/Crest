@@ -410,29 +410,29 @@ final class BrowserDialogPresenter {
             let keeps = asked.warning != nil
             alert.messageText =
                 keeps
-                ? String(localized: "Keep “\(asked.filename)”?")
-                : String(localized: "Download “\(asked.filename)”?")
+                ? PromptLabel.keepQuestion.formatted(asked.filename)
+                : PromptLabel.downloadQuestion.formatted(asked.filename)
             var paragraphs = asked.reasons.map { String(localized: $0.message) }
             if let warning = asked.warning { paragraphs.append(String(localized: warning.approvalMessage)) }
             switch (asked.sourceHost, spaceName) {
-            case (let host?, let space?): paragraphs.append(String(localized: "Source: \(host) · Space: \(space)"))
+            case (let host?, let space?): paragraphs.append(PromptLabel.downloadSourceAndSpace.formatted(host, space))
             case (let host?, nil): paragraphs.append(String(localized: "Source: \(host)"))
-            case (nil, let space?): paragraphs.append(String(localized: "Space: \(space)"))
+            case (nil, let space?): paragraphs.append(PromptLabel.downloadSpace.formatted(space))
             case (nil, nil): break
             }
             if !keeps {
                 paragraphs.append(
-                    String(localized: "macOS will quarantine the completed file. Open it only if you trust its source.")
+                    String(localized: PromptLabel.macQuarantine.text)
                 )
             }
             alert.informativeText = paragraphs.joined(separator: "\n\n")
             alert.alertStyle = .warning
             if keeps {
-                alert.addButton(withTitle: String(localized: "Cancel"))
-                alert.addButton(withTitle: String(localized: "Keep Download"))
+                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
+                alert.addButton(withTitle: String(localized: PromptLabel.keepDownload.text))
             } else {
-                alert.addButton(withTitle: String(localized: "Download"))
-                alert.addButton(withTitle: String(localized: "Cancel"))
+                alert.addButton(withTitle: String(localized: PromptLabel.download.text))
+                alert.addButton(withTitle: String(localized: PromptLabel.cancel.text))
             }
             present(alert, dismissal: dismissal) { response in
                 continuation.resume(
