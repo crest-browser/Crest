@@ -2238,6 +2238,7 @@ class SceneCatalog {
         list.push(...this.guideScenes());
         list.push(...this.updateFeedScenes());
         list.push(...this.extensionSettingsScenes());
+        list.push(...this.promptOwnershipAndFrameScenes());
         return list;
     }
 
@@ -4467,6 +4468,9 @@ class SceneCatalog {
             }),
             ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
                 await withdrawPermission(page);
+                // The person reopened Site Controls for the request, so they stay open once it goes: put them away.
+                await page.clickSelector(".site-control-trigger");
+                await gone(page, ".site-control-panel");
                 confirmId = await raise(page, "confirm", url);
             }),
             new Scene("prompt-confirm-escape", ColorScheme.light, async (page) => {
@@ -4557,6 +4561,206 @@ class SceneCatalog {
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
             ...this.promptExtensionScenes(url),
+        ];
+    }
+
+    /**
+     * Proves where prompts show and how they take keys and first frames, in a fresh session at the end
+     * of the run, since the last of them holds every core answer back.
+     */
+    promptOwnershipAndFrameScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const raise = (page, method, ...args) =>
+            page.callInSession(`({ core, workspaceId }) => {
+                const fixture = globalThis.crestPromptSnapshotFixture;
+                const page = [...core.state.pages.values()].find((page) =>
+                    page.workspaceId === workspaceId && page.live.url === ${JSON.stringify(url)});
+                if (!page) throw new Error("The prompt's page is missing.");
+                return fixture.${method}(page.id, ...${JSON.stringify(args)});
+            }`);
+        return [
+            new Scene("prompt-ownership-fresh", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["promptSnapshotFixture"]);
+                await page.waitForSelector(".browser-window");
+                await this.clearPracticeTabs(page);
+                await this.openFixtureTab(page, url, host);
+            }),
+            ...this.promptOwnershipScenes(raise, url, host),
+            ...this.promptFirstFrameScenes(url, host),
+        ];
+    }
+
+    /**
+     * A prompt shows only while its window shows its page: putting the tab away hides it and showing the
+     * tab again brings it back with empty fields; a prompt whose engine withdraws it, or whose page goes,
+     * takes its sheet and what was typed with it; a key that would press the default waits out the arming
+     * delay; and a second press of an answered prompt sends nothing.
+     */
+    promptOwnershipScenes(raise, url, host) {
+        const sheet = ".sheet-backdrop .sheet";
+        const beta = OfflineFixtures.pages[1];
+        const username = `${sheet} input:not([type="password"])`;
+        const fixture = (call) => `globalThis.crestPromptSnapshotFixture.${call}`;
+        const gone = (page, selector) =>
+            page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} closed`);
+        const exactly = async (page, expression, description) => {
+            await page.waitForCondition(expression, 5000, description);
+            await page.waitUntilIdle();
+            if (!(await page.evaluate(expression))) throw new Error(`The engine received more than ${description}.`);
+        };
+        let signInId = null;
+        return [
+            new Scene("prompt-ownership-tab-away", ColorScheme.light, async (page) => {
+                await this.openFixtureTab(page, beta.url, beta.host);
+                await this.selectSidebarTab(page, host);
+                signInId = await raise(page, "signIn", url);
+                await this.waitForPromptSurface(page, sheet);
+                await page.type("crest-marker-user");
+                await this.selectSidebarTab(page, beta.host);
+                await gone(page, sheet);
+                await page.waitUntilIdle();
+                if (await page.evaluate(fixture(`signInDeclined(${JSON.stringify(signInId)}) || globalThis.crestPromptSnapshotFixture.signedIn(${JSON.stringify(signInId)})`)))
+                    throw new Error("Putting the tab away answered its sign-in.");
+            }),
+            new Scene("prompt-ownership-tab-back", ColorScheme.light, async (page) => {
+                await this.selectSidebarTab(page, host);
+                await this.waitForPromptSurface(page, sheet);
+                await page.waitForCondition(`document.querySelector(${JSON.stringify(username)})?.value === ""`, 5000, "empty fields");
+                await page.press(KeySpec.escape);
+                await exactly(page, fixture(`signInDeclined(${JSON.stringify(signInId)})`), "one sign-in reply without a credential");
+            }),
+            new Scene("prompt-ownership-withdrawn-after-typing", ColorScheme.light, async (page) => {
+                const id = await raise(page, "signIn", url);
+                await this.waitForPromptSurface(page, sheet);
+                await page.type("crest-marker-user");
+                await page.press(KeySpec.tab);
+                await page.type("crest-marker-secret");
+                await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(id)})`));
+                await gone(page, sheet);
+                await page.waitUntilIdle();
+                if (await page.evaluate(`[...document.querySelectorAll("input")].some((input) => input.value.includes("crest-marker"))`))
+                    throw new Error("A withdrawn sign-in left what was typed on screen.");
+            }),
+            new Scene("prompt-keys-return-unarmed", ColorScheme.light, async (page) => {
+                const id = await raise(page, "confirm", url);
+                await page.waitForSelector(`${sheet} button[data-default]`);
+                await page.press(KeySpec.enter, "\r");
+                await page.waitUntilIdle();
+                if (!(await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(sheet)}))`)) ||
+                    (await page.evaluate(fixture(`answered(${JSON.stringify(id)}, true)`))))
+                    throw new Error("Return answered a sheet before its arming delay.");
+                await delay(600);
+                await page.press(KeySpec.enter, "\r");
+                await gone(page, sheet);
+                await exactly(page, fixture(`answered(${JSON.stringify(id)}, true)`), "one accepted script reply");
+            }),
+            new Scene("prompt-keys-double-press", ColorScheme.light, async (page) => {
+                const id = await raise(page, "alert", url);
+                await this.waitForPromptSurface(page, sheet);
+                const point = await page.centerOf(`document.querySelector(${JSON.stringify(`${sheet} button[data-default]`)})`, "OK");
+                await page.clickPoint(point.x, point.y);
+                await page.clickPoint(point.x, point.y);
+                await gone(page, sheet);
+                await exactly(page, fixture(`answered(${JSON.stringify(id)}, true)`), "one script reply");
+            }),
+            new Scene("prompt-ownership-page-gone", ColorScheme.light, async (page) => {
+                await raise(page, "confirm", url);
+                await this.waitForPromptSurface(page, sheet);
+                await this.rightClickSidebarTab(page, host);
+                await page.waitForMenu(1);
+                await page.clickMenuItem("Close Tab");
+                await gone(page, sheet);
+                await page.waitUntilIdle();
+            }),
+        ];
+    }
+
+    /**
+     * With every core answer held back 150 ms, raises each kind of prompt and samples every animation frame
+     * until it settles: no frame shows a sheet, a Site Controls request or an install review partly filled.
+     */
+    promptFirstFrameScenes(url, host) {
+        const sample = `(() => {
+            const frames = (globalThis.crestPromptFrames = []);
+            globalThis.crestPromptSampling = true;
+            const words = (element, selector) => [...element.querySelectorAll(selector)].map((node) => node.textContent.trim());
+            const tick = () => {
+                if (!globalThis.crestPromptSampling) return;
+                const parts = [];
+                const sheet = document.querySelector(".sheet-backdrop .sheet");
+                if (sheet) parts.push(["sheet", words(sheet, ".sheet-title, .sheet-message, .sheet-button").join("|"),
+                    sheet.querySelectorAll(".sheet-field").length].join(":"));
+                const request = document.querySelector(".site-permission-request");
+                if (request) parts.push(["request", words(request, "span, button, label").join("|")].join(":"));
+                const review = document.querySelector(".extension-review");
+                if (review) parts.push(["review", words(review, ".sheet-title, .sheet-message, button").join("|")].join(":"));
+                frames.push(parts.join(" "));
+                requestAnimationFrame(tick);
+            };
+            requestAnimationFrame(tick);
+            return true;
+        })()`;
+        const verify = async (page, kind) => {
+            await page.waitUntilIdle();
+            const frames = await page.evaluate(`(globalThis.crestPromptSampling = false, globalThis.crestPromptFrames)`);
+            const shown = frames.filter((frame) => frame.length > 0);
+            const last = shown.at(-1);
+            if (!last) throw new Error(`No frame showed the ${kind}.`);
+            const partial = shown.filter((frame) => frame !== last);
+            if (partial.length > 0) throw new Error(`The ${kind} was drawn part-filled: ${JSON.stringify(partial[0])} before ${JSON.stringify(last)}.`);
+        };
+        const raise = (page, call) =>
+            page.callInSession(`(session) => {
+                const fixture = globalThis.crestPromptSnapshotFixture;
+                const page = [...session.core.state.pages.values()].find((page) =>
+                    page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)});
+                if (!page) throw new Error("The prompt's page is missing.");
+                return ${call};
+            }`);
+        const sheet = ".sheet-backdrop .sheet";
+        const gone = (page, selector) =>
+            page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} closed`);
+        return [
+            new Scene("prompt-first-frame-sheets", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["promptSnapshotFixture", ["answerDelay", "150"]]);
+                await page.waitForSelector(".browser-window");
+                await this.clearPracticeTabs(page);
+                await this.openFixtureTab(page, url, host);
+                // The page's address reaches the core's state one held answer later.
+                for (let attempt = 0; ; attempt += 1) {
+                    const loaded = await page.callInSession(`(session) => [...session.core.state.pages.values()].some((page) =>
+                        page.workspaceId === session.workspaceId && page.live.url === ${JSON.stringify(url)})`);
+                    if (loaded) break;
+                    if (attempt === 40) throw new Error("The fixture page never loaded.");
+                    await delay(250);
+                }
+                for (const call of [`fixture.text(page.id, ${JSON.stringify(url)})`, `fixture.signIn(page.id, ${JSON.stringify(url)})`,
+                    `fixture.beforeUnload(page.id, ${JSON.stringify(url)})`]) {
+                    await page.evaluate(sample);
+                    await raise(page, call);
+                    await page.waitForSelector(sheet);
+                    await this.waitForPromptSurface(page, sheet);
+                    await verify(page, "sheet");
+                    await page.press(KeySpec.escape);
+                    await gone(page, sheet);
+                }
+            }),
+            new Scene("prompt-first-frame-permission", ColorScheme.light, async (page) => {
+                await page.evaluate(sample);
+                const id = await raise(page, `fixture.camera(page.id, ${JSON.stringify(host)}, ${JSON.stringify(host)})`);
+                await page.waitForSelector(".site-permission-request");
+                await this.waitForPromptSurface(page, ".site-control-panel");
+                await verify(page, "permission request");
+                await page.evaluate(`globalThis.crestPromptSnapshotFixture.withdrawPermission(${JSON.stringify(id)})`);
+                await gone(page, ".site-permission-request");
+            }),
+            new Scene("prompt-first-frame-review", ColorScheme.light, async (page) => {
+                await page.evaluate(sample);
+                await raise(page, `fixture.storeInstall(session, page.id, ${JSON.stringify("b".repeat(32))})`);
+                await page.waitForSelector(".extension-review");
+                await this.waitForPromptSurface(page, ".extension-review");
+                await verify(page, "install review");
+            }),
         ];
     }
 
