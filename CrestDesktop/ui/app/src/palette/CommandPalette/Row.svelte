@@ -25,6 +25,7 @@
     } = $props();
 
     const row = $derived(ranked.row);
+    const index = $derived(list.index(ranked));
     const selected = $derived(ranked.id === model.selectedId);
     const intent = $derived(ranked.isProminent);
     const opening = $derived(selected ? model.choice(ranked).opening : null);
@@ -45,8 +46,8 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_interactive_supports_focus -->
 <div
     class={["palette-row", selected && "selected"]}
-    data-index={list.index(ranked)}
-    id={list.option(ranked)}
+    data-index={index}
+    id={list.option(index)}
     role="option"
     aria-selected={selected}
     aria-label={row.title}

@@ -62,9 +62,8 @@ export class WindowShortcuts {
     }
 
     /** The keys each command the device offers answers to, in catalog order. */
-    private get bindings(): readonly ShortcutBinding[] {
-        return this.session.core.state.shortcuts?.bindings ?? [];
-    }
+    private readonly bindings: readonly ShortcutBinding[];
+    private readonly unavailable: readonly ShortcutCommand[] | undefined;
 
     // #endregion
 
@@ -84,6 +83,8 @@ export class WindowShortcuts {
         this.palette = palette;
         this.peek = peek;
         this.recentTabs = recentTabs;
+        this.bindings = $derived(this.session.state.shortcuts?.bindings ?? []);
+        this.unavailable = $derived(this.session.state.windows.get(this.session.windowId)?.unavailableCommands);
         $effect(() => this.session.engine?.shortcutSnapshot?.attach(this));
         $effect(() => untrack(() => this.install()));
         $effect(() => untrack(() => this.listenForRecentTabs()));
@@ -96,9 +97,8 @@ export class WindowShortcuts {
 
     /** Binds the keys the window answers now, telling the shell when they changed. */
     private bind(): void {
-        const state = this.session.state;
-        const bindings = state.shortcuts?.bindings ?? [];
-        const unavailable = new Set(state.windows.get(this.session.windowId)?.unavailableCommands ?? []);
+        const bindings = this.bindings;
+        const unavailable = new Set(this.unavailable);
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;
         const holdsEscape = this.peek.isShown && !this.palette.isOpen;
         untrack(() => {
@@ -109,10 +109,12 @@ export class WindowShortcuts {
                       InterfaceShortcut.openSettings.shortcut,
                       ...bindings.flatMap((binding) => (unavailable.has(binding.command) ? [] : this.bound(binding))),
                   ];
+            const shell = this.session.shell;
+            if (!shell) return;
             const table = JSON.stringify(this.table);
-            if (!this.session.shell || table === this.sent) return;
+            if (table === this.sent) return;
             this.sent = table;
-            void this.session.shell.shortcuts(this.table);
+            void shell.shortcuts(this.table);
         });
     }
 

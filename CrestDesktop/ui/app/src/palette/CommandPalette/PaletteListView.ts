@@ -41,8 +41,9 @@ export class PaletteListView {
     /** The current active descendant, when a current row is selected. */
     public get activeOption(): string | undefined {
         if (!this.model.hasCurrentFrame) return undefined;
-        const row = this.model.rows.find((item) => item.id === this.model.selectedId);
-        return row ? this.option(row) : undefined;
+        const selected = this.model.selectedId;
+        const index = this.model.rows.findIndex((item) => item.id === selected);
+        return index < 0 ? undefined : this.option(index);
     }
 
     // #endregion
@@ -62,8 +63,8 @@ export class PaletteListView {
     // #region Actions - Rows
 
     /** The DOM ID of a row, as the field names it. */
-    public option(row: PaletteRankedRow): string {
-        return `${this.id}-option-${this.index(row)}`;
+    public option(index: number): string {
+        return `${this.id}-option-${index}`;
     }
 
     /** The position of the row in keyboard order. */
