@@ -1,5 +1,6 @@
 import type { Attachment } from "svelte/attachments";
 
+import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { QuestionButton } from "./QuestionButton";
 import type { SheetQuestion } from "./SheetQuestion";
@@ -42,10 +43,16 @@ export class QuestionSheetModel {
 
     private readonly first: SheetQuestion;
     private readonly questions: WindowQuestions;
+    private readonly gesture = new PointerPress();
     private sheet: HTMLElement | null = null;
     private returnsFocusTo: HTMLElement | null = null;
     /** When, on the clock of `performance.now()`, a key may press the default button. */
     private armsAt = Number.POSITIVE_INFINITY;
+
+    /** Whether this presentation is still current and has shown long enough to answer. */
+    private get isArmed(): boolean {
+        return this.isAsked && performance.now() >= this.armsAt;
+    }
 
     /** Whether the title or message runs over more than one line. */
     public wraps = $state(false);
@@ -90,26 +97,72 @@ export class QuestionSheetModel {
     // #region Actions - Answers
 
     public confirm(): void {
+        if (!this.isArmed) return;
         this.giveFocusBack();
         this.questions.confirm(this.first);
     }
 
     public cancel(): void {
+        if (!this.isArmed) return;
         this.giveFocusBack();
         this.questions.cancel(this.first);
     }
 
     /** The person pressed `button`: the focus goes back, and the button does what it says. */
-    public answer(button: QuestionButton): void {
-        if (!this.isAsked) return;
+    private answer(button: QuestionButton): void {
+        if (!this.isArmed) return;
         this.giveFocusBack();
         button.press();
     }
 
-    /** A key pressed `button`, which the default button takes only once the sheet is armed. */
+    /** A fresh key pressed a button on the armed sheet. */
     public answerFromKey(button: QuestionButton): void {
-        if (button.isDefault && performance.now() < this.armsAt) return;
         this.answer(button);
+    }
+
+    /** Starts a press only after the current sheet is armed. */
+    public beginPress(event: PointerEvent): void {
+        if (this.isArmed) this.gesture.begin(event);
+    }
+
+    /** Takes a press that began on this button after the current sheet was armed. */
+    public finishPress(event: PointerEvent, button: QuestionButton): void {
+        if (this.gesture.end(event)) this.answer(button);
+    }
+
+    /** Takes the same press on a local question's confirm or cancel button. */
+    public finishLocalPress(event: PointerEvent, confirms: boolean): void {
+        if (this.gesture.end(event)) this.answerLocal(confirms);
+    }
+
+    /** Drops a canceled pointer gesture. */
+    public cancelPress(): void {
+        this.gesture.cancel();
+    }
+
+    /** Space activates a focused choice after arming. */
+    public pressChoice(event: KeyboardEvent, button: QuestionButton): void {
+        if (SpecialKey.space.matches(event) && this.freshKey(event)) this.answer(button);
+    }
+
+    /** Return and Space activate a local question's focused button after arming. */
+    public pressLocal(event: KeyboardEvent, confirms: boolean): void {
+        if ((SpecialKey.returnKey.matches(event) || SpecialKey.space.matches(event)) && this.freshKey(event))
+            this.answerLocal(confirms);
+    }
+
+    /** Consumes a button key and accepts only a fresh press on the armed sheet. */
+    private freshKey(event: KeyboardEvent): boolean {
+        if (event.isComposing) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        return !event.repeat && this.isArmed;
+    }
+
+    /** Answers a local question with the button the person pressed. */
+    private answerLocal(confirms: boolean): void {
+        if (confirms) this.confirm();
+        else this.cancel();
     }
 
     // #endregion
@@ -145,13 +198,11 @@ export class QuestionSheetModel {
     /** Escape and Return answer as the question says; Tab and Shift-Tab go round the sheet's own controls. */
     public press(event: KeyboardEvent): void {
         if (SpecialKey.escape.matches(event)) {
-            event.preventDefault();
-            event.stopPropagation();
-            this.question.answerEscape(this);
+            if (this.freshKey(event)) this.question.answerEscape(this);
             return;
         }
         if (SpecialKey.returnKey.matches(event)) {
-            this.question.answerReturn(this, event);
+            if (this.freshKey(event)) this.question.answerReturn(this, event);
             return;
         }
         if (!SpecialKey.tab.matches(event)) return;

@@ -51,7 +51,10 @@
                 class={["sheet-button", button.isDefault && "primary", button.isDestructive && "destructive"]}
                 aria-label={button.accessibilityTitle}
                 data-default={button.isDefault || undefined}
-                onclick={() => sheet.answer(button)}
+                onpointerdown={(event) => sheet.beginPress(event)}
+                onpointerup={(event) => sheet.finishPress(event, button)}
+                onpointercancel={() => sheet.cancelPress()}
+                onkeydown={(event) => sheet.pressChoice(event, button)}
             >
                 {button.title}
             </button>

@@ -4947,13 +4947,23 @@ class SceneCatalog {
                 await exactly(page, fixture(`answered(${JSON.stringify(id)}, true)`), "one accepted script reply");
             }),
             new Scene("prompt-keys-double-press", ColorScheme.light, async (page) => {
-                const id = await raise(page, "alert", url);
+                const first = await raise(page, "alert", url);
+                const second = await raise(page, "alert", url);
                 await this.waitForPromptSurface(page, sheet);
+                await delay(550);
                 const point = await page.centerOf(`document.querySelector(${JSON.stringify(`${sheet} button[data-default]`)})`, "OK");
                 await page.clickPoint(point.x, point.y);
                 await page.clickPoint(point.x, point.y);
+                await exactly(page, fixture(`answered(${JSON.stringify(first)}, true)`), "one script reply");
+                await this.waitForPromptSurface(page, sheet);
+                await delay(550);
+                await page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
+                    {key: "Enter", repeat: true, bubbles: true, cancelable: true}))`);
+                if (await page.evaluate(fixture(`answered(${JSON.stringify(second)}, true)`)))
+                    throw new Error("A repeated key or the previous click answered the next sheet.");
+                await page.press(KeySpec.enter, "\r");
                 await gone(page, sheet);
-                await exactly(page, fixture(`answered(${JSON.stringify(id)}, true)`), "one script reply");
+                await exactly(page, fixture(`answered(${JSON.stringify(second)}, true)`), "the next sheet's fresh reply");
             }),
             new Scene("prompt-ownership-page-gone", ColorScheme.light, async (page) => {
                 await raise(page, "confirm", url);

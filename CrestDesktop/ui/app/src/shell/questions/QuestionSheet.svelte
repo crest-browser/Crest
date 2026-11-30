@@ -43,14 +43,25 @@
         {/if}
     </div>
     <div class="sheet-actions">
-        <button type="button" class="sheet-button" data-answer="cancel" onclick={() => sheet.cancel()}>
+        <button
+            type="button"
+            class="sheet-button"
+            data-answer="cancel"
+            onpointerdown={(event) => sheet.beginPress(event)}
+            onpointerup={(event) => sheet.finishLocalPress(event, false)}
+            onpointercancel={() => sheet.cancelPress()}
+            onkeydown={(event) => sheet.pressLocal(event, false)}
+        >
             {sheet.cancelTitle}
         </button>
         <button
             type="button"
             class={["sheet-button primary", question.isDestructive && "destructive"]}
             data-answer="confirm"
-            onclick={() => sheet.confirm()}
+            onpointerdown={(event) => sheet.beginPress(event)}
+            onpointerup={(event) => sheet.finishLocalPress(event, true)}
+            onpointercancel={() => sheet.cancelPress()}
+            onkeydown={(event) => sheet.pressLocal(event, true)}
         >
             {question.confirmTitle}
         </button>
