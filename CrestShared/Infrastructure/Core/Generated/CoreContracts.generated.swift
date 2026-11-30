@@ -41590,6 +41590,11 @@ struct SiteControlLabel: Hashable, Sendable {
         name: "unpinExtension",
         text: LocalizedStringResource("Unpin Extension")
     )
+    static let permissionWaiting = SiteControlLabel(
+        tag: 21,
+        name: "permissionWaiting",
+        text: LocalizedStringResource("Site Controls, permission request waiting")
+    )
 
     static let all: [SiteControlLabel] = [
         controls,
@@ -41612,7 +41617,8 @@ struct SiteControlLabel: Hashable, Sendable {
         manageExtensions,
         noExtensionActions,
         pinExtension,
-        unpinExtension
+        unpinExtension,
+        permissionWaiting
     ]
 
     static func named(_ name: String?) -> SiteControlLabel? {

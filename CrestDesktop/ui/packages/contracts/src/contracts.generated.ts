@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xb6, 0x75, 0xa0, 0x8c, 0x72, 0x11, 0xb1, 0x9c, 0xd1, 0x20, 0x05, 0xe2, 0x17, 0xbd, 0xa5, 0xca, 0x62, 0xf5, 0x29, 0x65, 0xcd, 0x60, 0x9a, 0x1e, 0x9c, 0x94, 0xfc, 0x04, 0x31, 0x5d, 0x2e, 0xf9);
+export const fingerprint = Uint8Array.of(0xd0, 0x05, 0x77, 0x6d, 0x1c, 0xdc, 0x6c, 0x6e, 0x51, 0x12, 0x29, 0xb3, 0xe9, 0xad, 0x4e, 0xfb, 0xe5, 0xf0, 0x5c, 0x31, 0xf0, 0x4c, 0xf4, 0xea, 0x20, 0xdb, 0x5c, 0x98, 0x7e, 0xcc, 0xf5, 0x55);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8666,6 +8666,7 @@ const SiteControlLabel_ManageExtensions: SiteControlLabel = Object.freeze({ tag:
 const SiteControlLabel_NoExtensionActions: SiteControlLabel = Object.freeze({ tag: 18, name: "noExtensionActions", text: "No extension actions for this page" });
 const SiteControlLabel_PinExtension: SiteControlLabel = Object.freeze({ tag: 19, name: "pinExtension", text: "Pin Extension" });
 const SiteControlLabel_UnpinExtension: SiteControlLabel = Object.freeze({ tag: 20, name: "unpinExtension", text: "Unpin Extension" });
+const SiteControlLabel_PermissionWaiting: SiteControlLabel = Object.freeze({ tag: 21, name: "permissionWaiting", text: "Site Controls, permission request waiting" });
 export const SiteControlLabel = Object.freeze({
     controls: SiteControlLabel_Controls,
     permissions: SiteControlLabel_Permissions,
@@ -8688,7 +8689,8 @@ export const SiteControlLabel = Object.freeze({
     noExtensionActions: SiteControlLabel_NoExtensionActions,
     pinExtension: SiteControlLabel_PinExtension,
     unpinExtension: SiteControlLabel_UnpinExtension,
-    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension] as readonly SiteControlLabel[],
+    permissionWaiting: SiteControlLabel_PermissionWaiting,
+    all: [SiteControlLabel_Controls, SiteControlLabel_Permissions, SiteControlLabel_PermissionSelection, SiteControlLabel_Blocking, SiteControlLabel_TurnOffBlocking, SiteControlLabel_TurnOnBlocking, SiteControlLabel_ReviewCertificate, SiteControlLabel_Certificate, SiteControlLabel_ConnectionSecure, SiteControlLabel_ConnectionNotSecure, SiteControlLabel_ConnectionUnconfirmed, SiteControlLabel_InstallExtension, SiteControlLabel_Allow, SiteControlLabel_AllowPopups, SiteControlLabel_AllowPopupsHint, SiteControlLabel_NoticeAndControls, SiteControlLabel_Extensions, SiteControlLabel_ManageExtensions, SiteControlLabel_NoExtensionActions, SiteControlLabel_PinExtension, SiteControlLabel_UnpinExtension, SiteControlLabel_PermissionWaiting] as readonly SiteControlLabel[],
     named(name: string | null | undefined): SiteControlLabel | undefined {
         return SiteControlLabel.all.find(member => member.name === name);
     },
