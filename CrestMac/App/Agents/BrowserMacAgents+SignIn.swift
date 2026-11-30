@@ -213,16 +213,20 @@ extension BrowserMacAgents {
     /// could read what was filled, in the page or in the copy the back-forward
     /// cache keeps, which Back restores, once the page went on. Reloading the
     /// page would leave that copy. A tab a window shows opens again from its
-    /// history at once; any other opens when it is next shown or used.
-    func letGoOfPagesFilledForAgents() {
+    /// history at once; any other opens when it is next shown or used. True
+    /// when it let go of any, whose engine closes it on the main actor's next
+    /// turn.
+    @discardableResult
+    func letGoOfPagesFilledForAgents() -> Bool {
         let store = application.pages.runtimeStore
         let filled = Set(store.runtimes.compactMap { $0.value.page.isFilledForAgent ? $0.key : nil })
-        guard !filled.isEmpty else { return }
+        guard !filled.isEmpty else { return false }
         var seen = Set<ObjectIdentifier>()
         let showing = ([application.pages] + store.registeredPools).filter { pool in
             seen.insert(ObjectIdentifier(pool)).inserted && !filled.isDisjoint(with: pool.presentedTabIDs)
         }
         for tabID in filled { store.host.unloadPage(for: tabID) }
         for pool in showing { pool.select() }
+        return true
     }
 }

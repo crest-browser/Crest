@@ -471,7 +471,9 @@ extension BrowserMacAgents {
             // No script runs while a page Crest filled a password into for an
             // agent is left, in any tab, even before Settings' change reaches
             // the agents: a script could reach it through a window it holds.
-            self.letGoOfPagesFilledForAgents()
+            // A page let go of closes on the main actor's next turn, so the
+            // script waits for that turn.
+            if self.letGoOfPagesFilledForAgents() { await Task.yield() }
             let page = try await self.settledPage(for: script.tab, call)
             guard !page.isFilledForAgent else { throw .noPage }
             guard
