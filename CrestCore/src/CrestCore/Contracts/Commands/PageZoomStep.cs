@@ -3,8 +3,8 @@ using CrestCore.Application;
 namespace CrestCore.Contracts;
 
 /// A page zoom adjustment: one step up, one step down, or back to the device's
-/// default zoom, using the zoom table shared by the Mac
-/// (`CGFloat.pageZoomLevels`) and the desktop interface. `All` is append-only.
+/// default zoom. The same levels are offered by the platform settings.
+/// `All` is append-only.
 public sealed class PageZoomStep {
     #region Static Variables
 

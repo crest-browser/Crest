@@ -12,6 +12,19 @@ namespace CrestCore.Tests;
 /// selections, Super Copy and Markdown escaping, zoom stepping, and platform
 /// capability gating.
 public sealed partial class BrowserContractsTests {
+    [Fact]
+    public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
+        var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
+        double? Target(PageZoomStep step, double current) =>
+            new DescribePageZoomStep(step, current, DefaultZoom: 1.25).AnswerWithoutApp(context).Factor;
+
+        Assert.Equal(1.25, Target(PageZoomStep.In, 1.1005));
+        Assert.Equal(1.0, Target(PageZoomStep.Out, 1.1005));
+        Assert.Null(Target(PageZoomStep.In, 3.0));
+        Assert.Null(Target(PageZoomStep.Out, 0.5));
+        Assert.Equal(1.25, Target(PageZoomStep.Reset, 1.25));
+    }
+
     private static IReadOnlyList<PlatformAction> PlatformActionsIn(IReadOnlyList<Change> changes) =>
         [.. changes.OfType<PlatformActionRequested>().Select(requested => requested.Action)];
 
