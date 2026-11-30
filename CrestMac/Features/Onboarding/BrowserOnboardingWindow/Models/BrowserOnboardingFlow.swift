@@ -63,7 +63,6 @@ final class BrowserOnboardingFlow {
     /// Setup as the core holds it, or nil before it opens.
     var state: SetupFlowState? { browser.core.state.setupFlow }
 
-    var step: SetupStep { state?.step ?? request.entryPoint.firstStep }
     var failure: SetupFailure? { state?.failure }
     var review: SetupImportReview? { state?.review }
     var selectedImportApplications: Set<ImportSource> { Set(state?.selected ?? []) }
@@ -200,9 +199,9 @@ final class BrowserOnboardingFlow {
 
     // MARK: - Actions - Steps
 
-    func show(_ step: SetupStep) {
-        guard !isImportSelectionLocked else { return }
-        send(ShowSetupStep(step: step))
+    func show(_ place: SetupPlace) {
+        guard !isCommittingImport, !isCompletingSetup else { return }
+        send(ShowSetupPlace(place: place))
     }
 
     /// Finishes setup: the core applies the manual setup and completes setup

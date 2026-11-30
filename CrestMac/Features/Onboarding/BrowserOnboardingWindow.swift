@@ -77,8 +77,8 @@ struct BrowserOnboardingWindow: View {
     /// Applies the import setup holds, then finishes setup, carrying `edits`,
     /// what the person changed in the preview's tabs and folders, and opens
     /// Crest.
-    private func startBrowsing(_ edits: BrowserSetupCopyEdits?) {
-        flow.startBrowsing(progress: progress, spaceAccess: spaceAccess, carrying: edits, onCompleted: takeOver)
+    private func startBrowsing(_ move: SetupFinishMove, _ edits: BrowserSetupCopyEdits?) {
+        flow.startBrowsing(move, progress: progress, spaceAccess: spaceAccess, carrying: edits, onCompleted: takeOver)
     }
 
     private func openCrest() {
