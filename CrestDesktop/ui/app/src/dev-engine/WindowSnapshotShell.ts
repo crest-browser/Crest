@@ -24,6 +24,12 @@ export class WindowSnapshotShell extends ShellChannel {
     /** The shell acknowledged a window or shortcut action. */
     private static readonly acknowledged: CoreReply = { status: CoreStatus.ok, bytes: new Uint8Array() };
 
+    /** There are no launch addresses for the fixture window to open. */
+    private static readonly noLaunchOpens: CoreReply = {
+        status: CoreStatus.ok,
+        bytes: new TextEncoder().encode('{"urls":[],"stack":[]}'),
+    };
+
     // #endregion
 
     // #region Variables
@@ -55,6 +61,12 @@ export class WindowSnapshotShell extends ShellChannel {
 
     /** Leaves the real host's callbacks alone. */
     public override bind(_receiver: ShellHostReceiver): void {}
+
+    /** Answers the window's initial read of addresses supplied at launch. */
+    public override call(request: ShellRequest): Promise<CoreReply> {
+        if (request === ShellRequest.launchOpens) return Promise.resolve(WindowSnapshotShell.noLaunchOpens);
+        return super.call(request);
+    }
 
     /** Supplies an empty embed and acknowledges window and shortcut actions. */
     public override callOne(request: ShellRequest, value: string): Promise<CoreReply> {
