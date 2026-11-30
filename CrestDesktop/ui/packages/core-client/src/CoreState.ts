@@ -136,6 +136,7 @@ export class CoreState {
 
     private readonly listeners = new Set<CoreStateListener>();
     private readonly changes: CoreStateChanges;
+    private applyingDepth = 0;
 
     // #endregion
 
@@ -151,16 +152,21 @@ export class CoreState {
     // #region Actions - Read model
 
     /**
-     * Applies a batch the core published, in order, then tells the listeners
+     * Applies a batch the core published, in order, then tells every listener
      * once with that batch, and then has the window perform what the batch
-     * asked of it.
+     * asked of it once the outermost batch's listeners have finished.
      */
     public apply(changes: readonly Change[]): void {
         if (changes.length === 0) return;
-        this.changes.applyBatch(changes);
-        this.version++;
-        for (const listener of this.listeners) listener(changes);
-        this.platformActions.deliver();
+        this.applyingDepth++;
+        try {
+            this.changes.applyBatch(changes);
+            this.version++;
+            for (const listener of this.listeners) this.notify(listener, changes);
+        } finally {
+            this.applyingDepth--;
+        }
+        if (this.applyingDepth === 0) this.platformActions.deliver();
     }
 
     /** Subscribes `listener` to each non-empty applied batch; returns the callback that unsubscribes it. */
@@ -203,6 +209,14 @@ export class CoreState {
             appPreferences: session.appPreferences ?? AppPreferencesStatics.default,
             spaceDeletions: session.spaceDeletions,
         });
+    }
+
+    private notify(listener: CoreStateListener, changes: readonly Change[]): void {
+        try {
+            listener(changes);
+        } catch (error: unknown) {
+            globalThis.reportError(error);
+        }
     }
 
     // #endregion
