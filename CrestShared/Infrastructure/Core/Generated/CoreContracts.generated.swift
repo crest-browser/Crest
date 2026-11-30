@@ -49662,6 +49662,11 @@ struct WindowChromeLabel: Hashable, Sendable {
         name: "workspaceNotOpened",
         text: LocalizedStringResource("The core opened no workspace.")
     )
+    static let splitPageBar = WindowChromeLabel(
+        tag: 9,
+        name: "splitPageBar",
+        text: LocalizedStringResource("Page bar for %@")
+    )
 
     static let all: [WindowChromeLabel] = [
         minimize,
@@ -49672,7 +49677,8 @@ struct WindowChromeLabel: Hashable, Sendable {
         downloadStarted,
         unsupportedNativeTabTitle,
         unsupportedNativeTabDescription,
-        workspaceNotOpened
+        workspaceNotOpened,
+        splitPageBar
     ]
 
     static func named(_ name: String?) -> WindowChromeLabel? {

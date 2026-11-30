@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x2e, 0xfd, 0xa9, 0x60, 0x03, 0x5e, 0xed, 0xad, 0x17, 0x81, 0xcc, 0x3b, 0xe6, 0x9f, 0x6f, 0x8c, 0x7f, 0xc4, 0xed, 0x6e, 0xd9, 0x5a, 0x75, 0x76, 0x4a, 0x0f, 0x8a, 0x6c, 0x88, 0xd9, 0x59, 0xf1);
+export const fingerprint = Uint8Array.of(0x00, 0x88, 0x36, 0xdc, 0x72, 0x9f, 0x0d, 0xa9, 0xa1, 0xd1, 0x4b, 0x69, 0x1d, 0x54, 0xc5, 0xe5, 0x41, 0xdf, 0x32, 0x7a, 0xde, 0x08, 0x8c, 0x03, 0x60, 0xcd, 0xb0, 0x50, 0xba, 0x65, 0x36, 0x82);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -10613,6 +10613,7 @@ const WindowChromeLabel_DownloadStarted: WindowChromeLabel = Object.freeze({ tag
 const WindowChromeLabel_UnsupportedNativeTabTitle: WindowChromeLabel = Object.freeze({ tag: 6, name: "unsupportedNativeTabTitle", text: "This tab needs a newer Crest" });
 const WindowChromeLabel_UnsupportedNativeTabDescription: WindowChromeLabel = Object.freeze({ tag: 7, name: "unsupportedNativeTabDescription", text: "Its content is still saved. Update Crest to open it." });
 const WindowChromeLabel_WorkspaceNotOpened: WindowChromeLabel = Object.freeze({ tag: 8, name: "workspaceNotOpened", text: "The core opened no workspace." });
+const WindowChromeLabel_SplitPageBar: WindowChromeLabel = Object.freeze({ tag: 9, name: "splitPageBar", text: "Page bar for %@" });
 export const WindowChromeLabel = Object.freeze({
     minimize: WindowChromeLabel_Minimize,
     maximize: WindowChromeLabel_Maximize,
@@ -10623,7 +10624,8 @@ export const WindowChromeLabel = Object.freeze({
     unsupportedNativeTabTitle: WindowChromeLabel_UnsupportedNativeTabTitle,
     unsupportedNativeTabDescription: WindowChromeLabel_UnsupportedNativeTabDescription,
     workspaceNotOpened: WindowChromeLabel_WorkspaceNotOpened,
-    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription, WindowChromeLabel_WorkspaceNotOpened] as readonly WindowChromeLabel[],
+    splitPageBar: WindowChromeLabel_SplitPageBar,
+    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription, WindowChromeLabel_WorkspaceNotOpened, WindowChromeLabel_SplitPageBar] as readonly WindowChromeLabel[],
     named(name: string | null | undefined): WindowChromeLabel | undefined {
         return WindowChromeLabel.all.find(member => member.name === name);
     },
