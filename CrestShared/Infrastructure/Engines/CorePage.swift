@@ -196,6 +196,21 @@ final class CorePage {
         _ = try? core?.send(DiscardStagedLink(sourcePageID: id, stagedLinkID: link.linkID))
     }
 
+    /// How this page's still-waiting question is presented.
+    func promptSurface(for promptID: UUID) -> PromptSurface? {
+        guard !isReleased else { return nil }
+        return try? core?.query(PreparedPagePrompt(pageID: id, promptID: promptID))
+    }
+
+    func scriptDialogDisplay(for promptID: UUID) -> PromptDisplay? {
+        guard let surface = promptSurface(for: promptID) else { return nil }
+        switch surface {
+        case .buttonPrompt(let prompt): return prompt.display
+        case .scriptTextPrompt(let prompt): return prompt.display
+        case .signInPrompt, .anchoredPermissionPrompt, .fileDestinationPrompt, .extensionConsentPrompt: return nil
+        }
+    }
+
     /// Sends the person's answer to a question the core asked about the page.
     /// An answer to a question that no longer waits changes nothing.
     func answer(_ intent: some PromptIntent) {

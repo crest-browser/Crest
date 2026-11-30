@@ -8,15 +8,19 @@ protocol BrowserScriptDialogPresenting {
     typealias Reply = @MainActor @Sendable (_ accepted: Bool, _ text: String?) -> Void
 
     func presentAlert(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     )
     func presentConfirm(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     )
     func presentPrompt(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     )
     func presentBeforeUnload(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     )
 }

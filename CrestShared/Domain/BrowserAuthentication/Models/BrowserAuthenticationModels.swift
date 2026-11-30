@@ -51,7 +51,7 @@ struct BrowserHTTPAuthenticationPromptResponse:
     let shouldSave: Bool
 
     var description: String {
-        "BrowserHTTPAuthenticationPromptResponse(username: \(username), password: <redacted>, shouldSave: \(shouldSave))"
+        "BrowserHTTPAuthenticationPromptResponse(<redacted>)"
     }
 
     var debugDescription: String { description }
@@ -80,7 +80,7 @@ struct BrowserHTTPAuthenticationSaveRequest:
     let replacing: CredentialDescriptor?
 
     var description: String {
-        "BrowserHTTPAuthenticationSaveRequest(protectionSpace: \(protectionSpace), username: \(username), password: <redacted>)"
+        "BrowserHTTPAuthenticationSaveRequest(<redacted>)"
     }
 
     var debugDescription: String { description }

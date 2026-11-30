@@ -22,7 +22,9 @@ extension BrowserPage: BrowserPromptPresenting {
             if self?.scriptDialog?.promptID == promptID { self?.scriptDialog = nil }
             corePage.answer(AnswerScriptDialog(promptID: promptID, accepted: accepted, text: text))
         }
-        question.kind.present(question, request: request, dismissal: dismissal, on: self, reply: reply)
+        question.kind.present(
+            question, request: request, display: corePage.scriptDialogDisplay(for: promptID),
+            dismissal: dismissal, on: self, reply: reply)
     }
 
     func presentHTTPAuthenticationPrompt(
@@ -55,30 +57,34 @@ extension BrowserPage: BrowserScriptDialogPresenting {
     }
 
     func presentAlert(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
         dialogPresenter.presentAlert(
-            message: question.message, request: request, on: dialogWindow, dismissal: dismissal
+            message: question.message, request: request, display: display, on: dialogWindow, dismissal: dismissal
         ) {
             reply(true, nil)
         }
     }
 
     func presentConfirm(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
         dialogPresenter.presentConfirm(
-            message: question.message, request: request, on: dialogWindow, dismissal: dismissal
+            message: question.message, request: request, display: display, on: dialogWindow, dismissal: dismissal
         ) {
             reply($0, nil)
         }
     }
 
     func presentPrompt(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
         dialogPresenter.presentPrompt(
-            message: question.message, defaultText: question.defaultText, request: request, on: dialogWindow,
+            message: question.message, defaultText: question.defaultText, request: request, display: display,
+            on: dialogWindow,
             dismissal: dismissal
         ) { answer in
             reply(answer != nil, answer)
@@ -86,9 +92,11 @@ extension BrowserPage: BrowserScriptDialogPresenting {
     }
 
     func presentBeforeUnload(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
-        dialogPresenter.presentBeforeUnload(request: request, on: dialogWindow, dismissal: dismissal) {
+        dialogPresenter.presentBeforeUnload(request: request, display: display, on: dialogWindow, dismissal: dismissal)
+        {
             reply($0, nil)
         }
     }

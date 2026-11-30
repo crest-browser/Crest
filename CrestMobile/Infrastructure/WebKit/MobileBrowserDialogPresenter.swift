@@ -11,31 +11,45 @@ enum MobileBrowserDialogPresenter {
     static func presentAlert(
         message: String,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable () -> Void
     ) {
         let alert = UIAlertController(
-            title: String(localized: "\(sourceLabel(for: request)) says"),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in completion() })
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text),
+                style: .default
+            ) { _ in completion() })
         present(alert, dismissal: dismissal, fallback: completion)
     }
 
     static func presentConfirmation(
         message: String,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (Bool) -> Void
     ) {
         let alert = UIAlertController(
-            title: String(localized: "\(sourceLabel(for: request)) says"),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completion(false) })
-        alert.addAction(UIAlertAction(title: String(localized: "OK"), style: .default) { _ in completion(true) })
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.answersEscape)?.title
+                    ?? String(localized: PromptLabel.cancel.text), style: .cancel
+            ) { _ in completion(false) })
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text),
+                style: .default
+            ) { _ in completion(true) })
         present(alert, dismissal: dismissal) { completion(false) }
     }
 
@@ -43,18 +57,26 @@ enum MobileBrowserDialogPresenter {
         message: String,
         defaultText: String?,
         request: URLRequest,
+        display: PromptDisplay? = nil,
         dismissal: BrowserPromptDismissal? = nil,
         completion: @escaping @MainActor @Sendable (String?) -> Void
     ) {
         let alert = UIAlertController(
-            title: String(localized: "\(sourceLabel(for: request)) says"),
+            title: display?.title ?? PromptLabel.scriptSource.formatted(sourceLabel(for: request)),
             message: message,
             preferredStyle: .alert
         )
         alert.addTextField { $0.text = defaultText }
-        alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in completion(nil) })
         alert.addAction(
-            UIAlertAction(title: String(localized: "OK"), style: .default) { [weak alert] _ in
+            UIAlertAction(
+                title: display?.actions.first(where: \.answersEscape)?.title
+                    ?? String(localized: PromptLabel.cancel.text), style: .cancel
+            ) { _ in completion(nil) })
+        alert.addAction(
+            UIAlertAction(
+                title: display?.actions.first(where: \.isDefault)?.title ?? String(localized: PromptLabel.okay.text),
+                style: .default
+            ) { [weak alert] _ in
                 completion(alert?.textFields?.first?.text)
             })
         present(alert, dismissal: dismissal) { completion(nil) }
@@ -161,7 +183,7 @@ enum MobileBrowserDialogPresenter {
         let descriptor = prompt.descriptor
         var paragraphs: [String] = []
         if let realm = descriptor.realm, !realm.isEmpty {
-            paragraphs.append(String(localized: "Realm: \(realm)"))
+            paragraphs.append(PromptLabel.realm.formatted(realm))
         }
         if prompt.allowsSaving {
             paragraphs.append(
@@ -177,26 +199,26 @@ enum MobileBrowserDialogPresenter {
                 ))
         }
         if descriptor.previousFailureCount > 0 {
-            paragraphs.append(String(localized: "The previous credentials were not accepted."))
+            paragraphs.append(String(localized: PromptLabel.credentialsRejected.text))
         }
         if !descriptor.isSecureTransport {
-            paragraphs.append(String(localized: "Warning: this connection is not protected by HTTPS."))
+            paragraphs.append(String(localized: PromptLabel.insecureSignIn.text))
         }
 
         let alert = UIAlertController(
-            title: String(localized: "Sign in to \(descriptor.source)"),
+            title: PromptLabel.signInSource.formatted(descriptor.source),
             message: paragraphs.joined(separator: "\n\n"),
             preferredStyle: .alert
         )
         alert.addTextField { field in
-            field.placeholder = String(localized: "Username")
+            field.placeholder = String(localized: PromptLabel.username.text)
             field.text = prompt.suggestedUsername
             field.textContentType = .username
             field.autocapitalizationType = .none
             field.autocorrectionType = .no
         }
         alert.addTextField { field in
-            field.placeholder = String(localized: "Password")
+            field.placeholder = String(localized: PromptLabel.password.text)
             field.isSecureTextEntry = true
             field.textContentType = .password
         }
@@ -204,7 +226,7 @@ enum MobileBrowserDialogPresenter {
             // An action or the question's dismissal answers, whichever comes first.
             let answer = AlertAnswer(continuation)
             alert.addAction(
-                UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in
+                UIAlertAction(title: String(localized: PromptLabel.cancel.text), style: .cancel) { _ in
                     answer.resume(nil)
                 })
             alert.addAction(

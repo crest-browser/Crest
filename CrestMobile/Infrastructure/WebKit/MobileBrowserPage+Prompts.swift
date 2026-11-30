@@ -13,7 +13,9 @@ extension MobileBrowserPage: BrowserPromptPresenting {
         let reply: @MainActor @Sendable (Bool, String?) -> Void = { accepted, text in
             corePage.answer(AnswerScriptDialog(promptID: promptID, accepted: accepted, text: text))
         }
-        question.kind.present(question, request: request, dismissal: dismissal, on: self, reply: reply)
+        question.kind.present(
+            question, request: request, display: corePage.scriptDialogDisplay(for: promptID),
+            dismissal: dismissal, on: self, reply: reply)
     }
 
     func presentHTTPAuthenticationPrompt(
@@ -29,36 +31,43 @@ extension MobileBrowserPage: BrowserPromptPresenting {
 /// asking before it unloads is a confirmation like any other.
 extension MobileBrowserPage: BrowserScriptDialogPresenting {
     func presentAlert(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
-        MobileBrowserDialogPresenter.presentAlert(message: question.message, request: request, dismissal: dismissal) {
+        MobileBrowserDialogPresenter.presentAlert(
+            message: question.message, request: request, display: display, dismissal: dismissal
+        ) {
             reply(true, nil)
         }
     }
 
     func presentConfirm(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
         MobileBrowserDialogPresenter.presentConfirmation(
-            message: question.message, request: request, dismissal: dismissal
+            message: question.message, request: request, display: display, dismissal: dismissal
         ) {
             reply($0, nil)
         }
     }
 
     func presentPrompt(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
         MobileBrowserDialogPresenter.presentPrompt(
-            message: question.message, defaultText: question.defaultText, request: request, dismissal: dismissal
+            message: question.message, defaultText: question.defaultText, request: request, display: display,
+            dismissal: dismissal
         ) { answer in
             reply(answer != nil, answer)
         }
     }
 
     func presentBeforeUnload(
-        _ question: ScriptDialogQuestion, request: URLRequest, dismissal: BrowserPromptDismissal, reply: @escaping Reply
+        _ question: ScriptDialogQuestion, request: URLRequest, display: PromptDisplay?,
+        dismissal: BrowserPromptDismissal, reply: @escaping Reply
     ) {
-        presentConfirm(question, request: request, dismissal: dismissal, reply: reply)
+        presentConfirm(question, request: request, display: nil, dismissal: dismissal, reply: reply)
     }
 }
