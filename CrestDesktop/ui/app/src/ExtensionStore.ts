@@ -22,9 +22,9 @@ import {
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import type { Session } from "./boot";
+import { Listeners } from "./core/Listeners";
 import { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
 import { failureNotice, notices } from "./notices";
-import { Listeners } from "./reactive";
 
 // #region Types
 

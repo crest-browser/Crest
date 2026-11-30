@@ -1,14 +1,4 @@
 {
-  "app/src/App.svelte": {
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
-  "app/src/SymbolIcon.svelte": {
-    "crest/no-string-comparison": {
-      "count": 3
-    }
-  },
   "app/src/boot.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 5
@@ -20,126 +10,9 @@
       "count": 6
     }
   },
-  "app/src/comparison-guests.ts": {
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 6
-    },
-    "crest/class-regions": {
-      "count": 11
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
-  "app/src/external-opening.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 6
-    },
-    "crest/no-module-functions": {
-      "count": 8
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    }
-  },
-  "app/src/filter-lists.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 4
-    },
-    "crest/class-regions": {
-      "count": 10
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 3
-    }
-  },
-  "app/src/layout-motion.svelte.ts": {
-    "crest/no-module-functions": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    }
-  },
-  "app/src/main.ts": {
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    }
-  },
-  "app/src/motion.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 4
-    },
-    "crest/no-module-functions": {
-      "count": 8
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    }
-  },
   "app/src/notices.ts": {
     "crest/no-module-functions": {
       "count": 2
-    }
-  },
-  "app/src/page-icon.svelte.ts": {
-    "crest/no-module-functions": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/src/palette/CommandPalette/CommandPalette.svelte": {
-    "crest/thin-component": {
-      "count": 8
-    }
-  },
-  "app/src/palette/CommandPalette/ProviderIcon.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/palette/CommandPalette/ResultList.svelte": {
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
-  "app/src/palette/CommandPalette/SearchField.svelte": {
-    "crest/thin-component": {
-      "count": 6
-    }
-  },
-  "app/src/reactive.ts": {
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 3
-    },
-    "crest/class-regions": {
-      "count": 5
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
     }
   },
   "app/src/settings/AdBlockingPane/LevelSection.svelte": {
@@ -729,22 +602,6 @@
   "app/src/shell/split-drop.ts": {
     "crest/no-module-functions": {
       "count": 4
-    }
-  },
-  "app/src/tab-icon-store.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 7
-    }
-  },
-  "app/src/use-core.ts": {
-    "crest/no-module-functions": {
-      "count": 3
     }
   },
   "packages/design/src/index.ts": {
