@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { tick, untrack } from "svelte";
+    import { untrack } from "svelte";
 
-    import { type PageState, readEnginePresentation, ShowTab, type SpaceState, WireReader } from "@crest/contracts";
+    import { type PageState, readEnginePresentation, type SpaceState, WireReader } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
@@ -35,7 +35,6 @@
     import { HostWindow } from "./HostWindow";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
-    import { focusShownPage } from "./PageCard.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import { PageZoom } from "./PageZoom";
     import { firstPaintHandler } from "./peek-paint";
@@ -54,6 +53,7 @@
     import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
     import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
+    import { WindowCardFocus } from "./WindowCardFocus";
     import { WindowChromeLayout } from "./WindowChromeLayout.svelte";
     import { WindowCommandContext } from "./WindowCommandContext";
     import { WindowCommands } from "./WindowCommands";
@@ -252,29 +252,7 @@
         menus: windowMenus,
         menuLayer: untrack(() => menuLayer),
     };
-    // A press or the keyboard in a card makes it the one the chrome speaks
-    // for, and so does the pointer arriving on it where the person asks focus
-    // to follow it, unless a field of the window's holds the keys or a drag
-    // holds the pointer.
-    const focusCard = (tabId: string, byPointer: boolean) => {
-        const { space, shownTabId, workspace } = projection;
-        if (tabId === shownTabId || !space) return;
-        if (byPointer) {
-            const active = document.activeElement;
-            const editing =
-                (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) &&
-                !active.closest(".page-column");
-            if (!workspace?.appPreferences.splitFocusFollowsMouse || palette.isOpen || editing) return;
-        }
-        return session.core.send(ShowTab({ windowId: session.windowId, spaceId: space.id, tabId })).then(() => {
-            if (byPointer) requestAnimationFrame(focusShownPage);
-        });
-    };
-    const editCardLocation = async (tabId: string): Promise<void> => {
-        await focusCard(tabId, false);
-        await tick();
-        if (projection.shownTabId === tabId) palette.openLocation(null);
-    };
+    const focus = new WindowCardFocus(projection, palette);
 </script>
 
 {#snippet pageBar(
@@ -302,7 +280,7 @@
             page={barPage}
             {focused}
             tab={projection.tabIn(barSpace, barTab)}
-            activate={barTab ? () => void editCardLocation(barTab) : undefined}
+            activate={barTab ? () => void focus.editLocation(barTab) : undefined}
         />
     </div>
 {/snippet}
@@ -397,7 +375,7 @@
             paints={session.paints}
             shownPins={projection.shownPins(space.id)}
             embedsPages={!!shell}
-            onRest={focusShownPage}
+            onRest={() => focus.restore()}
         >
             {#snippet toolbar()}
                 {#if layout.topAddress && projection.cards.tabIds.length < 2 && !windowPeek.coversToolbar}
@@ -448,7 +426,7 @@
                         focusedTabId={projection.tabIdIn(candidate, live)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
-                        onFocus={focusCard}
+                        onFocus={(tabId, byPointer) => focus.focusCard(tabId, byPointer)}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}
                             {#if layout.topAddress && rowCards.tabIds.length > 1}
