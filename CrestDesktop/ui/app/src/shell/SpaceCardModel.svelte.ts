@@ -20,9 +20,9 @@ import type { Session } from "../Session";
 import { spacePager } from "../spaces/SpacePager";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
-import { usePagePresentation } from "./page-presentation.svelte";
 import type { ColumnCard } from "./PageColumnsModel.svelte";
 import type { PageFindSession } from "./PageFindSession.svelte";
+import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { ShownPage } from "./ShownPage";
 import type { WindowCommands } from "./WindowCommands";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
@@ -209,7 +209,7 @@ export class SpaceCardModel {
     public constructor(source: SpaceCardSource) {
         this.source = source;
         this.focusRequest = 0;
-        this.presentation = usePagePresentation(
+        this.presentation = new PagePresentationReading(
             untrack(() => this.source.host.session.core),
             () => ({
                 surface: this.tab?.surface ?? null,

@@ -46,7 +46,7 @@
 
     import { type SidebarList, TabPlacement } from "@crest/contracts";
 
-    import { portal } from "../../attachments";
+    import { Portal } from "../../Portal";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SpacePageStrip from "../../spaces/SpacePageStrip.svelte";
     import SpaceSwitcher from "../../spaces/SpaceSwitcher.svelte";
@@ -57,7 +57,7 @@
     import { PinnedExtensionStrip } from "../ExtensionActions";
     import NavigationButtons from "../NavigationButtons.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "../pickers";
-    import { previewHandlers } from "../preview-state.svelte";
+    import { PreviewState } from "../PreviewState.svelte";
     import SidebarScrollAffordance from "../SidebarScrollAffordance.svelte";
     import SplitGroupHeader from "../SplitGroupHeader.svelte";
     import TabPreviewLayer from "../TabPreview.svelte";
@@ -295,7 +295,7 @@
                         onclick={(event) => model.activateTab(tab.id, event)}
                         onauxclick={(event) => model.pinnedAuxClick(tab, event)}
                         oncontextmenu={(event) => model.tabContextMenu(tab.id, event)}
-                        {...previewHandlers(tab.id)}
+                        {...PreviewState.shared.rowEvents(tab.id)}
                         title={model.tileTitle(tab)}
                     >
                         <PinnedTileFace {session} {tab} {pageId} />
@@ -439,7 +439,7 @@
     {/if}
     <!-- Over the page beside the sidebar, in the window's colours, whatever moves the sidebar's card. -->
     {#if model.utilities && model.windowElement}
-        <div style:display="contents" {@attach portal(() => model.windowElement)}>
+        <div style:display="contents" {@attach Portal.to(() => model.windowElement)}>
             <UtilityFan presentation={model.utilities} />
         </div>
     {/if}

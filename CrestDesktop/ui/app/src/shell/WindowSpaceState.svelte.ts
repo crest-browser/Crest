@@ -19,8 +19,7 @@ import { spaceAccess } from "../spaces/SpaceAccess";
 import { SpaceNavigation } from "../spaces/SpaceNavigation";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { coreState, useCoreVersion } from "../use-core";
-import { usePagePresentation } from "./page-presentation.svelte";
-import type { PagePresentationReading } from "./PagePresentationReading.svelte";
+import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
 import { WindowSplitColumns } from "./WindowSplitColumns";
@@ -178,7 +177,7 @@ export class WindowSpaceState {
         // What the page card shows is the core's answer for the shown tab. A tab
         // whose surface is a page and that has none restores itself, as the Mac's
         // window restores the tab it shows.
-        this.presentation = usePagePresentation(
+        this.presentation = new PagePresentationReading(
             untrack(() => this.session.core),
             () => ({
                 surface: this.tab?.surface ?? null,

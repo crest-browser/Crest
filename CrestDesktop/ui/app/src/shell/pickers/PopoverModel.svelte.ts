@@ -1,7 +1,7 @@
 import { type Snippet, untrack } from "svelte";
 
-import { portal } from "../../attachments";
 import { SpecialKey } from "../../core/SpecialKey";
+import { Portal } from "../../Portal";
 import { PopoverEdge } from "./PopoverEdge";
 import type { PopoverArrow, PopoverPlacement } from "./PopoverSide";
 
@@ -37,7 +37,7 @@ export class PopoverModel {
     public readonly arrow: PopoverArrow | null;
 
     /** Mounts the popover above window chrome and clipping. */
-    public readonly mount: ReturnType<typeof portal>;
+    public readonly mount: ReturnType<typeof Portal.to>;
 
     // #endregion
 
@@ -54,7 +54,7 @@ export class PopoverModel {
             const { side, along } = this.place;
             return side && along !== undefined ? side.arrow(along, this.panel?.offsetWidth ?? 0) : null;
         });
-        this.mount = portal(() => document.querySelector(".browser-window") ?? document.body);
+        this.mount = Portal.to(() => document.querySelector(".browser-window") ?? document.body);
         $effect(() => {
             const anchor = this.presentation.anchor;
             const edge = this.edge;

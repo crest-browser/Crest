@@ -52,11 +52,6 @@ export class PagePresentationReading {
 
     // #region Actions - Reading
 
-    /** Opens the reading through the original factory used by the main window and Space card. */
-    public static follow(core: CrestCore, question: () => Question): PagePresentationReading {
-        return new PagePresentationReading(core, question);
-    }
-
     private keyOf(question: Question): string {
         return [
             question.surface?.tag ?? "",

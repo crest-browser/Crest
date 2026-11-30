@@ -88,12 +88,12 @@ export class PreviewState {
     // #region Actions - Rows
 
     /** Gives a sidebar row the pointer events for its target. */
-    public static rowEvents(id: string, name?: string, state = PreviewState.shared): RowEvents {
+    public rowEvents(id: string, name?: string): RowEvents {
         const subject = PreviewSubject.named(name);
         return {
             onpointerenter: (event) =>
-                state.rest(subject, id, event.currentTarget, { x: event.clientX, y: event.clientY }),
-            onpointerleave: (event) => state.leave(id, { x: event.clientX, y: event.clientY }),
+                this.rest(subject, id, event.currentTarget, { x: event.clientX, y: event.clientY }),
+            onpointerleave: (event) => this.leave(id, { x: event.clientX, y: event.clientY }),
         };
     }
 

@@ -2,8 +2,8 @@ import { type Snippet, untrack } from "svelte";
 
 import type { FolderState, SpaceState, TabState } from "@crest/contracts";
 
-import { portal } from "../attachments";
 import { SpecialKey } from "../core/SpecialKey";
+import { Portal } from "../Portal";
 import type { Session } from "../Session";
 import type { TabPictures } from "../switcher/TabPictures";
 import { useCoreVersion } from "../use-core";
@@ -48,7 +48,7 @@ export class TabPreviewLayerModel {
     public readonly inner: PreviewState;
 
     /** Places the layer above the sidebar and page chrome. */
-    public readonly mount: ReturnType<typeof portal>;
+    public readonly mount: ReturnType<typeof Portal.to>;
 
     /** The target of the preview the pointer is on. */
     public readonly shown: ShownPreview | null;
@@ -99,7 +99,7 @@ export class TabPreviewLayerModel {
         this.lastTyped = -Infinity;
         this.outer = PreviewState.shared;
         this.inner = new PreviewState();
-        this.mount = portal(() => document.querySelector(".browser-window"));
+        this.mount = Portal.to(() => document.querySelector(".browser-window"));
         this.shown = $derived(this.outer.shown);
         this.tab = $derived(this.shown?.subject.tab(this.shown.id, this.sidebar));
         this.folder = $derived(this.shown?.subject.folder(this.shown.id, this.sidebar));

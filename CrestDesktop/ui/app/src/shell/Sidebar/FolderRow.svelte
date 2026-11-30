@@ -2,7 +2,7 @@
     import type { FolderState } from "@crest/contracts";
 
     import FolderArtwork from "../FolderArtwork.svelte";
-    import { previewHandlers } from "../preview-state.svelte";
+    import { PreviewState } from "../PreviewState.svelte";
     import { FolderRowModel } from "./FolderRowModel";
     import RenameField from "./RenameField.svelte";
     import type { SidebarElements } from "./SidebarElements";
@@ -80,7 +80,7 @@
     data-location={folder.location.name}
     {@attach elements.mount(SidebarItem.folder(folder.id))}
     aria-selected={held}
-    {...renaming ? {} : previewHandlers(folder.id, "folder")}
+    {...renaming ? {} : PreviewState.shared.rowEvents(folder.id, "folder")}
     onpointerdown={onPress}
     onclick={renaming ? undefined : onToggle}
     onkeydown={(event) => model.keyDown(event)}

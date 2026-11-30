@@ -3,7 +3,7 @@
 
     import { presence } from "../../motion";
     import type { Session } from "../../Session";
-    import { motionFade } from "../motion-defaults";
+    import { DefaultMotion } from "../DefaultMotion";
     import { ExtensionReviewModel } from "./ExtensionReviewModel.svelte";
     import InstallReview from "./InstallReview.svelte";
 
@@ -21,8 +21,8 @@
     {#each model.review ? [model.review] : [] as review (review.key)}
         <div
             class="sheet-backdrop"
-            in:presence|global={{ pose: { opacity: 0 }, timing: motionFade }}
-            out:presence={{ pose: { opacity: 0 }, timing: motionFade }}
+            in:presence|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
+            out:presence={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
         >
             <InstallReview {model} {review} />
         </div>

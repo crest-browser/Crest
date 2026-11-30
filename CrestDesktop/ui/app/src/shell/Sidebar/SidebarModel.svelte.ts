@@ -29,7 +29,7 @@ import { spacePager } from "../../spaces/SpacePager";
 import { coreState, useCoreVersion } from "../../use-core";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
-import { tabPreview } from "../preview-state.svelte";
+import { PreviewState } from "../PreviewState.svelte";
 import { WindowCommands } from "../WindowCommands";
 import { SidebarInput } from "./SidebarInput.svelte";
 import { SidebarItem } from "./SidebarItem";
@@ -498,13 +498,13 @@ export class SidebarModel implements SidebarPageHost {
     /** Activates a tab from a folder preview card and dismisses the preview. */
     public activatePreviewRow(tabId: string, event: MouseEvent | KeyboardEvent): void {
         if (this.shownLocked || !this.input.activates(event)) return;
-        tabPreview.dismiss();
+        PreviewState.shared.dismiss();
         this.input.activate(tabId);
     }
 
     /** Opens the tab context menu from a folder preview card and dismisses the preview. */
     public previewRowContextMenu(tabId: string, event: MouseEvent): void {
-        tabPreview.dismiss();
+        PreviewState.shared.dismiss();
         this.menus.tab(event, this.source.space.id, tabId);
     }
 

@@ -3,7 +3,7 @@ import type { Attachment } from "svelte/attachments";
 /**
  * An element moved into another while it shows, as React's `createPortal`
  * did, for a surface that must stand over everything the window draws:
- * `<div {@attach portal()}>`.
+ * `<div {@attach Portal.to()}>`.
  *
  * The element stands alone in a container of its own there (`display:
  * contents`, so it lays out as the target's child). Svelte removes a block by

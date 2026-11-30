@@ -1,6 +1,6 @@
 <script lang="ts">
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { motionDefaults } from "../motion-defaults";
+    import { DefaultMotion } from "../DefaultMotion";
     import type { ExtensionInstallReview } from "./ExtensionInstallReview";
     import type { ExtensionReviewModel } from "./ExtensionReviewModel.svelte";
 
@@ -24,8 +24,8 @@
     tabindex="-1"
     onkeydown={(event) => model.keyDown(event, review)}
     {@attach model.hold()}
-    in:motionDefaults|global={{ pose: { opacity: 0, scale: 1.04 } }}
-    out:motionDefaults|global={{ pose: { opacity: 0, scale: 0.98 }, going: true }}
+    in:DefaultMotion.transition|global={{ pose: { opacity: 0, scale: 1.04 } }}
+    out:DefaultMotion.transition|global={{ pose: { opacity: 0, scale: 0.98 }, going: true }}
 >
     <div class="sheet-body">
         <div class="extension-review-header">

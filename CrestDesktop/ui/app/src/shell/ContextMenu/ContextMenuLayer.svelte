@@ -1,8 +1,8 @@
 <script lang="ts">
     import { motion as tokens } from "@crest/design";
 
-    import { portal } from "../../attachments";
     import { presence } from "../../motion";
+    import { Portal } from "../../Portal";
     import type { MenuLayer } from "./MenuLayer.svelte";
 
     /** The window's menus (`MenuLayer`): the layer that takes every press while one shows, and its panels. */
@@ -14,7 +14,7 @@
     <div
         class="context-menu-layer"
         role="presentation"
-        {@attach portal(() => layer.host())}
+        {@attach Portal.to(() => layer.host())}
         onpointerdown={(event) => layer.pressOutside(event)}
         oncontextmenu={(event) => event.preventDefault()}
     >

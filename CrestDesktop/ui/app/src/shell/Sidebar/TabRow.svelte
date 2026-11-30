@@ -2,7 +2,7 @@
     import type { TabState } from "@crest/contracts";
 
     import type { Session } from "../../Session";
-    import type { PreviewState } from "../preview-state.svelte";
+    import { PreviewState } from "../PreviewState.svelte";
     import type { SidebarElements } from "./SidebarElements";
 
     interface TabRowProps {
@@ -45,7 +45,6 @@
     import { untrack } from "svelte";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { previewHandlers } from "../preview-state.svelte";
     import RenameField from "./RenameField.svelte";
     import { SidebarItem } from "./SidebarItem";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -118,7 +117,7 @@
     onkeydown={(event) => model.keyDown(event)}
     onauxclick={(event) => model.auxClick(event)}
     oncontextmenu={onContextMenu}
-    {...previewHandlers(tab.id, "tab", preview)}
+    {...(preview ?? PreviewState.shared).rowEvents(tab.id, "tab")}
 >
     {#if selected}
         <span class="row-selection"></span>

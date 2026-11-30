@@ -7,13 +7,13 @@ import type { ShellTransport } from "@crest/core-client";
 import { motion as tokens, springCurve } from "@crest/design";
 
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { portal } from "../attachments";
 import { presentationPickup, reducesMotion } from "../motion";
+import { Portal } from "../Portal";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { PageResizeHold } from "./PageResizeHold";
-import { tabPreview } from "./preview-state.svelte";
+import { PreviewState } from "./PreviewState.svelte";
 import type { SidebarMotion } from "./Sidebar/WindowSidebar.svelte";
 import type { SidebarDressing } from "./SidebarDressing";
 import { SidebarMorphStep, type SidebarOffsets } from "./SidebarMorphStep";
@@ -201,7 +201,7 @@ export class SidebarSlotModel {
         });
 
         $effect(() => {
-            if (!tabPreview.shown)
+            if (!PreviewState.shared.shown)
                 untrack(() => {
                     if (!this.keepsCard()) this.retreat();
                 });
@@ -295,7 +295,7 @@ export class SidebarSlotModel {
     private held(): boolean {
         const active = document.activeElement;
         return (
-            tabPreview.shown !== null ||
+            PreviewState.shared.shown !== null ||
             this.props.menuLayer.isOpen ||
             (active instanceof HTMLInputElement && !!this.slot?.contains(active))
         );
@@ -369,7 +369,7 @@ export class SidebarSlotModel {
 
     /** Sends the window-edge surface to the native hit region's host. */
     public edgePortal(): Attachment {
-        return portal(() => this.props.edgeHost);
+        return Portal.to(() => this.props.edgeHost);
     }
 
     /** Cancels the reveal delay on a pointer leaving the strip within the window. */
