@@ -39,7 +39,7 @@ extension TabState.Seed {
             symbol: symbol, faviconURL: faviconURL?.absoluteString, iconAccent: iconAccent, storedIconMode: iconMode,
             placement: placement, folderID: folderID, splitGroupID: splitGroupID, lastActivatedAt: lastActivatedAt,
             positionModifiedAt: positionModifiedAt, customTitle: customTitle, titleModifiedAt: titleModifiedAt,
-            keepsPageLoaded: keepsPageLoaded)
+            keepsPageLoaded: keepsPageLoaded, staysOnDevice: false)
     }
 
     /// A Start Page tab to seed a Space with.
