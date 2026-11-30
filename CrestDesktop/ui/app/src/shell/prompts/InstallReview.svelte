@@ -8,9 +8,10 @@
      * One install's review, as the Mac's BrowserChromeWebStoreInstallView
      * shows it in each stage, in the core's words: its heading and what the
      * core says under it, the download's progress while it arrives, and while
-     * it asks, the Space it installs in, the caution, the access it asks for
-     * with the choice to hold its site access back, and the Spaces a copy may
-     * go to; then its buttons, in the core's order.
+     * it asks, the package's artwork, the Space it installs in, its version,
+     * the caution, the access it asks for with the choice to hold its site
+     * access back, and the Spaces a copy may go to; then its buttons, in the
+     * core's order.
      */
     let { model, review }: { model: ExtensionReviewModel; review: ExtensionInstallReview } = $props();
 </script>
@@ -28,7 +29,13 @@
 >
     <div class="sheet-body">
         <div class="extension-review-header">
-            <span class="extension-icon large"><SymbolIcon name="puzzlepiece.extension" size={22} /></span>
+            <span class="extension-icon large">
+                {#if model.icon}
+                    <img src={model.icon} alt="" />
+                {:else}
+                    <SymbolIcon name="puzzlepiece.extension" size={22} />
+                {/if}
+            </span>
             <div>
                 <h2 class="sheet-title" id="crest-review-{review.key}-title">{review.title}</h2>
                 {#if review.asks}
@@ -59,6 +66,8 @@
                 <dl class="extension-facts">
                     <dt>{consent.installInLabel}</dt>
                     <dd>{consent.destination}</dd>
+                    <dt>{consent.versionLabel}</dt>
+                    <dd>{consent.version}</dd>
                 </dl>
                 <p class="extension-caution">{consent.caution}</p>
                 <button

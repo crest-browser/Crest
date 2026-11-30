@@ -42,6 +42,7 @@ export class ExtensionReviewModel {
     private shownInstall: string | null;
     private armedFor = $state<string | null>(null);
     private downloaded = $state<number | null>(null);
+    private artwork = $state.raw<string | null>(null);
 
     /** Whether the access the package asks for is shown. */
     public accessOpen = $state(true);
@@ -52,6 +53,11 @@ export class ExtensionReviewModel {
     /** The review the window shows now, or null. */
     public get review(): ExtensionInstallReview | null {
         return WindowPrompts.of(this.session)?.review ?? null;
+    }
+
+    /** The package's own artwork as an address while its consent shows, or null where it has none. */
+    public get icon(): string | null {
+        return this.artwork;
     }
 
     /** How much of the package has arrived, from 0 through 1, while it downloads, or null. */
@@ -69,6 +75,7 @@ export class ExtensionReviewModel {
         this.session = session;
         this.shownInstall = null;
         $effect(() => this.arm(this.review?.consent?.promptId ?? null));
+        $effect(() => this.draw(this.review?.consent?.promptId ?? null));
         $effect(() => this.follow(this.review?.key ?? null));
         $effect(() => extensions.subscribe(() => this.readProgress()));
     }
@@ -134,6 +141,18 @@ export class ExtensionReviewModel {
         if (!promptId) return undefined;
         const timer = setTimeout(() => (this.armedFor = promptId), ExtensionReviewModel.armingDelay);
         return () => clearTimeout(timer);
+    }
+
+    /** Holds the artwork of the consent `promptId` names as an address for as long as that consent shows. */
+    private draw(promptId: string | null): (() => void) | undefined {
+        const bytes = untrack(() => this.review?.consent?.surface.icon ?? null);
+        if (!promptId || !bytes?.length) return undefined;
+        const address = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/png" }));
+        this.artwork = address;
+        return () => {
+            this.artwork = null;
+            URL.revokeObjectURL(address);
+        };
     }
 
     /** A review that left the window's queue lets the store go of its install. */

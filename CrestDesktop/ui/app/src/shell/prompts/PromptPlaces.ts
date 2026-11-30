@@ -79,7 +79,7 @@ export class PromptPlaces {
             const consent = consents.get(routed.install.installId) ?? null;
             // A review that asks nothing yet has nothing to choose; its choice starts once its consent asks.
             const choice = consent
-                ? prompts.consentOf(routed.install.installId, consent.surface.review.withholdsSiteAccess)
+                ? prompts.consentOf(routed.install.installId, consent.surface.withholds)
                 : new ConsentChoice(false, []);
             return new ExtensionInstallReview(prompts, routed, consent, choice);
         });
