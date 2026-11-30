@@ -69,6 +69,7 @@ interface LiftSource {
     readonly placement: TabPlacement;
     readonly folderId: string | null;
     readonly splitId: string | null;
+    readonly positionModifiedAt: number | null;
 }
 
 interface LiftPress {
@@ -85,39 +86,69 @@ interface LiftPress {
 export class SidebarLift {
     // #region Static Variables
 
+    /** Pointer travel that turns a press into a lift. */
     private static readonly distance = 4;
+
+    /** Maximum time to leave the released lift on screen waiting for the core. */
+    private static readonly dropWait = 1200;
+
+    /** Suppresses the click synthesized after a lift ends. */
     private static readonly activationQuiet = 250;
+    /** The band at each edge of the list that autoscrolls. */
     private static readonly scrollBand = 56;
+    /** Scroll speed at the outer edge of the band, in pixels per frame. */
     private static readonly scrollStep = 14;
 
     // #endregion
 
     // #region Variables
 
+    /** The window whose core prepares and places lifts. */
     private readonly session: Session;
+    /** The sidebar projection used to validate the source and aim. */
     private readonly sidebar: WindowSidebar;
+    /** The selection that follows the prepared and placed lift. */
     private readonly selection: LiftSelection;
+    /** The latest pointer position and its resolved drop target. */
     private current: Lift | null;
+    /** The core’s prepared selection and targets. */
     private plan: PreparedSidebarLift | null;
+    /** The identity of the current press, invalidated when it ends. */
     private gesture: number;
+    /** Whether the pointer has released and its aim is frozen. */
     private released: boolean;
+    /** Whether this gesture sent its placement to the core. */
     private placing: boolean;
+    /** Releases the active press’s listeners, capture and timers. */
     private cleanup: (() => void) | null;
+    /** The source and sidebar outline when the press began. */
     private pressScope: LiftPress | null;
+    /** The last sidebar outline used to reconcile the pointer. */
     private observedOutline: SidebarOutline | undefined;
+    /** The last shown tab used to reconcile the pointer. */
     private observedTabId: string | null;
+    /** The DOM that belongs to this press’s sidebar and window. */
     private scope: SidebarLiftScope;
+    /** Rows temporarily moved aside for the provisional drop. */
     private roomy: HTMLElement[];
+    /** The time until which the release must not activate the row. */
     private quietUntil: number;
 
     /** The lift as the sidebar and page row draw it. */
     public lift: Lift | null;
+
+    /** The placeholder is read from the visible lift and can never survive it. */
+    private readonly splitIndex = $derived.by(() => {
+        const lift = this.lift;
+        return lift?.refusal ? null : (lift?.aim?.split?.index ?? null);
+    });
 
     /** Whether releasing a drag should suppress activation of the pressed row. */
     public get suppressesActivation(): boolean {
         return performance.now() < this.quietUntil;
     }
 
+    /** The mounted Space page whose rows this lift can move. */
     private get shownPage(): Element | null {
         const { sidebar } = this.scope;
         return sidebar?.querySelector(".space-page:not([aria-hidden])") ?? sidebar;
@@ -156,7 +187,13 @@ export class SidebarLift {
             const shownTabId = sidebar.shownTabId;
             untrack(() => this.reconcile(outline, shownTabId));
         });
-        $effect(() => () => this.end());
+        $effect(() => {
+            const detach = SplitDropZone.shared.attach(session.windowId, () => this.splitIndex);
+            return () => {
+                detach();
+                this.finish(this.gesture, false);
+            };
+        });
     }
 
     // #endregion
@@ -166,7 +203,8 @@ export class SidebarLift {
     /** Prepares the pressed row's capture and reports whether it took the press. */
     public press(item: LiftItem, event: PointerEvent & { currentTarget: HTMLElement }): boolean {
         const space = this.sidebar.space;
-        if (event.button !== 0 || this.pressScope || !space) return false;
+        if (event.button !== 0 || !event.isPrimary || !space) return false;
+        if (this.pressScope) this.finish(this.gesture, false);
         const source = this.sourceOf(space, item);
         if (!source) return false;
         const spaceId = space.id;
@@ -180,6 +218,7 @@ export class SidebarLift {
         };
         let letGo: (() => void) | null = null;
         let scrolling = 0;
+        let deadline: ReturnType<typeof setTimeout> | undefined;
 
         const scroll = (): void => {
             const now = this.current;
@@ -202,8 +241,21 @@ export class SidebarLift {
             }
             scrolling = requestAnimationFrame(scroll);
         };
+        const cancel = (): void => this.finish(own, true);
         const move = (moved: PointerEvent): void => {
             if (moved.pointerId !== pointerId || this.released) return;
+            if (!(moved.buttons & 1)) {
+                cancel();
+                return;
+            }
+            try {
+                drag(moved);
+            } catch (error: unknown) {
+                cancel();
+                throw error;
+            }
+        };
+        const drag = (moved: PointerEvent): void => {
             const { clientX: x, clientY: y } = moved;
             if (this.current) {
                 this.aimAt(x, y);
@@ -211,7 +263,7 @@ export class SidebarLift {
             }
             if (Math.hypot(x - start.x, y - start.y) < SidebarLift.distance) return;
             if (!this.sourceIsPresent()) {
-                this.end();
+                cancel();
                 return;
             }
 
@@ -239,48 +291,72 @@ export class SidebarLift {
         const release = (released: PointerEvent): void => {
             if (released.pointerId !== pointerId || this.released) return;
             const now = this.current;
-            if (!now) {
-                this.end();
+            const { clientX: x, clientY: y } = released;
+            if (!now || x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+                cancel();
                 return;
             }
-            if (now.pointer.x !== released.clientX || now.pointer.y !== released.clientY)
-                this.aimAt(released.clientX, released.clientY);
-            this.released = true;
-            this.quietUntil = performance.now() + SidebarLift.activationQuiet;
-            cancelAnimationFrame(scrolling);
-            letGo?.();
-            letGo = null;
-            if (this.plan) void this.drop();
-        };
-        const cancel = (): void => {
-            void this.putBack();
+            try {
+                if (now.pointer.x !== x || now.pointer.y !== y) this.aimAt(x, y);
+                if (!this.current?.aim) {
+                    cancel();
+                    return;
+                }
+                this.released = true;
+                this.quietUntil = performance.now() + SidebarLift.activationQuiet;
+                cancelAnimationFrame(scrolling);
+                letGo?.();
+                letGo = null;
+                deadline = setTimeout(cancel, SidebarLift.dropWait);
+                if (this.plan) void this.drop(own);
+            } catch (error: unknown) {
+                cancel();
+                throw error;
+            }
         };
         const pointerCancel = (cancelled: PointerEvent): void => {
             if (cancelled.pointerId === pointerId && !this.released) cancel();
         };
         const key = (pressed: KeyboardEvent): void => {
-            if (pressed.keyCode !== 0x1b || !this.current) return;
-            pressed.preventDefault();
+            if (pressed.keyCode !== 0x1b) return;
+            if (this.current) pressed.preventDefault();
             cancel();
         };
+        const visibility = (): void => {
+            if (document.hidden) cancel();
+        };
+        const shell = this.session.shell;
+        const stopFrame = shell?.subscribeFrame(() => {
+            if (!shell.frame.active) cancel();
+        });
         this.cleanup = () => {
+            clearTimeout(deadline);
+            stopFrame?.();
             letGo?.();
             cancelAnimationFrame(scrolling);
             window.removeEventListener("pointermove", move);
             window.removeEventListener("pointerup", release);
             window.removeEventListener("pointercancel", pointerCancel);
+            element.removeEventListener("lostpointercapture", pointerCancel);
+            if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId);
+            window.removeEventListener("blur", cancel);
+            document.removeEventListener("visibilitychange", visibility);
             window.removeEventListener("keydown", key, true);
             window.removeEventListener("contextmenu", cancel, true);
         };
         window.addEventListener("pointermove", move);
         window.addEventListener("pointerup", release);
         window.addEventListener("pointercancel", pointerCancel);
+        element.addEventListener("lostpointercapture", pointerCancel);
+        window.addEventListener("blur", cancel);
+        document.addEventListener("visibilitychange", visibility);
         window.addEventListener("keydown", key, true);
         window.addEventListener("contextmenu", cancel, true);
         void this.prepare(own, spaceId, item);
         return true;
     }
 
+    /** Asks the core for the typed selection and where it can go. */
     private async prepare(own: number, spaceId: string, item: LiftItem): Promise<void> {
         const { core, workspaceId, windowId } = this.session;
         try {
@@ -298,13 +374,14 @@ export class SidebarLift {
                 ),
             );
         } catch (error) {
+            const show = this.gesture === own && this.current !== null;
+            this.finish(own, true);
             if (!(error instanceof CoreRejection)) throw error;
-            if (this.gesture !== own) return;
-            if (this.current) this.tell(error.rejection);
-            await this.putBack();
+            if (show) this.tell(error.rejection);
         }
     }
 
+    /** Accepts preparation only while the requesting gesture still owns the lift. */
     private planFor(own: number, plan: PreparedSidebarLift): void {
         if (this.gesture !== own) return;
         this.plan = plan;
@@ -313,12 +390,13 @@ export class SidebarLift {
         this.applyPlan();
         // Release freezes the typed anchor, even if a subsequent turn changed the list under it.
         if (this.released) {
-            void this.drop();
+            void this.drop(own);
             return;
         }
         this.aimAt(now.pointer.x, now.pointer.y);
     }
 
+    /** Leaves behind picks that the core excludes from the prepared selection. */
     private applyPlan(): void {
         const { plan, current } = this;
         if (!plan || !current || !plan.releasedPinIds.length) return;
@@ -337,6 +415,7 @@ export class SidebarLift {
         });
     }
 
+    /** Checks that the core still holds the source in the same position. */
     private sourceIsPresent(): boolean {
         const { pressScope } = this;
         const { space } = this.sidebar;
@@ -353,32 +432,45 @@ export class SidebarLift {
             !!now &&
             now.placement === before.placement &&
             now.folderId === before.folderId &&
-            now.splitId === before.splitId
+            now.splitId === before.splitId &&
+            now.positionModifiedAt === before.positionModifiedAt
         );
     }
 
+    /** Reads the source location and the tab’s organization revision. */
     private sourceOf(space: SpaceState, item: LiftItem): LiftSource | null {
         if (item.kind.opensList) {
             const folder = space.folders.find((row) => row.id === item.id);
-            return folder ? { placement: folder.location, folderId: folder.parentId, splitId: null } : null;
+            return folder
+                ? { placement: folder.location, folderId: folder.parentId, splitId: null, positionModifiedAt: null }
+                : null;
         }
         const tab = space.tabs.find((row) => row.id === item.id);
-        return tab ? { placement: tab.placement, folderId: tab.folderId, splitId: tab.splitGroupId } : null;
+        return tab
+            ? {
+                  placement: tab.placement,
+                  folderId: tab.folderId,
+                  splitId: tab.splitGroupId,
+                  positionModifiedAt: tab.positionModifiedAt?.getTime() ?? null,
+              }
+            : null;
     }
 
+    /** Ends a moved or closed source and refreshes the aim when its surroundings change. */
     private reconcile(outline: SidebarOutline | undefined, shownTabId: string | null): void {
         const changed = outline !== this.observedOutline || shownTabId !== this.observedTabId;
         this.observedOutline = outline;
         this.observedTabId = shownTabId;
         if (!this.pressScope || this.placing) return;
         if (!this.sourceIsPresent()) {
-            void this.putBack();
+            this.finish(this.gesture, true);
             return;
         }
         const now = this.current;
         if (changed && now && !this.released) this.aimAt(now.pointer.x, now.pointer.y);
     }
 
+    /** Returns the prepared targets while their outline and shown tab still match. */
     private currentTargets(): DropTargetList | null {
         const press = this.pressScope;
         return press && press.outline === this.sidebar.space?.sidebar && press.shownTabId === this.sidebar.shownTabId
@@ -390,6 +482,7 @@ export class SidebarLift {
 
     // #region Actions - Dropping
 
+    /** Finds the typed destination at the pointer’s current coordinates. */
     private aimAt(x: number, y: number): void {
         const now = this.current;
         if (!now) return;
@@ -399,19 +492,20 @@ export class SidebarLift {
         this.update({ ...now, pointer: { x, y }, aim, refusal: refusal ? this.message(refusal) : null });
     }
 
-    private async drop(): Promise<void> {
-        const { current, plan, pressScope, gesture } = this;
-        if (!current || !plan || !pressScope) return;
-        const { aim } = current;
-        const refusal = plan.targets.refusal ?? (aim?.split ? this.currentTargets()?.split?.refusal : null);
-        if (refusal) this.tell(refusal);
-        if (!aim || refusal || !this.sourceIsPresent()) return this.putBack();
-
-        this.cleanup?.();
-        this.cleanup = null;
-        this.placing = true;
-        const { core, workspaceId, windowId } = this.session;
+    /** Places the frozen aim, always finishing this gesture when the attempt settles. */
+    private async drop(own: number): Promise<void> {
+        if (this.gesture !== own) return;
+        const { current, plan, pressScope } = this;
+        let landed = false;
         try {
+            if (!current || !plan || !pressScope) return;
+            const { aim } = current;
+            const refusal = plan.targets.refusal ?? (aim?.split ? this.currentTargets()?.split?.refusal : null);
+            if (refusal) this.tell(refusal);
+            if (!aim || refusal || !this.sourceIsPresent()) return;
+
+            this.placing = true;
+            const { core, workspaceId, windowId } = this.session;
             const changes = await core.send(
                 PlaceSidebarLift({
                     workspaceId,
@@ -421,68 +515,66 @@ export class SidebarLift {
                     destination: aim.destination,
                 }),
             );
-            if (this.gesture !== gesture) return;
+            if (this.gesture !== own) return;
             if (current.item.carried) {
                 const copies = new SidebarLiftCopies(workspaceId).collect(changes);
                 this.selection.landed({ leftSpace: aim.spaceId !== null, selected: plan.picks, copies });
             }
             await tick();
-            if (this.gesture === gesture) this.end();
-        } catch (error) {
+            landed = true;
+        } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
-            if (this.gesture !== gesture) return;
-            this.tell(error.rejection);
-            await this.putBack();
+            if (this.gesture === own) this.tell(error.rejection);
+        } finally {
+            this.finish(own, !landed);
         }
     }
 
+    /** Reads the core’s notice for a refused lift. */
     private message(rejection: Rejection): string {
         return messageOfRejection(rejection) ?? ToastNotice.unavailable.text;
     }
 
+    /** Posts the refusal once through the window’s notices. */
     private tell(rejection: Rejection): void {
         WindowNotices.shared.postFailure(this.message(rejection));
     }
 
+    /** Publishes the lift on the sidebar and its owned drop zone. */
     private update(next: Lift | null): void {
         this.current = next;
         this.lift = next;
-        SplitDropZone.shared.set(next?.refusal ? null : (next?.aim?.split?.index ?? null), this.session.windowId);
     }
 
-    private reset(): void {
-        this.cleanup?.();
+    /** Ends only the gesture that owns the lift, before any later reply or press can touch it. */
+    private finish(own: number, returns: boolean): void {
+        if (this.gesture !== own || !this.pressScope) return;
+        const before = returns && this.current ? SidebarLiftGeometry.drawnOf(this.shownPage) : null;
+        if (this.current) this.quietUntil = performance.now() + SidebarLift.activationQuiet;
+        const finished = ++this.gesture;
+        const cleanup = this.cleanup;
         this.cleanup = null;
-        this.gesture++;
         this.released = false;
         this.placing = false;
         this.plan = null;
         this.pressScope = null;
-    }
-
-    private end(): void {
-        this.reset();
-        this.makeRoom(null, true);
-        this.update(null);
-    }
-
-    private async putBack(): Promise<void> {
-        if (!this.current) {
-            this.end();
-            return;
+        try {
+            cleanup?.();
+        } finally {
+            this.update(null);
+            this.makeRoom(null, true);
         }
-        const before = SidebarLiftGeometry.drawnOf(this.shownPage);
-        this.reset();
-        const own = this.gesture;
-        this.update(null);
-        await tick();
-        if (this.gesture === own) this.easeFrom(before, null);
+        if (before)
+            void tick().then(() => {
+                if (this.gesture === finished) this.easeFrom(before, null);
+            });
     }
 
     // #endregion
 
     // #region Actions - Room
 
+    /** Moves rows aside at the aim and resets all rows when the lift ends. */
     private makeRoom(next: Lift | null, instant = false): void {
         const page = this.shownPage;
         const room = new Map<HTMLElement, number>();
@@ -509,6 +601,7 @@ export class SidebarLift {
         this.roomy = [...room.keys()];
     }
 
+    /** Returns shifted rows from their previous visual positions. */
     private easeFrom(before: RowPositions, next: Lift | null): void {
         const held = new Set(this.roomy);
         for (const [element, at] of SidebarLiftGeometry.layoutOf(this.shownPage)) {

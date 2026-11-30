@@ -1,10 +1,5 @@
 import { FollowedStore } from "../core/FollowedStore";
 
-interface SplitDropAim {
-    readonly windowId: string | null;
-    readonly index: number | null;
-}
-
 /**
  * Tracks where a lift from the sidebar would join a window's cards, as the
  * Mac's split drop zone resolves it: the window the lift is in, and the slot
@@ -22,42 +17,46 @@ export class SplitDropZone {
 
     // #region Variables
 
-    private aimed: SplitDropAim;
-    private readonly listeners: Set<() => void>;
-    private readonly readAimed: FollowedStore<SplitDropAim>;
+    /** Each mounted sidebar supplies its current lift's aim. */
+    private readonly owners = new Map<string, () => number | null>();
 
-    // #endregion
+    /** Listeners that follow which sidebar owns an aim. */
+    private readonly listeners = new Set<() => void>();
 
-    // #region Constructors
-
-    /** Creates an idle split drop zone. */
-    public constructor() {
-        this.aimed = { windowId: null, index: null };
-        this.listeners = new Set();
-        this.readAimed = new FollowedStore(
-            (listener) => {
-                this.listeners.add(listener);
-                return () => this.listeners.delete(listener);
-            },
-            () => this.aimed,
-        );
-    }
+    /** Invalidates readers when a sidebar mounts or unmounts. */
+    private readonly ownership = new FollowedStore(
+        (listener) => {
+            this.listeners.add(listener);
+            return () => {
+                this.listeners.delete(listener);
+            };
+        },
+        () => this.owners,
+    );
 
     // #endregion
 
     // #region Actions - Aim
 
-    /** Records the aimed insertion slot for `windowId`, or null when the lift aims elsewhere. */
-    public set(index: number | null, windowId: string): void {
-        if (index === this.aimed.index && (index === null || windowId === this.aimed.windowId)) return;
-        this.aimed = { windowId: index === null ? null : windowId, index };
-        for (const listener of this.listeners) listener();
+    /** Follows a sidebar for its mounted lifetime, without holding a separate copy of its aim. */
+    public attach(windowId: string, index: () => number | null): () => void {
+        this.owners.set(windowId, index);
+        this.changed();
+        return () => {
+            if (this.owners.get(windowId) !== index) return;
+            this.owners.delete(windowId);
+            this.changed();
+        };
     }
 
-    /** The slot a lift in `windowId` would join its cards at, or null. */
+    /** The slot a living lift in `windowId` would join its cards at, or null. */
     public indexFor(windowId: string): number | null {
-        const current = this.readAimed.current;
-        return current.windowId === windowId ? current.index : null;
+        return this.ownership.current.get(windowId)?.() ?? null;
+    }
+
+    /** Publishes only a change of owner. Each sidebar memoizes its own slot. */
+    private changed(): void {
+        for (const listener of this.listeners) listener();
     }
 
     /**
