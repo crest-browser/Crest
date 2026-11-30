@@ -36,20 +36,24 @@ final class BrowserPagePoolTests: XCTestCase {
 
         present(pool, tab: firstTab.id, in: firstSpace.id)
         let firstPage = try XCTUnwrap(pool.activePage)
-        let firstStore = firstPage.webView.configuration.websiteDataStore
+        let configuration = firstPage.webView.configuration
+        let firstStore = configuration.websiteDataStore
+        let scriptSources = configuration.userContentController.userScripts.map(\.source)
 
         XCTAssertFalse(firstStore.isPersistent)
         XCTAssertNil(firstStore.identifier)
+        XCTAssertFalse(firstPage.isCredentialAccessEnabled)
+        XCTAssertFalse(scriptSources.contains(BrowserCredentialContentBridge.source))
         if #available(macOS 15.4, *) {
-            XCTAssertNil(firstPage.webView.configuration.webExtensionController)
+            XCTAssertNil(configuration.webExtensionController)
         }
         // The order the page installs its scripts in is not the contract.
         XCTAssertEqual(
-            firstPage.webView.configuration.userContentController.userScripts
-                .map(\.source).sorted(),
+            scriptSources.sorted(),
             [
                 BrowserPictureInPictureScript.source,
                 WebKitMediaActivityBridge.source,
+                BrowserFirstPaintContentBridge.source,
                 BrowserLinkHoverContentBridge.source,
                 BrowserLinkDragContentBridge.source,
                 BrowserLinkContextContentBridge.source,
