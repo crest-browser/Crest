@@ -14,7 +14,7 @@ import { extensions } from "../extensions";
 import { pageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/tab-pictures";
 import { coreState } from "../use-core";
-import { blockedPopups } from "./blocked-popups";
+import { blockedPopups } from "./BlockedPopups";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
