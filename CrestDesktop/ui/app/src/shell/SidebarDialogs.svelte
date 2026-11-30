@@ -1,14 +1,9 @@
-<script lang="ts" module>
-    import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
-
-    /** Motion's own fade, which the backdrop came and went on: 0.3 s on its default curve. */
-    const fading = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
-</script>
-
 <script lang="ts">
     import type { Session } from "../boot";
     import { presence } from "../motion";
+    import { DefaultMotion } from "./DefaultMotion";
     import RenamePinnedTab from "./RenamePinnedTab.svelte";
+    import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";
 
     /**
      * The sidebar's dialog over the page, renaming a pinned tab, its backdrop fading in as it comes
@@ -24,17 +19,19 @@
         dialog: SidebarDialog | null;
         onDone: () => void;
     } = $props();
+
+    const shown = $derived(dialog ? [{ key: "sidebar-dialog", dialog }] : []);
 </script>
 
-{#each dialog ? [dialog] : [] as shown ("sidebar-dialog")}
+{#each shown as entry (entry.key)}
     <div
         class="sheet-backdrop"
-        in:presence|global={{ pose: { opacity: 0 }, timing: fading }}
-        out:presence|global={{ pose: { opacity: 0 }, timing: fading }}
+        in:presence|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
+        out:presence|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
     >
         <!-- Another tab's rename starts from its own title. -->
-        {#key shown.tab.id}
-            <RenamePinnedTab {session} spaceId={shown.spaceId} tab={shown.tab} {onDone} />
+        {#key entry.dialog.tab.id}
+            <RenamePinnedTab {session} spaceId={entry.dialog.spaceId} tab={entry.dialog.tab} {onDone} />
         {/key}
     </div>
 {/each}

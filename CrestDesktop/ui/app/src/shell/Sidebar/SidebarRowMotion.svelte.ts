@@ -5,7 +5,7 @@ import { motion } from "@crest/design";
 import type { Session } from "../../boot";
 import { reducesMotion, timed } from "../../motion";
 import { useCoreVersion } from "../../use-core";
-import { rowPlacement } from "../sidebar-layout";
+import { SidebarLayout } from "../SidebarLayout";
 import type { SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftGeometry } from "./SidebarLiftGeometry";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
@@ -42,7 +42,7 @@ export class SidebarRowMotion {
 
     /** Describes the row's indent in its folder or split as a style attribute. */
     public static placement(depth: number, inSplit: boolean): string {
-        return Object.entries(rowPlacement(depth, inSplit))
+        return Object.entries(SidebarLayout.rowPlacement(depth, inSplit))
             .map(([name, value]) => `${name}: ${value}`)
             .join("; ");
     }

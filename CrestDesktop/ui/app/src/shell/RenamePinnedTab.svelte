@@ -1,9 +1,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { RenameTab, type TabState } from "@crest/contracts";
+    import type { TabState } from "@crest/contracts";
 
     import type { Session } from "../boot";
+    import { PinnedTabRenameModel } from "./PinnedTabRenameModel.svelte";
     import { Sheet } from "./prompts/PromptSheet";
 
     /** A pinned tile has no room for a field, so its rename asks in a dialog, as the Mac's does. */
@@ -19,24 +20,30 @@
         onDone: () => void;
     } = $props();
 
-    let title = $state(untrack(() => tab.displayTitle));
+    const model = new PinnedTabRenameModel(
+        untrack(() => session),
+        untrack(() => spaceId),
+        untrack(() => tab),
+        {
+            done() {
+                onDone();
+            },
+        },
+    );
 </script>
 
 <Sheet
-    title="Rename Tab"
-    primary="Rename"
-    secondary="Cancel"
-    onPrimary={() => {
-        void session.core.sendQuietly(RenameTab({ workspaceId: session.workspaceId, spaceId, tabId: tab.id, title }));
-        onDone();
-    }}
-    onEscape={onDone}
+    title={model.heading}
+    primary={model.confirmLabel}
+    secondary={model.cancelLabel}
+    onPrimary={() => model.commit()}
+    onEscape={() => model.cancel()}
 >
     <input
         class="sheet-field"
-        placeholder="Tab Name"
-        aria-label="Tab Name"
-        bind:value={title}
+        placeholder={model.fieldLabel}
+        aria-label={model.fieldLabel}
+        bind:value={model.title}
         onfocusin={(event) => event.currentTarget.select()}
         data-autofocus="true"
     />

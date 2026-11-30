@@ -45,7 +45,7 @@
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { coreState } from "../../use-core";
     import { previewHandlers } from "../preview-state.svelte";
-    import { rowIconSize } from "../sidebar-layout";
+    import { SidebarLayout } from "../SidebarLayout";
     import RenameField from "./RenameField.svelte";
     import { SidebarItem } from "./SidebarItem";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
@@ -108,7 +108,7 @@
     {#if selected}
         <span class="row-selection"></span>
     {/if}
-    <TabIcon {session} {tab} {pageId} size={rowIconSize * session.appearance.current.tabContentScale} />
+    <TabIcon {session} {tab} {pageId} size={SidebarLayout.rowIconSize * session.appearance.current.tabContentScale} />
     {#if renaming}
         <RenameField initial={tab.displayTitle} placeholder="Tab Name" onDone={onRenamed} />
     {:else}

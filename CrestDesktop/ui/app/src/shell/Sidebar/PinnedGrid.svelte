@@ -2,7 +2,7 @@
     import type { Snippet } from "svelte";
 
     import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-    import { pinColumns } from "../sidebar-layout";
+    import { SidebarLayout } from "../SidebarLayout";
 
     /**
      * The pinned tiles in the Mac's PinnedTabGridLayout: at most four to a row,
@@ -27,7 +27,7 @@
 
     let width = $state(0);
     const columns = $derived(
-        pinColumns(
+        SidebarLayout.pinColumns(
             count,
             width,
             appearance.current.tabSize,
