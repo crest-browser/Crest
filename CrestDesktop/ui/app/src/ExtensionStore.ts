@@ -22,8 +22,8 @@ import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import { Listeners } from "./core/Listeners";
 import { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
-import { failureNotice, notices } from "./notices";
 import type { Session } from "./Session";
+import { WindowNotices } from "./WindowNotices";
 
 // #region Types
 
@@ -247,7 +247,7 @@ export class ExtensionStore extends EnginePresentationResponder<Session> {
 
     /** Reports the refusal to change an extension in the core's words. */
     public reportRefusal(error: CoreRejection): void {
-        notices.post(failureNotice(messageOfRejection(error.rejection) ?? ToastNotice.unavailable.text));
+        WindowNotices.shared.postFailure(messageOfRejection(error.rejection) ?? ToastNotice.unavailable.text);
     }
 
     private async send(session: Session, intent: Intent, reportsRefusal = true): Promise<boolean> {

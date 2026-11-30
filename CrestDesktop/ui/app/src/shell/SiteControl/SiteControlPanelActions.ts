@@ -9,9 +9,9 @@ import {
     visitSiteControlButton,
 } from "@crest/contracts";
 
-import { notices } from "../../notices";
 import type { Session } from "../../Session";
 import { WindowSettings } from "../../settings/WindowSettings";
+import { WindowNotices } from "../../WindowNotices";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
@@ -65,7 +65,7 @@ export class SiteControlPanelActions {
         const cleared = await new SiteDataAnswers(core).deletion(requestId);
         const action = new AcceptedSiteAction(core, target);
         await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: true }));
-        notices.post({
+        WindowNotices.shared.post({
             message: (cleared ? category.clearedTitle : category.failedTitle) ?? category.title,
             symbol: cleared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill",
         });

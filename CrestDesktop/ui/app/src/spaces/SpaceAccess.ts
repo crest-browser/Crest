@@ -10,8 +10,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import { failureNotice, notices } from "../notices";
 import type { Session } from "../Session";
+import { WindowNotices } from "../WindowNotices";
 import { SpaceInactivityLock } from "./SpaceInactivityLock";
 import { SpaceUnlockRejection } from "./SpaceUnlockRejection";
 import { SpaceVerification } from "./SpaceVerification";
@@ -116,7 +116,7 @@ export class SpaceAccess {
             if (authenticated) {
                 const message =
                     relockedMessage ?? this.format.format(SpaceQuestionLabel.spaceRelocked.text, [space.settings.name]);
-                notices.post(failureNotice(message));
+                WindowNotices.shared.postFailure(message);
             }
             return false;
         }

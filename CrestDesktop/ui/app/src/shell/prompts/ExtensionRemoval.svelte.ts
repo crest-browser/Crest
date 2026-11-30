@@ -8,8 +8,8 @@ import {
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import { type ExtensionRemoval as AskedRemoval, extensions } from "../../extensions";
-import { failureNotice, notices } from "../../notices";
 import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
 import { type PromptPlaceLists, PromptPlacement } from "./PromptPlacement";
 import type { PromptQuestion } from "./PromptQuestion";
 import type { WindowPrompts } from "./WindowPrompts.svelte";
@@ -113,7 +113,7 @@ export class ExtensionRemoval {
     /** Posts the core's refusal, then puts the removal away. */
     private putAwayRefused(refusal: Rejection | null): void {
         if (!refusal || !this.asked) return;
-        notices.post(failureNotice(messageOfRejection(refusal) ?? ToastNotice.unavailable.text));
+        WindowNotices.shared.postFailure(messageOfRejection(refusal) ?? ToastNotice.unavailable.text);
         extensions.settleRemoval(this.session, false);
     }
 

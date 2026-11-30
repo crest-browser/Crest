@@ -3,7 +3,6 @@ import { messageOfRejection, type PlatformActionPerformer } from "@crest/contrac
 
 import type { Downloads } from "../Downloads.svelte";
 import type { extensions as windowExtensions } from "../extensions";
-import { failureNotice, notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
@@ -11,6 +10,7 @@ import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
+import { WindowNotices } from "../WindowNotices";
 import { DocumentFocus } from "./DocumentFocus";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
@@ -177,7 +177,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        notices.post(failureNotice(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained));
+        WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? WindowActionPerformer.unexplained);
     }
 
     // #endregion

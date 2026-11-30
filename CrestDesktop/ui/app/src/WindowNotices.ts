@@ -69,8 +69,8 @@ export class WindowNotices {
     }
 
     /** An action that could not run, with `reason` saying why. */
-    public failure(reason: string): WindowNotice {
-        return { message: reason, symbol: "exclamationmark.triangle.fill" };
+    public postFailure(reason: string): void {
+        this.post({ message: reason, symbol: "exclamationmark.triangle.fill" });
     }
 
     // #endregion

@@ -1,7 +1,7 @@
 import { type CopiedLink, ToastNotice } from "@crest/contracts";
 import { CoreStatus, type ShellTransport } from "@crest/core-client";
 
-import { notices } from "./notices";
+import { WindowNotices } from "./WindowNotices";
 
 /**
  * The clipboard a window copies to, and the notice that says so, as the
@@ -48,7 +48,7 @@ export class WindowClipboard {
     private copy(text: string, notice: ToastNotice): void {
         void this.write(text).then((written) => {
             // A clipboard that refused the text says nothing was copied, as the notice would claim.
-            if (written) notices.post({ message: notice.text, symbol: notice.symbol });
+            if (written) WindowNotices.shared.post({ message: notice.text, symbol: notice.symbol });
         });
     }
 

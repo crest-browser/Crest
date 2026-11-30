@@ -3,9 +3,9 @@ import { untrack } from "svelte";
 import { type ExtensionAction, ExtensionActionLabel, PageExtensions, PinnedExtensions } from "@crest/contracts";
 
 import { extensions } from "../../extensions";
-import { notices } from "../../notices";
 import { reader } from "../../reactive";
 import type { Session } from "../../Session";
+import { WindowNotices } from "../../WindowNotices";
 
 // #region Types
 
@@ -147,7 +147,7 @@ export class ExtensionActions {
     }
 
     private needsPage(): void {
-        notices.post({ message: ExtensionActionLabel.needsPage.text, symbol: "puzzlepiece.extension" });
+        WindowNotices.shared.post({ message: ExtensionActionLabel.needsPage.text, symbol: "puzzlepiece.extension" });
     }
 
     // #endregion

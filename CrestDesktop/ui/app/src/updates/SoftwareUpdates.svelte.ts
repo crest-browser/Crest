@@ -13,8 +13,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, type CrestCore, type ShellTransport, type ShellUpdateSettings } from "@crest/core-client";
 
-import { notices } from "../notices";
 import type { Choice } from "../settings/controls";
+import { WindowNotices } from "../WindowNotices";
 import { Appcast, type UpdateRelease } from "./Appcast";
 import { UpdateFeed } from "./UpdateFeed";
 import { UpdatePhase } from "./UpdatePhase";
@@ -262,7 +262,7 @@ export class SoftwareUpdates {
         this.current = UpdatePhase.available(release, channel);
         if (automatic && !this.announced.has(release.build)) {
             this.announced.add(release.build);
-            notices.post({
+            WindowNotices.shared.post({
                 message: SoftwareUpdates.textFormat.format(ToastNotice.updateAvailable.text, [release.version]),
                 symbol: ToastNotice.updateAvailable.symbol,
             });

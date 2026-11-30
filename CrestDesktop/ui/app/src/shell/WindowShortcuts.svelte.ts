@@ -5,11 +5,11 @@ import type { ShellShortcut } from "@crest/core-client";
 
 import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
-import { notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { coreState } from "../use-core";
+import { WindowNotices } from "../WindowNotices";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
 import type { WindowCommands } from "./WindowCommands";
@@ -154,7 +154,7 @@ export class WindowShortcuts {
             return (): void => {
                 shell.onShortcut = undefined;
                 shell.onPageKept = undefined;
-                notices.dismiss(WindowShortcuts.pressAgainKey);
+                WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);
             };
         }
         const onKey = (event: KeyboardEvent): void => this.pressed(event);
@@ -193,10 +193,10 @@ export class WindowShortcuts {
     private pageKept(name: string | null): void {
         const binding = name ? this.bindings.find((candidate) => candidate.command.name === name) : undefined;
         if (!binding?.keys) {
-            notices.dismiss(WindowShortcuts.pressAgainKey);
+            WindowNotices.shared.dismiss(WindowShortcuts.pressAgainKey);
             return;
         }
-        notices.post({
+        WindowNotices.shared.post({
             message: `Press ${new ShortcutKeys(binding.keys).text} Again to ${binding.command.title}`,
             symbol: "keyboard",
             key: WindowShortcuts.pressAgainKey,

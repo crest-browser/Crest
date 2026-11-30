@@ -13,10 +13,10 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import heraldryCredits from "../../../../../CrestShared/Resources/HeraldicArtworkCredits.txt?raw";
-import { failureNotice, notices } from "../notices";
 import type { Session } from "../Session";
 import type { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { useCoreVersion } from "../use-core";
+import { WindowNotices } from "../WindowNotices";
 import { unlockSpace } from "./space-access";
 import { SpaceDeletionQuestion } from "./SpaceDeletionQuestion.svelte";
 import { SpaceErasure } from "./SpaceErasure";
@@ -190,7 +190,7 @@ export class SpaceQuestions {
             if (change.updateNotice !== null) this.showUpdateNoticeIfDue(change.updateNotice);
         } catch (error: unknown) {
             const reason = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
-            notices.post(failureNotice(reason ?? "Crest couldn’t change the Space’s group."));
+            WindowNotices.shared.postFailure(reason ?? "Crest couldn’t change the Space’s group.");
         }
     }
 
@@ -205,10 +205,8 @@ export class SpaceQuestions {
                     : error instanceof Error
                       ? error.message
                       : null;
-            notices.post(
-                failureNotice(
-                    `${reason ?? "Crest couldn’t delete the Space."} The Space was kept so you can try again.`,
-                ),
+            WindowNotices.shared.postFailure(
+                `${reason ?? "Crest couldn’t delete the Space."} The Space was kept so you can try again.`,
             );
         }
     }
@@ -220,7 +218,7 @@ export class SpaceQuestions {
         try {
             await this.session.core.send(action.intent);
         } catch {
-            notices.post(failureNotice(action.failureMessage));
+            WindowNotices.shared.postFailure(action.failureMessage);
         }
     }
 
@@ -239,7 +237,7 @@ export class SpaceQuestions {
         } catch {
             return;
         }
-        notices.post({ message, symbol: "arrow.down.circle" });
+        WindowNotices.shared.post({ message, symbol: "arrow.down.circle" });
     }
 
     private space(spaceId: string): SpaceState | undefined {

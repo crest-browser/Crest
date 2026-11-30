@@ -1,7 +1,7 @@
 import { ZoomPage } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import { notices } from "../notices";
+import { WindowNotices } from "../WindowNotices";
 
 /**
  * The zoom each page this window shows was last set to, as the Mac's
@@ -51,7 +51,7 @@ export class PageZoom {
     private applied(pageId: string, factor: number, percent: number): void {
         this.factors.set(pageId, factor);
         const label = `${percent}%`;
-        notices.post({
+        WindowNotices.shared.post({
             message: label,
             symbol: "textformat.size",
             key: PageZoom.noticeKey,

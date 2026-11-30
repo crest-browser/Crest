@@ -1,9 +1,9 @@
 import type * as Actions from "@crest/contracts";
 import { GuideLabel, messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
-import { failureNotice, notices } from "../notices";
 import type { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
+import { WindowNotices } from "../WindowNotices";
 
 /**
  * Performs what the core asks of Getting Started's practice window, as the
@@ -111,7 +111,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
     }
 
     public showRejectionNotice(action: Actions.ShowRejectionNotice): void {
-        notices.post(failureNotice(messageOfRejection(action.rejection) ?? GuideLabel.unexplainedFailure.text));
+        WindowNotices.shared.postFailure(messageOfRejection(action.rejection) ?? GuideLabel.unexplainedFailure.text);
     }
 
     // #endregion
