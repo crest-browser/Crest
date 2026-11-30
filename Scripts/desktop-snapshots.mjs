@@ -2265,6 +2265,7 @@ class SceneCatalog {
         list.push(...this.cardsSidebarMotionScenes());
         list.push(...this.settingsEditorControlScenes());
         list.push(...this.bootSettingsAndNoticeScenes());
+        list.push(...this.browserWindowScenes());
         return list;
     }
 
@@ -7677,6 +7678,10 @@ class SceneCatalog {
                 if (failure) throw new Error(`Interface failed to boot: ${failure}`);
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
+                await page.waitForCondition(
+                    `Boolean((${this.sidebarTabLocator(alpha.host)})?.querySelector('img.tab-icon[src^="blob:"]'))`,
+                    10_000, "the fixture tab's decoded icon",
+                );
                 await hold(page);
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlComma);
@@ -9724,6 +9729,10 @@ class SceneCatalog {
                 let frame = { maximized: false, fullscreen: false, active: true };
                 const shellStub = {
                     get frame() { return frame; },
+                    setFrame(next) {
+                        frame = { ...frame, ...next };
+                        for (const listener of listeners) listener();
+                    },
                     subscribeFrame(listener) {
                         listeners.add(listener);
                         return () => listeners.delete(listener);
@@ -10074,6 +10083,8 @@ class SceneCatalog {
                         Boolean(document.querySelector('.space-page:not([aria-hidden]) .tab-row.unloaded'))`,
                     "unloaded tab and clear page card",
                 );
+                // Include the neighbour the pager prepares after it has rested.
+                await page.waitForSelector('.space-content-page[aria-hidden="true"][inert]');
             }),
 
             new Scene("c2-page-card-unloaded-dark", ColorScheme.dark, async (page) => {
@@ -10202,6 +10213,36 @@ class SceneCatalog {
                     `document.documentElement.dataset.appearance === "dark" && Boolean(document.querySelector(".flying-file"))`,
                     "download flight dark mode",
                 );
+            }),
+
+            ...[
+                ["maximized", { maximized: true, fullscreen: false }, true],
+                ["fullscreen", { maximized: false, fullscreen: true }, true],
+                ["restored", { maximized: false, fullscreen: false }, false],
+            ].map(([name, frame, cornerless]) =>
+                new Scene(`window-frame-${name}`, ColorScheme.light, async (page) => {
+                    await page.evaluate(`window.__c2ShellSession.shell.setFrame(${JSON.stringify(frame)})`);
+                    await page.waitForCondition(
+                        `document.querySelector(".browser-window").classList.contains("cornerless") === ${cornerless}`,
+                        5000, `${name} window frame`,
+                    );
+                }),
+            ),
+
+            new Scene("window-close-request", ColorScheme.light, async (page) => {
+                const command = await page.evaluate(`(() => {
+                    const shell = window.__c2ShellSession.shell;
+                    const original = shell.window;
+                    let request;
+                    shell.window = async (action) => { request = action; };
+                    try {
+                        document.querySelector(".window-control.close").click();
+                        return request;
+                    } finally {
+                        shell.window = original;
+                    }
+                })()`);
+                if (command !== "requestClose") throw Error("The close button did not reach the shell.");
             }),
 
             new Scene("c2-window-controls-hover-light", ColorScheme.light, async (page) => {
@@ -10985,6 +11026,142 @@ class SceneCatalog {
                 await noNotice(page);
             }),
         ];
+    }
+
+    /** Exercises window shortcut routing from its three keyboard contexts. */
+    browserWindowScenes() {
+        const light = ColorScheme.light;
+        const { url, host } = OfflineFixtures.pages[0];
+        const frame = ".space-content-page.live .page-column.focused .page-frame";
+        const search = ".space-content-page.live .find-bar .find-field";
+        const sidebarButton = 'button[aria-label="Space Actions"]';
+        const paletteInput = '[role="dialog"][aria-label="Command Palette"] input';
+        const focus = (page, selector) =>
+            page.evaluate(`document.querySelector(${JSON.stringify(selector)}).focus()`);
+        const pageFocused = (page) =>
+            page.waitForCondition(
+                `document.activeElement?.matches(${JSON.stringify(frame)})`, 5000, "shown page focused",
+            );
+        const docked = (page) => page.waitForSelector(".browser-window.sidebar-docked");
+        const collapsed = (page) => page.waitForSelector(".browser-window.sidebar-collapsed");
+        const keysFrom = (name, arrange, target) => [
+            new Scene(`window-location-from-${name}`, light, async (page) => {
+                await arrange(page);
+                await focus(page, target);
+                await this.verifyWindowShortcutRouting(page, target);
+                if (target === frame) {
+                    // The dev page is an iframe. Deliver the key where a hosted page's shell would.
+                    await page.evaluate(`document.querySelector(${JSON.stringify(frame)}).dispatchEvent(
+                        new KeyboardEvent("keydown", { key: "l", code: "KeyL", keyCode: 76, ctrlKey: true, bubbles: true })
+                    )`);
+                } else {
+                    await page.press(KeySpec.ctrlL);
+                }
+                await page.waitForSelector(paletteInput);
+            }),
+            new Scene(`window-location-closed-from-${name}`, light, async (page) => {
+                await this.dismissPalette(page);
+                await pageFocused(page);
+                if (name === "text") {
+                    await focus(page, search);
+                    await this.dismissFindBar(page);
+                }
+            }),
+        ];
+        const noPreparation = async () => {};
+        return [
+            new Scene("window-frame-unhosted", light, async (page) => {
+                await this.restartInterface(page, []);
+                await this.openFixtureTab(page, url, host);
+                await page.waitForSelector(".browser-window.cornerless");
+                await docked(page);
+            }),
+            ...keysFrom("page", noPreparation, frame),
+            ...keysFrom("sidebar", noPreparation, sidebarButton),
+            ...keysFrom("text", async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlF);
+                await page.waitForSelector(search);
+            }, search),
+            new Scene("window-sidebar-hidden-from-sidebar", light, async (page) => {
+                await focus(page, sidebarButton);
+                await page.press(KeySpec.ctrlS);
+                await collapsed(page);
+            }),
+            new Scene("window-sidebar-floats-over-page", light, async (page) => {
+                await page.pointAt('document.querySelector(".sidebar-edge:not(.inset)")', "sidebar edge");
+                await page.waitForSelector(".browser-window.sidebar-floating");
+            }),
+            new Scene("window-sidebar-dismissed-over-page", light, async (page) => {
+                await page.pointAt('document.querySelector(".sidebar-retreat-zone")', "page outside the sidebar");
+                await collapsed(page);
+            }),
+            new Scene("window-sidebar-restored", light, async (page) => {
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlS);
+                await docked(page);
+            }),
+        ];
+    }
+
+    /** Delivers every current binding in this focus context while leaving the command's own state alone. */
+    async verifyWindowShortcutRouting(page, selector) {
+        const group = "window-shortcut-routing";
+        try {
+            const prototype = await page.client.send("Runtime.evaluate", {
+                expression: "Object.prototype", objectGroup: group,
+            });
+            const { objects } = await page.client.send("Runtime.queryObjects", {
+                prototypeObjectId: prototype.result.objectId, objectGroup: group,
+            });
+            const { exceptionDetails } = await page.client.send("Runtime.callFunctionOn", {
+                objectId: objects.objectId,
+                functionDeclaration: `function () {
+                    const target = document.querySelector(${JSON.stringify(selector)});
+                    if (target !== document.activeElement) throw new Error("The shortcut source does not have focus.");
+                    const shortcuts = this.find((candidate) => {
+                        try {
+                            return Array.isArray(candidate?.table) && typeof candidate.pressed === "function"
+                                && typeof candidate.ran === "function";
+                        } catch {
+                            return false;
+                        }
+                    });
+                    if (!shortcuts?.table.length) throw new Error("The window's shortcuts are missing.");
+                    const firstBindingFor = new Map();
+                    for (const binding of shortcuts.table) {
+                        const keys = [binding.key, binding.control, binding.shift, binding.alt].join();
+                        if (!firstBindingFor.has(keys)) firstBindingFor.set(keys, binding);
+                    }
+                    const original = shortcuts.ran;
+                    let ran;
+                    shortcuts.ran = (name) => { ran = name; };
+                    try {
+                        for (const binding of firstBindingFor.values()) {
+                            ran = undefined;
+                            const event = new KeyboardEvent("keydown", {
+                                keyCode: binding.key, ctrlKey: binding.control, shiftKey: binding.shift,
+                                altKey: binding.alt, bubbles: true, cancelable: true,
+                            });
+                            target.dispatchEvent(event);
+                            const yields = binding.yieldsToText && target instanceof HTMLInputElement;
+                            if (ran !== (yields ? undefined : binding.command) || event.defaultPrevented === yields) {
+                                throw new Error("Unexpected shortcut dispatch for " + binding.command);
+                            }
+                        }
+                    } finally {
+                        shortcuts.ran = original;
+                    }
+                }`,
+                objectGroup: group,
+                returnByValue: true,
+            });
+            if (exceptionDetails) {
+                throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text);
+            }
+        } finally {
+            await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
+        }
     }
 
     // #endregion
