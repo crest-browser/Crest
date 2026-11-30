@@ -39447,7 +39447,7 @@ struct SitePermission: Hashable, Sendable {
         isAskedBySystem: true,
         followsAppSettings: false,
         components: [],
-        platforms: [DevicePlatform.desktop]
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows]
     )
     static let automaticPictureInPicture = SitePermission(
         tag: 9,
