@@ -7,11 +7,11 @@ import {
     LaunchWindows,
     OpenWorkspace,
     WorkspaceKind,
-    type WorkspaceOpened,
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
 import type { HeldLaunch } from "../boot";
+import { OpenedWorkspace } from "../core/OpenedWorkspace";
 
 /**
  * The workspace a window outside Crest's Chromium opens, chosen by a flag on
@@ -20,9 +20,6 @@ import type { HeldLaunch } from "../boot";
  */
 export class DevelopmentWorkspace {
     // #region Static Variables
-
-    /** The change that says the core opened a workspace, with its session. */
-    private static readonly opened: WorkspaceOpened["$kind"] = "WorkspaceOpened";
 
     /**
      * The launch an installed Crest makes, forced into first-run Setup, as
@@ -128,8 +125,8 @@ export class DevelopmentWorkspace {
      * once its session has seeded the persistent one.
      */
     private static async seededWithPractice(core: CrestCore): Promise<readonly Change[]> {
-        const practice = (await core.send(OpenWorkspace({ kind: WorkspaceKind.practice, seed: null }))).find(
-            (change): change is WorkspaceOpened => change.$kind === DevelopmentWorkspace.opened,
+        const practice = new OpenedWorkspace().firstIn(
+            await core.send(OpenWorkspace({ kind: WorkspaceKind.practice, seed: null })),
         );
         if (!practice) throw new Error("The core opened no practice workspace to seed the development workspace.");
         await core.send(CloseWorkspace({ workspaceId: practice.workspaceId }));

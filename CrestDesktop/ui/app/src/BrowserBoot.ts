@@ -17,7 +17,6 @@ import {
     type LaunchWindowPlan,
     LaunchWindows,
     LookTiles,
-    NoStoredSession,
     OpenWindow,
     OpenWorkspace,
     ReleasePage,
@@ -43,12 +42,14 @@ import { WindowAppearance } from "./appearance/WindowAppearance.svelte";
 import { ComparisonGuests } from "./comparison/ComparisonGuests";
 import { AnswerRefreshCheck } from "./core/AnswerRefreshCheck";
 import { HeldAnswer } from "./core/HeldAnswer.svelte";
+import { OpenedWorkspace } from "./core/OpenedWorkspace";
 import { AnswerDelay } from "./dev-engine/AnswerDelay";
 import { DevelopmentWorkspace } from "./dev-engine/DevelopmentWorkspace";
 import { DevEngine } from "./dev-engine/DevEngine";
 import type { ExtensionSnapshotFixture } from "./dev-engine/ExtensionSnapshotFixture";
 import { FilterListUpdater } from "./FilterListUpdater";
 import { PracticeSession } from "./guide/PracticeSession.svelte";
+import { LaunchSessionRejection } from "./LaunchSessionRejection";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { touchpadPhases } from "./spaces/space-pager";
@@ -114,7 +115,7 @@ export class BrowserBoot {
     private static readonly comparisonHost: string = "crest-comparison";
 
     /** The empty-session refusal, which has no structural fields or generated visitor. */
-    private static readonly noStoredSession = NoStoredSession().$kind;
+    private static readonly noStoredSession = new LaunchSessionRejection();
 
     /** What Chromium does in Crest, as the Mac registers it, less what Windows cannot back yet. */
     private static readonly chromiumCapabilities = [
@@ -275,7 +276,7 @@ export class BrowserBoot {
             );
         }
         const { changes: opened, created } = await (development?.open(core) ?? this.openWorkspace(core, workspaceKind));
-        const workspace = opened.find((change) => "session" in change && "workspaceId" in change);
+        const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
         // Only a session this launch had to create meets first-run Setup: Windows
         // had no Setup before, so a session it already kept counts as set up. The
@@ -527,7 +528,7 @@ export class BrowserBoot {
         try {
             return { changes: await core.send(OpenWorkspace({ kind, seed: null })), created: false };
         } catch (error) {
-            if (!(error instanceof CoreRejection) || error.rejection.$kind !== BrowserBoot.noStoredSession) throw error;
+            if (!(error instanceof CoreRejection) || !BrowserBoot.noStoredSession.respond(error.rejection)) throw error;
             await core.send(
                 AdoptLegacySession({
                     installed: { core: null, wholeGraph: null, history: [], journal: null },
