@@ -93,7 +93,7 @@ export class WindowQuestions {
 
     /** Shows `question`, in place of any question showing. */
     public ask(question: WindowQuestion): void {
-        this.transfer(question);
+        if (!question.isMoot) this.transfer(question);
         this.asked = question;
     }
 

@@ -15,7 +15,7 @@ public sealed partial class BrowserContractsTests {
     private static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid First, Guid Second,
         Guid FirstProfile, Guid SecondProfile) ExtensionHost(DevicePlatform? platform = null, string? copyName = null) {
         var session = TwoSpaceSession();
-        if (copyName is not null) session["spaces"]![1]!["settings"]!["name"] = copyName;
+        if (copyName is not null) session["spaces"]![1]!["name"] = copyName;
         var app = platform is null ? new CrestApp() : new CrestApp(new AppConfiguration(null, platform));
         var binding = new RecordingEngine();
         var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,

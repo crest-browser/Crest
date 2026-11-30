@@ -84,7 +84,7 @@ export abstract class WindowQuestion extends SheetQuestion {
     // #region Actions - Sheet
 
     public view(questions: WindowQuestions): QuestionView {
-        return QuestionView.of(this, QuestionSheet, { question: this, questions });
+        return QuestionView.of(questions.presentationKey, QuestionSheet, { question: this, questions });
     }
 
     /** The button Return should press, which is the confirm button, or Cancel where going ahead is destructive, as the Mac's alerts make Cancel the default then. */

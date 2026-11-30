@@ -1,3 +1,4 @@
+import { PointerPress } from "../../core/PointerPress";
 import { PromptForm } from "./PromptForm";
 
 /**
@@ -10,6 +11,8 @@ import { PromptForm } from "./PromptForm";
 export class PermissionChoice extends PromptForm {
     // #region Variables
 
+    /** The in-progress press, kept only for this prompt. */
+    public readonly gesture = new PointerPress();
     private remembering: boolean;
 
     public override get remembers(): boolean {

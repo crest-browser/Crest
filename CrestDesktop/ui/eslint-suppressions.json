@@ -22,11 +22,8 @@
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
     },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
     "crest/thin-component": {
-      "count": 6
+      "count": 5
     }
   },
   "app/src/shell/WindowControls.svelte": {

@@ -68,7 +68,7 @@ export abstract class ChoiceQuestion extends SheetQuestion {
     }
 
     public view(questions: WindowQuestions): QuestionView {
-        return QuestionView.of(this.key, ChoiceSheet, { question: this, questions });
+        return QuestionView.of(questions.presentationKey, ChoiceSheet, { question: this, questions });
     }
 
     public focusTarget(sheet: HTMLElement): HTMLElement | null {

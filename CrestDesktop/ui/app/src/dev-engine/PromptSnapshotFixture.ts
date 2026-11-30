@@ -26,8 +26,8 @@ import {
     type SettleExtensionInstall,
     type SettlePermission,
     type SettleScriptDialog,
-    SitePermission,
     ShowSpace,
+    SitePermission,
     StoreInstallRequested,
     StoreRemovalRequested,
 } from "@crest/contracts";

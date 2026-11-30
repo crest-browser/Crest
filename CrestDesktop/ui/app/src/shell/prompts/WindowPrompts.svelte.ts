@@ -241,7 +241,7 @@ export class WindowPrompts implements PromptedQuestions {
         if (
             !core.state.prompts.has(promptId) ||
             !page?.tabId ||
-            page.windowId !== windowId ||
+            page.workspaceId !== this.session.workspaceId ||
             !window ||
             window.shownSpaceId !== page.spaceId
         )

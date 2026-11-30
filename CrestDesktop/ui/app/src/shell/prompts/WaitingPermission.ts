@@ -1,6 +1,5 @@
 import type { AnchoredPermissionPrompt, PromptMove } from "@crest/contracts";
 
-import { PointerPress } from "../../core/PointerPress";
 import type { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptButton } from "./PromptButton";
 import type { WindowPrompts } from "./WindowPrompts.svelte";
@@ -19,7 +18,6 @@ export class WaitingPermission {
 
     private readonly prompts: WindowPrompts;
     private readonly dismissal: PromptMove | null;
-    private readonly gesture = new PointerPress();
 
     /** The request, which the panel opens for once as it arrives. */
     public readonly promptId: string;
@@ -60,17 +58,17 @@ export class WaitingPermission {
 
     /** Starts a pointer gesture on this request's button. */
     public beginPress(event: PointerEvent): void {
-        this.gesture.begin(event);
+        this.choice.gesture.begin(event);
     }
 
     /** Answers only after the pointer releases over the same button for this request. */
     public finishPress(event: PointerEvent, button: PromptButton): void {
-        if (this.gesture.end(event)) button.press();
+        if (this.choice.gesture.end(event)) button.press();
     }
 
     /** Drops a canceled pointer gesture. */
     public cancelPress(): void {
-        this.gesture.cancel();
+        this.choice.gesture.cancel();
     }
 
     // #endregion

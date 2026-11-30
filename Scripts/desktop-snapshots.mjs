@@ -4826,6 +4826,14 @@ class SceneCatalog {
                 await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
                     5000, "the trigger dismissed the request with one unremembered denial");
             }),
+            new Scene("prompt-permission-outside-dismissed", ColorScheme.light, async (page) => {
+                const id = await raise(page, "camera", host, host);
+                await settled(page, ".site-control-panel");
+                await page.clickSelector(".page-column.focused .page-card");
+                await gone(page, ".site-control-panel");
+                await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
+                    5000, "an outside click dismissed the request with one unremembered denial");
+            }),
             new Scene("prompt-permission-fresh-pointer-only", ColorScheme.light, async (page) => {
                 const allow = `${permission} button[aria-label^="Allow"]`;
                 const first = await raise(page, "camera", host, host);
@@ -4939,12 +4947,15 @@ class SceneCatalog {
                 await page.type("crest-marker-user");
                 await page.press(KeySpec.tab);
                 await page.type("crest-marker-secret");
-                await page.callInSession(`(session) => {
+                await page.callInSession(`async (session) => {
                     const fixture = globalThis.crestPromptSnapshotFixture;
                     const fields = [...document.querySelectorAll(".sheet input")];
                     fixture.interruptSheet(session);
                     if (fields.some((field) => field.value.includes("crest-marker")))
                         throw new Error("The outgoing question still holds typed fields.");
+                    await new Promise(requestAnimationFrame);
+                    if (!document.querySelector('[data-answer="confirm"]'))
+                        throw new Error("The local question never took the sheet.");
                     fixture.resumeSheet(session);
                 }`);
                 await this.waitForPromptSurface(page, sheet);
@@ -4979,6 +4990,7 @@ class SceneCatalog {
                 await delay(550);
                 await page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
                     {key: "Enter", repeat: true, bubbles: true, cancelable: true}))`);
+                await page.waitUntilIdle();
                 if (await page.evaluate(fixture(`answered(${JSON.stringify(second)}, true)`)))
                     throw new Error("A repeated key or the previous click answered the next sheet.");
                 await page.press(KeySpec.enter, "\r");
@@ -5015,11 +5027,19 @@ class SceneCatalog {
                     if (!page) throw new Error("The split card's page is missing.");
                     return globalThis.crestPromptSnapshotFixture.camera(page.id, ${JSON.stringify(host)}, ${JSON.stringify(host)});
                 }`);
+                await page.waitForSelector(`.page-column.focused[data-tab-id="${first}"]`);
+                await this.waitForPromptSurface(page, `[data-prompt-id="${id}"]`);
+            }),
+            new Scene("prompt-permission-split-focus-away", ColorScheme.light, async (page) => {
+                const second = "a5100000-0000-4000-8000-000000000002";
+                const id = await page.evaluate(`document.querySelector(".site-permission-request")?.dataset.promptId`);
+                await page.clickSelector(`.page-column[data-tab-id="${second}"] .page-card`);
+                await page.waitForSelector(`.page-column.focused[data-tab-id="${second}"]`);
+                await gone(page, ".site-control-panel");
                 await page.waitUntilIdle();
-                if (await page.evaluate(`Boolean(document.querySelector(".site-permission-request"))`))
-                    throw new Error("The baseline focused the request's card.");
+                if ((await page.evaluate(fixture(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
+                    throw new Error("Focusing another split card answered the request.");
                 await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(id)})`));
-                await page.waitUntilIdle();
             }),
         ];
     }
@@ -5232,7 +5252,10 @@ class SceneCatalog {
             }),
             new Scene("prompt-extension-review-installed", ColorScheme.light, async (page) => {
                 await page.evaluate(fixture("extensionInstalled()"));
-                await page.waitUntilIdle();
+                await page.waitForSelector(`${review} button.primary`);
+                await page.waitForCondition(`document.querySelector(${JSON.stringify(review)})?.textContent.includes("is ready in")`,
+                    5000, "the completed install's result");
+                await shown(page);
             }),
             new Scene("prompt-extension-removal", ColorScheme.light, async (page) => {
                 // A review still showing that it finished is put away first, with its one button.
@@ -5259,9 +5282,13 @@ class SceneCatalog {
                 await inSession(page, `fixture.storeInstall(session, page.id, "c".repeat(32))`);
                 await shown(page);
                 await page.evaluate(fixture("extensionFailed()"));
-                await page.waitUntilIdle();
+                await page.waitForCondition(`document.querySelector(${JSON.stringify(review)})?.textContent.includes("Couldn’t download")`,
+                    5000, "the failed install's reason");
+                await shown(page);
             }),
             new Scene("prompt-extension-review-other-space", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the failed review acknowledged");
                 await inSession(page, `(async () => {
                     const { core, workspaceId, windowId } = session;
                     const spaceId = crypto.randomUUID();
@@ -5269,9 +5296,11 @@ class SceneCatalog {
                     await core.send({ $kind: "ShowSpace", windowId, spaceId: space.id });
                     await fixture.settingsInstall(session, spaceId, "d".repeat(32));
                 })()`);
-                await page.waitUntilIdle();
-                if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(review)}))`))
-                    throw new Error("Settings opened a review for a Space the window does not show.");
+                await shown(page);
+            }),
+            new Scene("prompt-extension-review-other-space-canceled", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the other Space's review canceled");
             }),
         ];
     }
