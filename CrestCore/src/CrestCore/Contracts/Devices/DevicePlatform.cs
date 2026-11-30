@@ -114,7 +114,8 @@ public sealed class DevicePlatform {
         defaultBrowserRequest: DefaultBrowserRequest.Direct,
         usesOptionKey: true,
         usesTouchGuide: false,
-        dragsSplitCards: true);
+        dragsSplitCards: true,
+        honorsOneTimePermissionDenials: false);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -224,7 +225,8 @@ public sealed class DevicePlatform {
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         usesOptionKey: true,
         usesTouchGuide: true,
-        dragsSplitCards: false);
+        dragsSplitCards: false,
+        honorsOneTimePermissionDenials: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -332,7 +334,8 @@ public sealed class DevicePlatform {
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         usesOptionKey: false,
         usesTouchGuide: false,
-        dragsSplitCards: false);
+        dragsSplitCards: false,
+        honorsOneTimePermissionDenials: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -906,6 +909,11 @@ public sealed class DevicePlatform {
     /// Apple presentations keep their own formatting. The core's own rule.
     internal bool ShowsFullPermissionOrigins { get; }
 
+    /// Keeps an unremembered denial one-time even if a persistent block was
+    /// saved while the request waited. True on Windows, which uses a one-time
+    /// denial to dismiss its request. The core's own rule.
+    internal bool HonorsOneTimePermissionDenials { get; }
+
     #endregion
 
     #region Constructors
@@ -944,7 +952,7 @@ public sealed class DevicePlatform {
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
-        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards) {
+        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards, bool honorsOneTimePermissionDenials) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -1056,6 +1064,7 @@ public sealed class DevicePlatform {
         UsesOptionKey = usesOptionKey;
         UsesTouchGuide = usesTouchGuide;
         DragsSplitCards = dragsSplitCards;
+        HonorsOneTimePermissionDenials = honorsOneTimePermissionDenials;
     }
 
     #endregion

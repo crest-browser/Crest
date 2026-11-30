@@ -1141,6 +1141,25 @@ public sealed partial class BrowserContractsTests {
             Assert.Single(desk.Binding.Commands.OfType<SettlePermission>()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ABlockSavedWhilePermissionWaitsDoesNotMakeDismissalRemembered(bool remembers) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var id = Guid.NewGuid();
+        var origin = new SiteOrigin("https", "example.com", 443);
+        desk.App.Report(desk.Engine, new PermissionRequested(id, desk.Shown, new PermissionQuestion(SitePermission.Camera, origin, origin)));
+        var surface = Assert.IsType<AnchoredPermissionPrompt>(Assert.Single(desk.Queue(desk.Window).Waiting).Surface);
+        desk.App.Send(new DecideSitePermission(desk.First, origin, SitePermission.Camera, Detail: null, SitePermissionDecision.DenyPersistently));
+        var answer = remembers
+            ? new AnswerWindowPrompt(desk.Window, new AnswerPermission(id, Grants: false, Remembers: true))
+            : Assert.IsType<AnswerWindowPrompt>(Assert.IsType<PromptCommitMove>(surface.Dismissal).Intent);
+        Assert.Empty(desk.App.Send(answer).OfType<SitePermissionsChanged>());
+        Assert.Equal(new SettlePermission(id, Grants: false, Remembers: remembers),
+            Assert.Single(desk.Binding.Commands.OfType<SettlePermission>()));
+        Assert.Equal(SitePermissionDecision.DenyPersistently, desk.App.Query(new SiteDecision(desk.First, origin, SitePermission.Camera, null)).Decision);
+    }
+
     /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.
     [Theory]
     [InlineData("windows", true)]
