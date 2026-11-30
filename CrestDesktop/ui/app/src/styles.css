@@ -4884,15 +4884,19 @@ embed.page-frame {
     z-index: auto;
 }
 
-/* The Mac's BrowserChromeWebStoreInstallView. The review's text and inner
-   surfaces take the alert's ink, even when the window has another scheme. */
+/* The Mac's BrowserChromeWebStoreInstallView. */
 .extension-review {
+    width: min(460px, 100%);
+    text-align: start;
+}
+
+/* The install review's text and inner surfaces take the alert's ink even
+   when the window has another scheme. */
+.window-dialog-layer .extension-review {
     --prompt-ink: var(--alert-ink);
     --prompt-ink-secondary: var(--alert-secondary);
     --alert-accent: rgb(var(--crest-accent-text-light));
     --alert-on-accent: var(--crest-cream);
-    width: min(460px, 100%);
-    text-align: start;
 }
 
 /* The review takes focus itself when it has no button to give it, so Escape
@@ -5072,12 +5076,12 @@ embed.page-frame {
     color: rgb(214 133 34);
 }
 
-.extension-review .sheet-button.primary:not(:disabled) {
+.window-dialog-layer .extension-review .sheet-button.primary:not(:disabled) {
     background: var(--alert-accent);
     color: var(--alert-on-accent);
 }
 
-.extension-review .sheet-button:disabled {
+.window-dialog-layer .extension-review .sheet-button:disabled {
     background: var(--alert-button);
     color: var(--alert-secondary);
     opacity: 1;
