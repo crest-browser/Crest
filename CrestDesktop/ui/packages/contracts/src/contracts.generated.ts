@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x00, 0x1d, 0x44, 0x13, 0xb4, 0x6a, 0xce, 0x23, 0x56, 0x10, 0x45, 0xf1, 0x07, 0xe2, 0x9d, 0x35, 0x24, 0x85, 0xf6, 0xfe, 0xd7, 0x49, 0xbb, 0x8e, 0x84, 0x0a, 0xf0, 0x91, 0x9c, 0x70, 0xa3, 0xf5);
+export const fingerprint = Uint8Array.of(0x4d, 0x1b, 0xaa, 0x5b, 0x8f, 0xa8, 0x14, 0x37, 0x66, 0x9a, 0x98, 0x70, 0xdb, 0x71, 0x1e, 0x1c, 0x51, 0x69, 0x1a, 0xe8, 0x3f, 0xc5, 0x03, 0xe5, 0x66, 0x44, 0xf0, 0xf6, 0x08, 0x6a, 0xb5, 0x21);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8008,6 +8008,24 @@ export const SitePermissionMenuAction = Object.freeze({
     },
 });
 
+/** A member of the core's `SpaceAccessLabel`. Its wire tag is its index in `all`. */
+export interface SpaceAccessLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SpaceAccessLabel_AuthenticationDenied: SpaceAccessLabel = Object.freeze({ tag: 0, name: "authenticationDenied", text: "Authentication failed. Try again." });
+const SpaceAccessLabel_AuthenticationUnavailable: SpaceAccessLabel = Object.freeze({ tag: 1, name: "authenticationUnavailable", text: "Authentication didn’t complete. Try again." });
+export const SpaceAccessLabel = Object.freeze({
+    authenticationDenied: SpaceAccessLabel_AuthenticationDenied,
+    authenticationUnavailable: SpaceAccessLabel_AuthenticationUnavailable,
+    all: [SpaceAccessLabel_AuthenticationDenied, SpaceAccessLabel_AuthenticationUnavailable] as readonly SpaceAccessLabel[],
+    named(name: string | null | undefined): SpaceAccessLabel | undefined {
+        return SpaceAccessLabel.all.find(member => member.name === name);
+    },
+});
+
 export enum SpaceGradientKindKinds {
     Linear = "Linear",
     Radial = "Radial",
@@ -8239,6 +8257,36 @@ export const SpacePalette = Object.freeze({
     all: [SpacePalette_Crest, SpacePalette_Blossom, SpacePalette_Lagoon, SpacePalette_Lilac, SpacePalette_Linen, SpacePalette_Sunset, SpacePalette_Ocean, SpacePalette_Orchid, SpacePalette_Citrus, SpacePalette_Midnight, SpacePalette_Forest, SpacePalette_Ember, SpacePalette_Plum] as readonly SpacePalette[],
     named(name: string | null | undefined): SpacePalette | undefined {
         return SpacePalette.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `SpacePickerLabel`. Its wire tag is its index in `all`. */
+export interface SpacePickerLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SpacePickerLabel_Space: SpacePickerLabel = Object.freeze({ tag: 0, name: "space", text: "Space" });
+const SpacePickerLabel_OpenSpace: SpacePickerLabel = Object.freeze({ tag: 1, name: "openSpace", text: "Open Space" });
+const SpacePickerLabel_PrivateSpace: SpacePickerLabel = Object.freeze({ tag: 2, name: "privateSpace", text: "Private Space" });
+const SpacePickerLabel_SelectedOpenSpace: SpacePickerLabel = Object.freeze({ tag: 3, name: "selectedOpenSpace", text: "Selected, Open Space" });
+const SpacePickerLabel_SelectedPrivateSpace: SpacePickerLabel = Object.freeze({ tag: 4, name: "selectedPrivateSpace", text: "Selected, Private Space" });
+const SpacePickerLabel_SelectHint: SpacePickerLabel = Object.freeze({ tag: 5, name: "selectHint", text: "Select this Space, or drop a tab to move it here" });
+const SpacePickerLabel_ShowNextSpaces: SpacePickerLabel = Object.freeze({ tag: 6, name: "showNextSpaces", text: "Show Next Spaces" });
+const SpacePickerLabel_ShowPreviousSpaces: SpacePickerLabel = Object.freeze({ tag: 7, name: "showPreviousSpaces", text: "Show Previous Spaces" });
+export const SpacePickerLabel = Object.freeze({
+    space: SpacePickerLabel_Space,
+    openSpace: SpacePickerLabel_OpenSpace,
+    privateSpace: SpacePickerLabel_PrivateSpace,
+    selectedOpenSpace: SpacePickerLabel_SelectedOpenSpace,
+    selectedPrivateSpace: SpacePickerLabel_SelectedPrivateSpace,
+    selectHint: SpacePickerLabel_SelectHint,
+    showNextSpaces: SpacePickerLabel_ShowNextSpaces,
+    showPreviousSpaces: SpacePickerLabel_ShowPreviousSpaces,
+    all: [SpacePickerLabel_Space, SpacePickerLabel_OpenSpace, SpacePickerLabel_PrivateSpace, SpacePickerLabel_SelectedOpenSpace, SpacePickerLabel_SelectedPrivateSpace, SpacePickerLabel_SelectHint, SpacePickerLabel_ShowNextSpaces, SpacePickerLabel_ShowPreviousSpaces] as readonly SpacePickerLabel[],
+    named(name: string | null | undefined): SpacePickerLabel | undefined {
+        return SpacePickerLabel.all.find(member => member.name === name);
     },
 });
 
@@ -53335,6 +53383,13 @@ export function writeSpaceAccent(writer: WireWriter, value: SpaceAccent): void {
     writer.writeEnum(value.tag);
 }
 
+export function readSpaceAccessLabel(reader: WireReader): SpaceAccessLabel {
+    return SpaceAccessLabel.all[reader.readEnum(SpaceAccessLabel.all.length)]!;
+}
+export function writeSpaceAccessLabel(writer: WireWriter, value: SpaceAccessLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readSpaceBannerPattern(reader: WireReader): SpaceBannerPattern {
     return SpaceBannerPattern.all[reader.readEnum(SpaceBannerPattern.all.length)]!;
 }
@@ -53395,6 +53450,13 @@ export function readSpacePalette(reader: WireReader): SpacePalette {
     return SpacePalette.all[reader.readEnum(SpacePalette.all.length)]!;
 }
 export function writeSpacePalette(writer: WireWriter, value: SpacePalette): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readSpacePickerLabel(reader: WireReader): SpacePickerLabel {
+    return SpacePickerLabel.all[reader.readEnum(SpacePickerLabel.all.length)]!;
+}
+export function writeSpacePickerLabel(writer: WireWriter, value: SpacePickerLabel): void {
     writer.writeEnum(value.tag);
 }
 

@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x00, 0x1d, 0x44, 0x13, 0xb4, 0x6a, 0xce, 0x23, 0x56, 0x10, 0x45, 0xf1, 0x07, 0xe2, 0x9d, 0x35, 0x24, 0x85, 0xf6, 0xfe, 0xd7, 0x49, 0xbb, 0x8e, 0x84, 0x0a, 0xf0, 0x91, 0x9c, 0x70, 0xa3, 0xf5
+        0x4d, 0x1b, 0xaa, 0x5b, 0x8f, 0xa8, 0x14, 0x37, 0x66, 0x9a, 0x98, 0x70, 0xdb, 0x71, 0x1e, 0x1c, 0x51, 0x69, 0x1a, 0xe8, 0x3f, 0xc5, 0x03, 0xe5, 0x66, 0x44, 0xf0, 0xf6, 0x08, 0x6a, 0xb5, 0x21
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -37206,6 +37206,17 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(SpaceAccent.All, value));
     }
 
+    public static SpaceAccessLabel ReadSpaceAccessLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return SpaceAccessLabel.All[reader.ReadEnum(SpaceAccessLabel.All.Count)];
+    }
+
+    public static void WriteSpaceAccessLabel(WireWriter writer, SpaceAccessLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(SpaceAccessLabel.All, value));
+    }
+
     public static SpaceBannerPattern ReadSpaceBannerPattern(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return SpaceBannerPattern.All[reader.ReadEnum(SpaceBannerPattern.All.Count)];
@@ -37303,6 +37314,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(SpacePalette.All, value));
+    }
+
+    public static SpacePickerLabel ReadSpacePickerLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return SpacePickerLabel.All[reader.ReadEnum(SpacePickerLabel.All.Count)];
+    }
+
+    public static void WriteSpacePickerLabel(WireWriter writer, SpacePickerLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(SpacePickerLabel.All, value));
     }
 
     public static SpaceQuestionLabel ReadSpaceQuestionLabel(WireReader reader) {

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x00, 0x1d, 0x44, 0x13, 0xb4, 0x6a, 0xce, 0x23, 0x56, 0x10, 0x45, 0xf1, 0x07, 0xe2, 0x9d, 0x35, 0x24, 0x85, 0xf6, 0xfe, 0xd7, 0x49, 0xbb, 0x8e, 0x84, 0x0a, 0xf0, 0x91, 0x9c, 0x70, 0xa3, 0xf5
+        0x4d, 0x1b, 0xaa, 0x5b, 0x8f, 0xa8, 0x14, 0x37, 0x66, 0x9a, 0x98, 0x70, 0xdb, 0x71, 0x1e, 0x1c, 0x51, 0x69, 0x1a, 0xe8, 0x3f, 0xc5, 0x03, 0xe5, 0x66, 0x44, 0xf0, 0xf6, 0x08, 0x6a, 0xb5, 0x21
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -42090,6 +42090,20 @@ extension SpaceAccent {
     }
 }
 
+extension SpaceAccessLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpaceAccessLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SpaceBannerPattern {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -42207,6 +42221,20 @@ extension SpacePalette {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SpacePalette \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension SpacePickerLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SpacePickerLabel \(tag)")
         }
         self = Self.all[tag]
     }

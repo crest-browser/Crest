@@ -40109,6 +40109,54 @@ struct SpaceAccent: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SpaceAccessLabel`. A member's wire tag is its index in `all`.
+struct SpaceAccessLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let authenticationDenied = SpaceAccessLabel(
+        tag: 0,
+        name: "authenticationDenied",
+        text: LocalizedStringResource("Authentication failed. Try again.")
+    )
+    static let authenticationUnavailable = SpaceAccessLabel(
+        tag: 1,
+        name: "authenticationUnavailable",
+        text: LocalizedStringResource("Authentication didn’t complete. Try again.")
+    )
+
+    static let all: [SpaceAccessLabel] = [authenticationDenied, authenticationUnavailable]
+
+    static func named(_ name: String?) -> SpaceAccessLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpaceAccessLabel, rhs: SpaceAccessLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SpaceBannerPattern`. A member's wire tag is its index in `all`.
 struct SpaceBannerPattern: Hashable, Sendable {
     enum Kinds: Sendable {
@@ -42289,6 +42337,85 @@ struct SpacePalette: Hashable, Sendable {
             self.accent = accent
             self.degrees = degrees
             self.texture = texture
+        }
+    }
+}
+
+/// The members of the core's `SpacePickerLabel`. A member's wire tag is its index in `all`.
+struct SpacePickerLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let space = SpacePickerLabel(tag: 0, name: "space", text: LocalizedStringResource("Space"))
+    static let openSpace = SpacePickerLabel(tag: 1, name: "openSpace", text: LocalizedStringResource("Open Space"))
+    static let privateSpace = SpacePickerLabel(
+        tag: 2,
+        name: "privateSpace",
+        text: LocalizedStringResource("Private Space")
+    )
+    static let selectedOpenSpace = SpacePickerLabel(
+        tag: 3,
+        name: "selectedOpenSpace",
+        text: LocalizedStringResource("Selected, Open Space")
+    )
+    static let selectedPrivateSpace = SpacePickerLabel(
+        tag: 4,
+        name: "selectedPrivateSpace",
+        text: LocalizedStringResource("Selected, Private Space")
+    )
+    static let selectHint = SpacePickerLabel(
+        tag: 5,
+        name: "selectHint",
+        text: LocalizedStringResource("Select this Space, or drop a tab to move it here")
+    )
+    static let showNextSpaces = SpacePickerLabel(
+        tag: 6,
+        name: "showNextSpaces",
+        text: LocalizedStringResource("Show Next Spaces")
+    )
+    static let showPreviousSpaces = SpacePickerLabel(
+        tag: 7,
+        name: "showPreviousSpaces",
+        text: LocalizedStringResource("Show Previous Spaces")
+    )
+
+    static let all: [SpacePickerLabel] = [
+        space,
+        openSpace,
+        privateSpace,
+        selectedOpenSpace,
+        selectedPrivateSpace,
+        selectHint,
+        showNextSpaces,
+        showPreviousSpaces
+    ]
+
+    static func named(_ name: String?) -> SpacePickerLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SpacePickerLabel, rhs: SpacePickerLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
