@@ -71,12 +71,17 @@ export class SplitDividerDraft {
             : null;
     }
 
-    /** Reconciles a new publication or viewport with what the gesture began from. */
-    public update(cards: SpaceCards, width: number, interactive: boolean): void {
+    /** Reconciles a new publication with the split the gesture began from. */
+    public update(cards: SpaceCards): void {
         const before = this.cards;
+        if (before === cards) return;
         if (before && (before.groupId !== cards.groupId || !SplitColumnLayout.sameMembers(before.tabIds, cards.tabIds)))
             this.dispose();
         this.cards = cards;
+    }
+
+    /** Gives up the divider when its viewport or input ownership changes mid-press. */
+    public reconcileViewport(width: number, interactive: boolean): void {
         if (this.press && (!interactive || this.press.rowWidth !== width)) this.cancel();
     }
 

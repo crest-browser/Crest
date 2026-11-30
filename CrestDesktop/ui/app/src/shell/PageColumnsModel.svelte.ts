@@ -159,7 +159,10 @@ export class PageColumnsModel {
         this.drawnMembers = [];
         this.drawnPlaceholder = null;
 
-        $effect.pre(() => this.draft.update(this.source.cards, this.rowWidth, this.source.interactive));
+        $effect.pre(() => this.draft.update(this.source.cards));
+        $effect.pre(() => {
+            if (this.draft.active !== null) this.draft.reconcileViewport(this.rowWidth, this.source.interactive);
+        });
         $effect.pre(() => this.measureBeforeDraw());
         $effect(() => this.settleAfterDraw());
     }
@@ -186,7 +189,8 @@ export class PageColumnsModel {
         const { settles } = this.identity;
         void this.layout;
         untrack(() => {
-            const membersChanged = !SplitColumnLayout.sameMembers(this.drawnMembers, members);
+            const membersChanged =
+                this.drawnMembers !== members && !SplitColumnLayout.sameMembers(this.drawnMembers, members);
             const placeholderChanged = this.drawnPlaceholder !== aimed;
             this.drawnMembers = members;
             this.drawnPlaceholder = aimed;
