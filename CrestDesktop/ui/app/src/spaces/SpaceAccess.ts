@@ -1,7 +1,6 @@
 import { createSubscriber } from "svelte/reactivity";
 
 import {
-    AuthenticationBusy,
     BeginUnlockingSpace,
     FinishUnlockingSpace,
     SpaceAccessLabel,
@@ -14,13 +13,14 @@ import { CoreRejection, type CrestCore } from "@crest/core-client";
 import type { Session } from "../boot";
 import { failureNotice, notices } from "../notices";
 import { SpaceInactivityLock } from "./SpaceInactivityLock";
+import { SpaceUnlockRejection } from "./SpaceUnlockRejection";
 import { SpaceVerification } from "./SpaceVerification";
 
 /** Coordinates device authentication with the core's Space grants, as BrowserSpaceAccessController does. */
 export class SpaceAccess {
     // #region Static Variables
 
-    private static readonly busyRejection = AuthenticationBusy().$kind;
+    private static readonly busyRejection = new SpaceUnlockRejection();
 
     private static readonly failureNames = new Map<SpaceAccessLabel, string>([
         [SpaceAccessLabel.authenticationDenied, "denied"],
@@ -96,7 +96,7 @@ export class SpaceAccess {
             await core.send(BeginUnlockingSpace({ workspaceId: session.workspaceId, spaceId: space.id, requestId }));
         } catch (error) {
             // This rejection carries only its wire tag and has no generated visitor.
-            if (error instanceof CoreRejection && error.rejection.$kind === SpaceAccess.busyRejection) return false;
+            if (error instanceof CoreRejection && SpaceAccess.busyRejection.respond(error.rejection)) return false;
             this.setFailure(space.id, SpaceAccessLabel.authenticationUnavailable);
             return false;
         }
