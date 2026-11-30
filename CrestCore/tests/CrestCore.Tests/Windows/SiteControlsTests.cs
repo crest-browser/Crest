@@ -79,6 +79,17 @@ public sealed partial class BrowserContractsTests {
             Permission: SitePermission.ScreenSharing, Detail: null)).Decision.Grants);
     }
 
+    /// Windows lists what its engine can ask for: screen sharing, which the shared engine asks through
+    /// the system's picker, but not automatic Picture in Picture, which it has no window for.
+    [Fact]
+    public void WindowsListsScreenSharingAndNotAutomaticPictureInPicture() {
+        using var host = new SiteControlsHost();
+        var listed = host.Read().Permissions.Select(row => row.Permission).ToArray();
+
+        Assert.Contains(SitePermission.ScreenSharing, listed);
+        Assert.DoesNotContain(SitePermission.AutomaticPictureInPicture, listed);
+    }
+
     /// The current panel clears only its page's host and profile.
     [Fact]
     public void ClearingPageSiteDataUsesThePagesProfileAndHost() {

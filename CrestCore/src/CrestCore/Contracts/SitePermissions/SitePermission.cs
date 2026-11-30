@@ -32,10 +32,11 @@ public sealed class SitePermission {
     public static readonly SitePermission ExternalApplications = new(name: "externalApplications", title: "External Apps",
         symbol: "arrow.up.forward.app", requestTitle: "Requests permission", question: "Open another app?");
     // The system's sharing picker asks each time; a site can only be blocked.
-    // A page on iPhone or iPad cannot share the screen at all.
+    // A page on iPhone or iPad cannot share the screen at all. On Windows the
+    // shared engine asks through the same picker (crest_engine_prompts.cc).
     public static readonly SitePermission ScreenSharing = new(name: "screenSharing", title: "Screen Sharing",
         symbol: "rectangle.inset.filled.and.person.filled", requestTitle: "Wants to share your screen",
-        question: "Share your screen?", isAskedBySystem: true, platforms: [DevicePlatform.Desktop]);
+        question: "Share your screen?", isAskedBySystem: true, platforms: [DevicePlatform.Desktop, DevicePlatform.Windows]);
     // Crest starts this presentation automatically according to its app settings.
     public static readonly SitePermission AutomaticPictureInPicture = new(name: "automaticPictureInPicture",
         title: "Automatic Picture in Picture", symbol: "pip", requestTitle: "Automatic Picture in Picture",
