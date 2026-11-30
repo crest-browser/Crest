@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-engine-built-for-every-release",
+      "category": "internal",
+      "message": "A release that changes Crest's engine now builds the Windows engine on the registered Windows builder, so Windows updates keep pace with the Mac.",
+      "platforms": ["windows"]
+    }
+  ]
+}
