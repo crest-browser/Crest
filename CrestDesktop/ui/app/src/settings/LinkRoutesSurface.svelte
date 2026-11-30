@@ -8,9 +8,4 @@
     let { routes }: { row: SettingsRow; routes: LinkRoutes } = $props();
 </script>
 
-<LinkRoutingSection
-    session={routes.session}
-    routes={routes.current}
-    spaces={routes.spaces}
-    spaceId={routes.newRouteSpaceId}
-/>
+<LinkRoutingSection {routes} />

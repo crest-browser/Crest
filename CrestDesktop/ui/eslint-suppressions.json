@@ -28,17 +28,6 @@
       "count": 1
     }
   },
-  "app/src/settings/LinkRoutingSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
   "app/src/settings/SettingsView.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
