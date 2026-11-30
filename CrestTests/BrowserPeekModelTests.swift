@@ -25,10 +25,10 @@ final class BrowserPeekModelTests: XCTestCase {
     }
 
     func testRelockedSourceRejectsLatePromotionPrepareAndRestore() async throws {
-        let context = try makeContext()
+        let context = try makeContext(workspaceKind: .persistent)
         context.model.preparePage(isActive: true)
         let lease = try XCTUnwrap(context.model.pageLease)
-        context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id)
+        XCTAssertNil(context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id))
         let lockedSource = try XCTUnwrap(context.browser.spaceModel(context.source.id))
 
         XCTAssertFalse(
