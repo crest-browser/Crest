@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// <summary>An edit to how a Space looks, applied by <see cref="EditSpaceLook"/> and previewed by
-/// <see cref="EditedLook"/>. Each case owns its rule and normalizes the look it makes.</summary>
+/// An edit to how a Space looks, applied by <see cref="EditSpaceLook"/> and previewed by
+/// <see cref="EditedLook"/>. Each case owns its rule and normalizes the look it makes.
 [ContractUnion]
 public abstract record SpaceLookEdit {
     #region Actions - Applying

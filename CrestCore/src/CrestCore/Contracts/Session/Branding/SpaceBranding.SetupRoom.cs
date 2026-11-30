@@ -1,8 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A look as the room setup's window sits in draws it, as the Mac's
+/// A look as the room setup's window sits in draws it, as the Mac's
 /// `BrowserSetupPaperRoom`: a sheet of paper in the look's Background colors, softened toward
-/// parchment, or slate in the dark, so the window stands forward.</summary>
+/// parchment, or slate in the dark, so the window stands forward.
 public sealed partial record SpaceBranding {
     #region Static Variables
 

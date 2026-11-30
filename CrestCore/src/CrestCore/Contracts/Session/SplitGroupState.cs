@@ -3,12 +3,10 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// What a person chose for a split: its name, icon, tint and whether the sidebar
 /// shows it collapsed, each with the time it last changed so devices merge the fields
 /// independently. Membership stays on the tabs, whose <see cref="TabState.SplitGroupId"/>
 /// names this group.
-/// </summary>
 public sealed record SplitGroupState(
     Guid Id,
     string? CustomTitle = null,
@@ -39,12 +37,12 @@ public sealed record SplitGroupState(
 
     public string DefaultTitleComment => "The title of a split view no one has named.";
 
-    /// <summary>The title a person gave the split, trimmed, or null for a split that shows
-    /// <see cref="DefaultTitle"/>. A blank title, however it arrived, is none.</summary>
+    /// The title a person gave the split, trimmed, or null for a split that shows
+    /// <see cref="DefaultTitle"/>. A blank title, however it arrived, is none.
     [Resolved]
     public string? DisplayTitle => string.IsNullOrWhiteSpace(CustomTitle) ? null : CustomTitle.Trim();
 
-    /// <summary>The emoji the split shows as its icon, or null when it shows none.</summary>
+    /// The emoji the split shows as its icon, or null when it shows none.
     [Resolved]
     public string? DisplayEmojiIcon => EmojiIcon.Parse(CustomIconSymbol)?.Emoji;
 

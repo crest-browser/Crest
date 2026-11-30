@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// <summary>The parts of a crest, in the order arms are composed, as More Customization offers them, as
-/// the Mac's `BrowserCrestStudioStep`.</summary>
+/// The parts of a crest, in the order arms are composed, as More Customization offers them, as
+/// the Mac's `BrowserCrestStudioStep`.
 public sealed class CrestStudioStep {
     #region Static Variables
 

@@ -1,8 +1,8 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A Space's look as every window draws it, as the Mac's `SpaceBranding+Colors` and
+/// A Space's look as every window draws it, as the Mac's `SpaceBranding+Colors` and
 /// `SpaceBranding+ColorScheme`: its wells, slots and crest entries as drawn fills, the colors its
-/// sidebar paints, and the tone its text reads in over a light and a dark window.</summary>
+/// sidebar paints, and the tone its text reads in over a light and a dark window.
 public sealed partial record SpaceBranding {
     #region Variables
 
@@ -36,11 +36,11 @@ public sealed partial record SpaceBranding {
 
     #region Actions - Appearance
 
-    /// <summary>This look in a dark window that dims Space colors <paramref name="dimming"/> of the way,
+    /// This look in a dark window that dims Space colors <paramref name="dimming"/> of the way,
     /// from 0 to 1: each of its colors dimmed toward a charcoal tint of its hue, the readability fade
     /// eased out as far, and its text tone worked out from the dimmed colors, so a text color chosen for
     /// the bright look never reads dark on dark. With no dimming it is the look as chosen. As on the
-    /// Mac, only the palette's colors dim, not the gradients they run into.</summary>
+    /// Mac, only the palette's colors dim, not the gradients they run into.
     internal SpaceBranding Appearing(double dimming) => dimming > 0
         ? this with {
             Colors = new([.. Colors.Colors.Select(color => color.Dimmed(dimming))]),

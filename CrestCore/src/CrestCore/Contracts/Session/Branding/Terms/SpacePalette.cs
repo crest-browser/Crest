@@ -1,9 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A palette a Space can take in one tap, as the Mac's `BrowserSpacePalette`: a Background, a
+/// A palette a Space can take in one tap, as the Mac's `BrowserSpacePalette`: a Background, a
 /// gradient of colors at one lightness turned a little round the wheel, and an Accent set well off it, so
 /// the crest and highlights read. Crest's own look comes first, then three families: light pastels, clear
-/// brights and deep tones. Taking one keeps the Space's crest, which then wears the Space's colors.</summary>
+/// brights and deep tones. Taking one keeps the Space's crest, which then wears the Space's colors.
 public sealed class SpacePalette {
     #region Static Variables
 

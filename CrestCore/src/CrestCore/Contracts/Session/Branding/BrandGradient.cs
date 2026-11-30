@@ -1,10 +1,10 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A color that runs on into more. <see cref="Colors"/> are the one or two
+/// A color that runs on into more. <see cref="Colors"/> are the one or two
 /// colors after the base color, which stays where the branding keeps it.
 /// <see cref="Kind"/> is how the gradient runs, or null for along a line at
 /// <see cref="Angle"/>, in degrees from 0 for left to right to 90 for top to
-/// bottom. A gradient with no colors is plain: the base color alone.</summary>
+/// bottom. A gradient with no colors is plain: the base color alone.
 public sealed record BrandGradient(ColorPalette Colors, SpaceGradientKind? Kind, double Angle) {
     #region Static Variables
 

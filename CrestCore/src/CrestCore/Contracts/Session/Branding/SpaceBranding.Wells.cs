@@ -1,11 +1,11 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A Space's colors as the color well picks them and the sidebar, crest and icon draw them, as
+/// A Space's colors as the color well picks them and the sidebar, crest and icon draw them, as
 /// the Mac's `SpaceBranding+Fill`: each one color, or a gradient of its kind toward its angle. A Space is
 /// two wells, Background and Accent, the palette's first two colors, each running on into the further
 /// colors its own gradient keeps, which builds before gradients ignore, drawing the first. Its third
 /// color, Pattern, is a shade of Background until a sidebar pattern shows it. A Space from before the
-/// wells may draw its colors as one gradient, or give its icon a color of its own.</summary>
+/// wells may draw its colors as one gradient, or give its icon a color of its own.
 public sealed partial record SpaceBranding {
     #region Variables
 

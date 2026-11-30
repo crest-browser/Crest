@@ -191,13 +191,13 @@ public sealed class SpaceHouse {
             && crest == Look.Crest;
     }
 
-    /// <summary>`branding` starting over from the house as a template, a full
+    /// `branding` starting over from the house as a template, a full
     /// set: its colors and the gradients they run on into, its texture and
     /// sidebar, and its arms as the Space's icon, keeping the Space's own
     /// strengths, folder and text choices. A look that started from a scheme
     /// wore the scheme's strength, fade and text rather than the person's, so
     /// it takes the house's own instead. The icon wears the house's Accent, so
-    /// any color an icon kept of its own goes.</summary>
+    /// any color an icon kept of its own goes.
     public SpaceBranding Applying(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         var kept = SpaceScheme.Named(branding.Crest.StartingPresetId) is null ? branding
@@ -222,12 +222,12 @@ public sealed class SpaceHouse {
         });
     }
 
-    /// <summary>`branding` wearing the house's arms as the Space's icon and
+    /// `branding` wearing the house's arms as the Space's icon and
     /// nothing else of the house: its colors, sidebar and every other choice
     /// stay the person's, and the arms take the Space's colors. The crest
     /// records the house it started from, unless the look started from a
     /// scheme, whose record it keeps. A look that doesn't wear the house's
-    /// own colors is one the person made.</summary>
+    /// own colors is one the person made.
     public SpaceBranding WearingCrest(SpaceBranding branding) {
         ArgumentNullException.ThrowIfNull(branding);
         bool wearsHouseColors = branding.Colors == Look.Colors && Equals(branding.ColorGradients, Look.ColorGradients);

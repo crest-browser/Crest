@@ -2,12 +2,10 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Domain;
 
-/// <summary>
 /// A primary Space and the Sub-Spaces that joined its session, in order. Every member
 /// browses with the primary's profile, and they sit together: the primary, then its
 /// Sub-Spaces. A Space on its own is a group of one, and no two groups browse with one
 /// profile.
-/// </summary>
 /// <remarks>
 /// Only Spaces that stay count. A Sub-Space whose deletion is under way belongs to no
 /// group and is left as it is; a primary whose deletion is under way still leads the

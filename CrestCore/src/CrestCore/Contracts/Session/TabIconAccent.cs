@@ -1,6 +1,6 @@
 namespace CrestCore.Contracts;
 
-/// <summary>The color a tab's icon sits on, taken from its page. Components run 0 through 1.</summary>
+/// The color a tab's icon sits on, taken from its page. Components run 0 through 1.
 public sealed record TabIconAccent(double Red, double Green, double Blue) {
     #region Static Variables
 
@@ -15,10 +15,10 @@ public sealed record TabIconAccent(double Red, double Green, double Blue) {
 
     #region Variables
 
-    /// <summary>Whether this color, declared by a page as its theme, is distinctive enough to stand for
+    /// Whether this color, declared by a page as its theme, is distinctive enough to stand for
     /// the tab, as the Mac's `BrowserTabIconAccent.isDistinctive`. Page chrome often declares neutral or
     /// subtly tinted system surfaces, which defer to the favicon. Each component is read within 0
-    /// through 1, as the Mac keeps it.</summary>
+    /// through 1, as the Mac keeps it.
     internal bool IsDistinctive {
         get {
             double red = Math.Clamp(Red, 0, 1), green = Math.Clamp(Green, 0, 1), blue = Math.Clamp(Blue, 0, 1);

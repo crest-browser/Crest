@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// <summary>How a crest is finished: its surface and the shadow under it, chosen together, as the Mac's
-/// `BrowserCrestFinishChoice`.</summary>
+/// How a crest is finished: its surface and the shadow under it, chosen together, as the Mac's
+/// `BrowserCrestFinishChoice`.
 public sealed class CrestFinishChoice {
     #region Static Variables
 

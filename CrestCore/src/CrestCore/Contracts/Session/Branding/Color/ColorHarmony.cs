@@ -1,17 +1,17 @@
 namespace CrestCore.Contracts;
 
-/// <summary>Where Crest puts the colors it adds to a gradient, as the Mac's `CrestColorHarmony`, worked
+/// Where Crest puts the colors it adds to a gradient, as the Mac's `CrestColorHarmony`, worked
 /// in OKLCH so a hue turn keeps the lightness the eye sees. Each added color turns 45° on from the last,
 /// whichever way keeps its colors vivid and clear of mud; it steps lighter from a dark or middling color
 /// and darker from a near-white one, leaning toward where its hue is most vivid, never so far that the
 /// text over the gradient reads under 4.5:1; and it is vivid enough to show within what sRGB holds, a
-/// muted color keeping muted partners and a gray keeping gray ones.</summary>
+/// muted color keeping muted partners and a gray keeping gray ones.
 internal sealed class ColorHarmony {
     #region Types
 
-    /// <summary>A color the harmony placed, as the Mac's `CrestColorHarmony.Placed`: its lightness and
+    /// A color the harmony placed, as the Mac's `CrestColorHarmony.Placed`: its lightness and
     /// chroma as settled, before a color holds them within range, its hue in degrees, and the way its
-    /// lightness went, 1 lighter or −1 darker.</summary>
+    /// lightness went, 1 lighter or −1 darker.
     private readonly record struct HarmonyPlacement(double Lightness, double Chroma, double Degrees, double Direction) {
         /// The placed color as the eye measures it.
         internal PerceptualColor Perceived => new(Lightness, Chroma, Degrees / 360);
@@ -38,9 +38,9 @@ internal sealed class ColorHarmony {
     /// The least lightness a second color must move to keep its way.
     private const double LeastStep = 0.06;
 
-    /// <summary>How far a placed color may fall short of <see cref="LeastStep"/> and still keep its way.
+    /// How far a placed color may fall short of <see cref="LeastStep"/> and still keep its way.
     /// A clamped pull lands the step on exactly 0.06, so without it the last bit of `cbrt` and `pow`
-    /// decides which way a vivid blue's run turns.</summary>
+    /// decides which way a vivid blue's run turns.
     private const double StepTolerance = 1e-9;
 
     /// The most an added color's lightness strays from the color it follows.

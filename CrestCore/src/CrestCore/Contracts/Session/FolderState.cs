@@ -4,7 +4,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// A folder in a Space's saved or open section. Folders form a forest through
 /// <see cref="ParentId"/>, and a child always shares its parent's <see cref="Location"/>.
 /// <see cref="Symbol"/> and <see cref="Color"/> are null until someone chooses them.
@@ -15,7 +14,6 @@ namespace CrestCore.Contracts;
 /// <see cref="MadeByTidy"/> marks a group Tidy made, which a later Tidy fills
 /// with the open tabs of the same topic rather than making another; it syncs
 /// with the group, and counts only while the folder is a group.
-/// </summary>
 [Observed]
 public sealed record FolderState(
     Guid Id,

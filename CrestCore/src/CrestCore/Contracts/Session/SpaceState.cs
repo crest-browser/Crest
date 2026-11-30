@@ -3,7 +3,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// A Space: its <see cref="Settings"/>, its tabs, folders and split metadata, and the
 /// history and archive it keeps. Every Space has a profile of its own,
 /// <see cref="OwnProfileId"/>, which never changes and no other Space has. A Space
@@ -11,7 +10,6 @@ namespace CrestCore.Contracts;
 /// <see cref="Membership"/> makes it a Sub-Space of another Space's session, while its
 /// own profile waits unused. <see cref="Membership"/> is null for a Space that never
 /// joined a group.
-/// </summary>
 public sealed record SpaceState(
     Guid Id,
     Guid OwnProfileId,
@@ -60,14 +58,14 @@ public sealed record SpaceState(
         init => field = [.. value];
     } = [.. History];
 
-    /// <summary>The profile the Space browses with: the session it shares as a
-    /// Sub-Space, or took over as a primary, otherwise its own.</summary>
+    /// The profile the Space browses with: the session it shares as a
+    /// Sub-Space, or took over as a primary, otherwise its own.
     [Resolved]
     public Guid ProfileId => Membership?.SharedProfileId ?? OwnProfileId;
 
-    /// <summary>The Space whose pinned tabs the Space's sidebar shows in place of its
+    /// The Space whose pinned tabs the Space's sidebar shows in place of its
     /// own, which it keeps hidden meanwhile: its primary, while it is a Sub-Space whose
-    /// group shares pinned tabs; null while it shows its own.</summary>
+    /// group shares pinned tabs; null while it shows its own.
     [Resolved]
     public Guid? PinOwnerId => Membership?.PrimaryId is { } primary && !Settings.SeparatesPinnedTabs ? primary : null;
 
@@ -84,9 +82,9 @@ public sealed record SpaceState(
     /// holds none.
     internal DateTimeOffset LastShownAt => Tabs.Count == 0 ? DateTimeOffset.MinValue : Tabs.Max(tab => tab.LastActivatedAt);
 
-    /// <summary>What the Space's sidebar lists, resolved from its tabs and folders. It is
+    /// What the Space's sidebar lists, resolved from its tabs and folders. It is
     /// resolved once for the lists it reads; a copy made with <c>with</c> keeps it only
-    /// while it holds the same tab and folder lists.</summary>
+    /// while it holds the same tab and folder lists.
     [Resolved]
     public SidebarOutline Sidebar {
         get {
@@ -103,41 +101,41 @@ public sealed record SpaceState(
 
     #region Actions - Sidebar
 
-    /// <summary>Whether the Space's sidebar shows the section's rows: a section a person
-    /// may collapse shows them while the Space keeps its saved tabs expanded.</summary>
+    /// Whether the Space's sidebar shows the section's rows: a section a person
+    /// may collapse shows them while the Space keeps its saved tabs expanded.
     public bool Shows(TabPlacement section) {
         ArgumentNullException.ThrowIfNull(section);
         return !section.IsCollapsible || Settings.IsSavedTabsExpanded;
     }
 
-    /// <summary>The rows a person steps through in the Space's sidebar, in order; see
-    /// <see cref="SidebarOutline.Stops"/>.</summary>
+    /// The rows a person steps through in the Space's sidebar, in order; see
+    /// <see cref="SidebarOutline.Stops"/>.
     public IReadOnlyList<SidebarRow> Stops() => Sidebar.Stops(Folders, Shows);
 
-    /// <summary>The tab the Space shows when its selection is gone or no window chose one:
+    /// The tab the Space shows when its selection is gone or no window chose one:
     /// the first open tab, else the first pinned one, else the first saved one, among those
-    /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.</summary>
+    /// its sidebar shows and its Start Pages; see <see cref="SidebarOutline.FallbackTab"/>.
     public Guid? FallbackTab() => Sidebar.FallbackTab(Tabs, Folders, Shows);
 
-    /// <summary>The tab one step in <paramref name="direction"/> from the shown tab shows,
-    /// or null; see <see cref="SidebarOutline.Step"/>.</summary>
+    /// The tab one step in <paramref name="direction"/> from the shown tab shows,
+    /// or null; see <see cref="SidebarOutline.Step"/>.
     public Guid? Step(Guid shownTabId, AdjacentDirection direction) => Sidebar.Step(shownTabId, direction, Folders, Shows);
 
-    /// <summary>The tab beside <paramref name="tabId"/> that <paramref name="available"/> holds,
-    /// or null; see <see cref="SidebarOutline.Neighbor"/>.</summary>
+    /// The tab beside <paramref name="tabId"/> that <paramref name="available"/> holds,
+    /// or null; see <see cref="SidebarOutline.Neighbor"/>.
     public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available) => Sidebar.Neighbor(tabId, available, Folders, Shows);
 
-    /// <summary>The tab a swipe in <paramref name="direction"/> from the shown tab reaches,
-    /// or null at either end; see <see cref="SidebarOutline.Swipe"/>.</summary>
+    /// The tab a swipe in <paramref name="direction"/> from the shown tab reaches,
+    /// or null at either end; see <see cref="SidebarOutline.Swipe"/>.
     public Guid? Swipe(Guid shownTabId, AdjacentDirection direction) => Sidebar.Swipe(shownTabId, direction, Folders, Shows);
 
     /// The Space as a menu row draws it: its crest, from its symbol and look.
     internal MenuIcon MenuIcon => new SpaceCrestMenuIcon(Settings.Symbol, Settings.Look);
 
-    /// <summary>The tab "Split With Next Tab" would add to the split of the shown tab
+    /// The tab "Split With Next Tab" would add to the split of the shown tab
     /// <paramref name="shownTabId"/>: the first tab row after the row that holds it, in
     /// the same list of the sidebar, whose tab is in no split; or null. A Start Page,
-    /// which the sidebar lists nowhere, has none.</summary>
+    /// which the sidebar lists nowhere, has none.
     public Guid? SplitCandidate(Guid shownTabId) {
         foreach (var list in Sidebar.Lists) {
             int shown = -1;
@@ -237,10 +235,10 @@ public sealed record SpaceState(
 
     #region Actions - Loading
 
-    /// <summary>The tabs a window shows without loading a page: those among
+    /// The tabs a window shows without loading a page: those among
     /// <paramref name="loaded"/>, whose page is loaded, and those with no page to load, a
     /// Start Page or a native view. With no <paramref name="loaded"/> tabs known, only
-    /// those with no page to load.</summary>
+    /// those with no page to load.
     internal IReadOnlySet<Guid> ShownWithoutLoading(IReadOnlySet<Guid>? loaded) =>
         Tabs.Where(tab => !tab.Surface.ShowsPage || loaded?.Contains(tab.Id) == true).Select(tab => tab.Id).ToHashSet();
 

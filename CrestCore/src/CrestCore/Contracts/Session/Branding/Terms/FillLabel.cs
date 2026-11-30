@@ -1,7 +1,7 @@
 namespace CrestCore.Contracts;
 
-/// <summary>What a color well calls the fill it holds, as the Mac's `CrestColorWell` says it: one color,
-/// or a gradient.</summary>
+/// What a color well calls the fill it holds, as the Mac's `CrestColorWell` says it: one color,
+/// or a gradient.
 public sealed class FillLabel {
     #region Static Variables
 

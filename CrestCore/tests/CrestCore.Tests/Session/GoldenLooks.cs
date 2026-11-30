@@ -4,11 +4,11 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Tests.Session;
 
-/// <summary>The looks the Space paint goldens are worked out for: every house as it ships, then each
+/// The looks the Space paint goldens are worked out for: every house as it ships, then each
 /// variant the fixture's recipe describes applied to every house. A variant names only what it changes;
 /// a gradient's kind is picked by the house's index from the kinds it lists, and a kind of null runs
 /// along a line, as a branding keeps it. The colour-goldens generator compiles this file too and gives
-/// the Mac's Swift the looks it builds, so the Mac and the core work from the same looks.</summary>
+/// the Mac's Swift the looks it builds, so the Mac and the core work from the same looks.
 internal sealed class GoldenLooks {
     #region Variables
 

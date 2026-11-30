@@ -5,14 +5,12 @@ using CrestCore.Domain;
 
 namespace CrestCore.Application;
 
-/// <summary>
 /// The session's stored format, which Swift's Codable models defined: identities
 /// wrapped as <c>{"rawValue": UUID}</c>, dates as seconds since 2001, absent optional
 /// members, and the tolerant readings the native decoder applies. Checkpoints and the
 /// session projections Swift reads are written here and nowhere else, and every stored
 /// key and value spelling lives in this type. Members this format does not define are
 /// not kept: Swift's own decoder drops them before any session reaches the core.
-/// </summary>
 internal static partial class StoredSessionCodec {
     #region Variables
 

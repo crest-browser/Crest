@@ -1,11 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// One list of rows a Space's sidebar shows together: the top level of
 /// <see cref="Section"/> when <see cref="FolderId"/> is null, or else the inside of that
 /// folder, which lives in <see cref="Section"/>. A list holds its rows whether or not its
 /// folder or section is collapsed.
-/// </summary>
 public sealed record SidebarList(TabPlacement Section, Guid? FolderId, IReadOnlyList<SidebarRow> Rows) {
     #region Variables
 

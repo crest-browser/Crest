@@ -9,9 +9,9 @@ using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// <summary>Space editing rules, palettes, crest layers, patterns, finishes, look choices, tile
+/// Space editing rules, palettes, crest layers, patterns, finishes, look choices, tile
 /// paints and shuffle match the Mac's Swift rules in the golden fixture, and apply end-to-end
-/// through <see cref="EditSpaceLook"/>.</summary>
+/// through <see cref="EditSpaceLook"/>.
 public sealed partial class SpaceColorTests {
     #region Actions - Tests
 

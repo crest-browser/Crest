@@ -2,7 +2,6 @@ using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// The app-wide behavior preferences of one installation: what a window opens with,
 /// page translation and its per-language rules, spelling, automatic Picture in
 /// Picture and whether it floats a video playing without sound, what closing a pinned tab and closing a saved tab each do, whether
@@ -16,7 +15,6 @@ namespace CrestCore.Contracts;
 /// person turns on themselves. Translation rules are in
 /// ordinal order of their source language. They stay on this device and never
 /// become sync records.
-/// </summary>
 public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslation, bool AutomaticallyTranslates,
     IReadOnlyList<TranslationRule> TranslationRules, bool ChecksSpelling, bool AutomaticallyEntersPictureInPicture,
     SavedTabClosePolicy PinnedTabClose, SavedTabClosePolicy SavedTabClose, bool SavedTabFaviconReturnsToSavedUrl,

@@ -1,15 +1,15 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A favicon's artwork as the platform decoded it, in straight-alpha RGBA bytes row by row,
+/// A favicon's artwork as the platform decoded it, in straight-alpha RGBA bytes row by row,
 /// and the colors it is seen in, as the Mac's `BrowserFaviconPaletteExtractor` finds them: the
 /// pixels that show are binned, the bins clustered in OKLab, and of the clusters the background is
 /// the one covering most of the icon and its edge, the primary color the most vivid one standing
-/// apart from it, and the prominent colors those covering at least a tenth of the icon.</summary>
+/// apart from it, and the prominent colors those covering at least a tenth of the icon.
 internal sealed class FaviconArtwork {
     #region Types
 
-    /// <summary>A color of the artwork in OKLab, as the Mac's `BrowserFaviconColor.perceptualComponents`
-    /// keeps it: its lightness and its two opponent axes.</summary>
+    /// A color of the artwork in OKLab, as the Mac's `BrowserFaviconColor.perceptualComponents`
+    /// keeps it: its lightness and its two opponent axes.
     private readonly record struct ArtworkColor(double Lightness, double A, double B) {
         /// How far the color stands from gray.
         internal double Chroma => double.Hypot(A, B);
@@ -114,10 +114,10 @@ internal sealed class FaviconArtwork {
 
     #region Actions - Palette
 
-    /// <summary>The colors the icon is seen in, with the ring a pinned tab draws round it: the
+    /// The colors the icon is seen in, with the ring a pinned tab draws round it: the
     /// <paramref name="siteTheme"/> its page declares when that is distinctive, and otherwise the
     /// icon's primary color, as the Mac's `PinnedTabInteractionSurface` takes it. Artwork of the wrong
-    /// size, or with nothing drawn, has no colors, and rings only in a distinctive site theme.</summary>
+    /// size, or with nothing drawn, has no colors, and rings only in a distinctive site theme.
     internal FaviconPalette Palette(TabIconAccent? siteTheme) {
         var clusters = Clustered(Samples());
         if (clusters.Count == 0) return new(siteTheme?.Preferring(extracted: null), []);
@@ -150,10 +150,10 @@ internal sealed class FaviconArtwork {
 
     #region Actions - Sampling
 
-    /// <summary>The artwork's colors binned by their top five bits of each component, in the order of
+    /// The artwork's colors binned by their top five bits of each component, in the order of
     /// their bins, each the opacity-weighted mean of its pixels with how much of the icon, and of its
     /// edge, an eighth of its shorter side deep, it covers. Pixels nearly transparent are left out.
-    /// Artwork whose bytes are not its size has none.</summary>
+    /// Artwork whose bytes are not its size has none.
     private List<Cluster> Samples() {
         if (width <= 0 || height <= 0 || rgbaPixels.LongLength != (long)width * height * 4) return [];
         SortedDictionary<int, (double Red, double Green, double Blue, double Weight, double Edge)> bins = [];
@@ -212,10 +212,10 @@ internal sealed class FaviconArtwork {
             .Select(index => new Cluster(centers[index], weights[index], edgeWeights[index]))];
     }
 
-    /// <summary>Up to `count` first centers: the sample covering most of the icon, its edge counted
+    /// Up to `count` first centers: the sample covering most of the icon, its edge counted
     /// thrice, then each time the sample farthest from every center so far, weighted by the square
     /// root of how much it covers, until one lies on a center already. Each sample keeps its distance
-    /// to the nearest center so far, so a new center is measured against each sample once.</summary>
+    /// to the nearest center so far, so a new center is measured against each sample once.
     private static List<ArtworkColor> FirstCenters(List<Cluster> samples, int count) {
         int first = FirstLargest(Enumerable.Range(0, samples.Count), index => samples[index].Weight + (2 * samples[index].EdgeWeight)) ?? 0;
         List<ArtworkColor> centers = [samples[first].Color];

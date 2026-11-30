@@ -1,6 +1,5 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// Which session a Space browses with instead of its own profile, and when a person
 /// last changed that on any device. A Sub-Space names its <see cref="PrimaryId"/>, the
 /// Space whose session it joined, and browses with <see cref="SharedProfileId"/>, that
@@ -8,7 +7,6 @@ namespace CrestCore.Contracts;
 /// primary and browses with the profile it took over. A Space that left its group
 /// names neither and keeps the time it left, so an older copy that still names the
 /// group cannot bring it back.
-/// </summary>
 public sealed record SpaceMembership(Guid? PrimaryId, Guid? SharedProfileId, DateTimeOffset ModifiedAt) {
     #region Variables
 

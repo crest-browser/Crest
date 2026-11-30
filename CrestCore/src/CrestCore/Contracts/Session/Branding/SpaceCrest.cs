@@ -1,13 +1,11 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// The composition of a Space's crest. Layer color indices point into the crest's own
 /// <see cref="Palette"/> when it has one, else into the Space's colors. A
 /// <see cref="Charge"/> replaces the heraldic <see cref="Symbol"/> as the figure drawn.
 /// <see cref="PaletteGradients"/> are the gradients each of the crest's own palette colors runs
 /// on into, by index, so a crest without a palette of its own has none. Without them each
 /// color is plain, which is how every build before them draws it.
-/// </summary>
 public sealed record SpaceCrest(
     CrestBackplate Backplate,
     CrestFieldDivision FieldDivision,
@@ -59,9 +57,9 @@ public sealed record SpaceCrest(
 
     #region Actions - Compositions
 
-    /// <summary>A plain-field crest with no ordinary, charged with <paramref name="figure"/>.
+    /// A plain-field crest with no ordinary, charged with <paramref name="figure"/>.
     /// <paramref name="layers"/> addresses, in order, the backplate, the second field, the
-    /// ordinary, the trim, the figure and the edge; every other parameter is neutral.</summary>
+    /// ordinary, the trim, the figure and the edge; every other parameter is neutral.
     public static SpaceCrest PlainField(CrestBackplate backplate, CrestSymbol figure, CrestTrim trim, IReadOnlyList<int> layers,
         double trimWeight, double chargeScale) {
         ArgumentNullException.ThrowIfNull(layers);

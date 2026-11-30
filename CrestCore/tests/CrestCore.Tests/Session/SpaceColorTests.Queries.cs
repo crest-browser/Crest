@@ -8,14 +8,14 @@ using Xunit;
 
 namespace CrestCore.Tests.Session;
 
-/// <summary>The questions a platform asks about colors match the Mac's answers: a favicon's ring and
+/// The questions a platform asks about colors match the Mac's answers: a favicon's ring and
 /// prominent colors from the Mac's `BrowserFaviconPaletteExtractor` and `BrowserTabIconAccent`, the
 /// color Add Color puts in a gradient from the Mac's `CrestColorStops` (over the tolerance-patched
 /// harmony, as the arithmetic cases), the popover's spectrum from `CrestColorPopover`, the setup room
 /// from `BrowserSetupPaperRoom`, and every Space's paint in a dimmed dark window from
 /// `SpaceBranding+ColorScheme`, asked through a Space as a platform asks. Each is asked through its
 /// query, so the query's own answer is what is compared. The favicons are drawn here from the
-/// recipe, as the generator draws them for the Mac.</summary>
+/// recipe, as the generator draws them for the Mac.
 public sealed partial class SpaceColorTests {
     #region Actions - Tests
 
@@ -124,10 +124,10 @@ public sealed partial class SpaceColorTests {
         Report(rooms, drawn);
     }
 
-    /// <summary>Every golden look, set on a Space as a person sets it, and asked for through
+    /// Every golden look, set on a Space as a person sets it, and asked for through
     /// <see cref="DimmedSpaces"/> with the device dimming Space colors each amount the recipe names: its
     /// wells, slots and crest entries, its primary color and its three tones, against the Mac's
-    /// `appearing(in: .dark, dimming:)` of the look as the Space keeps it.</summary>
+    /// `appearing(in: .dark, dimming:)` of the look as the Space keeps it.
     [Fact]
     public void DimmedSpacesMatchTheMac() {
         RuleTally dimmed = new("dimmed spaces");
@@ -237,10 +237,10 @@ public sealed partial class SpaceColorTests {
 
     #region Actions - Drawing
 
-    /// <summary>The favicon `design` describes, `width` by `height`, drawn as the generator draws it for
+    /// The favicon `design` describes, `width` by `height`, drawn as the generator draws it for
     /// the Mac: the background, then each layer where its disc, rectangle or checks cover the pixel,
     /// every channel random for a noise design, and each channel jittered by up to `noise` either way,
-    /// from a 32-bit linear congruential generator seeded by `seed` and the icon's index.</summary>
+    /// from a 32-bit linear congruential generator seeded by `seed` and the icon's index.
     private static byte[] Icon(JsonNode design, int width, int height, uint seed, int index) {
         uint state = unchecked(seed + ((uint)index * 7919u));
         int Next() {

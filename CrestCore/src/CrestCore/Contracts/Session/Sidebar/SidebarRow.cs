@@ -1,11 +1,9 @@
 namespace CrestCore.Contracts;
 
-/// <summary>
 /// One row a Space's sidebar lists. <see cref="Members"/> are the tabs the row shows: a
 /// tab row's own tab, or a split's tabs in order; a folder row shows none, since its
 /// inside is a list of its own. <see cref="ParentFolderId"/> is the folder whose
 /// inside lists the row, and <see cref="Depth"/> how many folders hold it.
-/// </summary>
 public sealed record SidebarRow(Guid Id, SidebarRowKind Kind, Guid? ParentFolderId, int Depth, IReadOnlyList<Guid> Members) {
     #region Variables
 
@@ -16,8 +14,8 @@ public sealed record SidebarRow(Guid Id, SidebarRowKind Kind, Guid? ParentFolder
     } = [.. Members];
 
 
-    /// <summary>What the row places in the sidebar's order: a folder itself, or the tabs
-    /// the row shows.</summary>
+    /// What the row places in the sidebar's order: a folder itself, or the tabs
+    /// the row shows.
     public IEnumerable<Guid> Listed => Kind.OpensList ? [Id] : Members;
 
     #endregion

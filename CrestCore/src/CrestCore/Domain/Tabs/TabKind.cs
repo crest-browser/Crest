@@ -8,15 +8,15 @@ public enum TabRenderType { WebRender, UiNative }
 
 #endregion
 
-/// <summary>The content a tab presents. Persisted native kind names are resolved at the boundary.</summary>
+/// The content a tab presents. Persisted native kind names are resolved at the boundary.
 public sealed record TabKind {
     #region Static Variables
 
     public static TabKind Web { get; } = new("New tab", TabRenderType.WebRender, null, "globe");
     public static TabKind StartPage { get; } = new("Start Page", TabRenderType.UiNative, null, "flag.fill", true);
 
-    /// <summary>The content of each native view this build knows, titled and drawn as the
-    /// view is.</summary>
+    /// The content of each native view this build knows, titled and drawn as the
+    /// view is.
     private static readonly IReadOnlyDictionary<NativeView, TabKind> Views = NativeView.All.ToDictionary(view => view,
         view => new TabKind(view.Title, TabRenderType.UiNative, view.Name, view.Symbol));
 
@@ -47,7 +47,7 @@ public sealed record TabKind {
 
     #region Actions - Content decoding
 
-    /// <summary>The content of a tab that shows `view`.</summary>
+    /// The content of a tab that shows `view`.
     public static TabKind Of(NativeView view) => Views[view];
 
     public static TabKind Native(string kind, string title, string symbol = "square") {

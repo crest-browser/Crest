@@ -1,10 +1,10 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A hue of the color popover's spectrum, as the Mac's `CrestColorPopover.spectrum`: hues
+/// A hue of the color popover's spectrum, as the Mac's `CrestColorPopover.spectrum`: hues
 /// evenly round the color wheel as the eye sees them, from a red, each at the same soft chroma, a UI
 /// color rather than a vivid one, and at a lightness leaning toward where its hue is most vivid, so
 /// the yellows stay clear of mustard and the blues aren't washed out. Choosing one sets the chosen
-/// handle to its <see cref="Color"/>.</summary>
+/// handle to its <see cref="Color"/>.
 public sealed class SpectrumHue {
     #region Static Variables
 

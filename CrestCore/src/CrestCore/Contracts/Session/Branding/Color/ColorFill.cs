@@ -1,10 +1,10 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A color as a person picks it in Crest, as the Mac's `CrestColorFill`: one color, or a
+/// A color as a person picks it in Crest, as the Mac's `CrestColorFill`: one color, or a
 /// gradient of two or three that runs as <see cref="Kind"/> toward <see cref="Degrees"/>, 0 left to
 /// right and 90 top to bottom. It keeps its first <see cref="MaximumColors"/> colors, and a fill made of
 /// none is the neutral gray of a folder. It draws as a <see cref="DrawnFill"/>. Equal to another that
-/// holds the same colors and runs the same way.</summary>
+/// holds the same colors and runs the same way.
 public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKind Kind, double Degrees) {
     #region Static Variables
 
@@ -71,12 +71,12 @@ public sealed record ColorFill(IReadOnlyList<BrandColor> Colors, SpaceGradientKi
 
     #region Actions - Adding
 
-    /// <summary>This fill with a color added where the harmony puts it, running the same way, as the
+    /// This fill with a color added where the harmony puts it, running the same way, as the
     /// Mac's `CrestColorStops.add(to:)`: a second beside the first; a third that reruns Crest's run
     /// from the first, putting the second back where the first now wants it, when
     /// <paramref name="crestPlacedSecond"/> says Crest placed the second color and the person has not
     /// moved it since; or else a third that carries on the person's two. A fill that holds
-    /// <see cref="MaximumColors"/> stays as it is.</summary>
+    /// <see cref="MaximumColors"/> stays as it is.
     internal ColorFill Harmonized(bool crestPlacedSecond) {
         if (Colors.Count >= MaximumColors) return this;
         if (!IsGradient) return this with { Colors = [Colors[0], ColorHarmony.Run(Colors[0])[0]] };

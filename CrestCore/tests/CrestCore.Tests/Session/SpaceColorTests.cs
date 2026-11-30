@@ -9,12 +9,12 @@ using Xunit.Abstractions;
 
 namespace CrestCore.Tests.Session;
 
-/// <summary>Every device draws a Space's colors from the same rules, and the Mac's Swift is their
+/// Every device draws a Space's colors from the same rules, and the Mac's Swift is their
 /// specification. `space-colors.json` holds what the Mac's own colour files answer, run with the swift
 /// interpreter by the colour-goldens generator, for inputs its `recipe` describes; the inputs are
 /// rebuilt here from that recipe, so the file holds only answers. Continuous values must agree within
 /// 1e-9 and categorical ones exactly. The hue of a color with no chroma to speak of is the noise of
-/// `atan2`, which no rule reads, so it is not compared.</summary>
+/// `atan2`, which no rule reads, so it is not compared.
 public sealed partial class SpaceColorTests(ITestOutputHelper output) {
     #region Types
 
@@ -85,8 +85,8 @@ public sealed partial class SpaceColorTests(ITestOutputHelper output) {
         #endregion
     }
 
-    /// <summary>The comparisons one rule made: how many cases and values, the largest difference, and
-    /// the first few that missed.</summary>
+    /// The comparisons one rule made: how many cases and values, the largest difference, and
+    /// the first few that missed.
     private sealed class RuleTally(string name) {
         #region Variables
 

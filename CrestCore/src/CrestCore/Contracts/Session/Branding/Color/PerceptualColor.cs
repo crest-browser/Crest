@@ -1,11 +1,11 @@
 namespace CrestCore.Contracts;
 
-/// <summary>A color as the eye measures it, in OKLCH, as the Mac's `CrestPerceptualColor`: its
+/// A color as the eye measures it, in OKLCH, as the Mac's `CrestPerceptualColor`: its
 /// lightness from 0 for black to 1 for white, its chroma, how far it stands from gray, and its hue
 /// as a turn of the wheel from 0 up to 1. Turning the hue keeps the lightness the eye sees, which
 /// turning an HSL hue does not. Converting back keeps the lightness and hue and gives up chroma
 /// until sRGB holds the color. The conversions are Björn Ottosson's,
-/// https://bottosson.github.io/posts/oklab/.</summary>
+/// https://bottosson.github.io/posts/oklab/.
 internal readonly record struct PerceptualColor {
     #region Static Variables
 
@@ -123,10 +123,10 @@ internal readonly record struct PerceptualColor {
 
     #region Actions - Blending
 
-    /// <summary>The stops a gradient of <paramref name="colors"/> draws, evenly spaced, with stops
+    /// The stops a gradient of <paramref name="colors"/> draws, evenly spaced, with stops
     /// between any two vivid neighbors whose hues stand far apart: a straight blend of far hues passes
     /// through gray, so those neighbors turn round the wheel in small steps instead, the short way
-    /// unless that way crosses mud and the long way does not.</summary>
+    /// unless that way crosses mud and the long way does not.
     internal static IReadOnlyList<(BrandColor Color, double Location)> BlendingStops(IReadOnlyList<BrandColor> colors) {
         ArgumentNullException.ThrowIfNull(colors);
         if (colors.Count < 2) return [.. colors.Select(color => (color, 0.0))];
