@@ -72,6 +72,9 @@ export class SoftwareUpdates {
     /** Formats the core's notice for an offered update. */
     private static readonly textFormat = new TextFormat();
 
+    /** Software updates shared by the window and Settings. */
+    public static readonly shared = new SoftwareUpdates();
+
     // #endregion
 
     // #region Variables
@@ -396,6 +399,3 @@ export class SoftwareUpdates {
 
     // #endregion
 }
-
-/** This window's updates. */
-export const softwareUpdates = new SoftwareUpdates();

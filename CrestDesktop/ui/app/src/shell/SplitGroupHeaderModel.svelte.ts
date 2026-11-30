@@ -10,7 +10,7 @@ import {
 
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
-import { folderDefault } from "./pickers";
+import { FolderColorPalette } from "./pickers/FolderColorPalette";
 import type { SidebarMenus } from "./Sidebar/SidebarMenus";
 import type { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -121,7 +121,7 @@ export class SplitGroupHeaderModel {
 
     /** The currently chosen tint or the default folder tint. */
     public get tintColor(): BrandColor {
-        return this.source.group?.tint ?? folderDefault;
+        return this.source.group?.tint ?? FolderColorPalette.folderDefault;
     }
 
     /** The title and accessible label for the Split View icon picker. */

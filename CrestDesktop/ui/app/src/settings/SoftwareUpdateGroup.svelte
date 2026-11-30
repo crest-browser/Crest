@@ -1,7 +1,7 @@
 <script lang="ts">
     import { UpdateCommand, UpdateLabel } from "@crest/contracts";
 
-    import { softwareUpdates } from "../updates/SoftwareUpdates.svelte";
+    import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
     import { UpdateCommands } from "../updates/UpdateCommands";
     import { UpdatePhase } from "../updates/UpdatePhase";
     import { Button, Picker, Row, Toggle } from "./controls";
@@ -13,7 +13,7 @@
      * what it offers, each step's words and commands as the core's UpdateStep
      * gives them. A copy of Crest that wasn't installed has no updates to follow.
      */
-    const updates = softwareUpdates;
+    const updates = SoftwareUpdates.shared;
     const commands = new UpdateCommands(updates);
     const phase = $derived(updates.phase);
 </script>

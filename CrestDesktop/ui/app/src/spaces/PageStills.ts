@@ -37,6 +37,9 @@ export class PageStills {
     /** The longest a woken page can hold its still while it draws. */
     private static readonly drawnTimeout = 1000;
 
+    /** Page stills shared by the window's surfaces. */
+    public static readonly shared = new PageStills();
+
     // #endregion
 
     // #region Variables
@@ -197,6 +200,3 @@ export class PageStills {
 
     // #endregion
 }
-
-/** The stills kept by this window's document. */
-export const pageStills = new PageStills();

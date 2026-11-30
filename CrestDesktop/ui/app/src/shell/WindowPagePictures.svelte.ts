@@ -1,6 +1,6 @@
 import { PagePhase } from "@crest/contracts";
 
-import { pageStills } from "../spaces/PageStills";
+import { PageStills } from "../spaces/PageStills";
 import { TabPictures } from "../switcher/TabPictures";
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
@@ -25,7 +25,7 @@ export class WindowPagePictures {
     public constructor(projection: WindowSpaceState) {
         $effect(() => () => {
             this.pictures.clear();
-            pageStills.clear();
+            PageStills.shared.clear();
         });
         this.pictured = $derived(
             projection.shownCards.flatMap((tabId) => {

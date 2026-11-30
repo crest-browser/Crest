@@ -1,7 +1,7 @@
 import type { PaletteSpaceMove } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import { pageStills } from "../spaces/PageStills";
+import { PageStills } from "../spaces/PageStills";
 import { SpacePager, type SpaceSelection } from "../spaces/SpacePager";
 
 /** Sends the core pick at the existing pager handoff. */
@@ -44,7 +44,7 @@ export class PaletteSpaceHandoff implements SpaceSelection {
     public commit(): void {
         if (this.sent) return;
         this.sent = true;
-        pageStills.leaving(this.core);
+        PageStills.shared.leaving(this.core);
         void this.core.send(this.move.commit).then(
             () => this.resolve(true),
             (error: unknown) => {

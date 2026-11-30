@@ -269,6 +269,3 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
 
     // #endregion
 }
-
-/** Compatibility name for BrowserWindow's shared notice object. */
-export const blockedPopups = BlockedPopups.shared;

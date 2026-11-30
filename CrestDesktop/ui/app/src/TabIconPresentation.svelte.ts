@@ -1,6 +1,6 @@
 import { NativeView, type TabState, TabSurface } from "@crest/contracts";
+import { ShellTransport } from "@crest/core-client";
 
-import { insideCrest } from "./environment";
 import type { Session } from "./Session";
 import { TabIconImage } from "./TabIconImage.svelte";
 import { TabIconImages } from "./TabIconImages";
@@ -18,6 +18,12 @@ export interface TabIconInput {
 
 /** A tab's icon source, as in the Mac's TabStateFaviconView. */
 export class TabIconPresentation {
+    // #region Static Variables
+
+    /** A shell-hosted document must ask the engine for page images. */
+    private static readonly insideCrest = ShellTransport.available();
+
+    // #endregion
     // #region Variables
 
     private readonly input: TabIconInput;
@@ -34,7 +40,7 @@ export class TabIconPresentation {
         const { tab } = this.input;
         const bundled = TabIconImages.shared.bundled.get(tab.id);
         if (bundled) return bundled;
-        if (insideCrest || this.image.current) return this.image.current;
+        if (TabIconPresentation.insideCrest || this.image.current) return this.image.current;
         return this.developmentIcon(tab.url);
     }
 

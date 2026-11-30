@@ -1,4 +1,4 @@
-import { grainSamples } from "../../shell/SpaceBanner";
+import { GrainTexture } from "../../shell/SpaceBanner/GrainTexture";
 
 /**
  * CrestGrainTile: the Mac's paper grain as one 512-point tile at a density
@@ -61,12 +61,12 @@ export class GrainTile {
     private draw(context: CanvasRenderingContext2D, density: number, scale: number): void {
         const side = GrainTile.side;
         context.setTransform(scale, 0, 0, scale, 0, 0);
-        const count = Math.min(grainSamples.length, Math.round(side * side * density));
+        const count = Math.min(GrainTexture.samples.length, Math.round(side * side * density));
         for (const [light, fill] of GrainTile.specks) {
             context.fillStyle = fill;
             context.beginPath();
             for (let index = light ? 0 : 1; index < count; index += 2) {
-                const [x, y, diameter] = grainSamples[index];
+                const [x, y, diameter] = GrainTexture.samples[index];
                 const radius = diameter / 2;
                 for (const dx of [0, -side, side]) {
                     for (const dy of [0, -side, side]) {

@@ -1,5 +1,6 @@
 <script lang="ts" generics="T">
-    import { type Choice, radioKeys } from "./index";
+    import type { Choice } from "./index";
+    import { RadioNavigation } from "./RadioNavigation";
 
     /** A few values side by side, one chosen. */
     let {
@@ -32,7 +33,7 @@
             tabindex={chosen || (chosenIndex < 0 && index === 0) ? 0 : -1}
             {disabled}
             onclick={() => onChange(choice.value)}
-            onkeydown={radioKeys(choices, index, onChange)}
+            onkeydown={RadioNavigation.handler(choices, index, onChange)}
         >
             {choice.label}
         </button>

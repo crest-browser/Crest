@@ -5,7 +5,7 @@ import { motion as tokens } from "@crest/design";
 import type { Timing } from "../animation/MotionTypes";
 import type { DevPage } from "../dev-engine/DevPage.svelte";
 import type { Session } from "../Session";
-import { type PageStill, pageStills } from "../spaces/PageStills";
+import { type PageStill, PageStills } from "../spaces/PageStills";
 import { StripPlace } from "../spaces/SpaceContentStrip";
 import { SpacePager } from "../spaces/SpacePager";
 import { CardSnapHold } from "./CardSnapHold";
@@ -86,8 +86,8 @@ export class PageCardModel implements CardLayout {
     /** The still candidate matching `stillPageId` while the card is arriving, or null. */
     private readonly candidate = $derived.by<PageStill | null>(() => {
         if (!this.arriving || !this.stillPageId) return null;
-        void pageStills.version;
-        return pageStills.still(this.stillPageId);
+        void PageStills.shared.version;
+        return PageStills.shared.still(this.stillPageId);
     });
 
     /** The fitted still currently drawn in place of the sleeping page, or null. */
@@ -171,7 +171,7 @@ export class PageCardModel implements CardLayout {
         const element = this.card;
         const id = this.stillPageId;
         if (!this.shown || !id || !element) return;
-        return pageStills.showing(element, id);
+        return PageStills.shared.showing(element, id);
     }
 
     private checkCandidateFit(): void {
@@ -202,7 +202,7 @@ export class PageCardModel implements CardLayout {
         const id = this.stillPageId;
         if (!shownCover || shownCover.going || !id) return;
         let current = true;
-        void pageStills.drawn(this.session.core, id).then(() => {
+        void PageStills.shared.drawn(this.session.core, id).then(() => {
             if (current && this.cover && !this.cover.going) this.cover = { ...this.cover, going: true };
         });
         return () => {

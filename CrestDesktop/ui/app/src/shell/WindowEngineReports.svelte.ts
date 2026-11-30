@@ -12,9 +12,9 @@ import {
 
 import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
-import { pageStills } from "../spaces/PageStills";
+import { PageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
-import { blockedPopups } from "./BlockedPopups";
+import { BlockedPopups } from "./BlockedPopups";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 import type { WindowPeek } from "./WindowPeek.svelte";
@@ -76,7 +76,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
                 const pages = [...model.pages.values()].filter(
                     (candidate) => candidate.workspaceId === session.workspaceId && candidate.phase.holdsEnginePage,
                 );
-                blockedPopups.synchronizePages(session.core, pages, model.sitePermissionRevision);
+                BlockedPopups.shared.synchronizePages(session.core, pages, model.sitePermissionRevision);
             });
         });
     }
@@ -91,7 +91,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.pageFinds.presented(presentation);
         this.respond(presentation);
         ExtensionStore.shared.presented(session, presentation);
-        void blockedPopups.respond(presentation, session);
+        void BlockedPopups.shared.respond(presentation, session);
     }
 
     /** Marks a committed Peek navigation. */
@@ -112,7 +112,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
     /** Gives a captured still to both picture stores. */
     public override pageCaptured(report: PageCaptured): void {
         this.pictures.received(report);
-        pageStills.received(report);
+        PageStills.shared.received(report);
     }
 
     // #endregion

@@ -1,6 +1,3 @@
-import { RadioNavigation } from "./RadioNavigation";
-import { SettingsScrollPosition } from "./SettingsScrollPosition";
-
 export { default as Button } from "./Button.svelte";
 export { default as Group } from "./Group.svelte";
 export { default as Picker } from "./Picker.svelte";
@@ -18,9 +15,3 @@ export interface Choice<T> {
 }
 
 // #endregion
-
-/** A radio option's keyboard handler, as used by the existing segmented controls. */
-export const radioKeys = RadioNavigation.handler;
-
-/** A page's existing scroll binding to positions remembered by its window. */
-export const keptScroll = SettingsScrollPosition.binding;

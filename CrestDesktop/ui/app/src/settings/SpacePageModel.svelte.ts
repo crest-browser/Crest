@@ -16,7 +16,8 @@ import {
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
 import { SpaceAccess } from "../spaces/SpaceAccess";
-import { type Choice, keptScroll } from "./controls";
+import type { Choice } from "./controls";
+import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import type { SettingsViewModel } from "./SettingsViewModel.svelte";
 import { WindowSettings } from "./WindowSettings";
@@ -158,8 +159,8 @@ export class SpacePageModel {
     public readonly scrollKey = $derived(`${this.space.id}:${this.tab.name}`);
 
     /** Associates the current scrolling page with its remembered position. */
-    public readonly scroll: ReturnType<typeof keptScroll> = $derived.by(() =>
-        keptScroll(this.source.settings.scrolls, this.scrollKey),
+    public readonly scroll: ReturnType<typeof SettingsScrollPosition.binding> = $derived.by(() =>
+        SettingsScrollPosition.binding(this.source.settings.scrolls, this.scrollKey),
     );
 
     /** Appearance is drawn by the crest studio and takes the wide column. */

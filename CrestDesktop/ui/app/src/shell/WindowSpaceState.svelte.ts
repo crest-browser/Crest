@@ -12,7 +12,7 @@ import { CoreRejection } from "@crest/core-client";
 
 import { ExternalOpening } from "../ExternalOpening";
 import type { Session } from "../Session";
-import { pageStills } from "../spaces/PageStills";
+import { PageStills } from "../spaces/PageStills";
 import { SpaceAccess } from "../spaces/SpaceAccess";
 import { SpaceNavigation } from "../spaces/SpaceNavigation";
 import { SpacePager } from "../spaces/SpacePager";
@@ -161,7 +161,7 @@ export class WindowSpaceState {
         $effect(() => untrack(() => ExternalOpening.hear(this.session)));
 
         // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
-        const spaceNavigation = new SpaceNavigation(opened, SpacePager.shared, pageStills);
+        const spaceNavigation = new SpaceNavigation(opened, SpacePager.shared, PageStills.shared);
         $effect(() => {
             const ids = this.spaceIds;
             const shownId = this.shownSpaceId;

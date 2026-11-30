@@ -55,7 +55,7 @@ import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { SpacePaints } from "./spaces/SpacePaints.svelte";
 import { TouchpadPhases } from "./spaces/TouchpadPhases";
-import { softwareUpdates } from "./updates/SoftwareUpdates.svelte";
+import { SoftwareUpdates } from "./updates/SoftwareUpdates.svelte";
 
 /**
  * Starts the core and opens this window onto a workspace. Inside Crest's
@@ -325,11 +325,11 @@ export class BrowserBoot {
             // Crest's Chromium downloads the filter lists, as the Mac app does.
             FilterListUpdater.start(core, shell);
             // An installed Crest updates itself; the launch's window checks on schedule.
-            void softwareUpdates.start(shell, core, launches);
+            void SoftwareUpdates.shared.start(shell, core, launches);
         }
         // A snapshot session's stand-in reports an installed build, whose updates it answers.
         const standIn = engine?.shellStandIn;
-        if (standIn) void softwareUpdates.start(standIn, standIn.coreForUpdates(core), false);
+        if (standIn) void SoftwareUpdates.shared.start(standIn, standIn.coreForUpdates(core), false);
         // A window that dims Space colors in the dark draws its first frame with the dimmed paints in.
         const paints = new SpacePaints({ core, shell, appearance, workspaceId: workspace.workspaceId });
         await paints.whenReady();

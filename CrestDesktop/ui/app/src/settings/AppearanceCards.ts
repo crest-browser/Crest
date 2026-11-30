@@ -1,7 +1,7 @@
 import type { Intent } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { radioKeys } from "./controls";
+import { RadioNavigation } from "./controls/RadioNavigation";
 
 // #region Types
 
@@ -95,7 +95,7 @@ export abstract class AppearanceCards {
     /** The arrow keys on the card at `index`, which choose and focus the next or previous card, as a radio group's do. */
     public keys(index: number): (event: KeyboardEvent & { currentTarget: HTMLElement }) => void {
         const choices = this.cards.map((card) => ({ value: card }));
-        return radioKeys(choices, index, (card) => this.choose(card));
+        return RadioNavigation.handler(choices, index, (card) => this.choose(card));
     }
 
     // #endregion

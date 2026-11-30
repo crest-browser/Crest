@@ -22,7 +22,7 @@ import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Browsing } from "../../core/Browsing";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
-import { pageStills } from "../../spaces/PageStills";
+import { PageStills } from "../../spaces/PageStills";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
 import { SpacePager } from "../../spaces/SpacePager";
@@ -275,7 +275,7 @@ export class SidebarModel implements SidebarPageHost {
         this.menus = menus;
         this.source = source;
         this.text = new TextFormat();
-        this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, pageStills);
+        this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.input = new SidebarInput(session, owner, menus, browsing);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 

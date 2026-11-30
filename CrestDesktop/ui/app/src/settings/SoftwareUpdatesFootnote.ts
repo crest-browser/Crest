@@ -1,4 +1,4 @@
-import { softwareUpdates } from "../updates/SoftwareUpdates.svelte";
+import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
 import type { SettingsRowFootnote } from "./SettingsControlView";
 
 /**
@@ -10,7 +10,7 @@ export class SoftwareUpdatesFootnote implements SettingsRowFootnote {
     // #region Variables
 
     public get text(): string | null {
-        return softwareUpdates.guidance;
+        return SoftwareUpdates.shared.guidance;
     }
 
     // #endregion
