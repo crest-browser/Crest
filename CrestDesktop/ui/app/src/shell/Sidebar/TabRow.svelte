@@ -42,14 +42,15 @@
 </script>
 
 <script lang="ts">
+    import { untrack } from "svelte";
+
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import { coreState } from "../../use-core";
     import { previewHandlers } from "../preview-state.svelte";
-    import { SidebarLayout } from "../SidebarLayout";
     import RenameField from "./RenameField.svelte";
     import { SidebarItem } from "./SidebarItem";
     import { SidebarRowMotion } from "./SidebarRowMotion.svelte";
     import TabIcon from "./TabIcon.svelte";
+    import { TabRowModel } from "./TabRowModel";
 
     let {
         session,
@@ -76,9 +77,28 @@
         onRenamed,
     }: TabRowProps = $props();
 
-    // A tab whose page isn't loaded reads dimmer, as the Mac's residency shows it.
-    const loaded = $derived(
-        resident || (pageId !== null && coreState(session).pages.get(pageId)?.phase.name === "live"),
+    const model = new TabRowModel(
+        untrack(() => session),
+        {
+            get pageId() {
+                return pageId;
+            },
+            get resident() {
+                return resident;
+            },
+            get renaming() {
+                return renaming;
+            },
+            select(event) {
+                onSelect(event);
+            },
+            close() {
+                onClose();
+            },
+            middleClick() {
+                onMiddleClick();
+            },
+        },
     );
 </script>
 
@@ -86,7 +106,7 @@
 <div
     role="button"
     tabindex="0"
-    class={`sidebar-row tab-row${selected ? " selected" : ""}${loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
+    class={`sidebar-row tab-row${selected ? " selected" : ""}${model.loaded ? "" : " unloaded"}${marked ? " unit-selected" : ""}${lifted ? " lifted" : ""}${insertsBefore ? " drop-before" : ""}${aimedAround ? " drop-nest" : ""}`}
     style={SidebarRowMotion.placement(depth, inSplit)}
     data-row={row?.id}
     data-before-tab={row ? tab.id : undefined}
@@ -95,33 +115,25 @@
     aria-selected={held}
     onpointerdown={onPress}
     onclick={renaming ? undefined : onSelect}
-    onkeydown={(event) => {
-        // Enter or Space opens the row that has the keys; its close button and rename field answer their own.
-        if (renaming || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-        event.preventDefault();
-        onSelect(event);
-    }}
-    onauxclick={(event) => event.button === 1 && onMiddleClick()}
+    onkeydown={(event) => model.keyDown(event)}
+    onauxclick={(event) => model.auxClick(event)}
     oncontextmenu={onContextMenu}
     {...previewHandlers(tab.id, "tab", preview)}
 >
     {#if selected}
         <span class="row-selection"></span>
     {/if}
-    <TabIcon {session} {tab} {pageId} size={SidebarLayout.rowIconSize * session.appearance.current.tabContentScale} />
+    <TabIcon {session} {tab} {pageId} size={model.iconSize} />
     {#if renaming}
-        <RenameField initial={tab.displayTitle} placeholder="Tab Name" onDone={onRenamed} />
+        <RenameField initial={tab.displayTitle} placeholder={model.renamePlaceholder} onDone={onRenamed} />
     {:else}
         <span class="row-title">{tab.displayTitle}</span>
     {/if}
     <button
         class="row-close"
-        aria-label="Close Tab"
-        title="Close Tab"
-        onclick={(event) => {
-            event.stopPropagation();
-            onClose();
-        }}
+        aria-label={model.closeLabel}
+        title={model.closeLabel}
+        onclick={(event) => model.closeClick(event)}
     >
         <SymbolIcon name="xmark" size={12} />
     </button>

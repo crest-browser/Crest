@@ -1,0 +1,152 @@
+import { untrack } from "svelte";
+
+import type {
+    AddressLines,
+    BlockedPopupNotice,
+    PageState,
+    SiteConnectionReading,
+    SpaceState,
+    TabState,
+} from "@crest/contracts";
+
+import type { Session } from "../../boot";
+import { spaceAccess } from "../../spaces/SpaceAccess";
+import { useCoreVersion } from "../../use-core";
+import { blockedPopups, type PagePopupNotice } from "../blocked-popups";
+import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
+import { WindowCommands } from "../WindowCommands";
+
+/** Reactive inputs supplied to the sidebar or card address bar. */
+export interface PageAddressSource {
+    readonly space: SpaceState;
+    readonly page: PageState | null;
+    readonly tab: TabState | undefined;
+    readonly focused: boolean;
+    readonly activate: (() => void) | undefined;
+}
+
+/** The live site security and Site Controls trigger state handed to `AddressField`. */
+export interface AddressSiteSummary {
+    readonly connection: SiteConnectionReading | null;
+    readonly reviewCertificate: () => void;
+    readonly open: boolean;
+    readonly notice: BlockedPopupNotice | null;
+    /** Whether a permission request waits in Site Controls, which the trigger marks. */
+    readonly waiting: boolean;
+    readonly toggle: () => void;
+}
+
+/**
+ * Coordinates the address field's locked-Space redaction, core connection
+ * reading, blocked-popup notice, and `SiteControlsPopover` lifecycle.
+ */
+export class PageAddressModel implements SiteControlsPopoverSource {
+    // #region Variables
+
+    private readonly session: Session;
+    private readonly source: PageAddressSource;
+
+    /** The popover controller preparing Site Controls answers and certificate review. */
+    public readonly popover: SiteControlsPopover;
+
+    /** Whether the Space this address belongs to is currently locked. */
+    public readonly shownLocked = $derived.by(() => {
+        useCoreVersion(this.session);
+        return spaceAccess.isLocked(this.session.core, this.source.space);
+    });
+
+    /** The live or error-document page eligible for Site Controls, or null when locked. */
+    public readonly siteControlPage = $derived.by<PageState | null>(() => {
+        const page = this.source.page;
+        return !this.shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null;
+    });
+
+    /** Whether Site Controls may currently open for this address field, memoized for the popover effect. */
+    private readonly canOpenSiteControls = $derived.by(() => this.source.focused && Boolean(this.siteControlPage));
+
+    /** The page exposed to `SiteControlsPopover` (`SiteControlsPopoverSource.page`). */
+    public get page(): PageState | null {
+        return this.siteControlPage;
+    }
+
+    /** Whether `SiteControlsPopover` may open (`SiteControlsPopoverSource.canOpen`). */
+    public get canOpen(): boolean {
+        return this.canOpenSiteControls;
+    }
+
+    /** The blocked-popup notice for `siteControlPage`, if any. */
+    public readonly popupNotice = $derived.by<PagePopupNotice | null>(() => {
+        const page = this.siteControlPage;
+        return page ? blockedPopups.notice(this.session.core, page.id) : null;
+    });
+
+    /** The formatted address lines displayed in the address field, or null when locked. */
+    public get displayAddress(): AddressLines | null {
+        if (this.shownLocked) return null;
+        return this.source.page?.live.displayAddress ?? this.source.tab?.displayAddress ?? null;
+    }
+
+    /** The raw address string for accessibility and swap detection. */
+    public get address(): string {
+        if (this.shownLocked) return "";
+        const live = this.source.page?.live;
+        return live?.address ?? live?.url ?? this.source.tab?.url ?? "";
+    }
+
+    /** Whether the address reads as secure. */
+    public get secure(): boolean {
+        if (this.shownLocked) return false;
+        const live = this.source.page?.live;
+        if (live) return live.security.isSecure;
+        return (this.source.tab?.url ?? "").toLowerCase().startsWith("https:");
+    }
+
+    /** Whether the shown page is currently loading. */
+    public get loading(): boolean {
+        return !this.shownLocked && Boolean(this.source.page?.live.isLoading);
+    }
+
+    /** Whether the Site Controls popover should be rendered now. */
+    public get showsSiteControlPanel(): boolean {
+        return Boolean(this.siteControlPage && this.popover.prepared);
+    }
+
+    /** The live site connection reading and Site Controls trigger details, or null. */
+    public get addressSite(): AddressSiteSummary | null {
+        if (!this.siteControlPage) return null;
+        return {
+            connection: this.popover.reading,
+            reviewCertificate: () => this.popover.certificate.review(),
+            open: Boolean(this.popover.prepared),
+            notice: this.popupNotice?.presentation ?? null,
+            waiting: this.popover.waiting !== null,
+            toggle: () => this.popover.toggle(),
+        };
+    }
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Creates the address model and binds `SiteControlsPopover` to its memoized page and openability. */
+    public constructor(session: Session, source: PageAddressSource) {
+        this.session = session;
+        this.source = source;
+        this.popover = untrack(() => new SiteControlsPopover(session, this));
+    }
+
+    // #endregion
+
+    // #region Actions - Controls
+
+    /** Activates the address bar via its caller-provided override or by opening the location palette. */
+    public activateAddress(): void {
+        if (this.source.activate) {
+            this.source.activate();
+            return;
+        }
+        WindowCommands.of(this.session)?.palette.openLocation(null);
+    }
+
+    // #endregion
+}

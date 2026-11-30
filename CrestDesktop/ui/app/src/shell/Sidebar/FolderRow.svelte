@@ -3,6 +3,7 @@
 
     import FolderArtwork from "../FolderArtwork.svelte";
     import { previewHandlers } from "../preview-state.svelte";
+    import { FolderRowModel } from "./FolderRowModel";
     import RenameField from "./RenameField.svelte";
     import type { SidebarElements } from "./SidebarElements";
     import { SidebarItem } from "./SidebarItem";
@@ -52,6 +53,18 @@
         onContextMenu: (event: MouseEvent) => void;
         onRenamed: (title: string | null) => void;
     } = $props();
+
+    const model = new FolderRowModel({
+        get folder() {
+            return folder;
+        },
+        get renaming() {
+            return renaming;
+        },
+        toggle(event) {
+            onToggle(event);
+        },
+    });
 </script>
 
 <!-- svelte-ignore a11y_role_supports_aria_props -->
@@ -70,12 +83,7 @@
     {...renaming ? {} : previewHandlers(folder.id, "folder")}
     onpointerdown={onPress}
     onclick={renaming ? undefined : onToggle}
-    onkeydown={(event) => {
-        // Enter or Space opens or closes the folder that has the keys; its rename field answers its own.
-        if (renaming || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-        event.preventDefault();
-        onToggle(event);
-    }}
+    onkeydown={(event) => model.keyDown(event)}
     oncontextmenu={onContextMenu}
 >
     {#if !folder.isGroup}
@@ -87,11 +95,7 @@
         />
     {/if}
     {#if renaming}
-        <RenameField
-            initial={folder.title}
-            placeholder={folder.isGroup ? "Group Name" : "Folder Name"}
-            onDone={onRenamed}
-        />
+        <RenameField initial={folder.title} placeholder={model.renamePlaceholder} onDone={onRenamed} />
     {:else}
         <span class="row-title">{folder.title}</span>
     {/if}

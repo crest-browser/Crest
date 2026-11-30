@@ -5,14 +5,10 @@
 
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
-    import { isLocked } from "../../spaces/space-access";
-    import { useCoreVersion } from "../../use-core";
-    import { blockedPopups } from "../blocked-popups";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import { SiteControlPanel } from "../SiteControl";
-    import { SiteControlsPopover } from "../SiteControl/SiteControlsPopover.svelte";
-    import { WindowCommands } from "../WindowCommands";
     import AddressField from "./AddressField.svelte";
+    import { PageAddressModel } from "./PageAddressModel.svelte";
 
     let {
         session,
@@ -34,51 +30,47 @@
         activate?: () => void;
     } = $props();
 
-    const shownLocked = $derived((useCoreVersion(session), isLocked(session.core, space)));
-    const siteControlPage = $derived(
-        !shownLocked && (page?.live.url || page?.siteControlDocument?.isErrorPage) ? page : null,
-    );
-    const canOpenSiteControls = $derived(focused && !!siteControlPage);
-    const popover = untrack(
-        () =>
-            new SiteControlsPopover(session, {
-                get page() {
-                    return siteControlPage;
-                },
-                get canOpen() {
-                    return canOpenSiteControls;
-                },
-            }),
-    );
-    const popupNotice = $derived(siteControlPage ? blockedPopups.notice(session.core, siteControlPage.id) : null);
-    const live = $derived(shownLocked ? undefined : page?.live);
-    const tabUrl = $derived(tab?.url ?? "");
-    const addressSite = $derived(
-        siteControlPage
-            ? {
-                  connection: popover.reading,
-                  reviewCertificate: () => popover.certificate.review(),
-                  open: !!popover.prepared,
-                  notice: popupNotice?.presentation ?? null,
-                  waiting: popover.waiting !== null,
-                  toggle: () => popover.toggle(),
-              }
-            : null,
+    const model = new PageAddressModel(
+        untrack(() => session),
+        {
+            get space() {
+                return space;
+            },
+            get page() {
+                return page;
+            },
+            get tab() {
+                return tab;
+            },
+            get focused() {
+                return focused;
+            },
+            get activate() {
+                return activate;
+            },
+        },
     );
 </script>
 
 <AddressField
     space={space.id}
     {focused}
-    activate={activate ?? (() => WindowCommands.of(session)?.palette.openLocation(null))}
-    displayAddress={shownLocked ? null : (live?.displayAddress ?? tab?.displayAddress ?? null)}
-    address={shownLocked ? "" : (live?.address ?? live?.url ?? tabUrl)}
-    site={addressSite}
-    secure={live ? live.security.isSecure : !shownLocked && tabUrl.toLowerCase().startsWith("https:")}
+    activate={() => model.activateAddress()}
+    displayAddress={model.displayAddress}
+    address={model.address}
+    site={model.addressSite}
+    secure={model.secure}
     resident={!!page}
-    loading={!!live?.isLoading}
+    loading={model.loading}
     accent="var(--chrome-accent)"
 />
-{#if siteControlPage && popover.prepared}
-    <SiteControlPanel {session} {menus} {space} {popover} page={siteControlPage} notice={popupNotice} />
+{#if model.showsSiteControlPanel && model.siteControlPage}
+    <SiteControlPanel
+        {session}
+        {menus}
+        {space}
+        popover={model.popover}
+        page={model.siteControlPage}
+        notice={model.popupNotice}
+    />
 {/if}
