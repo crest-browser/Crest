@@ -35322,6 +35322,63 @@ struct SettingsLabel: Hashable, Sendable {
         name: "sharedBySubSpaces",
         text: LocalizedStringResource("Shared by %@’s Sub-Spaces.")
     )
+    static let chromiumVersion = SettingsLabel(
+        tag: 102,
+        name: "chromiumVersion",
+        text: LocalizedStringResource("Chromium %@")
+    )
+    static let searchSettings = SettingsLabel(
+        tag: 103,
+        name: "searchSettings",
+        text: LocalizedStringResource("Search settings")
+    )
+    static let arrangeSpaces = SettingsLabel(
+        tag: 104,
+        name: "arrangeSpaces",
+        text: LocalizedStringResource("Arrange Spaces")
+    )
+    static let doneArrangingSpaces = SettingsLabel(
+        tag: 105,
+        name: "doneArrangingSpaces",
+        text: LocalizedStringResource("Done arranging Spaces")
+    )
+    static let addSpace = SettingsLabel(tag: 106, name: "addSpace", text: LocalizedStringResource("Add Space"))
+    static let moveSpaceUp = SettingsLabel(tag: 107, name: "moveSpaceUp", text: LocalizedStringResource("Move %@ up"))
+    static let moveSpaceDown = SettingsLabel(
+        tag: 108,
+        name: "moveSpaceDown",
+        text: LocalizedStringResource("Move %@ down")
+    )
+    static let backToPage = SettingsLabel(tag: 109, name: "backToPage", text: LocalizedStringResource("Back to %@"))
+    static let subSpaces = SettingsLabel(tag: 110, name: "subSpaces", text: LocalizedStringResource("Sub-Spaces"))
+    static let lockedSpace = SettingsLabel(tag: 111, name: "lockedSpace", text: LocalizedStringResource("Locked"))
+    static let unlockSpaceSettings = SettingsLabel(
+        tag: 112,
+        name: "unlockSpaceSettings",
+        text: LocalizedStringResource("Unlock this Space to see its settings.")
+    )
+    static let authenticating = SettingsLabel(
+        tag: 113,
+        name: "authenticating",
+        text: LocalizedStringResource("Authenticating…")
+    )
+    static let unlockSpaceNamed = SettingsLabel(
+        tag: 114,
+        name: "unlockSpaceNamed",
+        text: LocalizedStringResource("Unlock %@")
+    )
+    static let unlockSpace = SettingsLabel(tag: 115, name: "unlockSpace", text: LocalizedStringResource("Unlock"))
+    static let spaceName = SettingsLabel(tag: 116, name: "spaceName", text: LocalizedStringResource("Space name"))
+    static let spaceActions = SettingsLabel(
+        tag: 117,
+        name: "spaceActions",
+        text: LocalizedStringResource("Space actions")
+    )
+    static let spaceSettings = SettingsLabel(
+        tag: 118,
+        name: "spaceSettings",
+        text: LocalizedStringResource("Space settings")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -35425,7 +35482,24 @@ struct SettingsLabel: Hashable, Sendable {
         clearBrowsingDataQuestion,
         clearBrowsingDataMessage,
         clear,
-        sharedBySubSpaces
+        sharedBySubSpaces,
+        chromiumVersion,
+        searchSettings,
+        arrangeSpaces,
+        doneArrangingSpaces,
+        addSpace,
+        moveSpaceUp,
+        moveSpaceDown,
+        backToPage,
+        subSpaces,
+        lockedSpace,
+        unlockSpaceSettings,
+        authenticating,
+        unlockSpaceNamed,
+        unlockSpace,
+        spaceName,
+        spaceActions,
+        spaceSettings
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -49542,6 +49616,11 @@ struct WindowChromeLabel: Hashable, Sendable {
         name: "unsupportedNativeTabDescription",
         text: LocalizedStringResource("Its content is still saved. Update Crest to open it.")
     )
+    static let workspaceNotOpened = WindowChromeLabel(
+        tag: 8,
+        name: "workspaceNotOpened",
+        text: LocalizedStringResource("The core opened no workspace.")
+    )
 
     static let all: [WindowChromeLabel] = [
         minimize,
@@ -49551,7 +49630,8 @@ struct WindowChromeLabel: Hashable, Sendable {
         close,
         downloadStarted,
         unsupportedNativeTabTitle,
-        unsupportedNativeTabDescription
+        unsupportedNativeTabDescription,
+        workspaceNotOpened
     ]
 
     static func named(_ name: String?) -> WindowChromeLabel? {

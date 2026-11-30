@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x12, 0x1a, 0xac, 0x05, 0x71, 0x0f, 0xa4, 0x5a, 0x9f, 0x2a, 0xf9, 0x04, 0x38, 0x05, 0x18, 0x50, 0xa7, 0xc7, 0x5b, 0x30, 0xac, 0xd2, 0xa2, 0xa6, 0xcf, 0xca, 0xf4, 0x6a, 0x1a, 0xcc, 0xf1, 0xe7
+        0xb8, 0x32, 0x4c, 0xc5, 0xf0, 0xde, 0x2f, 0xbb, 0xd6, 0xa5, 0x61, 0x28, 0x0a, 0x24, 0xc9, 0x81, 0x61, 0x71, 0x51, 0x7e, 0xba, 0xa8, 0x50, 0x91, 0x64, 0xe5, 0x1a, 0xba, 0xef, 0xc5, 0x43, 0x9f
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -44077,6 +44077,30 @@ extension SettingsLabel {
             return String(localized: "Clear…")
         case Self.clear.tag:
             return String(localized: "Clear")
+        case Self.searchSettings.tag:
+            return String(localized: "Search settings")
+        case Self.arrangeSpaces.tag:
+            return String(localized: "Arrange Spaces")
+        case Self.doneArrangingSpaces.tag:
+            return String(localized: "Done arranging Spaces")
+        case Self.addSpace.tag:
+            return String(localized: "Add Space")
+        case Self.subSpaces.tag:
+            return String(localized: "Sub-Spaces")
+        case Self.lockedSpace.tag:
+            return String(localized: "Locked")
+        case Self.unlockSpaceSettings.tag:
+            return String(localized: "Unlock this Space to see its settings.")
+        case Self.authenticating.tag:
+            return String(localized: "Authenticating…")
+        case Self.unlockSpace.tag:
+            return String(localized: "Unlock")
+        case Self.spaceName.tag:
+            return String(localized: "Space name")
+        case Self.spaceActions.tag:
+            return String(localized: "Space actions")
+        case Self.spaceSettings.tag:
+            return String(localized: "Space settings")
         default:
             throw WireError.malformed("SettingsLabel \(name) has no plain text")
         }
@@ -44125,6 +44149,16 @@ extension SettingsLabel {
             return String(localized: "Clear browsing data in “\(argument)”?")
         case Self.sharedBySubSpaces.tag:
             return String(localized: "Shared by \(argument)’s Sub-Spaces.")
+        case Self.chromiumVersion.tag:
+            return String(localized: "Chromium \(argument)")
+        case Self.moveSpaceUp.tag:
+            return String(localized: "Move \(argument) up")
+        case Self.moveSpaceDown.tag:
+            return String(localized: "Move \(argument) down")
+        case Self.backToPage.tag:
+            return String(localized: "Back to \(argument)")
+        case Self.unlockSpaceNamed.tag:
+            return String(localized: "Unlock \(argument)")
         default:
             throw WireError.malformed("SettingsLabel \(name) does not take a text argument")
         }

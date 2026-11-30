@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x12, 0x1a, 0xac, 0x05, 0x71, 0x0f, 0xa4, 0x5a, 0x9f, 0x2a, 0xf9, 0x04, 0x38, 0x05, 0x18, 0x50, 0xa7, 0xc7, 0x5b, 0x30, 0xac, 0xd2, 0xa2, 0xa6, 0xcf, 0xca, 0xf4, 0x6a, 0x1a, 0xcc, 0xf1, 0xe7);
+export const fingerprint = Uint8Array.of(0xb8, 0x32, 0x4c, 0xc5, 0xf0, 0xde, 0x2f, 0xbb, 0xd6, 0xa5, 0x61, 0x28, 0x0a, 0x24, 0xc9, 0x81, 0x61, 0x71, 0x51, 0x7e, 0xba, 0xa8, 0x50, 0x91, 0x64, 0xe5, 0x1a, 0xba, 0xef, 0xc5, 0x43, 0x9f);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -7678,6 +7678,23 @@ const SettingsLabel_ClearBrowsingDataQuestion: SettingsLabel = Object.freeze({ t
 const SettingsLabel_ClearBrowsingDataMessage: SettingsLabel = Object.freeze({ tag: 99, name: "clearBrowsingDataMessage", text: "%@: %@. Other Spaces aren’t affected." });
 const SettingsLabel_Clear: SettingsLabel = Object.freeze({ tag: 100, name: "clear", text: "Clear" });
 const SettingsLabel_SharedBySubSpaces: SettingsLabel = Object.freeze({ tag: 101, name: "sharedBySubSpaces", text: "Shared by %@’s Sub-Spaces." });
+const SettingsLabel_ChromiumVersion: SettingsLabel = Object.freeze({ tag: 102, name: "chromiumVersion", text: "Chromium %@" });
+const SettingsLabel_SearchSettings: SettingsLabel = Object.freeze({ tag: 103, name: "searchSettings", text: "Search settings" });
+const SettingsLabel_ArrangeSpaces: SettingsLabel = Object.freeze({ tag: 104, name: "arrangeSpaces", text: "Arrange Spaces" });
+const SettingsLabel_DoneArrangingSpaces: SettingsLabel = Object.freeze({ tag: 105, name: "doneArrangingSpaces", text: "Done arranging Spaces" });
+const SettingsLabel_AddSpace: SettingsLabel = Object.freeze({ tag: 106, name: "addSpace", text: "Add Space" });
+const SettingsLabel_MoveSpaceUp: SettingsLabel = Object.freeze({ tag: 107, name: "moveSpaceUp", text: "Move %@ up" });
+const SettingsLabel_MoveSpaceDown: SettingsLabel = Object.freeze({ tag: 108, name: "moveSpaceDown", text: "Move %@ down" });
+const SettingsLabel_BackToPage: SettingsLabel = Object.freeze({ tag: 109, name: "backToPage", text: "Back to %@" });
+const SettingsLabel_SubSpaces: SettingsLabel = Object.freeze({ tag: 110, name: "subSpaces", text: "Sub-Spaces" });
+const SettingsLabel_LockedSpace: SettingsLabel = Object.freeze({ tag: 111, name: "lockedSpace", text: "Locked" });
+const SettingsLabel_UnlockSpaceSettings: SettingsLabel = Object.freeze({ tag: 112, name: "unlockSpaceSettings", text: "Unlock this Space to see its settings." });
+const SettingsLabel_Authenticating: SettingsLabel = Object.freeze({ tag: 113, name: "authenticating", text: "Authenticating…" });
+const SettingsLabel_UnlockSpaceNamed: SettingsLabel = Object.freeze({ tag: 114, name: "unlockSpaceNamed", text: "Unlock %@" });
+const SettingsLabel_UnlockSpace: SettingsLabel = Object.freeze({ tag: 115, name: "unlockSpace", text: "Unlock" });
+const SettingsLabel_SpaceName: SettingsLabel = Object.freeze({ tag: 116, name: "spaceName", text: "Space name" });
+const SettingsLabel_SpaceActions: SettingsLabel = Object.freeze({ tag: 117, name: "spaceActions", text: "Space actions" });
+const SettingsLabel_SpaceSettings: SettingsLabel = Object.freeze({ tag: 118, name: "spaceSettings", text: "Space settings" });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -7781,7 +7798,24 @@ export const SettingsLabel = Object.freeze({
     clearBrowsingDataMessage: SettingsLabel_ClearBrowsingDataMessage,
     clear: SettingsLabel_Clear,
     sharedBySubSpaces: SettingsLabel_SharedBySubSpaces,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces] as readonly SettingsLabel[],
+    chromiumVersion: SettingsLabel_ChromiumVersion,
+    searchSettings: SettingsLabel_SearchSettings,
+    arrangeSpaces: SettingsLabel_ArrangeSpaces,
+    doneArrangingSpaces: SettingsLabel_DoneArrangingSpaces,
+    addSpace: SettingsLabel_AddSpace,
+    moveSpaceUp: SettingsLabel_MoveSpaceUp,
+    moveSpaceDown: SettingsLabel_MoveSpaceDown,
+    backToPage: SettingsLabel_BackToPage,
+    subSpaces: SettingsLabel_SubSpaces,
+    lockedSpace: SettingsLabel_LockedSpace,
+    unlockSpaceSettings: SettingsLabel_UnlockSpaceSettings,
+    authenticating: SettingsLabel_Authenticating,
+    unlockSpaceNamed: SettingsLabel_UnlockSpaceNamed,
+    unlockSpace: SettingsLabel_UnlockSpace,
+    spaceName: SettingsLabel_SpaceName,
+    spaceActions: SettingsLabel_SpaceActions,
+    spaceSettings: SettingsLabel_SpaceSettings,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -10566,6 +10600,7 @@ const WindowChromeLabel_Close: WindowChromeLabel = Object.freeze({ tag: 4, name:
 const WindowChromeLabel_DownloadStarted: WindowChromeLabel = Object.freeze({ tag: 5, name: "downloadStarted", text: "Download started" });
 const WindowChromeLabel_UnsupportedNativeTabTitle: WindowChromeLabel = Object.freeze({ tag: 6, name: "unsupportedNativeTabTitle", text: "This tab needs a newer Crest" });
 const WindowChromeLabel_UnsupportedNativeTabDescription: WindowChromeLabel = Object.freeze({ tag: 7, name: "unsupportedNativeTabDescription", text: "Its content is still saved. Update Crest to open it." });
+const WindowChromeLabel_WorkspaceNotOpened: WindowChromeLabel = Object.freeze({ tag: 8, name: "workspaceNotOpened", text: "The core opened no workspace." });
 export const WindowChromeLabel = Object.freeze({
     minimize: WindowChromeLabel_Minimize,
     maximize: WindowChromeLabel_Maximize,
@@ -10575,7 +10610,8 @@ export const WindowChromeLabel = Object.freeze({
     downloadStarted: WindowChromeLabel_DownloadStarted,
     unsupportedNativeTabTitle: WindowChromeLabel_UnsupportedNativeTabTitle,
     unsupportedNativeTabDescription: WindowChromeLabel_UnsupportedNativeTabDescription,
-    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription] as readonly WindowChromeLabel[],
+    workspaceNotOpened: WindowChromeLabel_WorkspaceNotOpened,
+    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription, WindowChromeLabel_WorkspaceNotOpened] as readonly WindowChromeLabel[],
     named(name: string | null | undefined): WindowChromeLabel | undefined {
         return WindowChromeLabel.all.find(member => member.name === name);
     },
