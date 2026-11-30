@@ -6,47 +6,34 @@ IMPORTANT: This file was signed by Sparkle. Any modifications to this file requi
     <channel>
         <title>Crest</title>
         <item>
-            <title>0.11.104</title>
-            <pubDate>Sun, 29 Nov 2026 18:17:42 +0000</pubDate>
+            <title>0.11.109</title>
+            <pubDate>Mon, 30 Nov 2026 22:43:20 +0000</pubDate>
             <link>https://crestbrowser.com/</link>
             <sparkle:channel>nightly</sparkle:channel>
-            <sparkle:version>1791</sparkle:version>
-            <sparkle:shortVersionString>0.11.104</sparkle:shortVersionString>
+            <sparkle:version>1797</sparkle:version>
+            <sparkle:shortVersionString>0.11.109</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[## Highlights
 
-Showing the 12 most recent highlights from 15 user-facing changes.
-
 ### New
 
-- The Picture in Picture window plays and pauses from the middle of the video, between skip back and forward buttons, with a timeline you can drag along the bottom showing elapsed and remaining time, as the system's own player does. Close, Return to Tab and Settings stay at the top, and every control responds to the first click.
-
-### Improved
-
-- Automatic Picture in Picture floats only a video that is playing with sound, the same in WebKit and Chromium Spaces, and never one a site keeps out of Picture in Picture. Turn on Float muted videos in Settings to float muted ones too. Players whose controls hide themselves now float in WebKit Spaces.
-- Closing a pinned or saved tab's page now shows the tabs you opened from it in the background first, one after another, before going back to the tab you were on.
-- Save in Folder in a tab's menu now starts with New Folder, so you can save a tab in a folder that doesn't exist yet without making the folder first. The new folder opens in the saved section with its name ready to type. Thanks to Sunny Tamang (@SunnyTamang).
+- Choose Custom under App icon to give Crest's banners your own colors. Pick each one on the color wheel, which shows the icon as you go, or shuffle for a new set. The Dock shows the new icon right away and keeps it while Crest is closed. Thanks to Kevin van der Burg (@KevinvdBurg).
+- Keep Crest's app icon light or dark whatever the system's appearance, with the new Appearance choice under App icon. Thanks to Kevin van der Burg (@KevinvdBurg).
 
 ### Fixed
 
-- Sharing your screen from a call's floating window, such as Google Meet's, now asks you what to share instead of being refused, in Chromium Spaces. The question appears over whichever tab you are on, names the site asking, and Escape answers it.
-- Scrolling the sidebar with a mouse wheel is smooth: each click of the wheel glides the tab list instead of jumping it, and quick turns run together into one continuous scroll, as on web pages. With Reduce Motion on, the wheel still moves the list in steps.
-- Space switcher symbols stay readable on light and dark sidebars, keeping each Space's accent wherever it has enough contrast. Thanks to Peppe Bergqvist (@peppelorum).
-- When a pinned tab shared across a Space and its Sub-Spaces asks to share a tab, as a call does, the list now offers the tabs of the Space you're looking at, in the order its sidebar shows them, instead of the tabs of the Space where the pinned tab was first opened.
-- Sites that sign in with NTLM, such as many company intranet sites, now ask for a username and password instead of showing a blank page. This includes sites that also offer Kerberos when you don't have a Kerberos ticket.
-- Chromium pages now also honour controlslist nopictureinpicture, keeping that video out of automatic Picture in Picture, and a muted video the page paused as you switched desktops no longer floats.
-- In Chromium Spaces, a muted tab whose video plays again shows it is playing, a video with sound floats ahead of a muted one when muted videos may float, and pressing the Picture in Picture timeline twice while the video plays lands where you pressed.
-- A request to share your screen from a tab you are not on now appears while a Peek is open, instead of waiting for the Peek to close.
+- Closing a tab, or putting a pinned or saved tab's page away, now goes back through the tabs you used, newest first, and passes over any that isn't loaded instead of loading it. When no loaded tab is left, the window shows no tab.
+- The icon at the top of Settings now changes with the app icon you pick. Thanks to Kevin van der Burg (@KevinvdBurg).
 
 ---
 
 Nightly builds contain the newest changes and may be less reliable than stable releases.
 
-[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.104/) · [View all changes](https://github.com/crest-browser/Crest/compare/7b5bf119c29b8b714a8f69aa9399d1c5b9682fb5...5f19c4361ee5d2c0f6f47ca067aa0016f88441eb) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.104-2026-11-29-1791-r791.1/Installer-Crest-0.11.104-nightly-2026-11-29-5f19c43.dmg)
+[Release notes](https://crestbrowser.com/releases/mac/nightly/0.11.109/) · [View all changes](https://github.com/crest-browser/Crest/compare/5f19c4361ee5d2c0f6f47ca067aa0016f88441eb...8201ed98714854ba04fb3131a3a54519cb80c873) · [Download the installer](https://github.com/crest-browser/Crest/releases/download/nightly-0.11.109-2026-11-30-1797-r797.1/Installer-Crest-0.11.109-nightly-2026-11-30-8201ed9.dmg)
 
 [Browse Nightly releases](https://github.com/crest-browser/Crest/releases?q=prerelease%3Atrue+%22Nightly+builds%22)
 ]]></description>
-            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.104-2026-11-29-1791-r791.1/Installer-Crest-0.11.104-nightly-2026-11-29-5f19c43.dmg" length="415690735" type="application/octet-stream" sparkle:edSignature="FJpaPpsqjFSZazPf7wS4sDKtHXCBzS2jGV4UgmJ/zWq11xJinobG0MX/+geXXiHO5XjLR3hqsTB/qHSe2Oy1Bg=="/>
+            <enclosure url="https://github.com/crest-browser/Crest/releases/download/nightly-0.11.109-2026-11-30-1797-r797.1/Installer-Crest-0.11.109-nightly-2026-11-30-8201ed9.dmg" length="415771630" type="application/octet-stream" sparkle:edSignature="IVGQZ740xCb+AHU0eH6SQKXt0i98vLesCSExuI8GYnk4A6maqJhvUiXFYuayMwSQxKyK5jKL8ALY9cmHmWjGCQ=="/>
         </item>
         <item>
             <title>0.11.0</title>
@@ -245,6 +232,6 @@ Nightly builds contain the newest changes and may be less reliable than stable r
     </channel>
 </rss>
 <!-- sparkle-signatures:
-edSignature: I+l+QndkVywe1DNv1DzXep7ZVR/7sJVbWlHo566brf2JTWpIOWJA/ZxR78KnAywXWDMxy6wAg0fkIATXtO/4DA==
-length: 24142
+edSignature: jc4sw/MPSN8NE9bKldiHAAgzWAmbP3aHIzQ+NtnIwcxuE84QQ0PpUn1X0XniZlIuZiEn7FSeLD4tb1RIweHOBw==
+length: 22047
 -->

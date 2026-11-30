@@ -3,6 +3,6 @@
   "channels": {
     "stable": "crest-0-11-new-look",
     "development": "settings-header-follows-app-icon",
-    "nightly": "save-tab-in-new-folder"
+    "nightly": "windows-camera-microphone-allow"
   }
 }
