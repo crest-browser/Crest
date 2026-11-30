@@ -13,8 +13,18 @@ public sealed class SpaceAccessLabel {
     public static readonly SpaceAccessLabel AuthenticationUnavailable = new(name: "authenticationUnavailable",
         text: "Authentication didn’t complete. Try again.");
 
+    /// How to make verification available on Windows.
+    public static readonly SpaceAccessLabel SetUpWindowsHello = new(name: "setUpWindowsHello",
+        text: "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options.");
+
+    public static readonly SpaceAccessLabel Locked = new(name: "locked", text: "Space Locked");
+    public static readonly SpaceAccessLabel UnlockToViewTabs = new(name: "unlockToViewTabs", text: "Unlock to view your tabs.");
+    public static readonly SpaceAccessLabel SwitchSpace = new(name: "switchSpace", text: "Switch Space");
+
     /// Every label, in the order their wire tags count.
-    public static IReadOnlyList<SpaceAccessLabel> All { get; } = [AuthenticationDenied, AuthenticationUnavailable];
+    public static IReadOnlyList<SpaceAccessLabel> All { get; } = [
+        AuthenticationDenied, AuthenticationUnavailable, SetUpWindowsHello, Locked, UnlockToViewTabs, SwitchSpace
+    ];
 
     #endregion
 

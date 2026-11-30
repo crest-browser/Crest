@@ -77,6 +77,10 @@ public sealed class SpaceQuestionLabel {
         name: "spaceRelocked",
         text: "“%@” locked again. Try again.");
 
+    public static readonly SpaceQuestionLabel ProtectReason = new(
+        name: "protectReason",
+        text: "Authenticate to protect the %@ Space in Crest.");
+
     public static IReadOnlyList<SpaceQuestionLabel> All { get; } = [
         SeparateTitle, SeparateMessage, SeparateConfirm,
         JoinTitle, JoinMessage, JoinConfirm, GroupUpdateNotice,
@@ -84,7 +88,7 @@ public sealed class SpaceQuestionLabel {
         DeleteStandaloneMessage, DeleteStandaloneConfirm,
         DeleteGroupTitle, DeleteGroupMessage, DeleteGroupConfirm,
         DeletePrimaryMessage, DeletePrimaryConfirm,
-        UnlockReason, LockChangeFailed, SpaceRelocked
+        UnlockReason, LockChangeFailed, SpaceRelocked, ProtectReason
     ];
 
     #endregion

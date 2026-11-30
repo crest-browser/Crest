@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb
+        0xc4, 0xca, 0x40, 0xf6, 0xce, 0xaa, 0xe6, 0xa4, 0xed, 0x3d, 0x3e, 0x72, 0xf0, 0x00, 0x59, 0xc7, 0x20, 0xfa, 0x5c, 0x9f, 0x72, 0x85, 0x54, 0xd6, 0xb3, 0xb0, 0x78, 0xea, 0x30, 0x9c, 0x4d, 0xc0
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -5123,6 +5123,7 @@ public static class ContractCodec {
             case 82: return ReadToggleUtility(reader);
             case 83: return ReadTranslateHostPage(reader);
             case 84: return ReadUnloadHostTabs(reader);
+            case 85: return ReadVerifySpaceProtection(reader);
             default: throw new WireFormatException($"Unknown PlatformAction tag {tag}.");
         }
     }
@@ -5470,6 +5471,10 @@ public static class ContractCodec {
             case UnloadHostTabs member:
                 writer.WriteTag(84);
                 WriteUnloadHostTabs(writer, member);
+                break;
+            case VerifySpaceProtection member:
+                writer.WriteTag(85);
+                WriteVerifySpaceProtection(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract PlatformAction.");
         }
@@ -34770,6 +34775,26 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         WriteUtilityTimeSection(writer, value.Section);
+    }
+
+    public static VerifySpaceProtection ReadVerifySpaceProtection(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new VerifySpaceProtection(
+            reader.ReadGuid(),
+            reader.ReadGuid(),
+            ReadSettingsText(reader),
+            ReadSettingsText(reader),
+            ReadIntent(reader));
+    }
+
+    public static void WriteVerifySpaceProtection(WireWriter writer, VerifySpaceProtection value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.SpaceId);
+        writer.WriteGuid(value.ProfileId);
+        WriteSettingsText(writer, value.Reason);
+        WriteSettingsText(writer, value.FailureMessage);
+        WriteIntent(writer, value.Intent);
     }
 
     public static WearHouseCrest ReadWearHouseCrest(WireReader reader) {

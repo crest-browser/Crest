@@ -2807,6 +2807,9 @@
         }
       }
     },
+    "Authenticate to protect the %@ Space in Crest." : {
+
+    },
     "Authenticate to reveal the Crest password for %@." : {
       "localizations" : {
         "ar" : {
@@ -12937,6 +12940,9 @@
       }
     },
     "Services" : {
+
+    },
+    "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options." : {
 
     },
     "Set Up Code" : {

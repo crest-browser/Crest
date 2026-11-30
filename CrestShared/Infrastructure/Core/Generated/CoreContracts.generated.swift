@@ -2324,6 +2324,7 @@ enum PlatformAction: Sendable {
     case toggleUtility(ToggleUtility)
     case translateHostPage(TranslateHostPage)
     case unloadHostTabs(UnloadHostTabs)
+    case verifySpaceProtection(VerifySpaceProtection)
 }
 
 /// Performs each case of `PlatformAction`, one method per member so a member added in
@@ -2415,6 +2416,7 @@ protocol PlatformActionPerformer {
     func toggleUtility(_ value: ToggleUtility)
     func translateHostPage(_ value: TranslateHostPage)
     func unloadHostTabs(_ value: UnloadHostTabs)
+    func verifySpaceProtection(_ value: VerifySpaceProtection)
 }
 
 extension PlatformAction {
@@ -2506,6 +2508,7 @@ extension PlatformAction {
         case .toggleUtility(let value): performer.toggleUtility(value)
         case .translateHostPage(let value): performer.translateHostPage(value)
         case .unloadHostTabs(let value): performer.unloadHostTabs(value)
+        case .verifySpaceProtection(let value): performer.verifySpaceProtection(value)
         }
     }
 }
@@ -13145,6 +13148,14 @@ struct UtilitySurfaceMenuChoice: Equatable, Sendable {
     let workspaceID: UUID
     let spaceID: UUID
     let surface: UtilitySurface
+}
+
+struct VerifySpaceProtection: Sendable {
+    let spaceID: UUID
+    let profileID: UUID
+    let reason: String
+    let failureMessage: String
+    let intent: any Intent
 }
 
 struct WatchPage: PageRequest, Equatable, Sendable {
@@ -42964,8 +42975,31 @@ struct SpaceAccessLabel: Hashable, Sendable {
         name: "authenticationUnavailable",
         text: LocalizedStringResource("Authentication didn’t complete. Try again.")
     )
+    static let setUpWindowsHello = SpaceAccessLabel(
+        tag: 2,
+        name: "setUpWindowsHello",
+        text: LocalizedStringResource("Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options.")
+    )
+    static let locked = SpaceAccessLabel(tag: 3, name: "locked", text: LocalizedStringResource("Space Locked"))
+    static let unlockToViewTabs = SpaceAccessLabel(
+        tag: 4,
+        name: "unlockToViewTabs",
+        text: LocalizedStringResource("Unlock to view your tabs.")
+    )
+    static let switchSpace = SpaceAccessLabel(
+        tag: 5,
+        name: "switchSpace",
+        text: LocalizedStringResource("Switch Space")
+    )
 
-    static let all: [SpaceAccessLabel] = [authenticationDenied, authenticationUnavailable]
+    static let all: [SpaceAccessLabel] = [
+        authenticationDenied,
+        authenticationUnavailable,
+        setUpWindowsHello,
+        locked,
+        unlockToViewTabs,
+        switchSpace
+    ]
 
     static func named(_ name: String?) -> SpaceAccessLabel? {
         all.first { $0.name == name }
@@ -45365,6 +45399,11 @@ struct SpaceQuestionLabel: Hashable, Sendable {
         name: "spaceRelocked",
         text: LocalizedStringResource("“%@” locked again. Try again.")
     )
+    static let protectReason = SpaceQuestionLabel(
+        tag: 20,
+        name: "protectReason",
+        text: LocalizedStringResource("Authenticate to protect the %@ Space in Crest.")
+    )
 
     static let all: [SpaceQuestionLabel] = [
         separateTitle,
@@ -45386,7 +45425,8 @@ struct SpaceQuestionLabel: Hashable, Sendable {
         deletePrimaryConfirm,
         unlockReason,
         lockChangeFailed,
-        spaceRelocked
+        spaceRelocked,
+        protectReason
     ]
 
     static func named(_ name: String?) -> SpaceQuestionLabel? {

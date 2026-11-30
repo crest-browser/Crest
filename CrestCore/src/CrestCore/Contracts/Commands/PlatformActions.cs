@@ -365,3 +365,12 @@ public sealed record OpenWebLink(string Url) : PlatformAction;
 public sealed record PresentSetup(SetupEntry Entry) : PlatformAction;
 
 #endregion
+
+/// Asks the platform to verify the device owner before sending the intent
+/// that protects the Space with this profile, then locking it.
+public sealed record VerifySpaceProtection(
+    Guid SpaceId,
+    Guid ProfileId,
+    SettingsText Reason,
+    SettingsText FailureMessage,
+    Intent Intent) : PlatformAction;

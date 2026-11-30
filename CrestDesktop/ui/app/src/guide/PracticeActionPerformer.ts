@@ -120,6 +120,8 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
 
     public applyPageZoom(_action: Actions.ApplyPageZoom): void {}
 
+    public verifySpaceProtection(_action: Actions.VerifySpaceProtection): void {}
+
     public beginSpaceLockRemoval(_action: Actions.BeginSpaceLockRemoval): void {}
 
     public beginSpaceRename(_action: Actions.BeginSpaceRename): void {}

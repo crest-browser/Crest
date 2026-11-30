@@ -365,6 +365,11 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.spaces.confirmGroupDeletion(action);
     }
 
+    /** Receives a protection request once the core offers it on this platform. */
+    public verifySpaceProtection(action: Actions.VerifySpaceProtection): void {
+        this.neverOffered(action);
+    }
+
     public beginSpaceLockRemoval(action: Actions.BeginSpaceLockRemoval): void {
         this.parts.spaces.removeLock(action);
     }

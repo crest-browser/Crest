@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb
+        0xc4, 0xca, 0x40, 0xf6, 0xce, 0xaa, 0xe6, 0xa4, 0xed, 0x3d, 0x3e, 0x72, 0xf0, 0x00, 0x59, 0xc7, 0x20, 0xfa, 0x5c, 0x9f, 0x72, 0x85, 0x54, 0xd6, 0xb3, 0xb0, 0x78, 0xea, 0x30, 0x9c, 0x4d, 0xc0
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -2820,6 +2820,7 @@ extension PlatformAction {
         case 82: self = .toggleUtility(try ToggleUtility(from: &reader))
         case 83: self = .translateHostPage(try TranslateHostPage(from: &reader))
         case 84: self = .unloadHostTabs(try UnloadHostTabs(from: &reader))
+        case 85: self = .verifySpaceProtection(try VerifySpaceProtection(from: &reader))
         default: throw WireError.malformed("Unknown PlatformAction tag \(tag)")
         }
     }
@@ -38556,6 +38557,17 @@ extension UtilitySurfaceMenuChoice {
     }
 }
 
+extension VerifySpaceProtection {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        let profileID = try reader.readUUID()
+        let reason = try CoreCodec.decodeSettingsText(from: &reader)
+        let failureMessage = try CoreCodec.decodeSettingsText(from: &reader)
+        let intent = try CoreCodec.decodeIntent(from: &reader)
+        self.init(spaceID: spaceID, profileID: profileID, reason: reason, failureMessage: failureMessage, intent: intent)
+    }
+}
+
 extension WatchPage {
     init(from reader: inout WireReader) throws(WireError) {
         let pageID = try reader.readUUID()
@@ -44426,6 +44438,8 @@ extension SpaceQuestionLabel {
             return String(localized: "Couldn’t change the lock on “\(argument)”")
         case Self.spaceRelocked.tag:
             return String(localized: "“\(argument)” locked again. Try again.")
+        case Self.protectReason.tag:
+            return String(localized: "Authenticate to protect the \(argument) Space in Crest.")
         default:
             throw WireError.malformed("SpaceQuestionLabel \(name) does not take a text argument")
         }

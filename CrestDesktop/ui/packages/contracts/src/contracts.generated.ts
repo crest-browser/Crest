@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb);
+export const fingerprint = Uint8Array.of(0xc4, 0xca, 0x40, 0xf6, 0xce, 0xaa, 0xe6, 0xa4, 0xed, 0x3d, 0x3e, 0x72, 0xf0, 0x00, 0x59, 0xc7, 0x20, 0xfa, 0x5c, 0x9f, 0x72, 0x85, 0x54, 0xd6, 0xb3, 0xb0, 0x78, 0xea, 0x30, 0x9c, 0x4d, 0xc0);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8978,10 +8978,18 @@ export interface SpaceAccessLabel {
 
 const SpaceAccessLabel_AuthenticationDenied: SpaceAccessLabel = Object.freeze({ tag: 0, name: "authenticationDenied", text: "Authentication failed. Try again." });
 const SpaceAccessLabel_AuthenticationUnavailable: SpaceAccessLabel = Object.freeze({ tag: 1, name: "authenticationUnavailable", text: "Authentication didn’t complete. Try again." });
+const SpaceAccessLabel_SetUpWindowsHello: SpaceAccessLabel = Object.freeze({ tag: 2, name: "setUpWindowsHello", text: "Set up Windows Hello or a PIN in Windows Settings under Accounts → Sign-in options." });
+const SpaceAccessLabel_Locked: SpaceAccessLabel = Object.freeze({ tag: 3, name: "locked", text: "Space Locked" });
+const SpaceAccessLabel_UnlockToViewTabs: SpaceAccessLabel = Object.freeze({ tag: 4, name: "unlockToViewTabs", text: "Unlock to view your tabs." });
+const SpaceAccessLabel_SwitchSpace: SpaceAccessLabel = Object.freeze({ tag: 5, name: "switchSpace", text: "Switch Space" });
 export const SpaceAccessLabel = Object.freeze({
     authenticationDenied: SpaceAccessLabel_AuthenticationDenied,
     authenticationUnavailable: SpaceAccessLabel_AuthenticationUnavailable,
-    all: [SpaceAccessLabel_AuthenticationDenied, SpaceAccessLabel_AuthenticationUnavailable] as readonly SpaceAccessLabel[],
+    setUpWindowsHello: SpaceAccessLabel_SetUpWindowsHello,
+    locked: SpaceAccessLabel_Locked,
+    unlockToViewTabs: SpaceAccessLabel_UnlockToViewTabs,
+    switchSpace: SpaceAccessLabel_SwitchSpace,
+    all: [SpaceAccessLabel_AuthenticationDenied, SpaceAccessLabel_AuthenticationUnavailable, SpaceAccessLabel_SetUpWindowsHello, SpaceAccessLabel_Locked, SpaceAccessLabel_UnlockToViewTabs, SpaceAccessLabel_SwitchSpace] as readonly SpaceAccessLabel[],
     named(name: string | null | undefined): SpaceAccessLabel | undefined {
         return SpaceAccessLabel.all.find(member => member.name === name);
     },
@@ -9278,6 +9286,7 @@ const SpaceQuestionLabel_DeletePrimaryConfirm: SpaceQuestionLabel = Object.freez
 const SpaceQuestionLabel_UnlockReason: SpaceQuestionLabel = Object.freeze({ tag: 17, name: "unlockReason", text: "Authenticate to unlock the %@ Space in Crest." });
 const SpaceQuestionLabel_LockChangeFailed: SpaceQuestionLabel = Object.freeze({ tag: 18, name: "lockChangeFailed", text: "Couldn’t change the lock on “%@”" });
 const SpaceQuestionLabel_SpaceRelocked: SpaceQuestionLabel = Object.freeze({ tag: 19, name: "spaceRelocked", text: "“%@” locked again. Try again." });
+const SpaceQuestionLabel_ProtectReason: SpaceQuestionLabel = Object.freeze({ tag: 20, name: "protectReason", text: "Authenticate to protect the %@ Space in Crest." });
 export const SpaceQuestionLabel = Object.freeze({
     separateTitle: SpaceQuestionLabel_SeparateTitle,
     separateMessage: SpaceQuestionLabel_SeparateMessage,
@@ -9299,7 +9308,8 @@ export const SpaceQuestionLabel = Object.freeze({
     unlockReason: SpaceQuestionLabel_UnlockReason,
     lockChangeFailed: SpaceQuestionLabel_LockChangeFailed,
     spaceRelocked: SpaceQuestionLabel_SpaceRelocked,
-    all: [SpaceQuestionLabel_SeparateTitle, SpaceQuestionLabel_SeparateMessage, SpaceQuestionLabel_SeparateConfirm, SpaceQuestionLabel_JoinTitle, SpaceQuestionLabel_JoinMessage, SpaceQuestionLabel_JoinConfirm, SpaceQuestionLabel_GroupUpdateNotice, SpaceQuestionLabel_DeleteSpaceTitle, SpaceQuestionLabel_DeleteSubSpaceMessage, SpaceQuestionLabel_DeleteSubSpaceConfirm, SpaceQuestionLabel_DeleteStandaloneMessage, SpaceQuestionLabel_DeleteStandaloneConfirm, SpaceQuestionLabel_DeleteGroupTitle, SpaceQuestionLabel_DeleteGroupMessage, SpaceQuestionLabel_DeleteGroupConfirm, SpaceQuestionLabel_DeletePrimaryMessage, SpaceQuestionLabel_DeletePrimaryConfirm, SpaceQuestionLabel_UnlockReason, SpaceQuestionLabel_LockChangeFailed, SpaceQuestionLabel_SpaceRelocked] as readonly SpaceQuestionLabel[],
+    protectReason: SpaceQuestionLabel_ProtectReason,
+    all: [SpaceQuestionLabel_SeparateTitle, SpaceQuestionLabel_SeparateMessage, SpaceQuestionLabel_SeparateConfirm, SpaceQuestionLabel_JoinTitle, SpaceQuestionLabel_JoinMessage, SpaceQuestionLabel_JoinConfirm, SpaceQuestionLabel_GroupUpdateNotice, SpaceQuestionLabel_DeleteSpaceTitle, SpaceQuestionLabel_DeleteSubSpaceMessage, SpaceQuestionLabel_DeleteSubSpaceConfirm, SpaceQuestionLabel_DeleteStandaloneMessage, SpaceQuestionLabel_DeleteStandaloneConfirm, SpaceQuestionLabel_DeleteGroupTitle, SpaceQuestionLabel_DeleteGroupMessage, SpaceQuestionLabel_DeleteGroupConfirm, SpaceQuestionLabel_DeletePrimaryMessage, SpaceQuestionLabel_DeletePrimaryConfirm, SpaceQuestionLabel_UnlockReason, SpaceQuestionLabel_LockChangeFailed, SpaceQuestionLabel_SpaceRelocked, SpaceQuestionLabel_ProtectReason] as readonly SpaceQuestionLabel[],
     named(name: string | null | undefined): SpaceQuestionLabel | undefined {
         return SpaceQuestionLabel.all.find(member => member.name === name);
     },
@@ -19421,7 +19431,7 @@ export function PlatformActionRequested(fields: Omit<PlatformActionRequested, "$
     return protectPlatformActionRequested({ $kind: "PlatformActionRequested", ...fields }, fields);
 }
 function protectPlatformActionRequested(value: PlatformActionRequested, fields: Omit<PlatformActionRequested, "$kind">): PlatformActionRequested {
-    if (value !== fields) Object.assign(value, { action: (fields.action.$kind === "BeginSpaceLockRemoval" ? protectBeginSpaceLockRemoval({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpace" ? protectConfirmDeleteSpace({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpaceWithSubSpaces" ? protectConfirmDeleteSpaceWithSubSpaces({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmJoinSpaceGroup" ? protectConfirmJoinSpaceGroup({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmSeparateSpace" ? protectConfirmSeparateSpace({ ...fields.action }, fields.action) : fields.action))))) });
+    if (value !== fields) Object.assign(value, { action: (fields.action.$kind === "BeginSpaceLockRemoval" ? protectBeginSpaceLockRemoval({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpace" ? protectConfirmDeleteSpace({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpaceWithSubSpaces" ? protectConfirmDeleteSpaceWithSubSpaces({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmJoinSpaceGroup" ? protectConfirmJoinSpaceGroup({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmSeparateSpace" ? protectConfirmSeparateSpace({ ...fields.action }, fields.action) : (fields.action.$kind === "VerifySpaceProtection" ? protectVerifySpaceProtection({ ...fields.action }, fields.action) : fields.action)))))) });
     return value;
 }
 
@@ -24550,6 +24560,22 @@ export function UtilitySurfaceMenuChoice(fields: Omit<UtilitySurfaceMenuChoice, 
     return { $kind: "UtilitySurfaceMenuChoice", ...fields };
 }
 
+export interface VerifySpaceProtection {
+    readonly $kind: "VerifySpaceProtection";
+    readonly spaceId: string;
+    readonly profileId: string;
+    readonly reason: string;
+    readonly failureMessage: string;
+    readonly intent: Intent;
+}
+export function VerifySpaceProtection(fields: Omit<VerifySpaceProtection, "$kind">): VerifySpaceProtection {
+    return protectVerifySpaceProtection({ $kind: "VerifySpaceProtection", ...fields }, fields);
+}
+function protectVerifySpaceProtection(value: VerifySpaceProtection, fields: Omit<VerifySpaceProtection, "$kind">): VerifySpaceProtection {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
+}
+
 export interface WatchPage {
     readonly $kind: "WatchPage";
     readonly pageId: string;
@@ -27694,7 +27720,8 @@ export type PlatformAction =
     | ToggleTranslationToolbar
     | ToggleUtility
     | TranslateHostPage
-    | UnloadHostTabs;
+    | UnloadHostTabs
+    | VerifySpaceProtection;
 
 /** Performs each member of `PlatformAction`, one method per case. */
 export interface PlatformActionPerformer {
@@ -27783,6 +27810,7 @@ export interface PlatformActionPerformer {
     toggleUtility(value: ToggleUtility): void;
     translateHostPage(value: TranslateHostPage): void;
     unloadHostTabs(value: UnloadHostTabs): void;
+    verifySpaceProtection(value: VerifySpaceProtection): void;
 }
 const platformActionPerformers: Readonly<{
     [K in PlatformAction["$kind"]]: (performer: PlatformActionPerformer, value: Extract<PlatformAction, { $kind: K }>) => void;
@@ -27872,6 +27900,7 @@ const platformActionPerformers: Readonly<{
     ToggleUtility: (performer, value) => { performer.toggleUtility(value); },
     TranslateHostPage: (performer, value) => { performer.translateHostPage(value); },
     UnloadHostTabs: (performer, value) => { performer.unloadHostTabs(value); },
+    VerifySpaceProtection: (performer, value) => { performer.verifySpaceProtection(value); },
 });
 /** Forwards `value` to the matching method on `performer`. */
 export function performPlatformAction(value: PlatformAction, performer: PlatformActionPerformer): void {
@@ -32388,6 +32417,7 @@ export function readPlatformAction(reader: WireReader): PlatformAction {
         case 82: return readToggleUtility(reader);
         case 83: return readTranslateHostPage(reader);
         case 84: return readUnloadHostTabs(reader);
+        case 85: return readVerifySpaceProtection(reader);
         default: throw new Error(`Unknown PlatformAction tag ${tag}.`);
     }
 }
@@ -54063,6 +54093,16 @@ export function writeUtilitySurfaceMenuChoice(writer: WireWriter, value: Utility
     writer.writeGuid(value.workspaceId);
     writer.writeGuid(value.spaceId);
     writeUtilitySurface(writer, value.surface);
+}
+
+export function readVerifySpaceProtection(reader: WireReader): VerifySpaceProtection {
+    const spaceId = reader.readGuid();
+    const profileId = reader.readGuid();
+    const reason = readSettingsText(reader);
+    const failureMessage = readSettingsText(reader);
+    const intent = readIntent(reader);
+    const decoded: VerifySpaceProtection = { $kind: "VerifySpaceProtection", spaceId, profileId, reason, failureMessage, intent };
+    return protectVerifySpaceProtection(decoded, decoded);
 }
 
 export function readWatchPage(reader: WireReader): WatchPage {
