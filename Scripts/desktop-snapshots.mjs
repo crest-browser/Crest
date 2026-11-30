@@ -8080,7 +8080,8 @@ class SceneCatalog {
      * site permission the core saves and its reset; Clear browsing data asked and cancelled; and
      * moving between the two Spaces' pages and between tabs. The development engine lists no website
      * data, so the Privacy tab shows its empty state. Each scene puts back what it changed, but for the
-     * second Space's lock, which the development bridge cannot open again, so it comes last.
+     * second Space's lock, which the development bridge cannot open again, so it comes after them;
+     * last, a private window's Space shows its Browsing, Privacy and Appearance tabs whole.
      */
     spacePrivacySettingsScenes() {
         const live = '.space-content-page.live [data-testid="settings"]';
@@ -8492,6 +8493,35 @@ class SceneCatalog {
                 await page.clickMenuItem("Lock Space");
                 await page.waitForSelector(`${live} [data-testid="settings-private-space-lock"]`, 10_000);
                 await page.waitForCondition(`!document.querySelector(".notices .notice")`, 10_000, "notices gone");
+            }),
+
+            // A private window's Space: its Browsing and Privacy tabs, which the core describes for it too,
+            // and its Appearance, each whole.
+            scene("settings-space-browsing-private", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
+                await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
+                await page.waitUntilIdle();
+                const [privateSpace] = await page.callInSession(readSpaces);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(live, 10_000);
+                await page.waitUntilIdle();
+                await privacy.showNav(page, privateSpace.name);
+                await privacy.showTab(page, "Browsing", "Search with");
+            }),
+
+            scene("settings-space-privacy-private", ColorScheme.light, async (page) => {
+                await privacy.showTab(page, "Privacy", "History");
+            }),
+
+            scene("settings-space-appearance-private", ColorScheme.light, async (page) => {
+                await page.clickElement(spaceTab("Appearance"), 'Space settings tab "Appearance"');
+                await page.waitForCondition(
+                    `(${spaceTab("Appearance")})?.getAttribute("aria-checked") === "true" && Boolean(document.querySelector(${JSON.stringify(`${live} [data-testid="space-forge-stage"]`)}))`,
+                    10_000,
+                    "the private Space's Appearance shown",
+                );
+                await privacy.scrollTo(page, 0);
             }),
         ];
     }

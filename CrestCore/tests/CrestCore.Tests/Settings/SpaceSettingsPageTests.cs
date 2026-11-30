@@ -1,4 +1,5 @@
 using System.Reflection;
+using System.Runtime.Loader;
 
 using CrestCore.Contracts;
 using CrestCore.Native;
@@ -112,6 +113,31 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(spaces.Select(space => space.Id), links.Select(link => link.SpaceId));
         Assert.All(links, link => Assert.Equal(SettingsSpaceTab.Privacy, link.Tab));
         Assert.Equal(spaces.Select(space => new SettingsLiteralText(space.Settings.Name)), links.Select(link => link.Name));
+    }
+
+    /// Each tab holds the destination it was declared with whichever fixed set
+    /// starts first. The generator starts `SettingsDestination` first, whose
+    /// Privacy page lists Space tabs, so a page that read a tab while the
+    /// destinations were still starting left Extensions holding none and the
+    /// palette's Extensions page opened an empty page instead of the tab. The
+    /// core is loaded afresh so the destinations start first here too.
+    [Fact]
+    public void EveryTabHoldsItsDestinationWhenTheDestinationsStartFirst() {
+        var context = new AssemblyLoadContext(nameof(EveryTabHoldsItsDestinationWhenTheDestinationsStartFirst), isCollectible: true);
+        try {
+            var core = context.LoadFromAssemblyPath(typeof(SettingsDestination).Assembly.Location);
+            var destinations = core.GetType(typeof(SettingsDestination).FullName!)!;
+            var tabs = core.GetType(typeof(SettingsSpaceTab).FullName!)!;
+            object Member(Type type, string name) => type.GetField(name, BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+            object? Holds(string tab) => tabs.GetProperty(nameof(SettingsSpaceTab.Destination))!.GetValue(Member(tabs, tab));
+
+            Assert.NotEmpty((System.Collections.IEnumerable)destinations.GetProperty(nameof(SettingsDestination.All))!.GetValue(null)!);
+
+            Assert.Same(Member(destinations, nameof(SettingsDestination.Spaces)), Holds(nameof(SettingsSpaceTab.Appearance)));
+            Assert.Same(Member(destinations, nameof(SettingsDestination.Extensions)), Holds(nameof(SettingsSpaceTab.Extensions)));
+        } finally {
+            context.Unload();
+        }
     }
 
     #endregion

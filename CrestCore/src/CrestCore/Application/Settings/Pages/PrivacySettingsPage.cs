@@ -15,7 +15,7 @@ internal sealed class PrivacySettingsPage() : SettingsPageDescription(Sections) 
         new(SettingsSection.SystemPermissions,
             [new SurfaceRowDescription(SettingsItem.SystemPermissions, SettingsSurface.SystemPermissions)],
             offered: context => context.Platform.ListsSystemPermissions),
-        new(SettingsSection.SpacesPrivacy, [new SpaceLinksRowDescription(SettingsItem.SpacePrivacyLinks, SettingsSpaceTab.Privacy)],
+        new(SettingsSection.SpacesPrivacy, [new SpaceLinksRowDescription(SettingsItem.SpacePrivacyLinks, () => SettingsSpaceTab.Privacy)],
             footnotes: [SettingsFootnote.EachSpaceKeepsPrivacy], offered: context => context.Platform.ListsSpacesInSettings),
         new(SettingsSection.ChosenSpacePrivacy,
             [new SurfaceRowDescription(SettingsItem.ChosenSpacePrivacy, SettingsSurface.ChosenSpacePrivacy)],
