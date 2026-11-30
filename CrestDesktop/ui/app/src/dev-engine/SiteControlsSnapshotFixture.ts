@@ -114,7 +114,7 @@ export class SiteControlsSnapshotFixture {
     public async blockPopup(session: Session, pageId: string): Promise<void> {
         const pageUrl = this.development.pages.get(pageId)?.url;
         if (!pageUrl) return;
-        await BlockedPopups.shared.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
+        await BlockedPopups.shared.respond(PopupBlocked({ pageId, pageUrl }), session);
     }
 
     /** Sends the scene's next allowance with a stale document number. */

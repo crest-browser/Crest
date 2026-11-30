@@ -92,7 +92,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.pageFinds.presented(presentation);
         this.respond(presentation);
         extensions.presented(session, presentation);
-        void blockedPopups.presented(session.core, presentation, session.workspaceId);
+        void blockedPopups.respond(presentation, session);
     }
 
     /** Marks a committed Peek navigation. */

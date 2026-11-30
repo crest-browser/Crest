@@ -6,7 +6,8 @@ import {
     type BlockedPopupPageState,
     BlockedPopupPageStateStatics,
     BlockedPopupTransition,
-    type EnginePresentation,
+    EnginePresentationResponder,
+    type PageNavigationStarted,
     type PageState,
     type PopupBlocked,
     PopupPresentation,
@@ -20,8 +21,8 @@ import {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
+import type { Session } from "../boot";
 import { reader } from "../reactive";
-import { BlockedPopupPresentation } from "./BlockedPopupPresentation";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 
 // #region Types
@@ -54,7 +55,7 @@ interface PopupSynchronization {
  * indications in one document; the core's choice for the site
  * (`SiteDecision`) is what each page's engine enforces (`SetSitePermission`).
  */
-export class BlockedPopups {
+export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "core" | "workspaceId">, Promise<void>> {
     // #region Static Variables
 
     /** The notices and engine decisions the window shares. */
@@ -85,6 +86,7 @@ export class BlockedPopups {
 
     /** Initializes the window’s notice ledger and its reactive reader. */
     private constructor() {
+        super();
         this.states = new Map();
         this.applied = new Map();
         this.scheduled = new Map();
@@ -114,22 +116,16 @@ export class BlockedPopups {
         return notice && new AcceptedSiteAction(core, notice.target).isCurrent ? notice : null;
     }
 
-    /** What the page's engine presented, for the pages this window shows. */
-    public presented(
-        core: CrestCore,
-        presentation: EnginePresentation,
-        workspaceId: string,
-    ): Promise<void> | undefined {
-        return BlockedPopupPresentation.receive(this, core, presentation, workspaceId);
-    }
-
     /** Clears the page's notice in order with its other queued work. */
-    public navigationStarted(pageId: string): Promise<void> {
-        return this.enqueue(pageId, () => this.clear(pageId));
+    public override pageNavigationStarted(presentation: PageNavigationStarted): Promise<void> {
+        return this.enqueue(presentation.pageId, () => this.clear(presentation.pageId));
     }
 
     /** Prepares a notice only for the reporting page and its current origin. */
-    public popupBlocked(core: CrestCore, presentation: PopupBlocked, workspaceId: string): Promise<void> | undefined {
+    public override popupBlocked(
+        presentation: PopupBlocked,
+        { core, workspaceId }: Pick<Session, "core" | "workspaceId">,
+    ): Promise<void> | undefined {
         const known = core.state.pages.get(presentation.pageId);
         if (known?.workspaceId !== workspaceId) return;
         const target = AcceptedSiteAction.targetFor(known);
