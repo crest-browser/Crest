@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import type { ChoiceQuestion } from "./ChoiceQuestion";
     import { QuestionSheetModel } from "./QuestionSheetModel.svelte";
     import type { WindowQuestions } from "./WindowQuestions.svelte";
@@ -32,8 +32,8 @@
     inert={!sheet.isAsked}
     onkeydown={(event) => sheet.press(event)}
     {@attach sheet.hold()}
-    in:presence|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
-    out:presence={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
+    in:Presence.transition|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
+    out:Presence.transition={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
 >
     <div class="sheet-body" {@attach sheet.measure()}>
         <h2 class="sheet-title" id={question.titleId}>{question.title}</h2>

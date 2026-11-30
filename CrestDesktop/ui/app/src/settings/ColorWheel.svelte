@@ -3,8 +3,8 @@
 
     import { SetupLabel } from "@crest/contracts";
 
+    import { Presence } from "../animation/Presence";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
-    import { presence } from "../motion";
     import { metrics } from "./color-popover";
     import type { ColorFillDraft } from "./ColorFillDraft.svelte";
     import { ColorWheelModel } from "./ColorWheelModel.svelte";
@@ -44,8 +44,8 @@
             class="color-wheel-handle"
             style:z-index={isChosen ? 1 : 0}
             {@attach (element) => wheel.followHandle(element, () => handle.color)}
-            in:presence={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
-            out:presence={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
+            in:Presence.transition={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
+            out:Presence.transition={{ pose: { scale: 0.2, opacity: 0 }, timing: wheel.pop }}
         >
             <!-- svelte-ignore a11y_role_supports_aria_props -->
             <span

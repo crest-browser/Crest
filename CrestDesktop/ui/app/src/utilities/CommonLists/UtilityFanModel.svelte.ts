@@ -3,8 +3,9 @@ import { untrack } from "svelte";
 import { type BrandColor, type SpaceTextTone, UtilityLabel, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
+import type { Pose, Timing } from "../../animation/MotionTypes";
+import { Timed } from "../../animation/Timed";
 import { BrandColorStyle } from "../../appearance/BrandColorStyle";
-import { type Pose, reducesMotion, type Timing, transitionStyle } from "../../motion";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
 // #region Types
@@ -107,7 +108,7 @@ export class UtilityFanModel {
     }
 
     public transitionCss(index: number): string {
-        return transitionStyle("transform", this.revealTiming(index));
+        return Timed.transitionStyle("transform", this.revealTiming(index));
     }
 
     public enterTransition(index: number): FanTransition {
@@ -118,7 +119,7 @@ export class UtilityFanModel {
     }
 
     public exitTransition(index: number): FanTransition {
-        if (reducesMotion()) return { pose: { opacity: 0 }, timing: { duration: 0 } };
+        if (Timed.reducesMotion()) return { pose: { opacity: 0 }, timing: { duration: 0 } };
         return {
             pose: { ...this.place(index).fromTrigger, scale: entranceScale, opacity: 0 },
             timing: tokens.dismissal,
@@ -174,7 +175,7 @@ export class UtilityFanModel {
     }
 
     private revealTiming(index: number): Timing {
-        if (reducesMotion()) return { duration: 0 };
+        if (Timed.reducesMotion()) return { duration: 0 };
         return { ...tokens.utilityFanReveal, delay: index * UtilityFanModel.revealStepDelay };
     }
 

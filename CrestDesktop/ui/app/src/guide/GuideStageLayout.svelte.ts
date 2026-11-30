@@ -1,7 +1,8 @@
 import type { GuideChapter } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
-import { reducesMotion, type Timing, transitionStyle } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
+import { Timed } from "../animation/Timed";
 
 /**
  * Responsive stage geometry for `GettingStartedView`, matching the Mac's
@@ -41,18 +42,18 @@ export class GuideStageLayout {
 
     /** Timing for stage geometry transitions. */
     public get stageTiming(): Timing {
-        return reducesMotion() ? { duration: 0 } : tokens.guideStage;
+        return Timed.reducesMotion() ? { duration: 0 } : tokens.guideStage;
     }
 
     /** Timing for chapter instructions fade transitions. */
     public get fadeTiming(): Timing {
-        return reducesMotion() ? { duration: 0 } : tokens.guideChapter;
+        return Timed.reducesMotion() ? { duration: 0 } : tokens.guideChapter;
     }
 
     /** CSS transition string for the practice window's frame. */
     public get windowPlaceTransition(): string {
         const stage = this.stageTiming;
-        return `${transitionStyle("left", stage)}, ${transitionStyle("top", stage)}, ${transitionStyle("width", stage)}`;
+        return `${Timed.transitionStyle("left", stage)}, ${Timed.transitionStyle("top", stage)}, ${Timed.transitionStyle("width", stage)}`;
     }
 
     // #endregion

@@ -1,7 +1,7 @@
 import { motion as tokens } from "@crest/design";
 
+import { Timed } from "../animation/Timed";
 import { SpecialKey } from "../core/SpecialKey";
-import { timed } from "../motion";
 
 /**
  * Animates a small chrome button's press depression: shrinks to `scale(0.9)` on
@@ -66,7 +66,7 @@ export class ChromeButtonPress {
     private press(button: HTMLButtonElement, down: boolean): void {
         if (this.pressed === down) return;
         this.pressed = down;
-        const { duration, css } = timed(tokens.press);
+        const { duration, css } = Timed.of(tokens.press);
         const from = getComputedStyle(button).transform;
         this.pressing?.cancel();
         this.pressing = button.animate(

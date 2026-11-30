@@ -3,8 +3,8 @@ import { type Snippet, untrack } from "svelte";
 import { SpacePickerLabel, type SpaceState } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
+import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { timed } from "../motion";
 import type { PagerFrame, SpacePager } from "./SpacePager";
 import type { SpacePaints } from "./SpacePaints.svelte";
 import { SpacePickerMetrics } from "./SpacePickerMetrics";
@@ -365,7 +365,7 @@ export class SpaceSwitcherModel {
         // says which Spaces lie beyond its edges once it arrives.
         const from = element.scrollLeft;
         const to = Math.min(limit, Math.max(0, goal));
-        const { duration, easing } = timed(tokens.scrollAlignment);
+        const { duration, easing } = Timed.of(tokens.scrollAlignment);
         if (this.scrolling !== null) cancelAnimationFrame(this.scrolling);
         let began: number | null = null;
         const step = (now: number): void => {

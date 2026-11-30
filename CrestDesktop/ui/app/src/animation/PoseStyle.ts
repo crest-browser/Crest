@@ -1,4 +1,4 @@
-import type { Pose } from "../motion";
+import type { Pose } from "./MotionTypes";
 
 /**
  * The style of an element on its way between a pose and where it rests, as

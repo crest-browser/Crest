@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import type { WindowQuestions } from "./WindowQuestions.svelte";
 
     /**
@@ -18,8 +18,8 @@
 {#each questions.view ? [questions.view] : [] as view (view.key)}
     <div
         class="sheet-backdrop"
-        in:presence={{ pose: { opacity: 0 }, timing: fade }}
-        out:presence={{ pose: { opacity: 0 }, timing: fade }}
+        in:Presence.transition={{ pose: { opacity: 0 }, timing: fade }}
+        out:Presence.transition={{ pose: { opacity: 0 }, timing: fade }}
     >
         <view.component {...view.props} />
     </div>

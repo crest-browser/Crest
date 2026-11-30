@@ -3,7 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -49,8 +49,8 @@
         <p
             class="shortcuts-warning"
             role="alert"
-            in:presence={{ pose: { opacity: 0 }, timing: ShortcutsModel.warningFade }}
-            out:presence={{ pose: { opacity: 0 }, timing: ShortcutsModel.warningFade }}
+            in:Presence.transition={{ pose: { opacity: 0 }, timing: ShortcutsModel.warningFade }}
+            out:Presence.transition={{ pose: { opacity: 0 }, timing: ShortcutsModel.warningFade }}
         >
             <SymbolIcon name="exclamationmark.triangle.fill" size={12} />{shortcuts.warning}
         </p>

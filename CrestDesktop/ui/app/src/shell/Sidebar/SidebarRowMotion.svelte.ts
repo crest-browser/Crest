@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { motion } from "@crest/design";
 
-import { reducesMotion, timed } from "../../motion";
+import { Timed } from "../../animation/Timed";
 import type { Session } from "../../Session";
 import { SidebarLayout } from "../SidebarLayout";
 import type { SidebarLift } from "./SidebarLift.svelte";
@@ -63,8 +63,8 @@ export class SidebarRowMotion {
         const changed = this.disclosed !== null || (this.last !== null && this.rowsChanged(this.last, now));
         this.disclosed = null;
         this.last = now;
-        if (!before || !changed || this.lift.lift || reducesMotion()) return;
-        const { duration, delay, css } = timed(timing);
+        if (!before || !changed || this.lift.lift || Timed.reducesMotion()) return;
+        const { duration, delay, css } = Timed.of(timing);
         for (const [element, to] of now) {
             const from = before.get(element);
             if (!from) {

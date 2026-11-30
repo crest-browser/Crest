@@ -1,7 +1,7 @@
 import { SettingsLabel, type SettingsRow, TextFormat } from "@crest/contracts";
 import { motion } from "@crest/design";
 
-import { transitionStyle } from "../motion";
+import { Timed } from "../animation/Timed";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
 import { SettingsResetLine } from "./SettingsResetLine";
 
@@ -27,7 +27,7 @@ export class SettingsRowFrameModel {
 
     /** How the reset fades as it shows and hides, as the Mac's reset animates with `CrestMotion.surface`. */
     public get fade(): string {
-        return transitionStyle("opacity", motion.surface);
+        return Timed.transitionStyle("opacity", motion.surface);
     }
 
     // #endregion

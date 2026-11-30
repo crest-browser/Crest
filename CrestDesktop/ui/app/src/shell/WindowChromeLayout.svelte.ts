@@ -11,8 +11,8 @@ import {
     WindowChromeLabel,
 } from "@crest/contracts";
 
+import { PresentationPickup } from "../animation/PresentationPickup";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
-import { presentationPickup } from "../motion";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { spacePager } from "../spaces/space-pager";
@@ -103,7 +103,7 @@ export class WindowChromeLayout {
 
     /** The pointer pickup respects the device's motion preference. */
     public get sidebarHoverPickup(): string {
-        return this.source.session.appearance.sidebarMotionFactor ? `${presentationPickup.pointer}ms` : "0ms";
+        return this.source.session.appearance.sidebarMotionFactor ? `${PresentationPickup.pointer}ms` : "0ms";
     }
 
     /** The chosen accent, where the window's accent overrides its Space's color. */

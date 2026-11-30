@@ -2,7 +2,7 @@
     import { SidebarLabel, SpacePickerLabel } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
     import { spacePager } from "./SpacePager";
@@ -108,8 +108,12 @@
                             <span
                                 class="space-dot-mark"
                                 aria-hidden="true"
-                                in:presence={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
-                                out:presence={{ pose: { opacity: 0 }, timing: tokens.styleChange, pop: true }}
+                                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
+                                out:Presence.transition={{
+                                    pose: { opacity: 0 },
+                                    timing: tokens.styleChange,
+                                    pop: true,
+                                }}
                                 style:width="{model.diameter}px"
                                 style:height="{model.diameter}px"
                                 style:opacity={model.dotOpacity(space)}
@@ -118,8 +122,12 @@
                         {:else}
                             <span
                                 class="space-segment-icon"
-                                in:presence={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
-                                out:presence={{ pose: { opacity: 0 }, timing: tokens.styleChange, pop: true }}
+                                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
+                                out:Presence.transition={{
+                                    pose: { opacity: 0 },
+                                    timing: tokens.styleChange,
+                                    pop: true,
+                                }}
                             >
                                 <SpaceSymbolArtwork
                                     {symbol}

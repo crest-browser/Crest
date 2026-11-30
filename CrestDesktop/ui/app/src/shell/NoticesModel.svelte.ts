@@ -1,7 +1,8 @@
 import { UnavailableFeatureNotice } from "@crest/contracts";
 import { type CrestCore, ShellEngineNoticeKind, type ShellTransport } from "@crest/core-client";
 
-import { presence, type Timing } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
+import { Presence } from "../animation/Presence";
 import { type WindowNotice, WindowNotices, type WindowNoticeSink } from "../WindowNotices";
 
 // #region Types
@@ -56,10 +57,10 @@ export class NoticesModel implements WindowNoticeSink {
     // #region Actions - Presentation
 
     /** Slides the notice in from above the area and back past its top edge on dismissal. */
-    public fromTop(node: Element, timing: Timing): ReturnType<typeof presence> {
+    public fromTop(node: Element, timing: Timing): ReturnType<typeof Presence.transition> {
         const element = node as HTMLElement;
         const travel = element.offsetHeight + (element.parentElement?.offsetTop ?? 0) + element.offsetTop;
-        return presence(node, { pose: { opacity: 0, y: -travel }, timing });
+        return Presence.transition(node, { pose: { opacity: 0, y: -travel }, timing });
     }
 
     /** Listens to the notice source and, where present, the native shell. */

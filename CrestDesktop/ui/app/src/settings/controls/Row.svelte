@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
 
     /**
@@ -53,8 +53,8 @@
                     aria-label="Reset to Default"
                     title="Reset to Default"
                     onclick={onReset}
-                    in:presence|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
-                    out:presence={{ pose: { opacity: 0 }, timing: tokens.surface }}
+                    in:Presence.transition|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
+                    out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
                 >
                     <SymbolIcon name="arrow.counterclockwise" size={10} strokeWidth={2.75} />
                 </button>

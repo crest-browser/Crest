@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { motion as tokens } from "@crest/design";
 
-import { reducesMotion, timed, transitionStyle } from "../motion";
+import { Timed } from "../animation/Timed";
 
 /** Reactive inputs describing one card in a Split View header's stacked deck. */
 export interface DeckCardSource {
@@ -33,7 +33,7 @@ export class DeckCardModel {
 
     /** The CSS transform transition string for the deck card. */
     public get transition(): string {
-        return transitionStyle("transform", tokens.collection);
+        return Timed.transitionStyle("transform", tokens.collection);
     }
 
     // #endregion
@@ -61,8 +61,8 @@ export class DeckCardModel {
                 this.first = false;
                 return;
             }
-            if (!focused || reducesMotion() || !this.face) return;
-            const { duration, css } = timed(DeckCardModel.hopTiming);
+            if (!focused || Timed.reducesMotion() || !this.face) return;
+            const { duration, css } = Timed.of(DeckCardModel.hopTiming);
             this.face.animate(
                 [
                     { transform: "translateY(0px)", easing: css },

@@ -1,6 +1,6 @@
 import { entranceScale } from "@crest/design";
 
-import type { Pose } from "../../motion";
+import type { Pose } from "../../animation/MotionTypes";
 import type { MenuLayer, MenuPoint } from "./MenuLayer.svelte";
 import type { MenuLine } from "./MenuLine";
 

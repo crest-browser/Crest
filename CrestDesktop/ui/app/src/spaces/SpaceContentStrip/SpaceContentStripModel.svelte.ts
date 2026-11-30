@@ -3,8 +3,8 @@ import type { Attachment } from "svelte/attachments";
 
 import type { SpaceState } from "@crest/contracts";
 
+import { Timed } from "../../animation/Timed";
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-import { reducesMotion } from "../../motion";
 import type { LeafStyle } from "../PagerLeafMotion";
 import type { PagerFrame, SpacePager } from "../SpacePager";
 import type { SpacePaints } from "../SpacePaints.svelte";
@@ -52,7 +52,7 @@ export class SpaceContentStripModel {
     private dissolving = $state.raw<PagerFrame["dissolve"]>(null);
     // Read the motion choice afresh when the pager changes phase.
     private readonly slides = $derived.by(
-        () => (this.pager.read(), this.props.appearance.current.animatesSpacePages && !reducesMotion()),
+        () => (this.pager.read(), this.props.appearance.current.animatesSpacePages && !Timed.reducesMotion()),
     );
     private readonly dissolve = $derived.by(() => (this.slides ? null : this.frame.dissolve));
     private readonly leaving = $derived.by(() =>

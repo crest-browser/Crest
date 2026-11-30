@@ -8,8 +8,8 @@
     import type { BrandColor } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
+    import { Presence } from "../animation/Presence";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
-    import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { ColumnGapSlot, ColumnMemberSlot, ColumnPlaceholderSlot } from "./ColumnEntry";
     import { type ColumnCard, PageColumnsModel } from "./PageColumnsModel.svelte";
@@ -71,7 +71,7 @@
         data-tab-id={slot.tabId}
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
         style:flex-grow={slot.fraction}
-        in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
+        in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
         onpointerdowncapture={() => model.focusCard(slot.tabId, false)}
         onfocusincapture={() => model.focusCard(slot.tabId, false)}
@@ -88,7 +88,7 @@
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
         style:flex-grow={slot.fraction}
         aria-label={model.addToSplitViewLabel}
-        in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
+        in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
     >
         <div class="page-placeholder-card">

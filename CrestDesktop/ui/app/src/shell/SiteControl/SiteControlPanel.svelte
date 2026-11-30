@@ -4,7 +4,7 @@
     import { SiteControlLabel } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { SiteExtensionsSection } from "../ExtensionActions";
@@ -28,7 +28,10 @@
         tabindex="-1"
         style:--arrow-x={model.arrowOffset}
         style:--site-control-top={model.topOffset}
-        in:presence|global={{ pose: { opacity: 0, y: -6, scale: entranceScale }, timing: tokens.floatingPane }}
+        in:Presence.transition|global={{
+            pose: { opacity: 0, y: -6, scale: entranceScale },
+            timing: tokens.floatingPane,
+        }}
     >
         <svg class="site-control-arrow" width="28" height="11" viewBox="0 0 28 11" aria-hidden="true">
             <path

@@ -4,8 +4,8 @@
     import { PickerLabel } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
+    import { Presence } from "../../animation/Presence";
     import { BrandColorStyle } from "../../appearance/BrandColorStyle";
-    import { presence } from "../../motion";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { ColorPickerModel, type ColorPickerProps } from "./ColorPickerModel";
 
@@ -22,8 +22,11 @@
                 class="picker-reset"
                 aria-label={props.resetTitle}
                 title={props.resetTitle}
-                in:presence|global={{ pose: { opacity: 0, scale: entranceScale }, timing: tokens.collection }}
-                out:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: tokens.collection }}
+                in:Presence.transition|global={{
+                    pose: { opacity: 0, scale: entranceScale },
+                    timing: tokens.collection,
+                }}
+                out:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: tokens.collection }}
                 onclick={() => model.reset()}
             >
                 <SymbolIcon name="trash" size={14} />

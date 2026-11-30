@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import { PreviewSurfaceModel, type PreviewSurfaceProps } from "./PreviewSurfaceModel.svelte";
 
     const props: PreviewSurfaceProps = $props();
@@ -16,8 +16,8 @@
     style:left="{model.left}px"
     style:top="{model.top}px"
     style:transform-origin={model.origin}
-    in:presence|global={model.entrance}
-    out:presence|global={model.exit}
+    in:Presence.transition|global={model.entrance}
+    out:Presence.transition|global={model.exit}
     onpointerenter={() => model.enter()}
     onpointerleave={() => model.leave()}
 >

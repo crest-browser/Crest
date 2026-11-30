@@ -1,7 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { presence, type Timing } from "../motion";
+    import type { Timing } from "../animation/MotionTypes";
+    import { Presence } from "../animation/Presence";
     import { RowMotion } from "./RowMotion";
     import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
     import { SplitDividerModel } from "./SplitDividerModel.svelte";
@@ -45,7 +46,7 @@
 
 <div
     class="split-divider"
-    in:presence={{ pose: { opacity: 0 }, timing: transition }}
+    in:Presence.transition={{ pose: { opacity: 0 }, timing: transition }}
     out:RowMotion.liftOut={model.leaving()}
 >
     {#if shows}

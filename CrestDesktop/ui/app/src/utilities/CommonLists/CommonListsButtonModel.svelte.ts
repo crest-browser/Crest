@@ -4,8 +4,9 @@ import { Tween } from "svelte/motion";
 import { type BrandColor, type SpaceTextTone, UtilityLabel, type UtilitySurface } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
+import { PoseAnimation } from "../../animation/PoseAnimation";
+import { Timed } from "../../animation/Timed";
 import { KeyboardKey } from "../../core/KeyboardKey";
-import { animatePose, timed } from "../../motion";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
@@ -95,7 +96,7 @@ export class CommonListsButtonModel {
     public constructor(presentation: UtilityPresentation, menus: CoreMenuPresenter) {
         this.presentation = presentation;
         this.menus = menus;
-        const press = timed(tokens.press);
+        const press = Timed.of(tokens.press);
         this.pressed = new Tween(CommonListsButtonModel.restingScale, {
             duration: press.duration,
             easing: press.easing,
@@ -148,7 +149,7 @@ export class CommonListsButtonModel {
     /** Bounces the symbol when an unseen download arrives, as the Mac's symbol effect does. */
     public attachBounce(node: HTMLElement): void {
         if (untrack(() => this.presentation.badge?.newCount ?? 0) === 0) return;
-        animatePose(node, { scale: 0.7 }, { scale: 1 }, { type: "spring", visualDuration: 0.35, bounce: 0.5 });
+        PoseAnimation.play(node, { scale: 0.7 }, { scale: 1 }, { type: "spring", visualDuration: 0.35, bounce: 0.5 });
     }
 
     // #endregion

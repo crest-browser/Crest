@@ -1,6 +1,6 @@
 import { SidebarLabel, TextFormat } from "@crest/contracts";
 
-import type { Timing } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
 import { SplitColumnLayout } from "./SplitColumnLayout";
 import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
 

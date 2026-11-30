@@ -4,9 +4,9 @@ import { Tween } from "svelte/motion";
 import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
+import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { EmojiIcon } from "../appearance/EmojiIcon";
-import { reducesMotion, timed } from "../motion";
 
 /** Reactive inputs driving a folder's two-face artwork. */
 export interface FolderArtworkSource {
@@ -129,13 +129,13 @@ export class FolderArtworkModel {
     /** Creates the folder artwork model and animates openness as `source.expanded` changes. */
     public constructor(source: FolderArtworkSource) {
         this.source = source;
-        const { duration, easing } = timed(tokens.collection);
+        const { duration, easing } = Timed.of(tokens.collection);
         this.openness = new Tween(untrack(() => this.source.expanded) ? 1 : 0, { duration, easing });
 
         $effect(() => {
             const target = this.source.expanded ? 1 : 0;
             // The transition follows Reduce Motion, read as the folder changes.
-            untrack(() => void this.openness.set(target, reducesMotion() ? { duration: 0 } : undefined));
+            untrack(() => void this.openness.set(target, Timed.reducesMotion() ? { duration: 0 } : undefined));
         });
     }
 

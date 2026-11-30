@@ -4,8 +4,8 @@
     import { SetupRoom, type SpaceBranding } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
+    import { Presence } from "../../animation/Presence";
     import { CoreAnswer } from "../../core/CoreAnswer.svelte";
-    import { presence } from "../../motion";
     import type { Session } from "../../Session";
     import { CssFillPaint } from "../../spaces/CssFillPaint";
     import TiledGrain from "./TiledGrain.svelte";
@@ -42,8 +42,8 @@
             class="setup-room-layer"
             style:background={shown.background}
             style:z-index={shown.layer}
-            in:presence={{ pose: { opacity: 0 }, timing: transition }}
-            out:presence={{ pose: { opacity: 1 }, timing: transition }}
+            in:Presence.transition={{ pose: { opacity: 0 }, timing: transition }}
+            out:Presence.transition={{ pose: { opacity: 1 }, timing: transition }}
         ></span>
     {/each}
     <TiledGrain density={1 / 60} opacity={0.45} />

@@ -2,8 +2,8 @@
     import type { PaletteRankedRow, ShortcutBinding, TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
+    import { Presence } from "../../animation/Presence";
     import { ShortcutKeys } from "../../core/ShortcutKeys";
-    import { presence } from "../../motion";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { TabIconImages } from "../../TabIconImages";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
@@ -77,8 +77,8 @@
     {#if opening?.title}
         <span
             class="palette-row-opening"
-            in:presence={{ pose: blurred, timing: tokens.hover, reduced: blurred }}
-            out:presence={{ pose: blurred, timing: tokens.hover, reduced: blurred, pop: true }}
+            in:Presence.transition={{ pose: blurred, timing: tokens.hover, reduced: blurred }}
+            out:Presence.transition={{ pose: blurred, timing: tokens.hover, reduced: blurred, pop: true }}
         >
             {opening.title}
         </span>

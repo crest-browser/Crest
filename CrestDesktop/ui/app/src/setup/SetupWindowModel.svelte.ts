@@ -19,8 +19,10 @@ import {
 } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
+import type { Timing } from "../animation/MotionTypes";
+import { PoseAnimation } from "../animation/PoseAnimation";
+import { Timed } from "../animation/Timed";
 import { KeyboardKey } from "../core/KeyboardKey";
-import { animatePose, reducesMotion, timed, type Timing, transitionStyle } from "../motion";
 import type { Session } from "../Session";
 import { SetupHandOver } from "./SetupHandOver";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
@@ -68,13 +70,15 @@ export class SetupWindowModel implements SetupMovePerformer {
     );
 
     /** The sheet's motion, as the Mac's BrowserSetupWindowContent moves it. */
-    public readonly sheetMotion = $derived(reducesMotion() ? SetupWindowModel.still : tokens.onboardingSheet);
+    public readonly sheetMotion = $derived(Timed.reducesMotion() ? SetupWindowModel.still : tokens.onboardingSheet);
 
     /** The page's motion each time the walk moves. */
-    public readonly stepMotion = $derived(reducesMotion() ? SetupWindowModel.still : tokens.onboardingStep);
+    public readonly stepMotion = $derived(Timed.reducesMotion() ? SetupWindowModel.still : tokens.onboardingStep);
 
     /** The motion from Setup's paper room to the browser window. */
-    public readonly handOverMotion = $derived(reducesMotion() ? SetupWindowModel.still : tokens.onboardingHandOver);
+    public readonly handOverMotion = $derived(
+        Timed.reducesMotion() ? SetupWindowModel.still : tokens.onboardingHandOver,
+    );
 
     /** The flow this presentation opened, once its StartSetup answer has arrived. */
     public readonly flow = $derived.by((): SetupFlowState | null => {
@@ -142,7 +146,7 @@ export class SetupWindowModel implements SetupMovePerformer {
             if (!this.takingOver || !this.root) return;
             const root = this.root;
             untrack(() => {
-                void animatePose(root, { opacity: 1 }, { opacity: 0 }, this.handOverMotion).finished.then(
+                void PoseAnimation.play(root, { opacity: 1 }, { opacity: 0 }, this.handOverMotion).finished.then(
                     () => this.launcher.close(),
                     () => undefined,
                 );
@@ -243,18 +247,18 @@ export class SetupWindowModel implements SetupMovePerformer {
 
     /** The CSS transitions that move each property toward its target. */
     public static transitions(properties: readonly string[], timing: Timing): string {
-        return properties.map((property) => transitionStyle(property, timing)).join(", ");
+        return properties.map((property) => Timed.transitionStyle(property, timing)).join(", ");
     }
 
     /** Keeps a control in place while the surrounding sheet fades out. */
     public static keepOnSheet(_node: Element, timing: Timing): TransitionConfig {
-        const { duration, delay } = timed(timing);
+        const { duration, delay } = Timed.of(timing);
         return { duration, delay };
     }
 
     /** Slides a page from or to its offset, in percent of its width. */
     public static slide(_node: Element, { offset, timing }: { offset: number; timing: Timing }): TransitionConfig {
-        const { duration, delay, easing } = timed(timing);
+        const { duration, delay, easing } = Timed.of(timing);
         return { duration, delay, easing, css: (_t, u) => `transform: translateX(${offset * u}%)` };
     }
 

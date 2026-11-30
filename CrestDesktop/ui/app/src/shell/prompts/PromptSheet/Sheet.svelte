@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../../motion";
+    import { Presence } from "../../../animation/Presence";
     import { SheetModel } from "./SheetModel.svelte";
 
     /**
@@ -57,8 +57,8 @@
     role="alertdialog"
     aria-modal="true"
     aria-label={title}
-    in:presence|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
-    out:presence={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
+    in:Presence.transition|global={{ pose: { opacity: 0, scale: 1.04 }, timing: tokens.floatingPane }}
+    out:Presence.transition={{ pose: { opacity: 0, scale: 0.98 }, timing: tokens.floatingPane }}
 >
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <form onsubmit={(event) => sheet.submit(event)} onkeydown={(event) => sheet.press(event)} {@attach sheet.hold()}>

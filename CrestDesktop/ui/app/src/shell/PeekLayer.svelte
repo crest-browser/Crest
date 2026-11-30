@@ -7,7 +7,7 @@
 
     import { PeekLabel, SettingsSection } from "@crest/contracts";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
@@ -29,8 +29,8 @@
         style:background={model.scrimBackground}
         aria-hidden="true"
         onclick={() => model.close()}
-        in:presence={model.motion.scrimEntrance}
-        out:presence={model.motion.scrimExit(props.exit)}
+        in:Presence.transition={model.motion.scrimEntrance}
+        out:Presence.transition={model.motion.scrimExit(props.exit)}
     ></div>
     <div
         class="peek-stack"

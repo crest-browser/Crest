@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import { Sheet } from "../shell/prompts/PromptSheet";
     import type { SpaceQuestions } from "./SpaceQuestions.svelte";
 
@@ -10,8 +10,8 @@
 {#if questions.showsCredits}
     <div
         class="sheet-backdrop"
-        in:presence={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
-        out:presence={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
+        in:Presence.transition={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
+        out:Presence.transition={{ pose: { opacity: 0 }, timing: questions.backdropFade }}
     >
         <Sheet
             title="Artwork Credits"

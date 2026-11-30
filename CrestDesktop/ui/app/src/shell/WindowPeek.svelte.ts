@@ -15,7 +15,7 @@ import {
     TransientPresentation,
 } from "@crest/contracts";
 
-import { presentationPickup } from "../motion";
+import { PresentationPickup } from "../animation/PresentationPickup";
 import type { Session } from "../Session";
 import { isLocked } from "../spaces/space-access";
 import { firstPaintScript } from "./peek-paint";
@@ -214,13 +214,13 @@ export class WindowPeek implements PeekExit {
     /** Closes the Peek from the keyboard, as Esc and Close Tab do while it shows; answers whether one showed. */
     public closeFromKeyboard(): boolean {
         if (!this.isShown) return false;
-        this.close(true, true, presentationPickup.peekShortcut);
+        this.close(true, true, PresentationPickup.peekShortcut);
         return true;
     }
 
     /** Closes the Peek from its own close control. */
     public closeFromPointer(): void {
-        this.close(true, true, presentationPickup.peekPointer);
+        this.close(true, true, PresentationPickup.peekPointer);
     }
 
     /** A Peek that went back into its link lets its page go once it has. */

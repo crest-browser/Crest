@@ -3,8 +3,10 @@ import { innerHeight, innerWidth } from "svelte/reactivity/window";
 
 import { entranceScale, motion } from "@crest/design";
 
+import type { Presence } from "../animation/Presence";
+import { PresentationPickup } from "../animation/PresentationPickup";
+import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { type presence, presentationPickup, reducesMotion } from "../motion";
 import type { PreviewState } from "./PreviewState.svelte";
 
 // #region Types
@@ -43,20 +45,20 @@ export class PreviewSurfaceModel {
     public readonly origin: string;
 
     /** The entrance pose and timing when the preview appears. */
-    public get entrance(): Parameters<typeof presence>[1] {
+    public get entrance(): Parameters<typeof Presence.transition>[1] {
         return {
             pose: { opacity: 0, scale: entranceScale },
-            timing: reducesMotion()
+            timing: Timed.reducesMotion()
                 ? motion.hover
-                : { ...motion.tabPreview, delay: presentationPickup.tabPreview / 1000 },
+                : { ...motion.tabPreview, delay: PresentationPickup.tabPreview / 1000 },
         };
     }
 
     /** The exit pose and timing when the preview goes away. */
-    public get exit(): Parameters<typeof presence>[1] {
+    public get exit(): Parameters<typeof Presence.transition>[1] {
         return {
             pose: { opacity: 0 },
-            timing: { ...motion.hover, delay: reducesMotion() ? 0 : presentationPickup.pointer / 1000 },
+            timing: { ...motion.hover, delay: Timed.reducesMotion() ? 0 : PresentationPickup.pointer / 1000 },
         };
     }
 

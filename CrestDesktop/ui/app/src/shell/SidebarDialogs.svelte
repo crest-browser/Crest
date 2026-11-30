@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
     import { DefaultMotion } from "./DefaultMotion";
     import RenamePinnedTab from "./RenamePinnedTab.svelte";
@@ -26,8 +26,8 @@
 {#each shown as entry (entry.key)}
     <div
         class="sheet-backdrop"
-        in:presence|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
-        out:presence|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
+        in:Presence.transition|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
+        out:Presence.transition|global={{ pose: { opacity: 0 }, timing: DefaultMotion.fadeTiming }}
     >
         <!-- Another tab's rename starts from its own title. -->
         {#key entry.dialog.tab.id}

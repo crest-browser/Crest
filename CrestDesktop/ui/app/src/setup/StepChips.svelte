@@ -2,7 +2,7 @@
     import { SetupLabel, type SetupWalkChip, type SetupWalkStep } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { reducesMotion } from "../motion";
+    import { Timed } from "../animation/Timed";
     import { SetupPages } from "./SetupPages";
     import type { SetupWindowModel } from "./SetupWindowModel.svelte";
 
@@ -50,8 +50,8 @@
             {#if names}
                 <span
                     class="setup-chip-title"
-                    in:grow={{ timing: reducesMotion() ? { duration: 0 } : tokens.setupChips }}
-                    out:grow={{ timing: reducesMotion() ? { duration: 0 } : tokens.setupChips }}
+                    in:grow={{ timing: Timed.reducesMotion() ? { duration: 0 } : tokens.setupChips }}
+                    out:grow={{ timing: Timed.reducesMotion() ? { duration: 0 } : tokens.setupChips }}
                 >
                     {chip.step.title}
                 </span>

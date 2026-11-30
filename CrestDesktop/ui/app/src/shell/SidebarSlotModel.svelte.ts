@@ -6,8 +6,9 @@ import type { SpaceState } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
 import { motion as tokens, springCurve } from "@crest/design";
 
+import { PresentationPickup } from "../animation/PresentationPickup";
+import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { presentationPickup, reducesMotion } from "../motion";
 import { Portal } from "../Portal";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { CardSnapHold } from "./CardSnapHold";
@@ -574,7 +575,7 @@ export class SidebarSlotModel {
     }
 
     private hide(keepHovered = true): void {
-        if (reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) {
+        if (Timed.reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) {
             this.place(keepHovered && this.keepsCard() ? SidebarPresentation.floating : SidebarPresentation.collapsed);
             return;
         }
@@ -583,7 +584,7 @@ export class SidebarSlotModel {
     }
 
     private dock(): void {
-        if (reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) {
+        if (Timed.reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) {
             this.place(SidebarPresentation.docked);
             return;
         }
@@ -631,8 +632,8 @@ export class SidebarSlotModel {
             if (hides) this.hide(false);
             else this.dock();
         };
-        if (this.running || reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) apply();
-        else this.shortcutPickup = setTimeout(apply, presentationPickup.drawerShortcut);
+        if (this.running || Timed.reducesMotion() || this.props.appearance.current.sidebarSlideLength === 0) apply();
+        else this.shortcutPickup = setTimeout(apply, PresentationPickup.drawerShortcut);
     }
 
     // #endregion

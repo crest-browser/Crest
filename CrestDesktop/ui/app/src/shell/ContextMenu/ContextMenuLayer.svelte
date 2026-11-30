@@ -1,7 +1,7 @@
 <script lang="ts">
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import { Portal } from "../../Portal";
     import type { MenuLayer } from "./MenuLayer.svelte";
 
@@ -26,7 +26,7 @@
                 aria-activedescendant={panel.activeRowId}
                 onpointerleave={() => panel.leave()}
                 {@attach layer.place(panel)}
-                in:presence={{ pose: panel.entrancePose, timing: tokens.floatingPane }}
+                in:Presence.transition={{ pose: panel.entrancePose, timing: tokens.floatingPane }}
             >
                 {#each panel.lines as line, index (index)}
                     <line.view.component {...line.view.props} {panel} {index} />

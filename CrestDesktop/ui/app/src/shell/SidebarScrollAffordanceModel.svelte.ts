@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { reducesMotion } from "../motion";
+import { Timed } from "../animation/Timed";
 
 // #region Types
 
@@ -93,7 +93,7 @@ export class SidebarScrollAffordanceModel {
             element.scrollHeight - element.clientHeight,
             from + element.clientHeight * SidebarScrollAffordanceModel.step.share,
         );
-        if (reducesMotion()) {
+        if (Timed.reducesMotion()) {
             element.scrollTop = to;
             return;
         }

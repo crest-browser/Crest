@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import { PopoverModel, type PopoverProps } from "./PopoverModel.svelte";
     import { PopoverSide } from "./PopoverSide";
 
@@ -21,7 +21,7 @@
     style:left="{model.place.left}px"
     style:top="{model.place.top}px"
     style:transform-origin={arrow?.origin}
-    in:presence|global={{ pose: { opacity: 0, scale: 0.96 }, timing: tokens.floatingPane }}
+    in:Presence.transition|global={{ pose: { opacity: 0, scale: 0.96 }, timing: tokens.floatingPane }}
     {@attach model.mount}
 >
     {#if arrow}

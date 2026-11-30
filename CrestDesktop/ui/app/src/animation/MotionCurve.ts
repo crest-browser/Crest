@@ -1,5 +1,5 @@
-import type { Ease } from "../motion";
 import { CubicBezier } from "./CubicBezier";
+import type { Ease } from "./MotionTypes";
 
 /**
  * The timing curves the motion tokens name, as SwiftUI's `.linear`,

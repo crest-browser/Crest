@@ -1,7 +1,7 @@
 import { SettingsLabel, type SettingsPageSection, type SettingsRow, TextFormat } from "@crest/contracts";
 import { motion } from "@crest/design";
 
-import { transitionStyle } from "../motion";
+import { Timed } from "../animation/Timed";
 import type { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
 
@@ -77,7 +77,7 @@ export class SettingsGroupModel {
 
     /** How the Reset fades as it shows and hides, as the Mac's animates with `CrestMotion.surface`. */
     public get fade(): string {
-        return transitionStyle("opacity", motion.surface);
+        return Timed.transitionStyle("opacity", motion.surface);
     }
 
     /** Whether the group is only its note, as a group the core describes with no rows is, which draws no card. */

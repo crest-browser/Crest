@@ -2,7 +2,8 @@ import type { TransitionConfig } from "svelte/transition";
 
 import type { Spring } from "@crest/design";
 
-import { type Pose, reducesMotion, type Timed, timed, type Timing } from "../motion";
+import type { Pose, Timing } from "../animation/MotionTypes";
+import { Timed } from "../animation/Timed";
 
 // #region Types
 
@@ -50,9 +51,13 @@ export class DefaultMotion {
 
     /** Precomputes the timed curves for opacity, translation, and scale. */
     public constructor() {
-        this.fade = timed(DefaultMotion.fadeTiming);
-        this.move = timed(DefaultMotion.spring(DefaultMotion.moveSpring.stiffness, DefaultMotion.moveSpring.damping));
-        this.grow = timed(DefaultMotion.spring(DefaultMotion.scaleSpring.stiffness, DefaultMotion.scaleSpring.damping));
+        this.fade = Timed.of(DefaultMotion.fadeTiming);
+        this.move = Timed.of(
+            DefaultMotion.spring(DefaultMotion.moveSpring.stiffness, DefaultMotion.moveSpring.damping),
+        );
+        this.grow = Timed.of(
+            DefaultMotion.spring(DefaultMotion.scaleSpring.stiffness, DefaultMotion.scaleSpring.damping),
+        );
     }
 
     // #endregion
@@ -73,7 +78,7 @@ export class DefaultMotion {
         { pose, going = false, instant = false }: MotionDefaultsOptions,
     ): TransitionConfig {
         if (instant) return {};
-        const reduced = reducesMotion();
+        const reduced = Timed.reducesMotion();
         const fromOpacity = pose.opacity;
         const fromScale = pose.scale;
         const fades = fromOpacity !== undefined;

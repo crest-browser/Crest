@@ -11,8 +11,8 @@ import {
 } from "@crest/contracts";
 import { motion } from "@crest/design";
 
+import { Timed } from "../animation/Timed";
 import { KeyboardKey } from "../core/KeyboardKey";
-import { transitionStyle } from "../motion";
 import type { Session } from "../Session";
 import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
 import { RecentTabKey } from "./RecentTabKey";
@@ -148,7 +148,9 @@ export class RecentTabPanel implements SwitcherControls {
         this.scaleTransform = $derived(this.scale < 1 ? `scale(${this.scale})` : undefined);
         this.highlightX = $derived(this.offset(this.index));
         this.highlightTransition = $derived(
-            [transitionStyle("transform", motion.surface), transitionStyle("width", motion.surface)].join(", "),
+            [Timed.transitionStyle("transform", motion.surface), Timed.transitionStyle("width", motion.surface)].join(
+                ", ",
+            ),
         );
         this.highlightWidth = $derived(this.widths[this.index] ?? 0);
         this.announcement = $derived(this.shown ? this.spoken(this.index) : "");

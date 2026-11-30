@@ -2,8 +2,8 @@ import { getContext, untrack } from "svelte";
 
 import { motion as tokens } from "@crest/design";
 
+import type { Timing } from "../animation/MotionTypes";
 import type { DevPage } from "../dev-engine/DevPage.svelte";
-import type { Timing } from "../motion";
 import type { Session } from "../Session";
 import { type PageStill, pageStills } from "../spaces/PageStills";
 import { StripPlace } from "../spaces/SpaceContentStrip";

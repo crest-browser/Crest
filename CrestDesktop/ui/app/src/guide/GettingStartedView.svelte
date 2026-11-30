@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PracticeAction } from "@crest/contracts";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
@@ -111,8 +111,8 @@
                     class="guide-instructions"
                     style:width="{layout.instructionsBoxWidth()}px"
                     style:height="{layout.instructionsBoxHeight()}px"
-                    in:presence={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
-                    out:presence={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
+                    in:Presence.transition={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
+                    out:Presence.transition={{ pose: { opacity: 0 }, timing: layout.fadeTiming }}
                 >
                     <div class="guide-heading">
                         <h1>{guide.chapter.title}</h1>

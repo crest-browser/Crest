@@ -2,9 +2,9 @@ import type { TransitionConfig } from "svelte/transition";
 
 import { motion, springCurve } from "@crest/design";
 
+import type { Presence } from "../animation/Presence";
+import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import type { presence } from "../motion";
-import { reducesMotion } from "../motion";
 import type { PeekExit } from "./WindowPeek.svelte";
 
 /** The Peek card and scrim's transitions, sampled as the Mac's BrowserTransientMotion samples its spring. */
@@ -27,7 +27,7 @@ export class PeekMotion {
     public readonly leave: (node: Element, exit?: PeekExit) => TransitionConfig;
 
     /** The scrim arriving behind the card. */
-    public get scrimEntrance(): Parameters<typeof presence>[1] {
+    public get scrimEntrance(): Parameters<typeof Presence.transition>[1] {
         return { pose: { opacity: 0 }, timing: this.snaps() ? { duration: 0 } : motion.floatingPane };
     }
 
@@ -48,7 +48,7 @@ export class PeekMotion {
     // #region Actions - Moving
 
     /** The scrim follows the card's pickup when it returns to the page. */
-    public scrimExit(exit?: PeekExit): Parameters<typeof presence>[1] {
+    public scrimExit(exit?: PeekExit): Parameters<typeof Presence.transition>[1] {
         const timing =
             (exit?.animates ?? true) && !this.snaps()
                 ? { ...motion.floatingPane, delay: (exit?.pickup ?? 0) / 1000 }
@@ -57,7 +57,7 @@ export class PeekMotion {
     }
 
     private snaps(): boolean {
-        return reducesMotion() || this.appearance.current.peekOpenLength === 0;
+        return Timed.reducesMotion() || this.appearance.current.peekOpenLength === 0;
     }
 
     private move(node: Element, returning: boolean, exit?: PeekExit): TransitionConfig {

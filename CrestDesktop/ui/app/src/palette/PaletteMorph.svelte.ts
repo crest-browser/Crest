@@ -2,8 +2,8 @@ import { getContext, setContext } from "svelte";
 
 import { motion as tokens, springEasing } from "@crest/design";
 
+import { PresentationPickup } from "../animation/PresentationPickup";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import { presentationPickup } from "../motion";
 import { PaletteListView } from "./CommandPalette/PaletteListView";
 
 // #region Types
@@ -240,8 +240,8 @@ export class PaletteMorph {
         const field = this.addressField();
         const animates = !this.reducesMotion() && this.appearance.current.address.animatesIntoCommandPalette;
         const handoff = parts.card.classList.contains("dropping")
-            ? presentationPickup.dropdown
-            : presentationPickup.palette;
+            ? PresentationPickup.dropdown
+            : PresentationPickup.palette;
         const pickup = reversing ? 0 : handoff;
         const { frame, scrim, reveal, trailing } = this.paces();
         if (field) {
@@ -326,8 +326,8 @@ export class PaletteMorph {
         }
         const atRest = Number(now.glass.opacity) === 1;
         const handoff = parts.card.classList.contains("dropping")
-            ? presentationPickup.dropdown
-            : presentationPickup.palette;
+            ? PresentationPickup.dropdown
+            : PresentationPickup.palette;
         const pickup = atRest ? handoff : 0;
         const runs: Animation[] = [];
         const run = (element: HTMLElement, keyframes: Keyframe[], timing: KeyframeAnimationOptions): Animation => {

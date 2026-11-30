@@ -1,14 +1,14 @@
 import type { TransitionConfig } from "svelte/transition";
 
-import type { PresenceOptions } from "../motion";
+import type { PresenceOptions } from "./MotionTypes";
 import { PoseStyle } from "./PoseStyle";
 import { RestingStyle } from "./RestingStyle";
 import { Timed } from "./Timed";
 
 /**
  * Something coming or going, as Motion's `AnimatePresence` drew it: a Svelte
- * transition between a pose and where the element rests, for `in:presence`
- * and `out:presence`. It comes in from the pose and goes out to it, on the
+ * transition between a pose and where the element rests, for `in:Presence.transition`
+ * and `out:Presence.transition`. It comes in from the pose and goes out to it, on the
  * token's spring or curve, run by the compositor.
  */
 export class Presence {

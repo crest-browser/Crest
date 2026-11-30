@@ -3,7 +3,7 @@
 
     import type { GuideChapter, TabState } from "@crest/contracts";
 
-    import type { Timing } from "../motion";
+    import type { Timing } from "../animation/MotionTypes";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import PageColumns from "../shell/PageColumns.svelte";
     import QuestionSheets from "../shell/questions/QuestionSheets.svelte";

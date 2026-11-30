@@ -12,9 +12,10 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
+import type { Timing } from "../animation/MotionTypes";
+import { Timed } from "../animation/Timed";
 import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
-import { type Timing, transitionStyle } from "../motion";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -228,7 +229,7 @@ export class PracticeWindowModel {
 
     /** CSS transition string for the sidebar column. */
     public sidebarTransition(transition: Timing): string {
-        return `${transitionStyle("width", transition)}, ${transitionStyle("flex-grow", transition)}`;
+        return `${Timed.transitionStyle("width", transition)}, ${Timed.transitionStyle("flex-grow", transition)}`;
     }
 
     /** Whether the document area is visible at `width` for `chapter`. */

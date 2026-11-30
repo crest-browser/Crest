@@ -4,7 +4,7 @@
     import type { SettingsRow } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Row } from "./controls";
     import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -58,8 +58,8 @@
     {#if row.note}
         <span
             class="settings-row-note shown"
-            in:presence={{ pose: { opacity: 0 }, timing: tokens.surface }}
-            out:presence={{ pose: { opacity: 0 }, timing: tokens.surface }}
+            in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
+            out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
         >
             {row.note}
         </span>

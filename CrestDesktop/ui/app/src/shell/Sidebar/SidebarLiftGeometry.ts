@@ -7,8 +7,8 @@ import {
     TabPlacement,
 } from "@crest/contracts";
 
+import { Timed } from "../../animation/Timed";
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
-import { reducesMotion } from "../../motion";
 import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
 import type { LiftItem } from "./SidebarLift.svelte";
@@ -118,7 +118,7 @@ export class SidebarLiftGeometry {
     /** Shifts `element` down by `room`, or back, easing as the stylesheet's transition does unless `instant`. */
     public static shift(element: HTMLElement, room: number, instant: boolean): void {
         const value = room ? `0px ${room}px` : "";
-        if (instant || reducesMotion()) {
+        if (instant || Timed.reducesMotion()) {
             // Applied even when unchanged, which stops any easing still under way.
             element.style.transition = "none";
             element.style.translate = value;

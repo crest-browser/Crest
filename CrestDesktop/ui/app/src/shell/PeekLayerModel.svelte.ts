@@ -10,8 +10,8 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
+import { Timed } from "../animation/Timed";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
-import { reducesMotion, timed } from "../motion";
 import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -259,10 +259,10 @@ export class PeekLayerModel {
     private reveal(): (() => void) | undefined {
         const embed = this.element;
         if (!embed || !this.canReveal || (embed instanceof HTMLIFrameElement && this.loadedFrame !== embed)) return;
-        const { duration, css: easing } = timed({ duration: 0.12, ease: "easeOut" });
+        const { duration, css: easing } = Timed.of({ duration: 0.12, ease: "easeOut" });
         const reveal = embed.animate([{ opacity: 0 }, { opacity: 1 }], {
-            duration: reducesMotion() ? 0 : duration,
-            delay: this.guest || reducesMotion() ? 0 : 34,
+            duration: Timed.reducesMotion() ? 0 : duration,
+            delay: this.guest || Timed.reducesMotion() ? 0 : 34,
             easing,
             fill: "both",
         });

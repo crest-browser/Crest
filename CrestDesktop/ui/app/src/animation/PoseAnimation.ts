@@ -1,4 +1,4 @@
-import type { Pose, Timing } from "../motion";
+import type { Pose, Timing } from "./MotionTypes";
 import { Timed } from "./Timed";
 
 /**

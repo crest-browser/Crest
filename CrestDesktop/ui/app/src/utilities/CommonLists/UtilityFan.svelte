@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { UtilityPresentation } from "../UtilityPresentation.svelte";
     import NotificationBadge from "./NotificationBadge.svelte";
@@ -35,8 +35,8 @@
             aria-label={surface.title}
             aria-pressed={fan.isSelected(surface)}
             {...{ "aria-description": fan.ariaDescriptionFor(surface) }}
-            in:presence={fan.enterTransition(index)}
-            out:presence={fan.exitTransition(index)}
+            in:Presence.transition={fan.enterTransition(index)}
+            out:Presence.transition={fan.exitTransition(index)}
             onclick={() => presentation.present(surface)}
         >
             <SymbolIcon name={fan.symbolFor(surface)} size={18} strokeWidth={fan.strokeWidthFor(surface)} />

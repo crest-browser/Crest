@@ -1,7 +1,7 @@
 import { untrack } from "svelte";
 import { Tween } from "svelte/motion";
 
-import { timed } from "../motion";
+import { Timed } from "../animation/Timed";
 
 interface FlightPoint {
     readonly x: number;
@@ -28,8 +28,8 @@ export interface FlyingFileHost {
 export class FlyingFileModel {
     // #region Static Variables
 
-    private static readonly appearing = timed({ duration: 0.14, ease: "easeOut" });
-    private static readonly flying = timed({ duration: 0.78, ease: "easeInOut", delay: 0.1 });
+    private static readonly appearing = Timed.of({ duration: 0.14, ease: "easeOut" });
+    private static readonly flying = Timed.of({ duration: 0.78, ease: "easeInOut", delay: 0.1 });
     private static readonly maximumLift = 140;
     private static readonly liftShare = 0.3;
     private static readonly topMargin = 20;

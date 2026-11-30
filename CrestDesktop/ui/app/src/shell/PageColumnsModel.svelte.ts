@@ -3,7 +3,7 @@ import { untrack } from "svelte";
 import { SidebarChromeLabel } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
-import type { Timing } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
 import { CardIdentities } from "./CardIdentities";
 import { CardSnapHold } from "./CardSnapHold";
 import { ColumnEntry } from "./ColumnEntry";

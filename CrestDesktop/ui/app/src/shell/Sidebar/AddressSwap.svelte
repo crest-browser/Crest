@@ -3,7 +3,8 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence, reducesMotion } from "../../motion";
+    import { Presence } from "../../animation/Presence";
+    import { Timed } from "../../animation/Timed";
 
     /**
      * BrowserAddressSwap: a part of the address field that pops out as the field
@@ -23,10 +24,13 @@
 {#each shows ? [swap ?? "prompt"] : [] as key (key)}
     <span
         class="address-swap"
-        in:presence={{ pose: { scale: 0.8, opacity: 0 }, timing: reducesMotion() ? instant : tokens.addressSwapIn }}
-        out:presence={{
+        in:Presence.transition={{
             pose: { scale: 0.8, opacity: 0 },
-            timing: reducesMotion() ? instant : tokens.addressSwapOut,
+            timing: Timed.reducesMotion() ? instant : tokens.addressSwapIn,
+        }}
+        out:Presence.transition={{
+            pose: { scale: 0.8, opacity: 0 },
+            timing: Timed.reducesMotion() ? instant : tokens.addressSwapOut,
             pop: true,
         }}
     >

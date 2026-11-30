@@ -3,7 +3,7 @@
 
     import { SetupButton, type SetupEntry, SetupLabel } from "@crest/contracts";
 
-    import { reducesMotion, transitionStyle } from "../motion";
+    import { Timed } from "../animation/Timed";
     import type { Session } from "../Session";
     import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
@@ -57,7 +57,7 @@
     class={["setup-window", model.narrow && "narrow", model.isTakingOver && "taking-over"]}
     style:--steps-width="{model.stepsWidth}px"
 >
-    <PaperRoom {session} look={model.shownLook} reducesMotion={reducesMotion()} />
+    <PaperRoom {session} look={model.shownLook} reducesMotion={Timed.reducesMotion()} />
     {#if flow && page && forward}
         {#if !model.narrow}
             <div
@@ -94,7 +94,7 @@
                     style:width="{model.size.width}px"
                     inert={!landing}
                     style:opacity={landing ? 1 : 0}
-                    style:transition={transitionStyle("opacity", model.sheetMotion)}
+                    style:transition={Timed.transitionStyle("opacity", model.sheetMotion)}
                 >
                     <CrestMark size={76} />
                     <StepChips chips={flow.walk.chips} {pages} {model} welcome />
@@ -132,7 +132,7 @@
                     style:width="{model.stepsWidth}px"
                     inert={landing}
                     style:opacity={landing ? 0 : 1}
-                    style:transition={transitionStyle("opacity", model.sheetMotion)}
+                    style:transition={Timed.transitionStyle("opacity", model.sheetMotion)}
                 >
                     <header class="setup-header">
                         <StepChips
@@ -198,7 +198,7 @@
                 <span
                     class="setup-sheet-edge-place"
                     style:opacity={landing ? 0 : 1}
-                    style:transition={transitionStyle("opacity", model.sheetMotion)}
+                    style:transition={Timed.transitionStyle("opacity", model.sheetMotion)}
                 >
                     <SheetEdge />
                 </span>

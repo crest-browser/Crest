@@ -4,7 +4,7 @@
     import type { BrandColor, SpaceState, SplitGroupState, TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../motion";
+    import { Presence } from "../animation/Presence";
     import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeckCard from "./DeckCard.svelte";
@@ -105,8 +105,8 @@
         {#each model.chevronSlots as slot (slot.key)}
             <span
                 class="split-chevron"
-                in:presence={{ pose: { opacity: 0, rotate: 90 }, timing: tokens.disclosure }}
-                out:presence={{ pose: { opacity: 0, rotate: 90 }, timing: tokens.disclosure, pop: true }}
+                in:Presence.transition={{ pose: { opacity: 0, rotate: 90 }, timing: tokens.disclosure }}
+                out:Presence.transition={{ pose: { opacity: 0, rotate: 90 }, timing: tokens.disclosure, pop: true }}
             >
                 <SymbolIcon name="chevron.right" size={glyph * 0.75} strokeWidth={2.25} />
             </span>
@@ -115,16 +115,16 @@
             <span
                 class="split-emoji"
                 style:font-size="{glyph * 0.9}px"
-                in:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
-                out:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
+                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
+                out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
             >
                 {slot.emoji}
             </span>
         {/each}
         {#each model.deckSlots as slot (slot.key)}
             <span
-                in:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
-                out:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
+                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
+                out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
             >
                 <span class="split-deck" style:width="{glyph * 1.45}px" style:height="{glyph}px">
                     {#each model.deckEntries as entry (entry.member.id)}

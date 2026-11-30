@@ -1,20 +1,6 @@
 import type { Spring } from "@crest/design";
 
-import { PoseAnimation } from "./animation/PoseAnimation";
-import { Presence } from "./animation/Presence";
-import { Timed } from "./animation/Timed";
-
-// Time from a settled input to the first native presentation transaction, in milliseconds.
-// The web compositor starts its own spring after this handoff; commands keep taking input.
-export const presentationPickup = {
-    drawerShortcut: 65,
-    pointer: 28,
-    tabPreview: 65,
-    palette: 65,
-    dropdown: 125,
-    peekShortcut: 28,
-    peekPointer: 8,
-} as const;
+// #region Types
 
 /**
  * Crest's motion in Svelte: the design tokens' springs and curves as
@@ -63,23 +49,4 @@ export interface PresenceOptions {
     readonly reduced?: Pose;
 }
 
-/** A token resolved for Svelte and for the compositor. */
-export type { Timed };
-
-/** A token's duration, delay and easing in the forms Svelte and the compositor take (`Timed.of`). */
-export const timed = Timed.of;
-
-/** A token as a CSS transition's duration, delay and easing, for `transition` on the property it moves. */
-export const transitionStyle = Timed.transitionStyle;
-
-/** Whether the person asked the system for less motion, followed by the expression that reads it. */
-export const reducesMotion = Timed.reducesMotion;
-
-/**
- * A Svelte transition between `pose` and where the element rests, for
- * `in:presence` and `out:presence` (`Presence`).
- */
-export const presence = Presence.transition;
-
-/** Animates an element from one pose to another on the compositor, answering the running animation (`PoseAnimation`). */
-export const animatePose = PoseAnimation.play;
+// #endregion

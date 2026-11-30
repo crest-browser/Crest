@@ -1,6 +1,8 @@
 import type { TransitionConfig } from "svelte/transition";
 
-import { presence, type PresenceOptions, reducesMotion, timed, type Timing } from "../motion";
+import type { PresenceOptions, Timing } from "../animation/MotionTypes";
+import { Presence } from "../animation/Presence";
+import { Timed } from "../animation/Timed";
 
 // #region Types
 
@@ -109,7 +111,7 @@ export class RowMotion {
             });
             returns.observe(element, { attributes: true, attributeFilter: ["inert"] });
         }
-        return presence(element, { ...options, pop: !box });
+        return Presence.transition(element, { ...options, pop: !box });
     }
 
     // #endregion
@@ -147,7 +149,7 @@ export class RowMotion {
             const previous = this.running.get(element);
             this.running.delete(element);
             previous?.cancel();
-            const played = moves && !reducesMotion() ? this.play(element, from, moves, positionOnly) : null;
+            const played = moves && !Timed.reducesMotion() ? this.play(element, from, moves, positionOnly) : null;
             if (played) {
                 layout?.started();
                 this.running.set(element, played);
@@ -165,7 +167,7 @@ export class RowMotion {
     }
 
     private play(element: HTMLElement, from: DOMRect, timing: Timing, positionOnly: boolean): Animation | null {
-        const { duration, delay, css } = timed(timing);
+        const { duration, delay, css } = Timed.of(timing);
         if (duration === 0 && delay === 0) return null;
         const to = element.getBoundingClientRect();
         const dx = from.left + from.width / 2 - (to.left + to.width / 2);

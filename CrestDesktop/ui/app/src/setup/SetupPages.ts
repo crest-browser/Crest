@@ -15,7 +15,8 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
-import { timed, type Timing } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
+import { Timed } from "../animation/Timed";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import HomePage from "./pages/HomePage.svelte";
@@ -165,7 +166,7 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
     /** Grows the chip name from its number to its measured width. */
     public static growChip(node: Element, { timing }: { timing: Timing }): TransitionConfig {
         const width = (node as HTMLElement).scrollWidth;
-        const { duration, delay, easing } = timed(timing);
+        const { duration, delay, easing } = Timed.of(timing);
         return {
             duration,
             delay,

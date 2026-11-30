@@ -2,8 +2,8 @@ import { prefersReducedMotion } from "svelte/motion";
 
 import { springCurve, springEasing } from "@crest/design";
 
-import type { Timing } from "../motion";
 import { MotionCurve } from "./MotionCurve";
+import type { Timing } from "./MotionTypes";
 
 /**
  * A motion token resolved for Svelte and for the compositor: how long it

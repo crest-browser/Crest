@@ -3,7 +3,8 @@ import { untrack } from "svelte";
 import { type BrandColor, ColorEditorLabel, ColorFillStatics } from "@crest/contracts";
 import { motion as tokens, type Spring } from "@crest/design";
 
-import { reducesMotion, type Timing } from "../motion";
+import type { Timing } from "../animation/MotionTypes";
+import { Timed } from "../animation/Timed";
 import { ColorWheelPoint } from "../spaces/ColorWheelPoint";
 import { metrics } from "./color-popover";
 import { ColorEditorArrow } from "./ColorEditorArrow";
@@ -80,7 +81,7 @@ export class ColorWheelModel {
         this.radius = $derived(Math.max(this.side / 2, 1));
         this.selectedIndex = $derived(this.draft.chosenIndex);
         this.step = $derived(Math.round(ColorWheelPoint.of(this.draft.chosenColor).lightness * metrics.lightnessSteps));
-        this.motionReduced = $derived(reducesMotion());
+        this.motionReduced = $derived(Timed.reducesMotion());
         this.travelSpring = $derived(this.draft.springs && !this.motionReduced ? tokens.colorPop : null);
         this.pop = $derived(this.motionReduced ? { duration: 0 } : tokens.colorPop);
         this.handles = $derived(

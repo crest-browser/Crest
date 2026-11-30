@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import type { Timing } from "../motion";
+import type { Timing } from "./MotionTypes";
 import { Timed } from "./Timed";
 
 // #region Types

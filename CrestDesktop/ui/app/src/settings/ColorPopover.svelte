@@ -4,8 +4,9 @@
     import { SpectrumHue } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
+    import { Presence } from "../animation/Presence";
+    import { Timed } from "../animation/Timed";
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
-    import { presence, reducesMotion } from "../motion";
     import type { CoreConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
@@ -41,7 +42,7 @@
         untrack(() => well),
         untrack(() => flush),
     );
-    const reduced = $derived(reducesMotion());
+    const reduced = $derived(Timed.reducesMotion());
     const selectionMotion = $derived(reduced ? { duration: 0 } : tokens.selection);
     const brightness = new BrightnessSliderValue(draft);
     const texture = new TextureSliderValue(
@@ -79,8 +80,8 @@
             {#if draft.showsDirection}
                 <div
                     class="color-popover-leading"
-                    in:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
-                    out:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    in:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    out:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
                 >
                     <AngleKnob {draft} />
                 </div>
@@ -88,8 +89,8 @@
             {#if draft.isGradient}
                 <div
                     class="color-popover-trailing"
-                    in:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
-                    out:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    in:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
+                    out:Presence.transition={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
                 >
                     <button
                         type="button"

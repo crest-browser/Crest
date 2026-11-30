@@ -3,7 +3,7 @@
 
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
 
     /**
      * The Mac's CrestSettingsGroup in a grouped form: a section's title, with a
@@ -41,8 +41,8 @@
                     type="button"
                     class="settings-group-reset"
                     onclick={onReset}
-                    in:presence|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
-                    out:presence={{ pose: { opacity: 0 }, timing: tokens.surface }}
+                    in:Presence.transition|global={{ pose: { opacity: 0 }, timing: tokens.surface }}
+                    out:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.surface }}
                 >
                     Reset
                 </button>

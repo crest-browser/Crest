@@ -2,7 +2,7 @@
     import type { BrandColor, SpaceTextTone } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { presence } from "../../motion";
+    import { Presence } from "../../animation/Presence";
     import { BadgeAppearance } from "./BadgeAppearance";
 
     /**
@@ -32,8 +32,8 @@
     aria-hidden="true"
     style:background={appearance.background}
     style:color={appearance.foreground}
-    in:presence|global={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
-    out:presence={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
+    in:Presence.transition|global={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
+    out:Presence.transition={{ pose: BadgeAppearance.hiddenPose, timing: tokens.floatingPane }}
 >
     {count}{#if appearance.progressDash}
         <svg class="utility-badge-ring" viewBox="0 0 100 100" preserveAspectRatio="none">

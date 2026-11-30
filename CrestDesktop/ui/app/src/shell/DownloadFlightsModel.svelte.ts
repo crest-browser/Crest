@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { type DownloadState, WindowChromeLabel } from "@crest/contracts";
 
-import { reducesMotion } from "../motion";
+import { Timed } from "../animation/Timed";
 import type { FlightPath } from "./FlyingFileModel.svelte";
 
 /** Reactive inputs supplied to the window's download feedback layer. */
@@ -120,7 +120,7 @@ export class DownloadFlightsModel {
 
     /** Computes a flight path from the focused card center to the Common Lists button, or null. */
     private static pathFor(): FlightPath | null {
-        if (reducesMotion()) return null;
+        if (Timed.reducesMotion()) return null;
         const button = document.querySelector<HTMLElement>(".common-lists-button")?.getBoundingClientRect();
         const card = document
             .querySelector<HTMLElement>(".space-content-page.live .page-column.focused")

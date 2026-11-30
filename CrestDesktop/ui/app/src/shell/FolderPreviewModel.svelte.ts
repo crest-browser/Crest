@@ -3,8 +3,8 @@ import { onMount } from "svelte";
 import { TabPreviewLabel, type TabState, UtilityLabel } from "@crest/contracts";
 import { motion } from "@crest/design";
 
+import { Timed } from "../animation/Timed";
 import { SpecialKey } from "../core/SpecialKey";
-import { reducesMotion, timed } from "../motion";
 import type { TabPreviewLayerModel } from "./TabPreviewLayerModel.svelte";
 
 /** The search and focus of a folder card, as in BrowserFolderPreviewCard on the Mac. */
@@ -44,7 +44,10 @@ export class FolderPreviewModel {
             return () => this.layer.outer.release();
         });
         onMount(() => {
-            const timer = setTimeout(() => this.focus(), reducesMotion() ? 0 : timed(motion.tabPreview).duration);
+            const timer = setTimeout(
+                () => this.focus(),
+                Timed.reducesMotion() ? 0 : Timed.of(motion.tabPreview).duration,
+            );
             return () => clearTimeout(timer);
         });
     }
