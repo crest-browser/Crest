@@ -61,9 +61,9 @@ export class TextFormat {
     // #region Variables
 
     private readonly locale: string | undefined;
-    private readonly pluralRules: Intl.PluralRules;
+    private pluralRules?: Intl.PluralRules;
     private readonly integerFormatter: Intl.NumberFormat;
-    private readonly listFormatter: Intl.ListFormat;
+    private listFormatter?: Intl.ListFormat;
     private readonly dateFormatters = new Map<number, Intl.DateTimeFormat>();
     private readonly byteFormatters = new Map<string, Intl.NumberFormat>();
     private readonly durationFormatters = new Map<number, DurationFormatter>();
@@ -76,9 +76,7 @@ export class TextFormat {
     /** Creates a formatter for `locale` (or the host locale when omitted), using English plural rules for catalog forms. */
     public constructor(locale?: string) {
         this.locale = locale;
-        this.pluralRules = new Intl.PluralRules("en");
         this.integerFormatter = new Intl.NumberFormat(this.locale, { maximumFractionDigits: 0 });
-        this.listFormatter = new Intl.ListFormat(this.locale, { style: "long", type: "conjunction" });
     }
 
     // #endregion
@@ -106,7 +104,8 @@ export class TextFormat {
 
     /** Selects the English plural template in `forms` for `count` and formats it with `args`. */
     public plural(forms: PluralForms, count: number, args: readonly (string | number)[]): string {
-        const category = this.pluralRules.select(count);
+        const rules = (this.pluralRules ??= new Intl.PluralRules("en"));
+        const category = rules.select(count);
         const template = forms[category] ?? forms.other;
         return this.format(template, args);
     }
@@ -189,7 +188,11 @@ export class TextFormat {
             return first;
         }
         if (style.isConjunction) {
-            return this.listFormatter.format(nonEmpty);
+            const formatter = (this.listFormatter ??= new Intl.ListFormat(this.locale, {
+                style: "long",
+                type: "conjunction",
+            }));
+            return formatter.format(nonEmpty);
         }
         const separator = style.separatorFormat;
         if (separator === null) {
