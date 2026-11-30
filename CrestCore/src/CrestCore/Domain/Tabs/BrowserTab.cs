@@ -30,6 +30,7 @@ public sealed class BrowserTab {
 
     public TabIconMode IconMode => State.IconMode;
     public bool KeepsPageLoaded => State.KeepsPageLoaded;
+    public bool StaysOnDevice => State.StaysOnDevice;
 
     #endregion
 
@@ -163,6 +164,8 @@ public sealed class BrowserTab {
     }
 
     public void SetResidency(bool keepLoaded) => State = State with { KeepsPageLoaded = keepLoaded };
+
+    public void KeepOnDevice(bool stays) => State = State with { StaysOnDevice = stays };
 
     internal void SetSplit(Guid? id) => State = State with { SplitGroupId = id };
 

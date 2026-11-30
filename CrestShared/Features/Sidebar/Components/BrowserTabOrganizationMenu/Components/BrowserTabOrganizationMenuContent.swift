@@ -308,6 +308,19 @@ struct BrowserTabOrganizationMenuContent: View {
                 }
             }
 
+            Button(
+                tab.staysOnDevice ? "Sync with iCloud" : "Keep on This Device",
+                systemImage: tab.staysOnDevice ? "icloud" : "icloud.slash"
+            ) {
+                performIfCurrent {
+                    browser.keepTabOnDevice(
+                        !tab.staysOnDevice,
+                        for: tab.id,
+                        matching: sourceAssignment
+                    )
+                }
+            }
+
         }
 
         if isLoaded, tab.nativeContent == nil || tab.placement.isDurable {

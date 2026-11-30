@@ -137,7 +137,7 @@ public sealed class NativeSyncJournal {
             .ToDictionary(archived => Id(archived![StoredSessionCodec.Key.Tab]![StoredSessionCodec.Key.Id]),
                 archived => Known(NativeSyncProjection.ArchiveReasonName(archived!)));
         return Stage(NativeSyncProjection.Project(session, Preferences, records.Values), archiveReasons, Cleaning(session), reason, now,
-            removals, emptied);
+            removals, emptied, KeptOnDevice(session));
     }
 
     /// The journal after staging `payloads`, everything a session holds that
@@ -149,9 +149,12 @@ public sealed class NativeSyncJournal {
     /// that still holds a tab in it keeps it. Since a device leaves a group or
     /// a marked folder out of its session while it holds nothing, absence alone
     /// never deletes one: only an edit that removed it does.
+    ///
+    /// A record of a tab in `keptOnDevice`, one the person keeps on this device,
+    /// is deleted as superseded, so the other devices drop it.
     internal NativeSyncJournal Stage(JsonArray payloads, IReadOnlyDictionary<Guid, ArchiveReason> archiveReasons,
         IReadOnlySet<Guid> cleaning, SyncDeletionReason reason, double now, IReadOnlyDictionary<string, SyncDeletionReason>? removals = null,
-        IReadOnlySet<string>? emptied = null) {
+        IReadOnlySet<string>? emptied = null, IReadOnlySet<Guid>? keptOnDevice = null) {
         var draft = new Draft(this);
         var desired = draft.Desired(payloads, cleaning);
         CarryMarks(desired, draft.Records, now);
@@ -173,7 +176,7 @@ public sealed class NativeSyncJournal {
             var value = SyncPayload.ValueOf(payload);
             if (!type.SyncsUnder(Preferences, value) || desired.ContainsKey(name)) continue;
             SyncDeletionReason? deletion;
-            if (!type.IsPortable(value)) deletion = SyncDeletionReason.Superseded;
+            if (!type.IsPortable(value) || keptOnDevice?.Contains(record.Id) == true) deletion = SyncDeletionReason.Superseded;
             else {
                 if (!spaces.Contains(record.SpaceId) || !AncestryArrived(type.ParentFolder(value), folders)) continue;
                 var spaceStays = desired.ContainsKey(SyncRecordKind.Space.RecordName(record.SpaceId));
@@ -288,6 +291,13 @@ public sealed class NativeSyncJournal {
             desired[name] = carried;
         }
     }
+
+    /// The tabs, open or archived, the person keeps on this device in `session`.
+    private static HashSet<Guid> KeptOnDevice(JsonObject session) => NativeSyncProjection.Items(session, StoredSessionCodec.Key.Spaces)
+        .SelectMany(space => NativeSyncProjection.Items(space!, StoredSessionCodec.Key.Tabs)
+            .Concat(NativeSyncProjection.Items(space!, StoredSessionCodec.Key.ArchivedTabs).Select(archived => archived![StoredSessionCodec.Key.Tab])))
+        .Where(tab => tab![StoredSessionCodec.Key.StaysOnDevice]?.GetValue<bool>() == true)
+        .Select(tab => Id(tab![StoredSessionCodec.Key.Id])).ToHashSet();
 
     /// The Spaces `session` is deleting on this device. Pending cleanup is
     /// local recovery state: it neither edits their records nor revives an
