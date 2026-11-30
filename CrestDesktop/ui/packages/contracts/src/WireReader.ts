@@ -13,6 +13,9 @@ export class WireReader {
     /** 2001-01-01T00:00:00Z, the reference date dates count seconds from. */
     private static readonly referenceMilliseconds = Date.UTC(2001, 0, 1);
 
+    /** Maximum magnitude in milliseconds an ECMAScript `Date` can represent (`±8.64e15`). */
+    private static readonly maxDateMilliseconds = 8.64e15;
+
     /** A leading U+FEFF is part of the string the core wrote, not a byte order mark. */
     private static readonly utf8Decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
@@ -146,11 +149,14 @@ export class WireReader {
         );
     }
 
-    /** Reads a finite double offset in seconds from 2001-01-01 UTC as a `Date`. */
+    /** Reads a finite double offset in seconds from 2001-01-01 UTC as a valid `Date`. */
     public readDate(): Date {
         const seconds = this.readDouble();
-        if (!Number.isFinite(seconds)) throw new WireFormatError(`A date of ${seconds} seconds is out of range.`);
-        return new Date(WireReader.referenceMilliseconds + seconds * 1000);
+        const milliseconds = WireReader.referenceMilliseconds + seconds * 1000;
+        if (!Number.isFinite(milliseconds) || Math.abs(milliseconds) > WireReader.maxDateMilliseconds) {
+            throw new WireFormatError(`A date of ${seconds} seconds is out of range.`);
+        }
+        return new Date(milliseconds);
     }
 
     /** Reads a finite duration in seconds. */
