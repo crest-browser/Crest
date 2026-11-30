@@ -9920,8 +9920,8 @@ class SceneCatalog {
                 `${scheme.value} colour scheme`,
             );
         };
-        const freshSpace = async (page, intents = []) => {
-            await this.restartInterface(page, []);
+        const freshSpace = async (page, intents = [], flags = []) => {
+            await this.restartInterface(page, flags);
             await send(page, [{ $kind: "CreateSpace", spaceId }, ...intents]);
             await settled(
                 page,
@@ -9929,44 +9929,6 @@ class SceneCatalog {
                     !document.querySelector('.space-page[aria-hidden], .space-content-page[aria-hidden]')`,
                 "c2 fixture Space shown",
             );
-        };
-        const reportEngineEvent = async (page, eventFactorySource) => {
-            const group = "c2-engine-report";
-            try {
-                const proto = await page.client.send("Runtime.evaluate", {
-                    expression: "Object.prototype",
-                    objectGroup: group,
-                });
-                const { objects } = await page.client.send("Runtime.queryObjects", {
-                    prototypeObjectId: proto.result.objectId,
-                    objectGroup: group,
-                });
-                const result = await page.client.send("Runtime.callFunctionOn", {
-                    objectId: objects.objectId,
-                    functionDeclaration: `async function () {
-                        const session = this.find((candidate) =>
-                            candidate !== null && typeof candidate === "object" && Object.getPrototypeOf(candidate) === Object.prototype &&
-                            Object.hasOwn(candidate, "workspaceId") && Object.hasOwn(candidate, "paints") && Object.hasOwn(candidate, "core"));
-                        const engine = this.find((candidate) =>
-                            candidate !== null && typeof candidate === "object" &&
-                            typeof candidate.handle === "bigint" && typeof candidate.report === "function");
-                        if (!session || !engine) throw new Error("Session or registered engine not found");
-                        const event = (${eventFactorySource})(session);
-                        await engine.report(event);
-                        return true;
-                    }`,
-                    awaitPromise: true,
-                    returnByValue: true,
-                    objectGroup: group,
-                });
-                if (result.exceptionDetails) {
-                    throw new Error(
-                        result.exceptionDetails.exception?.description ?? result.exceptionDetails.text ?? "report error",
-                    );
-                }
-            } finally {
-                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
-            }
         };
         const bootWithShell = async (page) => {
             await this.restartInterface(page, ["setup", "windowSnapshotShell"]);
@@ -10213,38 +10175,14 @@ class SceneCatalog {
                 await freshSpace(page, [
                     openTab(tabId(1), "alpha", { shows: true }),
                     openTab(tabId(2), "beta", { placement: savedPlacement }),
-                ]);
+                ], ["enginePageSnapshotFixture"]);
                 await settled(
                     page,
                     `Boolean(document.querySelector('.space-content-page.live .page-frame:not([data-hidden])'))`,
                     "alpha page frame loaded",
                 );
-                await reportEngineEvent(
-                    page,
-                    `(session) => {
-                        const page = [...session.core.state.pages.values()].find((p) => p.tabId === ${JSON.stringify(tabId(1))});
-                        return {
-                            $kind: "PageStateChanged",
-                            pageId: page.id,
-                            snapshot: {
-                                url: page.live.url,
-                                pendingUrl: "https://alpha.crest.test/next",
-                                title: page.live.title,
-                                isLoading: true,
-                                security: {
-                                    cryptographicScheme: true,
-                                    connectionJudged: true,
-                                    certificateError: false,
-                                    engineWarns: false,
-                                    mixedContent: 0,
-                                    maliciousContent: false,
-                                    errorPage: false,
-                                },
-                                media: 0,
-                            },
-                        };
-                    }`,
-                );
+                await page.evaluate(`globalThis.crestEnginePageSnapshotFixture.loading(
+                    ${JSON.stringify(tabId(1))}, "https://alpha.crest.test/next")`);
                 await settled(
                     page,
                     `Boolean(document.querySelector(".address-field.loading"))`,
@@ -10253,23 +10191,8 @@ class SceneCatalog {
             }),
 
             new Scene("c2-page-card-failed-light", ColorScheme.light, async (page) => {
-                await reportEngineEvent(
-                    page,
-                    `(session) => {
-                        const page = [...session.core.state.pages.values()].find((p) => p.tabId === ${JSON.stringify(tabId(1))});
-                        return {
-                            $kind: "NavigationFailed",
-                            pageId: page.id,
-                            failure: {
-                                error: { tag: 1 },
-                                url: "https://alpha.crest.test/next",
-                                replacedDocument: true,
-                                domain: "CrestSnapshot",
-                                code: -1009n,
-                            },
-                        };
-                    }`,
-                );
+                await page.evaluate(`globalThis.crestEnginePageSnapshotFixture.timedOut(
+                    ${JSON.stringify(tabId(1))}, "https://alpha.crest.test/next")`);
                 await page.waitUntilIdle();
             }),
 

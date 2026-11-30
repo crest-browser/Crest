@@ -34,6 +34,7 @@ import {
     CrestCore,
     DevSocketTransport,
     type EngineBindingHandler,
+    type RegisteredEngine,
     ShellTransport,
 } from "@crest/core-client";
 
@@ -192,6 +193,7 @@ export class BrowserBoot {
         let core: CrestCore;
         let bridge: DevSocketTransport | null = null;
         let engine: DevEngine | null = null;
+        let registeredEngine: RegisteredEngine | null = null;
         let development: DevelopmentWorkspace | null = null;
         let windowId: string;
         let workspaceKind = WorkspaceKind.practice;
@@ -263,7 +265,7 @@ export class BrowserBoot {
             const delay = AnswerDelay.chosenBy(address);
             const transport = engine?.carrying(bridge, delay) ?? bridge;
             core = await CrestCore.start(extensionSnapshot?.carrying(transport) ?? transport, this.configuration);
-            await core.registerEngine(
+            registeredEngine = await core.registerEngine(
                 {
                     kind: EngineKind.chromium,
                     capabilities: [
@@ -396,6 +398,10 @@ export class BrowserBoot {
         if (engine && address.has("sessionSnapshotFixture")) {
             const { SessionSnapshotFixture } = await import("./dev-engine/SessionSnapshotFixture");
             SessionSnapshotFixture.install(session);
+        }
+        if (engine && registeredEngine && address.has("enginePageSnapshotFixture")) {
+            const { EnginePageSnapshotFixture } = await import("./dev-engine/EnginePageSnapshotFixture");
+            EnginePageSnapshotFixture.install(registeredEngine, session);
         }
         return session;
     }
