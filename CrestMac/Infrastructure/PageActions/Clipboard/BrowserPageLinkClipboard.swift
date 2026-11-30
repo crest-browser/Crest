@@ -6,21 +6,22 @@ import AppKit
 enum BrowserPageLinkClipboard {
     @discardableResult
     static func copy(_ links: [BrowserCopiedLink]) -> Bool {
-        guard !links.isEmpty else { return false }
-        return write(links.map(\.url.absoluteString).joined(separator: "\n"))
+        let addresses = links.compactMap(\.url?.absoluteString)
+        guard !addresses.isEmpty, addresses.count == links.count else { return false }
+        return write(addresses.joined(separator: "\n"))
     }
 
     @discardableResult
     static func copy(_ link: BrowserCopiedLink?) -> Bool {
-        guard let link else { return false }
-        return write(link.url.absoluteString)
+        guard let url = link?.url else { return false }
+        return write(url.absoluteString)
     }
 
-    /// Copies `link` as Markdown, labelled `title`.
+    /// Copies `link` as prepared Markdown.
     @discardableResult
-    static func copyMarkdown(_ link: BrowserCopiedLink?, title: String) -> Bool {
-        guard let link else { return false }
-        return write(link.markdown(title: title))
+    static func copyMarkdown(_ link: BrowserCopiedLink?) -> Bool {
+        guard let markdown = link?.markdown else { return false }
+        return write(markdown)
     }
 
     private static func write(_ text: String) -> Bool {

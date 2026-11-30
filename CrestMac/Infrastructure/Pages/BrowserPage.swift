@@ -1092,8 +1092,8 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     }
 
     func sharePage() {
-        guard let link = linkToCopy else { return }
-        let picker = NSSharingServicePicker(items: [link.url])
+        guard let url = linkToCopy?.url else { return }
+        let picker = NSSharingServicePicker(items: [url])
         picker.delegate = self
         sharingPicker = picker
         Task { @MainActor [weak self] in

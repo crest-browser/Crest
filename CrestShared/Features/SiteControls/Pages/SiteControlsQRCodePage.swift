@@ -10,7 +10,7 @@ struct SiteControlsQRCodePage: View {
 
     var body: some View {
         VStack(spacing: CrestSpacing.medium) {
-            if let link = model.page.linkToCopy, let image = Self.code(for: link.url.absoluteString) {
+            if let url = model.page.linkToCopy?.url, let image = Self.code(for: url.absoluteString) {
                 Image(decorative: image, scale: 1)
                     .interpolation(.none)
                     .resizable()
@@ -18,7 +18,7 @@ struct SiteControlsQRCodePage: View {
                     .frame(width: 180, height: 180)
                     .padding(CrestSpacing.medium)
                     .background(Color.white, in: .rect(cornerRadius: CrestRadius.control))
-                    .accessibilityLabel(Text("QR code for \(model.host ?? link.url.absoluteString)"))
+                    .accessibilityLabel(Text("QR code for \(model.host ?? url.absoluteString)"))
                     .accessibilityIdentifier("site-control-qr-code")
                 Button("Copy Link") { model.platform.run(.copyPageLink) }
                     .buttonStyle(SiteControlsTextButtonStyle())

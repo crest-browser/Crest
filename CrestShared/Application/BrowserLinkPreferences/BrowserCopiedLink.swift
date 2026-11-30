@@ -10,38 +10,26 @@ import Foundation
 struct BrowserCopiedLink: Hashable, Sendable {
     // MARK: - Variables
 
-    let url: URL
+    let url: URL?
+    let markdown: String?
 
     // MARK: - Initializers
 
-    fileprivate init(_ url: URL) {
-        self.url = url
-    }
-
-    // MARK: - Actions - Markdown
-
-    /// The link as Markdown, labelled `title`, or its host when the title is
-    /// blank. Brackets in the label and parentheses in the address are
-    /// escaped, so a Markdown reader neither splits the label nor ends the
-    /// destination early.
-    func markdown(title: String) -> String {
-        let label = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolved = label.isEmpty ? (url.host() ?? url.absoluteString) : label
-        let escaped = resolved.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
-        let destination = url.absoluteString.replacingOccurrences(of: "(", with: "\\(").replacingOccurrences(
-            of: ")", with: "\\)")
-        return "[\(escaped)](\(destination))"
+    fileprivate init(_ link: CopiedLink?) {
+        url = link.flatMap { URL(string: $0.cleanedURL) }
+        markdown = url == nil ? nil : link?.markdown
     }
 }
 
 extension CrestCore {
-    /// `url` as Crest hands it out: as Super Copy leaves it while it is on,
-    /// and as it is otherwise or if the core cannot say.
+    /// Prepares an address for URL-only callers.
     func linkToCopy(_ url: URL) -> BrowserCopiedLink {
-        guard let copied = try? query(LinkToCopy(url: url.absoluteString)), let link = URL(string: copied) else {
-            return BrowserCopiedLink(url)
-        }
-        return BrowserCopiedLink(link)
+        linkToCopy(url, title: nil)
+    }
+
+    /// Prepares both clipboard formats in the core. A failed preparation
+    /// leaves the clipboard or share destination untouched.
+    func linkToCopy(_ url: URL, title: String?) -> BrowserCopiedLink {
+        BrowserCopiedLink(try? query(PreparedCopiedLink(url: url.absoluteString, title: title)))
     }
 }
