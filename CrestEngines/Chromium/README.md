@@ -690,6 +690,22 @@ installer list) in a `Chromium` folder and publishes
 `chromium-engine-win-x64-<key>`, which `windows-release.yml` downloads. Only
 the Mac's scheduled updates leave `--candidate` drafts.
 
+A Windows release whose engine is missing builds it on the registered Windows
+builder: a self-hosted runner labelled `crest-chromium-windows`, with
+`CREST_CHROMIUM_WORKSPACE` naming a directory of its own, once the repository
+variable `CHROMIUM_WINDOWS_CI_ENABLED` is `true`.
+`Scripts/control-plane/windows-engine-builder.py` keeps one prepared tree per
+source preparation in that workspace. It records which commit's host the tree
+holds, and before applying the next one it reverses that host back to the
+pinned files, checked against the hashes that commit reviewed, because applying
+a host never reverses an earlier one. Only what changed then compiles. The same
+script runs by hand on the builder, or through `Prepare Windows Chromium
+engine`:
+
+```
+py -3 Scripts/control-plane/windows-engine-builder.py --workspace <directory> [--dry-run]
+```
+
 The release
 workflows download the engine matching their commit, build the native
 core and `CrestChromiumUIProduct`, and packages the product with

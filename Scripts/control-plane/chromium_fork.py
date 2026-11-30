@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import contextlib
 import difflib
-import fcntl
 import hashlib
 import html
 import http.server
@@ -260,6 +259,9 @@ def timed(timings, step):
 
 @contextlib.contextmanager
 def exclusive_workspace(root):
+    # Imported here so the Windows engine builder can share this module's keys.
+    import fcntl
+
     root.mkdir(parents=True, exist_ok=True)
     with (root / ".crest-build.lock").open("a+") as stream:
         try:

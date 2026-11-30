@@ -28,8 +28,70 @@ permissions:
   artifact-metadata: write
 
 jobs:
+  engine:
+    name: Find the published Windows engine
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      ready: ${{ steps.engine.outputs.ready }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - name: Inspect the Windows engine release
+        id: engine
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 Scripts/control-plane/chromium_artifact.py --host win-x64
+      - name: Require an enabled builder for a missing engine
+        if: steps.engine.outputs.ready != 'true'
+        env:
+          BUILD_ENABLED: ${{ vars.CHROMIUM_WINDOWS_CI_ENABLED }}
+        run: |
+          if [[ "$BUILD_ENABLED" != true ]]; then
+            echo 'The Windows engine is missing. Enable CHROMIUM_WINDOWS_CI_ENABLED to build it on the registered Windows builder.' >&2
+            exit 1
+          fi
+
+  # A change to the shared engine or the Windows layers needs a Windows engine
+  # as well as the Mac's. The persistent builder keeps a prepared tree and
+  # compiles only what changed.
+  build-engine:
+    name: Build the missing Windows engine
+    needs: engine
+    if: needs.engine.outputs.ready != 'true'
+    runs-on: [self-hosted, Windows, X64, crest-chromium-windows]
+    timeout-minutes: 1440
+    permissions:
+      contents: write
+    concurrency:
+      group: crest-chromium-windows-engine
+      cancel-in-progress: false
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      # Called only by the release workflow, which never runs a pull request's own code.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - name: Build and publish the engine
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+          JOBS: ${{ vars.CHROMIUM_WINDOWS_BUILD_JOBS || '16' }}
+        run: |
+          py -3 Scripts/control-plane/windows-engine-builder.py --repository $env:GITHUB_REPOSITORY --jobs $env:JOBS
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   package:
     name: Package and publish for Windows
+    needs: [engine, build-engine]
+    if: >-
+      always() && needs.engine.result == 'success' &&
+      (needs.build-engine.result == 'success' || needs.build-engine.result == 'skipped')
     runs-on: windows-2025
     timeout-minutes: 90
     environment: production
