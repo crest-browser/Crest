@@ -7,17 +7,15 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Native;
 
-/// <summary>
 /// The wire codec for every contract type. A union is its root's tag, the
 /// index of the type in ordinal name order, followed by the type's fields.
-/// </summary>
 public static class ContractCodec {
-    /// <summary>SHA-256 of the canonical contract schema.</summary>
+    /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
         0x00, 0x88, 0x36, 0xdc, 0x72, 0x9f, 0x0d, 0xa9, 0xa1, 0xd1, 0x4b, 0x69, 0x1d, 0x54, 0xc5, 0xe5, 0x41, 0xdf, 0x32, 0x7a, 0xde, 0x08, 0x8c, 0x03, 0x60, 0xcd, 0xb0, 0x50, 0xba, 0x65, 0x36, 0x82
     ];
 
-    /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
+    /// SHA-256 of the engine contract alone, which an engine binding registers with.
     public static ReadOnlySpan<byte> EngineFingerprint => [
         0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0
     ];
@@ -6631,7 +6629,7 @@ public static class ContractCodec {
 
     public static void WriteSessionIntent(WireWriter writer, SessionIntent value) => WriteIntent(writer, value);
 
-    /// <summary>The most bytes one encoded intent with this tag may take.</summary>
+    /// The most bytes one encoded intent with this tag may take.
     public static int MaximumIntentBytes(int tag) => tag switch {
         9 => 67108864,
         160 => 67108864,
@@ -6647,7 +6645,7 @@ public static class ContractCodec {
         _ => 16777216
     };
 
-    /// <summary>The most bytes one encoded query with this tag may take.</summary>
+    /// The most bytes one encoded query with this tag may take.
     public static int MaximumQueryBytes(int tag) => tag switch {
         23 => 67108864,
         32 => 67108864,
@@ -6659,12 +6657,12 @@ public static class ContractCodec {
         _ => 16777216
     };
 
-    /// <summary>The most bytes one encoded engine event with this tag may take.</summary>
+    /// The most bytes one encoded engine event with this tag may take.
     public static int MaximumEngineEventBytes(int tag) => tag switch {
         _ => 16777216
     };
 
-    /// <summary>The most bytes one encoded engine question with this tag may take.</summary>
+    /// The most bytes one encoded engine question with this tag may take.
     public static int MaximumEngineQuestionBytes(int tag) => tag switch {
         _ => 16777216
     };
@@ -38413,7 +38411,7 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(WorkspaceKind.All, value));
     }
 
-    /// <summary>A fixed set member's wire tag: its index in the set's <c>All</c>.</summary>
+    /// A fixed set member's wire tag: its index in the set's <c>All</c>.
     private static int TagOf<T>(IReadOnlyList<T> all, T value) where T : class {
         for (int tag = 0; tag < all.Count; tag++)
             if (ReferenceEquals(all[tag], value)) return tag;
