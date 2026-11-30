@@ -55,7 +55,6 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: true,
         listsSpacesInSettings: true,
         supportsStartingOnNewTab: false,
-        supportsCompactFloatingSidebar: false,
         supportsPageTranslation: true,
         supportsSpellChecking: true,
         supportsPictureInPictureWindow: true,
@@ -64,7 +63,6 @@ public sealed class DevicePlatform {
         supportsFaviconReturnToSavedUrl: true,
         supportsSplitFocusFollowingPointer: true,
         supportsRecentTabSwitcher: true,
-        supportsSidebarWidgets: true,
         supportsDraggingLinksToPeek: true,
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
@@ -76,10 +74,6 @@ public sealed class DevicePlatform {
         offersQuickWindowPaletteOpening: true,
         offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: true,
-        revealsSidebarOnSpaceShortcut: true,
-        drawsSurfaceMaterial: true,
-        shapesSidebarCorners: true,
-        holdsToPreviewTabs: false,
         startsPagesAtDefaultZoom: true,
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
@@ -127,7 +121,14 @@ public sealed class DevicePlatform {
             stylesAddressField: true,
             offersCopyUrlButton: true,
             stylesFoldersAndGroups: true,
-            changesAppIcon: true));
+            changesAppIcon: true),
+        sidebar: new SidebarRules(
+            supportsCompactFloating: false,
+            supportsWidgets: true,
+            revealsOnSpaceShortcut: true,
+            drawsSurfaceMaterial: true,
+            shapesCorners: true,
+            holdsToPreviewTabs: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -178,7 +179,6 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: false,
         listsSpacesInSettings: false,
         supportsStartingOnNewTab: true,
-        supportsCompactFloatingSidebar: true,
         supportsPageTranslation: true,
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
@@ -187,7 +187,6 @@ public sealed class DevicePlatform {
         supportsFaviconReturnToSavedUrl: false,
         supportsSplitFocusFollowingPointer: false,
         supportsRecentTabSwitcher: false,
-        supportsSidebarWidgets: true,
         supportsDraggingLinksToPeek: false,
         supportsDimmingBehindPeek: false,
         supportsSizingPeek: false,
@@ -199,10 +198,6 @@ public sealed class DevicePlatform {
         offersQuickWindowPaletteOpening: false,
         offersSplitPaletteOpening: false,
         supportsPagePerformanceSettings: false,
-        revealsSidebarOnSpaceShortcut: false,
-        drawsSurfaceMaterial: true,
-        shapesSidebarCorners: true,
-        holdsToPreviewTabs: true,
         startsPagesAtDefaultZoom: true,
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
@@ -250,7 +245,14 @@ public sealed class DevicePlatform {
             stylesAddressField: true,
             offersCopyUrlButton: false,
             stylesFoldersAndGroups: true,
-            changesAppIcon: true));
+            changesAppIcon: true),
+        sidebar: new SidebarRules(
+            supportsCompactFloating: true,
+            supportsWidgets: true,
+            revealsOnSpaceShortcut: false,
+            drawsSurfaceMaterial: true,
+            shapesCorners: true,
+            holdsToPreviewTabs: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -299,7 +301,6 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: true,
         listsSpacesInSettings: true,
         supportsStartingOnNewTab: false,
-        supportsCompactFloatingSidebar: false,
         supportsPageTranslation: false,
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
@@ -308,7 +309,6 @@ public sealed class DevicePlatform {
         supportsFaviconReturnToSavedUrl: true,
         supportsSplitFocusFollowingPointer: true,
         supportsRecentTabSwitcher: true,
-        supportsSidebarWidgets: false,
         supportsDraggingLinksToPeek: false,
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
@@ -320,10 +320,6 @@ public sealed class DevicePlatform {
         offersQuickWindowPaletteOpening: false,
         offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: false,
-        revealsSidebarOnSpaceShortcut: false,
-        drawsSurfaceMaterial: false,
-        shapesSidebarCorners: false,
-        holdsToPreviewTabs: false,
         startsPagesAtDefaultZoom: false,
         keepsSplitProportions: true,
         publishesSiteControlDocuments: true,
@@ -371,7 +367,14 @@ public sealed class DevicePlatform {
             stylesAddressField: false,
             offersCopyUrlButton: false,
             stylesFoldersAndGroups: false,
-            changesAppIcon: false));
+            changesAppIcon: false),
+        sidebar: new SidebarRules(
+            supportsCompactFloating: false,
+            supportsWidgets: false,
+            revealsOnSpaceShortcut: false,
+            drawsSurfaceMaterial: false,
+            shapesCorners: false,
+            holdsToPreviewTabs: false));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -524,11 +527,6 @@ public sealed class DevicePlatform {
     /// Crest last quit. The core's own rule, which no platform reads.
     internal bool SupportsStartingOnNewTab { get; }
 
-    /// Whether a narrow window may float its sidebar over the page instead of
-    /// showing the full-screen tab viewer. The core's own rule, which no
-    /// platform reads.
-    internal bool SupportsCompactFloatingSidebar { get; }
-
     /// Whether the platform translates whole pages through the system's own
     /// translation, with rules for each language. The core's own rule, which
     /// no platform reads.
@@ -563,10 +561,6 @@ public sealed class DevicePlatform {
     /// Whether holding a Most Recent Tab shortcut can show the recent tabs to
     /// switch between. The core's own rule, which no platform reads.
     internal bool SupportsRecentTabSwitcher { get; }
-
-    /// Whether the sidebar shows widgets, such as Now Playing, that a person
-    /// turns on or off. The core's own rule, which no platform reads.
-    internal bool SupportsSidebarWidgets { get; }
 
     /// Whether dragging a link out of a page can open it in Peek, which a
     /// person turns on or off. A pointer gesture the Mac alone has built. The
@@ -624,34 +618,6 @@ public sealed class DevicePlatform {
     /// does when WebKit is the default engine. The core's own rule, which no
     /// platform reads.
     internal bool SupportsPagePerformanceSettings { get; }
-
-    /// Whether a shortcut that moves the window to another Space shows a
-    /// hidden sidebar for a moment, as the Mac's does by choice
-    /// (CrestMac's BrowserPlatformAppearanceSettingsSection.swift:116-124).
-    /// iPhone and iPad have no hidden sidebar to show, and nothing on Windows
-    /// reads the choice. The core's own rule, which no platform reads.
-    internal bool RevealsSidebarOnSpaceShortcut { get; }
-
-    /// Whether the sidebar is drawn on a material whose thickness and color
-    /// the person chooses, as the Mac and iPhone and iPad draw it
-    /// (BrowserWindowAppearanceGroup.swift:47-65). Windows draws no material
-    /// and reads neither choice. The core's own rule, which no platform reads.
-    internal bool DrawsSurfaceMaterial { get; }
-
-    /// Whether the person chooses how round tabs, pins and the sidebar's
-    /// other rows are, as on the Mac and iPhone and iPad
-    /// (BrowserTabAppearanceGroup.swift:27-34). Windows draws its rows at one
-    /// radius and never reads the choice. The core's own rule, which no
-    /// platform reads.
-    internal bool ShapesSidebarCorners { get; }
-
-    /// Whether a finger holding a sidebar row previews it as the pointer
-    /// resting on it does, so Appearance names the group Previews rather than
-    /// Preview hover: iPhone and iPad host previews on hover and hold
-    /// (MobileBrowserSettingsView.swift:41), the Mac on hover alone
-    /// (BrowserSettingsView.swift:67), and Windows on hover alone
-    /// (TabPreview.svelte:56-65). The core's own rule, which no platform reads.
-    internal bool HoldsToPreviewTabs { get; }
 
     /// Whether every page starts at the zoom the person chose for this device,
     /// as on the Mac and iPhone and iPad
@@ -734,6 +700,9 @@ public sealed class DevicePlatform {
     /// Which controls the platform offers for the look of Crest.
     internal AppearanceRules Appearance { get; }
 
+    /// How the sidebar appears and what it can show.
+    internal SidebarRules Sidebar { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -765,17 +734,14 @@ public sealed class DevicePlatform {
         bool supportsElementBlocking, bool supportsPdfExport, bool supportsWebArchiveExport, bool supportsPrinting,
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
-        bool listsSpacesInSettings, bool supportsStartingOnNewTab, bool supportsCompactFloatingSidebar,
+        bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
         bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
-        bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
+        bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
         bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
-        bool revealsSidebarOnSpaceShortcut,
-        bool drawsSurfaceMaterial, bool shapesSidebarCorners,
-        bool holdsToPreviewTabs,
         bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
@@ -786,7 +752,8 @@ public sealed class DevicePlatform {
         DownloadRules downloads,
         ExtensionReviewRules extensionReviews,
         UpdateRules updates,
-        AppearanceRules appearance) {
+        AppearanceRules appearance,
+        SidebarRules sidebar) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -830,7 +797,6 @@ public sealed class DevicePlatform {
         SupportsFeatureFlags = supportsFeatureFlags;
         ListsSpacesInSettings = listsSpacesInSettings;
         SupportsStartingOnNewTab = supportsStartingOnNewTab;
-        SupportsCompactFloatingSidebar = supportsCompactFloatingSidebar;
         SupportsPageTranslation = supportsPageTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
@@ -839,7 +805,6 @@ public sealed class DevicePlatform {
         SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
         SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
         SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
-        SupportsSidebarWidgets = supportsSidebarWidgets;
         SupportsDraggingLinksToPeek = supportsDraggingLinksToPeek;
         SupportsDimmingBehindPeek = supportsDimmingBehindPeek;
         SupportsSizingPeek = supportsSizingPeek;
@@ -849,10 +814,6 @@ public sealed class DevicePlatform {
         SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
-        RevealsSidebarOnSpaceShortcut = revealsSidebarOnSpaceShortcut;
-        DrawsSurfaceMaterial = drawsSurfaceMaterial;
-        ShapesSidebarCorners = shapesSidebarCorners;
-        HoldsToPreviewTabs = holdsToPreviewTabs;
         StartsPagesAtDefaultZoom = startsPagesAtDefaultZoom;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
@@ -874,6 +835,7 @@ public sealed class DevicePlatform {
         ExtensionReviews = extensionReviews;
         Updates = updates;
         Appearance = appearance;
+        Sidebar = sidebar;
     }
 
     #endregion

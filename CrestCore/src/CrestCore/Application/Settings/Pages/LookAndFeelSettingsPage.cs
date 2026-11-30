@@ -77,7 +77,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Switch(SettingsItem.RevealsSidebarInFullScreen, AppearanceSwitch.RevealsSidebarInFullScreen,
                 offered: context => context.Platform.Appearance.OffersDesktopWindowChoices),
             Switch(SettingsItem.RevealsSidebarOnSpaceShortcut, AppearanceSwitch.RevealsSidebarOnSpaceShortcut,
-                offered: context => context.Platform.RevealsSidebarOnSpaceShortcut)
+                offered: context => context.Platform.Sidebar.RevealsOnSpaceShortcut)
         ], offersReset: true),
         new(SettingsSection.TabsAndPins, [
             CornerRadiusPresets(),
@@ -120,8 +120,8 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             Switch(SettingsItem.GroupsShowTabCounts, AppearanceSwitch.GroupsShowTabCounts,
                 offered: context => context.Platform.Appearance.StylesFoldersAndGroups)
         ], offersReset: true),
-        new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.HoldsToPreviewTabs, offersReset: true),
-        new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.HoldsToPreviewTabs, offersReset: true),
+        new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
+        new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.Page, [DefaultPageZoom()], offered: context => context.Platform.StartsPagesAtDefaultZoom,
             offersReset: true),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
@@ -190,7 +190,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
             isSelected: (context, preset) => Matching(context) == preset,
             title: preset => new SettingsCornerRadiusPresetText(preset),
             choosing: (_, preset) => new ChooseCornerRadius(preset),
-            offered: context => context.Platform.ShapesSidebarCorners) {
+            offered: context => context.Platform.Sidebar.ShapesCorners) {
             Note = context => Matching(context) is null ? new SettingsLabelText(SettingsLabel.CustomValue) : null,
             Reset = new SettingsRowReset(isDefault: context => number.Value(context.Appearance) == number.Standard,
                 restoring: _ => new SetAppearanceNumber(number, number.Standard))

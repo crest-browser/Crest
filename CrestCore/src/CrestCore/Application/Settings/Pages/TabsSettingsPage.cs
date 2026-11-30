@@ -42,7 +42,7 @@ internal sealed class TabsSettingsPage() : SettingsPageDescription(Sections) {
         new(SettingsSection.Tidy, [new SurfaceRowDescription(SettingsItem.TabTidying, SettingsSurface.TabTidying)],
             offered: context => context.Platform.SupportsTabTidying),
         new(SettingsSection.SidebarWidgets, [new SurfaceRowDescription(SettingsItem.SidebarWidgets, SettingsSurface.SidebarWidgets)],
-            offered: context => context.Platform.SupportsSidebarWidgets)
+            offered: context => context.Platform.Sidebar.SupportsWidgets)
     ];
 
     #endregion

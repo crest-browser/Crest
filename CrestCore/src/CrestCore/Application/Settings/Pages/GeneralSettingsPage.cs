@@ -40,7 +40,7 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
                 icon: space => space.MenuIcon)
         ]),
         new(SettingsSection.Sidebar, [new SwitchRowDescription(SettingsItem.AllowsFloatingSidebar, AppearanceSwitch.AllowsFloatingSidebar)],
-            offered: context => context.Platform.SupportsCompactFloatingSidebar),
+            offered: context => context.Platform.Sidebar.SupportsCompactFloating),
         new(SettingsSection.Translation, [
             new SwitchRowDescription(SettingsItem.OffersTranslation, AppPreferenceSwitch.OffersTranslation),
             new SwitchRowDescription(SettingsItem.AutomaticallyTranslates, AppPreferenceSwitch.AutomaticallyTranslates,
