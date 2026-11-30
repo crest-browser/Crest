@@ -32,6 +32,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation?) {
+        invalidateFindDocument()
         translation.reset()
         sitePermissionSession.resetMediaGrants()
         sitePermissionRequests.cancelAll()
@@ -57,6 +58,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didCommit navigation: WKNavigation?) {
         guard isCurrentNavigation(navigation) else { return }
+        invalidateFindDocument()
         if let reload = webKitPage.engine.reloadAfterRestoreIfNeeded() {
             activeNavigation = reload
             return
@@ -211,6 +213,7 @@ extension MobileBrowserPage: WKNavigationDelegate {
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         webKitPage.engine.cancelPendingRestoreReload()
         faviconSession.invalidate()
+        invalidateFindDocument()
         translation.reset()
         readerModeSession.invalidate()
         mediaSessionCoordinator?.webContentProcessDidTerminate()

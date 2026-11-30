@@ -36,7 +36,7 @@ struct BrowserFindBar: View {
             BrowserFindMatchStatus(state: port.matchState(), matches: port.matches(), metrics: metrics)
 
             control(
-                "Previous Match",
+                .previousMatch,
                 systemImage: "chevron.up",
                 isEnabled: !query.isEmpty
             ) {
@@ -44,14 +44,14 @@ struct BrowserFindBar: View {
             }
 
             control(
-                "Next Match",
+                .nextMatch,
                 systemImage: "chevron.down",
                 isEnabled: !query.isEmpty
             ) {
                 port.find(query, .forward)
             }
 
-            control("Close Find", systemImage: "xmark", action: port.dismiss)
+            control(.closeFind, systemImage: "xmark", action: port.dismiss)
         }
         .labelStyle(.iconOnly)
         .padding(.leading, metrics.leadingPadding)
@@ -87,7 +87,7 @@ struct BrowserFindBar: View {
     }
 
     private var queryField: some View {
-        TextField("Find in Page", text: queryBinding)
+        TextField(String(localized: FindLabel.findPrompt.text), text: queryBinding)
             .textFieldStyle(.plain)
             #if os(iOS)
                 // The query stays literal, and the return key reads as search.
@@ -117,12 +117,12 @@ struct BrowserFindBar: View {
     /// the shell's profile asks for one.
     @ViewBuilder
     private func control(
-        _ title: String,
+        _ label: FindLabel,
         systemImage: String,
         isEnabled: Bool = true,
         action: @escaping () -> Void
     ) -> some View {
-        let button = Button(title, systemImage: systemImage, action: action)
+        let button = Button(String(localized: label.text), systemImage: systemImage, action: action)
             .disabled(!isEnabled)
 
         if let controlSize = metrics.controlSize {
@@ -162,7 +162,7 @@ struct BrowserFindBar: View {
 #if DEBUG
     #Preview("Interactive find field") {
         @Previewable @State var query = "Crest"
-        @Previewable @State var match: BrowserFindMatchState = .found
+        @Previewable @State var match: FindBarStatus = .found
         BrowserFindBar(
             port: BrowserFindPort(
                 find: { text, _ in

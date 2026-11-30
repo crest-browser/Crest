@@ -147,8 +147,8 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var webContentFailureMessage: String?
     var isFindPresented: Bool { findSession.isPresented }
     var findQuery: String { findSession.query }
-    var findMatchState: BrowserFindMatchState { findSession.matchState }
-    var findMatches: BrowserFindMatches? { findSession.matches }
+    var findMatchState: FindBarStatus { findSession.matchState }
+    var findMatches: FindBarCount? { findSession.matches }
     var findFocusRequest: Int { findSession.focusRequest }
     var findFocusesQueryField: Bool { findSession.focusesQueryField }
     var canFindAgain: Bool { findSession.canFindAgain }
@@ -810,6 +810,10 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     /// Closes find as the reader does, handing the keyboard back to the page
     /// they searched. The page's host takes focus as the bar leaves, unless
     /// something of Crest's, such as the address field, holds it by then.
+    func invalidateFindDocument() {
+        findSession.invalidateDocument()
+    }
+
     func dismissFind() {
         findSession.dismiss(using: findExecutor)
         focusRestoration.requestPageFocus()
