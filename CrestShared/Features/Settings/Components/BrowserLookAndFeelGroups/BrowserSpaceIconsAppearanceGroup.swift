@@ -9,7 +9,7 @@ struct BrowserSpaceIconsAppearanceGroup: View {
     // MARK: - Variables
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -19,12 +19,12 @@ struct BrowserSpaceIconsAppearanceGroup: View {
     /// choices always show on the page, and the sizing shows wherever its
     /// row lives while the icons aren't dots.
     @MainActor
-    static func hasRows(in filter: BrowserAppearanceSettingFilter) -> Bool {
-        !filter.isMore || showsSizing(in: filter)
+    static func hasRows(in filter: BrowserSettingsRowFilter) -> Bool {
+        !filter.isFolded || showsSizing(in: filter)
     }
 
     @MainActor
-    private static func showsSizing(in filter: BrowserAppearanceSettingFilter) -> Bool {
+    private static func showsSizing(in filter: BrowserSettingsRowFilter) -> Bool {
         filter.shows(.spaceIconSize) && !BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots
     }
 
@@ -33,9 +33,10 @@ struct BrowserSpaceIconsAppearanceGroup: View {
         // Drawn even with nothing to show, as an empty section, so a search
         // result can still scroll to it and to the groups after it.
         CrestSettingsGroup(
-            "Space icons", settings: settings(showsSizing: showsSizing), isShown: Self.hasRows(in: filter)
+            Text(BrowserSettingsSection.spaceIcons.title), settings: settings(showsSizing: showsSizing),
+            isShown: Self.hasRows(in: filter)
         ) {
-            if !filter.isMore {
+            if !filter.isFolded {
                 choices
             }
             if showsSizing {
@@ -82,6 +83,7 @@ struct BrowserSpaceIconsAppearanceGroup: View {
                 .labelsHidden()
                 .accessibilityIdentifier("space-icons-fit-sidebar")
         }
+        .settingsRow(.spaceIconFit)
         CrestSettingSlider(
             "Space icon size",
             value: scale,
@@ -90,6 +92,7 @@ struct BrowserSpaceIconsAppearanceGroup: View {
             identifier: "space-icon-size"
         )
         .disabled(appearance.spaceIconSizing.fitsStrip)
+        .settingsRow(.spaceIconSize)
     }
 
     // MARK: - Actions - Settings
@@ -124,7 +127,7 @@ struct BrowserSpaceIconsAppearanceGroup: View {
     }
 
     private func settings(showsSizing: Bool) -> [CrestResettableSetting] {
-        (filter.isMore ? [] : [display])
+        (filter.isFolded ? [] : [display])
             + (showsSizing
                 ? [fits.resettable("Fit Space icons to sidebar"), scale.resettable("Space icon size")] : [])
     }

@@ -15,7 +15,7 @@ struct BrowserSpacePageMotionRow: View {
                 .labelsHidden()
                 .accessibilityIdentifier("animate-space-pages")
         }
-        .browserAppearanceSetting(.spacePageMotion)
+        .settingsRow(.spacePageMotion)
     }
 }
 

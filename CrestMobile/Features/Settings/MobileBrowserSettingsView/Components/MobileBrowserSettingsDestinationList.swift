@@ -8,10 +8,11 @@ struct MobileBrowserSettingsDestinationList: View {
 
     @Binding var selection: BrowserSettingsDestination
     @Binding var searchText: String
-    /// The section a section row opens its page at.
-    @Binding var requestedSection: BrowserSettingsSection?
-    /// The read model whose engines say which destinations exist.
-    let state: CoreState
+    /// Where a section row opens its page.
+    @Binding var requestedTarget: BrowserSettingsTarget?
+    /// The browser whose engines say which destinations exist, and whose
+    /// Space the Spaces page edits.
+    let browser: BrowserStore
 
     @Environment(\.locale) private var locale
 
@@ -27,7 +28,7 @@ struct MobileBrowserSettingsDestinationList: View {
                     Button {
                         // A page row opens the page as it always does; only a
                         // section row opens it at a section.
-                        requestedSection = nil
+                        requestedTarget = nil
                         selection = destination
                     } label: {
                         MobileSettingsDestinationRow(destination: destination)
@@ -42,16 +43,15 @@ struct MobileBrowserSettingsDestinationList: View {
                     .listRowBackground(Color.clear)
                     .listRowSeparator(.hidden)
                     .accessibilityAddTraits(selection == destination ? .isSelected : [])
-                    ForEach(listedSections(of: destination)) { section in
+                    ForEach(listedTargets(of: destination)) { target in
                         Button {
-                            requestedSection = section
+                            requestedTarget = target
                             selection = destination
                         } label: {
-                            MobileSettingsSectionResultRow(section: section)
-                                .frame(maxWidth: .infinity, alignment: .leading)
+                            MobileSettingsSectionResultRow(section: target.section, destination: destination)
                         }
                         .buttonStyle(CrestFormRowButtonStyle(isSelected: false, cornerRadius: CrestRadius.control))
-                        .accessibilityIdentifier("settings-result-\(destination.name)-\(section.name)")
+                        .accessibilityIdentifier("settings-result-\(destination.name)-\(target.anchor)")
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                     }
@@ -68,17 +68,17 @@ struct MobileBrowserSettingsDestinationList: View {
 
     /// The sections of `destination` a search lists under its row, once the
     /// search is long enough to mean something.
-    private func listedSections(of destination: BrowserSettingsDestination) -> [BrowserSettingsSection] {
+    private func listedTargets(of destination: BrowserSettingsDestination) -> [BrowserSettingsTarget] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 2 else { return [] }
-        return destination.sections(matching: query, locale: locale, in: state)
+        return destination.targets(matching: query, locale: locale, in: browser)
     }
 
     private var filteredDestinations: [BrowserSettingsDestination] {
         BrowserSettingsDestination.visible(
             matching: searchText,
             locale: locale,
-            in: state
+            in: browser.core.state
         )
     }
 }

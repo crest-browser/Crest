@@ -25,5 +25,8 @@ struct BrowserSettingsPane<Content: View>: View {
         // A Space page that shows a destination's pane for one Space lists
         // the sections itself.
         .environment(\.browserSettingsSectionOwner, outerOwner ?? destination.sections)
+        // The page shows the rows that live on it; a folded part of the page
+        // shows its own.
+        .environment(\.browserSettingsRowFilter, .page)
     }
 }

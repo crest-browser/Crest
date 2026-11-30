@@ -63,7 +63,9 @@ struct BrowserSyncSettingsView: View {
                 }
             }
 
-            BrowserSettingsSectionSlot(.syncConflict) {
+            // A conflict is the state of sync, not a setting, and shows only
+            // while there is one, so search doesn't offer it.
+            BrowserSettingsPaneNote {
                 if let conflict = cloudSync.conflict {
                     Section {
                         LabeledContent(

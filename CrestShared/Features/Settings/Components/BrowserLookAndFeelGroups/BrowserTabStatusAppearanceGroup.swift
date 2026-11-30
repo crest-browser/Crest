@@ -4,7 +4,7 @@ import SwiftUI
 /// shared, on every Space on this device.
 struct BrowserTabStatusAppearanceGroup: View {
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
         // Drawn even with nothing to show, as an empty section, so a search
@@ -13,7 +13,8 @@ struct BrowserTabStatusAppearanceGroup: View {
     }
 
     private func group(settings: [CrestResettableSetting]) -> some View {
-        CrestSettingsGroup("Tab status", settings: settings, isShown: !settings.isEmpty) {
+        CrestSettingsGroup(Text(BrowserSettingsSection.tabStatus.title), settings: settings, isShown: !settings.isEmpty)
+        {
             CrestSettingRow("Status", setting: style.resettable("Status")) {
                 Picker("Status", selection: style.binding) {
                     Text("Badge").tag(BrowserTabAppearance.StatusStyle.badge)
@@ -24,12 +25,12 @@ struct BrowserTabStatusAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityLabel("Status")
             }
-            .browserAppearanceSetting(.tabStatus)
+            .settingsRow(.tabStatus)
             CrestSettingRow("Audio visualizer", setting: visualizer.resettable("Audio visualizer")) {
                 Toggle("Audio visualizer", isOn: visualizer.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.audioVisualizer)
+            .settingsRow(.audioVisualizer)
         }
     }
 
@@ -43,7 +44,7 @@ struct BrowserTabStatusAppearanceGroup: View {
             default: BrowserLookAndFeelDefaults.tabs.showsAudioVisualizer)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [(.tabStatus, style.resettable("Status")), (.audioVisualizer, visualizer.resettable("Audio visualizer"))]
     }
 }

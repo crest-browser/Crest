@@ -7,10 +7,19 @@
     "%@ group" : {
 
     },
+    "Add extensions" : {
+
+    },
     "Add to Group" : {
 
     },
+    "address field two lines one line site only accent outline editing copy URL" : {
+
+    },
     "Always show group highlights" : {
+
+    },
+    "appearance look and feel theme light dark accent color transparency sidebar left right borderless full screen fullscreen interface" : {
 
     },
     "Archive Tabs" : {
@@ -19,16 +28,37 @@
     "Collapses this group" : {
 
     },
+    "command palette address bar layout top hit prefer open tabs match reasons results order sections blended also show reset order results shown" : {
+
+    },
+    "connected agents sessions activity stop all disconnect" : {
+
+    },
     "Convert to Folder" : {
 
     },
     "Convert to Group" : {
 
     },
+    "default search engine Google private windows suggestions Tab Space search providers search suggestions" : {
+
+    },
+    "developer toolbar localhost local pages developer toolbar on local pages" : {
+
+    },
+    "downloads folder save location ask where to save choose folder download location ask where to save each download" : {
+
+    },
     "Expands this group" : {
 
     },
+    "floating sidebar allow allow floating sidebar" : {
+
+    },
     "Folder actions" : {
+
+    },
+    "folders icon tint title highlights tab counts color borders" : {
 
     },
     "Group actions" : {
@@ -46,6 +76,9 @@
     "Groups" : {
 
     },
+    "iCloud CloudKit sync now pull from iCloud status account upload download errors sync with iCloud" : {
+
+    },
     "Move to Group" : {
 
     },
@@ -53,6 +86,15 @@
 
     },
     "New Group" : {
+
+    },
+    "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek" : {
+
+    },
+    "pinned saved close resume restore root URL favicon unload unloading return click the favicon to return to the saved URL keep saved tabs after unloading" : {
+
+    },
+    "recent tabs switcher switching Control-Tab show recent tabs while switching" : {
 
     },
     "Remove from Group" : {
@@ -67,10 +109,40 @@
     "Show group tab counts" : {
 
     },
+    "Space accent in command palette" : {
+
+    },
+    "Space icons fit size sidebar automatic dots" : {
+
+    },
+    "Spaces tabs history Crest Passwords cookies website data cookies and website data Spaces, tabs and history" : {
+
+    },
+    "switch focus tabs opened from links Shift follow tabs moved to another Space move between Spaces open new tabs at position current folder Command-click middle-click open new tabs in the current folder" : {
+
+    },
+    "tab status badge replace icon audio" : {
+
+    },
+    "tabs pins corner radius spacing padding density pin layout balanced rows accent" : {
+
+    },
+    "Tidy organize sort open tabs into groups by topic Apple Intelligence offer Tidy for open tabs" : {
+
+    },
     "Tint Group Name" : {
 
     },
+    "translate pages automatically languages download offer translation translate to offer to translate pages translate automatically" : {
+
+    },
     "Ungroup" : {
+
+    },
+    "updates update channel check for updates automatically download install download and install updates automatically" : {
+
+    },
+    "video floating PiP" : {
 
     },
     "·" : {
@@ -1861,9 +1933,6 @@
 
     },
     "addresses autofill add address" : {
-
-    },
-    "address field two lines one line site only accent outline editing animate command palette copy URL button Super Copy" : {
 
     },
     "address bar toolbar position layout" : {
@@ -4310,9 +4379,6 @@
         }
       }
     },
-    "connected agents sessions activity" : {
-
-    },
     "connect an agent command line terminal" : {
 
     },
@@ -4324,10 +4390,8 @@
             "value" : "التعارض iCloud"
           }
         }
-      }
-    },
-    "command palette address bar layout top hit prefer open tabs match reasons results order sections blended also show reset order" : {
-
+      },
+      "extractionState" : "stale"
     },
     "Command (⌘)" : {
 
@@ -5416,9 +5480,6 @@
         }
       }
     },
-    "developer toolbar localhost local pages" : {
-
-    },
     "delete Space remove" : {
 
     },
@@ -6073,9 +6134,6 @@
 
     },
     "each Space history site permissions privacy" : {
-
-    },
-    "downloads folder save location ask where to save choose folder" : {
 
     },
     "Download Records" : {
@@ -6757,9 +6815,6 @@
         }
       }
     },
-    "floating sidebar allow" : {
-
-    },
     "filter lists EasyList uBlock AdGuard cookie notices update now" : {
 
     },
@@ -7020,9 +7075,6 @@
           }
         }
       }
-    },
-    "folders icon only tint folder title highlights tab counts color borders" : {
-
     },
     "Focus this card" : {
 
@@ -7580,9 +7632,6 @@
         }
       }
     },
-    "Hover previews" : {
-
-    },
     "Hover tint" : {
 
     },
@@ -7657,7 +7706,8 @@
             "value" : "iCloud CloudKit الحالة الحساب الرفع التنزيل"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "iCloud didn’t respond in time. Crest will retry automatically." : {
 
@@ -8484,9 +8534,6 @@
 
     },
     "Long press to choose a skin tone variation." : {
-
-    },
-    "look and feel theme light dark accent color transparency sidebar left right borderless window full screen fullscreen show sidebar on hover switching Spaces interface" : {
 
     },
     "Look for Other Browsers" : {
@@ -10460,7 +10507,8 @@
             "value" : "Peek المثبتة المحفوظة فتح"
           }
         }
-      }
+      },
+      "extractionState" : "stale"
     },
     "Pending uploads" : {
       "localizations" : {
@@ -10517,9 +10565,6 @@
           }
         }
       }
-    },
-    "pinned saved close resume restore root URL favicon unload unloading return" : {
-
     },
     "Permissions" : {
       "localizations" : {
@@ -11319,9 +11364,6 @@
       }
     },
     "reset appearance defaults" : {
-
-    },
-    "recent tabs switcher switching Control-Tab" : {
 
     },
     "Reading browser data…" : {
@@ -12700,9 +12742,6 @@
     "screenshot snapshot region selection image clipboard" : {
 
     },
-    "search engine Google default private windows suggestions Tab Space search providers" : {
-
-    },
     "Scripts run with the page’s own access to the site." : {
 
     },
@@ -13894,9 +13933,6 @@
     "Space icons" : {
 
     },
-    "Space icons fit size sidebar automatic" : {
-
-    },
     "Space Locked" : {
 
     },
@@ -13931,9 +13967,6 @@
           }
         }
       }
-    },
-    "Spaces tabs history Crest Passwords cookies website data" : {
-
     },
     "Spaces order reorder add Sub-Space" : {
 
@@ -14530,9 +14563,6 @@
     "system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair" : {
 
     },
-    "switch focus tabs opened from links Shift follow tabs moved to another Space move between Spaces open new tabs at position current folder Command-click middle-click" : {
-
-    },
     "Switch Space" : {
       "localizations" : {
         "ar" : {
@@ -14720,12 +14750,6 @@
           }
         }
       }
-    },
-    "tabs pins corner radius spacing padding density pin layout balanced rows stretch color borders accent outline selected tint" : {
-
-    },
-    "tab status badge replace icon audio visualizer" : {
-
     },
     "Tab" : {
 
@@ -15638,9 +15662,6 @@
     "Tidy Open Tabs" : {
 
     },
-    "Tidy organize sort open tabs into groups by topic Apple Intelligence" : {
-
-    },
     "Tight" : {
 
     },
@@ -15702,9 +15723,6 @@
       }
     },
     "toggle recent switch tabs oldest back" : {
-
-    },
-    "translate pages automatically languages download offer translation" : {
 
     },
     "Toggle Sidebar" : {
@@ -16300,9 +16318,6 @@
         }
       }
     },
-    "updates update channel check for updates automatically download install" : {
-
-    },
     "Up to %lld" : {
 
     },
@@ -16590,9 +16605,6 @@
 
     },
     "Version %@ (%@)" : {
-
-    },
-    "video floating border corners switching tabs apps leaving desktop return video" : {
 
     },
     "Version, updates, and support" : {

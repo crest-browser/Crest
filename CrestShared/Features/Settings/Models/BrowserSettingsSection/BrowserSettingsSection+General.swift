@@ -12,11 +12,11 @@ extension BrowserSettingsSection {
         searchTerms: "startup when Crest opens launch restore start on new tab default Space")
     static let floatingSidebar = BrowserSettingsSection(
         name: "floatingSidebar", title: "Sidebar",
-        searchTerms: "floating sidebar allow")
+        searchTerms: "floating sidebar allow allow floating sidebar")
     static let translation = BrowserSettingsSection(
         name: "translation", title: "Translation",
         searchTerms:
-            "translate pages automatically languages download offer translation",
+            "translate pages automatically languages download offer translation translate to offer to translate pages translate automatically",
         requiredCapability: .translation
     )
     static let webpages = BrowserSettingsSection(
@@ -24,10 +24,14 @@ extension BrowserSettingsSection {
         searchTerms: "spelling spell check check spelling typing text editing")
     static let pictureInPicture = BrowserSettingsSection(
         name: "pictureInPicture", title: "Picture in Picture",
-        searchTerms: "video floating border corners switching tabs apps leaving desktop return video")
+        searchTerms: "video floating PiP",
+        rows: [
+            .pictureInPictureBorder, .pictureInPictureSquareCorners, .pictureInPictureOnTabSwitch,
+            .pictureInPictureOnAppSwitch, .pictureInPictureOnDesktopSwitch, .pictureInPictureRedock,
+        ])
     static let developerToolbar = BrowserSettingsSection(
         name: "developerToolbar", title: "Developer",
-        searchTerms: "developer toolbar localhost local pages")
+        searchTerms: "developer toolbar localhost local pages developer toolbar on local pages")
     static let quitting = BrowserSettingsSection(
         name: "quitting", title: "Quitting",
         searchTerms: "ask before quitting quit confirm")

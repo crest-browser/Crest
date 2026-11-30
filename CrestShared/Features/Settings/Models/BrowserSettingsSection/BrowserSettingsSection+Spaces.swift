@@ -24,12 +24,16 @@ extension BrowserSettingsSection {
     static let spaceAutofill = BrowserSettingsSection(
         name: "spaceAutofill", title: "Passwords and Autofill",
         searchTerms: "passwords autofill")
+    /// Shown for a Space in a group of more than one.
     static let spaceSeparatePinnedTabs = BrowserSettingsSection(
         name: "spaceSeparatePinnedTabs", title: "Pinned tabs",
-        searchTerms: "separate pinned tabs group")
+        searchTerms: "separate pinned tabs group",
+        isShownForSpace: { browser, space in browser.groupMembers(of: space).count > 1 })
     static let spaceDownloads = BrowserSettingsSection(
         name: "spaceDownloads", title: "Downloads",
-        searchTerms: "downloads folder save location ask where to save choose folder")
+        searchTerms:
+            "downloads folder save location ask where to save choose folder download location ask where to save each download"
+    )
     static let spaceDeletion = BrowserSettingsSection(
         name: "spaceDeletion", title: "Delete Space",
         searchTerms: "delete Space remove")

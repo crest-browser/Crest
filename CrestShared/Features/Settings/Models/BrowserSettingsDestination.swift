@@ -60,6 +60,9 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         private static let platformAdvancedSections: [BrowserSettingsSection] = [
             .setup, .featureFlagsLink, .dataPortability,
         ]
+        private static let platformPasswordsSections: [BrowserSettingsSection] = [
+            .passwordsSpace, .crestPasswords, .savedPasswords, .systemPasskeys, .addresses, .paymentCards,
+        ]
     #else
         private static let platformGeneralSections: [BrowserSettingsSection] = [
             .defaultBrowser, .startup, .floatingSidebar, .translation,
@@ -76,6 +79,11 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         ]
         private static let platformAboutSections: [BrowserSettingsSection] = [.version, .whatsNew, .community]
         private static let platformAdvancedSections: [BrowserSettingsSection] = [.setup, .dataPortability]
+        /// Touch keeps the saved passwords behind Manage, in a sheet of their
+        /// own, rather than on the page.
+        private static let platformPasswordsSections: [BrowserSettingsSection] = [
+            .passwordsSpace, .crestPasswords, .systemPasskeys, .addresses, .paymentCards,
+        ]
     #endif
 
     // Each destination is a tile of Crest's paper in one of its brand colors,
@@ -119,7 +127,7 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         symbol: "square.grid.2x2.fill", color: CrestBrandPalette.crestBlue)
     static let sync = BrowserSettingsDestination(
         kind: .sync, name: "sync", title: "Sync", subtitle: "iCloud setup and status",
-        sections: [.iCloud, .syncConflict, .syncScope, .syncDiagnostics],
+        sections: [.iCloud, .syncScope, .syncDiagnostics],
         symbol: "arrow.triangle.2.circlepath.icloud.fill", color: CrestBrandPalette.sky)
     // The macOS sidebar row cannot fit "Privacy & Permissions" on one line at
     // its compact row height.
@@ -134,7 +142,7 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         symbol: "shield.fill", color: CrestBrandPalette.sage, requiredCapability: .contentBlocking)
     static let passwords = BrowserSettingsDestination(
         kind: .passwords, name: "passwords", title: "Autofill", subtitle: "Passwords, codes, addresses and cards",
-        sections: [.passwordsSpace, .crestPasswords, .savedPasswords, .systemPasskeys, .addresses, .paymentCards],
+        sections: platformPasswordsSections,
         symbol: "key.fill",
         color: CrestBrandPalette.butter)
     static let extensions = BrowserSettingsDestination(

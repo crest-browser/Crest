@@ -9,7 +9,6 @@ struct BrowserLookAndFeelSettingsPane: View {
     let browser: BrowserStore
     var space: BrowserSpaceAppearance? = nil
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
-    @State private var showsMore = false
 
     var body: some View {
         if usesLiveSidebar {
@@ -49,73 +48,64 @@ struct BrowserLookAndFeelSettingsPane: View {
             BrowserSettingsSectionSlot(.addressBar) { BrowserPlatformAddressBarSettingsSection() }
             groups(.page, showsInlinePreviews: showsInlinePreviews)
             BrowserSettingsSectionSlot(.appIcon) { BrowserPlatformAppIconSettingsSection() }
-            BrowserSettingsSectionSlot(.moreCustomization) { BrowserMoreCustomizationHeader(isExpanded: $showsMore) }
-            if showsMore {
-                groups(.more, showsInlinePreviews: showsInlinePreviews)
+            BrowserSettingsDisclosureRegion(.moreCustomization, under: .moreCustomization) { isExpanded in
+                BrowserMoreCustomizationHeader(isExpanded: isExpanded)
+            } content: {
+                groups(.inside(.moreCustomization), showsInlinePreviews: showsInlinePreviews)
             }
             BrowserSettingsSectionSlot(.resetAppearance) { BrowserPlatformLookAndFeelResetSection() }
         }
     }
 
     /// Every group whose rows may wait in More Customization, each showing
-    /// the rows `filter`'s part of the page keeps. A search result scrolls to
-    /// the group on the page, not to its rows in More Customization.
+    /// the rows `filter`'s part of the page keeps, which the page or the
+    /// region around it sets. A search result scrolls to whichever copy of a
+    /// group holds the row it found.
     private func groups(
-        _ filter: BrowserAppearanceSettingFilter, showsInlinePreviews: Bool
+        _ filter: BrowserSettingsRowFilter, showsInlinePreviews: Bool
     ) -> BrowserSettingsSectionList<some View> {
-        let anchors = !filter.isMore
-        return BrowserSettingsSectionList {
+        BrowserSettingsSectionList {
             // A group with no rows for this part of the page stays out of the
             // form here, as an empty section would add a gap. On the page
             // itself, where search results scroll to them, both always show.
             if BrowserSpaceIconsAppearanceGroup.hasRows(in: filter) {
-                BrowserSettingsSectionSlot(.spaceIcons, anchors: anchors) {
+                BrowserSettingsSectionSlot(.spaceIcons) {
                     BrowserSpaceIconsAppearanceGroup()
-                        .environment(\.browserAppearanceSettingFilter, filter)
                 }
             }
-            BrowserSettingsSectionSlot(.windowAppearance, anchors: anchors) {
+            BrowserSettingsSectionSlot(.windowAppearance) {
                 BrowserPlatformAppearanceSettingsSection(space: space, showsPreview: showsInlinePreviews)
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
             if !usesLiveSidebar, BrowserDefaultPageZoomSettingsSection.hasRows(in: filter) {
-                BrowserSettingsSectionSlot(.pageZoom, anchors: anchors) {
+                BrowserSettingsSectionSlot(.pageZoom) {
                     BrowserDefaultPageZoomSettingsSection(
                         preferences: .shared, space: space, showsPreview: showsInlinePreviews
                     )
-                    .environment(\.browserAppearanceSettingFilter, filter)
                 }
             }
-            BrowserSettingsSectionSlot(.tabAppearance, anchors: anchors) {
+            BrowserSettingsSectionSlot(.tabAppearance) {
                 BrowserTabAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
-            BrowserSettingsSectionSlot(.tabStatus, anchors: anchors) {
+            BrowserSettingsSectionSlot(.tabStatus) {
                 BrowserTabStatusAppearanceGroup()
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
-            BrowserSettingsSectionSlot(.addressAppearance, anchors: anchors) {
+            BrowserSettingsSectionSlot(.addressAppearance) {
                 BrowserAddressAppearanceGroup(
                     space: space, showsPreview: showsInlinePreviews, links: browser.linkPreferences
                 )
-                .environment(\.browserAppearanceSettingFilter, filter)
             }
-            BrowserSettingsSectionSlot(.folderAppearance, anchors: anchors) {
+            BrowserSettingsSectionSlot(.folderAppearance) {
                 BrowserFolderAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
-            BrowserSettingsSectionSlot(.groupAppearance, anchors: anchors) {
+            BrowserSettingsSectionSlot(.groupAppearance) {
                 BrowserGroupAppearanceGroup()
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
-            BrowserSettingsSectionSlot(.hoverPreviews, anchors: anchors) {
+            BrowserSettingsSectionSlot(.hoverPreviews) {
                 BrowserHoverPreviewAppearanceGroup()
-                    .environment(\.browserAppearanceSettingFilter, filter)
             }
             if usesLiveSidebar, BrowserDefaultPageZoomSettingsSection.hasRows(in: filter) {
-                BrowserSettingsSectionSlot(.pageZoom, anchors: anchors) {
+                BrowserSettingsSectionSlot(.pageZoom) {
                     BrowserDefaultPageZoomSettingsSection(preferences: .shared, space: space, showsPreview: false)
-                        .environment(\.browserAppearanceSettingFilter, filter)
                 }
             }
         }

@@ -15,13 +15,19 @@ struct BrowserPictureInPictureSettingsSection: View {
             preview
             Toggle("Show border", isOn: $appearance.showsPictureInPictureBorder)
                 .accessibilityIdentifier("picture-in-picture-window-border")
+                .settingsRow(.pictureInPictureBorder)
             Toggle("Square corners", isOn: $appearance.usesSquarePictureInPictureCorners)
                 .accessibilityIdentifier("picture-in-picture-square-corners")
+                .settingsRow(.pictureInPictureSquareCorners)
             Toggle("When switching tabs", isOn: $preferences.automaticallyEntersPictureInPicture)
                 .accessibilityIdentifier("automatic-picture-in-picture-toggle")
+                .settingsRow(.pictureInPictureOnTabSwitch)
             Toggle("When switching apps", isOn: $preferences.floatsVideoOnAppSwitch)
+                .settingsRow(.pictureInPictureOnAppSwitch)
             Toggle("When leaving Crest’s desktop", isOn: $preferences.floatsVideoOnDesktopSwitch)
+                .settingsRow(.pictureInPictureOnDesktopSwitch)
             Toggle("Return video when its tab regains focus", isOn: $preferences.redocksVideoOnFocus)
+                .settingsRow(.pictureInPictureRedock)
         }
     }
 

@@ -289,8 +289,10 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         }
                     }
 
-                    BrowserSettingsSectionSlot(.savedPasswords) {
-                        if layout.showsSavedPasswords {
+                    // Touch keeps the saved passwords in a sheet of their own,
+                    // so its Settings page doesn't draw or list them.
+                    if layout.showsSavedPasswords {
+                        BrowserSettingsSectionSlot(.savedPasswords) {
                             Section {
                                 listBar(space: space)
                                 healthChips

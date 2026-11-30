@@ -83,7 +83,7 @@ extension BrowserMacApplication {
             else { continue }
             host.settings.present(
                 BrowserSettingsDestinationRequest(
-                    destination: .general, section: .pictureInPicture,
+                    destination: .general, target: BrowserSettingsTarget(.pictureInPicture),
                     pictureInPicturePreviewSpace: source.map {
                         BrowserSpaceRuntimeAssignment(spaceID: $0.spaceID, profileID: $0.profileID)
                     }),

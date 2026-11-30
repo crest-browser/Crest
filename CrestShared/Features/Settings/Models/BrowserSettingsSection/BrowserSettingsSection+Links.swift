@@ -12,7 +12,9 @@ extension BrowserSettingsSection {
         searchTerms: "Quick Window auto-archive remember the chosen Space for each site")
     static let peek = BrowserSettingsSection(
         name: "peek", title: "Peek",
-        searchTerms: "Peek cross-site links pinned saved open with modifier drag links dim page size speed test")
+        searchTerms:
+            "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek"
+    )
     static let linkRouting = BrowserSettingsSection(
         name: "linkRouting", title: "Routing",
         searchTerms: "routes routing rules sites open in Space new route")

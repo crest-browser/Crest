@@ -7,13 +7,17 @@ struct MobileSettingsSectionResultRow: View {
     private static let indent: CGFloat = 44
 
     let section: BrowserSettingsSection
+    let destination: BrowserSettingsDestination
 
     var body: some View {
         Text(section.title)
-            .foregroundStyle(.secondary)
             .lineLimit(1)
             .padding(.leading, Self.indent)
             .padding(.vertical, CrestSpacing.extraExtraSmall)
+            // The whole row takes the tap, not only its text.
+            .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(.rect)
+            // VoiceOver says where the result goes as well as what it is.
+            .accessibilityLabel(Text("\(Text(section.title)), \(Text(destination.navigationTitle))"))
     }
 }

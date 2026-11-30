@@ -21,21 +21,25 @@ extension BrowserSettingsDestination {
             of: query,
             options: [.caseInsensitive, .diacriticInsensitive],
             locale: locale
-        ) != nil || firstSection(matching: query, locale: locale, in: state) != nil
+        ) != nil || !targets(matching: query, locale: locale, in: state).isEmpty
     }
 
-    /// The first section on the page, in drawing order, whose words the query
-    /// finds, where a search result opens the page.
+    /// Where the query finds the page, in drawing order: each section the
+    /// device offers and the page draws whose words or rows the query finds,
+    /// which a search lists under the page.
     @MainActor
-    func firstSection(matching query: String, locale: Locale, in state: CoreState) -> BrowserSettingsSection? {
-        sections.first { $0.isProvided(in: state) && $0.matchesSearchQuery(query, locale: locale) }
+    func targets(matching query: String, locale: Locale, in state: CoreState) -> [BrowserSettingsTarget] {
+        sections.filter { $0.isProvided(in: state) }.compactMap { $0.target(matching: query, locale: locale) }
     }
 
-    /// Every section on the page, in drawing order, whose words the query
-    /// finds, which a search lists under the page.
+    /// Where the query finds the page as `browser` shows it: those of
+    /// `targets(matching:locale:in:)` the page draws for the Space it edits,
+    /// which is the window's own on a touch shell's Spaces page.
     @MainActor
-    func sections(matching query: String, locale: Locale, in state: CoreState) -> [BrowserSettingsSection] {
-        sections.filter { $0.isProvided(in: state) && $0.matchesSearchQuery(query, locale: locale) }
+    func targets(matching query: String, locale: Locale, in browser: BrowserStore) -> [BrowserSettingsTarget] {
+        let targets = targets(matching: query, locale: locale, in: browser.core.state)
+        guard let space = browser.spaceModel(browser.selectedSpaceID) else { return targets }
+        return targets.filter { $0.section.isShown(for: space, in: browser) }
     }
 }
 

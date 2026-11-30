@@ -6,28 +6,33 @@ struct BrowserHoverPreviewAppearanceGroup: View {
     // MARK: - Variables
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
     @Environment(\.browserTabPreviewHosting) private var hosting
 
     var body: some View {
-        let settings = filter.settings(rows)
-        if let hosting, !settings.isEmpty {
-            group(hosting.settingsTitle, settings: settings)
-        }
+        // Only windows that draw the cards offer to turn them off. Drawn even
+        // then, as an empty section, so a search result can still scroll to
+        // it and to the groups after it.
+        let isOffered = hosting != nil
+        group(settings: isOffered ? filter.settings(rows) : [], isOffered: isOffered)
     }
 
-    private func group(_ title: LocalizedStringKey, settings: [CrestResettableSetting]) -> some View {
-        CrestSettingsGroup(title, settings: settings) {
-            CrestSettingRow("Tabs", setting: tabs.resettable("Tabs")) {
-                Toggle("Tabs", isOn: tabs.binding)
-                    .labelsHidden()
+    private func group(settings: [CrestResettableSetting], isOffered: Bool) -> some View {
+        CrestSettingsGroup(
+            Text(BrowserSettingsSection.hoverPreviews.title), settings: settings, isShown: !settings.isEmpty
+        ) {
+            if isOffered {
+                CrestSettingRow("Tabs", setting: tabs.resettable("Tabs")) {
+                    Toggle("Tabs", isOn: tabs.binding)
+                        .labelsHidden()
+                }
+                .settingsRow(.tabHoverPreview)
+                CrestSettingRow("Folders", setting: folders.resettable("Folders")) {
+                    Toggle("Folders", isOn: folders.binding)
+                        .labelsHidden()
+                }
+                .settingsRow(.folderHoverPreview)
             }
-            .browserAppearanceSetting(.tabHoverPreview)
-            CrestSettingRow("Folders", setting: folders.resettable("Folders")) {
-                Toggle("Folders", isOn: folders.binding)
-                    .labelsHidden()
-            }
-            .browserAppearanceSetting(.folderHoverPreview)
         }
     }
 
@@ -40,7 +45,7 @@ struct BrowserHoverPreviewAppearanceGroup: View {
             $appearance.previewsFoldersOnHover, default: BrowserLookAndFeelDefaults.previewsFoldersOnHover)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [(.tabHoverPreview, tabs.resettable("Tabs")), (.folderHoverPreview, folders.resettable("Folders"))]
     }
 }

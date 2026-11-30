@@ -5,7 +5,7 @@ struct BrowserSettingsDestinationRequest: BrowserSettingsRequest {
     // MARK: - Variables
 
     let destination: BrowserSettingsDestination
-    var section: BrowserSettingsSection?
+    var target: BrowserSettingsTarget?
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
 
     // MARK: - Actions - Route
@@ -13,7 +13,7 @@ struct BrowserSettingsDestinationRequest: BrowserSettingsRequest {
     @MainActor
     func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?) {
         tabState.navigation.selection = .destination(destination)
-        tabState.requestedSection = section
+        tabState.requestedTarget = target
         tabState.pictureInPicturePreviewSpace = pictureInPicturePreviewSpace
     }
 }

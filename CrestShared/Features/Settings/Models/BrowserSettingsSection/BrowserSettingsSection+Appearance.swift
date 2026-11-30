@@ -2,44 +2,60 @@ import Foundation
 
 /// The sections of the Appearance settings page.
 ///
-/// The window, tabs, address field, zoom and app icon.
+/// The window, tabs, address field, zoom and app icon. Each group lists its
+/// rows, so a search finds every row by the title it draws, on the page or
+/// in More Customization.
 extension BrowserSettingsSection {
     static let addressBar = BrowserSettingsSection(
         name: "addressBar", title: "Address bar",
         searchTerms: "address bar toolbar position layout")
     static let spaceIcons = BrowserSettingsSection(
         name: "spaceIcons", title: "Space icons",
-        searchTerms: "Space icons fit size sidebar automatic")
+        searchTerms: "Space icons fit size sidebar automatic dots",
+        rows: [.spaceIconFit, .spaceIconSize])
     static let windowAppearance = BrowserSettingsSection(
-        name: "windowAppearance", title: "Appearance",
+        name: "windowAppearance", title: "Window",
         searchTerms:
-            "look and feel theme light dark accent color transparency sidebar left right borderless window full screen fullscreen show sidebar on hover switching Spaces interface"
-    )
+            "appearance look and feel theme light dark accent color transparency sidebar left right borderless full screen fullscreen interface",
+        rows: windowRows)
     static let pageZoom = BrowserSettingsSection(
         name: "pageZoom", title: "Page",
-        searchTerms: "default page zoom percentage scale")
+        searchTerms: "default page zoom percentage scale",
+        rows: [.defaultPageZoom])
     static let tabAppearance = BrowserSettingsSection(
         name: "tabAppearance", title: "Tabs and pins",
-        searchTerms:
-            "tabs pins corner radius spacing padding density pin layout balanced rows stretch color borders accent outline selected tint"
-    )
+        searchTerms: "tabs pins corner radius spacing padding density pin layout balanced rows accent",
+        rows: [
+            .cornerRadius, .tabScale, .sidebarSpacing, .pinLayout, .pinsFillRow, .colorBorders, .selectedTabOutline,
+            .selectedTabStyle, .selectedTabOpacity, .selectedPinTint, .websitePinColors, .dimUnloadedTabs,
+            .pinnedFill, .selectedTabGlow, .hoverTint,
+        ])
     static let tabStatus = BrowserSettingsSection(
         name: "tabStatus", title: "Tab status",
-        searchTerms: "tab status badge replace icon audio visualizer")
+        searchTerms: "tab status badge replace icon audio",
+        rows: [.tabStatus, .audioVisualizer])
     static let addressAppearance = BrowserSettingsSection(
         name: "addressAppearance", title: "Address field",
-        searchTerms:
-            "address field two lines one line site only accent outline editing animate command palette copy URL button Super Copy"
-    )
+        searchTerms: "address field two lines one line site only accent outline editing copy URL",
+        rows: [
+            .addressFill, .addressBorder, .addressDisplay, .addressEditingOutline, .commandPaletteMotion,
+            .commandPaletteAccent, .copyURLButton, .superCopy,
+        ])
     static let folderAppearance = BrowserSettingsSection(
         name: "folderAppearance", title: "Folders",
-        searchTerms: "folders icon only tint folder title highlights tab counts color borders")
+        searchTerms: "folders icon tint title highlights tab counts color borders",
+        rows: [.folderIconOnly, .folderTintTitle, .folderHighlights, .folderTabCounts, .folderBorders])
     static let groupAppearance = BrowserSettingsSection(
         name: "groupAppearance", title: "Groups",
-        searchTerms: "groups tint group name highlights tab counts color borders")
+        searchTerms: "groups tint group name highlights tab counts color borders",
+        rows: [.groupTintTitle, .groupHighlights, .groupTabCounts, .groupBorders])
+    /// The cards a sidebar row shows when the pointer rests on it, and on a
+    /// touch device when a finger holds it too, which each platform names
+    /// after the way it brings them up.
     static let hoverPreviews = BrowserSettingsSection(
-        name: "hoverPreviews", title: "Hover previews",
-        searchTerms: "hover preview tabs folders cards")
+        name: "hoverPreviews", title: hoverPreviewsTitle,
+        searchTerms: "hover preview tabs folders cards",
+        rows: [.tabHoverPreview, .folderHoverPreview])
     static let appIcon = BrowserSettingsSection(
         name: "appIcon", title: "App icon",
         searchTerms: "app icon Dock alternate icon")
@@ -49,4 +65,30 @@ extension BrowserSettingsSection {
     static let resetAppearance = BrowserSettingsSection(
         name: "resetAppearance", title: "Reset",
         searchTerms: "reset appearance defaults")
+
+    // MARK: - Platform rows
+
+    /// The window's rows: those every platform draws, then the ones each
+    /// platform's own part of the group adds.
+    private static var windowRows: [BrowserSettingsRow] {
+        let shared: [BrowserSettingsRow] = [
+            .windowBorder, .material, .materialColor, .sidebarOnRight, .followSpaceAccent,
+        ]
+        #if os(macOS)
+            return shared + [
+                .appearanceMode, .darkSpaceDimming, .spacePageMotion, .sidebarRevealWidth, .sidebarRevealDelay,
+                .sidebarSlideDuration, .fullScreenSidebarReveal, .spaceShortcutSidebarReveal,
+            ]
+        #else
+            return shared + [.spacePageMotion]
+        #endif
+    }
+
+    private static var hoverPreviewsTitle: LocalizedStringResource {
+        #if os(macOS)
+            "Preview hover"
+        #else
+            "Previews"
+        #endif
+    }
 }

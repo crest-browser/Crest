@@ -7,8 +7,8 @@ struct BrowserSettingsSpaceRequest: BrowserSettingsRequest {
 
     let tab: BrowserSpaceSettingsTab
     var intent: BrowserSettingsSpaceIntent = .none
-    /// The section of the page a search result opens it at.
-    var section: BrowserSettingsSection?
+    /// Where on the page a search result opens it.
+    var target: BrowserSettingsTarget?
 
     // MARK: - Actions - Route
 
@@ -16,6 +16,9 @@ struct BrowserSettingsSpaceRequest: BrowserSettingsRequest {
     func apply(to tabState: BrowserSettingsTabState, spaceID: UUID?) {
         guard let spaceID else { return }
         tabState.showSpace(spaceID, tab: tab, intent: intent)
-        tabState.requestedSection = section
+        tabState.requestedTarget = target
+        // A search result opened here from another Space's tab stays the
+        // chosen row, as it does when chosen in this tab.
+        if let target { tabState.navigation.selection = .spaceSection(target, tab: tab, space: spaceID) }
     }
 }

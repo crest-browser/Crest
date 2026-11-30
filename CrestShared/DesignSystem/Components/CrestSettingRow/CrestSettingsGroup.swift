@@ -7,7 +7,7 @@ import SwiftUI
 /// The Reset keeps its place whether or not it is showing, so a header never
 /// changes height and the boxes below it never move.
 struct CrestSettingsGroup<Preview: View, Content: View>: View {
-    private let title: LocalizedStringKey
+    private let title: Text
     private let settings: [CrestResettableSetting]
     private let footnote: LocalizedStringKey?
     /// Whether the group draws its heading, preview and footer. A group with
@@ -22,6 +22,21 @@ struct CrestSettingsGroup<Preview: View, Content: View>: View {
 
     init(
         _ title: LocalizedStringKey,
+        settings: [CrestResettableSetting] = [],
+        footnote: LocalizedStringKey? = nil,
+        isShown: Bool = true,
+        @ViewBuilder preview: () -> Preview,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            Text(title), settings: settings, footnote: footnote, isShown: isShown, preview: preview,
+            content: content)
+    }
+
+    /// A group titled with `title` as it comes, such as a settings section's
+    /// own title.
+    init(
+        _ title: Text,
         settings: [CrestResettableSetting] = [],
         footnote: LocalizedStringKey? = nil,
         isShown: Bool = true,
@@ -56,7 +71,7 @@ struct CrestSettingsGroup<Preview: View, Content: View>: View {
 
     private var header: some View {
         HStack(spacing: CrestSpacing.small) {
-            CrestSettingsSectionHeading(title: title)
+            CrestSettingsSectionHeading(title)
             Spacer(minLength: CrestSpacing.small)
             Button("Reset", action: settings.resetAll)
                 .buttonStyle(.borderless)
@@ -68,7 +83,7 @@ struct CrestSettingsGroup<Preview: View, Content: View>: View {
                 )
                 .disabled(!isModified)
                 .accessibilityHidden(!isModified)
-                .accessibilityLabel(Text("Reset \(Text(title)) to defaults"))
+                .accessibilityLabel(Text("Reset \(title) to defaults"))
         }
     }
 
@@ -76,6 +91,19 @@ struct CrestSettingsGroup<Preview: View, Content: View>: View {
 }
 
 extension CrestSettingsGroup where Preview == EmptyView {
+    init(
+        _ title: Text,
+        settings: [CrestResettableSetting] = [],
+        footnote: LocalizedStringKey? = nil,
+        isShown: Bool = true,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            title, settings: settings, footnote: footnote, isShown: isShown,
+            preview: { EmptyView() }, content: content
+        )
+    }
+
     init(
         _ title: LocalizedStringKey,
         settings: [CrestResettableSetting] = [],

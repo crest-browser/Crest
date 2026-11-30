@@ -52,7 +52,7 @@ struct BrowserSettingsView: View {
             // The page stays built while its Space is off screen, as a webpage
             // does, so switching to this Space doesn't rebuild the form.
             page
-                .id(tabState.navigation.selection)
+                .id(tabState.navigation.selection.page)
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -86,7 +86,7 @@ struct BrowserSettingsView: View {
             )
         }
         .onChange(of: browser.spaceModels.map(\.id)) { _, ids in
-            if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
+            if case .space(let id) = tabState.navigation.selection.page, !ids.contains(id) {
                 tabState.navigation.selection = .destination(.general)
             }
         }
@@ -94,7 +94,7 @@ struct BrowserSettingsView: View {
 
     @ViewBuilder
     private var page: some View {
-        switch tabState.navigation.selection {
+        switch tabState.navigation.selection.page {
         case .destination(let destination):
             BrowserSettingsDestinationPage(
                 destination: destination,
@@ -117,7 +117,7 @@ struct BrowserSettingsView: View {
                 )
             }
         case .section, .spaceSection:
-            // A section row is chosen, never shown: choosing it shows its page.
+            // A selection's page is always a settings page or a Space.
             EmptyView()
         }
     }
@@ -165,10 +165,10 @@ struct BrowserSettingsView: View {
         }
         // The Space's own Settings tab opens the page at the section a search
         // result asked this one for.
-        let section = tabState.requestedSection
-        tabState.requestedSection = nil
+        let target = tabState.requestedTarget
+        tabState.requestedTarget = nil
         spaceSettingsPresentation.present(
-            BrowserSettingsSpaceRequest(tab: tab, intent: intent, section: section),
+            BrowserSettingsSpaceRequest(tab: tab, intent: intent, target: target),
             assignment: BrowserSpaceRuntimeAssignment(spaceID: selected.spaceID, profileID: selected.profileID),
             searchText: tabState.navigation.searchText
         )

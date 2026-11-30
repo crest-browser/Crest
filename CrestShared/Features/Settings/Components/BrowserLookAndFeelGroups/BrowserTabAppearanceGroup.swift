@@ -6,7 +6,7 @@ struct BrowserTabAppearanceGroup: View {
     var showsPreview = false
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
         // Drawn even with nothing to show, as an empty section, so a search
@@ -16,7 +16,7 @@ struct BrowserTabAppearanceGroup: View {
 
     private func group(settings: [CrestResettableSetting]) -> some View {
         CrestSettingsGroup(
-            "Tabs and pins",
+            Text(BrowserSettingsSection.tabAppearance.title),
             settings: settings,
             isShown: !settings.isEmpty
         ) {
@@ -31,7 +31,7 @@ struct BrowserTabAppearanceGroup: View {
                 tolerance: BrowserAppearancePresets.cornerRadiusTolerance,
                 identifier: "tab-corner-radius"
             )
-            .browserAppearanceSetting(.cornerRadius)
+            .settingsRow(.cornerRadius)
             CrestSettingSlider(
                 "Tab size",
                 value: scale,
@@ -42,7 +42,7 @@ struct BrowserTabAppearanceGroup: View {
                 ]),
                 identifier: "tab-scale"
             )
-            .browserAppearanceSetting(.tabScale)
+            .settingsRow(.tabScale)
             CrestSettingRow("Spacing", setting: spacing.resettable("Spacing")) {
                 Picker("Spacing", selection: spacing.binding) {
                     ForEach(BrowserSidebarSpacing.all) { spacing in
@@ -54,7 +54,7 @@ struct BrowserTabAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityIdentifier("sidebar-spacing")
             }
-            .browserAppearanceSetting(.sidebarSpacing)
+            .settingsRow(.sidebarSpacing)
             CrestSettingRow("Pin layout", setting: columns.resettable("Pin layout")) {
                 Picker("Pin layout", selection: columns.binding) {
                     Text("Balanced rows").tag(0)
@@ -65,14 +65,14 @@ struct BrowserTabAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityLabel("Pin layout")
             }
-            .browserAppearanceSetting(.pinLayout)
+            .settingsRow(.pinLayout)
             CrestSettingRow(
                 "Stretch pins to fill the row", setting: fillsRow.resettable("Stretch pins to fill the row")
             ) {
                 Toggle("Stretch pins to fill the row", isOn: fillsRow.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.pinsFillRow)
+            .settingsRow(.pinsFillRow)
             CrestSettingRow("Color borders", setting: borders.resettable("Color borders")) {
                 Picker("Color borders", selection: borders.binding) {
                     Text("Selected").tag(BrowserTabAppearance.Borders.selected)
@@ -84,14 +84,14 @@ struct BrowserTabAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityLabel("Color borders")
             }
-            .browserAppearanceSetting(.colorBorders)
+            .settingsRow(.colorBorders)
             CrestSettingRow(
                 "Accent outline on selected tabs", setting: outlines.resettable("Accent outline on selected tabs")
             ) {
                 Toggle("Accent outline on selected tabs", isOn: outlines.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.selectedTabOutline)
+            .settingsRow(.selectedTabOutline)
             CrestSettingRow("Selected tab", setting: selectedStyle.resettable("Selected tab")) {
                 Picker("Selected tab", selection: selectedStyle.binding) {
                     ForEach(BrowserSelectedTabStyle.all) { style in
@@ -103,37 +103,37 @@ struct BrowserTabAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityIdentifier("selected-tab-style")
             }
-            .browserAppearanceSetting(.selectedTabStyle)
+            .settingsRow(.selectedTabStyle)
             CrestSettingSlider(
                 "Selected tab opacity", value: selectedOpacity, range: BrowserTabAppearance.selectedTabOpacityRange,
                 readout: .percent(naming: [1: "Opaque"]), identifier: "selected-tab-opacity"
             )
             // The material sets its own opacity.
             .disabled(!appearance.tabs.selectedTabStyle.liesOnPaper)
-            .browserAppearanceSetting(.selectedTabOpacity)
+            .settingsRow(.selectedTabOpacity)
             CrestSettingRow("Tint selected pins", setting: pinTint.resettable("Tint selected pins")) {
                 Toggle("Tint selected pins", isOn: pinTint.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("selected-pin-tint")
             }
             .disabled(!appearance.tabs.selectedTabStyle.liesOnPaper)
-            .browserAppearanceSetting(.selectedPinTint)
+            .settingsRow(.selectedPinTint)
             CrestSettingRow("Website colors for pins", setting: websiteColors.resettable("Website colors for pins")) {
                 Toggle("Website colors for pins", isOn: websiteColors.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.websitePinColors)
+            .settingsRow(.websitePinColors)
             CrestSettingRow("Dim unloaded tabs", setting: dimming.resettable("Dim unloaded tabs")) {
                 Toggle("Dim unloaded tabs", isOn: dimming.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.dimUnloadedTabs)
+            .settingsRow(.dimUnloadedTabs)
             CrestSettingSlider("Pinned fill", value: pinFill, readout: .percent(zero: "None", full: "Strong"))
-                .browserAppearanceSetting(.pinnedFill)
+                .settingsRow(.pinnedFill)
             CrestSettingSlider("Selected tab glow", value: pinGlow, readout: .percent(zero: "None", full: "Strong"))
-                .browserAppearanceSetting(.selectedTabGlow)
+                .settingsRow(.selectedTabGlow)
             CrestSettingSlider("Hover tint", value: hoverFill, readout: .percent(zero: "Neutral", full: "Accent"))
-                .browserAppearanceSetting(.hoverTint)
+                .settingsRow(.hoverTint)
         }
     }
 
@@ -209,7 +209,7 @@ struct BrowserTabAppearanceGroup: View {
         CrestSettingValue($appearance.tabs.hoverFill, default: BrowserLookAndFeelDefaults.tabs.hoverFill)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [
             (.cornerRadius, cornerRadius.resettable("Corner radius")),
             (.tabScale, scale.resettable("Tab size")),

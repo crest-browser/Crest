@@ -8,7 +8,7 @@ extension BrowserSettingsSection {
         name: "extensionsSpace", title: "Space",
         searchTerms: "choose Space", requiredCapability: .extensions)
     static let installedExtensions = BrowserSettingsSection(
-        name: "installedExtensions", title: "Extensions",
+        name: "installedExtensions", title: "Add extensions",
         searchTerms:
             "extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies",
         requiredCapability: .extensions

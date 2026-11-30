@@ -12,11 +12,11 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
 
     var space: BrowserSpaceAppearance?
     var showsPreview = false
-    var extraSettings: [(BrowserAppearanceSetting, CrestResettableSetting)] = []
+    var extraSettings: [(BrowserSettingsRow, CrestResettableSetting)] = []
     @ViewBuilder var extraRows: () -> Extra
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     // MARK: - Actions - Drawing
 
@@ -28,7 +28,7 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
 
     private func group(settings: [CrestResettableSetting]) -> some View {
         CrestSettingsGroup(
-            "Window",
+            Text(BrowserSettingsSection.windowAppearance.title),
             settings: settings,
             isShown: !settings.isEmpty
         ) {
@@ -43,7 +43,7 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
                 readout: .points(zero: "Borderless"),
                 identifier: "window-border-width"
             )
-            .browserAppearanceSetting(.windowBorder)
+            .settingsRow(.windowBorder)
             CrestSettingSlider(
                 "Material",
                 value: material,
@@ -54,7 +54,7 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
                 },
                 identifier: "surface-material"
             )
-            .browserAppearanceSetting(.material)
+            .settingsRow(.material)
             CrestSettingRow("Material color", setting: materialColor.resettable("Material color")) {
                 Picker("Material color", selection: materialColor.binding) {
                     ForEach(CrestSurfaceTone.all, id: \.self) { Text($0.title).tag($0) }
@@ -62,19 +62,19 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
                 .labelsHidden()
                 .accessibilityIdentifier("surface-material-color")
             }
-            .browserAppearanceSetting(.materialColor)
+            .settingsRow(.materialColor)
             CrestSettingRow("Sidebar on right", setting: sidebar.resettable("Sidebar on right")) {
                 Toggle("Sidebar on right", isOn: sidebar.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("sidebar-on-right")
             }
-            .browserAppearanceSetting(.sidebarOnRight)
+            .settingsRow(.sidebarOnRight)
             BrowserAppearanceAccentRow(
                 color: accent,
                 fallback: space?.branding.primaryColor ?? SpaceBranding.fallbackColor,
                 identifier: "follows-space-accent"
             )
-            .browserAppearanceSetting(.followSpaceAccent)
+            .settingsRow(.followSpaceAccent)
             extraRows()
         }
     }
@@ -119,7 +119,7 @@ struct BrowserWindowAppearanceGroup<Extra: View>: View {
         )
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [
             (.windowBorder, border.resettable("Window border")), (.material, material.resettable("Material")),
             (.materialColor, materialColor.resettable("Material color")),

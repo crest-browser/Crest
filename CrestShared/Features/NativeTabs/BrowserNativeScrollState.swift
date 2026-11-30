@@ -39,6 +39,12 @@ private struct BrowserNativeScrollRestoration<Target: Hashable & Sendable>: View
     }
 
     func body(content: Content) -> some View {
+        ScrollViewReader { proxy in
+            restoring(content, with: proxy)
+        }
+    }
+
+    private func restoring(_ content: Content, with proxy: ScrollViewProxy) -> some View {
         content
             .scrollPosition($position)
             .onAppear {
@@ -62,13 +68,15 @@ private struct BrowserNativeScrollRestoration<Target: Hashable & Sendable>: View
             }
             .task(id: target) {
                 guard let target else { return }
-                await reveal(target)
+                await reveal(target, with: proxy)
             }
     }
 
     /// Scrolls to `target`. Until the content has made it, steps down a
-    /// screen at a time from the top, so the list makes the rows on the way.
-    private func reveal(_ target: Target) async {
+    /// screen at a time from the top, so the list makes the rows on the way,
+    /// where the content scrolls by offset; a touch shell's form doesn't, and
+    /// its reader reaches rows the list hasn't made yet.
+    private func reveal(_ target: Target, with proxy: ScrollViewProxy) async {
         // Let the content lay out and make the rows it starts with. A reveal
         // cancelled meanwhile mustn't move the page.
         do { try await Task.sleep(for: CrestMotion.searchMatchSettle) } catch { return }
@@ -79,14 +87,33 @@ private struct BrowserNativeScrollRestoration<Target: Hashable & Sendable>: View
         var steps = 0
         while !isMade(target), geometry.offset < geometry.maximumOffset - 1, steps < Self.maximumSteps {
             guard !Task.isCancelled else { return }
-            let next = min(geometry.offset + geometry.viewport * Self.stepShare, geometry.maximumOffset)
+            let start = geometry.offset
+            let next = min(start + geometry.viewport * Self.stepShare, geometry.maximumOffset)
             withTransaction(Transaction(animation: nil)) { position.scrollTo(y: next) }
             try? await Task.sleep(for: Self.stepPause)
+            // Content that doesn't scroll by offset stays put; the reader
+            // takes it the rest of the way.
+            guard geometry.offset != start else { break }
             steps += 1
         }
+        // A list that wasn't stepped near the target only estimates where it
+        // is, so the reader jumps there first to have it made and measured.
+        // The jump is asked again while waiting: content that has only just
+        // been added, such as a folded part opening for the target, may not
+        // have reached the list the first time.
+        var waits = 0
+        while !isMade(target), waits < Self.maximumSteps, !Task.isCancelled {
+            if waits.isMultiple(of: Self.jumpRetryInterval) {
+                withTransaction(Transaction(animation: nil)) { proxy.scrollTo(target, anchor: .top) }
+            }
+            try? await Task.sleep(for: Self.stepPause)
+            waits += 1
+        }
         guard !Task.isCancelled else { return }
+        // Asked again now the target is made and measured, so it lands at
+        // the top of what the content shows.
         withAnimation(.easeInOut(duration: CrestMotion.scrollAlignmentTransition)) {
-            position.scrollTo(id: target, anchor: .top)
+            proxy.scrollTo(target, anchor: .top)
         }
     }
 
@@ -97,6 +124,8 @@ private struct BrowserNativeScrollRestoration<Target: Hashable & Sendable>: View
     private static var stepPause: Duration { .milliseconds(40) }
     /// The most steps a reveal takes before it gives up on the target.
     private static var maximumSteps: Int { 60 }
+    /// How many waits pass between asking the reader to jump again.
+    private static var jumpRetryInterval: Int { 5 }
 }
 
 extension View {

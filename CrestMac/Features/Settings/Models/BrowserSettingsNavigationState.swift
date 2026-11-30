@@ -14,7 +14,7 @@ struct BrowserSettingsNavigationState: Equatable {
 
     /// The destination the selection shows, or nil for a Space's page.
     var destination: BrowserSettingsDestination? {
-        if case .destination(let destination) = selection { destination } else { nil }
+        if case .destination(let destination) = selection.page { destination } else { nil }
     }
 
     var query: String {

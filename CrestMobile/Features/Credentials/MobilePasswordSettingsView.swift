@@ -22,6 +22,12 @@ struct MobilePasswordSettingsView: View {
                 searchText: $searchText
             )
             .environment(\.browserCodeScanning, codeScanning)
+            // The sheet draws the saved passwords the Settings page leaves to
+            // it, so it lists them among the page's sections.
+            .environment(
+                \.browserSettingsSectionOwner,
+                BrowserSettingsDestination.passwords.sections + [.savedPasswords]
+            )
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $searchText, prompt: "Search accounts or sites")

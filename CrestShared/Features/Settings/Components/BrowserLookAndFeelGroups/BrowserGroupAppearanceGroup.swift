@@ -4,7 +4,7 @@ import SwiftUI
 /// its name alone and lights up with its tabs on hover.
 struct BrowserGroupAppearanceGroup: View {
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
         // Drawn even with nothing to show, as an empty section, so a search
@@ -13,13 +13,15 @@ struct BrowserGroupAppearanceGroup: View {
     }
 
     private func group(settings: [CrestResettableSetting]) -> some View {
-        CrestSettingsGroup("Groups", settings: settings, isShown: !settings.isEmpty) {
+        CrestSettingsGroup(
+            Text(BrowserSettingsSection.groupAppearance.title), settings: settings, isShown: !settings.isEmpty
+        ) {
             CrestSettingRow("Tint Group Name", setting: titles.resettable("Tint Group Name")) {
                 Toggle("Tint Group Name", isOn: titles.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("group-tint-title")
             }
-            .browserAppearanceSetting(.groupTintTitle)
+            .settingsRow(.groupTintTitle)
             CrestSettingRow(
                 "Always show group highlights", setting: highlights.resettable("Always show group highlights")
             ) {
@@ -27,23 +29,23 @@ struct BrowserGroupAppearanceGroup: View {
                     .labelsHidden()
                     .accessibilityIdentifier("group-always-show-highlights")
             }
-            .browserAppearanceSetting(.groupHighlights)
+            .settingsRow(.groupHighlights)
             CrestSettingRow("Show group tab counts", setting: counts.resettable("Show group tab counts")) {
                 Toggle("Show group tab counts", isOn: counts.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("group-show-tab-counts")
             }
-            .browserAppearanceSetting(.groupTabCounts)
+            .settingsRow(.groupTabCounts)
             CrestSettingRow("Show group color borders", setting: borders.resettable("Show group color borders")) {
                 Toggle("Show group color borders", isOn: borders.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("group-show-color-borders")
             }
-            .browserAppearanceSetting(.groupBorders)
+            .settingsRow(.groupBorders)
         }
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [
             (.groupTintTitle, titles.resettable("Tint Group Name")),
             (.groupHighlights, highlights.resettable("Always show group highlights")),

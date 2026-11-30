@@ -95,29 +95,27 @@ struct BrowserSpaceSettingsTab: Hashable, Identifiable, Sendable {
             var title = tab.title
             title.locale = locale
             return String(localized: title).localizedStandardContains(query)
-                || tab.firstSection(matching: query, locale: locale, in: state) != nil
+                || !tab.targets(matching: query, locale: locale, in: state).isEmpty
         }
     }
 
-    /// Every section of every page the device offers, in tab-bar and drawing
-    /// order, whose words the query finds, each with the page it's on, which a
-    /// search lists under each Space.
+    /// Where the query finds every page the device offers, in tab-bar and
+    /// drawing order, each with the page it's on, which a search lists under
+    /// each Space.
     @MainActor
-    static func sections(
+    static func targets(
         matching query: String, locale: Locale, in state: CoreState
-    ) -> [(tab: BrowserSpaceSettingsTab, section: BrowserSettingsSection)] {
+    ) -> [(tab: BrowserSpaceSettingsTab, target: BrowserSettingsTarget)] {
         provided(in: state).flatMap { tab in
-            tab.sections
-                .filter { $0.isProvided(in: state) && $0.matchesSearchQuery(query, locale: locale) }
-                .map { (tab: tab, section: $0) }
+            tab.targets(matching: query, locale: locale, in: state).map { (tab: tab, target: $0) }
         }
     }
 
-    /// The first section on the page, in drawing order, whose words the query
-    /// finds, where a search result opens the page.
+    /// Where the query finds the page, in drawing order: each section the
+    /// device offers and the page draws whose words or rows the query finds.
     @MainActor
-    func firstSection(matching query: String, locale: Locale, in state: CoreState) -> BrowserSettingsSection? {
-        sections.first { $0.isProvided(in: state) && $0.matchesSearchQuery(query, locale: locale) }
+    func targets(matching query: String, locale: Locale, in state: CoreState) -> [BrowserSettingsTarget] {
+        sections.filter { $0.isProvided(in: state) }.compactMap { $0.target(matching: query, locale: locale) }
     }
 
     // MARK: - Actions - Identity

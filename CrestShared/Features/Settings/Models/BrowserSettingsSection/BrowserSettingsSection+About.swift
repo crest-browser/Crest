@@ -9,7 +9,9 @@ extension BrowserSettingsSection {
         searchTerms: "version build bundle identifier")
     static let softwareUpdates = BrowserSettingsSection(
         name: "softwareUpdates", title: "Software updates",
-        searchTerms: "updates update channel check for updates automatically download install")
+        searchTerms:
+            "updates update channel check for updates automatically download install download and install updates automatically"
+    )
     static let whatsNew = BrowserSettingsSection(
         name: "whatsNew", title: "What's New",
         searchTerms: "what's new changelog release notes")

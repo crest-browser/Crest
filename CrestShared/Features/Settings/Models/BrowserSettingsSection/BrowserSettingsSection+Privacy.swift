@@ -19,7 +19,7 @@ extension BrowserSettingsSection {
         name: "spaceLock", title: "Lock",
         searchTerms: "lock Touch ID Face ID password private protect locks again background")
     static let dataRetention = BrowserSettingsSection(
-        name: "dataRetention", title: "History",
+        name: "dataRetention", title: "Keep",
         searchTerms: "history retention keep records archive downloads delete older records")
     static let sitePermissions = BrowserSettingsSection(
         name: "sitePermissions", title: "Site permissions",

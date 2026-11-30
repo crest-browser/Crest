@@ -13,10 +13,10 @@ struct BrowserDefaultPageZoomSettingsSection: View {
     var space: BrowserSpaceAppearance? = nil
     var showsPreview = false
 
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     /// Whether the group has rows for `filter`'s part of the page.
-    static func hasRows(in filter: BrowserAppearanceSettingFilter) -> Bool {
+    static func hasRows(in filter: BrowserSettingsRowFilter) -> Bool {
         filter.shows(.defaultPageZoom)
     }
 
@@ -28,7 +28,7 @@ struct BrowserDefaultPageZoomSettingsSection: View {
 
     private var group: some View {
         CrestSettingsGroup(
-            "Page",
+            Text(BrowserSettingsSection.pageZoom.title),
             settings: [zoom.resettable("Default page zoom")],
             isShown: Self.hasRows(in: filter)
         ) {
@@ -46,7 +46,7 @@ struct BrowserDefaultPageZoomSettingsSection: View {
                 .fixedSize()
                 .accessibilityIdentifier(Self.controlIdentifier)
             }
-            .browserAppearanceSetting(.defaultPageZoom)
+            .settingsRow(.defaultPageZoom)
         }
     }
 

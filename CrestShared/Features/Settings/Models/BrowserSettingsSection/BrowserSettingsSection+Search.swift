@@ -5,12 +5,13 @@ import Foundation
 /// The default search, the command palette and search providers.
 extension BrowserSettingsSection {
     static let defaultSearch = BrowserSettingsSection(
-        name: "defaultSearch", title: "Default search",
-        searchTerms: "search engine Google default private windows suggestions Tab Space search providers")
+        name: "defaultSearch", title: "Search",
+        searchTerms:
+            "default search engine Google private windows suggestions Tab Space search providers search suggestions")
     static let paletteResults = BrowserSettingsSection(
         name: "paletteResults", title: "Results",
         searchTerms:
-            "command palette address bar layout top hit prefer open tabs match reasons results order sections blended also show reset order"
+            "command palette address bar layout top hit prefer open tabs match reasons results order sections blended also show reset order results shown"
     )
     static let paletteTyping = BrowserSettingsSection(
         name: "paletteTyping", title: "Typing",
