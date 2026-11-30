@@ -15,7 +15,6 @@ import {
     readEngineCommand,
     readPageRequestAnswer,
     readQueryAnswer,
-    WireReader,
     WireWriter,
     writeAppConfiguration,
     writeEngineEvent,
@@ -67,12 +66,8 @@ export class CrestCore {
 
     private constructor(transport: CoreTransport) {
         this.transport = transport;
-        transport.onChanges = (reply) => this.applyBatch(reply, "Drain");
-        transport.onCommand = (handle, bytes) => {
-            const registered = this.engines.get(handle);
-            if (!registered) return;
-            registered.handler.run(readEngineCommand(new WireReader(bytes)), registered.engine);
-        };
+        transport.onChanges = (reply) => this.receiveChanges(reply);
+        transport.onCommand = (handle, bytes) => this.receiveCommand(handle, bytes);
     }
 
     // #endregion
@@ -82,11 +77,21 @@ export class CrestCore {
     /** Creates the native core over `transport` with `configuration` and returns its client. */
     public static async start(transport: CoreTransport, configuration: AppConfiguration): Promise<CrestCore> {
         const core = new CrestCore(transport);
-        const writer = new WireWriter();
-        writeAppConfiguration(writer, configuration);
-        const reply = await transport.create(fingerprint, writer.toBytes());
-        ReplyStatus.from(reply.status).verify(reply, "Creating the core");
-        return core;
+        try {
+            const writer = new WireWriter();
+            writeAppConfiguration(writer, configuration);
+            const reply = await transport.create(fingerprint, writer.toBytes());
+            ReplyStatus.from(reply.status).verify(reply, "Creating the core");
+            return core;
+        } catch (error: unknown) {
+            core.detach();
+            throw error;
+        }
+    }
+
+    private detach(): void {
+        delete this.transport.onChanges;
+        delete this.transport.onCommand;
     }
 
     // #endregion
@@ -156,7 +161,7 @@ export class CrestCore {
         writeEngineRegistration(writer, registration);
         const reply = await this.transport.registerEngine(engineFingerprint, writer.toBytes());
         ReplyStatus.from(reply.status).verify(reply, "Registering an engine");
-        const handle = new DataView(reply.bytes.buffer, reply.bytes.byteOffset).getBigUint64(0, true);
+        const handle = UnreadableReply.read("Registering an engine", reply.bytes, (reader) => reader.readUInt64());
         const engine = new RegisteredEngine(handle, this);
         this.engines.set(handle, { engine, handler });
         return engine;
@@ -180,13 +185,51 @@ export class CrestCore {
         const reply = await this.transport.report(engine.handle, writer.toBytes());
         ReplyStatus.from(reply.status).verifyOk(reply, event.$kind);
         // What the report changed waits for the next drain.
-        this.applyBatch(await this.transport.drain(), "Drain");
-        await this.transport.endTurn();
+        let drainError: unknown;
+        let drainFailed = false;
+        try {
+            this.applyBatch(await this.transport.drain(), "Drain");
+        } catch (error: unknown) {
+            drainFailed = true;
+            drainError = error;
+        }
+        if (!drainFailed) {
+            const ended = await this.transport.endTurn();
+            ReplyStatus.from(ended.status).verifyOk(ended, "EndTurn");
+            return;
+        }
+        try {
+            const ended = await this.transport.endTurn();
+            ReplyStatus.from(ended.status).verifyOk(ended, "EndTurn");
+        } catch (endError: unknown) {
+            globalThis.reportError(endError);
+        }
+        throw drainError;
     }
 
     // #endregion
 
     // #region Actions - Batches
+
+    private receiveChanges(reply: CoreReply): void {
+        try {
+            this.applyBatch(reply, "Drain");
+        } catch (error: unknown) {
+            if (!(error instanceof UnreadableReply)) globalThis.reportError(error);
+        }
+    }
+
+    private receiveCommand(handle: bigint, bytes: Uint8Array): void {
+        const registered = this.engines.get(handle);
+        if (!registered) return;
+        let command: EngineCommand;
+        try {
+            command = UnreadableReply.read("EngineCommand", bytes, readEngineCommand);
+        } catch {
+            return;
+        }
+        registered.handler.run(command, registered.engine);
+    }
 
     /**
      * Applies the changes `reply` carries, the core's answer to `what`, an
