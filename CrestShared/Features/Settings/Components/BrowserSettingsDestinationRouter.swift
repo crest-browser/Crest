@@ -1,16 +1,6 @@
 import SwiftUI
 
-/// The one place a settings destination becomes a pane.
-///
-/// Both shells navigate the same ``BrowserSettingsDestination`` catalog to the
-/// same panes. What differs is the chrome around a pane and which destinations a
-/// shell offers at all — neither is a reason for a second switch, so the shells
-/// hand this router their inputs and decorate its output: the desktop wraps it
-/// in a `BrowserSettingsPage`, touch shows it as it comes.
-///
-/// A destination a shell cannot host arrives here as absent data rather than as
-/// a missing case. No shortcut store means no Shortcuts pane — the same answer
-/// `BrowserSettingsDestination.platforms` already gives the shells' lists.
+/// Routes core destinations into the Apple Settings presentation.
 struct BrowserSettingsDestinationRouter: View {
     let destination: BrowserSettingsDestination
     let browser: BrowserStore
@@ -47,7 +37,7 @@ struct BrowserSettingsDestinationRouter: View {
 
     @ViewBuilder
     var body: some View {
-        switch destination.kind {
+        switch destination {
         case .general:
             BrowserGeneralSettingsRoute(browser: browser, spaceAccess: spaceAccess)
         case .tabs:
@@ -132,6 +122,8 @@ struct BrowserSettingsDestinationRouter: View {
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)
             #endif
+        default:
+            EmptyView()
         }
     }
 }

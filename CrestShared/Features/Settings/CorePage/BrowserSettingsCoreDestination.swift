@@ -12,16 +12,14 @@ struct BrowserSettingsCoreDestination: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        if let destination = SettingsDestination.named(destination.name) {
-            BrowserSettingsCorePage(
-                destination: self.destination,
-                core: browser.core,
-                question: SettingsPageContent(
-                    destination: destination, workspaceID: browser.family.workspaceID, systemFeatures: systemFeatures
-                ),
-                surfaces: BrowserSettingsSurfaceViews(previewSpace: previewSpace, widgetRuntime: sidebarWidgets)
-            )
-        }
+        BrowserSettingsCorePage(
+            destination: destination,
+            core: browser.core,
+            question: SettingsPageContent(
+                destination: destination, workspaceID: browser.family.workspaceID, systemFeatures: systemFeatures
+            ),
+            surfaces: BrowserSettingsSurfaceViews(previewSpace: previewSpace, widgetRuntime: sidebarWidgets)
+        )
     }
 
     private var systemFeatures: [OperatingSystemFeature] {

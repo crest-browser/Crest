@@ -41,7 +41,7 @@ struct BrowserSettingsDestinationPage: View {
 
     /// The page a sub-page returns to.
     private var back: BrowserSettingsPageBack? {
-        BrowserPlatformSettingsDestinationCatalog.parent(of: destination).map { parent in
+        destination.parent.map { parent in
             BrowserSettingsPageBack(title: parent.title) { select(parent) }
         }
     }

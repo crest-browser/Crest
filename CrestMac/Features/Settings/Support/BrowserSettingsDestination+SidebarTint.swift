@@ -4,7 +4,7 @@ import SwiftUI
 extension BrowserSettingsDestination {
     /// The sidebar glyph's tint: the destination's brand color at a
     /// brightness the sidebar reads at.
-    var sidebarTint: Color { color.sidebarGlyphColor }
+    var sidebarTint: Color { color.color.sidebarGlyphColor }
 }
 
 extension Color {

@@ -142,7 +142,7 @@ struct BrowserSettingsSpacePage: View {
 
     @ViewBuilder
     private var tabContent: some View {
-        switch tab.kind {
+        switch tab {
         case .appearance:
             BrowserSpaceEditorView(browser: browser, space: space)
         case .browsing:
@@ -156,6 +156,8 @@ struct BrowserSettingsSpacePage: View {
             )
         case .extensions:
             BrowserEngineExtensionSettingsPane(browser: browser, spaceAccess: spaceAccess, spaceID: space.id)
+        default:
+            EmptyView()
         }
     }
 

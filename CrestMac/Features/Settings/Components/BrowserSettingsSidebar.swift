@@ -75,8 +75,8 @@ struct BrowserSettingsSidebar: View {
     /// The catalog's groups, keeping only the destinations the search shows.
     private var visibleGroups: [[BrowserSettingsDestination]] {
         let visible = Set(navigation.visibleDestinations(locale: locale, in: state))
-        return BrowserPlatformSettingsDestinationCatalog.groups
-            .map { group in group.filter(visible.contains) }
+        guard let catalog = state.settingsCatalog else { return [] }
+        return [catalog.leading.filter(visible.contains), catalog.trailing.filter(visible.contains)]
     }
 
     // MARK: - Spaces

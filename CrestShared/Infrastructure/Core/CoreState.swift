@@ -16,6 +16,8 @@ import Observation
 final class CoreState {
     // MARK: - Variables
 
+    var settingsCatalog: SettingsCatalogAnswer?
+
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.
     var workspaces: [UUID: WorkspaceModel] { observed(\.workspacesStorage, as: \.workspaces) }
