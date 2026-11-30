@@ -92,6 +92,12 @@ internal sealed class ContractRoot {
     /// forwarder for this union root.
     public bool HasVisitor { get; }
 
+    /// Emits a TypeScript performer for a built-in union root.
+    public bool HasTypeScriptPerformer { get; }
+
+    /// Emits a TypeScript responder for this union root.
+    public bool HasResponder { get; }
+
     /// Every field of this union root's type decodes directly to localized text
     /// in Swift and English text in TypeScript.
     public bool ResolvesToText { get; }
@@ -102,7 +108,8 @@ internal sealed class ContractRoot {
 
     private ContractRoot(Type type, bool travelsToCore, string swiftDocumentation, bool isEngine = false,
         bool reachesCore = true, bool? platformSends = null, string swiftConformances = "Sendable", bool takenByType = false,
-        bool hasPerformer = false, bool hasVisitor = false, bool resolvesToText = false) {
+        bool hasPerformer = false, bool hasVisitor = false, bool resolvesToText = false,
+        bool hasTypeScriptPerformer = false, bool hasResponder = false) {
         Type = type;
         Name = type.IsGenericTypeDefinition ? type.Name[..type.Name.IndexOf('`', StringComparison.Ordinal)] : type.Name;
         TravelsToCore = travelsToCore;
@@ -114,6 +121,8 @@ internal sealed class ContractRoot {
         TakenByType = takenByType;
         HasPerformer = hasPerformer;
         HasVisitor = hasVisitor;
+        HasTypeScriptPerformer = hasTypeScriptPerformer;
+        HasResponder = hasResponder;
         ResolvesToText = resolvesToText;
     }
 
@@ -125,7 +134,8 @@ internal sealed class ContractRoot {
     /// contract record.
     public static ContractRoot ForUnion(Type type, ContractUnionAttribute union) =>
         new(type, travelsToCore: false, swiftDocumentation: $"A `{type.Name}` value carried by the core.",
-            hasPerformer: union.HasPerformer, hasVisitor: union.HasVisitor, resolvesToText: union.ResolvesToText);
+            hasPerformer: union.HasPerformer, hasVisitor: union.HasVisitor, resolvesToText: union.ResolvesToText,
+            hasResponder: union.HasResponder);
 
     /// Whether `type` is one of this root's concrete messages.
     public bool Contains(Type type) => HasAnswer ? AnswerOf(type) is not null : Type.IsAssignableFrom(type);
@@ -653,8 +663,8 @@ internal sealed class ContractSchema {
                 throw new ContractSchemaException($"{type.Name}: [ContractUnion] must mark a public, abstract, non-generic record.");
             if (ContractRoot.All.Any(root => root.Type == type || (!root.HasAnswer && root.Type.IsAssignableFrom(type))))
                 throw new ContractSchemaException($"{type.Name}: a [ContractUnion] root cannot duplicate or derive from a built-in root.");
-            if (attribute.ResolvesToText && (attribute.HasPerformer || attribute.HasVisitor))
-                throw new ContractSchemaException($"{type.Name}: a text-resolving union decodes directly to text and cannot declare a performer or visitor.");
+            if (attribute.ResolvesToText && (attribute.HasPerformer || attribute.HasVisitor || attribute.HasResponder))
+                throw new ContractSchemaException($"{type.Name}: a text-resolving union decodes directly to text and cannot declare a performer, visitor or responder.");
             if (type.IsDefined(typeof(HasPerformerAttribute), false) || type.IsDefined(typeof(HasVisitorAttribute), false))
                 throw new ContractSchemaException($"{type.Name}: [HasPerformer] and [HasVisitor] belong on closed fixed sets; set HasPerformer/HasVisitor on [ContractUnion].");
             extra.Add(ContractRoot.ForUnion(type, attribute));

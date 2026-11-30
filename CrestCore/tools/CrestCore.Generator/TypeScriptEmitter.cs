@@ -83,6 +83,8 @@ internal static class TypeScriptEmitter {
             if (root == ContractRoot.Query) EmitQueryRefreshedBy(code, schema);
             if (root.HasPerformer) EmitPerformer(code, schema, root);
             if (root.HasVisitor) EmitVisitor(code, schema, root);
+            if (root.HasTypeScriptPerformer) EmitTypeScriptPerformer(code, schema, root);
+            if (root.HasResponder) EmitResponder(code, schema, root);
         }
         foreach (var family in schema.Families.Concat(schema.Bases).DistinctBy(family => family.Base))
             EmitFamily(code, schema, family);
@@ -378,6 +380,50 @@ internal static class TypeScriptEmitter {
         code.Append($"        throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n");
         code.Append($"    ({table}[value.$kind] as (performer: {root.Name}Performer, value: {root.Name}) => void)(performer, value);\n");
         code.Append("}\n");
+    }
+
+    /// Emits a contextual performer whose forwarder calls the matching method
+    /// directly, with no per-call table lookup or allocation.
+    private static void EmitTypeScriptPerformer(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        code.Append('\n').Append($"/** Performs each member of `{root.Name}`, one method per case. */\n");
+        code.Append($"export interface {root.Name}Performer<TContext = void> {{\n");
+        foreach (var member in members)
+            code.Append($"    {Member(member.Name)}(value: {member.Name}, context: TContext): void;\n");
+        code.Append("}\n");
+        code.Append("/** Forwards `value` to the matching method on `performer`. */\n");
+        code.Append($"export function perform{root.Name}<TContext = void>(value: {root.Name}, performer: {root.Name}Performer<TContext>, context: TContext): void {{\n");
+        EmitCaseCalls(code, members, "performer", "    ");
+        code.Append($"    throw new Error(`Unknown {root.Name} kind: ${{(value as {{ $kind: string }}).$kind}}.`);\n}}\n");
+    }
+
+    /// Emits a class whose subclasses can respond to only the cases they need.
+    private static void EmitResponder(StringBuilder code, ContractSchema schema, ContractRoot root) {
+        var members = schema.Members(root);
+        string parameters = root.HasAnswer ? "TContext = void" : "TContext = void, TResult = void";
+        string result = root.HasAnswer ? $"AnswerOf{root.Name}" : "TResult";
+        code.Append('\n').Append($"/** Responds to selected members of `{root.Name}`, one method per case. */\n");
+        code.Append($"export abstract class {root.Name}Responder<{parameters}> {{\n");
+        code.Append("    /** Forwards `value` to its case method and returns its response, if any. */\n");
+        string resultType = root.HasAnswer ? $"{result}<{root.Name}>" : result;
+        code.Append($"    public respond(value: {root.Name}, context: TContext): {resultType} | undefined {{\n");
+        EmitCaseCalls(code, members, "this", "        ");
+        code.Append("        return undefined;\n    }\n");
+        foreach (var member in members) {
+            string caseResult = root.HasAnswer ? $"{result}<{member.Name}>" : result;
+            code.Append($"\n    /** Ignores `{member.Name}` unless overridden. */\n");
+            code.Append($"    public {Member(member.Name)}(_value: {member.Name}, _context: TContext): {caseResult} | undefined {{ return undefined; }}\n");
+        }
+        code.Append("}\n");
+    }
+
+    /// Emits direct, narrowed calls on the supplied receiver.
+    private static void EmitCaseCalls(StringBuilder code, IReadOnlyList<ContractMember> members, string receiver, string indent) {
+        if (members.Count == 0) return;
+        code.Append($"{indent}switch (value.$kind) {{\n");
+        foreach (var member in members)
+            code.Append($"{indent}    case \"{member.Name}\": return {receiver}.{Member(member.Name)}(value, context);\n");
+        code.Append($"{indent}}}\n");
     }
 
     /// Emits a generic visitor interface and frozen table-driven forwarding

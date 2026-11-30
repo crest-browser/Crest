@@ -46,7 +46,7 @@ public sealed class LocalizedAttribute : Attribute {
 /// Marks an abstract contract record as a union root whose concrete records
 /// cross the wire by their tag in ordinal name order. A root may ask the
 /// generator for an exhaustive performer, an exhaustive value-returning
-/// visitor, or direct decoding into localized text.
+/// visitor, a partial TypeScript responder, or direct decoding into localized text.
 [AttributeUsage(AttributeTargets.Class, Inherited = false)]
 public sealed class ContractUnionAttribute : Attribute {
     #region Variables
@@ -59,6 +59,9 @@ public sealed class ContractUnionAttribute : Attribute {
     /// Emits a generic visitor protocol/interface with one method per case and
     /// an exhaustive forwarder returning the visitor's result.
     public bool HasVisitor { get; set; }
+
+    /// Emits a TypeScript responder whose case methods do nothing by default.
+    public bool HasResponder { get; set; }
 
     /// Decodes every field of this union directly into localized text in Swift
     /// (`String`) and English text in TypeScript (`string`), from each case's

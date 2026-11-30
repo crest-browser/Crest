@@ -100,7 +100,7 @@ public sealed record SettingsEntry(SettingsHeading Heading) : SettingsNode;
 public sealed record SettingsDivider() : SettingsNode;
 
 /// A performer union for emitter tests.
-[ContractUnion(HasPerformer = true)]
+[ContractUnion(HasPerformer = true, HasResponder = true)]
 public abstract record SampleAction;
 
 public sealed record RunAlpha(int Value) : SampleAction;
