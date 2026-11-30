@@ -1665,15 +1665,17 @@ class Scene {
     name;
     colorScheme;
     arrange;
+    restore;
 
     // #endregion
 
     // #region Constructors
 
-    constructor(name, colorScheme, arrange) {
+    constructor(name, colorScheme, arrange, restore = async () => {}) {
         this.name = name;
         this.colorScheme = colorScheme;
         this.arrange = arrange;
+        this.restore = restore;
     }
 
     // #endregion
@@ -2254,6 +2256,7 @@ class SceneCatalog {
         list.push(...this.siteControlsDocumentScenes());
         list.push(...this.siteControlsPreparationScenes());
         list.push(...this.siteControlsListingScenes());
+        list.push(...this.siteControlsBoundaryScenes());
         list.push(...this.peekSwitcherAndPreviewScenes());
         list.push(...this.spacePrivacySettingsScenes());
         list.push(...this.shellReadingScenes());
@@ -5857,6 +5860,146 @@ class SceneCatalog {
                 }`);
                 if (!skipped) throw new Error("A stale listing offer was not fenced from installation.");
             }),
+        ];
+    }
+
+    /** Pins the remaining permission choices and the panel's document and window boundaries. */
+    siteControlsBoundaryScenes() {
+        const { url, host } = OfflineFixtures.pages[0];
+        const next = OfflineFixtures.pages[1];
+        const panel = ".site-control-panel";
+        const trigger = ".site-control-trigger";
+        const popup = `${panel} .site-popup-allow`;
+        const viewport = (page, height) => page.client.send("Emulation.setDeviceMetricsOverride", {
+            width: 1440, height, deviceScaleFactor: 1, mobile: false,
+        });
+        const open = async (page) => {
+            await page.clickSelector(trigger);
+            await this.waitForPromptSurface(page, panel);
+        };
+        const start = async (page) => {
+            await this.restartInterface(page, ["siteControlsSnapshotFixture", ["answerDelay", "1"]]);
+            await this.openFixtureTab(page, url, host);
+            await page.waitUntilIdle();
+        };
+        const restore = async (page) => {
+            await viewport(page, 900);
+            await this.restartInterface(page, []);
+        };
+        const active = (page, action) => page.callInSession(`async (session) => {
+            const current = [...session.core.state.pages.values()].find((candidate) =>
+                candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
+            if (!current) throw new Error("Expected the fixture page.");
+            return (${action})(session, current.id, current.spaceId);
+        }`);
+        const scrollTo = (page, selector) => page.evaluate(
+            `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "nearest" })`,
+        );
+        const row = (title) => `${panel} .site-permission-choice[aria-label^="${title}:"]`;
+        const openMenu = async (page, title) => {
+            await scrollTo(page, row(title));
+            await page.clickSelector(row(title));
+            await page.waitForMenu();
+        };
+        const permissions = [
+            "Microphone", "Camera & Microphone", "Location", "Notifications", "Automatic Pop-ups",
+            "Automatic Downloads", "External Apps", "Screen Sharing",
+        ];
+        const preparePopup = async (page) => {
+            await start(page);
+            await open(page);
+            await active(page, "(session, id) => session.engine.siteControlsSnapshot.blockPopup(session, id)");
+            await page.waitForSelector(popup);
+        };
+        return [
+            ...permissions.flatMap((title, index) => [
+                new Scene(`site-controls-permission-menu-${index + 1}`, ColorScheme.light, async (page) => {
+                    await start(page);
+                    await open(page);
+                    await openMenu(page, title);
+                }, restore),
+                new Scene(`site-controls-permission-choice-${index + 1}`, ColorScheme.light, async (page) => {
+                    await start(page);
+                    await open(page);
+                    await openMenu(page, title);
+                    await page.clickMenuItem("Block");
+                    await page.waitForSelector(`${panel} button[aria-label="${title}: Block"]`);
+                    await scrollTo(page, row(title));
+                }, restore),
+            ]),
+            new Scene("site-controls-popup-refused", ColorScheme.light, async (page) => {
+                await preparePopup(page);
+                await active(page, `({ core, engine }, id) => {
+                    const send = core.sendQuietly;
+                    core.sendQuietly = async (intent) => {
+                        delete core.sendQuietly;
+                        // The core refuses an allowance for a document that no longer exists.
+                        const before = engine.siteControlsSnapshot.popupRequests(id);
+                        const accepted = await send.call(core, { ...intent, target: { ...intent.target, documents: 0n } });
+                        window.snapshotRefusedPopup = { accepted, before };
+                        return accepted;
+                    };
+                }`);
+                await page.clickSelector(popup);
+                await page.waitForCondition("window.snapshotRefusedPopup?.accepted === false", 5000, "Allow was refused");
+                const unchanged = await active(page, `({ engine }, id) =>
+                    JSON.stringify(engine.siteControlsSnapshot.popupRequests(id)) ===
+                        JSON.stringify(window.snapshotRefusedPopup.before)`);
+                if (!unchanged) throw new Error("A refused save reached the engine.");
+                await page.waitForSelector(popup);
+            }, restore),
+            new Scene("site-controls-popup-cleared-on-navigation", ColorScheme.light, async (page) => {
+                await preparePopup(page);
+                await active(page, `({ engine }, id) => engine.siteControlsSnapshot.navigate(id, ${JSON.stringify(next.url)})`);
+                await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
+                await page.waitForCondition(
+                    `!document.querySelector(".site-popup-notice")`, 5000, "the old popup notice cleared",
+                );
+            }, restore),
+            new Scene("site-controls-replaced-during-preparation", ColorScheme.light, async (page) => {
+                await start(page);
+                await page.evaluate("window.crestAnswerDelay.hold()");
+                try {
+                    await page.clickSelector(trigger);
+                    await page.waitForCondition("window.crestAnswerDelay.heldAnswers > 0", 5000, "Site Controls answer held");
+                    await active(page, `({ engine }, id) => engine.siteControlsSnapshot.navigate(id, ${JSON.stringify(next.url)})`);
+                    await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
+                } finally {
+                    await page.evaluate("window.crestAnswerDelay.release()");
+                }
+                await page.waitUntilIdle();
+                const heading = await page.evaluate(`document.querySelector("${panel} .site-control-host")?.textContent ?? null`);
+                if (heading !== null && heading !== next.host) throw new Error("The replaced document still had a panel.");
+            }, restore),
+            new Scene("site-controls-error-document", ColorScheme.light, async (page) => {
+                await start(page);
+                await active(page, `({ engine }, pageId) => engine.siteControlsSnapshot.registered.report({
+                    $kind: "NavigationFailed", pageId, failure: {
+                        error: { tag: 1 }, url: ${JSON.stringify(url)}, replacedDocument: true,
+                        domain: "CrestSnapshot", code: -1009n,
+                    },
+                })`);
+                await page.waitUntilIdle();
+                await open(page);
+                await page.waitForSelector(`${panel} .site-security-label`);
+            }, restore),
+            new Scene("site-controls-locked-space", ColorScheme.light, async (page) => {
+                await start(page);
+                await open(page);
+                await active(page, `async ({ core, workspaceId }, id, spaceId) => {
+                    await core.send({ $kind: "SetSpaceAccess", workspaceId, spaceId, policy: 1 });
+                    await core.send({ $kind: "LockSpace", spaceId });
+                }`);
+                await page.waitForSelector(".space-content-page.live .space-access");
+                await page.waitForCondition(
+                    `!document.querySelector("${panel}, ${trigger}")`, 5000, "Site Controls unavailable in the locked Space",
+                );
+            }, restore),
+            new Scene("site-controls-short-window", ColorScheme.light, async (page) => {
+                await start(page);
+                await viewport(page, 560);
+                await open(page);
+            }, restore),
         ];
     }
 
@@ -11262,25 +11405,29 @@ class SnapshotRun {
             for (const scene of plan.scenes) {
                 diagnostics.setScene(scene.name);
                 await page.setColorScheme(scene.colorScheme);
-                await scene.arrange(page);
-                await page.waitUntilIdle();
-                await page.waitForCondition(
-                    `(window.crestRefreshCheck?.pending ?? 0) === 0`,
-                    5000,
-                    `refresh declaration checks for ${scene.name}`,
-                );
-                const refreshMismatches = await page.evaluate(`window.crestRefreshCheck?.mismatches ?? 0`);
-                if (refreshMismatches > seenRefreshMismatches) {
-                    diagnostics.recordRefreshMismatch(scene.name, refreshMismatches - seenRefreshMismatches);
-                    seenRefreshMismatches = refreshMismatches;
+                try {
+                    await scene.arrange(page);
+                    await page.waitUntilIdle();
+                    await page.waitForCondition(
+                        `(window.crestRefreshCheck?.pending ?? 0) === 0`,
+                        5000,
+                        `refresh declaration checks for ${scene.name}`,
+                    );
+                    const refreshMismatches = await page.evaluate(`window.crestRefreshCheck?.mismatches ?? 0`);
+                    if (refreshMismatches > seenRefreshMismatches) {
+                        diagnostics.recordRefreshMismatch(scene.name, refreshMismatches - seenRefreshMismatches);
+                        seenRefreshMismatches = refreshMismatches;
+                    }
+                    if (!plan.captureSet.has(scene.name)) continue;
+                    await scene.settleForCapture(page);
+                    const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
+                    await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
+                    await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
+                    captured.push(scene.name);
+                    console.log(`captured ${scene.name}`);
+                } finally {
+                    await scene.restore(page);
                 }
-                if (!plan.captureSet.has(scene.name)) continue;
-                await scene.settleForCapture(page);
-                const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
-                await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
-                await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
-                captured.push(scene.name);
-                console.log(`captured ${scene.name}`);
             }
 
             await writeFile(
