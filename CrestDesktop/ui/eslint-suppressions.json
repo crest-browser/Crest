@@ -576,13 +576,5 @@
     "crest/no-module-functions": {
       "count": 4
     }
-  },
-  "packages/design/src/index.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 6
-    }
   }
 }
