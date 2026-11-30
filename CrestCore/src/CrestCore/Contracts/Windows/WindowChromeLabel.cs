@@ -37,10 +37,14 @@ public sealed class WindowChromeLabel {
     public static readonly WindowChromeLabel UnsupportedNativeTabDescription = new(
         name: "unsupportedNativeTabDescription", text: "Its content is still saved. Update Crest to open it.");
 
+    /// The startup failure shown by the desktop interface when the core opens no workspace.
+    public static readonly WindowChromeLabel WorkspaceNotOpened = new(name: "workspaceNotOpened",
+        text: "The core opened no workspace.");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<WindowChromeLabel> All { get; } = [
         Minimize, Maximize, Restore, RestoreDown, Close, DownloadStarted, UnsupportedNativeTabTitle,
-        UnsupportedNativeTabDescription
+        UnsupportedNativeTabDescription, WorkspaceNotOpened
     ];
 
     #endregion

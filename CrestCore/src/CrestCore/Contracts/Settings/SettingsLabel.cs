@@ -366,6 +366,57 @@ public sealed class SettingsLabel {
     /// `BrowserSpaceGroupSharingNote` says it.
     public static readonly SettingsLabel SharedBySubSpaces = new(name: "sharedBySubSpaces", text: "Shared by %@’s Sub-Spaces.");
 
+    /// The engine build below the app version.
+    public static readonly SettingsLabel ChromiumVersion = new(name: "chromiumVersion", text: "Chromium %@");
+
+    /// The Settings sidebar’s search field.
+    public static readonly SettingsLabel SearchSettings = new(name: "searchSettings", text: "Search settings");
+
+    /// The control that starts arranging Spaces.
+    public static readonly SettingsLabel ArrangeSpaces = new(name: "arrangeSpaces", text: "Arrange Spaces");
+
+    /// The control that finishes arranging Spaces.
+    public static readonly SettingsLabel DoneArrangingSpaces = new(name: "doneArrangingSpaces", text: "Done arranging Spaces");
+
+    /// The control that creates a Space.
+    public static readonly SettingsLabel AddSpace = new(name: "addSpace", text: "Add Space");
+
+    /// The control that moves a Space earlier in the sidebar.
+    public static readonly SettingsLabel MoveSpaceUp = new(name: "moveSpaceUp", text: "Move %@ up");
+
+    /// The control that moves a Space later in the sidebar.
+    public static readonly SettingsLabel MoveSpaceDown = new(name: "moveSpaceDown", text: "Move %@ down");
+
+    /// The control that returns to a Settings subpage’s parent.
+    public static readonly SettingsLabel BackToPage = new(name: "backToPage", text: "Back to %@");
+
+    /// The group of Space crests.
+    public static readonly SettingsLabel SubSpaces = new(name: "subSpaces", text: "Sub-Spaces");
+
+    /// The heading of a locked Space’s page.
+    public static readonly SettingsLabel LockedSpace = new(name: "lockedSpace", text: "Locked");
+
+    /// The directions on a locked Space’s page.
+    public static readonly SettingsLabel UnlockSpaceSettings = new(name: "unlockSpaceSettings", text: "Unlock this Space to see its settings.");
+
+    /// The unlock button while owner verification is pending.
+    public static readonly SettingsLabel Authenticating = new(name: "authenticating", text: "Authenticating…");
+
+    /// The accessible name of the button that unlocks a named Space.
+    public static readonly SettingsLabel UnlockSpaceNamed = new(name: "unlockSpaceNamed", text: "Unlock %@");
+
+    /// The button that unlocks a Space.
+    public static readonly SettingsLabel UnlockSpace = new(name: "unlockSpace", text: "Unlock");
+
+    /// The field that edits a Space’s name.
+    public static readonly SettingsLabel SpaceName = new(name: "spaceName", text: "Space name");
+
+    /// The Space page’s actions menu.
+    public static readonly SettingsLabel SpaceActions = new(name: "spaceActions", text: "Space actions");
+
+    /// The tabs of a Space’s Settings page.
+    public static readonly SettingsLabel SpaceSettings = new(name: "spaceSettings", text: "Space settings");
+
     public static IReadOnlyList<SettingsLabel> All { get; } = [
         Instant, Milliseconds, ClearLearnedChoicesQuestion, ClearLearnedChoicesMessage, ClearLearnedChoices,
         Customized, FilterListUpdateFailed, FilterListUpdating, FilterListNotYetUpdated, FilterListUpdateNow,
@@ -383,7 +434,10 @@ public sealed class SettingsLabel {
         UpdatingSpaceProtection, NoSavedPermissions, PermissionWithDetail, PermissionForSite, ResetPermissionsMessage,
         ResetGroupPermissionsMessage, SearchWebsites, NoWebsiteData, Remove, RemoveDataForSite, WebsiteDataNotAllRemoved,
         RemoveAllEllipsis, SomeSitesMissing, Loading, RemoveAllWebsiteDataQuestion, SignedOutOfSpace, SignedOutOfGroup, RemoveAll,
-        TimeRange, ClearEllipsis, ClearBrowsingDataQuestion, ClearBrowsingDataMessage, Clear, SharedBySubSpaces
+        TimeRange, ClearEllipsis, ClearBrowsingDataQuestion, ClearBrowsingDataMessage, Clear, SharedBySubSpaces,
+        ChromiumVersion, SearchSettings, ArrangeSpaces, DoneArrangingSpaces, AddSpace, MoveSpaceUp, MoveSpaceDown,
+        BackToPage, SubSpaces, LockedSpace, UnlockSpaceSettings, Authenticating, UnlockSpaceNamed, UnlockSpace,
+        SpaceName, SpaceActions, SpaceSettings
     ];
 
     #endregion
