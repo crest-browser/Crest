@@ -81,9 +81,9 @@
     import { PageZoom } from "./PageZoom";
     import { firstPaintHandler } from "./peek-paint";
     import PeekLayer from "./PeekLayer.svelte";
-    import DownloadApproval from "./prompts/DownloadApproval.svelte";
     import ExtensionReviewLayer from "./prompts/ExtensionReview.svelte";
-    import { downloadApproval, permissionPrompt } from "./prompts/prompt-text";
+    import { permissionPrompt } from "./prompts/prompt-text";
+    import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
     import QuestionSheets from "./questions/QuestionSheets.svelte";
     import { WindowQuestions } from "./questions/WindowQuestions.svelte";
     import { Sidebar } from "./Sidebar";
@@ -133,6 +133,7 @@
     const pageFinds = new WindowFindPages(opened);
     const pageZoom = new PageZoom(opened.core);
     const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
+    new WindowPrompts(opened, windowQuestions, downloads);
     const commandContext = new WindowCommandContext(
         opened,
         contents,
@@ -612,15 +613,6 @@
                 {#snippet overlay()}
                     {#if live}
                         <div class="page-row-overlay">
-                            {#if shell}
-                                <DownloadApproval
-                                    {shell}
-                                    {downloads}
-                                    asked={downloadApproval(coreState(session))}
-                                    spaceName={(spaceId) =>
-                                        spaceId ? (workspace?.spaces.get(spaceId)?.settings.name ?? null) : null}
-                                />
-                            {/if}
                             {#if windowSidebar.dialog}
                                 <SidebarDialogLayer
                                     {session}

@@ -47,13 +47,10 @@
     import GettingStartedView from "../guide/GettingStartedView.svelte";
     import SettingsView from "../settings/SettingsView.svelte";
     import { spacePager } from "../spaces/space-pager";
-    import { coreState } from "../use-core";
     import FindBar from "./FindBar.svelte";
     import { usePagePresentation } from "./page-presentation.svelte";
     import PageCard, { focusShownPage } from "./PageCard.svelte";
     import type { ColumnCard } from "./PageColumns.svelte";
-    import { sheetPrompt } from "./prompts/prompt-text";
-    import { PromptSheet } from "./prompts/PromptSheet";
     import StartPage from "./StartPage.svelte";
 
     /**
@@ -257,12 +254,5 @@
         {#if find}
             <FindBar session={find} />
         {/if}
-    {/if}
-    {#if !passive}
-        <PromptSheet
-            session={host.session}
-            prompt={sheetPrompt(coreState(host.session), page?.id ?? null)}
-            spaceName={space.settings.name}
-        />
     {/if}
 </PageCard>

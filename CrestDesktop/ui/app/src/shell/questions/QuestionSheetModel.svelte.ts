@@ -1,19 +1,23 @@
 import type { Attachment } from "svelte/attachments";
 
 import { SpecialKey } from "../../core/SpecialKey";
+import type { QuestionButton } from "./QuestionButton";
+import type { SheetQuestion } from "./SheetQuestion";
 import { WindowQuestion } from "./WindowQuestion";
 import type { WindowQuestions } from "./WindowQuestions.svelte";
 
 /**
  * One question on the window's sheet, as the Mac's alert holds the keyboard
- * while it asks: it takes the focus as it appears, on the button Return
- * should press, which is the confirm button, or Cancel where going ahead is
- * destructive, as the Mac's alerts make Cancel the default then; Tab and
- * Shift-Tab go round its own controls only, and the focus can't leave it
- * by any other way; Escape cancels; and once answered, or put away because
- * the question no longer applies, the focus goes back to what had it. It
- * also follows whether its words wrap, which turns them to read from the
- * leading edge, as a longer alert does.
+ * while it asks: it takes the focus as it appears, where the question says
+ * (`SheetQuestion.focusTarget`); Tab and Shift-Tab go round its own controls
+ * only, and the focus can't leave it by any other way; Escape and Return
+ * press what the question says they press, and a key that would press the
+ * default button does nothing until the sheet has shown for the arming delay,
+ * so a key meant for the page doesn't answer a question that just came;
+ * and once answered, or put away because the question no longer applies,
+ * the focus goes back to what had it. It also follows whether its words
+ * wrap, which turns them to read from the leading edge, as a longer alert
+ * does.
  */
 export class QuestionSheetModel {
     // #region Static Variables
@@ -24,14 +28,24 @@ export class QuestionSheetModel {
     /** Each sheet's ids, which its title and message are named by. */
     private static shown = 0;
 
+    /**
+     * How long, in milliseconds, a sheet shows before a key may press its
+     * default button: the delay Windows' install review has always had
+     * before Add Extension takes a press, which design decision 1 keeps for
+     * every question the core lists.
+     */
+    private static readonly armingDelay = 500;
+
     // #endregion
 
     // #region Variables
 
-    private readonly question: WindowQuestion;
+    private readonly first: SheetQuestion;
     private readonly questions: WindowQuestions;
     private sheet: HTMLElement | null = null;
     private returnsFocusTo: HTMLElement | null = null;
+    /** When, on the clock of `performance.now()`, a key may press the default button. */
+    private armsAt = Number.POSITIVE_INFINITY;
 
     /** Whether the title or message runs over more than one line. */
     public wraps = $state(false);
@@ -44,7 +58,13 @@ export class QuestionSheetModel {
 
     /** Whether the sheet is the window's question now, rather than one going away. */
     public get isAsked(): boolean {
-        return this.questions.current === this.question;
+        return this.questions.current?.key === this.first.key;
+    }
+
+    /** The question as the window words it now, or as it was asked once it is going away. */
+    private get question(): SheetQuestion {
+        const current = this.questions.current;
+        return current && current.key === this.first.key ? current : this.first;
     }
 
     /** The cancel button's title. */
@@ -57,8 +77,8 @@ export class QuestionSheetModel {
     // #region Constructors
 
     /** The sheet that asks `question`, answered through the window's `questions`. */
-    public constructor(question: WindowQuestion, questions: WindowQuestions) {
-        this.question = question;
+    public constructor(question: SheetQuestion, questions: WindowQuestions) {
+        this.first = question;
         this.questions = questions;
         const id = ++QuestionSheetModel.shown;
         this.titleId = `crest-question-${id}-title`;
@@ -71,12 +91,25 @@ export class QuestionSheetModel {
 
     public confirm(): void {
         this.giveFocusBack();
-        this.questions.confirm(this.question);
+        this.questions.confirm(this.first);
     }
 
     public cancel(): void {
         this.giveFocusBack();
-        this.questions.cancel(this.question);
+        this.questions.cancel(this.first);
+    }
+
+    /** The person pressed `button`: the focus goes back, and the button does what it says. */
+    public answer(button: QuestionButton): void {
+        if (!this.isAsked) return;
+        this.giveFocusBack();
+        button.press();
+    }
+
+    /** A key pressed `button`, which the default button takes only once the sheet is armed. */
+    public answerFromKey(button: QuestionButton): void {
+        if (button.isDefault && performance.now() < this.armsAt) return;
+        this.answer(button);
     }
 
     // #endregion
@@ -96,6 +129,7 @@ export class QuestionSheetModel {
         this.sheet = sheet;
         const active = document.activeElement;
         this.returnsFocusTo = active instanceof HTMLElement && !sheet.contains(active) ? active : null;
+        this.armsAt = performance.now() + QuestionSheetModel.armingDelay;
         this.focusDefault();
         const keep = (event: FocusEvent): void => this.keep(event);
         sheet.addEventListener("focusout", keep);
@@ -108,12 +142,16 @@ export class QuestionSheetModel {
         };
     }
 
-    /** Escape cancels; Tab and Shift-Tab go round the sheet's own controls. */
+    /** Escape and Return answer as the question says; Tab and Shift-Tab go round the sheet's own controls. */
     public press(event: KeyboardEvent): void {
         if (SpecialKey.escape.matches(event)) {
             event.preventDefault();
             event.stopPropagation();
-            this.cancel();
+            this.question.answerEscape(this);
+            return;
+        }
+        if (SpecialKey.returnKey.matches(event)) {
+            this.question.answerReturn(this, event);
             return;
         }
         if (!SpecialKey.tab.matches(event)) return;
@@ -125,12 +163,13 @@ export class QuestionSheetModel {
         controls[(at + step + controls.length) % controls.length].focus();
     }
 
-    /** The default button takes the focus: Cancel where going ahead is destructive, else the confirm button. */
+    /** The control the question starts on takes the focus, its text selected, or else the sheet itself. */
     private focusDefault(): void {
-        const button = this.sheet?.querySelector<HTMLElement>(
-            this.question.isDestructive ? "[data-answer=cancel]" : "[data-answer=confirm]",
-        );
-        button?.focus({ preventScroll: true });
+        const sheet = this.sheet;
+        if (!sheet) return;
+        const target = this.question.focusTarget(sheet) ?? sheet;
+        target.focus({ preventScroll: true });
+        if (target instanceof HTMLInputElement) target.select();
     }
 
     /** The focus leaving the sheet while it asks comes back to the control it left, or the default one. */

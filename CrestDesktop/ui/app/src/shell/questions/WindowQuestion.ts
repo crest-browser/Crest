@@ -1,4 +1,9 @@
 import type { QuestionDetail } from "./QuestionDetail";
+import QuestionSheet from "./QuestionSheet.svelte";
+import type { QuestionSheetModel } from "./QuestionSheetModel.svelte";
+import { QuestionView } from "./QuestionView";
+import { SheetQuestion } from "./SheetQuestion";
+import type { WindowQuestions } from "./WindowQuestions.svelte";
 
 // #region Types
 
@@ -23,7 +28,7 @@ export interface QuestionWording {
  * the deletion's choice of the Sub-Space that keeps the group, adds a
  * detail the sheet draws under the message.
  */
-export abstract class WindowQuestion {
+export abstract class WindowQuestion extends SheetQuestion {
     // #region Static Variables
 
     /** The button that puts the question away and does nothing. */
@@ -43,9 +48,9 @@ export abstract class WindowQuestion {
         return null;
     }
 
-    /** Whether the question no longer applies, as one about a Space that has gone: the sheet puts it away unanswered. */
-    public get isMoot(): boolean {
-        return false;
+    /** The question itself, which no other question is. */
+    public get key(): object {
+        return this;
     }
 
     // #endregion
@@ -53,6 +58,7 @@ export abstract class WindowQuestion {
     // #region Constructors
 
     protected constructor(wording: QuestionWording) {
+        super();
         this.title = wording.title;
         this.message = wording.message;
         this.confirmTitle = wording.confirmTitle;
@@ -72,6 +78,27 @@ export abstract class WindowQuestion {
 
     /** The person cancelled: most questions then do nothing. */
     public cancel(): void {}
+
+    // #endregion
+
+    // #region Actions - Sheet
+
+    public view(questions: WindowQuestions): QuestionView {
+        return QuestionView.of(this, QuestionSheet, { question: this, questions });
+    }
+
+    /** The button Return should press, which is the confirm button, or Cancel where going ahead is destructive, as the Mac's alerts make Cancel the default then. */
+    public focusTarget(sheet: HTMLElement): HTMLElement | null {
+        return sheet.querySelector<HTMLElement>(this.isDestructive ? "[data-answer=cancel]" : "[data-answer=confirm]");
+    }
+
+    /** Escape cancels. */
+    public answerEscape(sheet: QuestionSheetModel): void {
+        sheet.cancel();
+    }
+
+    /** Return presses the focused button, as the keyboard's own Return does. */
+    public answerReturn(_sheet: QuestionSheetModel, _event: KeyboardEvent): void {}
 
     // #endregion
 }

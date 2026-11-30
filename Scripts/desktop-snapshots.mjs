@@ -4388,6 +4388,9 @@ class SceneCatalog {
         const { url, host } = OfflineFixtures.pages[0];
         const sheet = ".sheet-backdrop .sheet";
         const input = `${sheet} .sheet-field`;
+        // The button Return presses, and the one beside it.
+        const primary = "button[data-default]";
+        const secondary = "button:not([data-default])";
         const permission = ".permission-prompt";
         const browser = ".browser-window";
         const focus = (selector) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
@@ -4437,7 +4440,7 @@ class SceneCatalog {
                 await raise(page, "alert", url);
             }),
             ...this.promptScenePair("prompt-permission-camera", permission, async (page) => {
-                await closeSheet(page, 'button[type="submit"]');
+                await closeSheet(page, primary);
                 permissionId = await raise(page, "camera", host, host);
             }),
             ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
@@ -4445,14 +4448,16 @@ class SceneCatalog {
                 confirmId = await raise(page, "confirm", url);
             }),
             new Scene("prompt-confirm-escape", ColorScheme.light, async (page) => {
-                await page.waitForCondition(focus(`${sheet} button[type="submit"]`), 5000, "OK focused");
+                await page.waitForCondition(focus(`${sheet} ${primary}`), 5000, "OK focused");
                 await page.press(KeySpec.escape);
                 await verifyAnswer(page, confirmId, false);
             }),
             new Scene("prompt-confirm-return", ColorScheme.light, async (page) => {
                 const id = await raise(page, "confirm", url);
                 await settled(page, sheet);
-                await page.waitForCondition(focus(`${sheet} button[type="submit"]`), 5000, "OK focused");
+                await page.waitForCondition(focus(`${sheet} ${primary}`), 5000, "OK focused");
+                // Return presses the default only once the sheet has been up for its arming delay.
+                await delay(600);
                 await page.press(KeySpec.enter, "\r");
                 await verifyAnswer(page, id, true);
             }),
@@ -4466,16 +4471,16 @@ class SceneCatalog {
                 await page.waitForCondition(value(input, "Planning notes"), 5000, "the edited answer");
             }),
             ...this.promptScenePair("prompt-before-unload", sheet, async (page) => {
-                await closeSheet(page, 'button[type="button"]');
+                await closeSheet(page, secondary);
                 await raise(page, "beforeUnload", url);
             }),
             ...this.promptScenePair("prompt-sign-in-empty", sheet, async (page) => {
-                await closeSheet(page, 'button[type="button"]');
+                await closeSheet(page, secondary);
                 authenticationId = await raise(page, "signIn", url);
-                await page.waitForCondition(focus(`${sheet} input[aria-label="Username"]`), 5000, "username focused");
+                await page.waitForCondition(focus(`${sheet} input:not([type="password"])`), 5000, "username focused");
             }),
             ...this.promptScenePair("prompt-sign-in-typed", sheet, async (page) => {
-                const username = `${sheet} input[aria-label="Username"]`;
+                const username = `${sheet} input:not([type="password"])`;
                 const password = `${sheet} input[type="password"]`;
                 await page.type("crest-marker-user");
                 await page.waitForCondition(value(username, "crest-marker-user"), 5000, "marker username entered");
@@ -4485,19 +4490,20 @@ class SceneCatalog {
                 await page.waitForCondition(value(password, "crest-marker-secret"), 5000, "masked credential entered");
             }),
             new Scene("prompt-sign-in-tab-cycle", ColorScheme.light, async (page) => {
+                // From the password, Tab goes to Cancel, Sign In and round to the user name, never out of the sheet.
                 for (const control of [
-                    'button[type="button"]',
-                    'button[type="submit"]',
-                    'input[aria-label="Username"]',
+                    secondary,
+                    primary,
+                    'input:not([type="password"])',
                     'input[type="password"]',
-                    'button[type="button"]',
+                    secondary,
                 ]) {
                     await page.press(KeySpec.tab);
                     await page.waitForCondition(focus(`${sheet} ${control}`), 5000, `sheet focus on ${control}`);
                 }
             }),
             new Scene("prompt-sign-in-submitted", ColorScheme.light, async (page) => {
-                await page.clickSelector(`${sheet} button[type="submit"]`);
+                await page.clickSelector(`${sheet} ${primary}`);
                 await gone(page, sheet);
                 const signedIn = `globalThis.crestPromptSnapshotFixture.signedIn(${JSON.stringify(authenticationId)})`;
                 await page.waitForCondition(signedIn, 5000, "one sign-in reply with a credential");
@@ -4525,6 +4531,9 @@ class SceneCatalog {
     promptMarkerScenes(raise, url) {
         const sheet = ".sheet-backdrop .sheet";
         const input = `${sheet} .sheet-field`;
+        // The button Return presses, and the one beside it.
+        const primary = "button[data-default]";
+        const secondary = "button:not([data-default])";
         const focus = (selector) => `document.activeElement?.matches(${JSON.stringify(selector)})`;
         const value = (selector, text) =>
             `document.querySelector(${JSON.stringify(selector)})?.value === ${JSON.stringify(text)}`;

@@ -1,29 +1,21 @@
-import { untrack } from "svelte";
-
-import {
-    AcknowledgeDownloads,
-    AnswerDownloadApproval,
-    AnswerDownloadDestination,
-    type DownloadDestinationAsked,
-    type DownloadState,
-    type Intent,
-} from "@crest/contracts";
+import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
 
 import type { Session } from "./boot";
 import { DownloadedFile } from "./DownloadedFile";
-import { useCoreVersion } from "./use-core";
+import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
+import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
 
 /**
  * What a person does with downloads and how destination prompts are answered,
  * matching the Mac's `BrowserDownloadCenter` and `BrowserDownloadPrompts`: a
  * finished file goes where the core asks the window to take it (`OpenDownloadFile`,
- * `RevealDownloadInFolder`) through the shell.
+ * `RevealDownloadInFolder`) through the shell, and a destination question
+ * the window's prompts hand it goes to the shell's chooser.
  */
 export class Downloads {
     // #region Variables
 
     private readonly session: Session;
-    private readonly handledPrompts = new Set<string>();
 
     // #endregion
 
@@ -31,7 +23,6 @@ export class Downloads {
 
     public constructor(session: Session) {
         this.session = session;
-        $effect(() => this.answerDestinationPrompts());
     }
 
     // #endregion
@@ -69,11 +60,6 @@ export class Downloads {
         void this.send(AcknowledgeDownloads({ profileId }));
     }
 
-    /** Answers the approval prompt `promptId`, which `DownloadApproval` asks. */
-    public approve(promptId: string, approved: boolean): void {
-        void this.send(AnswerDownloadApproval({ promptId, approved }));
-    }
-
     private send(intent: Intent): Promise<unknown> {
         // A refused intent changes nothing: the download moved on meanwhile.
         return this.session.core.send(intent).catch(() => undefined);
@@ -83,29 +69,25 @@ export class Downloads {
 
     // #region Actions - Destination prompts
 
-    private answerDestinationPrompts(): void {
-        useCoreVersion(this.session);
-        untrack(() => {
-            if (!this.session.shell) return;
-            for (const prompt of this.session.core.state.downloadDestinationPrompts.values()) {
-                this.answerDestination(prompt);
-            }
-        });
-    }
-
-    private answerDestination(prompt: DownloadDestinationAsked): void {
+    /**
+     * Asks the shell where the file `question` asks about goes, as the Mac's
+     * `BrowserDownloadPrompts` asks the save panel or resolves the Space's
+     * folder (`DownloadPrompts.swift:55-68`): the shell claims the question
+     * for this window, then shows its Save dialog when the question asks
+     * where to save, or names a free file in the Downloads folder. Its reply
+     * goes back to the window's `prompts`, which answer only while they still
+     * list the question. Without a shell nothing can answer it, and it waits.
+     */
+    public chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): void {
         const shell = this.session.shell;
-        if (!shell || this.handledPrompts.has(prompt.promptId)) return;
-        this.handledPrompts.add(prompt.promptId);
+        if (!shell) return;
+        const { routed, surface } = question;
         void shell
-            .downloadDestination(prompt.promptId, prompt.suggestedFilename, prompt.forcesPrompt)
+            .downloadDestination(routed.promptId, surface.suggestedFilename, surface.asksWhereToSave)
             .then((answer) => {
                 if ("taken" in answer) return;
-                return this.session.core.send(
-                    AnswerDownloadDestination({ promptId: prompt.promptId, path: answer.path }),
-                );
-            })
-            .catch(() => undefined);
+                prompts.destinationChosen(routed.promptId, answer.path);
+            });
     }
 
     // #endregion

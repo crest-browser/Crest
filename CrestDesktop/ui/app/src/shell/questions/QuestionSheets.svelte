@@ -1,13 +1,13 @@
 <script lang="ts">
     import { presence } from "../../motion";
-    import QuestionSheet from "./QuestionSheet.svelte";
     import type { WindowQuestions } from "./WindowQuestions.svelte";
 
     /**
      * The window's question sheet (`WindowQuestions`), over its cards: the
-     * question asked, on a backdrop that fades in as it comes and out as it
-     * goes, as the Space questions' did. A question asked in place of another
-     * takes its own backdrop.
+     * question asked, drawn by the view it names, on a backdrop that fades in
+     * as it comes and out as it goes, as the Space questions' did. A question
+     * asked in place of another takes its own backdrop; one the core words
+     * again keeps its sheet.
      */
     let { questions }: { questions: WindowQuestions } = $props();
 
@@ -15,12 +15,12 @@
     const fade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
 </script>
 
-{#each questions.current ? [questions.current] : [] as question (question)}
+{#each questions.view ? [questions.view] : [] as view (view.key)}
     <div
         class="sheet-backdrop"
         in:presence={{ pose: { opacity: 0 }, timing: fade }}
         out:presence={{ pose: { opacity: 0 }, timing: fade }}
     >
-        <QuestionSheet {question} {questions} />
+        <view.component {...view.props} />
     </div>
 {/each}

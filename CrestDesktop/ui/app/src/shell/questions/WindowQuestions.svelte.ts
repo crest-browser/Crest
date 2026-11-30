@@ -1,13 +1,28 @@
 import type { Session } from "../../boot";
+import type { QuestionView } from "./QuestionView";
+import type { SheetQuestion } from "./SheetQuestion";
 import type { WindowQuestion } from "./WindowQuestion";
+
+// #region Types
+
+/** What the core asks in the window's sheet (`WindowPrompts`): the question it shows there now, or null. */
+export interface PromptedQuestions {
+    readonly sheet: SheetQuestion | null;
+}
+
+// #endregion
 
 /**
  * The window's questions, as the Mac's window presents one alert at a time:
  * whatever asks hands this its question, the window's one question sheet
  * (`QuestionSheets.svelte`) shows it over the window's cards, and the
  * person's answer goes back to the question. A question asked while another
- * shows takes its place. Each window is its own document, so each keeps one,
- * which anything holding the window's session finds.
+ * shows takes its place. The questions the core lists for the window, which
+ * pages, servers and downloads ask, take the sheet whenever no question of
+ * the interface's own shows, one at a time in the order they were asked,
+ * and wait meanwhile: a question the person just started is kept until it
+ * ends. Each window is its own document, so each keeps one, which anything
+ * holding the window's session finds.
  */
 export class WindowQuestions {
     // #region Static Variables
@@ -20,11 +35,19 @@ export class WindowQuestions {
     // #region Variables
 
     private asked = $state.raw<WindowQuestion | null>(null);
+    private prompted = $state.raw<PromptedQuestions | null>(null);
+    private readonly shown: QuestionView | null;
 
     /** The question the sheet shows, or null while none waits or the one asked no longer applies. */
-    public get current(): WindowQuestion | null {
+    public get current(): SheetQuestion | null {
         const asked = this.asked;
-        return asked && !asked.isMoot ? asked : null;
+        if (asked && !asked.isMoot) return asked;
+        return this.prompted?.sheet ?? null;
+    }
+
+    /** What draws the question the sheet shows, or null while it shows none. */
+    public get view(): QuestionView | null {
+        return this.shown;
     }
 
     // #endregion
@@ -33,6 +56,7 @@ export class WindowQuestions {
 
     /** The questions of the window open over `session`. */
     public constructor(session: Session) {
+        this.shown = $derived(this.current?.view(this) ?? null);
         WindowQuestions.windows.set(session, this);
     }
 
@@ -49,23 +73,30 @@ export class WindowQuestions {
 
     // #region Actions - Asking
 
+    /** Shows the questions the core lists for the window, `prompted`, whenever none of the interface's own shows. */
+    public present(prompted: PromptedQuestions): void {
+        this.prompted = prompted;
+    }
+
     /** Shows `question`, in place of any question showing. */
     public ask(question: WindowQuestion): void {
         this.asked = question;
     }
 
     /** The person confirmed `question`: the sheet goes, and the question does what it asked. */
-    public confirm(question: WindowQuestion): void {
-        if (this.asked !== question) return;
+    public confirm(question: SheetQuestion): void {
+        const asked = this.asked;
+        if (!asked || asked !== question) return;
         this.asked = null;
-        question.confirm();
+        asked.confirm();
     }
 
     /** The person cancelled `question`: the sheet goes. */
-    public cancel(question: WindowQuestion): void {
-        if (this.asked !== question) return;
+    public cancel(question: SheetQuestion): void {
+        const asked = this.asked;
+        if (!asked || asked !== question) return;
         this.asked = null;
-        question.cancel();
+        asked.cancel();
     }
 
     // #endregion
