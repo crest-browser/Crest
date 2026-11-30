@@ -1353,7 +1353,10 @@ class Page {
         throw new Error(`Could not locate visible element: ${label}`);
     }
 
-    async clickPoint(x, y, button = "left", modifiers = 0) {
+    async clickPoint(x, y, button = "left", modifiers = 0, waitsForSheet = true) {
+        if (waitsForSheet && button === "left" && await this.evaluate(
+            `Boolean(document.elementFromPoint(${x}, ${y})?.closest(".sheet-backdrop .sheet button"))`,
+        )) await delay(500);
         const buttons = button === "right" ? 2 : 1;
         await this.client.send("Input.dispatchMouseEvent", {
             type: "mouseMoved",
@@ -1461,7 +1464,10 @@ class Page {
         ).catch(() => {});
     }
 
-    async press(keySpec, text) {
+    async press(keySpec, text, waitsForSheet = true) {
+        if (waitsForSheet && (keySpec === KeySpec.enter || keySpec === KeySpec.escape) &&
+            await this.evaluate(`Boolean(document.activeElement?.closest(".sheet-backdrop .sheet"))`))
+            await delay(500);
         await this.client.send("Input.dispatchKeyEvent", {
             type: text === undefined ? "rawKeyDown" : "keyDown",
             text,
@@ -4829,7 +4835,7 @@ class SceneCatalog {
             new Scene("prompt-permission-outside-dismissed", ColorScheme.light, async (page) => {
                 const id = await raise(page, "camera", host, host);
                 await settled(page, ".site-control-panel");
-                await page.clickSelector(".page-column.focused .page-card");
+                await page.clickSelector(".tab-row.selected");
                 await gone(page, ".site-control-panel");
                 await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
                     5000, "an outside click dismissed the request with one unremembered denial");
@@ -4967,7 +4973,7 @@ class SceneCatalog {
             new Scene("prompt-keys-return-unarmed", ColorScheme.light, async (page) => {
                 const id = await raise(page, "confirm", url);
                 await page.waitForSelector(`${sheet} button[data-default]`);
-                await page.press(KeySpec.enter, "\r");
+                await page.press(KeySpec.enter, "\r", false);
                 await page.waitUntilIdle();
                 if (!(await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(sheet)}))`)) ||
                     (await page.evaluate(fixture(`answered(${JSON.stringify(id)}, true)`))))
@@ -4983,8 +4989,8 @@ class SceneCatalog {
                 await this.waitForPromptSurface(page, sheet);
                 await delay(550);
                 const point = await page.centerOf(`document.querySelector(${JSON.stringify(`${sheet} button[data-default]`)})`, "OK");
-                await page.clickPoint(point.x, point.y);
-                await page.clickPoint(point.x, point.y);
+                await page.clickPoint(point.x, point.y, "left", 0, false);
+                await page.clickPoint(point.x, point.y, "left", 0, false);
                 await exactly(page, fixture(`answered(${JSON.stringify(first)}, true)`), "one script reply");
                 await this.waitForPromptSurface(page, sheet);
                 await delay(550);
