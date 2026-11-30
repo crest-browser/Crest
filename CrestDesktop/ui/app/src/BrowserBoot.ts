@@ -223,6 +223,10 @@ export class BrowserBoot {
             let binding: EngineBindingHandler = guests ?? (engine = new DevEngine());
             const address = new URLSearchParams(location.search);
             development = engine && DevelopmentWorkspace.chosenBy(address);
+            if (engine && address.has("peekSnapshotFixture")) {
+                const { PeekSnapshotFixture } = await import("./dev-engine/PeekSnapshotFixture");
+                engine.peekSnapshot = PeekSnapshotFixture.install();
+            }
             // Only the snapshot harness loads the stand-in that raises engine prompts.
             if (engine && address.has("promptSnapshotFixture")) {
                 const { PromptSnapshotFixture } = await import("./dev-engine/PromptSnapshotFixture");

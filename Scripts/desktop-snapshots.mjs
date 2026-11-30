@@ -2258,8 +2258,8 @@ class SceneCatalog {
         }`);
         const missing = (page, selector) =>
             page.waitForCondition(`!document.querySelector(${JSON.stringify(selector)})`, 5000, `${selector} gone`);
-        const fresh = async (page) => {
-            await this.restartInterface(page, []);
+        const fresh = async (page, flags = []) => {
+            await this.restartInterface(page, flags);
             await send(page, [{ $kind: "CreateSpace", spaceId }]);
             await page.waitForSelector(`[data-space-content="${spaceId}"].live`);
             await page.waitUntilIdle();
@@ -2292,48 +2292,8 @@ class SceneCatalog {
             await page.waitForSelector(`${peek} iframe[src]`);
         };
         const requestLinkPeek = async (page) => {
-            // The development engine hosts the source in a sandboxed frame. Deliver the
-            // link report where the native shell would, as the baseline Find fixture does.
-            const group = "snapshot-link-peek";
-            try {
-                const prototype = await page.client.send("Runtime.evaluate", {
-                    expression: "Object.prototype", objectGroup: group,
-                });
-                const { objects } = await page.client.send("Runtime.queryObjects", {
-                    prototypeObjectId: prototype.result.objectId, objectGroup: group,
-                });
-                const result = await page.client.send("Runtime.callFunctionOn", {
-                    objectId: objects.objectId,
-                    functionDeclaration: `function () {
-                        const sourceTabId = ${JSON.stringify(tabs[0])};
-                        // Every object is asked, prototypes among them, whose accessors refuse a receiver
-                        // that is not an instance: such an object is not the one looked for.
-                        const matching = (test) => this.find((value) => {
-                            try {
-                                return test(value);
-                            } catch {
-                                return false;
-                            }
-                        });
-                        const session = matching((value) => value?.paints && value.core && value.workspaceId &&
-                            [...value.core.state.pages.values()].some((page) => page.tabId === sourceTabId));
-                        const owner = matching((value) => value?.session === session &&
-                            typeof value?.requested === "function" && typeof value?.closeFromPointer === "function");
-                        const source = session && [...session.core.state.pages.values()].find((page) => page.tabId === sourceTabId);
-                        if (!owner || !source) throw Error("The Peek link fixture has no source or owner.");
-                        owner.requested({
-                            $kind: "PeekRequested", pageId: source.id, decision: { tag: 1 },
-                            url: ${JSON.stringify(OfflineFixtures.pages[1].url)}, stagedLinkId: null,
-                        });
-                        return true;
-                    }`,
-                    returnByValue: true,
-                    objectGroup: group,
-                });
-                if (result.exceptionDetails) throw new Error(result.exceptionDetails.exception?.description);
-            } finally {
-                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
-            }
+            await page.evaluate(`globalThis.crestPeekSnapshotFixture.openLink(
+                ${JSON.stringify(tabs[0])}, ${JSON.stringify(OfflineFixtures.pages[1].url)})`);
             await page.waitForSelector(`${peek} iframe[src]`);
         };
         const control = (page, held) => page.client.send("Input.dispatchKeyEvent", {
@@ -2381,7 +2341,7 @@ class SceneCatalog {
         );
         return [
             new Scene("peek-sweep-link", light, async (page) => {
-                await fresh(page);
+                await fresh(page, ["peekSnapshotFixture"]);
                 await open(page, 0);
                 await requestLinkPeek(page);
                 await page.waitForCondition(

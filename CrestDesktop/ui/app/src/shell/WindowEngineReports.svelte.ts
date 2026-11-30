@@ -58,6 +58,10 @@ export class WindowEngineReports extends EnginePresentationResponder {
         this.windowPeek = windowPeek;
         this.pictures = pictures;
         $effect(() => {
+            const session = source.session;
+            return session.engine?.peekSnapshot?.attach(session, this);
+        });
+        $effect(() => {
             const shell = source.session.shell;
             if (!shell) return;
             shell.onPresentation = (bytes) => this.present(source.session, bytes);

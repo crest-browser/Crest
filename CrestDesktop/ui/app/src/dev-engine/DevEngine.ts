@@ -18,6 +18,7 @@ import { DevPage } from "./DevPage.svelte";
 import { DevPageRequests } from "./DevPageRequests";
 import { DevTransport } from "./DevTransport";
 import { FindSnapshotFixture } from "./FindSnapshotFixture";
+import type { PeekSnapshotFixture } from "./PeekSnapshotFixture";
 import type { ShellStandIn } from "./ShellSnapshotFixture";
 import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
 import { SiteIcon } from "./SiteIcon";
@@ -70,6 +71,9 @@ export class DevEngine implements EngineBindingHandler {
 
     /** Controlled searches, present only in an isolated snapshot run. */
     public readonly findFixture: FindSnapshotFixture | null;
+
+    /** Simulated link presentations, installed only for the Peek snapshot scene. */
+    public peekSnapshot?: PeekSnapshotFixture;
 
     /** Extra engine readings requested by the Site Controls snapshot session. */
     public siteControlsSnapshot?: SiteControlsSnapshotFixture;
