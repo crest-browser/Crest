@@ -7,8 +7,8 @@ import SwiftUI
 struct BrowserSetupLanding<Leading: View, Forward: View>: View {
     // MARK: - Variables
 
-    let chips: BrowserSetupStepChips
-    let greeting: LocalizedStringResource?
+    let walk: SetupWalk
+    let open: ((SetupWalkChip) -> Void)?
     let welcome: BrowserOnboardingWelcomeAction
     /// What the welcome offers beside the way in, if anything.
     let leading: Leading
@@ -22,20 +22,11 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
         open: ((SetupWalkChip) -> Void)? = nil, @ViewBuilder leading: () -> Leading,
         @ViewBuilder forward: () -> Forward
     ) {
-        self.init(
-            chips: BrowserSetupStepChips(chips: walk.chips, size: .welcome, open: open),
-            greeting: walk.opening.greeting, welcome: welcome, leading: leading(), forward: forward())
-    }
-
-    private init(
-        chips: BrowserSetupStepChips, greeting: LocalizedStringResource?, welcome: BrowserOnboardingWelcomeAction,
-        leading: Leading, forward: Forward
-    ) {
-        self.chips = chips
-        self.greeting = greeting
+        self.walk = walk
+        self.open = open
         self.welcome = welcome
-        self.leading = leading
-        self.forward = forward
+        self.leading = leading()
+        self.forward = forward()
     }
 
     // MARK: - Actions - Drawing
@@ -45,7 +36,7 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
             CrestStartPageMark()
                 .frame(width: BrowserSetupLandingMetrics.markSize, height: BrowserSetupLandingMetrics.markSize)
                 .accessibilityHidden(true)
-            chips
+            BrowserSetupStepChips(chips: walk.chips, size: .welcome, open: open)
             Text("Welcome to Crest")
                 .font(CrestTypography.display(BrowserSetupLandingMetrics.titleSize))
                 .tracking(BrowserSetupLandingMetrics.titleTracking)
@@ -55,7 +46,7 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
             Group {
                 if welcome.opensCrest {
                     Text("Your Spaces came in from iCloud, ready to use.")
-                } else if let greeting {
+                } else if let greeting = walk.opening.greeting {
                     Text(greeting)
                 }
             }
@@ -74,22 +65,6 @@ struct BrowserSetupLanding<Leading: View, Forward: View>: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
-
-#if os(iOS)
-    extension BrowserSetupLanding {
-        // MARK: - Initializers
-
-        init(
-            steps: [BrowserSetupStep], welcome: BrowserOnboardingWelcomeAction,
-            open: ((BrowserSetupStep) -> Void)? = nil, @ViewBuilder leading: () -> Leading,
-            @ViewBuilder forward: () -> Forward
-        ) {
-            self.init(
-                chips: BrowserSetupStepChips(steps: steps, current: nil, size: .welcome, open: open),
-                greeting: SetupWalkStep.bring.greeting, welcome: welcome, leading: leading(), forward: forward())
-        }
-    }
-#endif
 
 enum BrowserSetupLandingMetrics {
     static let spacing: CGFloat = 26

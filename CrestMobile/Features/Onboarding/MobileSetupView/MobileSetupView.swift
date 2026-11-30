@@ -11,12 +11,8 @@ struct MobileSetupView: View {
 
     let browser: BrowserStore
     let setup: BrowserManualSetupModel
+    let state: SetupFlowState
     let welcome: BrowserOnboardingWelcomeAction
-    /// The page setup opens on: the welcome, or the step the person came
-    /// for.
-    let firstPath: [BrowserSetupDestination]
-    /// Whether setup was opened for one step, so it offers Cancel.
-    let closes: Bool
     let errorMessage: String?
     /// Whether setup is finishing, which holds every action.
     let isFinishing: Bool
@@ -31,7 +27,6 @@ struct MobileSetupView: View {
     let openCrest: () -> Void
     let close: () -> Void
 
-    @State private var path: [BrowserSetupDestination] = []
     @State private var shownSpaceID: UUID?
     /// The live copy an iPad held wide shows beside the steps, kept here so a
     /// turn of the device keeps it and what the person changed in it.
@@ -44,21 +39,18 @@ struct MobileSetupView: View {
         GeometryReader { geometry in
             if setsStepsBeside(in: geometry.size) {
                 MobilePadSetup(
-                    browser: browser, setup: setup, welcome: welcome, closes: closes, errorMessage: errorMessage,
-                    isFinishing: isFinishing, isTakingOver: isTakingOver, live: live, path: $path,
+                    browser: browser, setup: setup, state: state, welcome: welcome, errorMessage: errorMessage,
+                    isFinishing: isFinishing, isTakingOver: isTakingOver, live: live,
                     shownSpaceID: $shownSpaceID, setUpWithoutCloud: setUpWithoutCloud, startBrowsing: startBrowsing,
                     prepareCrest: prepareCrest, openCrest: openCrest, close: close)
             } else {
                 MobileSetupSteps(
-                    browser: browser, setup: setup, welcome: welcome, standsAlone: true, closes: closes,
-                    errorMessage: errorMessage, isFinishing: isFinishing, isTakingOver: isTakingOver, path: $path,
+                    browser: browser, setup: setup, state: state, welcome: welcome, standsAlone: true,
+                    errorMessage: errorMessage, isFinishing: isFinishing, isTakingOver: isTakingOver,
                     shownSpaceID: $shownSpaceID, setUpWithoutCloud: setUpWithoutCloud,
                     startBrowsing: { startBrowsing(live.edits) }, prepareCrest: prepareCrest, openCrest: openCrest,
                     close: close)
             }
-        }
-        .onAppear {
-            if path.isEmpty { path = firstPath }
         }
         .onDisappear(perform: live.close)
     }

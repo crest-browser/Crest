@@ -118,29 +118,6 @@ struct BrowserSetupStepChips: View {
     }
 }
 
-#if os(iOS)
-    extension BrowserSetupStepChips {
-        // MARK: - Initializers
-
-        init(steps: [BrowserSetupStep], current: BrowserSetupStep?, size: Size, open: ((BrowserSetupStep) -> Void)?) {
-            let reached = current.flatMap { steps.firstIndex(of: $0) }
-            let chips = steps.enumerated().compactMap { index, step in
-                SetupWalkStep.named(step.name).map { coreStep in
-                    SetupWalkChip(
-                        step: coreStep, isOpen: index == reached, isReached: index <= (reached ?? -1),
-                        open: ShowSetupPlace(place: .setupStepPlace(SetupStepPlace(step: coreStep))))
-                }
-            }
-            let openChip = open.map { open in
-                { (chip: SetupWalkChip) in
-                    if let step = steps.first(where: { $0.name == chip.step.name }) { open(step) }
-                }
-            }
-            self.init(chips: chips, size: size, open: openChip)
-        }
-    }
-#endif
-
 enum BrowserSetupStepChipsMetrics {
     /// The angles the chips sit at, in turn, as if laid down by hand.
     static let tilts: [Double] = [-2, 1.5, -1, 2]

@@ -5,25 +5,23 @@ import SwiftUI
 /// going on to the next step, slides both pages toward the leading edge;
 /// going back slides them toward the trailing edge. The pages a move leaves
 /// stay laid out until the slide ends, so the two always travel together.
-struct BrowserSetupPageStack<Position: Equatable, Place: Equatable, Page: View>: View {
+struct BrowserSetupPageStack<Page: View>: View {
     // MARK: - Types
 
     /// A page in the row, which keeps its identity while it stays open.
     private struct Level: Identifiable {
         let id = UUID()
         /// The page, or nil for the list of steps under every other.
-        let destination: Place?
+        let destination: SetupPlace?
     }
 
     // MARK: - Variables
 
-    let position: Position
-    /// The pages laid out together at a position, deepest last.
-    let places: (Position) -> [Place]
+    let place: SetupPlace
     /// Whether a move that is neither opening nor closing pages goes back, as
     /// Back from a page deeper in a step leads to the step's own page.
-    let isGoingBack: Bool
-    @ViewBuilder let page: (Place?) -> Page
+    let cameBack: Bool
+    @ViewBuilder let page: (SetupPlace?) -> Page
 
     @State private var levels = [Level(destination: nil)]
     /// The page in the row the panel shows.
@@ -45,14 +43,17 @@ struct BrowserSetupPageStack<Position: Equatable, Place: Equatable, Page: View>:
             }
         }
         .clipped()
-        .onAppear { settle(on: places(position)) }
-        .onChange(of: position) { old, new in turn(from: places(old), to: places(new)) }
+        .onAppear { settle(on: place.visit(with: BrowserSetupPageLevels())) }
+        .onChange(of: place) { old, new in
+            let levels = BrowserSetupPageLevels()
+            turn(from: old.visit(with: levels), to: new.visit(with: levels))
+        }
     }
 
     // MARK: - Mutators
 
     /// Shows `path` at once, with nothing to slide from.
-    private func settle(on path: [Place]) {
+    private func settle(on path: [SetupPlace]) {
         levels = [Level(destination: nil)] + path.map { Level(destination: $0) }
         shown = path.count
     }
@@ -60,12 +61,12 @@ struct BrowserSetupPageStack<Position: Equatable, Place: Equatable, Page: View>:
     /// Slides from the pages `old` opened to the ones `new` opens. The pages
     /// both open stay where they are; the rest come in on the side the move
     /// goes toward, and the pages it leaves go once the slide ends.
-    private func turn(from old: [Place], to new: [Place]) {
+    private func turn(from old: [SetupPlace], to new: [SetupPlace]) {
         let kept = zip(old, new).prefix { $0 == $1 }.count
         let common = Array(levels.prefix(kept + 1))
         let leaving = Array(levels.dropFirst(kept + 1))
         let arriving = new.dropFirst(kept).map { Level(destination: $0) }
-        let goesBack = new.count < old.count && arriving.isEmpty || isGoingBack
+        let goesBack = new.count < old.count && arriving.isEmpty || cameBack
         guard !reduceMotion else {
             levels = common + arriving
             shown = levels.count - 1
@@ -94,23 +95,3 @@ struct BrowserSetupPageStack<Position: Equatable, Place: Equatable, Page: View>:
         }
     }
 }
-
-extension BrowserSetupPageStack where Position == SetupPlace, Place == SetupPlace {
-    // MARK: - Initializers
-
-    init(place: SetupPlace, cameBack: Bool, @ViewBuilder page: @escaping (SetupPlace?) -> Page) {
-        self.init(
-            position: place, places: { $0.visit(with: BrowserSetupPageLevels()) },
-            isGoingBack: cameBack, page: page)
-    }
-}
-
-#if os(iOS)
-    extension BrowserSetupPageStack where Position == [BrowserSetupDestination], Place == BrowserSetupDestination {
-        // MARK: - Initializers
-
-        init(path: [BrowserSetupDestination], isGoingBack: Bool, @ViewBuilder page: @escaping (Place?) -> Page) {
-            self.init(position: path, places: { $0 }, isGoingBack: isGoingBack, page: page)
-        }
-    }
-#endif
