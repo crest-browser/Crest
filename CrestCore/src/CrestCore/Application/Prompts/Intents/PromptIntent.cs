@@ -23,7 +23,7 @@ public abstract record PromptIntent(Guid PromptId) : Intent {
     /// through windows, changing nothing; `AnswerWindowPrompt` applies its
     /// answer itself, after its window check, and never routes it here.
     internal sealed override IReadOnlyList<Change> Route(CrestApp app) {
-        if (app.Device.Platform.AnswersPromptsOnlyThroughWindows) throw new Rejected(new PromptAnswerNeedsWindow(PromptId));
+        if (app.Device.Platform.Prompts.AnswersOnlyThroughWindows) throw new Rejected(new PromptAnswerNeedsWindow(PromptId));
         return app.Turn(changes => Apply(app, changes));
     }
 

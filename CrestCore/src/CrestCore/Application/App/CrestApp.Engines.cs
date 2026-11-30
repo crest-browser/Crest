@@ -46,7 +46,7 @@ public sealed partial class CrestApp {
         lock (gate) {
             engines.Unregister(engine);
             PublishEngines(Announce);
-            if (device.Platform.RefusesStrandedPagePrompts) {
+            if (device.Platform.Prompts.RefusesStrandedPagePrompts) {
                 var changes = new ChangeFeed();
                 prompts.Prune(changes, Issue);
                 foreach (var change in changes.Published) Announce(change);

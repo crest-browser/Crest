@@ -17,7 +17,7 @@ public sealed record AnswerPermission(Guid PromptId, bool Grants, bool Remembers
         var (prompt, permission) = prompts.Prompt<PermissionQuestion>(PromptId);
         if (prompts.Asking(prompt.PageId) is { } asking && prompts.Decision(asking.SpaceId, permission) is { Denies: true } blocked) {
             prompts.Settle(PromptId, changes);
-            var remembers = blocked.IsPersistent && (Grants || Remembers || !app.Device.Platform.HonorsOneTimePermissionDenials);
+            var remembers = blocked.IsPersistent && (Grants || Remembers || !app.Device.Platform.Prompts.HonorsOneTimeDenials);
             app.Issue(prompt.Engine, new SettlePermission(PromptId, Grants: false, remembers));
             return;
         }

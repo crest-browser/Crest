@@ -102,7 +102,7 @@ internal sealed class Prompts(Device device, Pages pages) {
                 continue;
             }
             if (prompt.Owner is not { } owner || !Stranded(prompt, owner, page)) continue;
-            if (!device.Platform.RefusesStrandedPagePrompts) {
+            if (!device.Platform.Prompts.RefusesStrandedPagePrompts) {
                 if (!owner.StillHolds(page)) waiting[id] = prompt with { Owner = PromptOwner.Of(page) };
                 continue;
             }

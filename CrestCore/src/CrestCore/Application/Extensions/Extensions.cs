@@ -223,7 +223,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// `CancelExtensionReview` reach `Review` and `Cancel` themselves and
     /// never come here.
     internal void RequireBare(Guid installId) {
-        if (device.Platform.AnswersPromptsOnlyThroughWindows) throw new Rejected(new ExtensionInstallNeedsReview(installId));
+        if (device.Platform.Prompts.AnswersOnlyThroughWindows) throw new Rejected(new ExtensionInstallNeedsReview(installId));
     }
 
     /// The install `installId` names while it runs, or null.

@@ -96,15 +96,11 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         downloadMarking: PromptLabel.MacQuarantine,
-        refusesStrandedPagePrompts: false,
-        answersPromptsOnlyThroughWindows: false,
         requiresDownloadDestinationFilename: false,
         answersDownloadDestinationsAcrossSpaces: false,
         requiresOwningWindowToCancelPromptedDownloads: false,
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
-        describesPermissionDismissal: false,
-        showsFullPermissionOrigins: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
@@ -114,7 +110,6 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: false,
         dragsSplitCards: true,
-        honorsOneTimePermissionDenials: false,
         prioritizesWaitingExtensionReviews: false,
         protectsEndedExtensionReviewSpaces: false,
         setup: new SetupRules(
@@ -122,7 +117,13 @@ public sealed class DevicePlatform {
             holdsFirstWindow: true,
             showsOverWindow: false,
             showcaseOpensStartPage: false,
-            supportsManualEntry: true));
+            supportsManualEntry: true),
+        prompts: new PromptRules(
+            refusesStrandedPagePrompts: false,
+            answersOnlyThroughWindows: false,
+            describesPermissionDismissal: false,
+            showsFullPermissionOrigins: false,
+            honorsOneTimeDenials: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -214,15 +215,11 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         downloadMarking: null,
-        refusesStrandedPagePrompts: false,
-        answersPromptsOnlyThroughWindows: false,
         requiresDownloadDestinationFilename: false,
         answersDownloadDestinationsAcrossSpaces: false,
         requiresOwningWindowToCancelPromptedDownloads: false,
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
-        describesPermissionDismissal: false,
-        showsFullPermissionOrigins: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
@@ -232,7 +229,6 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: true,
         dragsSplitCards: false,
-        honorsOneTimePermissionDenials: false,
         prioritizesWaitingExtensionReviews: false,
         protectsEndedExtensionReviewSpaces: false,
         setup: new SetupRules(
@@ -240,7 +236,13 @@ public sealed class DevicePlatform {
             holdsFirstWindow: false,
             showsOverWindow: false,
             showcaseOpensStartPage: true,
-            supportsManualEntry: false));
+            supportsManualEntry: false),
+        prompts: new PromptRules(
+            refusesStrandedPagePrompts: false,
+            answersOnlyThroughWindows: false,
+            describesPermissionDismissal: false,
+            showsFullPermissionOrigins: false,
+            honorsOneTimeDenials: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -330,15 +332,11 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         downloadMarking: PromptLabel.WindowsMarking,
-        refusesStrandedPagePrompts: true,
-        answersPromptsOnlyThroughWindows: true,
         requiresDownloadDestinationFilename: true,
         answersDownloadDestinationsAcrossSpaces: true,
         requiresOwningWindowToCancelPromptedDownloads: true,
         keepsEndedExtensionReviews: true,
         listsExtensionReviewsAcrossSpaces: true,
-        describesPermissionDismissal: true,
-        showsFullPermissionOrigins: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
@@ -348,7 +346,6 @@ public sealed class DevicePlatform {
         usesOptionKey: false,
         usesTouchGuide: false,
         dragsSplitCards: false,
-        honorsOneTimePermissionDenials: true,
         prioritizesWaitingExtensionReviews: true,
         protectsEndedExtensionReviewSpaces: true,
         setup: new SetupRules(
@@ -356,7 +353,13 @@ public sealed class DevicePlatform {
             holdsFirstWindow: true,
             showsOverWindow: true,
             showcaseOpensStartPage: false,
-            supportsManualEntry: true));
+            supportsManualEntry: true),
+        prompts: new PromptRules(
+            refusesStrandedPagePrompts: true,
+            answersOnlyThroughWindows: true,
+            describesPermissionDismissal: true,
+            showsFullPermissionOrigins: true,
+            honorsOneTimeDenials: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -815,6 +818,9 @@ public sealed class DevicePlatform {
     /// How first-run setup, the showcase and manual setup open.
     internal SetupRules Setup { get; }
 
+    /// How a platform owns page prompts and handles site permission requests.
+    internal PromptRules Prompts { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -834,40 +840,6 @@ public sealed class DevicePlatform {
     /// it as from the internet, and iPhone and iPad say nothing. The core's
     /// own rule, which no platform reads.
     internal PromptLabel? DownloadMarking { get; }
-
-    /// Whether a page's question that can no longer be answered where it was
-    /// asked is refused: once its page moves to another window or Space, the
-    /// engine still waiting hears the question's refusal; once the window it
-    /// belongs to closes while its page lives on, the same; and once its
-    /// engine's binding retires, it settles, since no engine waits. True on
-    /// Windows, whose questions belong to the window and Space that show them
-    /// (`WindowPromptQueue`). False on the Mac, iPhone and iPad, where a
-    /// question follows its page wherever it lives and waits as it always has:
-    /// `BrowserPage.dialogWindow` attaches it to the page's window wherever
-    /// that is (`CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift:52-55`),
-    /// and only the core's `PromptSettled` closes it
-    /// (`CrestShared/Application/BrowserPrompts/BrowserPromptDismissal.swift:3-7`).
-    /// The core's own rule, which no platform reads.
-    internal bool RefusesStrandedPagePrompts { get; }
-
-    /// Whether a question is answered only from the window that shows it,
-    /// and an extension installs only through a review a window shows: an
-    /// answer or a cancel that reaches the core bare, rather than inside
-    /// `AnswerWindowPrompt` or as `CancelExtensionReview`, is refused, and so
-    /// is `InstallExtension`, whose way in is `BeginExtensionReview`. True on
-    /// Windows, whose interface answers what its window's `WindowPromptQueue`
-    /// lists. False on the Mac, iPhone and iPad, which send the bare answers
-    /// and installs: `AnswerScriptDialog`
-    /// (`CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift:23`),
-    /// `AnswerAuthentication` and `AnswerPermission`
-    /// (`CrestShared/Infrastructure/Pages/PlatformPage+Prompts.swift:13,21,40-41`),
-    /// `AnswerDownloadApproval` (`CrestShared/Infrastructure/Downloads/DownloadPrompts.swift:101`),
-    /// `AnswerDownloadDestination`
-    /// (`CrestShared/Infrastructure/Downloads/BrowserDownloadDestinationChosen.swift:15`),
-    /// and `InstallExtension`, `AnswerExtensionInstall` and `CancelExtensionInstall`
-    /// (`CrestEngines/Chromium/Apple/Extensions/ChromiumExtensionStore.swift:592,637,682,695`).
-    /// The core's own rule, which no platform reads.
-    internal bool AnswersPromptsOnlyThroughWindows { get; }
 
     /// Whether a non-null download destination must end in a filename.
     /// True on Windows, where the shell answers with a path from its Save
@@ -896,21 +868,6 @@ public sealed class DevicePlatform {
     /// True on Windows, which reads the core's prompt queue. False on the Apple
     /// platforms, whose own presenters handle this. The core's own rule.
     internal bool ListsExtensionReviewsAcrossSpaces { get; }
-
-    /// Describes the denial that closes a waiting permission and marks Allow as prominent.
-    /// True on Windows, which reads the core's prompt queue. False on the Apple
-    /// platforms, whose own presenters handle this. The core's own rule.
-    internal bool DescribesPermissionDismissal { get; }
-
-    /// Whether the waiting permission shows the whole, cleaned origin within
-    /// SiteOrigin's bounds. True on Windows, whose panel wraps the address.
-    /// Apple presentations keep their own formatting. The core's own rule.
-    internal bool ShowsFullPermissionOrigins { get; }
-
-    /// Keeps an unremembered denial one-time even if a persistent block was
-    /// saved while the request waited. True on Windows, which uses a one-time
-    /// denial to dismiss its request. The core's own rule.
-    internal bool HonorsOneTimePermissionDenials { get; }
 
     /// Lists a review waiting on consent ahead of older reviews. True on
     /// Windows, whose presenter shows the first review the queue lists.
@@ -950,17 +907,17 @@ public sealed class DevicePlatform {
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
-        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
-        bool answersPromptsOnlyThroughWindows, bool requiresDownloadDestinationFilename,
+        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking,
+        bool requiresDownloadDestinationFilename,
         bool answersDownloadDestinationsAcrossSpaces, bool requiresOwningWindowToCancelPromptedDownloads,
-        bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces, bool describesPermissionDismissal,
-        bool showsFullPermissionOrigins,
+        bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
-        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards, bool honorsOneTimePermissionDenials,
+        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards,
         bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces,
-        SetupRules setup) {
+        SetupRules setup,
+        PromptRules prompts) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -1049,15 +1006,11 @@ public sealed class DevicePlatform {
         KeepsSplitProportions = keepsSplitProportions;
         this.signInScope = signInScope;
         DownloadMarking = downloadMarking;
-        RefusesStrandedPagePrompts = refusesStrandedPagePrompts;
-        AnswersPromptsOnlyThroughWindows = answersPromptsOnlyThroughWindows;
         RequiresDownloadDestinationFilename = requiresDownloadDestinationFilename;
         AnswersDownloadDestinationsAcrossSpaces = answersDownloadDestinationsAcrossSpaces;
         RequiresOwningWindowToCancelPromptedDownloads = requiresOwningWindowToCancelPromptedDownloads;
         KeepsEndedExtensionReviews = keepsEndedExtensionReviews;
         ListsExtensionReviewsAcrossSpaces = listsExtensionReviewsAcrossSpaces;
-        DescribesPermissionDismissal = describesPermissionDismissal;
-        ShowsFullPermissionOrigins = showsFullPermissionOrigins;
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;
@@ -1067,10 +1020,10 @@ public sealed class DevicePlatform {
         UsesOptionKey = usesOptionKey;
         UsesTouchGuide = usesTouchGuide;
         DragsSplitCards = dragsSplitCards;
-        HonorsOneTimePermissionDenials = honorsOneTimePermissionDenials;
         PrioritizesWaitingExtensionReviews = prioritizesWaitingExtensionReviews;
         ProtectsEndedExtensionReviewSpaces = protectsEndedExtensionReviewSpaces;
         Setup = setup;
+        Prompts = prompts;
     }
 
     #endregion
