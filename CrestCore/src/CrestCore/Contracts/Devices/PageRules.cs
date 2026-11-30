@@ -1,0 +1,55 @@
+namespace CrestCore.Contracts;
+
+/// Which page settings and behaviors the platform supports.
+internal sealed class PageRules {
+    #region Variables
+
+    /// Whether the platform translates whole pages through the system's own
+    /// translation, with rules for each language. The core's own rule, which
+    /// no platform reads.
+    internal bool SupportsTranslation { get; }
+
+    /// Whether Crest checks spelling as a person types in pages, by their
+    /// choice. The core's own rule, which no platform reads.
+    internal bool SupportsSpellChecking { get; }
+
+    /// Whether Crest floats a playing video in a picture-in-picture window of
+    /// its own, which wears the window border and opens when the person
+    /// leaves the video's tab, the app or Crest's desktop. The core's own
+    /// rule, which no platform reads.
+    internal bool SupportsPictureInPictureWindow { get; }
+
+    /// Whether Feature Flags offers the WebKit performance settings (background
+    /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
+    /// does when WebKit is the default engine. The core's own rule, which no
+    /// platform reads.
+    internal bool SupportsPerformanceSettings { get; }
+
+    /// Whether every page starts at the zoom the person chose for this device,
+    /// as on the Mac and iPhone and iPad
+    /// (BrowserDefaultPageZoomSettingsSection.swift:24-43). Windows opens
+    /// pages at the engine's own zoom: neither its shell nor its interface
+    /// reads the default when a page opens. The core's own rule, which no
+    /// platform reads.
+    internal bool StartsAtDefaultZoom { get; }
+
+    #endregion
+
+    #region Constructors
+
+    /// Sets the rules for one platform.
+    internal PageRules(
+        bool supportsTranslation,
+        bool supportsSpellChecking,
+        bool supportsPictureInPictureWindow,
+        bool supportsPerformanceSettings,
+        bool startsAtDefaultZoom) {
+        SupportsTranslation = supportsTranslation;
+        SupportsSpellChecking = supportsSpellChecking;
+        SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
+        SupportsPerformanceSettings = supportsPerformanceSettings;
+        StartsAtDefaultZoom = startsAtDefaultZoom;
+    }
+
+    #endregion
+}

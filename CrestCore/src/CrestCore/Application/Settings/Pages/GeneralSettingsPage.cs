@@ -12,7 +12,7 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
     /// Pages translate through the system's own translation, and only on an
     /// engine that translates.
     private static readonly Func<SettingsPageContext, bool> Translates = context =>
-        context.Platform.SupportsPageTranslation && context.Offers(EngineCapability.Translation);
+        context.Platform.Pages.SupportsTranslation && context.Offers(EngineCapability.Translation);
 
     /// A page translates without being asked only where the system can.
     private static readonly Func<SettingsPageContext, bool> TranslatesAutomatically = context =>
@@ -51,7 +51,7 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
             footnotes: [SettingsFootnote.TranslationLanguagesInSystemSettings, SettingsFootnote.TranslationLanguagesInTranslateApp],
             offered: context => TranslatesAutomatically(context) && context.Preferences.AutomaticallyTranslates),
         new(SettingsSection.Webpages, [new SwitchRowDescription(SettingsItem.ChecksSpelling, AppPreferenceSwitch.ChecksSpelling)],
-            footnotes: [SettingsFootnote.SpellingAppliesAfterRestart], offered: context => context.Platform.SupportsSpellChecking),
+            footnotes: [SettingsFootnote.SpellingAppliesAfterRestart], offered: context => context.Platform.Pages.SupportsSpellChecking),
         new(SettingsSection.PictureInPicture, [
             new SurfaceRowDescription(SettingsItem.PictureInPicturePreview, SettingsSurface.PictureInPicturePreview),
             new SwitchRowDescription(SettingsItem.ShowsPictureInPictureBorder, AppearanceSwitch.ShowsPictureInPictureBorder),
@@ -61,7 +61,7 @@ internal sealed class GeneralSettingsPage() : SettingsPageDescription(Sections) 
             new SwitchRowDescription(SettingsItem.FloatsVideoOnDesktopSwitch, AppPreferenceSwitch.FloatsVideoOnDesktopSwitch),
             new SwitchRowDescription(SettingsItem.FloatsMutedVideo, AppPreferenceSwitch.FloatsMutedVideo),
             new SwitchRowDescription(SettingsItem.RedocksVideoOnFocus, AppPreferenceSwitch.RedocksVideoOnFocus)
-        ], offered: context => context.Platform.SupportsPictureInPictureWindow),
+        ], offered: context => context.Platform.Pages.SupportsPictureInPictureWindow),
         new(SettingsSection.Developer, [
             new SwitchRowDescription(SettingsItem.AutomaticallyShowsDeveloperToolbar, AppPreferenceSwitch.AutomaticallyShowsDeveloperToolbar)
         ], footnotes: [SettingsFootnote.LocalPages], offered: context => context.Platform.SupportsDeveloperToolbar),

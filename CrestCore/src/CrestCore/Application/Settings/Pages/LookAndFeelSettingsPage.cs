@@ -122,7 +122,7 @@ internal sealed class LookAndFeelSettingsPage() : SettingsPageDescription(Sectio
         ], offersReset: true),
         new(SettingsSection.HoverPreviews, PreviewRows, offered: context => !context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
         new(SettingsSection.HoldPreviews, PreviewRows, offered: context => context.Platform.Sidebar.HoldsToPreviewTabs, offersReset: true),
-        new(SettingsSection.Page, [DefaultPageZoom()], offered: context => context.Platform.StartsPagesAtDefaultZoom,
+        new(SettingsSection.Page, [DefaultPageZoom()], offered: context => context.Platform.Pages.StartsAtDefaultZoom,
             offersReset: true),
         new(SettingsSection.AppIcon, [new SurfaceRowDescription(SettingsItem.AppIcon, SettingsSurface.AppIcon)],
             offered: context => context.Platform.Appearance.ChangesAppIcon),

@@ -13,7 +13,7 @@ internal sealed class FeatureFlagsSettingsPage() : SettingsPageDescription(Secti
 
     /// Whether the platform and its default engine expose WebKit's performance settings.
     private static readonly Func<SettingsPageContext, bool> OffersPerformance = context =>
-        context.Platform.SupportsPagePerformanceSettings && (context.DefaultEngine?.SupportsPagePerformanceSettings ?? false);
+        context.Platform.Pages.SupportsPerformanceSettings && (context.DefaultEngine?.SupportsPagePerformanceSettings ?? false);
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [
         new(SettingsSection.Performance, [

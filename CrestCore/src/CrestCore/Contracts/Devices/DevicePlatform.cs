@@ -55,15 +55,10 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: true,
         listsSpacesInSettings: true,
         supportsStartingOnNewTab: false,
-        supportsPageTranslation: true,
-        supportsSpellChecking: true,
-        supportsPictureInPictureWindow: true,
         supportsQuitConfirmation: true,
         hasCommandKey: true,
         supportsDataPortability: true,
         supportsEditingSearchProviders: true,
-        supportsPagePerformanceSettings: true,
-        startsPagesAtDefaultZoom: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
@@ -131,7 +126,13 @@ public sealed class DevicePlatform {
         palette: new PaletteRules(
             supportsPasteAndGo: true,
             offersQuickWindowOpening: true,
-            offersSplitOpening: true));
+            offersSplitOpening: true),
+        pages: new PageRules(
+            supportsTranslation: true,
+            supportsSpellChecking: true,
+            supportsPictureInPictureWindow: true,
+            supportsPerformanceSettings: true,
+            startsAtDefaultZoom: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -182,15 +183,10 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: false,
         listsSpacesInSettings: false,
         supportsStartingOnNewTab: true,
-        supportsPageTranslation: true,
-        supportsSpellChecking: false,
-        supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
         hasCommandKey: true,
         supportsDataPortability: true,
         supportsEditingSearchProviders: true,
-        supportsPagePerformanceSettings: false,
-        startsPagesAtDefaultZoom: true,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
@@ -258,7 +254,13 @@ public sealed class DevicePlatform {
         palette: new PaletteRules(
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
-            offersSplitOpening: false));
+            offersSplitOpening: false),
+        pages: new PageRules(
+            supportsTranslation: true,
+            supportsSpellChecking: false,
+            supportsPictureInPictureWindow: false,
+            supportsPerformanceSettings: false,
+            startsAtDefaultZoom: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -307,15 +309,10 @@ public sealed class DevicePlatform {
         supportsFeatureFlags: true,
         listsSpacesInSettings: true,
         supportsStartingOnNewTab: false,
-        supportsPageTranslation: false,
-        supportsSpellChecking: false,
-        supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
         hasCommandKey: false,
         supportsDataPortability: false,
         supportsEditingSearchProviders: false,
-        supportsPagePerformanceSettings: false,
-        startsPagesAtDefaultZoom: false,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
@@ -383,7 +380,13 @@ public sealed class DevicePlatform {
         palette: new PaletteRules(
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
-            offersSplitOpening: true));
+            offersSplitOpening: true),
+        pages: new PageRules(
+            supportsTranslation: false,
+            supportsSpellChecking: false,
+            supportsPictureInPictureWindow: false,
+            supportsPerformanceSettings: false,
+            startsAtDefaultZoom: false));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -536,21 +539,6 @@ public sealed class DevicePlatform {
     /// Crest last quit. The core's own rule, which no platform reads.
     internal bool SupportsStartingOnNewTab { get; }
 
-    /// Whether the platform translates whole pages through the system's own
-    /// translation, with rules for each language. The core's own rule, which
-    /// no platform reads.
-    internal bool SupportsPageTranslation { get; }
-
-    /// Whether Crest checks spelling as a person types in pages, by their
-    /// choice. The core's own rule, which no platform reads.
-    internal bool SupportsSpellChecking { get; }
-
-    /// Whether Crest floats a playing video in a picture-in-picture window of
-    /// its own, which wears the window border and opens when the person
-    /// leaves the video's tab, the app or Crest's desktop. The core's own
-    /// rule, which no platform reads.
-    internal bool SupportsPictureInPictureWindow { get; }
-
     /// Whether quitting from the keyboard or the Quit menu item can ask first.
     /// The core's own rule, which no platform reads.
     internal bool SupportsQuitConfirmation { get; }
@@ -569,20 +557,6 @@ public sealed class DevicePlatform {
     /// shortcuts and options and edited, with the ways to add one and to
     /// restore the built-ins. The core's own rule, which no platform reads.
     internal bool SupportsEditingSearchProviders { get; }
-
-    /// Whether Feature Flags offers the WebKit performance settings (background
-    /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
-    /// does when WebKit is the default engine. The core's own rule, which no
-    /// platform reads.
-    internal bool SupportsPagePerformanceSettings { get; }
-
-    /// Whether every page starts at the zoom the person chose for this device,
-    /// as on the Mac and iPhone and iPad
-    /// (BrowserDefaultPageZoomSettingsSection.swift:24-43). Windows opens
-    /// pages at the engine's own zoom: neither its shell nor its interface
-    /// reads the default when a page opens. The core's own rule, which no
-    /// platform reads.
-    internal bool StartsPagesAtDefaultZoom { get; }
 
     /// Whether the Privacy page lists what the operating system lets Crest
     /// reach, each with the way to ask for it or open the system's settings,
@@ -663,6 +637,9 @@ public sealed class DevicePlatform {
     /// What the command palette accepts and where it opens addresses.
     internal PaletteRules Palette { get; }
 
+    /// Which page settings and behaviors the platform supports.
+    internal PageRules Pages { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -695,12 +672,10 @@ public sealed class DevicePlatform {
         bool supportsPageQrCode, bool supportsExtensionPopupCycling, bool supportsExtensionSidePanels,
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
-        bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
         bool supportsQuitConfirmation,
         bool hasCommandKey,
         bool supportsDataPortability, bool supportsEditingSearchProviders,
-        bool supportsPagePerformanceSettings,
-        bool startsPagesAtDefaultZoom, bool publishesSiteControlDocuments,
+        bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -714,7 +689,8 @@ public sealed class DevicePlatform {
         SidebarRules sidebar,
         TabRules tabs,
         PeekRules peek,
-        PaletteRules palette) {
+        PaletteRules palette,
+        PageRules pages) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -758,15 +734,10 @@ public sealed class DevicePlatform {
         SupportsFeatureFlags = supportsFeatureFlags;
         ListsSpacesInSettings = listsSpacesInSettings;
         SupportsStartingOnNewTab = supportsStartingOnNewTab;
-        SupportsPageTranslation = supportsPageTranslation;
-        SupportsSpellChecking = supportsSpellChecking;
-        SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsQuitConfirmation = supportsQuitConfirmation;
         HasCommandKey = hasCommandKey;
         SupportsDataPortability = supportsDataPortability;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
-        SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
-        StartsPagesAtDefaultZoom = startsPagesAtDefaultZoom;
         this.forcesSetup = forcesSetup;
         releaseLimits = new Dictionary<MemoryPressureLevel, Func<int, int>> {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
@@ -788,6 +759,7 @@ public sealed class DevicePlatform {
         Tabs = tabs;
         Peek = peek;
         Palette = palette;
+        Pages = pages;
     }
 
     #endregion
