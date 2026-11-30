@@ -15,7 +15,7 @@
     const fade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
 </script>
 
-{#each questions.view ? [questions.view] : [] as view (view.key)}
+{#each questions.view ? [questions.view] : [] as view (questions.presentationKey)}
     <div
         class="sheet-backdrop"
         in:presence={{ pose: { opacity: 0 }, timing: fade }}

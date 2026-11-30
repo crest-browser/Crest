@@ -43,6 +43,7 @@ export class QuestionSheetModel {
 
     private readonly first: SheetQuestion;
     private readonly questions: WindowQuestions;
+    private readonly presentation: object;
     private readonly gesture = new PointerPress();
     private sheet: HTMLElement | null = null;
     private returnsFocusTo: HTMLElement | null = null;
@@ -65,7 +66,7 @@ export class QuestionSheetModel {
 
     /** Whether the sheet is the window's question now, rather than one going away. */
     public get isAsked(): boolean {
-        return this.questions.current?.key === this.first.key;
+        return this.questions.presentationKey === this.presentation && this.questions.current?.key === this.first.key;
     }
 
     /** The question as the window words it now, or as it was asked once it is going away. */
@@ -87,6 +88,7 @@ export class QuestionSheetModel {
     public constructor(question: SheetQuestion, questions: WindowQuestions) {
         this.first = question;
         this.questions = questions;
+        this.presentation = questions.presentationKey;
         const id = ++QuestionSheetModel.shown;
         this.titleId = `crest-question-${id}-title`;
         this.messageId = `crest-question-${id}-message`;

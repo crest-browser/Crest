@@ -4933,6 +4933,26 @@ class SceneCatalog {
                 if (await page.evaluate(`[...document.querySelectorAll("input")].some((input) => input.value.includes("crest-marker"))`))
                     throw new Error("A withdrawn sign-in left what was typed on screen.");
             }),
+            new Scene("prompt-ownership-local-interruption", ColorScheme.light, async (page) => {
+                const id = await raise(page, "signIn", url);
+                await this.waitForPromptSurface(page, sheet);
+                await page.type("crest-marker-user");
+                await page.press(KeySpec.tab);
+                await page.type("crest-marker-secret");
+                await page.callInSession(`(session) => {
+                    const fixture = globalThis.crestPromptSnapshotFixture;
+                    const fields = [...document.querySelectorAll(".sheet input")];
+                    fixture.interruptSheet(session);
+                    if (fields.some((field) => field.value.includes("crest-marker")))
+                        throw new Error("The outgoing question still holds typed fields.");
+                    fixture.resumeSheet(session);
+                }`);
+                await this.waitForPromptSurface(page, sheet);
+                if (await page.evaluate(`[...document.querySelectorAll(".sheet input")].some((field) => field.value)`))
+                    throw new Error("The returning sign-in kept typed fields.");
+                await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(id)})`));
+                await gone(page, sheet);
+            }),
             new Scene("prompt-keys-return-unarmed", ColorScheme.light, async (page) => {
                 const id = await raise(page, "confirm", url);
                 await page.waitForSelector(`${sheet} button[data-default]`);

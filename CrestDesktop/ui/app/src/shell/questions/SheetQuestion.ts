@@ -43,4 +43,11 @@ export abstract class SheetQuestion {
     public abstract answerReturn(sheet: QuestionSheetModel, event: KeyboardEvent): void;
 
     // #endregion
+
+    // #region Actions - Ownership
+
+    /** Releases anything entered when this question no longer owns the sheet. */
+    public putAway(): void {}
+
+    // #endregion
 }

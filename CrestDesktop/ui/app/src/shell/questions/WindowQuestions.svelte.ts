@@ -1,3 +1,5 @@
+import { untrack } from "svelte";
+
 import type { Session } from "../../boot";
 import type { QuestionView } from "./QuestionView";
 import type { SheetQuestion } from "./SheetQuestion";
@@ -37,6 +39,13 @@ export class WindowQuestions {
     private asked = $state.raw<WindowQuestion | null>(null);
     private prompted = $state.raw<PromptedQuestions | null>(null);
     private readonly shown: QuestionView | null;
+    private holder: SheetQuestion | null = null;
+    private presentation = $state.raw<object>({});
+
+    /** The current appearance's identity, including when the same prompt returns. */
+    public get presentationKey(): object {
+        return this.presentation;
+    }
 
     /** The question the sheet shows, or null while none waits or the one asked no longer applies. */
     public get current(): SheetQuestion | null {
@@ -58,6 +67,10 @@ export class WindowQuestions {
     public constructor(session: Session) {
         this.shown = $derived(this.current?.view(this) ?? null);
         WindowQuestions.windows.set(session, this);
+        $effect.pre(() => {
+            const next = this.current;
+            untrack(() => this.transfer(next));
+        });
     }
 
     // #endregion
@@ -80,6 +93,7 @@ export class WindowQuestions {
 
     /** Shows `question`, in place of any question showing. */
     public ask(question: WindowQuestion): void {
+        this.transfer(question);
         this.asked = question;
     }
 
@@ -97,6 +111,19 @@ export class WindowQuestions {
         if (!asked || asked !== question) return;
         this.asked = null;
         asked.cancel();
+    }
+
+    // #endregion
+
+    // #region Actions - Ownership
+
+    /** Clears the previous question before the view can start its outro. */
+    private transfer(next: SheetQuestion | null): void {
+        if (this.holder?.key !== next?.key) {
+            this.holder?.putAway();
+            this.presentation = {};
+        }
+        this.holder = next;
     }
 
     // #endregion

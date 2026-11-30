@@ -48,4 +48,13 @@ export abstract class PromptQuestion extends ChoiceQuestion {
     }
 
     // #endregion
+
+    // #region Actions - Ownership
+
+    /** Empties the fields before the question's outgoing sheet starts to animate. */
+    public override putAway(): void {
+        this.form.clear();
+    }
+
+    // #endregion
 }

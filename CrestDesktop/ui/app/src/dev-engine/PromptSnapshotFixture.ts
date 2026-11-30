@@ -27,6 +27,7 @@ import {
     type SettlePermission,
     type SettleScriptDialog,
     SitePermission,
+    ShowSpace,
     StoreInstallRequested,
     StoreRemovalRequested,
 } from "@crest/contracts";
@@ -34,6 +35,8 @@ import type { EngineBindingHandler, RegisteredEngine } from "@crest/core-client"
 
 import type { Session } from "../boot";
 import { extensions } from "../extensions";
+import { IntentQuestion } from "../shell/questions/IntentQuestion";
+import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import type { DevEngine } from "./DevEngine";
 
 // #region Types
@@ -451,6 +454,33 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     /** Begins the same review Settings starts, for the Space its row names. */
     public settingsInstall(session: Session, spaceId: string, extensionId: string): Promise<void> {
         return extensions.install(session, extensionId, spaceId, []);
+    }
+
+    /** Puts a local question over a typed prompt, without committing an intent. */
+    public interruptSheet(session: Session): void {
+        const { core, windowId } = session;
+        const spaceId = core.state.windows.get(windowId)?.shownSpaceId;
+        if (!spaceId) throw new Error("The window has no Space.");
+        const intent = ShowSpace({ windowId, spaceId });
+        WindowQuestions.of(session)?.ask(
+            new IntentQuestion(
+                session,
+                {
+                    title: "Local question",
+                    message: "",
+                    confirmTitle: "OK",
+                    isDestructive: false,
+                },
+                intent,
+            ),
+        );
+    }
+
+    /** Cancels the local question while the page prompt's outro is still running. */
+    public resumeSheet(session: Session): void {
+        const questions = WindowQuestions.of(session);
+        const question = questions?.current;
+        if (question instanceof IntentQuestion) questions?.cancel(question);
     }
 
     /** Withdraws a permission request the fixture no longer needs. */
