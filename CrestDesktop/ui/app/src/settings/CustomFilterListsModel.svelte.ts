@@ -24,7 +24,7 @@ import type { Session } from "../Session";
 export class CustomFilterListsModel implements CustomFilterListCheckVisitor<boolean> {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     // #endregion
 

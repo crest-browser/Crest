@@ -56,7 +56,7 @@ export class SplitDividerModel {
     public constructor(draft: SplitDividerDraft, source: SplitDividerSource) {
         this.draft = draft;
         this.source = source;
-        this.text = new TextFormat();
+        this.text = TextFormat.shared;
         this.shownTransition = source.transition;
 
         // A divider that leaves fades on the row's motion as it last stood with it.

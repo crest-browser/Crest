@@ -28,7 +28,7 @@ export class SpaceAccess {
     ]);
 
     /** The access ledger shared by this window's Space surfaces. */
-    public static readonly shared = new SpaceAccess(new TextFormat());
+    public static readonly shared = new SpaceAccess(TextFormat.shared);
 
     // #endregion
 

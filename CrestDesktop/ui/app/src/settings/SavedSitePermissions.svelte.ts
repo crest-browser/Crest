@@ -21,7 +21,7 @@ import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 export class SavedSitePermissions {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     /** Whether a window of this session asked the core to publish the saved choices, which it then keeps doing. */
     private static asked = false;

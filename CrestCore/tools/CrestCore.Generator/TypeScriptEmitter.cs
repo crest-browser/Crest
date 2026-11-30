@@ -91,7 +91,7 @@ internal static class TypeScriptEmitter {
 
         code.Append("\n// Codec\n");
         if (usesTextFormat) {
-            code.Append("\nconst textFormat = new TextFormat();\n");
+            code.Append("\nconst textFormat = TextFormat.shared;\n");
         }
         EmitPluralTables(code, pluralAccessors, resolvedCatalog);
         foreach (var root in schema.Roots) {

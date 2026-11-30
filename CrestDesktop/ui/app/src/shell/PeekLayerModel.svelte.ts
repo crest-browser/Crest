@@ -46,7 +46,7 @@ export interface PeekLayerProps {
 export class PeekLayerModel {
     // #region Static Variables
 
-    private static readonly text = new TextFormat();
+    private static readonly text = TextFormat.shared;
 
     // #endregion
 

@@ -19,7 +19,7 @@ export class BlockingSitesModel {
 
     /** How many sites the section lists before it offers a field that finds one. */
     private static readonly searchableCount = 10;
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
     /** The port each scheme takes when an address names none, which a site's name leaves out. */
     private static readonly defaultPorts: Readonly<Record<string, number>> = { http: 80, https: 443 };
 

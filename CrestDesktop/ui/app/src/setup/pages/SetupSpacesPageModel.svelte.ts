@@ -22,7 +22,7 @@ import type { SetupWindowModel } from "../SetupWindowModel.svelte";
 export class SetupSpacesPageModel {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     // #endregion
 

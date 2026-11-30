@@ -70,7 +70,7 @@ export class ExtensionTabModel {
         this.lastList = session.core.state.installedExtensions.get(space.profileId);
         this.copying = $state.raw(null);
         this.order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-        this.text = new TextFormat();
+        this.text = TextFormat.shared;
         this.readRevision = new FollowedStore(
             (changed) => ExtensionStore.shared.subscribe(changed),
             () => ExtensionStore.shared.revision,

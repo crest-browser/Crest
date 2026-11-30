@@ -28689,7 +28689,7 @@ export type WorkspaceIntent =
 
 // Codec
 
-const textFormat = new TextFormat();
+const textFormat = TextFormat.shared;
 
 const extensionReviewLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
     16: Object.freeze({ other: "Installed in %lld additional Spaces." }),

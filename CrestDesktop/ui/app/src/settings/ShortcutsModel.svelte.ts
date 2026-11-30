@@ -46,7 +46,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     /** Timing for the validation warning fade, matching Motion's gentle ease. */
     public static readonly warningFade = { duration: 0.3, ease: [0.25, 0.1, 0.35, 1] } as const;
     private static readonly emptyGlyph = "—";
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     // #endregion
 

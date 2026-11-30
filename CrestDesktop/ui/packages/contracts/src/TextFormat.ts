@@ -53,6 +53,9 @@ export class TextFormat {
     private static readonly secondsPerMinute = 60;
     private static readonly secondsPerHour = 3600;
 
+    /** The interface's formatter for the host locale. */
+    public static readonly shared = new TextFormat();
+
     // #endregion
 
     // #region Variables

@@ -43,7 +43,7 @@ export class PracticeWindowModel {
     /** The practice window's focus, which it never has: the browser window that holds it does. */
     private static readonly focus = { isFocused: false } as const;
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     /** The Mac's CrestBrandPalette coral, the practice's split ring. */
     public static readonly coral: BrandColor = {

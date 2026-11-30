@@ -42,7 +42,7 @@ interface WebsiteDataListing {
 export class WebsiteDataList implements SettingsRequest {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     /** What a site's Remove clears: what each site keeps. */
     private static readonly bySite = BrowsingDataCategory.all.filter((category) => category.clearsBySite);

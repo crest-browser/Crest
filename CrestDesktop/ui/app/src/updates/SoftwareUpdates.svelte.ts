@@ -70,7 +70,7 @@ export class SoftwareUpdates {
     /** The platform whose update rules the core applies. */
     private static readonly platform = DevicePlatform.windows;
     /** Formats the core's notice for an offered update. */
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     /** Software updates shared by the window and Settings. */
     public static readonly shared = new SoftwareUpdates();

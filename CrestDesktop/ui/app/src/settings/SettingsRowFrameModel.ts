@@ -17,7 +17,7 @@ import { SettingsResetLine } from "./SettingsResetLine";
 export class SettingsRowFrameModel {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     // #endregion
 

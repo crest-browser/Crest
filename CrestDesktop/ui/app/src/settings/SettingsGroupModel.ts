@@ -26,7 +26,7 @@ export interface SettingsGroupRow {
 export class SettingsGroupModel {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     // #endregion
 

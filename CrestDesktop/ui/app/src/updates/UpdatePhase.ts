@@ -11,7 +11,7 @@ import type { UpdateRelease } from "./Appcast";
 export class UpdatePhase {
     // #region Static Variables
 
-    private static readonly textFormat = new TextFormat();
+    private static readonly textFormat = TextFormat.shared;
 
     /** The whole of a download, which `progress` is a fraction of. */
     public static readonly progressMaximum = 1;

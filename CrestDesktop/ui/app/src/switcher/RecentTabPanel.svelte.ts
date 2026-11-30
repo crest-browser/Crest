@@ -47,7 +47,7 @@ export class RecentTabPanel implements SwitcherControls {
         titleRowHeight: 24,
         windowMargin: 16,
     } as const;
-    private static readonly text = new TextFormat();
+    private static readonly text = TextFormat.shared;
     private static readonly digit = /^[1-5]$/;
 
     // #endregion

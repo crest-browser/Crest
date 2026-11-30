@@ -72,7 +72,7 @@ export class ExtensionCopyModel {
     public constructor(tab: ExtensionTabModel, item: InstalledExtension) {
         this.tab = tab;
         this.item = item;
-        this.text = new TextFormat();
+        this.text = TextFormat.shared;
         this.question = ExtensionCopyDestinations({
             spaceId: tab.space.id,
             engine: EngineKind.chromium,

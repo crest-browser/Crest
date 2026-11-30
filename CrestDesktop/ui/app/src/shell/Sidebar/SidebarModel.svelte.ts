@@ -274,7 +274,7 @@ export class SidebarModel implements SidebarPageHost {
         this.owner = owner;
         this.menus = menus;
         this.source = source;
-        this.text = new TextFormat();
+        this.text = TextFormat.shared;
         this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, PageStills.shared);
         this.input = new SidebarInput(session, owner, menus, browsing);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));

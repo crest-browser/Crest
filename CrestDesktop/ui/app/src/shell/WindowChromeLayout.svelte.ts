@@ -36,7 +36,7 @@ export class WindowChromeLayout {
     // #region Static Variables
 
     /** Formats the split card's accessibility label. */
-    private static readonly text = new TextFormat();
+    private static readonly text = TextFormat.shared;
 
     // #endregion
 

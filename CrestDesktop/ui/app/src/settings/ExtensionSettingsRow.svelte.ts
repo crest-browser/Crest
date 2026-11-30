@@ -44,7 +44,7 @@ export class ExtensionSettingsRow {
     public constructor(tab: ExtensionTabModel, props: { readonly item: InstalledExtension }) {
         this.tab = tab;
         this.props = props;
-        this.text = new TextFormat();
+        this.text = TextFormat.shared;
         this.open = $state(false);
         this.artwork = $state.raw(this.address());
         $effect(() => {
