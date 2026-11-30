@@ -10,7 +10,7 @@ import type {
 } from "@crest/contracts";
 
 import type { Session } from "../../Session";
-import { spaceAccess } from "../../spaces/SpaceAccess";
+import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -51,7 +51,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     /** Whether the Space this address belongs to is currently locked. */
     public readonly shownLocked = $derived.by(() => {
         this.session.coreVersion;
-        return spaceAccess.isLocked(this.session.core, this.source.space);
+        return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
     });
 
     /** The live or error-document page eligible for Site Controls, or null when locked. */

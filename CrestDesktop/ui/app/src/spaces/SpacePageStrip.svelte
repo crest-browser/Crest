@@ -1,7 +1,7 @@
 <script lang="ts">
-    import { spacePager } from "./SpacePager";
+    import { SpacePager } from "./SpacePager";
     import { SpacePageStripModel, type SpacePageStripProps } from "./SpacePageStripModel.svelte";
-    import { touchpadPhases } from "./TouchpadPhases";
+    import { TouchpadPhases } from "./TouchpadPhases";
 
     const props: SpacePageStripProps = $props();
     const model = new SpacePageStripModel(
@@ -10,8 +10,8 @@
                 return props;
             },
         },
-        spacePager,
-        touchpadPhases,
+        SpacePager.shared,
+        TouchpadPhases.shared,
     );
 </script>
 

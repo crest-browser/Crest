@@ -9,7 +9,7 @@ import {
 import type { ShellTransport } from "@crest/core-client";
 
 import type { Session } from "./Session";
-import { unlockSpace } from "./spaces/space-access";
+import { SpaceAccess } from "./spaces/SpaceAccess";
 
 // #region Types
 
@@ -167,7 +167,7 @@ export class ExternalOpening {
     private async unlocked(spaceId: string): Promise<boolean> {
         const { session } = this;
         const space = session.core.state.workspaces.get(session.workspaceId)?.spaces.get(spaceId);
-        return !!space && (await unlockSpace(session, space));
+        return !!space && (await SpaceAccess.shared.unlockSpace(session, space));
     }
 
     /** The tab `windowId` shows in `spaceId`, which a new tab there follows. */

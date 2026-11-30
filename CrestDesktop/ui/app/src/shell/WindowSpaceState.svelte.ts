@@ -13,10 +13,9 @@ import { CoreRejection } from "@crest/core-client";
 import { ExternalOpening } from "../ExternalOpening";
 import type { Session } from "../Session";
 import { pageStills } from "../spaces/PageStills";
-import { isLocked } from "../spaces/space-access";
-import { spacePager } from "../spaces/space-pager";
-import { spaceAccess } from "../spaces/SpaceAccess";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { SpaceNavigation } from "../spaces/SpaceNavigation";
+import { SpacePager } from "../spaces/SpacePager";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { SpaceCards } from "./SpaceCards";
@@ -129,7 +128,7 @@ export class WindowSpaceState {
 
     /** Whether the current Space must be unlocked before it shows its cards. */
     public readonly shownSpaceLocked = $derived(
-        (this.session.coreVersion, !!this.space && isLocked(this.session.core, this.space)),
+        (this.session.coreVersion, !!this.space && SpaceAccess.shared.isLocked(this.session.core, this.space)),
     );
     /** Whether this is a private window. */
     public readonly isPrivate = $derived(this.workspace?.kind.isPrivate ?? false);
@@ -162,17 +161,17 @@ export class WindowSpaceState {
         $effect(() => untrack(() => ExternalOpening.hear(this.session)));
 
         // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
-        const spaceNavigation = new SpaceNavigation(opened, spacePager, pageStills);
+        const spaceNavigation = new SpaceNavigation(opened, SpacePager.shared, pageStills);
         $effect(() => {
             const ids = this.spaceIds;
             const shownId = this.shownSpaceId;
             if (shownId === null) return;
-            untrack(() => spacePager.update(ids.split(","), shownId, spaceNavigation));
+            untrack(() => SpacePager.shared.update(ids.split(","), shownId, spaceNavigation));
         });
         // A Space whose deletion the last launch began goes now, as the Mac's window carries it on.
         $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
         // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
-        $effect(() => untrack(() => spaceAccess.lockWhenCrestInactive(this.session)));
+        $effect(() => untrack(() => SpaceAccess.shared.lockWhenCrestInactive(this.session)));
         // What the page card shows is the core's answer for the shown tab. A tab
         // whose surface is a page and that has none restores itself, as the Mac's
         // window restores the tab it shows.
@@ -264,7 +263,7 @@ export class WindowSpaceState {
 
     /** Whether the Space must show its lock screen. */
     public isLocked(space: SpaceState): boolean {
-        return (this.session.coreVersion, isLocked(this.session.core, space));
+        return (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, space));
     }
 
     /** The live web page shown for this tab, if it has one. */

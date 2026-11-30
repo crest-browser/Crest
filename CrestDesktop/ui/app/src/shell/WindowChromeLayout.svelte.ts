@@ -15,7 +15,7 @@ import { PresentationPickup } from "../animation/PresentationPickup";
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
-import { spacePager } from "../spaces/space-pager";
+import { SpacePager } from "../spaces/SpacePager";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
@@ -140,7 +140,7 @@ export class WindowChromeLayout {
         this.sidebarMorph = windowSidebar.morph;
         const layout = this;
         new ChromeLook(
-            spacePager,
+            SpacePager.shared,
             {
                 get element() {
                     return layout.windowRoot;

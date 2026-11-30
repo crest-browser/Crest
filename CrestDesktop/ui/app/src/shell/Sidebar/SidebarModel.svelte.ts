@@ -23,9 +23,9 @@ import type { Browsing } from "../../core/Browsing";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
 import { pageStills } from "../../spaces/PageStills";
-import { spaceAccess } from "../../spaces/SpaceAccess";
+import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
-import { spacePager } from "../../spaces/SpacePager";
+import { SpacePager } from "../../spaces/SpacePager";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
@@ -92,7 +92,7 @@ export class SidebarModel implements SidebarPageHost {
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
         this.session.coreVersion;
-        return spaceAccess.isLocked(this.session.core, this.source.space);
+        return SpaceAccess.shared.isLocked(this.session.core, this.source.space);
     });
 
     /** The set of tab ids currently resident (engine page, native view, or practice tab). */
@@ -275,7 +275,7 @@ export class SidebarModel implements SidebarPageHost {
         this.menus = menus;
         this.source = source;
         this.text = new TextFormat();
-        this.spaceNavigation = new SpaceNavigation(session, spacePager, pageStills);
+        this.spaceNavigation = new SpaceNavigation(session, SpacePager.shared, pageStills);
         this.input = new SidebarInput(session, owner, menus, browsing);
         this.utilities = source.practice ? null : (utilityPresentation ?? new UtilityPresentation(session));
 
@@ -323,7 +323,7 @@ export class SidebarModel implements SidebarPageHost {
         const canClearOthers = isLive && !this.shownLocked && (cards?.canClearOthers ?? canClearAll);
         const locked = isLive
             ? this.shownLocked
-            : (this.session.coreVersion, spaceAccess.isLocked(this.session.core, pageSpace));
+            : (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, pageSpace));
         return new SidebarPageView(
             this,
             pageSpace,

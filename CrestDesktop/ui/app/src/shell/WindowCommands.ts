@@ -11,7 +11,7 @@ import { ShortcutKeys } from "../core/ShortcutKeys";
 import { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
-import { spacePager } from "../spaces/space-pager";
+import { SpacePager } from "../spaces/SpacePager";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
 import type { HeldModifiers } from "./HeldModifiers.svelte";
@@ -91,7 +91,7 @@ export class WindowCommands {
      * at once, and runs once the window shows that Space.
      */
     public run(command: ShortcutCommand, keys: ShortcutKeys | null = null): void {
-        const shows = spacePager.commitNow();
+        const shows = SpacePager.shared.commitNow();
         if (shows) {
             void shows.then(() => this.perform(command, keys, false));
             return;

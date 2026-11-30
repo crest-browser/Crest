@@ -14,7 +14,7 @@ import {
 
 import type { Browsing } from "../../core/Browsing";
 import type { Session } from "../../Session";
-import { spacePager } from "../../spaces/space-pager";
+import { SpacePager } from "../../spaces/SpacePager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";
 import { type Landing, SidebarLift } from "./SidebarLift.svelte";
@@ -83,7 +83,7 @@ export class SidebarInput {
         $effect(() => this.listen());
         $effect(() => {
             const lifting = this.drag.lift !== null;
-            untrack(() => spacePager.setLocked(lifting));
+            untrack(() => SpacePager.shared.setLocked(lifting));
         });
         $effect(() => {
             if (!this.shaken.size) return;

@@ -27,6 +27,9 @@ export class SpaceAccess {
         [SpaceAccessLabel.authenticationUnavailable, "unavailable"],
     ]);
 
+    /** The access ledger shared by this window's Space surfaces. */
+    public static readonly shared = new SpaceAccess(new TextFormat());
+
     // #endregion
 
     // #region Variables
@@ -151,6 +154,3 @@ export class SpaceAccess {
 
     // #endregion
 }
-
-/** The window's unlock presentation and access to the core's grants. */
-export const spaceAccess = new SpaceAccess(new TextFormat());

@@ -118,6 +118,9 @@ export class SpacePager {
      */
     private static readonly prepareDelay = 250;
 
+    /** The pager shared by this window's Space surfaces. */
+    public static readonly shared = new SpacePager(new PagerLeafMotion());
+
     // #endregion
 
     // #region Variables
@@ -845,6 +848,3 @@ export class SpacePager {
 
     // #endregion
 }
-
-/** The document owns one window and its pager. */
-export const spacePager = new SpacePager(new PagerLeafMotion());

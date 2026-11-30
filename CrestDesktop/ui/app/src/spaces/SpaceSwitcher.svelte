@@ -5,7 +5,7 @@
     import { Presence } from "../animation/Presence";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { SpaceSymbolArtwork } from "./SpaceIdentity";
-    import { spacePager } from "./SpacePager";
+    import { SpacePager } from "./SpacePager";
     import { SpacePickerOverflow } from "./SpacePickerOverflow";
     import { SpaceSwitcherModel, type SpaceSwitcherProps } from "./SpaceSwitcherModel.svelte";
 
@@ -16,7 +16,7 @@
                 return props;
             },
         },
-        spacePager,
+        SpacePager.shared,
     );
 </script>
 

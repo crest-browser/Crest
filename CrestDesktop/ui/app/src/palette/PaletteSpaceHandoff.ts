@@ -2,7 +2,7 @@ import type { PaletteSpaceMove } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import { pageStills } from "../spaces/PageStills";
-import { spacePager, type SpaceSelection } from "../spaces/space-pager";
+import { SpacePager, type SpaceSelection } from "../spaces/SpacePager";
 
 /** Sends the core pick at the existing pager handoff. */
 export class PaletteSpaceHandoff implements SpaceSelection {
@@ -48,7 +48,7 @@ export class PaletteSpaceHandoff implements SpaceSelection {
         void this.core.send(this.move.commit).then(
             () => this.resolve(true),
             (error: unknown) => {
-                spacePager.abandon(this.move.spaceId);
+                SpacePager.shared.abandon(this.move.spaceId);
                 if (error instanceof CoreRejection) this.resolve(false);
                 else this.reject(error);
             },

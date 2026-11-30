@@ -39,7 +39,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
-import { spaceAccess } from "../spaces/SpaceAccess";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { CompletionEditing, type CompletionInsertion } from "./CompletionEditing";
 import { PaletteSuggestionFetch } from "./PaletteSuggestionFetch";
 
@@ -342,7 +342,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         const workspace = core.state.workspaces.get(workspaceId);
         const space = workspace?.spaces.get(this.origin.spaceId);
         return workspace && space
-            ? { isPrivate: workspace.kind.isPrivate, isLocked: spaceAccess.isLocked(core, space) }
+            ? { isPrivate: workspace.kind.isPrivate, isLocked: SpaceAccess.shared.isLocked(core, space) }
             : null;
     }
 

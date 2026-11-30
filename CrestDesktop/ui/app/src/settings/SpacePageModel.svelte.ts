@@ -15,7 +15,7 @@ import {
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
-import { spaceAccess } from "../spaces/SpaceAccess";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { type Choice, keptScroll } from "./controls";
 import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import type { SettingsViewModel } from "./SettingsViewModel.svelte";
@@ -89,17 +89,17 @@ export class SpacePageModel {
 
     /** Whether the Space is locked, hiding its settings until it is unlocked. */
     public readonly locked = $derived.by(
-        () => (this.session.coreVersion, spaceAccess.isLocked(this.session.core, this.space)),
+        () => (this.session.coreVersion, SpaceAccess.shared.isLocked(this.session.core, this.space)),
     );
 
     /** Whether anyone's unlock attempt has the device's attention. */
     public readonly anyAuthenticating = $derived.by(
-        () => (this.session.coreVersion, spaceAccess.isAuthenticating(this.session.core)),
+        () => (this.session.coreVersion, SpaceAccess.shared.isAuthenticating(this.session.core)),
     );
 
     /** Whether this Space's unlock attempt is awaiting the owner's response. */
     private readonly authenticating = $derived.by(
-        () => (this.session.coreVersion, spaceAccess.isAuthenticating(this.session.core, this.space.id)),
+        () => (this.session.coreVersion, SpaceAccess.shared.isAuthenticating(this.session.core, this.space.id)),
     );
 
     /** The accessible name of the unlock action. */
@@ -111,8 +111,8 @@ export class SpacePageModel {
 
     /** The message under the lock section after a failed unlock, or the usual directions. */
     public readonly lockedFooter = $derived.by(() => {
-        const failure = spaceAccess.useAccessFailure(this.space.id);
-        return failure ? spaceAccess.failureMessages[failure] : SettingsLabel.unlockSpaceSettings.text;
+        const failure = SpaceAccess.shared.useAccessFailure(this.space.id);
+        return failure ? SpaceAccess.shared.failureMessages[failure] : SettingsLabel.unlockSpaceSettings.text;
     });
 
     /** The group of Spaces whose crests are shown together. */
@@ -231,7 +231,7 @@ export class SpacePageModel {
 
     /** Prompts to unlock the Space showing on this page. */
     public unlock(): void {
-        void spaceAccess.unlockSpace(this.session, this.space);
+        void SpaceAccess.shared.unlockSpace(this.session, this.space);
     }
 
     /** Shows the core's actions for the Space's page. */

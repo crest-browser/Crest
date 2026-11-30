@@ -16,7 +16,7 @@ import heraldryCredits from "../../../../../CrestShared/Resources/HeraldicArtwor
 import type { Session } from "../Session";
 import type { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { WindowNotices } from "../WindowNotices";
-import { unlockSpace } from "./space-access";
+import { SpaceAccess } from "./SpaceAccess";
 import { SpaceDeletionQuestion } from "./SpaceDeletionQuestion.svelte";
 import { SpaceErasure } from "./SpaceErasure";
 import { SpaceGroupQuestion } from "./SpaceGroupQuestion";
@@ -213,7 +213,7 @@ export class SpaceQuestions {
     private async unlockAndRemoveLock(action: BeginSpaceLockRemoval): Promise<void> {
         const space = this.space(action.spaceId);
         if (!space) return;
-        if (!(await unlockSpace(this.session, space, action.reason, action.relockedMessage))) return;
+        if (!(await SpaceAccess.shared.unlockSpace(this.session, space, action.reason, action.relockedMessage))) return;
         try {
             await this.session.core.send(action.intent);
         } catch {
@@ -224,7 +224,7 @@ export class SpaceQuestions {
     private async unlockAll(spaceIds: readonly string[]): Promise<boolean> {
         for (const spaceId of spaceIds) {
             const space = this.space(spaceId);
-            if (!space || !(await unlockSpace(this.session, space))) return false;
+            if (!space || !(await SpaceAccess.shared.unlockSpace(this.session, space))) return false;
         }
         return true;
     }

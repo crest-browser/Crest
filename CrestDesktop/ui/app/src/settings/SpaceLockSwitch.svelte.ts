@@ -2,7 +2,7 @@ import { SettingsLabel, SpaceMenuAction, SpaceMenuChoice, type SpaceState } from
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { isAuthenticating } from "../spaces/space-access";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 
 /**
  * The lock on a Space, as the Mac's BrowserSpaceAccessPolicySection draws it
@@ -33,7 +33,7 @@ export class SpaceLockSwitch {
     /** Whether the lock is changing: Windows Hello is asking before the lock comes off. */
     public get isUpdating(): boolean {
         this.session.state;
-        return isAuthenticating(this.session.core, this.space.id);
+        return SpaceAccess.shared.isAuthenticating(this.session.core, this.space.id);
     }
 
     /** The Space as the core holds it now. */

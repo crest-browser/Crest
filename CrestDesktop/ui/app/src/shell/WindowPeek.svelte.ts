@@ -17,7 +17,7 @@ import {
 
 import { PresentationPickup } from "../animation/PresentationPickup";
 import type { Session } from "../Session";
-import { isLocked } from "../spaces/space-access";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { firstPaintScript } from "./peek-paint";
 import { sampleAddress } from "./peek-sample";
 import { ShownPage } from "./ShownPage";
@@ -149,7 +149,11 @@ export class WindowPeek implements PeekExit {
     public presentSample(): void {
         const space = this.contents.space;
         const tab = this.contents.tab;
-        if (space && tab?.nativeView === NativeView.settings && !isLocked(this.session.core, space)) {
+        if (
+            space &&
+            tab?.nativeView === NativeView.settings &&
+            !SpaceAccess.shared.isLocked(this.session.core, space)
+        ) {
             void this.present(space.id, tab.id, null, sampleAddress, null);
         }
     }
@@ -311,7 +315,11 @@ export class WindowPeek implements PeekExit {
 
     private sourceAvailable(spaceId: string, tabId: string): boolean {
         const space = this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
-        return !!space && !isLocked(this.session.core, space) && space.tabs.some((tab) => tab.id === tabId);
+        return (
+            !!space &&
+            !SpaceAccess.shared.isLocked(this.session.core, space) &&
+            space.tabs.some((tab) => tab.id === tabId)
+        );
     }
 
     /** The live pages of the cards the window shows. */

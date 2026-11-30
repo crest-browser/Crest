@@ -7,7 +7,7 @@ import type { DevPage } from "../dev-engine/DevPage.svelte";
 import type { Session } from "../Session";
 import { type PageStill, pageStills } from "../spaces/PageStills";
 import { StripPlace } from "../spaces/SpaceContentStrip";
-import { spacePager } from "../spaces/SpacePager";
+import { SpacePager } from "../spaces/SpacePager";
 import { CardSnapHold } from "./CardSnapHold";
 import { PointerHold } from "./PointerHold";
 import { type CardLayout, RowMotion } from "./RowMotion";
@@ -63,7 +63,7 @@ export class PageCardModel implements CardLayout {
     public readonly clear = $derived.by(() => this.source.hasStartPage || !this.source.pageId);
 
     /** Whether the Space pager is currently sliding between Spaces. */
-    private readonly moving = $derived.by(() => !spacePager.read().phase.isAtRest);
+    private readonly moving = $derived.by(() => !SpacePager.shared.read().phase.isAtRest);
 
     /** Whether this card waits offscreen beside the shown Space without embedding yet. */
     public readonly waiting = $derived.by(() => this.strip?.waits ?? false);
@@ -71,13 +71,13 @@ export class PageCardModel implements CardLayout {
     /** Whether this card is arriving or waiting beside the pager's origin Space. */
     private readonly arriving = $derived.by(() => {
         const place = this.strip?.id ?? null;
-        return place !== null && place !== spacePager.read().originId && (this.moving || this.waiting);
+        return place !== null && place !== SpacePager.shared.read().originId && (this.moving || this.waiting);
     });
 
     /** Whether this card is actively shown at rest or is the Space being slid away from. */
     private readonly shown = $derived.by(() => {
         const place = this.strip?.id ?? null;
-        return !this.source.passive && (!this.moving || place === spacePager.read().originId);
+        return !this.source.passive && (!this.moving || place === SpacePager.shared.read().originId);
     });
 
     /** The page id eligible for shell still capture and display, or null. */

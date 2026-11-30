@@ -17,7 +17,7 @@ import {
 import type { PaletteInteraction } from "../palette/PaletteInteraction.svelte";
 import type { StartPageFocus } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
-import { spacePager } from "../spaces/SpacePager";
+import { SpacePager } from "../spaces/SpacePager";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import type { ColumnCard } from "./PageColumnsModel.svelte";
@@ -132,7 +132,7 @@ export class SpaceCardModel {
     private readonly focused = $derived.by(() => this.source.card.focused);
 
     /** Whether the Space pager is currently moving. */
-    public readonly moving = $derived.by(() => !spacePager.read().phase.isAtRest);
+    public readonly moving = $derived.by(() => !SpacePager.shared.read().phase.isAtRest);
 
     /** The native view shown in place of a web page, if any. */
     private get nativeView(): NativeView | null {

@@ -13,7 +13,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
-import { isLocked } from "../spaces/space-access";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 
 /**
  * The embedded Chromium feature flags surface (`crest://flags/`), as the Mac's
@@ -57,7 +57,7 @@ export class EngineFeatureFlagsModel {
                     (engine) => engine.isDefault && engine.capabilities.includes(EngineCapability.featureFlags),
                 ),
             ) &&
-            !isLocked(this.session.core, this.spaceOf())
+            !SpaceAccess.shared.isLocked(this.session.core, this.spaceOf())
         );
     }
 

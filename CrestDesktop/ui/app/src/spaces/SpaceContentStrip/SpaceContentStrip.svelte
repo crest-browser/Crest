@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { spacePager } from "../SpacePager";
+    import { SpacePager } from "../SpacePager";
     import PlaceProvider from "./PlaceProvider.svelte";
     import { SpaceContentStripModel, type SpaceContentStripProps } from "./SpaceContentStripModel.svelte";
 
@@ -10,7 +10,7 @@
                 return props;
             },
         },
-        spacePager,
+        SpacePager.shared,
     );
 </script>
 

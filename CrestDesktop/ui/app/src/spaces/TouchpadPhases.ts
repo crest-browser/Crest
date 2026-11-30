@@ -1,7 +1,17 @@
 import type { ShellWheel } from "@crest/core-client";
 
+// The Space strip starts before the shell's input relay.
+import "./SpacePager";
+
 /** Relays the shell's phased touchpad input to the sidebar swipe. */
 export class TouchpadPhases {
+    // #region Static Variables
+
+    /** Phased input from the shell for this window's document. */
+    public static readonly shared = new TouchpadPhases();
+
+    // #endregion
+
     // #region Variables
 
     /** Whether the shell supplies phased wheel events. */
@@ -26,6 +36,3 @@ export class TouchpadPhases {
 
     // #endregion
 }
-
-/** Phased input from the shell for this window's document. */
-export const touchpadPhases = new TouchpadPhases();

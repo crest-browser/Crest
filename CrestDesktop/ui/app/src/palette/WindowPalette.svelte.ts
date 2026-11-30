@@ -17,7 +17,7 @@ import type { HeldModifiers } from "../shell/HeldModifiers.svelte";
 import { ShownPage } from "../shell/ShownPage";
 import type { WindowCommands } from "../shell/WindowCommands";
 import type { WindowContents } from "../shell/WindowContents.svelte";
-import { spacePager } from "../spaces/space-pager";
+import { SpacePager } from "../spaces/SpacePager";
 import type { WindowClipboard } from "../WindowClipboard";
 import { type PaletteHost, PaletteInteraction } from "./PaletteInteraction.svelte";
 import { PaletteMorph } from "./PaletteMorph.svelte";
@@ -239,7 +239,7 @@ export class WindowPalette implements PaletteHost {
     /** Commits a Space selection once at the pager handoff. */
     public async showSpace(move: PaletteSpaceMove): Promise<boolean> {
         const handoff = new PaletteSpaceHandoff(this.session.core, move);
-        if (!spacePager.lead(move.spaceId, true, handoff)) handoff.commit();
+        if (!SpacePager.shared.lead(move.spaceId, true, handoff)) handoff.commit();
         return handoff.accepted;
     }
 

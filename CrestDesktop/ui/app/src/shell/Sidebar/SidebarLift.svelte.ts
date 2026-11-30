@@ -17,7 +17,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../Session";
-import { isLocked } from "../../spaces/space-access";
+import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { WindowNotices } from "../../WindowNotices";
 import { PointerHold } from "../PointerHold";
 import { SplitDropZone } from "../SplitDropZone";
@@ -340,7 +340,12 @@ export class SidebarLift {
     private sourceIsPresent(): boolean {
         const { pressScope } = this;
         const { space } = this.sidebar;
-        if (!pressScope || !space || space.id !== pressScope.spaceId || isLocked(this.session.core, space))
+        if (
+            !pressScope ||
+            !space ||
+            space.id !== pressScope.spaceId ||
+            SpaceAccess.shared.isLocked(this.session.core, space)
+        )
             return false;
         const before = pressScope.source;
         const now = this.sourceOf(space, pressScope.item);

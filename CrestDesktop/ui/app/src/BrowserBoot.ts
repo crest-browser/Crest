@@ -53,8 +53,8 @@ import { LaunchSessionRejection } from "./LaunchSessionRejection";
 import { type CoreConnection, type HeldLaunch, Session } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
-import { touchpadPhases } from "./spaces/space-pager";
 import { SpacePaints } from "./spaces/SpacePaints.svelte";
+import { TouchpadPhases } from "./spaces/TouchpadPhases";
 import { softwareUpdates } from "./updates/SoftwareUpdates.svelte";
 
 /**
@@ -162,8 +162,8 @@ export class BrowserBoot {
             launches = hello.launch ?? false;
             // A touchpad's swipes between Spaces follow its own phases where the engine sends them.
             if (hello.wheelPhases) {
-                touchpadPhases.available = true;
-                shell.onWheel = (wheel) => touchpadPhases.emit(wheel);
+                TouchpadPhases.shared.available = true;
+                shell.onWheel = (wheel) => TouchpadPhases.shared.emit(wheel);
             }
             // The core keeps the session in the engine's own profile folder, apart
             // from Chromium's profiles.

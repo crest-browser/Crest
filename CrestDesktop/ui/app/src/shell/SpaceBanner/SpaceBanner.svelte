@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { spacePager } from "../../spaces/SpacePager";
+    import { SpacePager } from "../../spaces/SpacePager";
     import BannerLayers from "./BannerLayers.svelte";
     import { SpaceBannerModel, type SpaceBannerProps } from "./SpaceBannerModel.svelte";
 
@@ -10,7 +10,7 @@
                 return props;
             },
         },
-        spacePager,
+        SpacePager.shared,
     );
 </script>
 

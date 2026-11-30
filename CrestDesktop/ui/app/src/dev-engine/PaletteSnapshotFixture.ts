@@ -1,6 +1,6 @@
 import type { ShellFetched } from "@crest/core-client";
 
-import { spacePager } from "../spaces/space-pager";
+import { SpacePager } from "../spaces/SpacePager";
 
 // #region Types
 
@@ -78,8 +78,8 @@ export class PaletteSnapshotFixture {
 
     /** Begins a native-style swipe without lifting, so the incoming card can be captured. */
     public holdSwipe(deltaX: number): void {
-        if (!spacePager.beginTracking()) throw new Error("The fixture could not begin a Space swipe.");
-        spacePager.track(deltaX);
+        if (!SpacePager.shared.beginTracking()) throw new Error("The fixture could not begin a Space swipe.");
+        SpacePager.shared.track(deltaX);
     }
 
     // #endregion

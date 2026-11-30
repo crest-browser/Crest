@@ -8,7 +8,7 @@
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { failureMessages, isAuthenticating, unlockSpace, useAccessFailure } from "./space-access";
+    import { SpaceAccess } from "./SpaceAccess";
     import { SpaceIdentityIcon } from "./SpaceIdentity";
 
     /**
@@ -36,9 +36,9 @@
         children?: Snippet;
     } = $props();
 
-    const failure = $derived(useAccessFailure(space.id));
-    const authenticating = $derived((session.coreVersion, isAuthenticating(session.core, space.id)));
-    const anyAuthenticating = $derived((session.coreVersion, isAuthenticating(session.core)));
+    const failure = $derived(SpaceAccess.shared.useAccessFailure(space.id));
+    const authenticating = $derived((session.coreVersion, SpaceAccess.shared.isAuthenticating(session.core, space.id)));
+    const anyAuthenticating = $derived((session.coreVersion, SpaceAccess.shared.isAuthenticating(session.core)));
     const others = $derived(spaces.filter((candidate) => candidate.id !== space.id));
 </script>
 
@@ -69,7 +69,7 @@
                 data-testid="unlock-private-space"
                 disabled={passive || anyAuthenticating}
                 aria-label={authenticating ? "Authenticating…" : `Unlock ${space.settings.name}`}
-                onclick={() => void unlockSpace(session, space)}
+                onclick={() => void SpaceAccess.shared.unlockSpace(session, space)}
             >
                 {#if authenticating}
                     <span class="space-access-spinner" aria-hidden="true"></span>
@@ -79,7 +79,7 @@
             </button>
             <!-- The message keeps its room, so a failure never moves the button. -->
             <p class={["space-access-failure", !failure && "reserved"]} aria-live="polite">
-                {failureMessages[failure ?? "unavailable"]}
+                {SpaceAccess.shared.failureMessages[failure ?? "unavailable"]}
             </p>
             {#if others.length > 0}
                 <button
