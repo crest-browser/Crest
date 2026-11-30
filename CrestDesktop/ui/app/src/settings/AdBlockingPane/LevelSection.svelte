@@ -1,31 +1,28 @@
 <script lang="ts">
-    import { ContentBlockingLevel, type FilterLists, SetContentBlockingLevel } from "@crest/contracts";
+    import { untrack } from "svelte";
+
+    import { type FilterLists, SettingsItem, SettingsLabel } from "@crest/contracts";
 
     import type { Session } from "../../boot";
     import { Group, Row, Segmented } from "../controls";
-    import { send } from "./ad-blocking";
+    import { AdBlockingLevel } from "./AdBlockingLevel";
 
-    /**
-     * BrowserAdBlockingLevelSection: Off, Balanced or Strict, each of which sets
-     * the lists below to what it turns on. Once the person turns a list against
-     * the level, the row says "Customized", and its reset restores the level's
-     * lists. That word keeps its place while hidden, so the picker never moves.
-     */
     let { session, lists, title }: { session: Session; lists: FilterLists; title?: string } = $props();
 
-    const choose = (level: ContentBlockingLevel) => void send(session, SetContentBlockingLevel({ level }));
+    const model = new AdBlockingLevel(untrack(() => session));
+    const blocking = SettingsItem.contentBlockingLevel.title;
 </script>
 
 <Group {title} footer={lists.level.summary}>
-    <Row title="Blocking" onReset={lists.isCustomized ? () => choose(lists.level) : null}>
+    <Row title={blocking} onReset={lists.isCustomized ? () => model.choose(lists.level) : null}>
         <span class="settings-customized" style:opacity={lists.isCustomized ? 1 : 0} aria-hidden="true">
-            Customized
+            {SettingsLabel.customized.text}
         </span>
         <Segmented
-            label="Blocking"
+            label={blocking}
             value={lists.level}
-            onChange={choose}
-            choices={ContentBlockingLevel.all.map((level) => ({ value: level, label: level.title }))}
+            onChange={(level) => model.choose(level)}
+            choices={AdBlockingLevel.choices}
         />
     </Row>
 </Group>

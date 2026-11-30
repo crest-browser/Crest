@@ -1,34 +1,8 @@
-import { untrack } from "svelte";
+import { LinkPreferencesModel } from "./LinkPreferencesModel.svelte";
+import { SettingsIntent } from "./SettingsIntent";
 
-import {
-    AdoptLinkPreferences,
-    type Intent,
-    type LinkBehavior,
-    type LinkPreferences,
-    SetLinkBehavior,
-} from "@crest/contracts";
+/** The Settings view's existing edit entry point. */
+export const send = SettingsIntent.fromSession;
 
-import type { Session } from "../boot";
-import { coreState } from "../use-core";
-
-/** Sends `intent`; a refusal leaves the setting as it was. */
-export function send(session: Session, intent: Intent) {
-    void session.core.send(intent).catch(() => {});
-}
-
-/** The device's link preferences, which the core publishes once asked. Call during initialization. */
-export function useLinkPreferences(session: () => Session): {
-    readonly current: LinkPreferences | null;
-    readonly setBehavior: (behavior: LinkBehavior, isOn: boolean) => void;
-} {
-    const links = $derived(coreState(session()).links);
-    $effect(() => {
-        if (!links) untrack(() => send(session(), AdoptLinkPreferences({ preferences: null })));
-    });
-    return {
-        get current() {
-            return links;
-        },
-        setBehavior: (behavior, isOn) => send(session(), SetLinkBehavior({ behavior, isOn })),
-    };
-}
+/** The existing link preference binding for Peek. */
+export const useLinkPreferences = LinkPreferencesModel.fromSession;
