@@ -9,6 +9,11 @@ import Foundation
 /// the title it shows. The instances live in one
 /// `BrowserSettingsRow+<Page>.swift` file per page.
 struct BrowserSettingsRow: Hashable, Identifiable, Sendable {
+    // MARK: - Types
+
+    /// Whether another setting leaves the row drawn.
+    typealias Presence = @MainActor @Sendable () -> Bool
+
     // MARK: - Variables
 
     let name: String
@@ -24,6 +29,10 @@ struct BrowserSettingsRow: Hashable, Identifiable, Sendable {
     /// page itself.
     let disclosure: BrowserSettingsDisclosure?
 
+    /// What another setting decides about the row being drawn, or nil for a
+    /// row that always is.
+    private let presence: Presence?
+
     var id: String { name }
 
     // MARK: - Initializers
@@ -32,12 +41,22 @@ struct BrowserSettingsRow: Hashable, Identifiable, Sendable {
     /// files, one static instance per row.
     init(
         name: String, title: LocalizedStringResource, choices: [LocalizedStringResource] = [],
-        in disclosure: BrowserSettingsDisclosure? = nil
+        in disclosure: BrowserSettingsDisclosure? = nil, isShown presence: Presence? = nil
     ) {
         self.name = name
         self.title = title
         self.choices = choices
         self.disclosure = disclosure
+        self.presence = presence
+    }
+
+    // MARK: - Actions - Drawing
+
+    /// Whether the row is drawn now. A search finds only a drawn row, so it
+    /// never opens a page at one another setting has hidden.
+    @MainActor
+    var isShown: Bool {
+        presence?() ?? true
     }
 
     // MARK: - Actions - Search
@@ -53,8 +72,11 @@ struct BrowserSettingsRow: Hashable, Identifiable, Sendable {
             .joined(separator: " ")
     }
 
+    /// Whether the row is drawn and its title or a choice contains `query`.
+    @MainActor
     func matchesSearchQuery(_ query: String, locale: Locale) -> Bool {
-        searchIndex(locale: locale).range(
+        guard isShown else { return false }
+        return searchIndex(locale: locale).range(
             of: query, options: [.caseInsensitive, .diacriticInsensitive], locale: locale
         ) != nil
     }

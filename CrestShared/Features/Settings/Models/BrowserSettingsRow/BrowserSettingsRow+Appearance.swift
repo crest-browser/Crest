@@ -40,10 +40,13 @@ extension BrowserSettingsRow {
 
     // MARK: - Space icons
 
+    /// Drawn while Space icons are icons; dots have no size.
     static let spaceIconFit = BrowserSettingsRow(
-        name: "spaceIconFit", title: "Fit Space icons to sidebar", in: .moreCustomization)
+        name: "spaceIconFit", title: "Fit Space icons to sidebar", in: .moreCustomization,
+        isShown: { !BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots })
     static let spaceIconSize = BrowserSettingsRow(
-        name: "spaceIconSize", title: "Space icon size", in: .moreCustomization)
+        name: "spaceIconSize", title: "Space icon size", in: .moreCustomization,
+        isShown: { !BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots })
 
     // MARK: - Page
 

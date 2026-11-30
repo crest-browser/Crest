@@ -17,10 +17,13 @@ extension BrowserSettingsSection {
         name: "privacySpace", title: "Space",
         searchTerms: "choose Space",
         rows: [.privacySpace])
+    /// Shown where the window's workspace locks Spaces, which a private
+    /// window's doesn't.
     static let spaceLock = BrowserSettingsSection(
         name: "spaceLock", title: "Lock",
         searchTerms: "lock Touch ID Face ID password private protect locks again background",
-        rows: [.spaceLock])
+        rows: [.spaceLock],
+        isShownForSpace: { browser, _ in browser.family.workspace?.kind.locksSpaces == true })
     static let dataRetention = BrowserSettingsSection(
         name: "dataRetention", title: "Keep",
         searchTerms: "history retention keep records archive downloads delete older records",

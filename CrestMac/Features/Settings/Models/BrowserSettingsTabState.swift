@@ -19,7 +19,13 @@ final class BrowserSettingsTabState {
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
     /// Where the shown page opens: a search result's section, or a route's.
-    var requestedTarget: BrowserSettingsTarget?
+    var requestedTarget: BrowserSettingsTarget? {
+        didSet { requestRevision += 1 }
+    }
+    /// Counts every request, even one for the same section as the last, so a
+    /// page whose reveal is cut short can tell whether the request is still
+    /// the one it was revealing or one another page has taken since.
+    @ObservationIgnored private(set) var requestRevision = 0
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
     @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?

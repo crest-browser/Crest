@@ -12,7 +12,7 @@ extension BrowserSettingsSection {
         rows: addressBarRows)
     static let spaceIcons = BrowserSettingsSection(
         name: "spaceIcons", title: "Space icons",
-        searchTerms: "Space icons fit size sidebar automatic dots",
+        searchTerms: "Space icons sidebar dots",
         rows: [.spaceIconFit, .spaceIconSize])
     static let windowAppearance = BrowserSettingsSection(
         name: "windowAppearance", title: "Window",

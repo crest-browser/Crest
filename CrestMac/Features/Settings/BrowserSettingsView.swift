@@ -160,7 +160,10 @@ struct BrowserSettingsView: View {
             let selected = BrowserSettingsSpaceSelectionAction(browser: browser, spaceAccess: spaceAccess)
                 .select(id, matching: tabAssignment)
         else {
-            // A locked Space asks to be unlocked in the window first.
+            // A locked Space asks to be unlocked in the window first. The
+            // section it was asked for goes with this attempt, so this page
+            // doesn't open at it instead.
+            tabState.requestedTarget = nil
             if spaceAccess.isLocked(space) { browser.selectSpace(id) }
             return
         }

@@ -25,11 +25,11 @@ struct BrowserSpaceIconsAppearanceGroup: View {
 
     @MainActor
     private static func showsSizing(in filter: BrowserSettingsRowFilter) -> Bool {
-        filter.shows(.spaceIconSize) && !BrowserDeviceAppearanceStore.shared.spaceIcons.showsDots
+        filter.shows(.spaceIconSize) && BrowserSettingsRow.spaceIconSize.isShown
     }
 
     var body: some View {
-        let showsSizing = filter.shows(.spaceIconSize) && !appearance.spaceIcons.showsDots
+        let showsSizing = Self.showsSizing(in: filter)
         // Drawn even with nothing to show, as an empty section, so a search
         // result can still scroll to it and to the groups after it.
         CrestSettingsGroup(

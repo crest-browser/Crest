@@ -81,9 +81,10 @@ struct BrowserPlatformSettingsPaneContainer<Content: View>: View {
         // The form's scroll state steps toward the section until the form
         // has made its rows, then scrolls it to the top, once.
         scrollTarget = target
+        let request = tabState.requestRevision
         try? await Task.sleep(for: CrestMotion.searchMatchSettle)
         let arrived = await madeSections.arrival(of: target)
-        guard !Task.isCancelled else { return abandon(target, in: tabState) }
+        guard !Task.isCancelled else { return abandon(target, request: request, in: tabState) }
         // A result for a section the page never draws would open the page
         // and wait for nothing: its section needs an `isShown`, or is status
         // that belongs in a `BrowserSettingsPaneNote`.
@@ -91,16 +92,19 @@ struct BrowserPlatformSettingsPaneContainer<Content: View>: View {
         // Let the scroll finish before clearing the request, which restarts
         // this task, then let the page keep its place as it would anywhere.
         try? await Task.sleep(for: .seconds(CrestMotion.scrollAlignmentTransition))
-        guard !Task.isCancelled else { return abandon(target, in: tabState) }
+        guard !Task.isCancelled else { return abandon(target, request: request, in: tabState) }
         scrollTarget = nil
         tabState.requestedTarget = nil
     }
 
-    /// Lets go of a reveal cut short. A request that still names `target`
-    /// was cut short by the page going away, so it's cleared and can't scroll
-    /// the page the next time it opens; a newer request is left to run.
-    private func abandon(_ target: BrowserSettingsTarget, in tabState: BrowserSettingsTabState) {
+    /// Lets go of a reveal cut short. A request no one has made since was
+    /// cut short by the page going away, so it's cleared and can't scroll the
+    /// page the next time it opens. A newer one is left to run, even for the
+    /// same section, as when the same result is chosen under another Space.
+    private func abandon(
+        _ target: BrowserSettingsTarget, request: Int, in tabState: BrowserSettingsTabState
+    ) {
         if scrollTarget == target { scrollTarget = nil }
-        if tabState.requestedTarget == target { tabState.requestedTarget = nil }
+        if tabState.requestRevision == request { tabState.requestedTarget = nil }
     }
 }

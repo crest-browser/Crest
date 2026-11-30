@@ -15,7 +15,7 @@ extension BrowserSettingsSection {
     static let peek = BrowserSettingsSection(
         name: "peek", title: "Peek",
         searchTerms:
-            "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek",
+            "Peek cross-site links pinned saved open with modifier animation time open Peek with open cross-site links from pinned and saved tabs in Peek",
         rows: peekRows
     )
     static let linkRouting = BrowserSettingsSection(

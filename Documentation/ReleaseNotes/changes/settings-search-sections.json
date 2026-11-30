@@ -3,11 +3,19 @@
     {
       "id": "settings-search-finds-every-section",
       "category": "fixed",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
       "message": "Settings search finds settings anywhere on a page by the names they show, such as Tidy on the Tabs page or Material in Appearance, and lists the matching sections under each page. Thanks to Grayson Harrington (@grayson-harrington)."
     },
     {
       "id": "settings-search-opens-matching-section",
       "category": "improved",
+      "platforms": [
+        "mac",
+        "ios"
+      ],
       "message": "Choosing a matching section in Settings search opens its page at that section, opening More Customization first when the setting is there. Thanks to Grayson Harrington (@grayson-harrington)."
     }
   ]

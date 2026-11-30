@@ -94,6 +94,7 @@ struct BrowserSettingsSection: Hashable, Identifiable, Sendable {
     /// Where a search for `query` opens the section: on the page when its
     /// title, terms or a row on the page match, inside a folded part of the
     /// page when only a row there does, or nil when nothing matches.
+    @MainActor
     func target(matching query: String, locale: Locale) -> BrowserSettingsTarget? {
         if Self.index(ownIndex(locale: locale), matches: query, locale: locale)
             || rows.contains(where: { $0.disclosure == nil && $0.matchesSearchQuery(query, locale: locale) })
@@ -104,6 +105,7 @@ struct BrowserSettingsSection: Hashable, Identifiable, Sendable {
             .map { BrowserSettingsTarget(self, in: $0.disclosure) }
     }
 
+    @MainActor
     func matchesSearchQuery(_ query: String, locale: Locale) -> Bool {
         target(matching: query, locale: locale) != nil
     }
