@@ -131,7 +131,7 @@
                     class={["sheet-button", button.isDefault && "primary"]}
                     aria-label={button.accessibilityTitle}
                     disabled={!model.accepts(review, button)}
-                    onclick={() => model.press(review, button)}
+                    onclick={(event) => model.press(review, button, event.currentTarget)}
                 >
                     {button.title}
                 </button>

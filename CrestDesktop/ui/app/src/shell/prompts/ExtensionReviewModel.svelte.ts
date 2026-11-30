@@ -90,9 +90,12 @@ export class ExtensionReviewModel {
         return !button.isDefault || !review.consent || this.armedFor === review.consent.promptId;
     }
 
-    /** The person pressed `button` of `review`. */
-    public press(review: ExtensionInstallReview, button: QuestionButton): void {
-        if (this.accepts(review, button)) button.press();
+    /** Keeps the keyboard on the review when the selected button disappears in the next stage. */
+    public press(review: ExtensionInstallReview, button: QuestionButton, source: EventTarget | null): void {
+        if (!this.accepts(review, button)) return;
+        if (source instanceof HTMLElement)
+            source.closest<HTMLElement>(".extension-review")?.focus({ preventScroll: true });
+        button.press();
     }
 
     /** Return and Escape press the buttons marked for them on this review. */
@@ -103,7 +106,7 @@ export class ExtensionReviewModel {
         event.stopPropagation();
         if (event.repeat || event.isComposing) return;
         const button = review.buttons.find((candidate) => (escapes ? candidate.answersEscape : candidate.isDefault));
-        if (button) this.press(review, button);
+        if (button) this.press(review, button, event.currentTarget);
     }
 
     // #endregion

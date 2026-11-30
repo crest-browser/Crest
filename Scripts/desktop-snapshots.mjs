@@ -5275,11 +5275,9 @@ class SceneCatalog {
                 await shown(page);
             }),
             new Scene("prompt-extension-removal", ColorScheme.light, async (page) => {
-                // A review still showing that it finished is put away first, with its one button.
-                if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(review)}))`)) {
-                    await page.clickSelector(`${review} button.primary`);
-                    await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the review put away");
-                }
+                // The completed review retains the keyboard after the consent's button goes away.
+                await page.press(KeySpec.enter, "\r");
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "Return acknowledged the review");
                 await inSession(page, `fixture.listExtension(space.profileId, ${JSON.stringify(extensionId)})`);
                 await inSession(page, `fixture.storeRemoval(session, page.id, ${JSON.stringify(extensionId)})`);
                 await page.waitForSelector(sheet);
