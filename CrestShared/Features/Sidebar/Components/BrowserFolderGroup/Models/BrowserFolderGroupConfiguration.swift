@@ -49,7 +49,9 @@ struct BrowserFolderGroupConfiguration {
     /// folder that draws it as the way to its kept tabs, only once the person
     /// opened it there.
     var isShownOpen: Bool {
-        !folder.isCollapsed && (inheritedKeptTabIDs == nil || isOpenInClosedFolder)
+        Self.showsAllContents(
+            isCollapsed: folder.isCollapsed, inheritedKeptTabIDs: inheritedKeptTabIDs,
+            isOpenInClosedFolder: isOpenInClosedFolder)
     }
 
     var displayBranding: SpaceBranding? {
@@ -164,6 +166,12 @@ struct BrowserFolderGroupConfiguration {
     /// ones it kept itself when it closed. They stay whether or not they hold
     /// a page, until the folder opens. Empty while the folder draws its
     /// contents, or keeps none.
+    static func showsAllContents(
+        isCollapsed: Bool, inheritedKeptTabIDs: Set<UUID>?, isOpenInClosedFolder: Bool
+    ) -> Bool {
+        !isCollapsed && (inheritedKeptTabIDs == nil || isOpenInClosedFolder)
+    }
+
     func keptTabIDs(for state: BrowserCollapsedFolderTabVisibilityState) -> Set<UUID> {
         guard let kept = inheritedKeptTabIDs ?? (folder.isCollapsed ? state.keptTabIDs : nil), !kept.isEmpty else {
             return []

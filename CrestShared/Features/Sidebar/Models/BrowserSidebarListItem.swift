@@ -72,9 +72,15 @@ struct BrowserSidebarListItem: Identifiable, Equatable {
     /// object the read model does not hold yet is left out until it does.
     /// Reading it observes the list and each looked-up record's membership.
     @MainActor
-    static func items(of list: SidebarListModel, in space: SpaceModel) -> [BrowserSidebarListItem] {
+    static func items(
+        of list: SidebarListModel, in space: SpaceModel, keeping kept: Set<UUID>? = nil
+    ) -> [BrowserSidebarListItem] {
         var items: [BrowserSidebarListItem] = []
         for row in list.rows {
+            if let kept {
+                let tabIDs = row.kind.opensList ? space.tabIDs(inFolder: row.id) : row.members
+                guard !kept.isDisjoint(with: tabIDs) else { continue }
+            }
             let content: Content?
             if row.kind.opensList {
                 content = space.folders.model(row.id).map(Content.folder)

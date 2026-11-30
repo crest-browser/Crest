@@ -107,7 +107,7 @@ struct BrowserSidebarListRows<Trailing: View>: View {
     }
 
     var body: some View {
-        let items = BrowserSidebarListItem.items(of: list, in: context.space).filter(isShown)
+        let items = BrowserSidebarListItem.items(of: list, in: context.space, keeping: keptTabIDs)
         let deferrals = defersDistantFolders && keptTabIDs == nil ? Self.deferredFolders(of: items) : []
         let rowStride = fixedTabRowStride
         let lazyStackRowStride =
@@ -172,13 +172,6 @@ struct BrowserSidebarListRows<Trailing: View>: View {
         return deferred
     }
 
-    /// Whether `item` shows: every row of an open list, and of a kept one
-    /// the rows that hold a kept tab, the tab itself, its split, or a folder
-    /// on the way to it.
-    private func isShown(_ item: BrowserSidebarListItem) -> Bool {
-        guard let keptTabIDs else { return true }
-        return keptTabIDs.contains { item.content.contains(tabID: $0, in: context.space) }
-    }
 }
 
 extension BrowserSidebarListRows: @MainActor Equatable {

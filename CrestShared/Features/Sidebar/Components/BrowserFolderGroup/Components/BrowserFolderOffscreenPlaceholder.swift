@@ -133,8 +133,7 @@ struct BrowserFolderOffscreenPlaceholder: ViewModifier {
         // A closed folder draws the way to the tabs it keeps, and everything
         // inside a folder on that way the person opened there.
         func walkKept(_ list: SidebarListModel, depth: Int, kept: Set<UUID>) {
-            for item in BrowserSidebarListItem.items(of: list, in: space)
-            where kept.contains(where: { item.content.contains(tabID: $0, in: space) }) {
+            for item in BrowserSidebarListItem.items(of: list, in: space, keeping: kept) {
                 switch item.content {
                 case .tab: elements.append(.tab(depth: depth))
                 case .split(let groupID, let members):

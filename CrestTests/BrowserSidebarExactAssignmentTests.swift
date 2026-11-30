@@ -7,6 +7,24 @@ import XCTest
 
 @MainActor
 final class BrowserSidebarExactAssignmentTests: XCTestCase {
+    func testSelectionRangeDoesNotRevivePartOfAChangedSplit() {
+        let selection = BrowserTabMultiSelection()
+        let first = UUID()
+        let second = UUID()
+        let anchor = UUID()
+        let end = UUID()
+        let initial = [[first], [second], [anchor], [end]]
+        selection.click(first, units: initial, command: true)
+        selection.click(anchor, units: initial, command: true)
+        selection.click(end, units: initial, command: true, shift: true)
+
+        let joined = [[first, second], [anchor], [end]]
+        selection.reconcile(units: joined)
+        selection.click(anchor, units: joined, command: true, shift: true)
+
+        XCTAssertEqual(selection.selectedItems, [.tab(anchor)])
+    }
+
     func testCapturedTabCloseRejectsAReplacementBrowsingProfile() throws {
         let context = makeContext()
         let assignment = BrowserSpaceRuntimeAssignment(space: context.source)
