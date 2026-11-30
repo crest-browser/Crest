@@ -33,7 +33,7 @@ export interface AddressSiteSummary {
     readonly notice: BlockedPopupNotice | null;
     /** Whether a permission request waits in Site Controls, which the trigger marks. */
     readonly waiting: boolean;
-    readonly toggle: () => void;
+    readonly controls: SiteControlsPopover;
 }
 
 /**
@@ -120,7 +120,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
             open: Boolean(this.popover.prepared),
             notice: this.popupNotice?.presentation ?? null,
             waiting: this.popover.waiting !== null,
-            toggle: () => this.popover.toggle(),
+            controls: this.popover,
         };
     }
 

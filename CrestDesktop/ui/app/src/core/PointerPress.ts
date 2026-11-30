@@ -13,12 +13,19 @@ export class PointerPress {
 
     /** Records a primary press and follows its end even when it leaves the control. */
     public begin(event: PointerEvent): void {
-        if (!event.isPrimary || event.button !== 0 || !(event.currentTarget instanceof Element)) return;
+        if (!event.isTrusted || !event.isPrimary || event.button !== 0 || !(event.currentTarget instanceof Element))
+            return;
         this.cancel();
         const target = event.currentTarget;
+        // Page content may live in another frame. Keep the release in the
+        // shell, and still require the real hit to be on the control.
+        target.setPointerCapture(event.pointerId);
         const document = target.ownerDocument;
         const tracking = new AbortController();
         this.tracking = tracking;
+        tracking.signal.addEventListener("abort", () => {
+            if (target.hasPointerCapture(event.pointerId)) target.releasePointerCapture(event.pointerId);
+        });
         const options = { capture: true, signal: tracking.signal };
         document.addEventListener(
             "pointerdown",

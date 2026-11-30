@@ -1,15 +1,11 @@
 <script lang="ts">
-    import {
-        type AddressLines,
-        type BlockedPopupNotice,
-        SidebarLabel,
-        type SiteConnectionReading,
-    } from "@crest/contracts";
+    import { type AddressLines, SidebarLabel } from "@crest/contracts";
 
     import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
     import AddressSwap from "./AddressSwap.svelte";
+    import type { AddressSiteSummary } from "./PageAddressModel.svelte";
 
     /**
      * The shown tab's address, which opens the command palette to edit it, as
@@ -37,14 +33,7 @@
         space: string;
         address: string;
         displayAddress: AddressLines | null;
-        site: {
-            readonly connection: SiteConnectionReading | null;
-            readonly reviewCertificate: () => void;
-            readonly open: boolean;
-            readonly notice: BlockedPopupNotice | null;
-            readonly waiting: boolean;
-            readonly toggle: () => void;
-        } | null;
+        site: AddressSiteSummary | null;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
         resident: boolean;
@@ -92,7 +81,7 @@
     </button>
     <AddressSwap {swap} shows={!!site}>
         {#if site}
-            <SiteControlTrigger open={site.open} notice={site.notice} waiting={site.waiting} onToggle={site.toggle} />
+            <SiteControlTrigger open={site.open} notice={site.notice} waiting={site.waiting} controls={site.controls} />
         {/if}
     </AddressSwap>
 </div>

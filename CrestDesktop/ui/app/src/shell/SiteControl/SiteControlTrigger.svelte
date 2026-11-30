@@ -2,6 +2,7 @@
     import { type BlockedPopupNotice, SiteControlLabel } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
     /**
      * The Site Controls trigger at the address field's trailing end, as the
@@ -13,12 +14,12 @@
         open,
         notice,
         waiting,
-        onToggle,
+        controls,
     }: {
         open: boolean;
         notice: BlockedPopupNotice | null;
         waiting: boolean;
-        onToggle: () => void;
+        controls: SiteControlsPopover;
     } = $props();
 
     const label = $derived(
@@ -34,7 +35,10 @@
     title={label}
     aria-expanded={open}
     aria-haspopup="dialog"
-    onclick={onToggle}
+    onpointerdown={(event) => controls.beginToggle(event)}
+    onpointerup={(event) => controls.finishToggle(event)}
+    onkeydown={(event) => controls.toggleFromKey(event)}
+    onclick={(event) => controls.toggleFromActivation(event)}
 >
     <SymbolIcon name="slider.horizontal.3" size={12} />
     {#if waits}<span class="site-control-dot" aria-hidden="true"></span>{/if}

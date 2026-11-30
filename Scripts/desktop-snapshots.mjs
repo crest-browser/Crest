@@ -4947,6 +4947,19 @@ class SceneCatalog {
                 await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
                     5000, "the trigger dismissed the request with one unremembered denial");
             }),
+            new Scene("prompt-permission-arrives-during-trigger-click", ColorScheme.light, async (page) => {
+                const trigger = await page.centerOf('document.querySelector(".site-control-trigger")', "Site Controls trigger");
+                await page.holdDragPoints(trigger.x, trigger.y, trigger.x, trigger.y);
+                const id = await raise(page, "camera", host, host);
+                await settled(page, permission);
+                await page.releasePoint(trigger.x, trigger.y);
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
+                    throw new Error("A trigger click dismissed a permission that arrived after the press.");
+                await page.waitForSelector(`[data-prompt-id="${id}"]`);
+                await page.evaluate(fixtureCall(`withdrawPermission(${JSON.stringify(id)})`));
+                await gone(page, permission);
+            }),
             new Scene("prompt-permission-outside-dismissed", ColorScheme.light, async (page) => {
                 const id = await raise(page, "camera", host, host);
                 await settled(page, ".site-control-panel");
@@ -4986,7 +4999,7 @@ class SceneCatalog {
                 await settled(page, permission);
                 await page.clickSelector(`${permission} input[type="checkbox"]`);
                 const button = await page.centerOf(`document.querySelector(${JSON.stringify(allow)})`, "Allow");
-                const away = await page.centerOf('document.querySelector(".site-permission-title")', "permission heading");
+                const away = await page.centerOf('document.querySelector(".page-column.focused .page-card")', "shown page");
                 await page.holdDragPoints(button.x, button.y, away.x, away.y);
                 await page.releasePoint(away.x, away.y);
                 await page.holdDragPoints(away.x, away.y, button.x, button.y);
@@ -5014,6 +5027,66 @@ class SceneCatalog {
                 await withdrawPermission(page);
                 await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
             }),
+            ...[
+                ["close-tab", async (page, owner) => page.callInSession(`({core, workspaceId, windowId}) =>
+                    core.send({ $kind: "CloseTab", workspaceId, windowId, spaceId: ${JSON.stringify(owner.spaceId)},
+                        tabId: ${JSON.stringify(owner.tabId)}, returnTabId: null })`)],
+                ["clear-tabs", async (page) => {
+                    const alt = { key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 0x12 };
+                    const selector = '.current-tabs-clear[aria-label="Clear All Tabs"]';
+                    await page.client.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...alt, modifiers: 1 });
+                    try {
+                        await page.waitForSelector(selector);
+                        // Address the control directly so the panel's overlap does not change the hit target.
+                        await page.evaluate(`(() => {
+                            const button = document.querySelector(${JSON.stringify(selector)});
+                            const press = { bubbles: true, button: 0, pointerId: 1, isPrimary: true, altKey: true };
+                            button.dispatchEvent(new PointerEvent("pointerdown", press));
+                            button.dispatchEvent(new PointerEvent("pointerup", press));
+                            button.click();
+                        })()`);
+                    } finally {
+                        await page.client.send("Input.dispatchKeyEvent", { type: "keyUp", ...alt, modifiers: 0 });
+                    }
+                }],
+            ].map(([name, close]) => new Scene(`prompt-permission-${name}-withdraws`, ColorScheme.light, async (page) => {
+                const id = await raise(page, "camera", host, host);
+                await settled(page, permission);
+                const owner = await page.callInSession(`({core}) => {
+                    const prompt = core.state.prompts.get(${JSON.stringify(id)});
+                    const page = core.state.pages.get(prompt?.pageId);
+                    if (!page?.tabId) throw new Error("The requesting tab is missing.");
+                    return { pageId: page.id, tabId: page.tabId, spaceId: page.spaceId };
+                }`);
+                await close(page, owner);
+                await gone(page, permission);
+                await page.callInSession(`({core, workspaceId}) => {
+                    const owner = ${JSON.stringify(owner)};
+                    const holdsTab = () => core.state.space(workspaceId, owner.spaceId)?.tabs.some((tab) => tab.id === owner.tabId);
+                    if (!holdsTab()) return;
+                    return new Promise((resolve, reject) => {
+                        const stop = core.state.subscribe(() => {
+                            if (holdsTab()) return;
+                            clearTimeout(timeout);
+                            stop();
+                            resolve();
+                        });
+                        const timeout = setTimeout(() => {
+                            stop();
+                            reject(new Error("The requesting tab did not close."));
+                        }, 5000);
+                    });
+                }`);
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
+                    throw new Error("Closing the requesting tab sent a permission reply.");
+                // Once the tab is gone, release any development page still held by the fixture.
+                await page.callInSession(`({core}) => {
+                    const pageId = ${JSON.stringify(owner.pageId)};
+                    if (core.state.pages.has(pageId)) return core.send({ $kind: "ReleasePage", pageId, keepsState: false });
+                }`);
+                await this.openFixtureTab(page, url, host);
+            })),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
             ...this.promptExtensionScenes(url),

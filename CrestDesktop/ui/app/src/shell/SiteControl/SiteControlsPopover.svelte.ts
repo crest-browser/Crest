@@ -10,6 +10,7 @@ import {
 import { CoreFailure, CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../boot";
+import { PointerPress } from "../../core/PointerPress";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
 import { SpecialKey } from "../../core/SpecialKey";
 import { useCoreVersion } from "../../use-core";
@@ -48,6 +49,10 @@ export class SiteControlsPopover {
     private request: string | null;
     /** Whether the open Site Controls were opened for a request rather than by the person. */
     private openedForRequest: boolean;
+
+    /** The trigger's gesture and the visible request at its start. */
+    private readonly triggerPress = new PointerPress();
+    private triggerRequest: string | null = null;
 
     /** The shared native certificate handle. */
     public readonly certificate: SiteCertificate;
@@ -108,10 +113,34 @@ export class SiteControlsPopover {
 
     // #region Actions - Presenting
 
-    /** Opens only after one coherent core answer for the current document has arrived. */
-    public toggle(): void {
+    /** Captures the visible request when a primary press starts on the trigger. */
+    public beginToggle(event: PointerEvent): void {
+        if (!event.isPrimary || event.button !== 0) return;
+        this.triggerRequest = this.visibleRequest();
+        this.triggerPress.begin(event);
+    }
+
+    /** A release on the trigger can act only on the request that was visible at the press. */
+    public finishToggle(event: PointerEvent): void {
+        if (this.triggerPress.end(event)) this.toggle(this.triggerRequest);
+    }
+
+    /** A fresh activation key can act on the request visible at keydown. */
+    public toggleFromKey(event: KeyboardEvent): void {
+        if (!SpecialKey.returnKey.matches(event) && !SpecialKey.space.matches(event)) return;
+        event.preventDefault();
+        if (!event.repeat && !event.isComposing) this.toggle(this.visibleRequest());
+    }
+
+    /** An activation without a recorded press can still open Site Controls. */
+    public toggleFromActivation(event: MouseEvent): void {
+        if (event.detail === 0) this.toggle(null);
+    }
+
+    /** Opens after a coherent core answer or closes the surface this gesture saw. */
+    private toggle(request: string | null): void {
         if (this.prepared || this.opening) {
-            this.dismiss();
+            this.dismiss(request);
             return;
         }
         if (!this.source.canOpen) return;
@@ -135,22 +164,32 @@ export class SiteControlsPopover {
         void this.prepare(++this.generation);
     }
 
-    /** Puts Site Controls away and makes the core's dismissal move for the request still waiting here. */
-    public dismiss(): void {
+    /** The request drawn in the current panel, if one has reached the screen. */
+    private visibleRequest(): string | null {
+        const request = this.waiting?.promptId;
+        const rendered = document.querySelector<HTMLElement>(".site-control-panel [data-prompt-id]");
+        return this.prepared && rendered?.dataset.promptId === request ? (request ?? null) : null;
+    }
+
+    /** Puts the panel away only if its current request was visible when the gesture began. */
+    private dismiss(request: string | null): void {
         const waiting = this.waiting;
+        if (waiting && waiting.promptId !== request) return;
         if (this.source.canOpen && waiting && this.session.core.state.prompts.has(waiting.promptId)) waiting.dismiss();
         this.close();
     }
 
-    /** Escape puts Site Controls away where a menu is not taking the keyboard. */
+    /** A fresh Escape puts Site Controls away where a menu is not taking the keyboard. */
     public keyDown(event: KeyboardEvent, menuOpen: boolean): void {
-        if (SpecialKey.escape.matches(event) && !menuOpen) this.dismiss();
+        if (SpecialKey.escape.matches(event) && !event.repeat && !event.isComposing && !menuOpen)
+            this.dismiss(this.visibleRequest());
     }
 
-    /** Outside presses put the panel away. A press moving the page or window leaves its request alone. */
+    /** Outside clicks dismiss the request visible at the press, once released outside the panel. */
     public clickAway(event: PointerEvent, menuOpen: boolean): void {
         const target = event.target;
-        if (menuOpen || !(target instanceof Element) || target.closest(".site-control-panel, .site-control-trigger"))
+        if (!event.isPrimary || event.button !== 0 || menuOpen || !(target instanceof Element)) return;
+        if (target.closest(".site-control-panel, .site-control-trigger, .current-tabs-clear, .space-header-actions"))
             return;
         if (
             target.closest(
@@ -160,7 +199,36 @@ export class SiteControlsPopover {
             this.close();
             return;
         }
-        this.dismiss();
+        const request = this.visibleRequest();
+        const generation = this.generation;
+        const tracking = new AbortController();
+        const options = { capture: true, signal: tracking.signal };
+        window.addEventListener("pointerdown", () => tracking.abort(), options);
+        window.addEventListener("blur", () => tracking.abort(), { signal: tracking.signal });
+        window.addEventListener(
+            "pointercancel",
+            (cancellation) => {
+                if (cancellation.pointerId === event.pointerId) tracking.abort();
+            },
+            options,
+        );
+        window.addEventListener(
+            "pointerup",
+            (release) => {
+                if (release.pointerId !== event.pointerId) return;
+                tracking.abort();
+                const hit = document.elementFromPoint(release.clientX, release.clientY);
+                if (
+                    release.button === 0 &&
+                    this.generation === generation &&
+                    hit &&
+                    target.contains(hit) &&
+                    !hit.closest(".site-control-panel, .site-control-trigger")
+                )
+                    this.dismiss(request);
+            },
+            options,
+        );
     }
 
     /** Discards the pending or displayed answer. */
