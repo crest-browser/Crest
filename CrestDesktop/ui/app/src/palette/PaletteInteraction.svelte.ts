@@ -39,6 +39,7 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
+import { spaceAccess } from "../spaces/SpaceAccess";
 import { CompletionEditing, type CompletionInsertion } from "./CompletionEditing";
 import { PaletteSuggestionFetch } from "./PaletteSuggestionFetch";
 
@@ -80,20 +81,25 @@ interface PaletteRank {
 }
 
 interface PaletteKeyPress {
+    /** The first rank requested for the edit at keydown. */
     readonly revision: number;
+    /** The source's access when the key was pressed. */
+    readonly access: PaletteSourceAccess;
+    /** The move as pressed, including its original modifiers. */
     readonly perform: (model: PaletteInteraction) => void;
+}
+
+interface PaletteSourceAccess {
+    /** Whether the source belongs to private browsing. */
+    readonly isPrivate: boolean;
+    /** Whether the source Space requires unlocking. */
+    readonly isLocked: boolean;
 }
 
 // #endregion
 
 /** Holds one palette's edit, typed frame and current selection, as BrowserCommandPaletteModel does on the Mac. */
 export class PaletteInteraction implements PaletteMovePerformer {
-    // #region Static Variables
-
-    private static readonly keyWait = 300;
-
-    // #endregion
-
     // #region Variables
 
     private readonly host: PaletteHost;
@@ -112,11 +118,11 @@ export class PaletteInteraction implements PaletteMovePerformer {
     private field = $state.raw<PaletteField | null>(null);
     private narrowing: PaletteNarrowing;
     private requested: PaletteMatches | null;
+    /** The latest row key waiting for its edit's first rank. */
     private heldKey: PaletteKeyPress | null;
     private rankInFlight: boolean;
     private refreshPending: boolean;
     private pendingRank: PaletteRank | null;
-    private keyTimer: ReturnType<typeof setTimeout> | undefined;
     private closed: boolean;
     private installingEntry: boolean;
     private committing: boolean;
@@ -215,13 +221,14 @@ export class PaletteInteraction implements PaletteMovePerformer {
         this.rankInFlight = false;
         this.refreshPending = false;
         this.pendingRank = null;
-        this.keyTimer = undefined;
         this.closed = false;
         this.installingEntry = false;
         this.committing = false;
         this.revision = 0;
         this.suggestions = new PaletteSuggestionFetch(host.session.shell, host.session.core, this);
         this.stop = host.session.core.state.subscribe((changes) => {
+            const key = this.heldKey;
+            if (key && !this.keepsKeySource(key)) this.dropKey();
             const asked = this.requested;
             if (asked && changes.some((change) => isQueryRefreshedBy(asked, change))) {
                 const belongs = this.revision;
@@ -328,6 +335,27 @@ export class PaletteInteraction implements PaletteMovePerformer {
         );
     }
 
+    /** Reads the palette's source access only while a key is being held. */
+    private getSourceAccess(): PaletteSourceAccess | null {
+        const { core, workspaceId, windowId } = this.host.session;
+        if (core.state.windows.get(windowId)?.workspaceId !== workspaceId) return null;
+        const workspace = core.state.workspaces.get(workspaceId);
+        const space = workspace?.spaces.get(this.origin.spaceId);
+        return workspace && space
+            ? { isPrivate: workspace.kind.isPrivate, isLocked: spaceAccess.isLocked(core, space) }
+            : null;
+    }
+
+    /** Cancels a waiting key when its tab, Space or access changes. */
+    private keepsKeySource(key: PaletteKeyPress): boolean {
+        const access = this.getSourceAccess();
+        return (
+            access?.isPrivate === key.access.isPrivate &&
+            access.isLocked === key.access.isLocked &&
+            this.host.canAct(this)
+        );
+    }
+
     private question(remote: PaletteRemoteReply | null = null): PaletteMatches {
         return PaletteMatches({
             origin: this.origin,
@@ -339,6 +367,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         });
     }
 
+    /** Requests a new edit after a text, completion permission or narrowing change. */
     private ask(): void {
         if (this.closed) return;
         this.refreshPending = false;
@@ -372,6 +401,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         });
     }
 
+    /** Installs the current rank or clears it when the core refuses the question. */
     private async answer(rank: PaletteRank): Promise<void> {
         const { question, revision } = rank;
         try {
@@ -385,6 +415,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         } catch (error: unknown) {
             if (!(error instanceof CoreRejection)) throw error;
             if (!this.isCurrent(revision)) return;
+            if (this.heldKey?.revision === revision) this.dropKey();
             this.frame = null;
             this.ranked = [];
             this.chosen = null;
@@ -413,6 +444,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
         }
     }
 
+    /** Publishes the rank and consumes the key for that edit's first answer. */
     private install(frame: PaletteFrame, revision: number): void {
         const selected = this.hasCurrentFrame ? this.chosen : null;
         this.frame = frame;
@@ -429,8 +461,9 @@ export class PaletteInteraction implements PaletteMovePerformer {
             this.requested = this.question();
         }
         const key = this.heldKey;
+        if (key?.revision !== revision) return;
         this.dropKey();
-        if (key?.revision === revision && this.isCurrent(revision)) key.perform(this);
+        if (this.isCurrent(revision) && this.keepsKeySource(key)) key.perform(this);
     }
 
     // #endregion
@@ -509,19 +542,19 @@ export class PaletteInteraction implements PaletteMovePerformer {
         return true;
     }
 
+    /** Holds the latest key until the edit's first answer installs. */
     private whenReady(perform: PaletteKeyPress["perform"]): void {
         if (!this.canPerform()) return;
         if (this.hasCurrentFrame) {
             perform(this);
             return;
         }
-        this.dropKey();
-        this.heldKey = { revision: this.revision, perform };
-        this.keyTimer = setTimeout(() => this.dropKey(), PaletteInteraction.keyWait);
+        const access = this.getSourceAccess();
+        if (access) this.heldKey = { revision: this.editRevision, access, perform };
     }
 
+    /** Releases a held key without performing it. */
     private dropKey(): void {
-        clearTimeout(this.keyTimer);
         this.heldKey = null;
     }
 
@@ -608,11 +641,13 @@ export class PaletteInteraction implements PaletteMovePerformer {
             });
     }
 
+    /** Applies explicit narrowing or a scope or provider entered by the answer itself. */
     private narrowFromMove(narrowing: PaletteNarrowing, text: string): void {
         if (!this.installingEntry) {
             this.replace(narrowing, text);
             return;
         }
+        this.dropKey();
         this.narrowing = narrowing;
         this.text = text;
         this.editor.offer(null);

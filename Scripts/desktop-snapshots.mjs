@@ -3221,10 +3221,37 @@ class SceneCatalog {
         };
         const options = `${palette} [role="option"]`;
         const secondOption = `document.querySelectorAll('${options}')[1]`;
-        const selectedIndex = `document.querySelector('${selected}')?.dataset.index ?? null`;
+        const selectedIndex = `(document.querySelector('${selected}')?.dataset.index ?? null)`;
+        const betaTabs = `[...document.querySelectorAll('.space-page:not([aria-hidden]) .tab-row')]
+            .filter((row) => row.textContent?.includes(${JSON.stringify(beta.host)})).length`;
         const renderedRows = `[...document.querySelectorAll('${options}')].map((row) => row.getAttribute("aria-label"))`;
         const height = `document.querySelector('${palette}').getBoundingClientRect().height`;
-        const waitWithSupersededRows = async (page) => {
+        const replaceText = (page, text) => page.evaluate(`(() => {
+            const field = document.querySelector('${input}');
+            field.setRangeText(${JSON.stringify(text)}, 0, field.value.length, "end");
+            field.dispatchEvent(new InputEvent("input", { bubbles: true }));
+        })()`);
+        const assertNothingOpened = async (page) => {
+            if ((await page.evaluate(betaTabs)) !== 0) throw new Error("The pending key opened the address");
+        };
+        const assertSuperseded = async (page, before) => {
+            await page.waitForSelector(input);
+            const after = await page.evaluate(`JSON.stringify({rows: ${renderedRows}, height: ${height}})`);
+            if (after !== before) throw new Error("The pending edit changed the drawn rows or resized the card");
+            if (await page.evaluate(`document.querySelector('${input}').hasAttribute("aria-activedescendant")`))
+                throw new Error("A superseded row was announced as active");
+            await assertNothingOpened(page);
+        };
+        const refuseBetaRank = (page) => page.callInSession(`({ core }) => {
+            const ask = core.query;
+            core.query = function (question) {
+                if (question.text !== ${JSON.stringify(beta.url)} || !question.origin) return ask.call(this, question);
+                delete core.query;
+                // The core refuses a rank whose source tab does not exist.
+                return ask.call(this, { ...question, origin: { ...question.origin, tabId: crypto.randomUUID() } });
+            };
+        }`);
+        const waitWithSupersededRows = async (page, refuse = false) => {
             await open(page);
             await type(page, known.host);
             await page.waitForSelector(`${input}[aria-activedescendant]`);
@@ -3236,14 +3263,11 @@ class SceneCatalog {
             await hold(page);
             const before = await page.evaluate(`JSON.stringify({rows: ${renderedRows}, height: ${height}})`);
             const point = await page.centerOf(secondOption, "the earlier answer's second row");
-            await page.evaluate(`document.querySelector('${input}').select()`);
-            await type(page, beta.url);
+            if (refuse) await refuseBetaRank(page);
+            await replaceText(page, beta.url);
             await waiting(page);
-            const after = await page.evaluate(`JSON.stringify({rows: ${renderedRows}, height: ${height}})`);
-            if (after !== before) throw new Error("The pending edit changed the drawn rows or resized the card");
-            if (await page.evaluate(`document.querySelector('${input}').hasAttribute("aria-activedescendant")`))
-                throw new Error("A superseded row was announced as active");
-            return point;
+            await assertSuperseded(page, before);
+            return { point, before };
         };
         const releaseSupersededRows = async (page) => {
             await release(page);
@@ -3405,12 +3429,12 @@ class SceneCatalog {
                 await type(page, beta.url);
                 await waiting(page);
                 await page.press(KeySpec.enter);
-                // Let the queued key's 300 ms deadline pass while the answer is still held.
+                // Capture the waiting key with the earlier rows still drawn.
                 await delay(550);
             }),
             new PaletteScene("palette-tab-provider-preference-off", ColorScheme.light, async (page) => {
-                await release(page);
                 await dismiss(page);
+                await release(page);
                 await page.focusWindow();
                 await page.press(KeySpec.ctrlComma);
                 await page.waitForSelector('[data-testid="settings"]');
@@ -3456,15 +3480,75 @@ class SceneCatalog {
                 await page.waitForSelector('button[aria-label="Space Actions"]', 30_000);
                 await this.openFixtureTab(page, known.url, known.host);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
+                const { before } = await waitWithSupersededRows(page);
+                await page.press(KeySpec.enter);
+                await delay(350);
+                await assertSuperseded(page, before);
+                await delay(1150);
+                await assertSuperseded(page, before);
+                await release(page);
+                await page.waitForCondition(
+                    `${betaTabs} === 1 && !document.querySelector('${palette}')`, 5000, "the held address opened once",
+                );
+                await page.waitForSelector(`iframe.page-frame[src="${beta.url}"]`);
+                await page.waitUntilIdle();
+                if ((await page.evaluate(betaTabs)) !== 1) throw new Error("The held address opened more than once");
+                await page.callInSession(`async ({ core, workspaceId, windowId }) => {
+                    const spaceId = core.state.windows.get(windowId).shownSpaceId;
+                    const tabs = core.state.space(workspaceId, spaceId).tabs;
+                    const tabId = tabs.find((tab) => tab.url === ${JSON.stringify(beta.url)}).id;
+                    const returnTabId = tabs.find((tab) => tab.url === ${JSON.stringify(alpha.url)}).id;
+                    await core.send({ $kind: "CloseTab", workspaceId, windowId, spaceId, tabId, returnTabId });
+                }`);
+                await page.waitForCondition(`${betaTabs} === 0`, 5000, "the opened tab closed");
+            }),
+            new PaletteScene("palette-superseded-return-edited", ColorScheme.light, async (page) => {
                 await waitWithSupersededRows(page);
                 await page.press(KeySpec.enter);
-                // Capture while the reply is held, beyond the key's 300 ms lifetime.
+                const gamma = OfflineFixtures.pages[2];
+                await replaceText(page, gamma.url);
+                await page.evaluate(`window.crestAnswerDelay.release(); window.crestAnswerDelay.hold()`);
+                await waiting(page);
+                await assertNothingOpened(page);
+                await release(page);
+                await page.waitForCondition(
+                    `document.querySelector('${selected} .palette-row-detail')?.textContent === ${JSON.stringify(gamma.url)}`,
+                    5000,
+                    "the answer to the newer edit",
+                );
+                await assertNothingOpened(page);
+                if (await page.evaluate(`Boolean(${this.sidebarTabLocator(gamma.host)})`))
+                    throw new Error("The held key opened the newer edit");
+            }),
+            new PaletteScene("palette-superseded-return-closed", ColorScheme.light, async (page) => {
+                await waitWithSupersededRows(page);
+                await page.press(KeySpec.enter);
+                await dismiss(page);
+                await release(page);
+                // Give any unintended commit time to cross the delayed bridge.
                 await delay(350);
-                await page.waitForSelector(input);
+                await page.waitUntilIdle();
+                await assertNothingOpened(page);
+            }),
+            new PaletteScene("palette-superseded-return-refused", ColorScheme.light, async (page) => {
+                await waitWithSupersededRows(page, true);
+                await page.press(KeySpec.enter);
+                await release(page);
+                await page.waitForCondition(
+                    `!document.querySelector('${options}') && Boolean(document.querySelector('${input}'))`,
+                    5000,
+                    "the refused answer cleared the rows",
+                );
+                await replaceText(page, known.host);
+                await page.waitForCondition(
+                    `document.querySelector('${selected}')?.textContent.includes(${JSON.stringify(known.host)})`,
+                    5000,
+                    "the palette answered the next edit",
+                );
+                await assertNothingOpened(page);
             }),
             new PaletteScene("palette-superseded-click", ColorScheme.light, async (page) => {
-                await releaseSupersededRows(page);
-                const point = await waitWithSupersededRows(page);
+                const { point } = await waitWithSupersededRows(page);
                 const before = await page.evaluate(selectedIndex);
                 await page.client.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: point.x, y: point.y });
                 await page.clickPoint(point.x, point.y);
@@ -3482,7 +3566,8 @@ class SceneCatalog {
                 await delay(350);
             }),
             new PaletteScene("palette-embedded-swipe-preview", ColorScheme.light, async (page) => {
-                await releaseSupersededRows(page);
+                await release(page);
+                await page.waitForCondition(`${selectedIndex} === "1"`, 5000, "Down moved on the current answer");
                 await this.restartInterface(page, ["paletteSnapshotFixture"]);
                 await this.openFixtureTab(page, known.url, known.host);
                 await this.openFixtureTab(page, alpha.url, alpha.host);
