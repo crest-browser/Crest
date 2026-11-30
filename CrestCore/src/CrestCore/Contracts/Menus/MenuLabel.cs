@@ -50,6 +50,8 @@ public sealed class MenuLabel {
     public static readonly MenuLabel RemoveFromSplit = new(name: "removeFromSplit", text: "Remove from Split");
     public static readonly MenuLabel KeepLoaded = new(name: "keepLoaded", text: "Keep Loaded");
     public static readonly MenuLabel StopKeepingLoaded = new(name: "stopKeepingLoaded", text: "Stop Keeping Loaded");
+    public static readonly MenuLabel KeepOnThisDevice = new(name: "keepOnThisDevice", text: "Keep on This Device");
+    public static readonly MenuLabel SyncWithICloud = new(name: "syncWithICloud", text: "Sync with iCloud");
     public static readonly MenuLabel UnloadTab = new(name: "unloadTab", text: "Unload Tab");
     public static readonly MenuLabel CloseTab = new(name: "closeTab", text: "Close Tab");
     public static readonly MenuLabel DuplicateTab = new(name: "duplicateTab", text: "Duplicate Tab");
@@ -264,7 +266,7 @@ public sealed class MenuLabel {
         RenameTab, EditTab, ReplaceWithCurrentUrl, ReturnToSavedUrl, PullNewIcon, ClearIcon, ChangeIcon, UnpinTab, UnsaveTab,
         SaveTab, AddToGroup, NewGroup, AddToCurrentTabsFolder, NewFolder, RemoveFromFolder, RemoveFromGroup, SaveInFolder,
         SavedTabs, MoveToCurrentTabs, MoveToSpace, SplitWithCurrentTab, MoveLeft, MoveRight, RemoveFromSplit, KeepLoaded,
-        StopKeepingLoaded, UnloadTab, CloseTab, DuplicateTab, DeleteTab, AddToSelection, SelectAllTabs,
+        StopKeepingLoaded, KeepOnThisDevice, SyncWithICloud, UnloadTab, CloseTab, DuplicateTab, DeleteTab, AddToSelection, SelectAllTabs,
         NewNestedFolder, RenameFolder, RenameGroup, FolderIcon, FolderColor, GroupColor, ConvertToGroup, ConvertToFolder,
         MoveToSavedTabs, MoveToSavedTabsAsFolder, MoveToFolder, TopLevel, CurrentTabs, FolderPath, ArchiveTabs, DeleteFolder,
         Ungroup, SelectAllItems,
