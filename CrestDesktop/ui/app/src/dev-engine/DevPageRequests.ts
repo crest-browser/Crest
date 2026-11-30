@@ -1,5 +1,4 @@
 import {
-    type AnswerOfPageRequest,
     type CertificateChain,
     type ExtensionActionList,
     type ExtensionIconList,
@@ -12,7 +11,7 @@ import {
     type PageExtensions,
     type PageIcon,
     type PageIconImage,
-    type PageRequest,
+    PageRequestResponder,
     type PinnedExtensions,
     readPageRequest,
     type RefreshStoreListing,
@@ -32,21 +31,6 @@ import { type CoreReply, CoreStatus } from "@crest/core-client";
 
 import type { DevEngine } from "./DevEngine";
 
-// #region Types
-
-type RequestOf<K extends PageRequest["$kind"]> = Extract<PageRequest, { $kind: K }>;
-
-/**
- * The page requests the development engine answers, one method each, named
- * as the request. It answers only those it can answer truthfully of a frame;
- * any other fails as it fails where a host has no path to its pages.
- */
-type PageRequestAnswers = {
-    readonly [K in PageRequest["$kind"]]?: (request: RequestOf<K>) => AnswerOfPageRequest<RequestOf<K>>;
-};
-
-// #endregion
-
 /**
  * What the interface asks the development engine's pages directly, as
  * `EnginePage` asks a page's engine on the Mac: the icon the site gave, a
@@ -55,7 +39,7 @@ type PageRequestAnswers = {
  * engine presents nothing later, since the development bridge carries no
  * presentations. Every answer is one the engine gives at once.
  */
-export class DevPageRequests implements PageRequestAnswers {
+export class DevPageRequests extends PageRequestResponder {
     // #region Static Variables
 
     /** The status of a request the engine does not answer: neither an answer nor a rejection. */
@@ -72,6 +56,7 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Constructors
 
     public constructor(engine: DevEngine) {
+        super();
         this.engine = engine;
     }
 
@@ -82,11 +67,10 @@ export class DevPageRequests implements PageRequestAnswers {
     /** The answer to the request `bytes` holds, in the contract's wire format, as a host's direct path answers it. */
     public answer(bytes: Uint8Array): CoreReply {
         const request = readPageRequest(new WireReader(bytes));
-        const answering = (this as PageRequestAnswers)[request.$kind] as
-            ((request: PageRequest) => AnswerOfPageRequest<PageRequest>) | undefined;
-        if (!answering) return { status: DevPageRequests.unanswered, bytes: new Uint8Array() };
+        const answer = this.respond(request);
+        if (answer === undefined) return { status: DevPageRequests.unanswered, bytes: new Uint8Array() };
         const writer = new WireWriter();
-        writePageRequestAnswer(request, writer, answering.call(this, request));
+        writePageRequestAnswer(request, writer, answer);
         return { status: CoreStatus.ok, bytes: writer.toBytes() };
     }
 
@@ -95,44 +79,44 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Actions - Pages
 
     /** Gives the snapshot session its simulated chain for the current document. */
-    public PageCertificates(request: PageCertificates): CertificateChain {
+    public override pageCertificates(request: PageCertificates): CertificateChain {
         return this.engine.siteControlsSnapshot?.certificates(request.pageId) ?? { certificates: [] };
     }
 
     /** Reloads only in the snapshot session that observes native reloads. */
-    public ReloadPage(request: ReloadPage): boolean {
+    public override reloadPage(request: ReloadPage): boolean {
         return this.engine.siteControlsSnapshot?.reload(request.pageId) ?? false;
     }
 
     /** The engine cannot read a sandboxed frame's text, so it cannot search the page. */
-    public FindInPage(request: FindInPage): boolean {
+    public override findInPage(request: FindInPage): boolean {
         return this.engine.findFixture?.search(request) ?? false;
     }
 
     /** A frame moves between windows as it is, since every window of the document draws the engine's frames. */
-    public MovePageToWindow(request: MovePageToWindow): boolean {
+    public override movePageToWindow(request: MovePageToWindow): boolean {
         return this.engine.pages.has(request.pageId);
     }
 
     /** The PNG of the icon the page's site gave, once the engine has read it. */
-    public PageIcon(request: PageIcon): PageIconImage {
+    public override pageIcon(request: PageIcon): PageIconImage {
         return { image: this.engine.pages.get(request.pageId)?.icon ?? null };
     }
 
     /** A frame is never pinched, so it shows at its zoom already. */
-    public ResetPageScale(_request: ResetPageScale): boolean {
+    public override resetPageScale(_request: ResetPageScale): boolean {
         return false;
     }
 
     /** A sandboxed frame may ask for no permission, so the site's setting has nothing to change. */
-    public SetSitePermission(request: SetSitePermission): boolean {
+    public override setSitePermission(request: SetSitePermission): boolean {
         if (request.permission === SitePermission.popups)
             this.engine.siteControlsSnapshot?.wrotePopupPermission(request.pageId);
         return this.engine.pages.has(request.pageId);
     }
 
     /** The frame's page card draws it at `factor` times its size. */
-    public ZoomPage(request: ZoomPage): boolean {
+    public override zoomPage(request: ZoomPage): boolean {
         const page = this.engine.pages.get(request.pageId);
         if (!page) return false;
         this.engine.zoom(page, request.factor);
@@ -143,24 +127,24 @@ export class DevPageRequests implements PageRequestAnswers {
 
     // #region Actions - Extensions
 
-    public ExtensionIcons(_request: ExtensionIcons): ExtensionIconList {
+    public override extensionIcons(_request: ExtensionIcons): ExtensionIconList {
         return { icons: [] };
     }
 
-    public HasSidePanel(_request: HasSidePanel): SidePanelScope {
+    public override hasSidePanel(_request: HasSidePanel): SidePanelScope {
         return SidePanelScope.Unavailable;
     }
 
-    public PageExtensions(_request: PageExtensions): ExtensionActionList {
+    public override pageExtensions(_request: PageExtensions): ExtensionActionList {
         return { actions: [] };
     }
 
-    public PinnedExtensions(_request: PinnedExtensions): ExtensionActionList {
+    public override pinnedExtensions(_request: PinnedExtensions): ExtensionActionList {
         return { actions: [] };
     }
 
     /** No store listing reviews an install, so there is none to restate. */
-    public RefreshStoreListing(_request: RefreshStoreListing): boolean {
+    public override refreshStoreListing(_request: RefreshStoreListing): boolean {
         return false;
     }
 
@@ -169,12 +153,12 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Actions - Media
 
     /** A frame reports no sound, so there is nothing to measure; the page is there to observe. */
-    public ObserveAudioSpectrum(request: ObserveAudioSpectrum): boolean {
+    public override observeAudioSpectrum(request: ObserveAudioSpectrum): boolean {
         return this.engine.pages.has(request.pageId);
     }
 
     /** A sandboxed frame captures no devices. */
-    public StopMediaCapture(_request: StopMediaCapture): boolean {
+    public override stopMediaCapture(_request: StopMediaCapture): boolean {
         return false;
     }
 
@@ -183,7 +167,7 @@ export class DevPageRequests implements PageRequestAnswers {
     // #region Actions - Pop-ups
 
     /** A sandboxed frame opens no pop-ups, so the engine blocked none. */
-    public ShowBlockedPopups(request: ShowBlockedPopups): boolean {
+    public override showBlockedPopups(request: ShowBlockedPopups): boolean {
         this.engine.siteControlsSnapshot?.triedOpeningPopups(request.pageId);
         return false;
     }
