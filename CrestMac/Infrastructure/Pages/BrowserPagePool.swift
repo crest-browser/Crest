@@ -670,11 +670,27 @@ final class BrowserPagePool:
         onUserActivity: @escaping () -> Void = {},
         onDownloadOnlyNavigation: (() -> Void)? = nil
     ) -> BrowserTransientPageLease? {
+        makeTransientPageLease(
+            url: url, in: space, presentation: presentation, engineNavigation: engineNavigation,
+            opener: opener, onUserActivity: onUserActivity, onDownloadOnlyNavigation: onDownloadOnlyNavigation,
+            paletteFallbackInput: nil)
+    }
+
+    func makeTransientPageLease(
+        url: URL,
+        in space: SpaceModel,
+        presentation: TransientPresentation = .quickWindow,
+        engineNavigation: BrowserEngineNavigation? = nil,
+        opener: UUID? = nil,
+        onUserActivity: @escaping () -> Void = {},
+        onDownloadOnlyNavigation: (() -> Void)? = nil,
+        paletteFallbackInput: String?
+    ) -> BrowserTransientPageLease? {
         host.makeTransientPageLease(
             url: url, in: space, presentation: presentation, engineNavigation: engineNavigation,
             contentBlockingPolicy: browser.core.state.contentBlockingPolicy,
             balancedContentRuleLists: contentBlocking.balancedRuleLists ?? [], onUserActivity: onUserActivity,
-            onDownloadOnlyNavigation: onDownloadOnlyNavigation
+            onDownloadOnlyNavigation: onDownloadOnlyNavigation, paletteFallbackInput: paletteFallbackInput
         ) { [weak self] in
             self?.makePage(space: space, presentation: presentation, opener: opener)
         }

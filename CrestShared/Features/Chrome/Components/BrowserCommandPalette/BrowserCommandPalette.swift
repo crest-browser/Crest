@@ -26,8 +26,9 @@ struct BrowserCommandPalette: View {
         surface: PaletteSurface = .location,
         pageID: UUID? = nil,
         didCommit: @escaping () -> Void = {},
+        animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
-        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL) -> Bool = { _, _ in false },
+        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL, String?) -> Bool = { _, _, _ in false },
         dismiss: @escaping () -> Void,
         presentation: BrowserCommandPalettePresentation = .overlay,
         morphNamespace: Namespace.ID? = nil,
@@ -52,6 +53,7 @@ struct BrowserCommandPalette: View {
                 surface: surface,
                 pageID: pageID,
                 didCommit: didCommit,
+                animateNavigation: animateNavigation,
                 isSourceAvailable: isSourceAvailable,
                 openQuickWindow: openQuickWindow,
                 dismiss: dismiss,
@@ -72,8 +74,15 @@ struct BrowserCommandPalette: View {
         .onChange(of: model.isCompletionSourceAvailable) { _, available in
             if !available { model.sourceBecameUnavailable() }
         }
+        .onChange(of: model.preferences) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.space?.settings.browsingPreferences) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.browser.core.state.searchCatalog) { _, _ in model.refreshRankedResults() }
+        .onChange(of: model.browser.core.state.engines) { _, _ in model.refreshRankedResults() }
         .onAppear { model.appear() }
-        .onDisappear { model.close() }
+        .onDisappear {
+            if !model.isCompletionSourceAvailable { model.sourceBecameUnavailable() }
+            model.close()
+        }
     }
 }
 

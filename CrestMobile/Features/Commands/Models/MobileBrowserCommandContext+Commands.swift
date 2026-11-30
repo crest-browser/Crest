@@ -24,6 +24,10 @@ extension MobileBrowserCommandContext {
     var paletteRegistry: BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
             perform: performFromPalette,
+            openSettings: {
+                openSettings($0)
+                return true
+            },
             copy: { UIPasteboard.general.string = $0 }
         )
     }

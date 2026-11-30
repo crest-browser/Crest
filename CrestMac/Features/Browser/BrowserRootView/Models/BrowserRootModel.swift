@@ -673,14 +673,14 @@ extension BrowserRootModel {
 
     /// Opens a palette address in a Quick Window from the live source tab.
     func openPaletteQuickWindow(
-        _ url: URL, from source: BrowserTabRuntimeAssignment, windows: BrowserMacWindows?
+        _ url: URL, from source: BrowserTabRuntimeAssignment, fallbackInput: String?, windows: BrowserMacWindows?
     ) -> Bool {
         guard isPaletteSourceAvailable(source), let windows else { return false }
         windows.openQuickWindow(
             BrowserQuickWindowRequest(
                 url: url,
                 spaceAssignment: BrowserSpaceRuntimeAssignment(spaceID: source.spaceID, profileID: source.profileID),
-                targetWindowID: windowID))
+                targetWindowID: windowID, paletteFallbackInput: fallbackInput))
         return true
     }
 }

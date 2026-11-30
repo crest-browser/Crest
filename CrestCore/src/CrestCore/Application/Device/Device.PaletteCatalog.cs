@@ -31,7 +31,8 @@ internal sealed partial class Device {
         var engines = app.RegisteredEngines();
         if (paletteCatalog is { } catalog && catalog.Offered.SequenceEqual(engines.Offered)) return catalog;
         var commands = Engines.OfferedCommands(engines, Platform).Where(command => command.OffersInPalette);
-        var settings = new SettingsCatalog().Answer(app).Offered;
+        var settings = new SettingsCatalog().Answer(app).Offered
+            .Where(destination => Platform.Palette.OffersExpandedAppearanceSettings || destination != SettingsDestination.MoreCustomization);
         return paletteCatalog = new(engines.Offered,
             [.. commands.Select(command => new PaletteCommand(command, command.Title, command.Section.Title))],
             [.. settings.Select(destination =>

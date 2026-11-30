@@ -14,12 +14,12 @@ public sealed class PaletteOpening {
 
     /// Opens a tab behind the one on show.
     public static readonly PaletteOpening BackgroundTab = new(name: "backgroundTab", modifiers: ShortcutModifiers.Command,
-        title: "Open in Background", symbol: "square.on.square", offered: (_, _) => true,
+        title: "Open in Background", symbol: "square.on.square", offered: OffersTabOpening,
         move: (pick, _) => new PaletteCommitMove(pick), open: (pick, target, context) => pick.OpenBackground(target, context));
 
     /// Shows a newly opened tab.
     public static readonly PaletteOpening NewTab = new(name: "newTab", modifiers: ShortcutModifiers.Command | ShortcutModifiers.Shift,
-        title: "Open in New Tab", symbol: "plus.square.on.square", offered: (_, _) => true,
+        title: "Open in New Tab", symbol: "plus.square.on.square", offered: OffersTabOpening,
         move: (pick, _) => new PaletteCommitMove(pick), open: (pick, target, context) => pick.OpenNewTab(target, context));
 
     /// Opens beside the source tab in Split View.
@@ -90,6 +90,9 @@ public sealed class PaletteOpening {
     /// Whether the origin and its platform offer this alternate.
     internal bool IsAlternate(DevicePlatform platform, PaletteOrigin origin) =>
         Modifiers != ShortcutModifiers.None && origin.Surface.OffersAlternateOpenings && offered(platform, origin);
+
+    private static bool OffersTabOpening(DevicePlatform platform, PaletteOrigin origin) =>
+        origin.TabId is not null || platform.Palette.OffersTabOpeningWithoutSource;
 
     /// Builds the key choice for an address pick.
     internal PaletteKeyChoice Choice(CommitPalettePick pick, PaletteAddressTarget target) =>

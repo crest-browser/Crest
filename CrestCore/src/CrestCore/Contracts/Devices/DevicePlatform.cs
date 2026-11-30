@@ -377,7 +377,9 @@ public sealed class DevicePlatform {
         palette: new PaletteRules(
             supportsPasteAndGo: false,
             offersQuickWindowOpening: false,
-            offersSplitOpening: true),
+            offersSplitOpening: true,
+            offersTabOpeningWithoutSource: true,
+            offersExpandedAppearanceSettings: true),
         pages: new PageRules(
             supportsTranslation: false,
             supportsSpellChecking: false,

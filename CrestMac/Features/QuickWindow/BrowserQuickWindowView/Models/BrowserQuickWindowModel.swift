@@ -6,6 +6,7 @@ import Observation
 final class BrowserQuickWindowModel {
     private(set) var presentedRequest: BrowserQuickWindowRequest
     private(set) var selectedAssignment: BrowserSpaceRuntimeAssignment
+    @ObservationIgnored private var usedInitialPaletteInput = false
     private(set) var pageLease: BrowserTransientPageLease?
     private(set) var releasedPageSnapshot: BrowserTransientPageSnapshot?
     private(set) var wasPromoted = false
@@ -163,10 +164,12 @@ final class BrowserQuickWindowModel {
             pageLease = pages.makeTransientPageLease(
                 url: url,
                 in: leaseSpace,
-                onUserActivity: recordUserActivity
+                onUserActivity: recordUserActivity,
+                paletteFallbackInput: usedInitialPaletteInput ? nil : presentedRequest.paletteFallbackInput
             )
         }
         if pageLease != nil {
+            usedInitialPaletteInput = true
             forgetReleasedSnapshot()
         }
         pageLease?.setActive(isActive)
@@ -174,7 +177,7 @@ final class BrowserQuickWindowModel {
 
     /// Opens `url` in the Quick Window's page, answering whether it did.
     @discardableResult
-    func open(_ url: URL, isActive: Bool) -> Bool {
+    func open(_ url: URL, isActive: Bool, fallbackInput: String? = nil) -> Bool {
         guard isCurrentRequest,
             let space = spaceModel,
             BrowserSpaceRuntimeAssignment(space: space)
@@ -189,16 +192,19 @@ final class BrowserQuickWindowModel {
             )
         else { return false }
         if let page {
-            page.corePage.load(url)
-            return true
+            usedInitialPaletteInput = true
+            if let fallbackInput { return page.corePage.navigate(to: fallbackInput) }
+            return page.corePage.load(url)
         }
         guard let pages, let leaseSpace else { return false }
         pageLease = pages.makeTransientPageLease(
             url: url,
             in: leaseSpace,
-            onUserActivity: recordUserActivity
+            onUserActivity: recordUserActivity,
+            paletteFallbackInput: fallbackInput
         )
         if pageLease != nil {
+            usedInitialPaletteInput = true
             forgetReleasedSnapshot()
         }
         pageLease?.setActive(isActive)

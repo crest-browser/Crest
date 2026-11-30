@@ -20,15 +20,24 @@ internal sealed class PaletteRules {
     /// Windows offers split with a source tab in palette-model.ts:223.
     internal bool OffersSplitOpening { get; }
 
+    /// Whether the host offers a foreground or background alternate without a source tab.
+    internal bool OffersTabOpeningWithoutSource { get; }
+
+    /// Whether the host's Settings presenter can open the expanded Appearance page directly.
+    internal bool OffersExpandedAppearanceSettings { get; }
+
     #endregion
 
     #region Constructors
 
     /// Sets the rules for one platform.
-    internal PaletteRules(bool supportsPasteAndGo, bool offersQuickWindowOpening, bool offersSplitOpening) {
+    internal PaletteRules(bool supportsPasteAndGo, bool offersQuickWindowOpening, bool offersSplitOpening,
+        bool offersTabOpeningWithoutSource = false, bool offersExpandedAppearanceSettings = false) {
         SupportsPasteAndGo = supportsPasteAndGo;
         OffersQuickWindowOpening = offersQuickWindowOpening;
         OffersSplitOpening = offersSplitOpening;
+        OffersTabOpeningWithoutSource = offersTabOpeningWithoutSource;
+        OffersExpandedAppearanceSettings = offersExpandedAppearanceSettings;
     }
 
     #endregion

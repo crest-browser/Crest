@@ -31,7 +31,7 @@ struct BrowserEmptySelectionPaletteActions: BrowserPaletteDestination {
         return true
     }
 
-    func openURL(_ url: URL) -> Bool {
+    func openURL(_ url: URL, fallbackInput: String?) -> Bool {
         guard isAvailable,
             browser.openNewTab(url: url, matching: source) != nil
         else { return false }

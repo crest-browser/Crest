@@ -41,6 +41,10 @@ struct BrowserStartPageCommandPalette: View {
             selectedTabID: page.selectedTabID,
             commands: page.commands,
             surface: .embedded,
+            didCommit: page.didCommitPalettePick,
+            animateNavigation: { commit in
+                withAnimation(CrestMotion.contentNavigation.unlessReducingMotion(reduceMotion), commit)
+            },
             isSourceAvailable: page.isSourceAvailable,
             dismiss: {},
             presentation: .embedded,

@@ -307,7 +307,11 @@ struct MobileBrowserDetailView: View {
                     headerColorScheme: startPageHeaderColorScheme,
                     emptySelectionActions: emptySelectionPaletteActions,
                     commands: commands,
-                    endEditing: endStartPageEditing
+                    endEditing: endStartPageEditing,
+                    didCommitPalettePick: {
+                        endStartPageEditing()
+                        pages.select()
+                    }
                 )
                 .onChange(of: isCompact, initial: true) { _, compact in
                     if compact { address = "" }

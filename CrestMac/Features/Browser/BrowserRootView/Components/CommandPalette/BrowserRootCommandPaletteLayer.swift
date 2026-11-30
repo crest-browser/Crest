@@ -34,8 +34,8 @@ struct BrowserRootCommandPaletteLayer: View {
                     pageID: model.pages.activePage?.corePage.id,
                     didCommit: model.paletteDidCommit,
                     isSourceAvailable: model.isPaletteSourceAvailable,
-                    openQuickWindow: { source, url in
-                        model.openPaletteQuickWindow(url, from: source, windows: windows)
+                    openQuickWindow: { source, url, fallbackInput in
+                        model.openPaletteQuickWindow(url, from: source, fallbackInput: fallbackInput, windows: windows)
                     },
                     dismiss: model.chrome.dismissCommandPalette,
                     presentation: fieldFrame == nil ? .overlay : .dropping,

@@ -16,5 +16,5 @@ protocol BrowserPaletteDestination {
     func selectTab(_ target: BrowserTabRuntimeAssignment) -> Bool
 
     /// Opens `url`, answering whether it did.
-    func openURL(_ url: URL) -> Bool
+    func openURL(_ url: URL, fallbackInput: String?) -> Bool
 }

@@ -14,6 +14,7 @@ extension BrowserPageHost {
         engineNavigation: BrowserEngineNavigation?, contentBlockingPolicy: ContentBlockingPolicy,
         balancedContentRuleLists: [WKContentRuleList],
         onUserActivity: @escaping () -> Void, onDownloadOnlyNavigation: (() -> Void)?,
+        paletteFallbackInput: String? = nil,
         makePage: @escaping @MainActor () -> BrowserPlatformPage?
     ) -> BrowserPlatformTransientPageLease? {
         // The core decides whether the Space may host a page, for the first
@@ -23,10 +24,14 @@ extension BrowserPageHost {
             initialPage.release(keepingState: false)
             return nil
         }
+        if let paletteFallbackInput, !initialPage.corePage.navigate(to: paletteFallbackInput) {
+            initialPage.release(keepingState: false)
+            return nil
+        }
         let lease = BrowserPlatformTransientPageLease(
             page: initialPage, url: url, contentBlockingPolicy: contentBlockingPolicy,
             balancedContentRuleLists: balancedContentRuleLists, rebuild: makePage, userActivity: onUserActivity,
-            onDownloadOnlyNavigation: onDownloadOnlyNavigation)
+            onDownloadOnlyNavigation: onDownloadOnlyNavigation, loadsURL: paletteFallbackInput == nil)
         keep(lease)
         return lease
     }

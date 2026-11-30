@@ -45,6 +45,7 @@ struct BrowserStartPage: View {
     /// tap on the page outside the palette calls it. Absent where the shell
     /// has no such keyboard.
     var endEditing: (@MainActor () -> Void)? = nil
+    var didCommitPalettePick: () -> Void = {}
 
     var body: some View {
         ZStack {

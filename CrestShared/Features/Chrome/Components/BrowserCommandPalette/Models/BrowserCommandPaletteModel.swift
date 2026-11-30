@@ -58,6 +58,7 @@ final class BrowserCommandPaletteModel {
     private var sequence = 0
     private var shownSequence = 0
     private var isClosed = false
+    private var installsRankedEntry = false
     @ObservationIgnored var applyCompletion: ((String, NSRange) -> Void)?
     /// Replaces the field's text, as entering or leaving a scope does.
     @ObservationIgnored var replaceText: ((String) -> Void)?
@@ -87,8 +88,9 @@ final class BrowserCommandPaletteModel {
     private let suggestionDebounce: Duration
     private let fetchSuggestions: @Sendable (URL) async throws -> Data
     private let isSourceAvailableAction: (BrowserTabRuntimeAssignment) -> Bool
-    private let openQuickWindow: (BrowserTabRuntimeAssignment, URL) -> Bool
+    private let openQuickWindow: (BrowserTabRuntimeAssignment, URL, String?) -> Bool
     private let didCommit: () -> Void
+    private let animateNavigation: (() -> Bool) -> Bool
     private let dismissAction: () -> Void
     /// Where the palette opens a pick when it has no tab of its own.
     private let destination: (any BrowserPaletteDestination)?
@@ -160,6 +162,7 @@ final class BrowserCommandPaletteModel {
     }
 
     var isCompletionSourceAvailable: Bool {
+        if let pageID = origin?.pageID, browser.core.state.pages[pageID] == nil { return false }
         if selectedTabID != nil { return availableSourceAssignment != nil }
         return availableDestination != nil
     }
@@ -173,7 +176,7 @@ final class BrowserCommandPaletteModel {
     }
 
     private var isCurrent: Bool {
-        !isClosed && shownSequence == sequence && isCompletionSourceAvailable
+        !isClosed && shownSequence == sequence && !completionEditing.isComposing && isCompletionSourceAvailable
     }
 
     private var isUnscoped: Bool { activeProvider == nil && activeScope == nil }
@@ -199,12 +202,13 @@ final class BrowserCommandPaletteModel {
         surface: PaletteSurface = .location,
         pageID: UUID? = nil,
         didCommit: @escaping () -> Void = {},
+        animateNavigation: @escaping (() -> Bool) -> Bool = { $0() },
         suggestionDebounce: Duration = .milliseconds(250),
         fetchSuggestions: @escaping @Sendable (URL) async throws -> Data = { address in
             try await BrowserSearchSuggestionClient.shared.response(from: address)
         },
         isSourceAvailable: @escaping (BrowserTabRuntimeAssignment) -> Bool,
-        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL) -> Bool = { _, _ in false },
+        openQuickWindow: @escaping (BrowserTabRuntimeAssignment, URL, String?) -> Bool = { _, _, _ in false },
         dismiss: @escaping () -> Void,
         destination: (any BrowserPaletteDestination)? = nil,
         readPasteboard: () -> String? = { nil }
@@ -223,6 +227,7 @@ final class BrowserCommandPaletteModel {
         isSourceAvailableAction = isSourceAvailable
         self.openQuickWindow = openQuickWindow
         self.didCommit = didCommit
+        self.animateNavigation = animateNavigation
         dismissAction = dismiss
         self.destination = destination
         openedWith = initialQuery
@@ -244,7 +249,8 @@ final class BrowserCommandPaletteModel {
             query = text
             selectedResultIndex = 0
             requestAnswer()
-        } else if couldPropose != completionEditing.canPropose(for: query) {
+        } else if !installsRankedEntry, couldPropose != completionEditing.canPropose(for: query) {
+            dropWaitingKey()
             requestAnswer()
         }
     }
@@ -354,12 +360,12 @@ final class BrowserCommandPaletteModel {
     }
 
     private func narrowed(keeping text: String) {
-        dropWaitingKey()
+        if !installsRankedEntry { dropWaitingKey() }
         invalidateURLCompletion()
         query = text
         selectedResultIndex = 0
         replaceText?(text)
-        requestAnswer()
+        if !installsRankedEntry { requestAnswer() }
     }
 
     // MARK: - Actions - Selection
@@ -479,7 +485,14 @@ final class BrowserCommandPaletteModel {
         }
     }
 
+    func refreshRankedResults() {
+        guard !isClosed, isCompletionSourceAvailable else { return }
+        dropWaitingKey()
+        requestAnswer()
+    }
+
     func sourceBecameUnavailable() {
+        guard !isClosed else { return }
         close()
         groups = []
         items = []
@@ -549,7 +562,7 @@ final class BrowserCommandPaletteModel {
 
     // MARK: - Actions - Answers
 
-    private func question(remote: PaletteRemoteReply? = nil) -> PaletteMatches? {
+    private func question(remote: PaletteRemoteReply? = nil) -> LocalizedPaletteMatches? {
         guard let origin else { return nil }
         let narrowing: PaletteNarrowing
         if let activeProvider {
@@ -559,11 +572,13 @@ final class BrowserCommandPaletteModel {
         } else {
             narrowing = .paletteUnfiltered(PaletteUnfiltered())
         }
-        return PaletteMatches(
+        let match = PaletteMatches(
             origin: origin, text: query, narrowing: narrowing,
-            allowsCompletion: completionEditing.canPropose(for: query),
+            allowsCompletion: isUnscoped && completionEditing.canPropose(for: query),
             pasteboard: query.isEmpty || query.utf16.elementsEqual(openedWith.utf16) ? pasteboard : nil,
             remote: remote)
+        return LocalizedPaletteMatches(
+            match: match, aliases: BrowserCommandPaletteCommandRegistry.aliases(for: .current))
     }
 
     private func prepareInitialAnswer() {
@@ -630,7 +645,9 @@ final class BrowserCommandPaletteModel {
             // The local results are already available if transport fails.
             return
         }
-        guard !Task.isCancelled, revision == sequence, isCurrent else { return }
+        guard !Task.isCancelled, revision == sequence, isCurrent,
+            !data.isEmpty, data.count <= BrowserSearchSuggestionClient.maximumResponseByteCount
+        else { return }
         let core = browser.core
         let parsed = await Task.detached(priority: .userInitiated) {
             Result { try core.query(ParseOpenSearchSuggestions(body: data)) }
@@ -660,12 +677,14 @@ final class BrowserCommandPaletteModel {
         completionProposal = answer.continuation
         if let selected, let index = items.firstIndex(where: { $0.id == selected }) {
             selectedResultIndex = index
-        } else if !items.indices.contains(selectedResultIndex) {
+        } else if selected != nil || !items.indices.contains(selectedResultIndex) {
             selectedResultIndex = 0
         }
 
         if isCurrent, isUnscoped, let entry = answer.entry {
+            installsRankedEntry = true
             entry.perform(on: self)
+            installsRankedEntry = false
         }
         if asked == sequence, isCurrent { runWaitingKey() }
     }
@@ -683,7 +702,7 @@ final class BrowserCommandPaletteModel {
         }
     }
 
-    private nonisolated static func answer(_ question: PaletteMatches, from core: CrestCore) async -> Result<
+    private nonisolated static func answer(_ question: LocalizedPaletteMatches, from core: CrestCore) async -> Result<
         PaletteFrame, Rejection
     > {
         await Task.detached(priority: .userInitiated) {
@@ -737,11 +756,12 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
 
     func paletteNativeOpenMove(_ value: PaletteNativeOpenMove) {
         guard value.origin == origin, isCurrent, let url = URL(address: value.address) else { return }
+        let fallbackInput = value.httpFallback == nil ? nil : query
         let opened: Bool
         if let source = availableSourceAssignment {
-            opened = openQuickWindow(source, url)
+            opened = openQuickWindow(source, url, fallbackInput)
         } else {
-            opened = availableDestination?.openURL(url) == true
+            opened = availableDestination?.openURL(url, fallbackInput: fallbackInput) == true
         }
         guard opened else { return }
         finish(value.remember)
@@ -764,9 +784,18 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
             finish(commit.remember)
             return
         }
-        guard (try? browser.core.send(commit)) != nil else { return }
+        if case .paletteAddressTarget = commit.target {
+            _ = animateNavigation { sendPick(commit) }
+        } else {
+            _ = sendPick(commit)
+        }
+    }
+
+    private func sendPick(_ commit: CommitPalettePick) -> Bool {
+        guard (try? browser.core.send(commit)) != nil else { return false }
         didCommit()
         dismiss()
+        return true
     }
 
     private func takeDetachedPick(_ target: PalettePickTarget) -> Bool {
@@ -779,7 +808,7 @@ extension BrowserCommandPaletteModel: PaletteMovePerformer {
     }
 
     private func finish(_ remember: RememberPalettePick?) {
-        if let remember { try? browser.core.send(remember) }
+        if let remember { _ = try? browser.core.send(remember) }
         dismiss()
     }
 }
