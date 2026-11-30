@@ -2258,6 +2258,7 @@ class SceneCatalog {
         list.push(...this.promptOwnershipAndFrameScenes());
         list.push(...this.cardsSidebarMotionScenes());
         list.push(...this.settingsEditorControlScenes());
+        list.push(...this.bootSettingsAndNoticeScenes());
         return list;
     }
 
@@ -9751,7 +9752,7 @@ class SceneCatalog {
                 await page.waitUntilIdle();
             }),
 
-            new Scene("c2-page-card-unloaded-light", ColorScheme.light, async (page) => {
+            new PaletteScene("c2-page-card-unloaded-light", ColorScheme.light, async (page) => {
                 await freshSpace(page, [openTab(tabId(2), "beta", { placement: savedPlacement })]);
                 await settled(
                     page,
@@ -10540,6 +10541,134 @@ class SceneCatalog {
                     "the private Space's Appearance shown",
                 );
                 await privacy.scrollTo(page, 0);
+            }),
+        ];
+    }
+
+    /** Pins boot fixture selection, Settings sidebar navigation, and the shell's two notice kinds. */
+    bootSettingsAndNoticeScenes() {
+        const light = ColorScheme.light;
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const notice = ".notices .notice";
+        const search = `${settings} .settings-search input`;
+        const shell = "globalThis.crestShellSnapshotFixture";
+        const showNotice = (page, message, kind) =>
+            page.evaluate(`${shell}.onNotice(${JSON.stringify(message)}, ${JSON.stringify(kind)})`);
+        const noNotice = (page) =>
+            page.waitForCondition(`!document.querySelector("${notice}")`, 10_000, "all notices gone");
+        const fixtures = [
+            ["prompt", "promptSnapshotFixture", "globalThis.crestPromptSnapshotFixture"],
+            ["website-data", "websiteDataSnapshotFixture", "globalThis.crestWebsiteDataSnapshotFixture"],
+            ["site-controls", "siteControlsSnapshotFixture", "session.engine.siteControlsSnapshot"],
+            ["extensions", "extensionSnapshotFixture", "globalThis.crestExtensionSnapshotFixture"],
+            ["shell", "shellSnapshotFixture", shell],
+        ];
+        const destinations = [
+            ["tabs", "Tabs"], ["search", "Search"], ["appearance", "Appearance"], ["links", "Links"],
+            ["shortcuts", "Shortcuts"], ["privacy", "Privacy"], ["ad-blocking", "Ad Blocking"],
+            ["advanced", "Advanced"], ["about", "About"],
+        ];
+        const backToGeneral = async (page) => {
+            await this.selectSettingsNav(page, "General");
+            await page.waitForCondition(
+                `document.querySelector('${settings} h2')?.textContent === "General"`, 5000, "General shown",
+            );
+        };
+        return [
+            new Scene("boot-failure-page", light, async (page) => {
+                const original = await page.evaluate("location.href");
+                const address = new URL(original);
+                address.searchParams.set("bridge", "invalid:");
+                await page.navigate(address.href);
+                await page.waitForSelector(".boot-failure");
+                // Keep a valid bridge on the address so the following scene can reload.
+                await page.evaluate(`history.replaceState(null, "", ${JSON.stringify(original)})`);
+            }),
+            ...fixtures.map(([name, flag, fixture]) =>
+                new Scene(`boot-fixture-${name}`, light, async (page) => {
+                    await this.restartInterface(page, [flag]);
+                    await page.waitForSelector(".browser-window");
+                    if (!(await page.callInSession(`(session) => Boolean(${fixture})`)))
+                        throw new Error(`The ${name} fixture did not load.`);
+                }),
+            ),
+            new Scene("boot-first-run-setup", light, async (page) => {
+                await this.restartInterface(page, ["setup"]);
+                await page.waitForSelector(".setup-window");
+            }),
+            new Scene("boot-private-window", light, async (page) => {
+                await this.restartInterface(page, ["promptSnapshotFixture", "promptSnapshotPrivate"]);
+                await page.waitForSelector(".browser-window");
+                if (!(await page.callInSession(`({ core, workspaceId }) => core.state.workspaces.get(workspaceId)?.kind.isPrivate`)))
+                    throw new Error("The fixture window is not private.");
+            }),
+            new Scene("settings-sidebar-general", light, async (page) => {
+                await this.restartInterface(page, []);
+                await page.focusWindow();
+                await page.press(KeySpec.ctrlComma);
+                await page.waitForSelector(settings);
+                await backToGeneral(page);
+            }),
+            ...destinations.map(([name, title]) =>
+                new Scene(`settings-sidebar-${name}`, light, async (page) => {
+                    await backToGeneral(page);
+                    await this.selectSettingsNav(page, title);
+                }),
+            ),
+            new Scene("settings-sidebar-filtered", light, async (page) => {
+                await backToGeneral(page);
+                await page.clickSelector(search);
+                await page.type("ad blocking");
+                await page.waitForCondition(
+                    `[...document.querySelectorAll('${settings} .settings-nav-title')].map(row => row.textContent.trim()).join() === "Ad Blocking"`,
+                    5000, "Settings sidebar filtered",
+                );
+            }),
+            new Scene("settings-sidebar-cleared", light, async (page) => {
+                await page.clickSelector(`${settings} .settings-search button`);
+                await page.waitForCondition(
+                    `document.querySelector('${search}')?.value === "" && document.querySelectorAll('${settings} .settings-nav-title').length > 1`,
+                    5000, "Settings sidebar restored",
+                );
+            }),
+            new Scene("settings-sidebar-space-return", light, async (page) => {
+                await this.selectSettingsNav(page, "Tabs");
+                await page.callInSession(`({ core, workspaceId, windowId }) => core.send({
+                    $kind: "CreateSpace", workspaceId, windowId, spaceId: crypto.randomUUID()
+                })`);
+                await page.waitForCondition(`document.querySelectorAll('.space-strip .space-segment').length === 2`, 5000, "second Space made");
+                await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[1]`, "second Space");
+                await page.waitForCondition(`!document.querySelector('${settings}')`, 5000, "Settings left in its Space");
+                await page.clickElement(`document.querySelectorAll('.space-strip .space-segment')[0]`, "original Space");
+                await page.waitForCondition(
+                    `document.querySelector('${settings} h2')?.textContent === "Tabs"`,
+                    5000, "Settings still on Tabs in its Space",
+                );
+            }),
+            new Scene("notice-native-link", light, async (page) => {
+                await this.restartInterface(page, ["shellSnapshotFixture"]);
+                await page.waitForCondition(`Boolean(${shell}.onNotice)`, 5000, "shell notice sink");
+                await showNotice(page, "Copied link", "link");
+                await this.waitForPromptSurface(page, notice);
+            }),
+            new Scene("notice-native-confirmation", light, async (page) => {
+                await noNotice(page);
+                await showNotice(page, "Done", "confirmation");
+                await this.waitForPromptSurface(page, notice);
+            }),
+            new Scene("notice-native-replaced", light, async (page) => {
+                await noNotice(page);
+                await showNotice(page, "Copied link", "link");
+                await this.waitForPromptSurface(page, notice);
+                await showNotice(page, "Done", "confirmation");
+                await this.waitForPromptSurface(page, notice);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll("${notice}")].map(row => row.textContent.trim()).join() === "Done"`,
+                    5000, "only the replacing notice remains",
+                );
+            }),
+            new Scene("notice-native-dismissed", light, async (page) => {
+                await noNotice(page);
             }),
         ];
     }
