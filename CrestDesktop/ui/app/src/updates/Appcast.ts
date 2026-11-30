@@ -9,17 +9,17 @@
 export interface UpdateRelease {
     /** The version the release shows, cleaned as plain text for the settings. */
     readonly version: string;
-    /**
-     * The version the release shows exactly as the feed spells it, before any
-     * cleaning for display, which the core's gate reads (`UpdateIsNewer`), or
-     * null where the feed spells none.
-     */
-    readonly shownVersion: string | null;
+    /** The short version as the feed spells it, which the core's gate reads before any display cleaning. */
+    readonly shownVersion: string;
+    /** The build number the core orders. */
     readonly build: bigint;
     /** The channel the feed tags the release with, or null for a release of every channel. */
     readonly tag: string | null;
+    /** The installer's download address. */
     readonly url: string;
+    /** The expected installer length in bytes. */
     readonly length: number;
+    /** The installer's signature for the shell to verify. */
     readonly signature: string;
 }
 
@@ -40,6 +40,7 @@ export interface UpdateRelease {
 export class Appcast {
     // #region Static Variables
 
+    /** The feed namespace that supplies release and enclosure metadata. */
     private static readonly sparkle = "http://www.andymatuschak.org/xml-namespaces/sparkle";
 
     /** The `sparkle:os` of an installer for Windows. */
@@ -57,9 +58,6 @@ export class Appcast {
      * must read what the feed wrote, not a cut of it.
      */
     private static readonly maximumShownVersionLength = 256;
-
-    /** The longest title read for display where a release shows no version; a longer one is not shown. */
-    private static readonly maximumTitleLength = 1024;
 
     /** The longest channel tag, build or length spelling read; a longer one drops its release. */
     private static readonly maximumFieldLength = 64;
@@ -83,9 +81,6 @@ export class Appcast {
     /** A document type or entity declaration, which a feed never needs. */
     private static readonly declaration = /<!(DOCTYPE|ENTITY)/i;
 
-    /** A CDATA section, where a release's notes may quote markup that is only text. */
-    private static readonly characterData = /<!\[CDATA\[[\s\S]*?\]\]>/g;
-
     /**
      * Control, bidirectional formatting and line and paragraph separator
      * characters, which a feed's text must not carry into the settings.
@@ -96,12 +91,14 @@ export class Appcast {
 
     // #region Variables
 
+    /** The feed after parsing and document checks. */
     private readonly document: Document;
 
     // #endregion
 
     // #region Constructors
 
+    /** Reads the releases of a checked feed. */
     private constructor(document: Document) {
         this.document = document;
     }
@@ -111,12 +108,11 @@ export class Appcast {
     // #region Actions - Reading
 
     /**
-     * The Windows releases `feed` lists, in its order, or null when `feed` is
-     * not a feed or declares a document type, which is refused before the
-     * parser sees it.
+     * The Windows releases `feed` lists, in its order, or null for an
+     * unreadable feed. Declaration markers are refused before parsing.
      */
     public static releasesIn(feed: string): readonly UpdateRelease[] | null {
-        if (Appcast.declaration.test(feed.replace(Appcast.characterData, ""))) return null;
+        if (Appcast.declaration.test(feed)) return null;
         const document = new DOMParser().parseFromString(feed, "application/xml");
         if (document.doctype || document.getElementsByTagName("parsererror").length) return null;
         if (!document.getElementsByTagName("rss").length) return null;
@@ -137,8 +133,8 @@ export class Appcast {
     }
 
     /**
-     * The release `item` lists, or null where it lists no build, no installer
-     * the shell could download and check, or a field longer than it may be.
+     * The release `item` lists if it has a build, a displayable short
+     * version, and an installer the shell can download and check.
      */
     private release(item: Element): UpdateRelease | null {
         const build = Appcast.number(this.sparkleRaw(item, "version"));
@@ -153,17 +149,14 @@ export class Appcast {
         const length = Appcast.number(enclosure.getAttribute("length"));
         if (!url || !signature || length === null || length <= 0) return null;
         const shownVersion = this.sparkleRaw(item, "shortVersionString");
-        if (shownVersion !== null && shownVersion.length > Appcast.maximumShownVersionLength) return null;
+        if (shownVersion === null || shownVersion.length > Appcast.maximumShownVersionLength) return null;
+        const version = Appcast.text(shownVersion);
+        if (version === null) return null;
         const tag = this.sparkleRaw(item, "channel");
         if (tag !== null && tag.length > Appcast.maximumFieldLength) return null;
         return {
             shownVersion,
-            version:
-                Appcast.text(shownVersion) ??
-                Appcast.text(
-                    Appcast.bounded(item.getElementsByTagName("title")[0]?.textContent, Appcast.maximumTitleLength),
-                ) ??
-                String(build),
+            version,
             build: BigInt(build),
             tag: tag?.replace(Appcast.formatting, "") || null,
             url,
@@ -198,8 +191,8 @@ export class Appcast {
      * bidirectional formatting or separator characters, trimmed, and cut to
      * `maximumTextLength` characters; null where nothing is left.
      */
-    private static text(raw: string | null | undefined): string | null {
-        const clean = (raw ?? "").replace(Appcast.controlCharacters, "").trim();
+    private static text(raw: string): string | null {
+        const clean = raw.replace(Appcast.controlCharacters, "").trim();
         return clean ? Array.from(clean).slice(0, Appcast.maximumTextLength).join("") : null;
     }
 

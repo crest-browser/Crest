@@ -11,7 +11,7 @@ import {
     UpdateIsNewer,
     UpdateLabel,
 } from "@crest/contracts";
-import type { CrestCore, ShellTransport, ShellUpdateSettings } from "@crest/core-client";
+import { CoreRejection, type CrestCore, type ShellTransport, type ShellUpdateSettings } from "@crest/core-client";
 
 import { notices } from "../notices";
 import type { Choice } from "../settings/controls";
@@ -26,11 +26,18 @@ import { UpdateTurns } from "./UpdateTurns";
 /** What the updates read from the shell: the installed build's settings, its feeds, and the installer. */
 export type UpdateShell = Pick<ShellTransport, "updateSettings" | "updateFeed" | "installUpdate" | "onUpdateProgress">;
 
+/** The query path the updater uses to ask about channels and releases. */
+export type UpdateCore = Pick<CrestCore, "query">;
+
 /** The installed build and what reads its updates, once the shell has said it is installed. */
 interface InstalledUpdates {
+    /** The shell that serves and installs this copy's updates. */
     readonly shell: UpdateShell;
-    readonly core: CrestCore;
+    /** The core that answers update queries. */
+    readonly core: UpdateCore;
+    /** The settings the shell read at launch. */
     readonly settings: ShellUpdateSettings;
+    /** The channels the core offers and follows. */
     readonly channels: UpdateChannelSelection;
 }
 
@@ -60,18 +67,26 @@ export class SoftwareUpdates {
     /** A scheduled check that found another check or an update under way tries again after this long. */
     private static readonly skippedCheckDelay = 5 * 60 * 1000;
 
+    /** The platform whose update rules the core applies. */
     private static readonly platform = DevicePlatform.windows;
+    /** Formats the core's notice for an offered update. */
     private static readonly textFormat = new TextFormat();
 
     // #endregion
 
     // #region Variables
 
+    /** The settings and time of the last check kept between launches. */
     private readonly preferences: UpdatePreferences;
+    /** The builds for which this window has already shown an automatic notice. */
     private readonly announced: Set<bigint>;
+    /** The shell and followed channel of an installed copy. */
     private installed = $state.raw<InstalledUpdates | null>(null);
+    /** The update status the settings present. */
     private current = $state.raw<UpdatePhase>(UpdatePhase.idle);
+    /** The reactive copy of the automatic-check preference. */
     private automatic = $state(true);
+    /** The pending scheduled check, if any. */
     private timer: ReturnType<typeof setTimeout> | null;
 
     /**
@@ -89,10 +104,12 @@ export class SoftwareUpdates {
         return this.installed !== null;
     }
 
+    /** The status and actions shown in the settings. */
     public get phase(): UpdatePhase {
         return this.current;
     }
 
+    /** Whether the automatic-check control is on. */
     public get checksAutomatically(): boolean {
         return this.automatic;
     }
@@ -126,6 +143,7 @@ export class SoftwareUpdates {
 
     // #region Constructors
 
+    /** Starts with the persisted check preference and no installed copy identified. */
     public constructor() {
         this.preferences = new UpdatePreferences();
         this.announced = new Set();
@@ -143,7 +161,7 @@ export class SoftwareUpdates {
      * Reads this build's update settings from the shell and asks the core
      * which channel it follows; `automatic` starts the scheduled checks.
      */
-    public async start(shell: UpdateShell, core: CrestCore, automatic: boolean): Promise<void> {
+    public async start(shell: UpdateShell, core: UpdateCore, automatic: boolean): Promise<void> {
         const settings = await shell.updateSettings().catch(() => null);
         shell.onUpdateProgress = (received, total): void => {
             this.current = this.current.progressed(received, total);
@@ -171,6 +189,7 @@ export class SoftwareUpdates {
 
     // #region Actions - Choices
 
+    /** Saves the preference and adjusts the pending check to match. */
     public setChecksAutomatically(checks: boolean): void {
         this.preferences.setChecksAutomatically(checks);
         this.automatic = checks;
@@ -233,7 +252,9 @@ export class SoftwareUpdates {
         const release = await this.newest(installed, channel, releases);
         if (!this.turns.holds(turn)) return true;
         if (!release) {
-            if (!automatic) this.current = UpdatePhase.upToDate;
+            if (!automatic || this.current.step.offers.includes(UpdateCommand.install)) {
+                this.current = UpdatePhase.upToDate;
+            }
             return true;
         }
         this.current = UpdatePhase.available(release);
@@ -270,15 +291,22 @@ export class SoftwareUpdates {
             this.current = UpdatePhase.failed(UpdateFailure.unavailable);
             return;
         }
-        const newer = await installed.core.query(
-            UpdateIsNewer({
-                platform: SoftwareUpdates.platform,
-                runningBuild: BigInt(settings.build),
-                runningVersion: settings.version,
-                offeredBuild: release.build,
-                offeredVersion: release.shownVersion,
-            }),
-        );
+        let newer: boolean;
+        try {
+            newer = await installed.core.query(
+                UpdateIsNewer({
+                    platform: SoftwareUpdates.platform,
+                    runningBuild: BigInt(settings.build),
+                    runningVersion: settings.version,
+                    offeredBuild: release.build,
+                    offeredVersion: release.shownVersion,
+                }),
+            );
+        } catch (error) {
+            if (!(error instanceof CoreRejection)) throw error;
+            if (this.holdsInstall(turn, release)) this.current = UpdatePhase.failed(UpdateFailure.unavailable);
+            return;
+        }
         // Immediately before the request: the install still holds and the settings still show this release.
         if (!this.holdsInstall(turn, release)) return;
         if (!newer) {

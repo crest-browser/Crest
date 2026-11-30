@@ -16,7 +16,7 @@
     "format:check": "prettier --check .",
     "lint": "eslint .",
     "lint:prune": "eslint . --prune-suppressions",
-    "lint:test": "node --test \"lint/rules/*.test.js\""
+    "lint:test": "node --test \"lint/rules/*.test.js\" \"app/tests/*.test.js\""
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

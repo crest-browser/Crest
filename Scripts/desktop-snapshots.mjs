@@ -5566,9 +5566,10 @@ class SceneCatalog {
             address = "https://updates.invalid/Crest-Setup.exe",
             signature = "AAAA",
             tag = null,
+            title = `Crest ${version}`,
         } = {}) =>
-            `<item><title>Crest ${version}</title><sparkle:version>${build}</sparkle:version>` +
-            `<sparkle:shortVersionString>${version}</sparkle:shortVersionString>` +
+            `<item><title>${title}</title><sparkle:version>${build}</sparkle:version>` +
+            (version === null ? "" : `<sparkle:shortVersionString>${version}</sparkle:shortVersionString>`) +
             (tag === null ? "" : `<sparkle:channel>${tag}</sparkle:channel>`) +
             `<enclosure url="${address}" length="${length}" sparkle:os="windows" sparkle:edSignature="${signature}"` +
             ` type="application/octet-stream"/></item>`;
@@ -5584,7 +5585,7 @@ class SceneCatalog {
         const shows = async (page, text) => {
             if (!(await page.evaluate(detail(text)))) throw new Error(`The update step does not read "${text}".`);
         };
-        // An offered update stays offered on Windows, so each check starts in a fresh window on About.
+        // About shows the install button while a release is offered, so start each manual check afresh.
         const fresh = async (page) => {
             await this.restartInterface(page, ["shellSnapshotFixture"]);
             await page.waitForSelector(".browser-window");
@@ -5603,6 +5604,22 @@ class SceneCatalog {
             const requests = await page.evaluate(`${fixture}.installRequests`);
             if (requests !== 0) throw new Error(`The updater asked the shell to install ${requests} time(s).`);
         };
+        const isolatedFeedScene = (name, arrange) => new Scene(name, ColorScheme.light, async (page) => {
+            const saved = await page.evaluate(`Object.entries(localStorage).filter(
+                ([key]) => key.startsWith("crest.softwareUpdates.")
+            )`);
+            try {
+                await arrange(page);
+            } finally {
+                await page.evaluate(`(() => {
+                    ${fixture}?.feedDocument(${JSON.stringify(feed([]))});
+                    for (const key of Object.keys(localStorage)) {
+                        if (key.startsWith("crest.softwareUpdates.")) localStorage.removeItem(key);
+                    }
+                    for (const [key, value] of ${JSON.stringify(saved)}) localStorage.setItem(key, value);
+                })()`);
+            }
+        });
 
         return [
             new Scene("update-feed-number-spellings", ColorScheme.light, async (page) => {
@@ -5625,17 +5642,26 @@ class SceneCatalog {
                 await shows(page, "Version 0.11.95");
                 await noInstall(page);
             }),
-            new Scene("update-feed-doctype", ColorScheme.light, async (page) => {
+            isolatedFeedScene("update-feed-doctype", async (page) => {
                 // A feed that declares a document type is refused before it is parsed, whatever its case.
                 const good = [item({ version: "0.11.99", build: "1099" })];
                 await check(page, feed(good, '<!DOCTYPE rss [<!ENTITY v "0.11.99">]>'), "Update Check Failed");
                 await check(page, feed(good, "<!doctype rss>"), "Update Check Failed");
-                // Markup a release's notes quote as character data is only text.
+                // The updater refuses declaration markers even when the feed quotes them as text.
                 const quoted = item({ version: "0.11.99", build: "1099" }).replace(
                     "</item>",
                     "<description><![CDATA[<!DOCTYPE html><p>Notes</p>]]></description></item>",
                 );
-                await check(page, feed([quoted]), "Update Available");
+                await check(page, feed([quoted]), "Update Check Failed");
+                await check(page, feed(good, "<!-- <![CDATA[ <!dOcTyPe rss> ]]> -->"), "Update Check Failed");
+                await noInstall(page);
+            }),
+            isolatedFeedScene("update-feed-missing-short-version", async (page) => {
+                await check(
+                    page,
+                    feed([item({ version: null, title: "0.11.80", build: "1099" })]),
+                    "Crest Is Up to Date",
+                );
                 await noInstall(page);
             }),
             new Scene("update-feed-many-items", ColorScheme.light, async (page) => {
@@ -5742,6 +5768,25 @@ class SceneCatalog {
                     throw new Error("The overtaken scheduled check replaced the person's newer answer.");
                 await noInstall(page);
             }),
+            isolatedFeedScene("update-withdrawn-offer", async (page) => {
+                await check(page, feed([item()]), "Update Available");
+                const automatic = this.settingsSwitchLocator("Check for updates automatically");
+                const wasOn = await page.evaluate(`(${automatic}).getAttribute("aria-checked") === "true"`);
+                try {
+                    if (wasOn) await page.clickElement(automatic, "automatic checks off");
+                    await tell(page, "upToDate()");
+                    await page.evaluate('localStorage.removeItem("crest.softwareUpdates.lastCheck")');
+                    await page.clickElement(automatic, "automatic checks on");
+                    await step(page, "Crest Is Up to Date");
+                    if (await page.evaluate(`Boolean(${button("Download and Install")})`)) {
+                        throw new Error("A withdrawn update can still be installed.");
+                    }
+                    await noInstall(page);
+                } finally {
+                    const isOn = await page.evaluate(`(${automatic}).getAttribute("aria-checked") === "true"`);
+                    if (isOn !== wasOn) await page.clickElement(automatic, "restore automatic checks");
+                }
+            }),
             new Scene("update-feed-unreadable-version", ColorScheme.light, async (page) => {
                 // A release showing a version the gate cannot read is never offered, however great its build.
                 await check(page, feed([item({ version: "0.11.99-beta", build: "1099" })]), "Crest Is Up to Date");
@@ -5753,6 +5798,14 @@ class SceneCatalog {
                 await tell(page, `reinstalled("0.11.95", 1095)`);
                 await press(page, "Download and Install");
                 await step(page, "Crest Is Up to Date");
+                await noInstall(page);
+            }),
+            isolatedFeedScene("update-recheck-rejected", async (page) => {
+                await check(page, feed([item()]), "Update Available");
+                await tell(page, "refuseNextUpdateQuery()");
+                await press(page, "Download and Install");
+                await step(page, "Update Check Failed");
+                await shows(page, "This copy of Crest can't install updates.");
                 await noInstall(page);
             }),
         ];

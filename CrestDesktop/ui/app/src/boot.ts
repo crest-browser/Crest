@@ -310,7 +310,8 @@ export async function boot(bridgeUrl: string): Promise<Session> {
         void softwareUpdates.start(shell, core, launches);
     }
     // A snapshot session's stand-in reports an installed build, whose updates it answers.
-    if (engine?.shellStandIn) void softwareUpdates.start(engine.shellStandIn, core, false);
+    const standIn = engine?.shellStandIn;
+    if (standIn) void softwareUpdates.start(standIn, standIn.coreForUpdates(core), false);
     // A window that dims Space colors in the dark draws its first frame with the dimmed paints in.
     const paints = new SpacePaints({ core, shell, appearance, workspaceId: workspace.workspaceId });
     await paints.whenReady();
