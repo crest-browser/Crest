@@ -59,6 +59,13 @@ export interface ExtensionRemoval {
  * Web Store listing or by Settings, answered in the window that began it.
  */
 export class ExtensionStore extends EnginePresentationResponder<Session> {
+    // #region Static Variables
+
+    /** The window's extension store, shared with the install review. */
+    public static readonly shared = new ExtensionStore();
+
+    // #endregion
+
     // #region Variables
 
     private readonly listeners: Listeners;

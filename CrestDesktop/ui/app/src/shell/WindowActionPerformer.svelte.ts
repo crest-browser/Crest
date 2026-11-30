@@ -2,7 +2,7 @@ import type * as Actions from "@crest/contracts";
 import { messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
 import type { Downloads } from "../Downloads.svelte";
-import type { extensions as windowExtensions } from "../extensions";
+import type { ExtensionStore } from "../ExtensionStore";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
@@ -33,7 +33,7 @@ export interface WindowParts {
     readonly spaces: SpaceQuestions;
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
-    readonly extensions: typeof windowExtensions;
+    readonly extensions: ExtensionStore;
     readonly clipboard: WindowClipboard;
 }
 

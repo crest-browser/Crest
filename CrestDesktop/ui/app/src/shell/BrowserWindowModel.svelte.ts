@@ -4,7 +4,7 @@ import type { ShortcutBinding } from "@crest/contracts";
 
 import { Browsing } from "../core/Browsing";
 import { Downloads } from "../Downloads.svelte";
-import { extensions } from "../extensions";
+import { ExtensionStore } from "../ExtensionStore";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import { WindowSettings } from "../settings/WindowSettings";
@@ -260,7 +260,7 @@ export class BrowserWindowModel implements CardHost {
             spaces: spaceQuestions,
             peek: windowPeek,
             downloads,
-            extensions,
+            extensions: ExtensionStore.shared,
             clipboard,
         });
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions);

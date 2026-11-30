@@ -7,7 +7,7 @@ import {
 } from "@crest/contracts";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
-import { type ExtensionRemoval as AskedRemoval, extensions } from "../../extensions";
+import { type ExtensionRemoval as StoreRemoval, ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
 import { type PromptPlaceLists, PromptPlacement } from "./PromptPlacement";
@@ -19,7 +19,7 @@ import type { WindowPrompts } from "./WindowPrompts.svelte";
 /** One request to remove an extension, which the sheet asks once under its own key. */
 interface RemovalRequest {
     readonly key: string;
-    readonly removal: AskedRemoval;
+    readonly removal: StoreRemoval;
 }
 
 // #endregion
@@ -27,7 +27,7 @@ interface RemovalRequest {
 /**
  * The question whether to remove an extension, which a store listing's
  * Remove button or an extension's menu asks the window's extension store
- * (`extensions.removal`), as the core words it (`ExtensionRemovalQuestion`)
+ * (`ExtensionStore.shared.removal`), as the core words it (`ExtensionRemovalQuestion`)
  * and the Mac's `BrowserExtensionSettingsPane` asks it (lines 69-84): on
  * the window's question sheet, with the core's buttons, whose moves the
  * window's prompts make. A question the core refuses, as one about an
@@ -59,7 +59,7 @@ export class ExtensionRemoval {
         this.answer = new CoreAnswer(session, () => this.ask());
         this.question = $derived(this.place());
         this.read();
-        $effect(() => extensions.subscribe(() => this.read()));
+        $effect(() => ExtensionStore.shared.subscribe(() => this.read()));
         $effect(() => this.putAwayRefused(this.answer.refusal));
     }
 
@@ -74,7 +74,7 @@ export class ExtensionRemoval {
 
     /** The person answered the removal `key` names: the store lets go of it, which restates the listing's button. */
     public answered(key: string): void {
-        if (this.lists(key)) extensions.settleRemoval(this.session, false);
+        if (this.lists(key)) ExtensionStore.shared.settleRemoval(this.session, false);
     }
 
     // #endregion
@@ -83,7 +83,7 @@ export class ExtensionRemoval {
 
     /** Takes the removal the store asks for now. */
     private read(): void {
-        const removal = extensions.removal;
+        const removal = ExtensionStore.shared.removal;
         if (removal === (this.asked?.removal ?? null)) return;
         this.asked = removal ? { key: `crest-extension-removal-${++this.requests}`, removal } : null;
     }
@@ -114,7 +114,7 @@ export class ExtensionRemoval {
     private putAwayRefused(refusal: Rejection | null): void {
         if (!refusal || !this.asked) return;
         WindowNotices.shared.postFailure(messageOfRejection(refusal) ?? ToastNotice.unavailable.text);
-        extensions.settleRemoval(this.session, false);
+        ExtensionStore.shared.settleRemoval(this.session, false);
     }
 
     // #endregion

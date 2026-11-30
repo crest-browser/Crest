@@ -3,7 +3,9 @@ import { untrack } from "svelte";
 import { type ExtensionAction, ExtensionActionLabel, PageExtensions, PinnedExtensions } from "@crest/contracts";
 
 import { FollowedStore } from "../../core/FollowedStore";
-import { extensions } from "../../extensions";
+// Prepare the extension destinations with the window's actions, before Settings opens.
+import {} from "../../ExtensionPages";
+import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
 
@@ -56,8 +58,8 @@ export class ExtensionActions {
         this.onPage = $derived(this.artwork(this.page));
         this.pinnedHere = $derived(this.artwork(this.withPageState()));
         this.revision = new FollowedStore(
-            (changed) => extensions.subscribe(changed),
-            () => extensions.revision,
+            (changed) => ExtensionStore.shared.subscribe(changed),
+            () => ExtensionStore.shared.revision,
         );
         $effect(() => {
             const { profileId, pageId, pageKey } = this.context;

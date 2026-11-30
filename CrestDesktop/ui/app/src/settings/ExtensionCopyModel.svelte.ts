@@ -13,7 +13,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import { extensions } from "../extensions";
+import { ExtensionStore } from "../ExtensionStore";
 import { ExtensionRegistry } from "./ExtensionRegistry";
 import type { ExtensionTabModel } from "./ExtensionTabModel.svelte";
 
@@ -155,7 +155,7 @@ export class ExtensionCopyModel {
         const [first, ...copies] = this.selected;
         if (!first) return;
         this.dismiss(dialog);
-        void extensions.install(
+        void ExtensionStore.shared.install(
             this.tab.session,
             this.item.id,
             first.id,

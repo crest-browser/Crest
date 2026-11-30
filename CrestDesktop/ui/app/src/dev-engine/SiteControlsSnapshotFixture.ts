@@ -7,7 +7,7 @@ import {
 } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
-import { extensions } from "../extensions";
+import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { BlockedPopups } from "../shell/BlockedPopups";
 import { AcceptedSiteAction } from "../shell/SiteControl/AcceptedSiteAction";
@@ -156,9 +156,9 @@ export class SiteControlsSnapshotFixture {
         const nextId = session.core.state.pages.get(pageId)?.siteControlDocument?.listingExtensionId;
         if (!action.isCurrent || !nextId || nextId === id) return false;
 
-        const revision = extensions.version;
+        const revision = ExtensionStore.shared.version;
         action.installListing(session, id);
-        return extensions.version === revision;
+        return ExtensionStore.shared.version === revision;
     }
 
     // #endregion

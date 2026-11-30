@@ -9,7 +9,7 @@ import type {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import { extensions } from "../../extensions";
+import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 
 // #region Types
@@ -94,7 +94,7 @@ export class AcceptedSiteAction {
     /** Checks the listing and starts the existing install in the same task. */
     public installListing(session: Session, extensionId: string): void {
         if (!this.namesListing(extensionId)) return;
-        void extensions.install(session, extensionId, this.target.spaceId, [], this.target.pageId);
+        void ExtensionStore.shared.install(session, extensionId, this.target.spaceId, [], this.target.pageId);
     }
 
     // #endregion

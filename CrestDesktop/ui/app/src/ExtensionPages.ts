@@ -1,5 +1,15 @@
+// The window opens the extension store before its destinations.
+import "./ExtensionStore";
+
 /** The engine destinations found in the Mac's ExtensionCommand. */
 export class ExtensionPages {
+    // #region Static Variables
+
+    /** The destinations the engine provides for extensions. */
+    public static readonly shared = new ExtensionPages();
+
+    // #endregion
+
     // #region Variables
 
     private readonly registry: string;

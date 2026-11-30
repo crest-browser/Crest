@@ -1,6 +1,6 @@
 import { type ExtensionAction, ExtensionChange, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
-import { extensions } from "../../extensions";
+import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import { ExtensionActionMenus } from "./ExtensionActionMenus";
@@ -81,7 +81,8 @@ export class SiteExtensions {
     /** Changes the pin through the core, then refreshes the visible action lists. */
     public async pin(action: ActionPresentation): Promise<void> {
         const change = action.pinned ? ExtensionChange.Unpin : ExtensionChange.Pin;
-        if (await extensions.change(this.session, this.input.space.id, action.id, change)) extensions.changedHere();
+        if (await ExtensionStore.shared.change(this.session, this.input.space.id, action.id, change))
+            ExtensionStore.shared.changedHere();
     }
 
     /** Opens the core's menu on the window's menu layer. */

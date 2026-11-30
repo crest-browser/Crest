@@ -4,7 +4,8 @@ import { ExtensionSettingsLabel, type InstalledExtension, type SpaceState, TextF
 import { CoreRejection } from "@crest/core-client";
 
 import { FollowedStore } from "../core/FollowedStore";
-import { extensionPages, extensions } from "../extensions";
+import { ExtensionPages } from "../ExtensionPages";
+import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { ExtensionRegistry } from "./ExtensionRegistry";
 
@@ -71,8 +72,8 @@ export class ExtensionTabModel {
         this.order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
         this.text = new TextFormat();
         this.readRevision = new FollowedStore(
-            (changed) => extensions.subscribe(changed),
-            () => extensions.revision,
+            (changed) => ExtensionStore.shared.subscribe(changed),
+            () => ExtensionStore.shared.revision,
         );
         if (this.refusal) return;
         $effect(() => {
@@ -87,9 +88,9 @@ export class ExtensionTabModel {
     // #region Actions - Registry
 
     private refresh(): void {
-        void extensions.list(this.session, this.space.id).catch((error: unknown) => {
+        void ExtensionStore.shared.list(this.session, this.space.id).catch((error: unknown) => {
             if (!(error instanceof CoreRejection)) throw error;
-            extensions.reportRefusal(error);
+            ExtensionStore.shared.reportRefusal(error);
         });
     }
 
@@ -117,22 +118,22 @@ export class ExtensionTabModel {
 
     /** Opens the engine's extension marketplace. */
     public openStore(): void {
-        this.open(extensionPages.store());
+        this.open(ExtensionPages.shared.store());
     }
 
     /** Opens the engine's extension manager. */
     public openManager(): void {
-        this.open(extensionPages.manage());
+        this.open(ExtensionPages.shared.manage());
     }
 
     /** Opens the engine's shortcut settings. */
     public openShortcuts(): void {
-        this.open(extensionPages.shortcuts());
+        this.open(ExtensionPages.shared.shortcuts());
     }
 
     /** Opens the requested extension page in this Space. */
     public open(address: string): void {
-        extensions.openPage(this.session, this.space, address);
+        ExtensionStore.shared.openPage(this.session, this.space, address);
     }
 
     /** Starts choosing other Spaces for this extension. */
@@ -147,7 +148,7 @@ export class ExtensionTabModel {
 
     /** Asks before removing the extension from the Space. */
     public remove(extensionId: string): void {
-        extensions.askRemoval(this.session, this.space.id, extensionId);
+        ExtensionStore.shared.askRemoval(this.session, this.space.id, extensionId);
     }
 
     // #endregion

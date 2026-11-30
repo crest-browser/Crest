@@ -10,7 +10,7 @@ import {
     WireReader,
 } from "@crest/contracts";
 
-import { extensions } from "../extensions";
+import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { pageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
@@ -90,7 +90,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
         const presentation = readEnginePresentation(new WireReader(bytes));
         this.pageFinds.presented(presentation);
         this.respond(presentation);
-        extensions.presented(session, presentation);
+        ExtensionStore.shared.presented(session, presentation);
         void blockedPopups.respond(presentation, session);
     }
 

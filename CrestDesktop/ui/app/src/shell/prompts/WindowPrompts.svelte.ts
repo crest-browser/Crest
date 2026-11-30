@@ -14,7 +14,7 @@ import { CoreRejection } from "@crest/core-client";
 
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
-import { extensions } from "../../extensions";
+import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQuestions.svelte";
 import { ConsentChoice } from "./ConsentChoice.svelte";
@@ -149,7 +149,8 @@ export class WindowPrompts implements PromptedQuestions {
     public consentOf(installId: string, promptId: string, withholds: boolean): ConsentChoice {
         const known = this.consents.get(promptId);
         if (known) return known;
-        const begun = extensions.review?.installId === installId ? extensions.review.copySpaceIds : [];
+        const begun =
+            ExtensionStore.shared.review?.installId === installId ? ExtensionStore.shared.review.copySpaceIds : [];
         const consent = new ConsentChoice(withholds, begun);
         this.consents.set(promptId, consent);
         return consent;

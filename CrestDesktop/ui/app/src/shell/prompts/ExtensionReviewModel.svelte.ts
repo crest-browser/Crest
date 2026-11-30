@@ -3,7 +3,7 @@ import type { Attachment } from "svelte/attachments";
 
 import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
-import { extensions } from "../../extensions";
+import { ExtensionStore } from "../../ExtensionStore";
 import type { Session } from "../../Session";
 import type { QuestionButton } from "../questions/QuestionButton";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
@@ -73,7 +73,7 @@ export class ExtensionReviewModel {
         $effect(() => this.arm(this.review?.stageKey ?? null));
         $effect(() => this.draw(this.review?.consent?.promptId ?? null));
         $effect(() => this.follow(this.review?.key ?? null));
-        $effect(() => extensions.subscribe(() => this.readProgress()));
+        $effect(() => ExtensionStore.shared.subscribe(() => this.readProgress()));
     }
 
     // #endregion
@@ -202,13 +202,13 @@ export class ExtensionReviewModel {
             if (shown === null || shown === installId) return;
             this.accessOpen = true;
             this.copiesOpen = false;
-            extensions.reviewEnded(this.session, shown);
+            ExtensionStore.shared.reviewEnded(this.session, shown);
         });
     }
 
     /** Takes the engine's report of how much of the shown install's package has arrived. */
     private readProgress(): void {
-        const review = extensions.review;
+        const review = ExtensionStore.shared.review;
         this.downloaded = review && review.installId === this.shownInstall ? review.downloaded : null;
     }
 

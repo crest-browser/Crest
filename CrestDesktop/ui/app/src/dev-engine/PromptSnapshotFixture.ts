@@ -35,7 +35,7 @@ import {
 } from "@crest/contracts";
 import type { EngineBindingHandler, RegisteredEngine } from "@crest/core-client";
 
-import { extensions } from "../extensions";
+import { ExtensionStore } from "../ExtensionStore";
 import type { Session } from "../Session";
 import { IntentQuestion } from "../shell/questions/IntentQuestion";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
@@ -386,12 +386,12 @@ export class PromptSnapshotFixture
      * through the entry the shell's presentations reach.
      */
     public storeInstall(session: Session, pageId: string, extensionId: string): void {
-        extensions.presented(session, StoreInstallRequested({ pageId, extensionId }));
+        ExtensionStore.shared.presented(session, StoreInstallRequested({ pageId, extensionId }));
     }
 
     /** A store listing on the page asked to remove `extensionId`, presented the same way. */
     public storeRemoval(session: Session, pageId: string, extensionId: string): void {
-        extensions.presented(session, StoreRemovalRequested({ pageId, extensionId }));
+        ExtensionStore.shared.presented(session, StoreRemovalRequested({ pageId, extensionId }));
     }
 
     /** Reports that the profile lists one extension, which a removal can ask about. */
@@ -462,7 +462,7 @@ export class PromptSnapshotFixture
 
     /** Begins the same review Settings starts, for the Space its row names. */
     public settingsInstall(session: Session, spaceId: string, extensionId: string): Promise<void> {
-        return extensions.install(session, extensionId, spaceId, []);
+        return ExtensionStore.shared.install(session, extensionId, spaceId, []);
     }
 
     /** Puts a local question over a typed prompt, without committing an intent. */

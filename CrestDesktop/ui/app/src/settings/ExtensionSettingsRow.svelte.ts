@@ -1,6 +1,7 @@
 import { ExtensionChange, ExtensionSettingsLabel, type InstalledExtension, TextFormat } from "@crest/contracts";
 
-import { extensionPages, extensions } from "../extensions";
+import { ExtensionPages } from "../ExtensionPages";
+import { ExtensionStore } from "../ExtensionStore";
 import type { ExtensionTabModel } from "./ExtensionTabModel.svelte";
 
 /** The icon, switch and disclosure actions of BrowserExtensionRow. */
@@ -75,7 +76,7 @@ export class ExtensionSettingsRow {
 
     /** Sets whether the extension runs. */
     public setEnabled(enabled: boolean): void {
-        void extensions.change(
+        void ExtensionStore.shared.change(
             this.tab.session,
             this.tab.space.id,
             this.item.id,
@@ -85,7 +86,7 @@ export class ExtensionSettingsRow {
 
     /** Opens the extension's page in the engine manager. */
     public manage(): void {
-        this.tab.open(extensionPages.details(this.item.id));
+        this.tab.open(ExtensionPages.shared.details(this.item.id));
     }
 
     /** Opens its options, when offered. */
