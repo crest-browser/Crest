@@ -1,8 +1,14 @@
-import type { DesignTokens } from "./DesignTokens";
+import { DesignTokens } from "./DesignTokens";
 import { SpringMotion } from "./SpringMotion";
 
 /** Formats Crest's design tokens as CSS custom properties for stylesheets. */
 export class DesignStylesheet {
+    // #region Static Variables
+
+    public static readonly shared = new DesignStylesheet(DesignTokens.shared);
+
+    // #endregion
+
     // #region Variables
 
     private readonly tokens: DesignTokens;

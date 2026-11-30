@@ -1,6 +1,6 @@
 import { prefersReducedMotion } from "svelte/motion";
 
-import { springCurve, springEasing } from "@crest/design";
+import { SpringMotion } from "@crest/design";
 
 import { MotionCurve } from "./MotionCurve";
 import type { Timing } from "./MotionTypes";
@@ -46,13 +46,13 @@ export class Timed {
         const delay = Math.round((timing.delay ?? 0) * 1000);
         // A design token is a spring, which says so, or a curve; it is read once here.
         if ("type" in timing) {
-            const { position, duration } = springCurve(timing);
+            const { position, duration } = SpringMotion.curve(timing);
             const seconds = duration / 1000;
             return new Timed(
                 Math.round(duration),
                 delay,
                 (t) => (t >= 1 ? 1 : position(t * seconds)),
-                springEasing(timing).easing,
+                SpringMotion.easing(timing).easing,
             );
         }
         const curve = MotionCurve.of(timing.ease);

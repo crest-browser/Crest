@@ -4,7 +4,7 @@ import { MediaQuery } from "svelte/reactivity";
 
 import type { SpaceState } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
-import { motion as tokens, springCurve } from "@crest/design";
+import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { PresentationPickup } from "../animation/PresentationPickup";
 import { Timed } from "../animation/Timed";
@@ -549,7 +549,7 @@ export class SidebarSlotModel {
             return;
         }
         // The dock holds its last whole-point inset a little longer than the free-moving card.
-        const curve = springCurve({ ...spring, visualDuration: duration }, docking ? 0.00075 : 0.001);
+        const curve = SpringMotion.curve({ ...spring, visualDuration: duration }, docking ? 0.00075 : 0.001);
         const morph: SidebarMorph = { step: transition, frame: 0 };
         this.running = morph;
         // A step with one after it hands over once it has visibly arrived.

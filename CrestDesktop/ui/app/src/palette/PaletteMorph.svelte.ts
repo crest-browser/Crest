@@ -1,6 +1,6 @@
 import { getContext, setContext } from "svelte";
 
-import { motion as tokens, springEasing } from "@crest/design";
+import { motion as tokens, SpringMotion } from "@crest/design";
 
 import { PresentationPickup } from "../animation/PresentationPickup";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
@@ -20,8 +20,8 @@ export interface PaletteParts {
 }
 
 interface PaletteMorphTiming {
-    readonly frame: ReturnType<typeof springEasing>;
-    readonly scrim: ReturnType<typeof springEasing>;
+    readonly frame: ReturnType<typeof SpringMotion.easing>;
+    readonly scrim: ReturnType<typeof SpringMotion.easing>;
     readonly reveal: number;
     readonly trailing: number;
 }
@@ -171,10 +171,10 @@ export class PaletteMorph {
 
     /** The pace of each part, as BrowserCommandSurfaceMorph's. */
     private paces(): PaletteMorphTiming {
-        const frame = springEasing(tokens.sidebarMorph);
+        const frame = SpringMotion.easing(tokens.sidebarMorph);
         // The scrim stops once within a hundredth of its own fade, which no one
         // sees, rather than redrawing the whole window for the spring's last tail.
-        const scrim = springEasing(tokens.sidebarMorph, 0.01);
+        const scrim = SpringMotion.easing(tokens.sidebarMorph, 0.01);
         const reveal = tokens.contentReveal.duration * 1000;
         // The trailing fade finishes as the frame visually settles.
         const trailing = tokens.sidebarMorph.visualDuration * 1000 - reveal;

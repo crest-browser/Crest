@@ -4,12 +4,9 @@
  * `CrestCore`.
  */
 
-import { DesignStylesheet } from "./DesignStylesheet";
 import { DesignTokens } from "./DesignTokens";
-import { type Spring, SpringMotion } from "./SpringMotion";
 
-const tokens = new DesignTokens();
-const stylesheet = new DesignStylesheet(tokens);
+const tokens = DesignTokens.shared;
 
 /** `CrestRadius`: from a compact control to the rounded band of a large brand surface. */
 export const radius = tokens.radius;
@@ -53,13 +50,5 @@ export const sidebarSlideDefault = tokens.sidebarSlideDefault;
 /** `CrestMotion` springs and timing curves shared with the native interface. */
 export const motion = tokens.motion;
 
-/** Bound alias to `SpringMotion.easing` for existing `@crest/design` importers. */
-export const springEasing = SpringMotion.easing;
-
-/** Bound alias to `SpringMotion.curve` for existing `@crest/design` importers. */
-export const springCurve = SpringMotion.curve;
-
-/** Bound alias to `DesignStylesheet.variables` for existing `@crest/design` importers. */
-export const cssVariables = stylesheet.variables.bind(stylesheet);
-
-export type { Spring };
+export { DesignStylesheet } from "./DesignStylesheet";
+export { type Spring, SpringMotion } from "./SpringMotion";

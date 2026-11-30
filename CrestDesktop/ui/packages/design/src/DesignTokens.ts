@@ -186,6 +186,8 @@ export class DesignTokens {
     private static readonly systemFontStack = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
     private static readonly displayFontStack = '"Crest Allo", "Segoe UI Variable Display", system-ui, sans-serif';
 
+    public static readonly shared = new DesignTokens();
+
     // #endregion
 
     // #region Variables

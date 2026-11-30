@@ -1,6 +1,6 @@
 import type { TransitionConfig } from "svelte/transition";
 
-import { motion, springCurve } from "@crest/design";
+import { motion, SpringMotion } from "@crest/design";
 
 import type { Presence } from "../animation/Presence";
 import { Timed } from "../animation/Timed";
@@ -70,7 +70,7 @@ export class PeekMotion {
         const length = this.appearance.current.peekOpenLength;
         const duration = length * 2;
         const delay = returning ? (exit?.pickup ?? 0) : PeekMotion.frameInterval / 2;
-        const spring = springCurve({ type: "spring", visualDuration: length / 1000, bounce: 0.16 });
+        const spring = SpringMotion.curve({ type: "spring", visualDuration: length / 1000, bounce: 0.16 });
         const to = returning ? 0.005 : 1;
         const count = Math.ceil(duration / PeekMotion.frameInterval);
         const frames = Array.from({ length: count + 1 }, (_, index) => {
