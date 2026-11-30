@@ -12,7 +12,7 @@ import {
 import type { Session } from "../../boot";
 import { notices } from "../../notices";
 import { WindowSettings } from "../../settings/WindowSettings";
-import { blockedPopups, type PagePopupNotice } from "../blocked-popups";
+import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
@@ -73,7 +73,7 @@ export class SiteControlPanelActions {
 
     /** Saves the permission for this notice before the blocked-popup handler asks the engine to open it. */
     public allow(notice: PagePopupNotice): void {
-        void blockedPopups.allow(this.session.core, notice);
+        void BlockedPopups.shared.allow(this.session.core, notice);
     }
 
     /** Opens the normal native certificate viewer. */

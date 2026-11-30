@@ -8,7 +8,7 @@ import {
 
 import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
-import type { PagePopupNotice } from "../blocked-popups";
+import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";

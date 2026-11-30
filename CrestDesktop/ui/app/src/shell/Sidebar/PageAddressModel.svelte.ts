@@ -12,7 +12,7 @@ import type {
 import type { Session } from "../../boot";
 import { spaceAccess } from "../../spaces/SpaceAccess";
 import { useCoreVersion } from "../../use-core";
-import { blockedPopups, type PagePopupNotice } from "../blocked-popups";
+import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
 
@@ -77,7 +77,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
     /** The blocked-popup notice for `siteControlPage`, if any. */
     public readonly popupNotice = $derived.by<PagePopupNotice | null>(() => {
         const page = this.siteControlPage;
-        return page ? blockedPopups.notice(this.session.core, page.id) : null;
+        return page ? BlockedPopups.shared.notice(this.session.core, page.id) : null;
     });
 
     /** The formatted address lines displayed in the address field, or null when locked. */

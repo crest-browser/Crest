@@ -3,7 +3,7 @@ import type { RegisteredEngine } from "@crest/core-client";
 
 import type { Session } from "../boot";
 import { extensions } from "../extensions";
-import { blockedPopups } from "../shell/blocked-popups";
+import { BlockedPopups } from "../shell/BlockedPopups";
 import { AcceptedSiteAction } from "../shell/SiteControl/AcceptedSiteAction";
 import type { DevEngine } from "./DevEngine";
 
@@ -94,7 +94,7 @@ export class SiteControlsSnapshotFixture {
     public async blockPopup(session: Session, pageId: string): Promise<void> {
         const pageUrl = this.development.pages.get(pageId)?.url;
         if (!pageUrl) return;
-        await blockedPopups.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
+        await BlockedPopups.shared.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
     }
 
     /** Captures a listing, moves within its document, and invokes the same guard as a tile click. */
