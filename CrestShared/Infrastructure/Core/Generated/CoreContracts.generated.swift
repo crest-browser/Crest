@@ -598,6 +598,7 @@ enum Change: Equatable, Sendable {
 /// The rule that refused an intent or a query.
 enum Rejection: Equatable, Error, Sendable {
     case agentNotApproved(AgentNotApproved)
+    case agentScriptsOrSignIn(AgentScriptsOrSignIn)
     case agentSessionsFull(AgentSessionsFull)
     case agentSpaceUnavailable(AgentSpaceUnavailable)
     case agentTabStopped(AgentTabStopped)
@@ -790,6 +791,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `AgentNotApproved` this rejection carries, or nil for another member.
     var agentNotApproved: AgentNotApproved? {
         if case .agentNotApproved(let value) = self { value } else { nil }
+    }
+
+    /// The `AgentScriptsOrSignIn` this rejection carries, or nil for another member.
+    var agentScriptsOrSignIn: AgentScriptsOrSignIn? {
+        if case .agentScriptsOrSignIn(let value) = self { value } else { nil }
     }
 
     /// The `AgentSessionsFull` this rejection carries, or nil for another member.
@@ -1735,6 +1741,7 @@ enum Rejection: Equatable, Error, Sendable {
     var message: LocalizedStringResource? {
         switch self {
         case .agentNotApproved(let value): value.message
+        case .agentScriptsOrSignIn(let value): value.message
         case .agentSessionsFull(let value): value.message
         case .agentSpaceUnavailable(let value): value.message
         case .agentTabStopped(let value): value.message
@@ -2376,6 +2383,12 @@ struct AgentReach: Query, Equatable, Sendable {
 struct AgentReachList: Equatable, Sendable {
     let workspaceID: UUID?
     let spaces: [AgentSpace]
+}
+
+struct AgentScriptsOrSignIn: Equatable, Sendable {
+    var message: LocalizedStringResource {
+        LocalizedStringResource("Agents can’t both run scripts in pages and sign in with saved passwords.")
+    }
 }
 
 struct AgentSessionState: Equatable, Sendable {

@@ -196,4 +196,16 @@ public sealed record AgentSessionsFull(int Maximum) : Rejection {
     #endregion
 }
 
+/// Agents may run scripts in pages or sign in with saved passwords, never
+/// both: a page's own scripts could read a password Crest filled.
+public sealed record AgentScriptsOrSignIn : Rejection {
+    #region Variables
+
+    /// What the person is told.
+    [Localized]
+    public string Message => "Agents can’t both run scripts in pages and sign in with saved passwords.";
+
+    #endregion
+}
+
 #endregion

@@ -2331,6 +2331,9 @@
     "Agents can open a private window but never reach into one, and see only the name of a locked Space." : {
 
     },
+    "Agents can’t both run scripts in pages and sign in with saved passwords." : {
+
+    },
     "Agents can’t reach this copy of Crest." : {
 
     },
@@ -12544,7 +12547,7 @@
     "screenshot snapshot region selection image clipboard" : {
 
     },
-    "Scripts run with the page’s own access to the site." : {
+    "Scripts run with the page’s own access to the site. Not available while agents can sign in with saved passwords." : {
 
     },
     "Seahorse" : {

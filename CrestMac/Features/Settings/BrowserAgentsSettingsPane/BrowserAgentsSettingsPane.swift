@@ -87,8 +87,11 @@ struct BrowserAgentsSettingsPane: View {
             .disabled(!preferences.isOn)
             Section {
                 Toggle("Let agents run scripts in pages", isOn: runsScripts)
+                    .disabled(preferences.fillsPasswords)
             } footer: {
-                CrestFormFootnote("Scripts run with the page’s own access to the site.")
+                CrestFormFootnote(
+                    "Scripts run with the page’s own access to the site. Not available while agents can sign in with saved passwords."
+                )
             }
             .disabled(!preferences.isOn)
             Section {

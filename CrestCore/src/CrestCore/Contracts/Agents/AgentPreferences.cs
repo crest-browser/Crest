@@ -45,12 +45,11 @@ public sealed record ApprovedAgent(AgentIdentity Identity, string Name);
 #endregion
 
 /// Whether agents, such as coding agents and scripts the person runs, may use
-/// Crest on this Mac; whether they may run scripts in a page's own world;
-/// whether they may ask Crest to fill a saved password, which they never
-/// read; the Spaces of the person's own session they may reach; and the
-/// agents the person allowed. The device store keeps them and never syncs
-/// them. Each edit answers the revised preferences, or throws the rule that
-/// refuses it.
+/// Crest on this Mac; whether they may run scripts in a page's own world or,
+/// never both, ask Crest to fill a saved password, which they never read; the
+/// Spaces of the person's own session they may reach; and the agents the
+/// person allowed. The device store keeps them and never syncs them. Each
+/// edit answers the revised preferences, or throws the rule that refuses it.
 public sealed record AgentPreferences(bool IsOn, bool RunsScripts, bool FillsPasswords, IReadOnlyList<Guid> SpaceIds,
     IReadOnlyList<ApprovedAgent> Agents) {
     #region Static Variables
@@ -61,6 +60,30 @@ public sealed record AgentPreferences(bool IsOn, bool RunsScripts, bool FillsPas
 
     public const int MaximumAgents = 32;
     public const int MaximumName = 64;
+
+    #endregion
+
+    #region Actions - Scripts and sign-in
+
+    /// Lets agents run scripts in a page's own world, or stops them. Refused
+    /// with `AgentScriptsOrSignIn` while they may sign in with saved
+    /// passwords, which a page's own scripts could read once filled.
+    public AgentPreferences RunningScripts(bool runs) {
+        if (runs && FillsPasswords) throw new Rejected(new AgentScriptsOrSignIn());
+        return this with { RunsScripts = runs };
+    }
+
+    /// Lets agents ask Crest to fill saved passwords, or stops them. Refused
+    /// with `AgentScriptsOrSignIn` while they may run scripts in pages.
+    public AgentPreferences FillingPasswords(bool fills) {
+        if (fills && RunsScripts) throw new Rejected(new AgentScriptsOrSignIn());
+        return this with { FillsPasswords = fills };
+    }
+
+    /// The preferences as a device restores them from its store: one that
+    /// kept both scripts and sign-in on, as an earlier build let it, keeps
+    /// scripts and no longer signs agents in.
+    internal AgentPreferences Restored() => RunsScripts && FillsPasswords ? this with { FillsPasswords = false } : this;
 
     #endregion
 

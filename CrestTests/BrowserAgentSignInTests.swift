@@ -56,10 +56,6 @@ final class BrowserAgentSignInTests: XCTestCase {
         // Off until the person turns it on.
         await assertRefused(fixture, arguments, .signInUnavailable)
         try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
-        // A page-world script could read a filled password.
-        try fixture.core.send(SetAgentScripts(runsScripts: true))
-        await assertRefused(fixture, arguments, .signInUnavailable)
-        try fixture.core.send(SetAgentScripts(runsScripts: false))
 
         // A login another Space keeps is never offered.
         try browser.addSpace()

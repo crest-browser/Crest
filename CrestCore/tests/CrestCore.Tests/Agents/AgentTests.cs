@@ -46,9 +46,8 @@ public sealed partial class BrowserContractsTests {
             Assert.IsType<AgentNotApproved>(Assert.Throws<Rejected>(() =>
                 app.Send(new BeginAgentSession(Guid.NewGuid(), Claude, "claude"))).Rejection);
             session = ConnectClaude(app, space);
-            app.Send(new SetAgentScripts(true));
             chosen = AgentPreferencesIn(app.Send(new SetAgentPasswordFill(true)));
-            Assert.Equal(new AgentPreferences(true, true, true, [space], [new ApprovedAgent(Claude, "claude")]), chosen);
+            Assert.Equal(new AgentPreferences(true, false, true, [space], [new ApprovedAgent(Claude, "claude")]), chosen);
             Assert.Equal([space], app.Query(new AgentReach(session)).Spaces.Select(reached => reached.SpaceId));
 
             // An identity must name a program, by its signature or its path.
@@ -72,13 +71,42 @@ public sealed partial class BrowserContractsTests {
             // Turning agents off keeps what the person chose for next time.
             Assert.Equal(chosen with { IsOn = false }, AgentPreferencesIn(relaunched.Send(new SetAgents(false))));
             Assert.Empty(AgentPreferencesIn(relaunched.Send(new ForgetAgent(Claude))).Agents);
-            // Filling passwords is kept apart from running scripts.
-            Assert.True(AgentPreferencesIn(relaunched.Send(new SetAgentPasswordFill(false))).RunsScripts);
+            relaunched.Send(new SetAgentPasswordFill(false));
+            Assert.True(AgentPreferencesIn(relaunched.Send(new SetAgentScripts(true))).RunsScripts);
         }
 
         var (third, _, _) = DeviceApp(directory);
         using var thirdDisposal = third;
-        Assert.Equal(chosen with { IsOn = false, FillsPasswords = false, Agents = [] }, third.Query(new GetAgentPreferences()));
+        Assert.Equal(chosen with { IsOn = false, RunsScripts = true, FillsPasswords = false, Agents = [] },
+            third.Query(new GetAgentPreferences()));
+    }
+
+    /// A page's own scripts could read a password Crest filled, so agents run
+    /// scripts in pages or sign in with saved passwords, never both: turning
+    /// either on while the other is on is refused, and a device that kept
+    /// both, as an earlier build let it, no longer signs agents in.
+    [Fact]
+    public void AgentsRunScriptsOrSignInWithSavedPasswordsButNeverBoth() {
+        using var directory = new StorageDirectory();
+        {
+            var (app, _, _) = DeviceApp(directory);
+            using var disposal = app;
+            app.Send(new SetAgentPasswordFill(true));
+            Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => app.Send(new SetAgentScripts(true))).Rejection);
+            Assert.False(app.Query(new GetAgentPreferences()).RunsScripts);
+            app.Send(new SetAgentPasswordFill(false));
+            app.Send(new SetAgentScripts(true));
+            Assert.IsType<AgentScriptsOrSignIn>(Assert.Throws<Rejected>(() => app.Send(new SetAgentPasswordFill(true))).Rejection);
+            Assert.False(app.Query(new GetAgentPreferences()).FillsPasswords);
+        }
+
+        using (var connection = SqliteConnection.Open(directory.File, Sqlite.OpenReadWrite))
+            connection.Execute("UPDATE device_agent_password_fill SET fills_passwords = 1");
+        var (relaunched, _, _) = DeviceApp(directory);
+        using var relaunchedDisposal = relaunched;
+        var restored = relaunched.Query(new GetAgentPreferences());
+        Assert.True(restored.RunsScripts);
+        Assert.False(restored.FillsPasswords);
     }
 
     [Fact]

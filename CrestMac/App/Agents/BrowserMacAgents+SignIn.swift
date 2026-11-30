@@ -117,7 +117,7 @@ extension BrowserMacAgents {
 
     /// Refuses unless the person lets agents sign in with saved passwords and
     /// doesn't let them run scripts in pages, which could read a filled
-    /// password.
+    /// password. The core never keeps both on; this checks again.
     private func allowsSignIn() throws(BrowserAgentFailure) {
         let preferences = core.state.agentPreferences
         guard preferences.fillsPasswords else { throw .signInUnavailable }
