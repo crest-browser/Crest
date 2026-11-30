@@ -94,8 +94,6 @@ public sealed class DevicePlatform {
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
-        keepsEndedExtensionReviews: false,
-        listsExtensionReviewsAcrossSpaces: false,
         listsSystemPermissions: true,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
@@ -103,8 +101,6 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: false,
         dragsSplitCards: true,
-        prioritizesWaitingExtensionReviews: false,
-        protectsEndedExtensionReviewSpaces: false,
         setup: new SetupRules(
             choosesLook: true,
             holdsFirstWindow: true,
@@ -124,7 +120,12 @@ public sealed class DevicePlatform {
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: true,
-            choosesSpaceFolder: true));
+            choosesSpaceFolder: true),
+        extensionReviews: new ExtensionReviewRules(
+            keepsEnded: false,
+            listsAcrossSpaces: false,
+            prioritizesWaiting: false,
+            protectsEndedReviewSpaces: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -214,8 +215,6 @@ public sealed class DevicePlatform {
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
-        keepsEndedExtensionReviews: false,
-        listsExtensionReviewsAcrossSpaces: false,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: false,
         refusesOlderDisplayedUpdate: false,
@@ -223,8 +222,6 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: true,
         dragsSplitCards: false,
-        prioritizesWaitingExtensionReviews: false,
-        protectsEndedExtensionReviewSpaces: false,
         setup: new SetupRules(
             choosesLook: true,
             holdsFirstWindow: false,
@@ -244,7 +241,12 @@ public sealed class DevicePlatform {
             answersDestinationsAcrossSpaces: false,
             requiresOwningWindowToCancelWhenPrompted: false,
             asksWhereToSave: false,
-            choosesSpaceFolder: true));
+            choosesSpaceFolder: true),
+        extensionReviews: new ExtensionReviewRules(
+            keepsEnded: false,
+            listsAcrossSpaces: false,
+            prioritizesWaiting: false,
+            protectsEndedReviewSpaces: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -332,8 +334,6 @@ public sealed class DevicePlatform {
         keepsSplitProportions: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
-        keepsEndedExtensionReviews: true,
-        listsExtensionReviewsAcrossSpaces: true,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
@@ -341,8 +341,6 @@ public sealed class DevicePlatform {
         usesOptionKey: false,
         usesTouchGuide: false,
         dragsSplitCards: false,
-        prioritizesWaitingExtensionReviews: true,
-        protectsEndedExtensionReviewSpaces: true,
         setup: new SetupRules(
             choosesLook: true,
             holdsFirstWindow: true,
@@ -362,7 +360,12 @@ public sealed class DevicePlatform {
             answersDestinationsAcrossSpaces: true,
             requiresOwningWindowToCancelWhenPrompted: true,
             asksWhereToSave: false,
-            choosesSpaceFolder: false));
+            choosesSpaceFolder: false),
+        extensionReviews: new ExtensionReviewRules(
+            keepsEnded: true,
+            listsAcrossSpaces: true,
+            prioritizesWaiting: true,
+            protectsEndedReviewSpaces: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -804,6 +807,9 @@ public sealed class DevicePlatform {
     /// How a platform presents, saves and answers for downloads.
     internal DownloadRules Downloads { get; }
 
+    /// How windows list, order and retain extension reviews.
+    internal ExtensionReviewRules ExtensionReviews { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -817,24 +823,6 @@ public sealed class DevicePlatform {
     /// keep sign-ins, whether Crest may save it; on Windows, which keeps
     /// none, only its Space. The core's own rule, which no platform reads.
     private readonly Func<bool, PromptLabel> signInScope;
-
-    /// Keeps an ended install available for the reviewing window to acknowledge.
-    /// True on Windows, which reads the core's prompt queue. False on the Apple
-    /// platforms, whose own presenters handle this. The core's own rule.
-    internal bool KeepsEndedExtensionReviews { get; }
-
-    /// Lists installs for the reviewing window across its Spaces, including their consent.
-    /// True on Windows, which reads the core's prompt queue. False on the Apple
-    /// platforms, whose own presenters handle this. The core's own rule.
-    internal bool ListsExtensionReviewsAcrossSpaces { get; }
-
-    /// Lists a review waiting on consent ahead of older reviews. True on
-    /// Windows, whose presenter shows the first review the queue lists.
-    internal bool PrioritizesWaitingExtensionReviews { get; }
-
-    /// Hides ended reviews while their Space is locked and releases them as
-    /// it goes away. True on Windows, which keeps ended reviews in the core.
-    internal bool ProtectsEndedExtensionReviewSpaces { get; }
 
     #endregion
 
@@ -866,15 +854,14 @@ public sealed class DevicePlatform {
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
-        bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces,
         bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
         bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards,
-        bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces,
         SetupRules setup,
         PromptRules prompts,
-        DownloadRules downloads) {
+        DownloadRules downloads,
+        ExtensionReviewRules extensionReviews) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -961,8 +948,6 @@ public sealed class DevicePlatform {
         OffersSplitPaletteOpening = offersSplitPaletteOpening;
         KeepsSplitProportions = keepsSplitProportions;
         this.signInScope = signInScope;
-        KeepsEndedExtensionReviews = keepsEndedExtensionReviews;
-        ListsExtensionReviewsAcrossSpaces = listsExtensionReviewsAcrossSpaces;
         ListsSystemPermissions = listsSystemPermissions;
         ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
         RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
@@ -970,11 +955,10 @@ public sealed class DevicePlatform {
         UsesOptionKey = usesOptionKey;
         UsesTouchGuide = usesTouchGuide;
         DragsSplitCards = dragsSplitCards;
-        PrioritizesWaitingExtensionReviews = prioritizesWaitingExtensionReviews;
-        ProtectsEndedExtensionReviewSpaces = protectsEndedExtensionReviewSpaces;
         Setup = setup;
         Prompts = prompts;
         Downloads = downloads;
+        ExtensionReviews = extensionReviews;
     }
 
     #endregion

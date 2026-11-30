@@ -278,7 +278,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
             issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false));
         }
         install.End(failure);
-        if (!reviewDismissed && device.Platform.KeepsEndedExtensionReviews && install.Owner is { } owner
+        if (!reviewDismissed && device.Platform.ExtensionReviews.KeepsEnded && install.Owner is { } owner
             && device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
             endedReviews.Add(install.Id, install);
         issue(install.Engine, new EndExtensionInstall(install.Id));
@@ -323,7 +323,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
                 End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
         foreach (var (id, install) in endedReviews.ToArray())
             if (install.Owner is { } owner && (device.OpenWindow(owner.WindowId)?.WorkspaceId != owner.WorkspaceId
-                || device.Platform.ProtectsEndedExtensionReviewSpaces && ReviewSpaceIsGone(owner)))
+                || device.Platform.ExtensionReviews.ProtectsEndedReviewSpaces && ReviewSpaceIsGone(owner)))
                 endedReviews.Remove(id);
     }
 
@@ -337,7 +337,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// lives on `engine` in that window and Space.
     private bool Reviewable(PromptOwner owner, Engine engine) =>
         device.OpenWindow(owner.WindowId) is not null
-        && (!device.Platform.ListsExtensionReviewsAcrossSpaces || device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
+        && (!device.Platform.ExtensionReviews.ListsAcrossSpaces || device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
         && (owner.PageId is not { } pageId || prompts.Asking(pageId) is { } page && ReferenceEquals(page.Engine, engine) && owner.StillHolds(page));
 
     #endregion
@@ -362,7 +362,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     internal IEnumerable<RoutedExtensionReview> Reviews(PromptWindow window) =>
         installs.Values.Where(install => install.Owner is { } owner && window.Lists(owner))
             .Concat(endedReviews.Values.Where(install => install.Owner is { } owner && ListsEndedReview(window, owner)))
-            .OrderByDescending(install => device.Platform.PrioritizesWaitingExtensionReviews
+            .OrderByDescending(install => device.Platform.ExtensionReviews.PrioritizesWaiting
                 && install.AskingPromptId is { } promptId && prompts.WaitingPrompts.ContainsKey(promptId))
             .ThenBy(install => install.Arrival)
             .Select(install => new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId,
@@ -371,7 +371,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
 
     /// Finished reviews belong to the window and honor the Space's access on Windows.
     private bool ListsEndedReview(PromptWindow window, PromptOwner owner) =>
-        device.Platform.ProtectsEndedExtensionReviewSpaces ? window.Lists(owner) : window.IsReviewWindow(owner);
+        device.Platform.ExtensionReviews.ProtectsEndedReviewSpaces ? window.Lists(owner) : window.IsReviewWindow(owner);
 
     /// Puts away a finished review only from the window that lists it.
     internal bool Acknowledge(Guid installId, PromptWindow window, ChangeFeed changes) {
@@ -388,7 +388,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
         var copies = Offering(install);
         var spaces = device.Persistent()?.Authority.Current;
         IReadOnlyList<ExtensionConsentDestination> destinations = [];
-        if (device.Platform.ListsExtensionReviewsAcrossSpaces && spaces is not null)
+        if (device.Platform.ExtensionReviews.ListsAcrossSpaces && spaces is not null)
             destinations = [.. copies.SpaceIds
                 .Select(id => spaces.ViewedSpace(id))
                 .OfType<SpaceState>()

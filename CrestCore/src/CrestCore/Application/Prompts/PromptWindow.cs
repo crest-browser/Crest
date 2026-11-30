@@ -63,7 +63,7 @@ internal sealed class PromptWindow {
     /// question and shows the owner's page or, for a question no page owns,
     /// the owner's Space.
     public bool Lists(PromptOwner owner) =>
-        Owns(owner) && (owner.IsExtensionReview && device.Platform.ListsExtensionReviewsAcrossSpaces
+        Owns(owner) && (owner.IsExtensionReview && device.Platform.ExtensionReviews.ListsAcrossSpaces
             || (owner.PageId is { } pageId ? Shows(pageId) : owner.SpaceId == shownSpaceId));
 
     /// Whether the question belongs to this window in an accessible Space
