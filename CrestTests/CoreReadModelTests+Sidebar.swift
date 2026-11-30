@@ -329,7 +329,7 @@ extension SidebarBodies {
                     Child(
                         key: "count-\(folder.id)", input: AnyEquatable(ObjectIdentifier(folder)),
                         node: Node(kind: .row) {
-                            _ = context.space.tabIDs(inFolder: folder.id).count
+                            _ = context.space.sidebar.inside(folder.id).tabCount
                             return []
                         })
                 ]
@@ -475,8 +475,8 @@ enum SidebarReads {
         if isSavedTabsExpanded, !context.capabilities.reservesReorderSectionZones {
             _ = sidebar.section(.saved).holdsTabRows
         }
-        let current = sidebar.section(.current)
-        guard !current.holdsTabRows, !current.isEmpty else { return }
-        _ = current.rows.map { context.space.tabIDs(inFolder: $0.id) }
+        if context.isCurrentAndUnlocked, sidebar.section(.current).tabCount > 0 {
+            _ = context.window.cards(in: context.space.id)?.canClearOthers
+        }
     }
 }

@@ -153,21 +153,6 @@ extension BrowserStore {
 // MARK: - Metadata
 
 extension BrowserStore {
-    /// The open tabs of `space` that clearing puts away, as the sidebar offers
-    /// Clear from the read model: all of them, or, keeping the shown tab, all
-    /// but the tab this window shows there and the rest of its split. Clearing
-    /// itself asks the core (see `ClearedTabs`).
-    func clearedTabIDs(of space: SpaceModel, keepingShownTab: Bool) -> Set<UUID> {
-        let open = space.tabs.models.filter { $0.placement == .current }
-        guard keepingShownTab, let shown = selectedTabID(in: space.id).flatMap({ space.tabs.model($0) }) else {
-            return Set(open.map(\.id))
-        }
-        let kept = { (tab: TabStateModel) in
-            tab.id == shown.id || (shown.splitGroupID != nil && tab.splitGroupID == shown.splitGroupID)
-        }
-        return Set(open.filter { !kept($0) }.map(\.id))
-    }
-
     @discardableResult
     func closeTab(_ id: UUID) -> Bool {
         guard let space = shownSpace, space.shownTab(id)?.placement == .current else { return false }
