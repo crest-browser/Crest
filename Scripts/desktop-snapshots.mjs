@@ -3934,7 +3934,7 @@ class SceneCatalog {
                         // A scheme-relative spelling arrived in the stored tab. Hold its first
                         // navigation so the field keeps showing the tab's spelling for capture.
                         await page.callSnapshot(`(fixture) => fixture.skipNextIntent((intent) =>
-                            intent.$kind === "Navigate" && intent.input === ${JSON.stringify(address)}))`);
+                            intent.$kind === "Navigate" && intent.input === ${JSON.stringify(address)})`);
                     }
                     await send(page, [tab(tabId, name, { content: { address, view: null, title: name }, shows: true })]);
                     await settled(
