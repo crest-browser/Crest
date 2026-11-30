@@ -17,7 +17,7 @@ public sealed class SetupEntry {
     /// Importing from another browser, asked for from the app.
     public static readonly SetupEntry ImportBrowser = new(name: "importBrowser", firstStep: SetupStep.ImportBrowser, isGuided: false,
         startsManualSetupOver: false, opensGuide: _ => false,
-        opening: walk => new SetupStepPlace(SetupWalkStep.Bring).Following(walk), leavable: _ => true);
+        opening: walk => new SetupStepPlace(SetupWalkStep.Bring).Entering(walk), leavable: _ => true);
     /// Setting up Spaces by hand, asked for from the app.
     public static readonly SetupEntry ManualSetup = new(name: "manualSetup", firstStep: SetupStep.ManualSetup, isGuided: false,
         startsManualSetupOver: false, opensGuide: _ => false,

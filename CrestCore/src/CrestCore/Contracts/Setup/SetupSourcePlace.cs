@@ -11,12 +11,12 @@ public sealed record SetupSourcePlace(ImportSource Source) : SetupPlace {
     internal override SetupWalkStep? Within() => SetupWalkStep.Bring;
 
     /// One level deep under Bring Tabs.
-    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.IndexOf(SetupWalkStep.Bring), 1);
+    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.PositionOf(SetupWalkStep.Bring), 1);
 
     /// Once setup no longer reviews the browser's Spaces, the place gives
     /// way to Bring Tabs, or to where that step gives way.
     internal override SetupPlace Following(SetupWalkContext walk) =>
-        walk.Reviews(Source) ? this : new SetupStepPlace(SetupWalkStep.Bring).Following(walk);
+        walk.Reviews(Source) ? this : new SetupStepPlace(SetupWalkStep.Bring).Entering(walk);
 
     /// Back up to Bring Tabs.
     internal override SetupOfferedButton? Leading(SetupWalkContext walk) =>

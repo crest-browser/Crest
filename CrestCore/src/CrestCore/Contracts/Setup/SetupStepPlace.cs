@@ -9,12 +9,14 @@ public sealed record SetupStepPlace(SetupWalkStep Step) : SetupPlace {
     /// This place belongs to `Step`.
     internal override SetupWalkStep? Within() => Step;
 
-    /// At `Step`'s index in `walk`, depth zero.
-    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.IndexOf(Step), 0);
+    /// At `Step`'s position in the full walk, depth zero.
+    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.PositionOf(Step), 0);
 
-    /// A step the walk no longer takes gives way to the next one it takes,
-    /// as Your Space gives way to Spaces once a browser brings Spaces in.
-    internal override SetupPlace Following(SetupWalkContext walk) =>
+    /// An open page stays open when its step drops out of the walk.
+    internal override SetupPlace Following(SetupWalkContext walk) => this;
+
+    /// An explicit request for a skipped step goes to the nearest taken step.
+    internal override SetupPlace Entering(SetupWalkContext walk) =>
         walk.Takes(Step) ? this : new SetupStepPlace(walk.Nearest(Step));
 
     /// Back to the previous taken step, or to the welcome from the first step.

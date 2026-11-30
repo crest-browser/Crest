@@ -23,6 +23,9 @@ public abstract record SetupPlace {
     /// This place as `walk` stands now, or the place it gives way to.
     internal abstract SetupPlace Following(SetupWalkContext walk);
 
+    /// Resolves an explicit request to open this place in the current walk.
+    internal virtual SetupPlace Entering(SetupWalkContext walk) => Following(walk);
+
     /// The button on the leading side, or null where there is none.
     internal abstract SetupOfferedButton? Leading(SetupWalkContext walk);
 

@@ -42,24 +42,34 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void MacReviewWithSpacesDropsYourSpaceAndMovesYourSpaceToSpaces() {
+    public void ImportReviewDropsTheYourSpaceChipAndKeepsItsPageOpen() {
         var session = SavedSession().Document["session"]!;
         using var device = new TestDevice(session, platform: DevicePlatform.Desktop);
         device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun));
-        var onYourSpace = Flowing(device.Send(new ShowSetupPlace(new SetupStepPlace(SetupWalkStep.YourSpace))));
-        Assert.Equal([SetupWalkStep.Bring, SetupWalkStep.YourSpace, SetupWalkStep.Spaces, SetupWalkStep.Home],
-            onYourSpace.Walk.Chips.Select(chip => chip.Step));
-        Assert.Equal(new SetupStepPlace(SetupWalkStep.YourSpace), onYourSpace.Place);
-
         device.Send(new OfferImportSources([ImportSource.Arc]));
         device.Send(new ToggleImportSource(ImportSource.Arc));
         device.Send(new ContinueImport());
+        var onYourSpace = Flowing(device.Send(new ShowSetupPlace(new SetupStepPlace(SetupWalkStep.YourSpace))));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.YourSpace), onYourSpace.Place);
+        Assert.NotNull(onYourSpace.Walk.EditedSpaceId);
+
         var reviewed = Flowing(device.Send(new ReviewImport(ImportSource.Arc,
             ReadSpaces(ImportedSpace("Work", ImportedTab("https://work.example/"))), [])));
 
         Assert.Equal([SetupWalkStep.Bring, SetupWalkStep.Spaces, SetupWalkStep.Home],
             reviewed.Walk.Chips.Select(chip => chip.Step));
-        Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), reviewed.Place);
+        Assert.Equal(onYourSpace.Place, reviewed.Place);
+        Assert.Equal(onYourSpace.Walk.EditedSpaceId, reviewed.Walk.EditedSpaceId);
+        Assert.Equal(new SetupGoMove(new ShowSetupPlace(new SetupStepPlace(SetupWalkStep.Bring))), reviewed.Walk.Leading?.Move);
+        var spaces = Flowing(device.Send(Assert.IsType<SetupGoMove>(reviewed.Walk.Forward.Move).Show));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.Spaces), spaces.Place);
+        Assert.False(spaces.CameBack);
+
+        var bring = Flowing(device.Send(Assert.IsType<SetupGoMove>(spaces.Walk.Leading?.Move).Show));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.Bring), bring.Place);
+        Assert.True(bring.CameBack);
+        Assert.DoesNotContain(bring.Walk.Chips, chip => chip.Step == SetupWalkStep.YourSpace);
+        Assert.Equal(spaces.Place, Flowing(device.Send(Assert.IsType<SetupGoMove>(bring.Walk.Forward.Move).Show)).Place);
     }
 
     [Fact]

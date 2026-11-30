@@ -10,7 +10,7 @@ public sealed record SetupSpacePlace(Guid SpaceId) : SetupPlace {
     internal override SetupWalkStep? Within() => SetupWalkStep.Spaces;
 
     /// One level deep under Spaces.
-    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.IndexOf(SetupWalkStep.Spaces), 1);
+    internal override (int Step, int Depth) Position(SetupWalkContext walk) => (walk.PositionOf(SetupWalkStep.Spaces), 1);
 
     /// A Space the manual setup no longer holds gives way to Spaces.
     internal override SetupPlace Following(SetupWalkContext walk) =>

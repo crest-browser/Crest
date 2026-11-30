@@ -57,28 +57,25 @@ internal sealed class SetupWalkContext {
     /// Whether this walk takes `step`.
     internal bool Takes(SetupWalkStep step) => steps.Contains(step);
 
-    /// The index of `step` in this walk, or -1 when it is not taken.
-    internal int IndexOf(SetupWalkStep step) => steps.IndexOf(step);
+    /// The step's position in the full walk, even when this walk skips it.
+    internal int PositionOf(SetupWalkStep step) => SetupWalkStep.All.TakeWhile(candidate => candidate != step).Count();
 
-    /// The step taken right after `step`, or null when `step` is last or not taken.
+    /// The first taken step after `step`, or null if none follows it.
     internal SetupWalkStep? After(SetupWalkStep step) {
-        int index = steps.IndexOf(step);
-        // Guard index >= 0 so an untaken step (-1) does not wrap to steps[0].
-        return index >= 0 ? steps.ElementAtOrDefault(index + 1) : null;
+        int position = PositionOf(step);
+        return steps.FirstOrDefault(taken => PositionOf(taken) > position);
     }
 
-    /// The step taken right before `step`, or null when `step` is first or not taken.
+    /// The last taken step before `step`, or null if none precedes it.
     internal SetupWalkStep? Before(SetupWalkStep step) {
-        int index = steps.IndexOf(step);
-        return index > 0 ? steps[index - 1] : null;
+        int position = PositionOf(step);
+        return steps.LastOrDefault(taken => PositionOf(taken) < position);
     }
 
     /// The first step taken at or after `step` in `All`'s order, or the last
     /// one taken.
     internal SetupWalkStep Nearest(SetupWalkStep step) {
-        var all = SetupWalkStep.All.ToList();
-        int order = all.IndexOf(step);
-        return steps.FirstOrDefault(taken => all.IndexOf(taken) >= order) ?? steps[^1];
+        return Takes(step) ? step : After(step) ?? steps[^1];
     }
 
     #endregion
@@ -110,7 +107,7 @@ internal sealed class SetupWalkContext {
 
     #region Actions - Walk
 
-    /// The walk as it stands at `place`, which is already one this walk holds.
+    /// The walk from the open `place`, even if its step has left the walk.
     internal SetupWalk Walk(SetupPlace place) {
         ArgumentNullException.ThrowIfNull(place);
         int reached = place.Within() is { } at ? steps.IndexOf(at) : -1;

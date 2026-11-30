@@ -14,8 +14,7 @@ public sealed record ShowSetupPlace(SetupPlace Place) : SetupFlowIntent {
     internal override void Apply(Device device, DeviceTurn turn) => device.ReviseFlow(turn.Changes, (flow, _) => {
         if (flow.Phase.HoldsWalk) throw new Rejected(new SetupBusy());
         var walk = device.Walking(flow);
-        // Resolve the place in the current walk before comparing positions so an untaken step does not compare as index -1.
-        var next = Place.Following(walk);
+        var next = Place.Entering(walk);
         return flow with { Place = next, CameBack = next.ComesBackFrom(flow.Place, walk) };
     });
 
