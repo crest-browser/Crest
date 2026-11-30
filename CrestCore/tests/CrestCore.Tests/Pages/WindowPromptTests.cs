@@ -869,6 +869,40 @@ public sealed partial class BrowserContractsTests {
         Assert.DoesNotContain(binding.Commands, command => command is InstallExtensionPackage package && package.ProfileId == thirdProfile);
     }
 
+    /// A destination must be a full path to a file on this device, the form
+    /// every platform sends: anything else is refused before the question
+    /// settles, so it keeps waiting and the engine hears nothing, and the
+    /// path a Mac sends, a file URL's POSIX path, settles it and names the
+    /// download's file, whether the answer comes bare, as the Apple apps send
+    /// it, or from its window.
+    [Theory]
+    [InlineData("https://files.example/setup.pkg", false, false)]
+    [InlineData("file:///tmp/setup.pkg", false, false)]
+    [InlineData("setup.pkg", false, false)]
+    [InlineData("../Downloads/setup.pkg", false, false)]
+    [InlineData("/Users/person/Downloads/setup.pkg", true, false)]
+    [InlineData("/Users/person/Downloads/setup.pkg", true, true)]
+    public void ADestinationIsAcceptedOnlyAsAFullPathToAFileHere(string path, bool accepted, bool bare) {
+        using var desk = Desk();
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "setup.pkg"));
+        desk.App.Drain();
+        var prompt = Assert.Single(desk.Waiting(desk.Window));
+        var commands = desk.Binding.Commands.Count;
+        Intent answer = bare ? new AnswerDownloadDestination(prompt, path)
+            : new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, path));
+        if (!accepted) {
+            Assert.Equal(new InvalidDownloadDestination(prompt), Refusal(desk.App, answer));
+            Assert.Equal(commands, desk.Binding.Commands.Count);
+            Assert.Equal([prompt], desk.Waiting(desk.Window));
+            return;
+        }
+        var changes = desk.App.Send(answer);
+        Assert.Contains(new PromptSettled(prompt), changes);
+        Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
+        Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Download.Destination);
+    }
+
     [Fact]
     public void AConsentsVersionIsCleanedAndBoundedLikeItsOtherWords() {
         var (app, chromium, _, _, window, first, _, _, _, listing) = ReviewHost();

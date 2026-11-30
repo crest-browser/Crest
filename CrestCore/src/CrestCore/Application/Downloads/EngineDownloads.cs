@@ -295,6 +295,16 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// The file's address as the ledger names destinations.
     internal static string FileAddress(string path) => new Uri(path).AbsoluteUri;
 
+    /// The address of the file `path` names, when it is a full path on this
+    /// device, as the platforms answer a destination: the Mac, iPhone and
+    /// iPad send a file URL's POSIX path (`BrowserDownloadDestinationChosen`),
+    /// and the Windows shell a full Windows path (`DesktopBridge::
+    /// AnswerDownloadDestination`). Null for anything else: a relative path,
+    /// or an address such as `https:` or `file:` itself.
+    internal static string? LocalFileAddress(string path) =>
+        System.IO.Path.IsPathFullyQualified(path) && Uri.TryCreate(path, UriKind.Absolute, out var address) && address.IsFile
+            ? address.AbsoluteUri : null;
+
     /// A monotonic clock in seconds, which transfer rates are measured by.
     internal static double Uptime => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
