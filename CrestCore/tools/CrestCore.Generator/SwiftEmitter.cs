@@ -53,6 +53,7 @@ internal static class SwiftEmitter {
         var code = new StringBuilder(Header);
         code.Append("\n// MARK: - Roots\n");
         foreach (var root in schema.Roots.Where(root => root.PlatformSends)) EmitProtocol(code, root);
+        EmitQueryRefresh(code, schema);
         foreach (var family in schema.Families) {
             code.Append('\n').Append($"/// The members of `{family.Root}` that derive from the core's `{family.Base!.Name}`.\n");
             code.Append($"protocol {family.Base!.Name}: {family.Root} {{}}\n");
@@ -353,12 +354,30 @@ internal static class SwiftEmitter {
         if (root.HasAnswer) code.Append("    associatedtype Answer: Sendable\n");
         code.Append($"    func encode{root.Name}(into writer: inout WireWriter)\n");
         if (root.HasAnswer) code.Append("    static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> Answer\n");
+        if (root == ContractRoot.Query) code.Append("    func isRefreshed(by change: Change) -> Bool\n");
         if (root == ContractRoot.PageRequest) {
             code.Append("    /// What WebKit answers, from the pages its binding holds; each request's\n");
             code.Append("    /// own file says how.\n");
             code.Append("    @MainActor func answer(on pages: WebKitEnginePages) -> Answer\n");
         }
         code.Append("}\n");
+    }
+
+    /// Uses the same refresh declarations as the desktop's observable queries.
+    private static void EmitQueryRefresh(StringBuilder code, ContractSchema schema) {
+        if (!schema.Roots.Contains(ContractRoot.Query)) return;
+        code.Append("\nextension Query {\n    func isRefreshed(by change: Change) -> Bool { true }\n}\n");
+        foreach (var query in schema.Members(ContractRoot.Query)) {
+            if (schema.RefreshedBy(query) is not { } changes) continue;
+            code.Append($"\nextension {query.Name} {{\n    func isRefreshed(by change: Change) -> Bool {{\n");
+            if (changes.Count == 0) {
+                code.Append("        false\n");
+            } else {
+                var cases = changes.Select(change => $".{Naming.SwiftMember(change.Name)}");
+                code.Append($"        switch change {{\n        case {string.Join(", ", cases)}: true\n        default: false\n        }}\n");
+            }
+            code.Append("    }\n}\n");
+        }
     }
 
     /// A root the platform receives becomes an enum with a case per message.
