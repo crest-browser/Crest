@@ -86,12 +86,17 @@ public sealed partial class BrowserContractsTests {
 
     /// Two windows on one Space keep separate column shares, stale
     /// `ExpectedMembers` refuses without writing, a title edit publishes no
-    /// window change, and on Windows join, reorder and leave keep proportions
-    /// in the same publication turn as the membership change.
-    [Fact]
-    public void SplitColumnsKeepSeparateWindowSharesGuardExpectedMembersAndKeepProportionsOnWindows() {
+    /// window change, and join, reorder and leave keep proportions in the
+    /// same publication turn as the membership change on each shipping shell.
+    [Theory]
+    [InlineData("desktop")]
+    [InlineData("mobile")]
+    [InlineData("windows")]
+    public void SplitColumnsKeepSeparateWindowSharesGuardExpectedMembersAndKeepProportions(string platformName) {
+        var platform = DevicePlatform.Named(platformName);
+        Assert.NotNull(platform);
         var f = new OrderSpace();
-        using var device = new TestDevice(f.Session, platform: DevicePlatform.Windows);
+        using var device = new TestDevice(f.Session, platform: platform);
         var w1 = device.Open(f.Space, (f.Space, f.A));
         var w2 = device.Open(f.Space, (f.Space, f.A));
         var lone = device.Open(f.Space, (f.Space, f.C1));
@@ -151,46 +156,5 @@ public sealed partial class BrowserContractsTests {
         var w1Dissolved = Assert.Single(dissolved.OfType<WindowChanged>(), change => change.Window.Id == w1).Window;
         Assert.Empty(w1Dissolved.SplitColumnShares);
         Assert.Empty(Cards(w1Dissolved, f.Space).ColumnShares);
-    }
-
-    /// On Desktop (`KeepsSplitProportions == false`), membership count changes
-    /// still reset to equal shares and same-count reorders stay slot-attached,
-    /// leaving Apple behavior unchanged until adoption.
-    [Fact]
-    public void SplitColumnsResetToEqualOnDesktopWhenMembershipChanges() {
-        Assert.False(DevicePlatform.Desktop.Tabs.KeepsSplitProportions);
-        Assert.False(DevicePlatform.Mobile.Tabs.KeepsSplitProportions);
-        Assert.True(DevicePlatform.Windows.Tabs.KeepsSplitProportions);
-
-        var f = new OrderSpace();
-        using var device = new TestDevice(f.Session, platform: DevicePlatform.Desktop);
-        var window = device.Open(f.Space, (f.Space, f.A));
-
-        static ShownCards Cards(WindowState state, Guid space) => state.Cards.Single(card => card.SpaceId == space);
-        static void AssertShares(double[] expected, IReadOnlyList<double> actual) {
-            Assert.Equal(expected.Length, actual.Count);
-            for (int index = 0; index < expected.Length; index++)
-                Assert.Equal(expected[index], actual[index], precision: 12);
-        }
-
-        device.Send(new ResizeSplitColumns(window, f.Split, [0.8, 0.2]));
-        AssertShares([0.8, 0.2], Cards(device.Shown(window), f.Space).ColumnShares);
-
-        // Same-count reorder stays attached to slots.
-        device.Send(new MoveSplitMember(device.Workspace, f.Space, f.B, Index: 0));
-        Assert.Equal([f.B, f.A], Cards(device.Shown(window), f.Space).TabIds);
-        AssertShares([0.8, 0.2], Cards(device.Shown(window), f.Space).ColumnShares);
-
-        // Joining a third column drops stored shares and resets to equal thirds.
-        device.Send(new JoinSplit(device.Workspace, window, f.Space, f.C1, f.A, Index: 1));
-        Assert.Empty(device.Shown(window).SplitColumnShares);
-        AssertShares([1.0 / 3, 1.0 / 3, 1.0 / 3], Cards(device.Shown(window), f.Space).ColumnShares);
-
-        // Resizing three columns then leaving one drops stored shares and resets to equal halves.
-        device.Send(new ResizeSplitColumns(window, f.Split, [0.6, 0.25, 0.15]));
-        device.Send(new ShowTab(window, f.Space, f.A));
-        device.Send(new LeaveSplit(device.Workspace, f.Space, f.C1));
-        Assert.Empty(device.Shown(window).SplitColumnShares);
-        AssertShares([0.5, 0.5], Cards(device.Shown(window), f.Space).ColumnShares);
     }
 }

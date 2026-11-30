@@ -21,9 +21,7 @@ internal sealed class TabRules {
     internal bool SupportsRecentTabSwitcher { get; }
 
     /// Whether a Split View's resized columns keep their proportions when a
-    /// column joins, leaves or moves; where false they return to equal widths,
-    /// as the Mac and iPad draw them until they adopt the rule. The core's own
-    /// rule, which no platform reads.
+    /// column joins, leaves or moves. The core's own rule, which no platform reads.
     internal bool KeepsSplitProportions { get; }
 
     #endregion

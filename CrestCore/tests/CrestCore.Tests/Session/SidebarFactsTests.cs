@@ -113,8 +113,7 @@ public sealed partial class BrowserContractsTests {
     }
 
     /// A split's compact deck draws its first three members with the shown one
-    /// on top, taking the third place when it is not among them, as the Mac's
-    /// `BrowserSidebarSplitGroupIconDeck` orders them.
+    /// on top, taking the third place when it is not among them.
     [Theory]
     [InlineData("AB", 'A', "BA")]
     [InlineData("AB", 'B', "AB")]
