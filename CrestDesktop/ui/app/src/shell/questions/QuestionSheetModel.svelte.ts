@@ -124,7 +124,7 @@ export class QuestionSheetModel {
 
     /** Starts a press only after the current sheet is armed. */
     public beginPress(event: PointerEvent): void {
-        if (this.isArmed) this.gesture.begin(event);
+        if (this.armedFor(event)) this.gesture.begin(event);
     }
 
     /** Takes a press that began on this button after the current sheet was armed. */
@@ -158,7 +158,12 @@ export class QuestionSheetModel {
         if (event.isComposing) return false;
         event.preventDefault();
         event.stopPropagation();
-        return !event.repeat && this.isArmed;
+        return !event.repeat && this.armedFor(event);
+    }
+
+    /** Checks when the gesture began, including input delivered after a busy frame. */
+    private armedFor(event: Event): boolean {
+        return this.isArmed && event.timeStamp >= this.armsAt;
     }
 
     /** Answers a local question with the button the person pressed. */

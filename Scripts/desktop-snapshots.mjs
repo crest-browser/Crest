@@ -4990,17 +4990,23 @@ class SceneCatalog {
                 const second = await raise(page, "alert", url);
                 await this.waitForPromptSurface(page, sheet);
                 await delay(550);
+                await page.evaluate(`window.crestEarlierSheetPress = new KeyboardEvent("keydown",
+                    {key: "Enter", bubbles: true, cancelable: true})`);
                 const point = await page.centerOf(`document.querySelector(${JSON.stringify(`${sheet} button[data-default]`)})`, "OK");
                 await page.clickPoint(point.x, point.y, "left", 0, false);
                 await page.clickPoint(point.x, point.y, "left", 0, false);
                 await exactly(page, fixture(`answered(${JSON.stringify(first)}, true)`), "one script reply");
                 await this.waitForPromptSurface(page, sheet);
                 await delay(550);
-                await page.evaluate(`document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
-                    {key: "Enter", repeat: true, bubbles: true, cancelable: true}))`);
+                await page.evaluate(`(() => {
+                    document.activeElement.dispatchEvent(window.crestEarlierSheetPress);
+                    delete window.crestEarlierSheetPress;
+                    document.activeElement.dispatchEvent(new KeyboardEvent("keydown",
+                        {key: "Enter", repeat: true, bubbles: true, cancelable: true}));
+                })()`);
                 await page.waitUntilIdle();
                 if (await page.evaluate(fixture(`answered(${JSON.stringify(second)}, true)`)))
-                    throw new Error("A repeated key or the previous click answered the next sheet.");
+                    throw new Error("An earlier press or a repeated key answered the next sheet.");
                 await page.press(KeySpec.enter, "\r");
                 await gone(page, sheet);
                 await exactly(page, fixture(`answered(${JSON.stringify(second)}, true)`), "the next sheet's fresh reply");
