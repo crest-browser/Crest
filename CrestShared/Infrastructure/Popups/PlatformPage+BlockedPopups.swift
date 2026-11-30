@@ -49,9 +49,14 @@ extension BrowserPlatformPage {
     /// Allows the blocked site's pop-ups from now on, in the page's Space.
     /// Given the origin a control showed, it allows them only while the
     /// notice is still that site's.
-    func allowAutomaticPopupsForBlockedSite(shownFor shownOrigin: SiteOrigin? = nil) {
+    func allowAutomaticPopupsForBlockedSite(
+        shownFor shownOrigin: SiteOrigin? = nil, document shownDocument: String? = nil,
+        space shownSpace: UUID? = nil
+    ) {
         guard let notice = blockedPopupState.notice,
-            shownOrigin == nil || notice.origin == shownOrigin,
+            shownOrigin == nil
+                || (notice.origin == shownOrigin && blockedPopupState.documentIdentifier == shownDocument),
+            shownSpace == nil || spaceID == shownSpace,
             notice.status.offersAllow,
             let currentURL = live.displayURL ?? pageEngine.currentURL,
             SiteOrigin(url: currentURL) == notice.origin
@@ -63,6 +68,7 @@ extension BrowserPlatformPage {
             origin: notice.origin,
             in: spaceID
         )
+        guard permissionCenter.decision(for: .popups, origin: notice.origin, in: spaceID).grants else { return }
         synchronizePopupPermission(for: currentURL)
         // An engine that kept the blocked popups opens them now; WebKit waits
         // for the page to try again.

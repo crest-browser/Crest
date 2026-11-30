@@ -65,10 +65,10 @@ struct SiteControlsHeader: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text("\(String(localized: model.connectionTitle)), \(host)"))
+        .accessibilityLabel(Text("\(model.connectionTitle), \(host)"))
         .accessibilityHint("Shows the connection")
         .accessibilityIdentifier("site-controls-connection")
-        .help(Text(model.connectionTitle))
+        .help(Text(verbatim: model.connectionTitle))
     }
 }
 

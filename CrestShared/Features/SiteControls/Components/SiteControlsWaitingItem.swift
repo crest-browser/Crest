@@ -15,14 +15,12 @@ struct SiteControlsWaitingItem: View {
         let detail: Text
         var deny: Button?
         var primary: Button?
-        /// The waiting permission request, whose item also chooses whether
-        /// the answer is remembered in the Space.
-        var request: BrowserPagePermissionController.Request?
         let identifier: String
+        var rememberLabel: String?
 
         /// A button the item offers.
         struct Button {
-            let title: LocalizedStringResource
+            let title: String
             /// Whether the button is the one Crest blue marks, as Allow is.
             var isPrimary = true
             let accessibilityLabel: Text
@@ -48,34 +46,54 @@ struct SiteControlsWaitingItem: View {
         private init(permission request: BrowserPagePermissionController.Request, model: SiteControlsModel) {
             let site = request.origin.displayName
             let permission = String(localized: request.permission.title)
-            symbol = request.permission.symbol
-            title = Text(request.permission.question)
-            detail =
+            let prompt = request.promptID.flatMap(model.page.corePage.promptSurface)
+            let prepared: AnchoredPermissionPrompt?
+            if case .anchoredPermissionPrompt(let permission) = prompt {
+                prepared = permission
+            } else {
+                prepared = nil
+            }
+            let display = prepared?.display
+            let allow = display?.actions.first { $0.move.permissionGrant == true }
+            let decline = display?.actions.first { $0.move.permissionGrant == false }
+            symbol = prepared?.symbol ?? request.permission.symbol
+            title = Text(verbatim: display?.title ?? String(localized: request.permission.question))
+            let fallbackDetail =
                 request.origin == request.topLevelOrigin
-                ? Text(verbatim: site) : Text("\(site), inside \(request.topLevelOrigin.displayName)")
+                ? site : PromptLabel.permissionFrame.formatted(site, request.topLevelOrigin.displayName)
+            detail = Text(verbatim: display?.paragraphs.first ?? fallbackDetail)
             deny = Button(
-                title: "Deny", isPrimary: false, accessibilityLabel: Text("Deny \(site) \(permission)"),
+                title: decline?.title ?? String(localized: PromptLabel.deny.text), isPrimary: false,
+                accessibilityLabel: Text(
+                    verbatim: decline?.accessibilityTitle ?? PromptLabel.denyPermission.formatted(site, permission)),
                 identifier: "site-permission-deny"
             ) { model.answer(request, allows: false) }
             primary = Button(
-                title: "Allow", accessibilityLabel: Text("Allow \(site) \(permission)"),
+                title: allow?.title ?? String(localized: PromptLabel.allow.text),
+                accessibilityLabel: Text(
+                    verbatim: allow?.accessibilityTitle ?? PromptLabel.allowPermission.formatted(site, permission)),
                 identifier: "site-permission-allow"
             ) { model.answer(request, allows: true) }
-            self.request = request
+            rememberLabel = prepared?.rememberLabel ?? PromptLabel.rememberPermission.formatted(request.spaceName)
             identifier = "site-permission-request"
         }
 
         private init(popup notice: BrowserBlockedPopupNotice, model: SiteControlsModel) {
-            symbol = notice.status.offersAllow ? "macwindow.on.rectangle" : "checkmark.circle"
-            title = notice.status.offersAllow ? Text("Pop-up blocked") : Text("Pop-ups allowed")
-            detail =
-                notice.status.offersAllow ? Text(verbatim: notice.origin.host) : Text("Retry the action on the page.")
-            if notice.status.offersAllow {
+            let words = try? CrestCore.answer(PopupPresentation(status: notice.status, origin: notice.origin))
+            symbol = words?.symbol ?? notice.status.panelSymbol
+            title = Text(verbatim: words?.title ?? String(localized: notice.status.heading))
+            detail = Text(verbatim: words?.guidance ?? notice.guidance)
+            if let words, let title = words.allowTitle, let label = words.allowAccessibilityTitle {
+                let document = model.page.blockedPopupState.documentIdentifier
+                let space = model.page.spaceID
                 primary = Button(
-                    title: "Allow", accessibilityLabel: Text(notice.allowActionAccessibilityLabel),
-                    accessibilityHint: Text(notice.allowActionAccessibilityHint),
+                    title: title, accessibilityLabel: Text(verbatim: label),
+                    accessibilityHint: words.allowHint.map { Text(verbatim: $0) },
                     identifier: "allow-blocked-automatic-popups"
-                ) { model.page.allowAutomaticPopupsForBlockedSite(shownFor: notice.origin) }
+                ) {
+                    model.page.allowAutomaticPopupsForBlockedSite(
+                        shownFor: notice.origin, document: document, space: space)
+                }
             }
             identifier = "blocked-popup-site-control-notice"
         }
@@ -86,7 +104,8 @@ struct SiteControlsWaitingItem: View {
             detail =
                 developerMode.isAutomatic ? Text("On by itself for this address") : Text("The developer toolbar shows")
             primary = Button(
-                title: "Turn Off", isPrimary: false, accessibilityLabel: Text("Turn Off Developer Mode"),
+                title: String(localized: "Turn Off"), isPrimary: false,
+                accessibilityLabel: Text("Turn Off Developer Mode"),
                 identifier: "site-developer-mode-off", action: developerMode.turnOff)
             identifier = "site-developer-mode"
         }
@@ -125,9 +144,9 @@ struct SiteControlsWaitingItem: View {
                     button(primary)
                 }
             }
-            if let request = content.request {
+            if let rememberLabel = content.rememberLabel {
                 Toggle(isOn: Bindable(model).remembersPermission) {
-                    Text("Remember in \(request.spaceName)")
+                    Text(verbatim: rememberLabel)
                         .font(metrics.detailFont)
                 }
                 #if os(macOS)
@@ -148,12 +167,23 @@ struct SiteControlsWaitingItem: View {
     }
 
     private func button(_ button: Content.Button) -> some View {
-        Button(String(localized: button.title), action: button.action)
+        Button(button.title, action: button.action)
             .buttonStyle(button.isPrimary ? CrestButtonStyle.crestPrimary : CrestButtonStyle.crestSecondary)
             .controlSize(.small)
             .fixedSize()
             .accessibilityLabel(button.accessibilityLabel)
             .accessibilityHint(button.accessibilityHint ?? Text(verbatim: ""))
             .accessibilityIdentifier(button.identifier ?? "")
+    }
+}
+
+extension PromptMove {
+    fileprivate var permissionGrant: Bool? {
+        switch self {
+        case .promptSubmitPermissionMove(let move): move.grants
+        case .promptCommitMove, .promptDismissMove, .promptSubmitConsentMove, .promptSubmitSignInMove,
+            .promptSubmitTextMove:
+            nil
+        }
     }
 }

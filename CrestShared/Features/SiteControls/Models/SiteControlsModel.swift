@@ -137,42 +137,49 @@ final class SiteControlsModel {
 
     // MARK: - Actions - Identity
 
+    /// The current document and the core's panel for the window that hosts it.
+    var prepared: SiteControlsContent? {
+        try? core.query(PageSiteControls(pageID: page.corePage.id, hasCertificate: platform.certificateReview != nil))
+    }
+
     /// The page's title, or its host while it has none.
     var title: String {
-        let title = page.live.title
-        if !title.isEmpty { return title }
-        return host ?? String(localized: "Site Controls")
+        if let prepared { return prepared.heading }
+        if !page.live.title.isEmpty { return page.live.title }
+        return host ?? String(localized: SiteControlLabel.controls.text)
     }
 
     /// The host of the site the page shows.
     var host: String? {
-        page.live.displayURL?.host().flatMap { $0.isEmpty ? nil : $0 }
+        prepared?.host ?? page.live.displayURL?.host().flatMap { $0.isEmpty ? nil : $0 }
     }
 
-    /// The site's origin, as Connection names it, and the one its permissions
-    /// and blocking are decided for.
+    /// The displayed origin and the current document's connection reading.
     var origin: SiteOrigin? {
-        page.live.displayURL.flatMap(SiteOrigin.init(url:))
+        prepared?.target.origin ?? page.live.displayURL.flatMap(SiteOrigin.init(url:))
     }
 
-    /// The page's connection as the core holds it.
     var security: PageSecurity { page.live.security }
 
-    /// An HTTPS page the engine judged secure but whose verified trust it
-    /// could not hand over, on a platform that shows certificates. Without one
-    /// to show, the page is not called secure.
-    var isUnconfirmedSecure: Bool {
+    private var connection: SiteConnectionReading? {
+        guard platform.offersCertificates || !security.isSecure else { return nil }
+        return prepared?.connection
+    }
+
+    private var isUnconfirmedSecure: Bool {
         platform.offersCertificates && security.isSecure && page.live.displayURL?.webScheme?.isSecure == true
             && platform.certificateReview == nil
     }
 
-    var connectionTitle: LocalizedStringResource {
-        isUnconfirmedSecure ? "Connection Details Unavailable" : security.title
+    var connectionTitle: String {
+        connection?.title
+            ?? String(localized: isUnconfirmedSecure ? SiteControlLabel.connectionUnconfirmed.text : security.title)
     }
 
-    var connectionSymbol: String { isUnconfirmedSecure ? "lock" : security.symbol }
+    var connectionSymbol: String { connection?.symbol ?? (isUnconfirmedSecure ? "lock" : security.symbol) }
 
     var connectionTint: Color {
+        if let connection { return CrestStatusTone(connection.tone)?.color ?? .secondary }
         if isUnconfirmedSecure { return .secondary }
         if security.isSecure { return CrestColor.success }
         return security.isHazardous ? CrestColor.danger : CrestColor.warning
@@ -371,7 +378,10 @@ final class SiteControlsModel {
     /// for the site in the page's Space.
     var permissions: [(permission: SitePermission, decision: SitePermissionDecision)] {
         guard let origin else { return [] }
-        return SitePermission.all.filter { $0 != .automaticPictureInPicture && $0.platforms.contains(.current) }.map {
+        let capabilities =
+            prepared?.permissions.map(\.permission)
+            ?? SitePermission.all.filter { $0.platforms.contains(.current) }
+        return capabilities.filter { $0 != .automaticPictureInPicture }.map {
             ($0, page.permissionCenter.decision(for: $0, origin: origin, in: page.spaceID))
         }
     }
