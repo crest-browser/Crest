@@ -3,7 +3,7 @@
 
     import { SetupLabel } from "@crest/contracts";
 
-    import { css } from "../branding";
+    import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import { presence } from "../motion";
     import { metrics } from "./color-popover";
     import type { ColorFillDraft } from "./ColorFillDraft.svelte";
@@ -57,7 +57,7 @@
                 aria-valuemax={360}
                 aria-valuenow={wheel.hue(handle.color)}
                 class={wheel.dotClass(isChosen)}
-                style:background={css(handle.color)}
+                style:background={BrandColorStyle.css(handle.color)}
                 onkeydown={(event) => wheel.key(handle.index, event)}
                 onfocusin={() => wheel.choose(handle.index)}
             ></span>

@@ -1,4 +1,4 @@
-import { emojiOf } from "../../branding";
+import { EmojiIcon } from "../../appearance/EmojiIcon";
 
 /** Reactive inputs describing a tab's icon face. */
 export interface TabIconFaceSource {
@@ -28,7 +28,7 @@ export class TabIconFaceModel {
 
     /** The emoji chosen for this tab, or null. */
     public get emoji(): string | null {
-        return emojiOf(this.source.symbol);
+        return EmojiIcon.emojiOf(this.source.symbol);
     }
 
     /** Whether the tab shows the Getting Started Crest icon. */

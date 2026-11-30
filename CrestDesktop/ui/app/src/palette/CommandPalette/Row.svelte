@@ -4,8 +4,8 @@
 
     import { ShortcutKeys } from "../../core/ShortcutKeys";
     import { presence } from "../../motion";
-    import { cachedTabIcon } from "../../page-icon.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import { TabIconImages } from "../../TabIconImages";
     import type { PaletteInteraction } from "../PaletteInteraction.svelte";
     import type { PaletteListView } from "./PaletteListView";
     import ProviderIcon from "./ProviderIcon.svelte";
@@ -31,7 +31,7 @@
 
     /** A tab row wears its tab's icon; a provider row the provider's; any other its symbol. */
     const tab = $derived(row.tabId ? tabs.find((candidate) => candidate.id === row.tabId) : undefined);
-    const icon = $derived(row.tabId ? cachedTabIcon(row.tabId) : null);
+    const icon = $derived(row.tabId ? TabIconImages.cached(row.tabId) : null);
 
     /**
      * What a row says at its end: where it opens while keys are held, else a

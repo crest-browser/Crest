@@ -11,7 +11,7 @@ import {
     WindowChromeLabel,
 } from "@crest/contracts";
 
-import { css } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { presentationPickup } from "../motion";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
@@ -110,7 +110,7 @@ export class WindowChromeLayout {
     /** The chosen accent, where the window's accent overrides its Space's color. */
     public get customAccent(): string | undefined {
         const accent = this.source.session.appearance.customAccent;
-        return accent ? css(accent) : undefined;
+        return accent ? BrandColorStyle.css(accent) : undefined;
     }
 
     /** The selected-tab fill used with a device accent override. */
@@ -178,7 +178,7 @@ export class WindowChromeLayout {
 
     /** Takes the device's chosen accent, or the Space's own when no override is set. */
     public chromeAccent(space: SpaceState): string {
-        return this.customAccent ?? css(space.settings.paint.primary);
+        return this.customAccent ?? BrandColorStyle.css(space.settings.paint.primary);
     }
 
     /** Shows the dock toggle only on the leading card while the sidebar is away from its dock. */

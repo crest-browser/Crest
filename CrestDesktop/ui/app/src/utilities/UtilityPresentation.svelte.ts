@@ -12,7 +12,7 @@ import {
     UtilitySurfaceMenu,
 } from "@crest/contracts";
 
-import { indigo } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
@@ -105,7 +105,7 @@ export class UtilityPresentation {
 
     /** The colour the badge and the fan's open list wear: the first of the shown Space's Background, as the core draws it. */
     public get badgeColor(): BrandColor {
-        return this.space?.settings.paint.wells[SpaceWell.background.slot].picked.colors[0] ?? indigo;
+        return this.space?.settings.paint.wells[SpaceWell.background.slot].picked.colors[0] ?? BrandColorStyle.indigo;
     }
 
     /** The tone the badge's count reads in over `badgeColor`, as the core draws it. */

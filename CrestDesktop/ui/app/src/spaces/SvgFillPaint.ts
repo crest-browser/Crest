@@ -9,7 +9,7 @@ import {
     visitDrawnFill,
 } from "@crest/contracts";
 
-import { css } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import AngularFillDefinition from "./AngularFillDefinition.svelte";
 import { FillDefinitionView } from "./FillDefinitionView";
 import LinearFillDefinition from "./LinearFillDefinition.svelte";
@@ -108,7 +108,7 @@ export class SvgFillPaint implements DrawnFillVisitor<FillDefinitionView | null>
         this.id = id;
         this.box = box;
         this.definition = visitDrawnFill(fill, this);
-        this.paint = this.definition?.paint ?? css(fill.middle);
+        this.paint = this.definition?.paint ?? BrandColorStyle.css(fill.middle);
     }
 
     // #endregion
@@ -159,7 +159,7 @@ export class SvgFillPaint implements DrawnFillVisitor<FillDefinitionView | null>
             const to = ((fill.degrees + ((wedge + SvgFillPaint.wedgeOverlap) / count) * 360) * Math.PI) / 180;
             return {
                 points: `${center.x},${center.y} ${this.rim(center, reach, from)} ${this.rim(center, reach, to)}`,
-                fill: css(color),
+                fill: BrandColorStyle.css(color),
             };
         });
         return FillDefinitionView.of(this.id, AngularFillDefinition, {
@@ -183,7 +183,7 @@ export class SvgFillPaint implements DrawnFillVisitor<FillDefinitionView | null>
 
     /** The core's stops as SVG draws them. */
     private stops(stops: readonly DrawnStop[]): PaintStop[] {
-        return stops.map((stop) => ({ offset: stop.location, color: css(stop.color) }));
+        return stops.map((stop) => ({ offset: stop.location, color: BrandColorStyle.css(stop.color) }));
     }
 
     // #endregion

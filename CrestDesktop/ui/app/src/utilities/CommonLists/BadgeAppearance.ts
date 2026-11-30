@@ -1,6 +1,6 @@
 import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 
-import { css } from "../../branding";
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 
 /**
  * Resolves the background, foreground and ring dash lengths of a utility
@@ -29,7 +29,7 @@ export class BadgeAppearance {
 
     /** The badge over `accent`, its count in `tone`, the tone the core gives over that color, or in the danger tint. */
     public constructor(usesDangerTint: boolean, accent: BrandColor, tone: SpaceTextTone, progress: number | null) {
-        this.background = usesDangerTint ? BadgeAppearance.dangerBackground : css(accent);
+        this.background = usesDangerTint ? BadgeAppearance.dangerBackground : BrandColorStyle.css(accent);
         this.foreground =
             usesDangerTint || tone.readsLight ? BadgeAppearance.lightForeground : BadgeAppearance.darkForeground;
         this.progressDash = progress !== null ? `${Math.max(Math.min(progress, 1), 0.04) * 100} 100` : null;

@@ -18,7 +18,7 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import { emojiOf } from "../../branding";
+import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Browsing } from "../../core/Browsing";
 import { residentNativeTabs } from "../../native-tabs";
 import type { Session } from "../../Session";
@@ -213,7 +213,7 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The current emoji of `lookedFolder`, or null. */
     public get lookedFolderEmoji(): string | null {
-        return this.lookedFolder ? emojiOf(this.lookedFolder.displaySymbol) : null;
+        return this.lookedFolder ? EmojiIcon.emojiOf(this.lookedFolder.displaySymbol) : null;
     }
 
     /** The reset button title for the folder icon picker when a custom icon is set. */
@@ -231,7 +231,7 @@ export class SidebarModel implements SidebarPageHost {
 
     /** The current emoji of `lookedTab`, or null. */
     public get lookedTabEmoji(): string | null {
-        return this.lookedTab ? emojiOf(this.lookedTab.symbol) : null;
+        return this.lookedTab ? EmojiIcon.emojiOf(this.lookedTab.symbol) : null;
     }
 
     /** The reset button title for the tab icon picker when a custom icon is set. */

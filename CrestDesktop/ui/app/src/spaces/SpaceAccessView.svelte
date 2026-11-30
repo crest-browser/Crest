@@ -3,7 +3,7 @@
 
     import { LockedSpaceMenu, type SpaceState } from "@crest/contracts";
 
-    import { css } from "../branding";
+    import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
@@ -47,7 +47,7 @@
     <div
         class="space-access"
         data-testid="private-space-lock"
-        style:--access-tint={css(space.settings.paint.primary, 0.1)}
+        style:--access-tint={BrandColorStyle.css(space.settings.paint.primary, 0.1)}
     >
         <div class="space-access-content">
             <span class="space-access-icon">

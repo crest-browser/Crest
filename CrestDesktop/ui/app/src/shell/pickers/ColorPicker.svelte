@@ -4,7 +4,7 @@
     import { PickerLabel } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
-    import { css } from "../../branding";
+    import { BrandColorStyle } from "../../appearance/BrandColorStyle";
     import { presence } from "../../motion";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { ColorPickerModel, type ColorPickerProps } from "./ColorPickerModel";
@@ -42,7 +42,7 @@
                 class={["color-swatch", chosen && "chosen"]}
                 onclick={() => model.choose(choice.color)}
             >
-                <span style:background={css(choice.color)}></span>
+                <span style:background={BrandColorStyle.css(choice.color)}></span>
             </button>
         {/each}
     </div>

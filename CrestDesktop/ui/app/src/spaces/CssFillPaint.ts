@@ -9,7 +9,7 @@ import {
     visitDrawnFill,
 } from "@crest/contracts";
 
-import { css } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 
 /**
  * A fill the core drew (`DrawnFill`) as a CSS background, through the core's
@@ -45,7 +45,7 @@ export class CssFillPaint implements DrawnFillVisitor<string> {
     // #region Actions - Cases
 
     public solidDrawnFill(fill: SolidDrawnFill): string {
-        return css(fill.middle);
+        return BrandColorStyle.css(fill.middle);
     }
 
     public linearDrawnFill(fill: LinearDrawnFill): string {
@@ -57,7 +57,9 @@ export class CssFillPaint implements DrawnFillVisitor<string> {
     }
 
     public angularDrawnFill(fill: AngularDrawnFill): string {
-        const wedges = fill.sweep.map((color, wedge) => `${css(color)} ${((wedge + 0.5) / fill.sweep.length) * 100}%`);
+        const wedges = fill.sweep.map(
+            (color, wedge) => `${BrandColorStyle.css(color)} ${((wedge + 0.5) / fill.sweep.length) * 100}%`,
+        );
         return `conic-gradient(from ${fill.degrees + CssFillPaint.quarterTurn}deg, ${wedges.join(", ")})`;
     }
 
@@ -67,7 +69,7 @@ export class CssFillPaint implements DrawnFillVisitor<string> {
 
     /** The core's stops as a CSS gradient lists them, each at its whole percent along. */
     private stops(stops: readonly DrawnStop[]): string {
-        return stops.map((stop) => `${css(stop.color)} ${Math.round(stop.location * 100)}%`).join(", ");
+        return stops.map((stop) => `${BrandColorStyle.css(stop.color)} ${Math.round(stop.location * 100)}%`).join(", ");
     }
 
     // #endregion

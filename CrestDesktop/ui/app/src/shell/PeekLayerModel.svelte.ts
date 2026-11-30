@@ -10,7 +10,7 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import { css } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { reducesMotion, timed } from "../motion";
 import type { Session } from "../Session";
 import { useLinkPreferences } from "../settings/preferences.svelte";
@@ -164,7 +164,7 @@ export class PeekLayerModel {
         this.frame = $derived(!this.layer.session.shell ? this.framed : undefined);
         this.share = $derived(this.layer.session.appearance.current.peekSize);
         this.readsLight = $derived(this.tint?.textTone.readsLight ?? false);
-        this.barTint = $derived(this.tint ? css(this.tint.picked.colors[0]) : undefined);
+        this.barTint = $derived(this.tint ? BrandColorStyle.css(this.tint.picked.colors[0]) : undefined);
         this.liveResize = $derived(this.moving ? "" : undefined);
         this.links = useLinkPreferences(() => this.layer.session);
         this.motion = new PeekMotion(layer.session.appearance);

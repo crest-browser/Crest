@@ -21,10 +21,10 @@ import {
 
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
-import { bundledTabIcons } from "../page-icon.svelte";
 import type { Session } from "../Session";
 import { SpaceCards } from "../shell/SpaceCards";
 import { SpacePaints } from "../spaces/SpacePaints.svelte";
+import { TabIconImages } from "../TabIconImages";
 
 /**
  * The Getting Started practice, as the Mac's BrowserGettingStartedPractice:
@@ -164,14 +164,14 @@ export class PracticeSession {
             const practiceTab = PracticeTab.all.find((candidate) => candidate.url === tab.url);
             if (!practiceTab) continue;
             const icon = PracticeSession.artwork[practiceTab.artwork];
-            if (icon) bundledTabIcons.set(tab.id, icon);
+            if (icon) TabIconImages.shared.bundled.set(tab.id, icon);
         }
     }
 
     /** Closes the practice, which leaves nothing behind. */
     public async close(): Promise<void> {
         this.stopProgress();
-        for (const tab of this.space?.tabs ?? []) bundledTabIcons.delete(tab.id);
+        for (const tab of this.space?.tabs ?? []) TabIconImages.shared.bundled.delete(tab.id);
         const { core, windowId, workspaceId } = this.session;
         this.session.paints.dispose();
         await core.send(CloseWindow({ windowId })).catch(() => undefined);
@@ -216,7 +216,7 @@ export class PracticeSession {
         const example = PracticeTab.reading;
         const tabId = crypto.randomUUID();
         const icon = PracticeSession.artwork[example.artwork];
-        if (icon) bundledTabIcons.set(tabId, icon);
+        if (icon) TabIconImages.shared.bundled.set(tabId, icon);
         void this.session.core.sendQuietly(
             OpenTab({
                 workspaceId: this.session.workspaceId,

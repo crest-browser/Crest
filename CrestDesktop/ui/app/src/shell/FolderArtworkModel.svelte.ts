@@ -4,7 +4,8 @@ import { Tween } from "svelte/motion";
 import type { BrandColor, SpaceTextTone } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
-import { css, emojiOf } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
+import { EmojiIcon } from "../appearance/EmojiIcon";
 import { reducesMotion, timed } from "../motion";
 
 /** Reactive inputs driving a folder's two-face artwork. */
@@ -92,7 +93,7 @@ export class FolderArtworkModel {
 
     /** The CSS fill color for both faces. */
     public get fill(): string {
-        return css(this.source.color);
+        return BrandColorStyle.css(this.source.color);
     }
 
     /** The contrasting ink color for a glyph drawn on the front face. */
@@ -102,7 +103,7 @@ export class FolderArtworkModel {
 
     /** The emoji extracted from the folder's symbol, if the person chose one. */
     public get emoji(): string | null {
-        return emojiOf(this.source.symbol);
+        return EmojiIcon.emojiOf(this.source.symbol);
     }
 
     /** The symbol or emoji drawn on the front face, or null for the default folder look. */

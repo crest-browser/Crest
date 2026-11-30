@@ -8,7 +8,7 @@
     import type { BrandColor } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import { css } from "../branding";
+    import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { ColumnGapSlot, ColumnMemberSlot, ColumnPlaceholderSlot } from "./ColumnEntry";
@@ -113,7 +113,7 @@
     bind:this={model.row}
     bind:clientWidth={model.rowWidth}
     class={`page-columns${model.several || model.placeholder !== null ? " split" : ""}${model.several ? " several" : ""}`}
-    style:--split-accent={css(accent, 0.9)}
+    style:--split-accent={BrandColorStyle.css(accent, 0.9)}
     role={model.several ? "group" : undefined}
     aria-label={model.columnsLabel}
 >

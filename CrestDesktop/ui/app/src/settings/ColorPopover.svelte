@@ -4,7 +4,7 @@
     import { SpectrumHue } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
-    import { css } from "../branding";
+    import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import { presence, reducesMotion } from "../motion";
     import type { CoreConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
@@ -122,7 +122,7 @@
                     title={hue.title}
                     onclick={() => draft.pick(hue)}
                 >
-                    <span class="color-spectrum-dot" style:background={css(hue.color)}></span>
+                    <span class="color-spectrum-dot" style:background={BrandColorStyle.css(hue.color)}></span>
                 </button>
             </span>
         {/each}

@@ -1,6 +1,6 @@
 import { type CrestFinish, CrestMeasure, type DrawnFill, type SpaceBranding, type SpacePaint } from "@crest/contracts";
 
-import { css } from "../../branding";
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import type { FillDefinitionView } from "../FillDefinitionView";
 import { SvgFillPaint } from "../SvgFillPaint";
 import { CrestChargeDrawing } from "./CrestChargeDrawing";
@@ -100,7 +100,7 @@ export class CrestDrawing {
         const trim = this.layerPaint(fills, crest.trimColorIndex, id, plate, paints, definitions);
         const symbol = this.layerPaint(fills, crest.symbolColorIndex, id, plate, paints, definitions);
         const layers: CrestLayerPaints = { backplate, secondary, ordinary, edge, trim, symbol };
-        const symbolColor = css(this.entryFill(fills, crest.symbolColorIndex).middle);
+        const symbolColor = BrandColorStyle.css(this.entryFill(fills, crest.symbolColorIndex).middle);
         const plateD = new CrestPlatePath(plate, crest.sealTeeth).of(crest.backplate);
         const shadow = crest.depth.shadow;
         const dropShadow = shadow

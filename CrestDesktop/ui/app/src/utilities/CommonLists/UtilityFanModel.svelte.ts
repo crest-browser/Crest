@@ -3,7 +3,7 @@ import { untrack } from "svelte";
 import { type BrandColor, type SpaceTextTone, UtilityLabel, UtilitySurface } from "@crest/contracts";
 import { entranceScale, motion as tokens } from "@crest/design";
 
-import { css } from "../../branding";
+import { BrandColorStyle } from "../../appearance/BrandColorStyle";
 import { type Pose, reducesMotion, type Timing, transitionStyle } from "../../motion";
 import type { UtilityPresentation } from "../UtilityPresentation.svelte";
 
@@ -97,7 +97,7 @@ export class UtilityFanModel {
     }
 
     public backgroundStyle(surface: UtilitySurface): string | undefined {
-        return this.isSelected(surface) ? css(this.presentation.badgeColor) : undefined;
+        return this.isSelected(surface) ? BrandColorStyle.css(this.presentation.badgeColor) : undefined;
     }
 
     public transformStyle(index: number): string {

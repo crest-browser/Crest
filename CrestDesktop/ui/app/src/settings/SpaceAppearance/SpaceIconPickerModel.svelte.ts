@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { type HouseTilePaint, type SpaceHouse, type SpaceHouseStyle, SpaceIconStyle } from "@crest/contracts";
 
-import { emojiOf } from "../../branding";
+import { EmojiIcon } from "../../appearance/EmojiIcon";
 import type { Choice } from "../controls";
 import type { LookEditor } from "./LookEditor.svelte";
 import { SpaceCrestIconOption } from "./SpaceCrestIconOption";
@@ -84,7 +84,7 @@ export class SpaceIconPickerModel {
         this.button = $state<HTMLButtonElement>();
         this.override = $state.raw(null);
         this.picking = $state.raw(null);
-        this.emoji = $derived(emojiOf(this.symbol));
+        this.emoji = $derived(EmojiIcon.emojiOf(this.symbol));
         this.iconStyle = $derived(this.props.editor.look.iconStyle);
         this.worn = $derived(
             this.iconStyle === SpaceIconStyle.layeredCrest

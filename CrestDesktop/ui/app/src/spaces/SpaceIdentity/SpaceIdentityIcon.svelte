@@ -1,7 +1,8 @@
 <script lang="ts">
     import { type SpaceBranding, SpaceIconStyleKinds, type SpacePaint, SpaceWell } from "@crest/contracts";
 
-    import { css, emojiOf } from "../../branding";
+    import { BrandColorStyle } from "../../appearance/BrandColorStyle";
+    import { EmojiIcon } from "../../appearance/EmojiIcon";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import SpaceCrestIcon from "./SpaceCrestIcon.svelte";
 
@@ -17,7 +18,7 @@
         size,
     }: { symbol: string; branding: SpaceBranding; paint: SpacePaint; size: number } = $props();
 
-    const emoji = $derived(emojiOf(symbol));
+    const emoji = $derived(EmojiIcon.emojiOf(symbol));
     const accent = $derived(paint.wells[SpaceWell.accent.slot]);
 </script>
 
@@ -28,7 +29,12 @@
         {emoji}
     </span>
 {:else}
-    <span class="space-identity-symbol" style:width="{size}px" style:height="{size}px" style:color={css(accent.middle)}>
+    <span
+        class="space-identity-symbol"
+        style:width="{size}px"
+        style:height="{size}px"
+        style:color={BrandColorStyle.css(accent.middle)}
+    >
         <SymbolIcon name={symbol} size={size * 0.56} strokeWidth={2.25} />
     </span>
 {/if}

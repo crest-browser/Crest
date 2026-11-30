@@ -1,4 +1,4 @@
-import { css } from "../branding";
+import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { metrics } from "./color-popover";
 import { ColorEditorArrow } from "./ColorEditorArrow";
 import type { ColorSliderValue } from "./ColorSliderValue";
@@ -62,9 +62,11 @@ export class ColorSliderModel {
         this.dragging = null;
         this.lifted = $state(false);
         this.span = $derived(Math.max(this.width - 2 * ColorSliderModel.inset, 1));
-        this.gradient = $derived(`linear-gradient(to right, ${input.track.map((color) => css(color)).join(", ")})`);
+        this.gradient = $derived(
+            `linear-gradient(to right, ${input.track.map((color) => BrandColorStyle.css(color)).join(", ")})`,
+        );
         this.thumbLeft = $derived(ColorSliderModel.inset + this.clamp(input.value) * this.span);
-        this.thumbColor = $derived(css(input.thumb));
+        this.thumbColor = $derived(BrandColorStyle.css(input.thumb));
         this.percent = $derived(Math.round(input.value * 100));
         $effect(() => this.observe(this.box));
     }
