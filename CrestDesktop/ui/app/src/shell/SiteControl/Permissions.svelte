@@ -2,16 +2,16 @@
     import { type PanelPermissionReading, SiteControlLabel } from "@crest/contracts";
 
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
+    import type { SiteControlPanelModel } from "./SiteControlPanelModel.svelte";
 
     /** The site's saved decisions with the menu the core offers for each one. */
     let {
-        menus,
+        panel,
         rows,
         expanded,
         onToggle,
     }: {
-        menus: CoreMenuPresenter;
+        panel: SiteControlPanelModel;
         rows: readonly PanelPermissionReading[];
         expanded: boolean;
         onToggle: () => void;
@@ -34,7 +34,7 @@
                     type="button"
                     class="site-permission-choice"
                     aria-label={row.accessibilityTitle}
-                    onclick={(event) => menus.openBelow(event.currentTarget, row.menu)}
+                    onclick={(event) => panel.openPermissionMenu(event.currentTarget, row.menu)}
                 >
                     {row.selection}
                     <SymbolIcon name="chevron.down" size={8} strokeWidth={3} />

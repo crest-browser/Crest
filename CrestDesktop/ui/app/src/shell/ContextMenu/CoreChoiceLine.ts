@@ -1,6 +1,6 @@
 import type { MenuChoice } from "@crest/contracts";
 
-import type { CoreMenuPresenter } from "./CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuChoiceScope } from "./CoreMenuPresenter";
 import { MenuLine } from "./MenuLine";
 import type { MenuView } from "./MenuView";
 
@@ -15,6 +15,9 @@ export class CoreChoiceLine extends MenuLine {
     private readonly presenter: CoreMenuPresenter;
     private readonly choice: MenuChoice;
 
+    /** The context that must still be current when this row is chosen. */
+    private readonly scope: MenuChoiceScope | undefined;
+
     // #endregion
 
     // #region Constructors
@@ -26,10 +29,12 @@ export class CoreChoiceLine extends MenuLine {
         showsCheck: boolean,
         presenter: CoreMenuPresenter,
         choice: MenuChoice,
+        scope?: MenuChoiceScope,
     ) {
         super(view, title, isEnabled, showsCheck);
         this.presenter = presenter;
         this.choice = choice;
+        this.scope = scope;
     }
 
     // #endregion
@@ -37,6 +42,7 @@ export class CoreChoiceLine extends MenuLine {
     // #region Actions - Choosing
 
     public perform(): void {
+        if (this.scope && !this.scope.isCurrent) return;
         this.presenter.choose(this.choice);
     }
 

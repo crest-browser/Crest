@@ -1,83 +1,32 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { type PageState, SiteControlLabel, type SpaceState } from "@crest/contracts";
+    import { SiteControlLabel } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
-    import type { Session } from "../../boot";
-    import { CoreAnswer } from "../../core/CoreAnswer.svelte";
     import { presence } from "../../motion";
     import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { PagePopupNotice } from "../blocked-popups";
-    import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import { SiteExtensionsSection } from "../ExtensionActions";
     import Permissions from "./Permissions.svelte";
     import SiteBlocking from "./SiteBlocking.svelte";
-    import { SiteControlPanelActions } from "./SiteControlPanelActions";
-    import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
+    import { SiteControlPanelModel, type SiteControlPanelSource } from "./SiteControlPanelModel.svelte";
     import SitePermissionRequest from "./SitePermissionRequest.svelte";
 
-    /** The connection, site actions and permission rows the core prepared for this window. */
-    let {
-        session,
-        menus,
-        space,
-        page,
-        notice,
-        popover,
-    }: {
-        session: Session;
-        menus: CoreMenuPresenter;
-        space: SpaceState;
-        page: PageState;
-        notice: PagePopupNotice | null;
-        popover: SiteControlsPopover;
-    } = $props();
-
-    const answer = untrack(() => new CoreAnswer(session, () => popover.question(), popover.prepared));
-    const actions = untrack(() => new SiteControlPanelActions(session, popover));
-    const content = $derived(
-        !answer.refusal && answer.current && popover.canShow(answer.current) ? answer.current : null,
-    );
-    // What waits under the header, the most urgent first, as the Mac's SiteControlsWaitingItem chooses it (lines 37-45).
-    const waiting = $derived(popover.waiting);
-    const shownNotice = $derived(waiting ? null : notice);
-
-    let panel = $state<HTMLDivElement>();
-    let arrowX = $state<number | null>(null);
-    let permissionsExpanded = $state(true);
-
-    $effect(() => {
-        const element = panel;
-        const area = element?.offsetParent;
-        const trigger = area?.querySelector(".site-control-trigger");
-        if (!element || !area || !trigger) return;
-        const bounds = trigger.getBoundingClientRect();
-        arrowX = bounds.left + bounds.width / 2 - area.getBoundingClientRect().left - element.offsetLeft;
-        if (popover.takesFocus) element.focus();
-    });
-
-    $effect(() => {
-        const away = (event: PointerEvent) => popover.clickAway(event, menus.showsMenu);
-        const escape = (event: KeyboardEvent) => popover.keyDown(event, menus.showsMenu);
-        window.addEventListener("pointerdown", away, true);
-        window.addEventListener("keydown", escape);
-        return () => {
-            window.removeEventListener("pointerdown", away, true);
-            window.removeEventListener("keydown", escape);
-        };
-    });
+    let source: SiteControlPanelSource = $props();
+    const model = untrack(() => new SiteControlPanelModel(source));
 </script>
 
-{#if content}
+{#if model.content}
+    {@const content = model.content}
+    {@const waiting = model.waiting}
     <div
-        bind:this={panel}
+        bind:this={model.element}
         class="site-control-panel"
         role="dialog"
         aria-label={SiteControlLabel.controls.text}
         tabindex="-1"
-        style:--arrow-x={arrowX === null ? undefined : `${arrowX}px`}
+        style:--arrow-x={model.arrowOffset}
         in:presence|global={{ pose: { opacity: 0, y: -6, scale: entranceScale }, timing: tokens.floatingPane }}
     >
         <svg class="site-control-arrow" width="28" height="11" viewBox="0 0 28 11" aria-hidden="true">
@@ -97,7 +46,8 @@
                         <SitePermissionRequest {waiting} />
                     {/key}
                 {/if}
-                {#if shownNotice}
+                {#if model.shownNotice}
+                    {@const shownNotice = model.shownNotice}
                     {@const cue = shownNotice.presentation}
                     <div class="site-popup-notice" role="group" aria-label={cue.title}>
                         <span class="site-popup-title">
@@ -110,7 +60,7 @@
                                 classes="setup-button primary site-popup-allow"
                                 label={cue.allowAccessibilityTitle ?? undefined}
                                 title={cue.allowHint ?? undefined}
-                                onClick={() => actions.allow(shownNotice)}
+                                onClick={() => model.actions.allow(shownNotice)}
                             >
                                 {cue.allowTitle}
                             </Button>
@@ -124,34 +74,35 @@
                                 classes="site-control-action"
                                 label={button.control.title}
                                 title={button.control.title}
-                                onClick={() => actions.press(button, content.target)}
+                                onClick={() => model.actions.press(button, content.target)}
                             >
                                 {#if button.control.symbol}<SymbolIcon name={button.control.symbol} size={13} />{/if}
                             </Button>
                         {/each}
                     </div>
                 {/if}
-                {#if session.shell && content.showsExtensions}
+                {#if model.showsExtensions}
                     <SiteExtensionsSection
-                        {session}
-                        {menus}
-                        {space}
+                        session={source.session}
+                        menus={source.menus}
+                        space={source.space}
                         pageId={content.target.pageId}
-                        pageKey="{String(content.target.documents)}|{page.live.url ?? ''}|{page.live.title}"
-                        prepared={popover.preparedExtensions}
+                        pageKey="{String(content.target.documents)}|{source.page.live.url ?? ''}|{source.page.live
+                            .title}"
+                        prepared={source.popover.preparedExtensions}
                         hasInstall={!!content.install}
-                        onRun={(run) => actions.runExtension(run)}
-                        onManage={() => actions.manage()}
+                        onRun={(run) => model.actions.runExtension(run)}
+                        onManage={() => model.actions.manage()}
                     />
                     {#if content.install}
                         {@const offer = content.install}
-                        <Button classes="site-control-action labelled" onClick={() => actions.install(offer)}>
+                        <Button classes="site-control-action labelled" onClick={() => model.actions.install(offer)}>
                             <SymbolIcon name="plus.app" size={12} />
                             <span>{offer.title}</span>
                         </Button>
                     {/if}
                 {/if}
-                {#if content.connection.originName || page.siteControlDocument?.isErrorPage}
+                {#if model.showsConnection}
                     {@const connection = content.connection}
                     <div class="site-control-divider"></div>
                     <div class="site-security">
@@ -163,7 +114,7 @@
                             {connection.title}
                         </span>
                         {#if connection.reviewTitle}
-                            <Button classes="site-security-review" onClick={() => actions.review()}>
+                            <Button classes="site-security-review" onClick={() => model.actions.review()}>
                                 <SymbolIcon name="checkmark.seal" size={12} />
                                 {connection.reviewTitle}
                             </Button>
@@ -176,22 +127,25 @@
                         {@const blocking = content.blocking}
                         <SiteBlocking
                             reading={blocking}
-                            onToggle={() => void actions.block(blocking, content.target)}
+                            onToggle={() => void model.actions.block(blocking, content.target)}
                         />
                     {/if}
                     <div class="site-control-divider"></div>
                     <Permissions
-                        {menus}
+                        panel={model}
                         rows={content.permissions}
-                        expanded={permissionsExpanded}
-                        onToggle={() => (permissionsExpanded = !permissionsExpanded)}
+                        expanded={model.permissionsExpanded}
+                        onToggle={() => model.togglePermissions()}
                     />
                 {/if}
                 {#if content.dataActions.length > 0}
                     <div class="site-control-divider"></div>
                     <div class="site-control-actions">
                         {#each content.dataActions as row (row.request.category.name)}
-                            <Button classes="site-control-action labelled" onClick={() => void actions.clear(row)}>
+                            <Button
+                                classes="site-control-action labelled"
+                                onClick={() => void model.actions.clear(row)}
+                            >
                                 {#if row.symbol}<SymbolIcon name={row.symbol} size={12} />{/if}
                                 <span>{row.title}</span>
                             </Button>

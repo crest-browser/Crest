@@ -11,7 +11,7 @@ import {
 } from "@crest/contracts";
 
 import { CoreChoiceLine } from "./CoreChoiceLine";
-import type { CoreMenuPresenter } from "./CoreMenuPresenter";
+import type { CoreMenuPresenter, MenuChoiceScope } from "./CoreMenuPresenter";
 import { InertLine } from "./InertLine";
 import MenuActionRowView from "./MenuActionRowView.svelte";
 import type { MenuLine } from "./MenuLine";
@@ -35,12 +35,16 @@ export class CoreMenuLines implements MenuRowVisitor<MenuLine> {
 
     private readonly presenter: CoreMenuPresenter;
 
+    /** The captured context the rows still need when they are chosen. */
+    private readonly scope: MenuChoiceScope | undefined;
+
     // #endregion
 
     // #region Constructors
 
-    public constructor(presenter: CoreMenuPresenter) {
+    public constructor(presenter: CoreMenuPresenter, scope?: MenuChoiceScope) {
         this.presenter = presenter;
+        this.scope = scope;
     }
 
     // #endregion
@@ -54,12 +58,12 @@ export class CoreMenuLines implements MenuRowVisitor<MenuLine> {
 
     public menuActionRow(row: MenuActionRow): MenuLine {
         const view = MenuView.row(MenuActionRowView, { row });
-        return new CoreChoiceLine(view, row.title, row.isEnabled, false, this.presenter, row.choice);
+        return new CoreChoiceLine(view, row.title, row.isEnabled, false, this.presenter, row.choice, this.scope);
     }
 
     public menuToggleRow(row: MenuToggleRow): MenuLine {
         const view = MenuView.row(MenuToggleRowView, { row });
-        return new CoreChoiceLine(view, row.title, row.isEnabled, true, this.presenter, row.choice);
+        return new CoreChoiceLine(view, row.title, row.isEnabled, true, this.presenter, row.choice, this.scope);
     }
 
     public menuSubmenuRow(row: MenuSubmenuRow): MenuLine {

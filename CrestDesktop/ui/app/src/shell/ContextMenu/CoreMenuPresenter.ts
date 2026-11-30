@@ -22,6 +22,11 @@ export type MenuQuestion = {
         : never;
 }[Query["$kind"]];
 
+/** Whether a captured context may still send a choice. */
+export interface MenuChoiceScope {
+    readonly isCurrent: boolean;
+}
+
 /** What a choice is sent with: the window's context as the command runs (`WindowCommandContext`). */
 export interface MenuCommandContext {
     current(): CommandContext;
@@ -74,9 +79,12 @@ export class CoreMenuPresenter {
     // #region Actions - Presenting
 
     /** Asks the core `question` and shows its rows at `point`; answers once the menu has gone. */
-    public async open(point: MenuPoint, question: MenuQuestion): Promise<void> {
+    public async open(point: MenuPoint, question: MenuQuestion, scope?: MenuChoiceScope): Promise<void> {
+        if (scope && !scope.isCurrent) return;
         const menu = await this.session.core.query(question);
-        await this.layer.present(point, this.lines.of(menu.rows));
+        if (scope && !scope.isCurrent) return;
+        const lines = scope ? new CoreMenuLines(this, scope) : this.lines;
+        await this.layer.present(point, lines.of(menu.rows));
     }
 
     /** Shows the menu `question` answers where `event`, a right click, happened, in place of the system's. */
@@ -87,9 +95,9 @@ export class CoreMenuPresenter {
     }
 
     /** Shows the menu `question` answers below `anchor`, a button that opens it, `gap` pixels under its edge. */
-    public openBelow(anchor: Element, question: MenuQuestion, gap = 0): void {
+    public openBelow(anchor: Element, question: MenuQuestion, gap = 0, scope?: MenuChoiceScope): void {
         const bounds = anchor.getBoundingClientRect();
-        void this.open({ clientX: bounds.left, clientY: bounds.bottom + gap }, question);
+        void this.open({ clientX: bounds.left, clientY: bounds.bottom + gap }, question, scope);
     }
 
     // #endregion

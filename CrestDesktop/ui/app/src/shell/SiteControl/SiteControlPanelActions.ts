@@ -48,8 +48,9 @@ export class SiteControlPanelActions {
 
     /** Changes the ledger, then reloads the exact document the switch was drawn for. */
     public async block(reading: SiteBlockingReading, target: SiteControlTarget): Promise<void> {
+        const action = new AcceptedSiteAction(this.session.core, target);
+        if (!action.isCurrent) return;
         if (await new SiteControlCommit(this.session).send(reading.switch.toggle)) {
-            const action = new AcceptedSiteAction(this.session.core, target);
             await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: false }));
         }
     }
