@@ -657,6 +657,7 @@ enum Rejection: Equatable, Error, Sendable {
     case engineAlreadyRegistered(EngineAlreadyRegistered)
     case engineLacksCapability(EngineLacksCapability)
     case engineNotRegistered(EngineNotRegistered)
+    case extensionInstallNeedsReview(ExtensionInstallNeedsReview)
     case extensionNotChangeable(ExtensionNotChangeable)
     case extensionReviewNotInWindow(ExtensionReviewNotInWindow)
     case extensionReviewPageMismatch(ExtensionReviewPageMismatch)
@@ -746,6 +747,7 @@ enum Rejection: Equatable, Error, Sendable {
     case privateWorkspaceBoundary(PrivateWorkspaceBoundary)
     case profileInUse(ProfileInUse)
     case promptAnswerMismatch(PromptAnswerMismatch)
+    case promptAnswerNeedsWindow(PromptAnswerNeedsWindow)
     case promptNotInWindow(PromptNotInWindow)
     case recoveryCheckpointUnusable(RecoveryCheckpointUnusable)
     case saveFailed(SaveFailed)
@@ -1021,6 +1023,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `EngineNotRegistered` this rejection carries, or nil for another member.
     var engineNotRegistered: EngineNotRegistered? {
         if case .engineNotRegistered(let value) = self { value } else { nil }
+    }
+
+    /// The `ExtensionInstallNeedsReview` this rejection carries, or nil for another member.
+    var extensionInstallNeedsReview: ExtensionInstallNeedsReview? {
+        if case .extensionInstallNeedsReview(let value) = self { value } else { nil }
     }
 
     /// The `ExtensionNotChangeable` this rejection carries, or nil for another member.
@@ -1466,6 +1473,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `PromptAnswerMismatch` this rejection carries, or nil for another member.
     var promptAnswerMismatch: PromptAnswerMismatch? {
         if case .promptAnswerMismatch(let value) = self { value } else { nil }
+    }
+
+    /// The `PromptAnswerNeedsWindow` this rejection carries, or nil for another member.
+    var promptAnswerNeedsWindow: PromptAnswerNeedsWindow? {
+        if case .promptAnswerNeedsWindow(let value) = self { value } else { nil }
     }
 
     /// The `PromptNotInWindow` this rejection carries, or nil for another member.
@@ -6349,6 +6361,10 @@ struct ExtensionInstallFailed: EngineEvent, ExtensionEvent, Equatable, Sendable 
     let reason: ExtensionInstallFailure
 }
 
+struct ExtensionInstallNeedsReview: Equatable, Sendable {
+    let installID: UUID
+}
+
 struct ExtensionInstallQuestion: Equatable, Sendable {
     var extensionID: String
     var name: String
@@ -9724,6 +9740,10 @@ struct PromptAction: Sendable {
 }
 
 struct PromptAnswerMismatch: Equatable, Sendable {
+    let promptID: UUID
+}
+
+struct PromptAnswerNeedsWindow: Equatable, Sendable {
     let promptID: UUID
 }
 
