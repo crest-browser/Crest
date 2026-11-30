@@ -1,5 +1,5 @@
 <script lang="ts">
-    import { FindLabel, TextFormat } from "@crest/contracts";
+    import { FindLabel, formatFindLabelTextWithCounts } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
     import { focusShownPage } from "./PageCard.svelte";
@@ -15,7 +15,6 @@
      */
     let { session }: { session: PageFindSession } = $props();
 
-    const text = new TextFormat();
     const presented = $derived(session.presented);
     const focusRequest = $derived(session.focusRequest);
     const focusesQueryField = $derived(session.focusesQueryField);
@@ -53,13 +52,13 @@
 
 {#snippet matchStatus()}
     {#if count}
-        {@const matches = [count.ordinal, count.total]}
+        {@const { ordinal, total } = count}
         <span
             class="find-status"
-            aria-label={text.format(FindLabel.matchPositionSpoken, matches)}
+            aria-label={formatFindLabelTextWithCounts(FindLabel.matchPositionSpoken, ordinal, total)}
             data-testid="find-result"
         >
-            {text.format(FindLabel.matchPosition, matches)}
+            {formatFindLabelTextWithCounts(FindLabel.matchPosition, ordinal, total)}
         </span>
     {:else}
         <span
