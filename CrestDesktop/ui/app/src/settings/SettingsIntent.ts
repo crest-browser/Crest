@@ -22,11 +22,6 @@ export class SettingsIntent {
 
     // #region Actions - Sending
 
-    /** Adapts the existing Settings view's session-and-intent call. */
-    public static fromSession(connection: CoreConnection, intent: Intent): void {
-        new SettingsIntent(connection).send(intent);
-    }
-
     /** Sends the edit, leaving any refusal with the current core value. */
     public send(intent: Intent): void {
         void this.core.send(intent).catch(() => {});

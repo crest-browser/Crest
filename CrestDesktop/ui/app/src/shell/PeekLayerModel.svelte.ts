@@ -13,7 +13,7 @@ import {
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { reducesMotion, timed } from "../motion";
 import type { Session } from "../Session";
-import { useLinkPreferences } from "../settings/preferences.svelte";
+import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
 import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PeekMotion } from "./PeekMotion";
@@ -55,7 +55,7 @@ export class PeekLayerModel {
 
     private readonly layer: PeekLayerProps;
     private readonly surfaces: PeekSurfaces;
-    private readonly links: ReturnType<typeof useLinkPreferences>;
+    private readonly links: LinkPreferencesModel;
     private readonly pageId: string;
     private readonly page: PageState | undefined;
     private readonly framed: string | null | undefined;
@@ -166,7 +166,7 @@ export class PeekLayerModel {
         this.readsLight = $derived(this.tint?.textTone.readsLight ?? false);
         this.barTint = $derived(this.tint ? BrandColorStyle.css(this.tint.picked.colors[0]) : undefined);
         this.liveResize = $derived(this.moving ? "" : undefined);
-        this.links = useLinkPreferences(() => this.layer.session);
+        this.links = new LinkPreferencesModel(this.layer);
         this.motion = new PeekMotion(layer.session.appearance);
         $effect(() => {
             const pageId = this.pageId;

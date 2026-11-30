@@ -15,9 +15,9 @@ import {
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
-import { send } from "./preferences.svelte";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
 import { SettingsGlyphTint } from "./SettingsGlyphTint";
+import { SettingsIntent } from "./SettingsIntent";
 import { SettingsNavigation } from "./SettingsNavigation.svelte";
 import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
 import { SettingsSearch } from "./SettingsSearch";
@@ -244,7 +244,8 @@ export class SettingsViewModel {
     public moveSpace(spaceId: string, step: number): void {
         const order = this.movedOrder(spaceId, step);
         const session = this.source.session;
-        if (order) send(session, ReorderSpaces({ workspaceId: session.workspaceId, spaceIds: order }));
+        if (order)
+            new SettingsIntent(session).send(ReorderSpaces({ workspaceId: session.workspaceId, spaceIds: order }));
     }
 
     /** Moves a group among groups or a Sub-Space within its group, as BrowserSpaceOrderActions does. */

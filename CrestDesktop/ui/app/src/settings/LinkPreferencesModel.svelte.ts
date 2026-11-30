@@ -38,15 +38,6 @@ export class LinkPreferencesModel {
 
     // #region Actions - Preferences
 
-    /** Adapts Peek's existing live-session accessor to the preference model. */
-    public static fromSession(session: () => Session): LinkPreferencesModel {
-        return new LinkPreferencesModel({
-            get session(): Session {
-                return session();
-            },
-        });
-    }
-
     /** Changes whether one of the core's link behaviors is enabled. */
     public setBehavior(behavior: LinkBehavior, isOn: boolean): void {
         new SettingsIntent(this.connection.session).send(SetLinkBehavior({ behavior, isOn }));
