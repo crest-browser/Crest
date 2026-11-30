@@ -1,4 +1,4 @@
-import type { RoutedPrompt, SignInPrompt } from "@crest/contracts";
+import type { SignInPrompt } from "@crest/contracts";
 
 import { QuestionDetail } from "../questions/QuestionDetail";
 import { PromptQuestion } from "./PromptQuestion";
@@ -30,8 +30,8 @@ export class SignInQuestion extends PromptQuestion {
 
     // #region Constructors
 
-    public constructor(prompts: WindowPrompts, routed: RoutedPrompt, surface: SignInPrompt, form: SheetFields) {
-        super(prompts, routed, surface.display, form);
+    public constructor(prompts: WindowPrompts, promptId: string, surface: SignInPrompt, form: SheetFields) {
+        super(prompts, promptId, surface.display, form);
         this.usernameLabel = surface.usernameLabel;
         this.passwordLabel = surface.passwordLabel;
     }

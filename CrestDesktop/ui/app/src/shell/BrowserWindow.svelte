@@ -709,7 +709,7 @@
             onkeydown={(event) => recentTabs.keyDown(event)}
             onfocusout={() => recentTabs.lostKeys()}
         ></div>
-        <ExtensionReviewLayer {session} {spaces} />
+        <ExtensionReviewLayer {session} />
         <!-- The title bar comes last: Chromium lays each box's drag area over
          those before it and doesn't clip them to scrolling, so a page or
          list scrolled up beneath the title bar would otherwise take back

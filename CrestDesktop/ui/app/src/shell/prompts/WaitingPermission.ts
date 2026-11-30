@@ -1,4 +1,4 @@
-import type { AnchoredPermissionPrompt, RoutedPrompt } from "@crest/contracts";
+import type { AnchoredPermissionPrompt } from "@crest/contracts";
 
 import type { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptButton } from "./PromptButton";
@@ -31,22 +31,20 @@ export class WaitingPermission {
 
     // #region Constructors
 
-    /** The request `routed` asks, described as `surface`, remembered as `choice` says. */
+    /** The request `promptId` names, described as `surface`, remembered as `choice` says. */
     public constructor(
         prompts: WindowPrompts,
-        routed: RoutedPrompt,
+        promptId: string,
         surface: AnchoredPermissionPrompt,
         choice: PermissionChoice,
     ) {
-        this.promptId = routed.promptId;
+        this.promptId = promptId;
         this.title = surface.display.title;
         this.details = surface.display.paragraphs;
         this.symbol = surface.symbol;
         this.rememberLabel = surface.rememberLabel;
         this.choice = choice;
-        this.buttons = surface.display.actions.map(
-            (action) => new PromptButton(prompts, routed.promptId, action, choice),
-        );
+        this.buttons = surface.display.actions.map((action) => new PromptButton(prompts, promptId, action, choice));
     }
 
     // #endregion

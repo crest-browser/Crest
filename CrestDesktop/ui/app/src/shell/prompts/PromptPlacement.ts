@@ -4,8 +4,8 @@ import {
     type ExtensionConsentPrompt,
     type FileDestinationPrompt,
     performPromptSurface,
+    type PromptSurface,
     type PromptSurfacePerformer,
-    type RoutedPrompt,
     type ScriptTextPrompt,
     type SignInPrompt,
 } from "@crest/contracts";
@@ -43,19 +43,19 @@ export class PromptPlacement implements PromptSurfacePerformer {
     // #region Variables
 
     private readonly prompts: WindowPrompts;
-    private readonly routed: RoutedPrompt;
+    private readonly promptId: string;
     private readonly places: PromptPlaceLists;
 
     // #endregion
 
     // #region Constructors
 
-    /** Places `routed`, one of the window's `prompts`, in `places`. */
-    public constructor(prompts: WindowPrompts, routed: RoutedPrompt, places: PromptPlaceLists) {
+    /** Places the prompt `promptId` names, shown as `surface`, for the window's `prompts`, in `places`. */
+    public constructor(prompts: WindowPrompts, promptId: string, surface: PromptSurface, places: PromptPlaceLists) {
         this.prompts = prompts;
-        this.routed = routed;
+        this.promptId = promptId;
         this.places = places;
-        performPromptSurface(routed.surface, this);
+        performPromptSurface(surface, this);
     }
 
     // #endregion
@@ -64,35 +64,38 @@ export class PromptPlacement implements PromptSurfacePerformer {
 
     public buttonPrompt(surface: ButtonPrompt): void {
         this.places.sheets.push(
-            new ButtonPromptQuestion(this.prompts, this.routed, surface, this.prompts.fieldsOf(this.routed.promptId)),
+            new ButtonPromptQuestion(this.prompts, this.promptId, surface, this.prompts.fieldsOf(this.promptId)),
         );
     }
 
     public scriptTextPrompt(surface: ScriptTextPrompt): void {
         this.places.sheets.push(
-            new ScriptTextQuestion(this.prompts, this.routed, surface, this.prompts.fieldsOf(this.routed.promptId)),
+            new ScriptTextQuestion(this.prompts, this.promptId, surface, this.prompts.fieldsOf(this.promptId)),
         );
     }
 
     public signInPrompt(surface: SignInPrompt): void {
         this.places.sheets.push(
-            new SignInQuestion(this.prompts, this.routed, surface, this.prompts.fieldsOf(this.routed.promptId)),
+            new SignInQuestion(this.prompts, this.promptId, surface, this.prompts.fieldsOf(this.promptId)),
         );
     }
 
     /** A page's first request waits in its Site Controls; one asked after it waits its turn, as the Mac's queue does. */
     public anchoredPermissionPrompt(surface: AnchoredPermissionPrompt): void {
         if (this.places.permissions.has(surface.pageId)) return;
-        const choice = this.prompts.choiceOf(this.routed.promptId, surface.remembers);
-        this.places.permissions.set(surface.pageId, new WaitingPermission(this.prompts, this.routed, surface, choice));
+        const choice = this.prompts.choiceOf(this.promptId, surface.remembers);
+        this.places.permissions.set(
+            surface.pageId,
+            new WaitingPermission(this.prompts, this.promptId, surface, choice),
+        );
     }
 
     public fileDestinationPrompt(surface: FileDestinationPrompt): void {
-        this.places.destinations.push({ routed: this.routed, surface });
+        this.places.destinations.push({ promptId: this.promptId, surface });
     }
 
     public extensionConsentPrompt(surface: ExtensionConsentPrompt): void {
-        this.places.consents.set(surface.installId, { routed: this.routed, surface });
+        this.places.consents.set(surface.installId, { promptId: this.promptId, surface });
     }
 
     // #endregion

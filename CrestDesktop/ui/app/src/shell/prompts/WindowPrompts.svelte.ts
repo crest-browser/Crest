@@ -14,7 +14,11 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
+import { extensions } from "../../extensions";
 import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQuestions.svelte";
+import { ConsentChoice } from "./ConsentChoice.svelte";
+import type { ExtensionInstallReview } from "./ExtensionInstallReview";
+import { ExtensionRemoval } from "./ExtensionRemoval.svelte";
 import { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptAnswering } from "./PromptAnswering";
 import type { PromptForm } from "./PromptForm";
@@ -53,14 +57,28 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly fields: Map<string, SheetFields>;
     /** Each listed permission request's remember switch. */
     private readonly choices: Map<string, PermissionChoice>;
+    /** Each reviewed install's access and copies, as the person left them. */
+    private readonly consents: Map<string, ConsentChoice>;
     /** The prompts answered here whose settlement has not arrived, which show nowhere meanwhile. */
     private readonly answering: SvelteSet<string>;
     /** The destination questions handed to the shell's chooser, which is asked once for each until it replies. */
     private readonly choosing: Set<string>;
     private readonly places: PromptPlaces;
+    private readonly removal: ExtensionRemoval;
 
-    /** The question the window's sheet asks now: the oldest listed one not already answered here. */
+    /** The install review the window shows now, the first begun, or null. */
+    public get review(): ExtensionInstallReview | null {
+        return this.places.reviews[0] ?? null;
+    }
+
+    /**
+     * The question the window's sheet asks now: an extension's removal the
+     * person asked for, or else the oldest listed prompt, either not already
+     * answered here.
+     */
     public get sheet(): PromptQuestion | null {
+        const removal = this.removal.sheet;
+        if (removal && !this.answering.has(removal.key)) return removal;
         return this.places.sheets.find((question) => !this.answering.has(question.key)) ?? null;
     }
 
@@ -74,10 +92,14 @@ export class WindowPrompts implements PromptedQuestions {
         this.downloads = downloads;
         this.fields = new Map();
         this.choices = new Map();
+        this.consents = new Map();
         this.answering = new SvelteSet();
         this.choosing = new Set();
         this.queue = new CoreAnswer(session, () => WindowPromptQueue({ windowId: session.windowId }));
-        this.places = $derived(new PromptPlaces(this, this.queue.current?.waiting ?? []));
+        this.places = $derived(
+            new PromptPlaces(this, this.queue.current?.waiting ?? [], this.queue.current?.reviews ?? []),
+        );
+        this.removal = new ExtensionRemoval(session, this);
         WindowPrompts.windows.set(session, this);
         questions.present(this);
         $effect(() => this.follow(this.places));
@@ -98,6 +120,11 @@ export class WindowPrompts implements PromptedQuestions {
         return waiting && !this.answering.has(waiting.promptId) ? waiting : null;
     }
 
+    /** Whether the review `installId` names was answered here and waits for the core to move it on. */
+    public isAnswering(installId: string): boolean {
+        return this.answering.has(installId);
+    }
+
     /** The fields of the sheet prompt `promptId` names, the same ones for as long as it is listed. */
     public fieldsOf(promptId: string): SheetFields {
         const known = this.fields.get(promptId);
@@ -116,6 +143,21 @@ export class WindowPrompts implements PromptedQuestions {
         return choice;
     }
 
+    /**
+     * The access and copies chosen on the review of the install `installId`
+     * names: its site access held back as `withholds` says to start, and its
+     * copies where the review began with them, as Settings' copy sheet
+     * chooses them before the review (`extensions.review`).
+     */
+    public consentOf(installId: string, withholds: boolean): ConsentChoice {
+        const known = this.consents.get(installId);
+        if (known) return known;
+        const begun = extensions.review?.installId === installId ? extensions.review.copySpaceIds : [];
+        const consent = new ConsentChoice(withholds, begun);
+        this.consents.set(installId, consent);
+        return consent;
+    }
+
     // #endregion
 
     // #region Actions - Answering
@@ -126,12 +168,13 @@ export class WindowPrompts implements PromptedQuestions {
      * no longer lists, or one already answered, does nothing.
      */
     public answer(promptId: string, move: PromptMove, form: PromptForm): void {
-        if (this.answering.has(promptId) || !this.places.listed.has(promptId)) {
+        if (this.answering.has(promptId) || !(this.places.listed.has(promptId) || this.removal.lists(promptId))) {
             form.clear();
             return;
         }
         this.answering.add(promptId);
         performPromptMove(move, new PromptAnswering(this, promptId, form));
+        this.removal.answered(promptId);
     }
 
     /**
@@ -180,10 +223,12 @@ export class WindowPrompts implements PromptedQuestions {
                 this.fields.delete(promptId);
             }
             for (const promptId of this.choices.keys()) if (!places.listed.has(promptId)) this.choices.delete(promptId);
+            for (const installId of this.consents.keys())
+                if (!places.listed.has(installId)) this.consents.delete(installId);
             for (const promptId of this.answering) if (!places.listed.has(promptId)) this.answering.delete(promptId);
             for (const destination of places.destinations) {
-                if (this.choosing.has(destination.routed.promptId)) continue;
-                this.choosing.add(destination.routed.promptId);
+                if (this.choosing.has(destination.promptId)) continue;
+                this.choosing.add(destination.promptId);
                 this.downloads.chooseDestination(this, destination);
             }
         });

@@ -1,13 +1,14 @@
 import {
     AnswerExtensionInstall,
-    CancelExtensionInstall,
+    AnswerWindowPrompt,
+    BeginExtensionReview,
+    CancelExtensionReview,
     type Change,
     ChangeExtension,
     EngineKind,
     type EnginePresentation,
     ExtensionChange,
     type ExtensionDownloadProgressed,
-    InstallExtension,
     type Intent,
     ListExtensions,
     messageOfRejection,
@@ -162,13 +163,14 @@ export class ExtensionStore implements ExtensionPresentations {
         this.changed();
         const sent = await this.send(
             session,
-            InstallExtension({
+            BeginExtensionReview({
                 installId,
+                windowId: session.windowId,
                 spaceId,
+                pageId,
                 engine: EngineKind.chromium,
                 extensionId,
                 copySpaceIds: [],
-                preApproved: false,
             }),
         );
         if (!sent && this.review?.installId === installId) this.dismiss(session);
@@ -187,11 +189,14 @@ export class ExtensionStore implements ExtensionPresentations {
         if (!review) return;
         void this.send(
             session,
-            AnswerExtensionInstall({
-                promptId,
-                accepted: true,
-                withholdsSiteAccess,
-                copySpaceIds: review.copySpaceIds,
+            AnswerWindowPrompt({
+                windowId: session.windowId,
+                answer: AnswerExtensionInstall({
+                    promptId,
+                    accepted: true,
+                    withholdsSiteAccess,
+                    copySpaceIds: review.copySpaceIds,
+                }),
             }),
         );
     }
@@ -204,7 +209,11 @@ export class ExtensionStore implements ExtensionPresentations {
         this.changed();
         const install = session.core.state.extensionInstalls.get(review.installId);
         if (!install?.stage.hasEnded)
-            void this.send(session, CancelExtensionInstall({ installId: review.installId }), false);
+            void this.send(
+                session,
+                CancelExtensionReview({ windowId: session.windowId, installId: review.installId }),
+                false,
+            );
         if (review.pageId) this.refreshListing(session.core, review.pageId);
     }
 

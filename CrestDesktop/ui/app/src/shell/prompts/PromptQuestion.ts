@@ -1,4 +1,4 @@
-import type { PromptDisplay, RoutedPrompt } from "@crest/contracts";
+import type { PromptDisplay } from "@crest/contracts";
 
 import { ChoiceQuestion } from "../questions/ChoiceQuestion";
 import { PromptButton } from "./PromptButton";
@@ -29,24 +29,22 @@ export abstract class PromptQuestion extends ChoiceQuestion {
     // #region Constructors
 
     /**
-     * The question `routed` asks, described as `display`, whose fields
+     * The question the prompt `promptId` names asks, described as `display`, whose fields
      * `form` holds. The core lists the buttons in the order the Mac's alert
      * is built, whose first button, the default, stands at the trailing
      * edge (`BrowserDialogPresenter.swift:46-47,64-65,203-204`), so the
      * sheet, which lays its buttons out from the leading edge, takes them
      * from the last.
      */
-    protected constructor(prompts: WindowPrompts, routed: RoutedPrompt, display: PromptDisplay, form: SheetFields) {
+    protected constructor(prompts: WindowPrompts, promptId: string, display: PromptDisplay, form: SheetFields) {
         super();
-        this.key = routed.promptId;
+        this.key = promptId;
         this.title = display.title;
         this.paragraphs = display.paragraphs;
         this.warns = display.warns;
         this.form = form;
-        this.buttons = display.actions
-            .map((action) => new PromptButton(prompts, routed.promptId, action, form))
-            .reverse();
-        this.elementId = `crest-prompt-${routed.promptId}`;
+        this.buttons = display.actions.map((action) => new PromptButton(prompts, promptId, action, form)).reverse();
+        this.elementId = `crest-prompt-${promptId}`;
     }
 
     // #endregion

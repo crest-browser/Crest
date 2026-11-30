@@ -1,4 +1,4 @@
-import type { RoutedPrompt, ScriptTextPrompt } from "@crest/contracts";
+import type { ScriptTextPrompt } from "@crest/contracts";
 
 import { QuestionDetail } from "../questions/QuestionDetail";
 import { PromptQuestion } from "./PromptQuestion";
@@ -28,8 +28,8 @@ export class ScriptTextQuestion extends PromptQuestion {
 
     // #region Constructors
 
-    public constructor(prompts: WindowPrompts, routed: RoutedPrompt, surface: ScriptTextPrompt, form: SheetFields) {
-        super(prompts, routed, surface.display, form);
+    public constructor(prompts: WindowPrompts, promptId: string, surface: ScriptTextPrompt, form: SheetFields) {
+        super(prompts, promptId, surface.display, form);
         this.defaultText = surface.defaultText;
     }
 

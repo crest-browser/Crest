@@ -81,13 +81,11 @@ export class Downloads {
     public chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): void {
         const shell = this.session.shell;
         if (!shell) return;
-        const { routed, surface } = question;
-        void shell
-            .downloadDestination(routed.promptId, surface.suggestedFilename, surface.asksWhereToSave)
-            .then((answer) => {
-                if ("taken" in answer) return;
-                prompts.destinationChosen(routed.promptId, answer.path);
-            });
+        const { promptId, surface } = question;
+        void shell.downloadDestination(promptId, surface.suggestedFilename, surface.asksWhereToSave).then((answer) => {
+            if ("taken" in answer) return;
+            prompts.destinationChosen(promptId, answer.path);
+        });
     }
 
     // #endregion

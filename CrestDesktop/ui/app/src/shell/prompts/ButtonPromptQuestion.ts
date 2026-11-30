@@ -1,4 +1,4 @@
-import type { ButtonPrompt, RoutedPrompt } from "@crest/contracts";
+import type { ButtonPrompt } from "@crest/contracts";
 
 import type { QuestionDetail } from "../questions/QuestionDetail";
 import { PromptQuestion } from "./PromptQuestion";
@@ -21,8 +21,8 @@ export class ButtonPromptQuestion extends PromptQuestion {
 
     // #region Constructors
 
-    public constructor(prompts: WindowPrompts, routed: RoutedPrompt, surface: ButtonPrompt, form: SheetFields) {
-        super(prompts, routed, surface.display, form);
+    public constructor(prompts: WindowPrompts, promptId: string, surface: ButtonPrompt, form: SheetFields) {
+        super(prompts, promptId, surface.display, form);
     }
 
     // #endregion
