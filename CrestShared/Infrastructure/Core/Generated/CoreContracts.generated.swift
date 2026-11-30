@@ -23078,6 +23078,119 @@ struct ExportFormat: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ExtensionActionLabel`. A member's wire tag is its index in `all`.
+struct ExtensionActionLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let needsPage = ExtensionActionLabel(
+        tag: 0,
+        name: "needsPage",
+        text: LocalizedStringResource("This extension action needs an open page.")
+    )
+    static let allExtensions = ExtensionActionLabel(
+        tag: 1,
+        name: "allExtensions",
+        text: LocalizedStringResource("All Extensions")
+    )
+
+    static let all: [ExtensionActionLabel] = [needsPage, allExtensions]
+
+    static func named(_ name: String?) -> ExtensionActionLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionActionLabel, rhs: ExtensionActionLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExtensionCopyLabel`. A member's wire tag is its index in `all`.
+struct ExtensionCopyLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let title = ExtensionCopyLabel(
+        tag: 0,
+        name: "title",
+        text: LocalizedStringResource("Install a Copy in Other Spaces")
+    )
+    static let dataNote = ExtensionCopyLabel(
+        tag: 1,
+        name: "dataNote",
+        text: LocalizedStringResource("Each Space keeps its own extension data; existing data is not copied. Review the verified package and permissions before installing.")
+    )
+    static let review = ExtensionCopyLabel(tag: 2, name: "review", text: LocalizedStringResource("Review Installation"))
+    static let unavailable = ExtensionCopyLabel(
+        tag: 3,
+        name: "unavailable",
+        text: LocalizedStringResource("No other Spaces are available. Unlock a Space to include it; Spaces that already have this extension are excluded.")
+    )
+    static let selected = ExtensionCopyLabel(
+        tag: 4,
+        name: "selected",
+        text: LocalizedStringResource("%@ of %@ selected")
+    )
+    static let selectAll = ExtensionCopyLabel(tag: 5, name: "selectAll", text: LocalizedStringResource("Select All"))
+    static let deselectAll = ExtensionCopyLabel(
+        tag: 6,
+        name: "deselectAll",
+        text: LocalizedStringResource("Deselect All")
+    )
+
+    static let all: [ExtensionCopyLabel] = [title, dataNote, review, unavailable, selected, selectAll, deselectAll]
+
+    static func named(_ name: String?) -> ExtensionCopyLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionCopyLabel, rhs: ExtensionCopyLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `ExtensionInstallFailure`. A member's wire tag is its index in `all`.
 struct ExtensionInstallFailure: Hashable, Sendable {
     let tag: Int
@@ -23439,6 +23552,113 @@ struct ExtensionReviewLabel: Hashable, Sendable {
     }
 
     static func == (lhs: ExtensionReviewLabel, rhs: ExtensionReviewLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `ExtensionSettingsLabel`. A member's wire tag is its index in `all`.
+struct ExtensionSettingsLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let installed = ExtensionSettingsLabel(tag: 0, name: "installed", text: LocalizedStringResource("Installed"))
+    static let empty = ExtensionSettingsLabel(tag: 1, name: "empty", text: LocalizedStringResource("No extensions"))
+    static let add = ExtensionSettingsLabel(tag: 2, name: "add", text: LocalizedStringResource("Add extensions"))
+    static let store = ExtensionSettingsLabel(
+        tag: 3,
+        name: "store",
+        text: LocalizedStringResource("Open Chrome Web Store")
+    )
+    static let manager = ExtensionSettingsLabel(
+        tag: 4,
+        name: "manager",
+        text: LocalizedStringResource("Chromium Extension Manager")
+    )
+    static let shortcuts = ExtensionSettingsLabel(
+        tag: 5,
+        name: "shortcuts",
+        text: LocalizedStringResource("Shortcuts…")
+    )
+    static let copy = ExtensionSettingsLabel(
+        tag: 6,
+        name: "copy",
+        text: LocalizedStringResource("Install a copy in other spaces")
+    )
+    static let permissions = ExtensionSettingsLabel(
+        tag: 7,
+        name: "permissions",
+        text: LocalizedStringResource("Permissions and Website Access")
+    )
+    static let managePermissions = ExtensionSettingsLabel(
+        tag: 8,
+        name: "managePermissions",
+        text: LocalizedStringResource("Manage Permissions in Chromium")
+    )
+    static let options = ExtensionSettingsLabel(
+        tag: 9,
+        name: "options",
+        text: LocalizedStringResource("Extension Settings")
+    )
+    static let remove = ExtensionSettingsLabel(
+        tag: 10,
+        name: "remove",
+        text: LocalizedStringResource("Remove Extension")
+    )
+    static let storeSource = ExtensionSettingsLabel(
+        tag: 11,
+        name: "storeSource",
+        text: LocalizedStringResource("From Chrome Web Store")
+    )
+    static let enabled = ExtensionSettingsLabel(tag: 12, name: "enabled", text: LocalizedStringResource("%@ Enabled"))
+    static let shared = ExtensionSettingsLabel(
+        tag: 13,
+        name: "shared",
+        text: LocalizedStringResource("Shared by %@’s Sub-Spaces.")
+    )
+
+    static let all: [ExtensionSettingsLabel] = [
+        installed,
+        empty,
+        add,
+        store,
+        manager,
+        shortcuts,
+        copy,
+        permissions,
+        managePermissions,
+        options,
+        remove,
+        storeSource,
+        enabled,
+        shared
+    ]
+
+    static func named(_ name: String?) -> ExtensionSettingsLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ExtensionSettingsLabel, rhs: ExtensionSettingsLabel) -> Bool {
         lhs.tag == rhs.tag
     }
 
@@ -33176,6 +33396,13 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let spaceExtensions = SettingsItem(
+        tag: 159,
+        name: "spaceExtensions",
+        title: LocalizedStringResource("Extensions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -33336,7 +33563,8 @@ struct SettingsItem: Hashable, Sendable {
         keepsDownloadRecords,
         systemPermissions,
         spacePrivacyLinks,
-        chosenSpacePrivacy
+        chosenSpacePrivacy,
+        spaceExtensions
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -33931,6 +34159,7 @@ struct SettingsSection: Hashable, Sendable {
     )
     static let spacesPrivacy = SettingsSection(tag: 65, name: "spacesPrivacy", title: LocalizedStringResource("Spaces"))
     static let chosenSpacePrivacy = SettingsSection(tag: 66, name: "chosenSpacePrivacy", title: nil)
+    static let spaceExtensions = SettingsSection(tag: 67, name: "spaceExtensions", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -33999,7 +34228,8 @@ struct SettingsSection: Hashable, Sendable {
         keep,
         systemPermissions,
         spacesPrivacy,
-        chosenSpacePrivacy
+        chosenSpacePrivacy,
+        spaceExtensions
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -34205,6 +34435,7 @@ struct SettingsSurface: Hashable, Sendable {
     static let spaceLock = SettingsSurface(tag: 27, name: "spaceLock")
     static let systemPermissions = SettingsSurface(tag: 28, name: "systemPermissions")
     static let chosenSpacePrivacy = SettingsSurface(tag: 29, name: "chosenSpacePrivacy")
+    static let spaceExtensions = SettingsSurface(tag: 30, name: "spaceExtensions")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -34236,7 +34467,8 @@ struct SettingsSurface: Hashable, Sendable {
         downloadLocation,
         spaceLock,
         systemPermissions,
-        chosenSpacePrivacy
+        chosenSpacePrivacy,
+        spaceExtensions
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -34295,6 +34527,7 @@ protocol SettingsSurfaceVisitor<Result> {
     func spaceLock() -> Result
     func systemPermissions() -> Result
     func chosenSpacePrivacy() -> Result
+    func spaceExtensions() -> Result
 }
 
 extension SettingsSurface {
@@ -34331,6 +34564,7 @@ extension SettingsSurface {
         case Self.spaceLock.tag: visitor.spaceLock()
         case Self.systemPermissions.tag: visitor.systemPermissions()
         case Self.chosenSpacePrivacy.tag: visitor.chosenSpacePrivacy()
+        case Self.spaceExtensions.tag: visitor.spaceExtensions()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }

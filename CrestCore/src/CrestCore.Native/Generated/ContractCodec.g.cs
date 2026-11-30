@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xae, 0xbc, 0x6e, 0x2e, 0x88, 0x5e, 0x6c, 0xb6, 0xf2, 0x4b, 0x0a, 0x54, 0x79, 0x5a, 0xef, 0x4e, 0x21, 0x60, 0xcf, 0x89, 0x9c, 0x27, 0x1e, 0x81, 0xc9, 0xbc, 0xc8, 0x5d, 0x2f, 0x63, 0x09, 0xf7
+        0x4f, 0x7b, 0x76, 0x6b, 0x00, 0xb5, 0xf1, 0xf3, 0x0e, 0x01, 0xad, 0xe5, 0x78, 0x2b, 0xb2, 0x28, 0x34, 0xe2, 0x4f, 0xc8, 0xad, 0xa0, 0x48, 0xa8, 0x4c, 0xf4, 0xf0, 0xc0, 0xe4, 0x28, 0xbd, 0x5c
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -36129,6 +36129,28 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(ExportFormat.All, value));
     }
 
+    public static ExtensionActionLabel ReadExtensionActionLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ExtensionActionLabel.All[reader.ReadEnum(ExtensionActionLabel.All.Count)];
+    }
+
+    public static void WriteExtensionActionLabel(WireWriter writer, ExtensionActionLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(ExtensionActionLabel.All, value));
+    }
+
+    public static ExtensionCopyLabel ReadExtensionCopyLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ExtensionCopyLabel.All[reader.ReadEnum(ExtensionCopyLabel.All.Count)];
+    }
+
+    public static void WriteExtensionCopyLabel(WireWriter writer, ExtensionCopyLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(ExtensionCopyLabel.All, value));
+    }
+
     public static ExtensionInstallFailure ReadExtensionInstallFailure(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return ExtensionInstallFailure.All[reader.ReadEnum(ExtensionInstallFailure.All.Count)];
@@ -36171,6 +36193,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(ExtensionReviewLabel.All, value));
+    }
+
+    public static ExtensionSettingsLabel ReadExtensionSettingsLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ExtensionSettingsLabel.All[reader.ReadEnum(ExtensionSettingsLabel.All.Count)];
+    }
+
+    public static void WriteExtensionSettingsLabel(WireWriter writer, ExtensionSettingsLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(ExtensionSettingsLabel.All, value));
     }
 
     public static ExternalLinkDestination ReadExternalLinkDestination(WireReader reader) {

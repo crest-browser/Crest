@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xae, 0xbc, 0x6e, 0x2e, 0x88, 0x5e, 0x6c, 0xb6, 0xf2, 0x4b, 0x0a, 0x54, 0x79, 0x5a, 0xef, 0x4e, 0x21, 0x60, 0xcf, 0x89, 0x9c, 0x27, 0x1e, 0x81, 0xc9, 0xbc, 0xc8, 0x5d, 0x2f, 0x63, 0x09, 0xf7);
+export const fingerprint = Uint8Array.of(0x4f, 0x7b, 0x76, 0x6b, 0x00, 0xb5, 0xf1, 0xf3, 0x0e, 0x01, 0xad, 0xe5, 0x78, 0x2b, 0xb2, 0x28, 0x34, 0xe2, 0x4f, 0xc8, 0xad, 0xa0, 0x48, 0xa8, 0x4c, 0xf4, 0xf0, 0xc0, 0xe4, 0x28, 0xbd, 0x5c);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -4144,6 +4144,52 @@ export const ExportFormat = Object.freeze({
     },
 });
 
+/** A member of the core's `ExtensionActionLabel`. Its wire tag is its index in `all`. */
+export interface ExtensionActionLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const ExtensionActionLabel_NeedsPage: ExtensionActionLabel = Object.freeze({ tag: 0, name: "needsPage", text: "This extension action needs an open page." });
+const ExtensionActionLabel_AllExtensions: ExtensionActionLabel = Object.freeze({ tag: 1, name: "allExtensions", text: "All Extensions" });
+export const ExtensionActionLabel = Object.freeze({
+    needsPage: ExtensionActionLabel_NeedsPage,
+    allExtensions: ExtensionActionLabel_AllExtensions,
+    all: [ExtensionActionLabel_NeedsPage, ExtensionActionLabel_AllExtensions] as readonly ExtensionActionLabel[],
+    named(name: string | null | undefined): ExtensionActionLabel | undefined {
+        return ExtensionActionLabel.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `ExtensionCopyLabel`. Its wire tag is its index in `all`. */
+export interface ExtensionCopyLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const ExtensionCopyLabel_Title: ExtensionCopyLabel = Object.freeze({ tag: 0, name: "title", text: "Install a Copy in Other Spaces" });
+const ExtensionCopyLabel_DataNote: ExtensionCopyLabel = Object.freeze({ tag: 1, name: "dataNote", text: "Each Space keeps its own extension data; existing data is not copied. Review the verified package and permissions before installing." });
+const ExtensionCopyLabel_Review: ExtensionCopyLabel = Object.freeze({ tag: 2, name: "review", text: "Review Installation" });
+const ExtensionCopyLabel_Unavailable: ExtensionCopyLabel = Object.freeze({ tag: 3, name: "unavailable", text: "No other Spaces are available. Unlock a Space to include it; Spaces that already have this extension are excluded." });
+const ExtensionCopyLabel_Selected: ExtensionCopyLabel = Object.freeze({ tag: 4, name: "selected", text: "%@ of %@ selected" });
+const ExtensionCopyLabel_SelectAll: ExtensionCopyLabel = Object.freeze({ tag: 5, name: "selectAll", text: "Select All" });
+const ExtensionCopyLabel_DeselectAll: ExtensionCopyLabel = Object.freeze({ tag: 6, name: "deselectAll", text: "Deselect All" });
+export const ExtensionCopyLabel = Object.freeze({
+    title: ExtensionCopyLabel_Title,
+    dataNote: ExtensionCopyLabel_DataNote,
+    review: ExtensionCopyLabel_Review,
+    unavailable: ExtensionCopyLabel_Unavailable,
+    selected: ExtensionCopyLabel_Selected,
+    selectAll: ExtensionCopyLabel_SelectAll,
+    deselectAll: ExtensionCopyLabel_DeselectAll,
+    all: [ExtensionCopyLabel_Title, ExtensionCopyLabel_DataNote, ExtensionCopyLabel_Review, ExtensionCopyLabel_Unavailable, ExtensionCopyLabel_Selected, ExtensionCopyLabel_SelectAll, ExtensionCopyLabel_DeselectAll] as readonly ExtensionCopyLabel[],
+    named(name: string | null | undefined): ExtensionCopyLabel | undefined {
+        return ExtensionCopyLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `ExtensionInstallFailure`. Its wire tag is its index in `all`. */
 export interface ExtensionInstallFailure {
     readonly tag: number;
@@ -4268,6 +4314,48 @@ export const ExtensionReviewLabel = Object.freeze({
     all: [ExtensionReviewLabel_AddExtension, ExtensionReviewLabel_InstallIn, ExtensionReviewLabel_NamedSpace, ExtensionReviewLabel_Version, ExtensionReviewLabel_ReviewAccess, ExtensionReviewLabel_ChooseCopies, ExtensionReviewLabel_InstallExtension, ExtensionReviewLabel_Extension, ExtensionReviewLabel_Caution, ExtensionReviewLabel_AccessHeading, ExtensionReviewLabel_NoAccess, ExtensionReviewLabel_Withhold, ExtensionReviewLabel_Downloading, ExtensionReviewLabel_Preparing] as readonly ExtensionReviewLabel[],
     named(name: string | null | undefined): ExtensionReviewLabel | undefined {
         return ExtensionReviewLabel.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `ExtensionSettingsLabel`. Its wire tag is its index in `all`. */
+export interface ExtensionSettingsLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const ExtensionSettingsLabel_Installed: ExtensionSettingsLabel = Object.freeze({ tag: 0, name: "installed", text: "Installed" });
+const ExtensionSettingsLabel_Empty: ExtensionSettingsLabel = Object.freeze({ tag: 1, name: "empty", text: "No extensions" });
+const ExtensionSettingsLabel_Add: ExtensionSettingsLabel = Object.freeze({ tag: 2, name: "add", text: "Add extensions" });
+const ExtensionSettingsLabel_Store: ExtensionSettingsLabel = Object.freeze({ tag: 3, name: "store", text: "Open Chrome Web Store" });
+const ExtensionSettingsLabel_Manager: ExtensionSettingsLabel = Object.freeze({ tag: 4, name: "manager", text: "Chromium Extension Manager" });
+const ExtensionSettingsLabel_Shortcuts: ExtensionSettingsLabel = Object.freeze({ tag: 5, name: "shortcuts", text: "Shortcuts…" });
+const ExtensionSettingsLabel_Copy: ExtensionSettingsLabel = Object.freeze({ tag: 6, name: "copy", text: "Install a copy in other spaces" });
+const ExtensionSettingsLabel_Permissions: ExtensionSettingsLabel = Object.freeze({ tag: 7, name: "permissions", text: "Permissions and Website Access" });
+const ExtensionSettingsLabel_ManagePermissions: ExtensionSettingsLabel = Object.freeze({ tag: 8, name: "managePermissions", text: "Manage Permissions in Chromium" });
+const ExtensionSettingsLabel_Options: ExtensionSettingsLabel = Object.freeze({ tag: 9, name: "options", text: "Extension Settings" });
+const ExtensionSettingsLabel_Remove: ExtensionSettingsLabel = Object.freeze({ tag: 10, name: "remove", text: "Remove Extension" });
+const ExtensionSettingsLabel_StoreSource: ExtensionSettingsLabel = Object.freeze({ tag: 11, name: "storeSource", text: "From Chrome Web Store" });
+const ExtensionSettingsLabel_Enabled: ExtensionSettingsLabel = Object.freeze({ tag: 12, name: "enabled", text: "%@ Enabled" });
+const ExtensionSettingsLabel_Shared: ExtensionSettingsLabel = Object.freeze({ tag: 13, name: "shared", text: "Shared by %@’s Sub-Spaces." });
+export const ExtensionSettingsLabel = Object.freeze({
+    installed: ExtensionSettingsLabel_Installed,
+    empty: ExtensionSettingsLabel_Empty,
+    add: ExtensionSettingsLabel_Add,
+    store: ExtensionSettingsLabel_Store,
+    manager: ExtensionSettingsLabel_Manager,
+    shortcuts: ExtensionSettingsLabel_Shortcuts,
+    copy: ExtensionSettingsLabel_Copy,
+    permissions: ExtensionSettingsLabel_Permissions,
+    managePermissions: ExtensionSettingsLabel_ManagePermissions,
+    options: ExtensionSettingsLabel_Options,
+    remove: ExtensionSettingsLabel_Remove,
+    storeSource: ExtensionSettingsLabel_StoreSource,
+    enabled: ExtensionSettingsLabel_Enabled,
+    shared: ExtensionSettingsLabel_Shared,
+    all: [ExtensionSettingsLabel_Installed, ExtensionSettingsLabel_Empty, ExtensionSettingsLabel_Add, ExtensionSettingsLabel_Store, ExtensionSettingsLabel_Manager, ExtensionSettingsLabel_Shortcuts, ExtensionSettingsLabel_Copy, ExtensionSettingsLabel_Permissions, ExtensionSettingsLabel_ManagePermissions, ExtensionSettingsLabel_Options, ExtensionSettingsLabel_Remove, ExtensionSettingsLabel_StoreSource, ExtensionSettingsLabel_Enabled, ExtensionSettingsLabel_Shared] as readonly ExtensionSettingsLabel[],
+    named(name: string | null | undefined): ExtensionSettingsLabel | undefined {
+        return ExtensionSettingsLabel.all.find(member => member.name === name);
     },
 });
 
@@ -6824,6 +6912,7 @@ const SettingsItem_KeepsDownloadRecords: SettingsItem = Object.freeze({ tag: 155
 const SettingsItem_SystemPermissions: SettingsItem = Object.freeze({ tag: 156, name: "systemPermissions", title: "System permissions", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_SpacePrivacyLinks: SettingsItem = Object.freeze({ tag: 157, name: "spacePrivacyLinks", title: "Spaces", subtitle: null, accessibilityIdentifier: null });
 const SettingsItem_ChosenSpacePrivacy: SettingsItem = Object.freeze({ tag: 158, name: "chosenSpacePrivacy", title: "Space", subtitle: null, accessibilityIdentifier: null });
+const SettingsItem_SpaceExtensions: SettingsItem = Object.freeze({ tag: 159, name: "spaceExtensions", title: "Extensions", subtitle: null, accessibilityIdentifier: null });
 export const SettingsItem = Object.freeze({
     defaultBrowser: SettingsItem_DefaultBrowser,
     startupBehavior: SettingsItem_StartupBehavior,
@@ -6984,7 +7073,8 @@ export const SettingsItem = Object.freeze({
     systemPermissions: SettingsItem_SystemPermissions,
     spacePrivacyLinks: SettingsItem_SpacePrivacyLinks,
     chosenSpacePrivacy: SettingsItem_ChosenSpacePrivacy,
-    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders, SettingsItem_SpaceSearch, SettingsItem_SpaceSearchSuggestions, SettingsItem_CurrentTabCleanup, SettingsItem_ArchiveCurrentTabsNow, SettingsItem_SpaceAutofill, SettingsItem_SeparatePinnedTabs, SettingsItem_AsksWhereToSaveDownloads, SettingsItem_DownloadLocation, SettingsItem_SpaceLock, SettingsItem_KeepsHistory, SettingsItem_KeepsArchivedTabs, SettingsItem_KeepsDownloadRecords, SettingsItem_SystemPermissions, SettingsItem_SpacePrivacyLinks, SettingsItem_ChosenSpacePrivacy] as readonly SettingsItem[],
+    spaceExtensions: SettingsItem_SpaceExtensions,
+    all: [SettingsItem_DefaultBrowser, SettingsItem_StartupBehavior, SettingsItem_StartsOnNewTab, SettingsItem_DefaultSpace, SettingsItem_AllowsFloatingSidebar, SettingsItem_OffersTranslation, SettingsItem_AutomaticallyTranslates, SettingsItem_TranslationLanguages, SettingsItem_ChecksSpelling, SettingsItem_PictureInPicturePreview, SettingsItem_ShowsPictureInPictureBorder, SettingsItem_UsesSquarePictureInPictureCorners, SettingsItem_AutomaticallyEntersPictureInPicture, SettingsItem_FloatsVideoOnAppSwitch, SettingsItem_FloatsVideoOnDesktopSwitch, SettingsItem_FloatsMutedVideo, SettingsItem_RedocksVideoOnFocus, SettingsItem_AutomaticallyShowsDeveloperToolbar, SettingsItem_ConfirmsQuit, SettingsItem_FocusesNewTabs, SettingsItem_FollowsMovedTabs, SettingsItem_NewTabPosition, SettingsItem_NewTabsJoinFolder, SettingsItem_PinnedTabClose, SettingsItem_SavedTabClose, SettingsItem_UnloadedSavedTabsStay, SettingsItem_SavedTabFaviconReturnsToSavedUrl, SettingsItem_SplitFocusFollowsMouse, SettingsItem_ShowsRecentTabs, SettingsItem_TabTidying, SettingsItem_SidebarWidgets, SettingsItem_ExternalLinkDestination, SettingsItem_ExternalLinkSpace, SettingsItem_QuickWindowArchivePolicy, SettingsItem_RemembersSpaceBySite, SettingsItem_OpensPeekAutomatically, SettingsItem_PeekModifier, SettingsItem_DragsLinksToPeek, SettingsItem_DimsPageBehindPeek, SettingsItem_PeekSize, SettingsItem_PeekOpenLength, SettingsItem_TestPeek, SettingsItem_LinkRoutes, SettingsItem_AppIdentity, SettingsItem_SoftwareUpdates, SettingsItem_ReleaseNotes, SettingsItem_ShareFeedback, SettingsItem_ReportIssue, SettingsItem_ViewRoadmap, SettingsItem_RerunOnboarding, SettingsItem_ReviewAndCustomizeSetup, SettingsItem_ImportFromAnotherBrowser, SettingsItem_FeatureFlags, SettingsItem_DataPortability, SettingsItem_DefaultSearch, SettingsItem_PrivateSearch, SettingsItem_SearchSuggestions, SettingsItem_TabToSearchProviders, SettingsItem_SpaceToSearchProviders, SettingsItem_ResultsLayout, SettingsItem_ShowsTopHit, SettingsItem_PrefersOpenTabs, SettingsItem_ShowsMatchReasons, SettingsItem_PaletteSections, SettingsItem_ResetPaletteSectionOrder, SettingsItem_ShowsSettingsPages, SettingsItem_ShowsScopeFilters, SettingsItem_ShowsCalculator, SettingsItem_ShowsPasteAndGo, SettingsItem_PrefersSitesOverSearch, SettingsItem_CompletesInline, SettingsItem_LearnsChoices, SettingsItem_ClearLearnedChoices, SettingsItem_SearchProviders, SettingsItem_ContentBlockingLevel, SettingsItem_AdsAndTrackersFilterLists, SettingsItem_RegionalFilterLists, SettingsItem_AnnoyancesFilterLists, SettingsItem_FilterListUpdates, SettingsItem_CustomFilterLists, SettingsItem_CustomFilters, SettingsItem_BlockingSites, SettingsItem_Shortcuts, SettingsItem_BackgroundTabActivity, SettingsItem_AllowsHighFrameRate, SettingsItem_EngineFeatureFlags, SettingsItem_LookAndFeelPreview, SettingsItem_AddressBarPlacement, SettingsItem_SpaceIconDisplay, SettingsItem_SidebarOnRight, SettingsItem_FollowsSpaceAccent, SettingsItem_AppearanceMode, SettingsItem_AnimatesSpacePages, SettingsItem_SidebarRevealDelay, SettingsItem_SidebarSlideLength, SettingsItem_RevealsSidebarInFullScreen, SettingsItem_RevealsSidebarOnSpaceShortcut, SettingsItem_DefaultPageZoom, SettingsItem_CornerRadius, SettingsItem_TabSize, SettingsItem_SidebarSpacing, SettingsItem_PinLayout, SettingsItem_UsesWebsitePinColor, SettingsItem_DimsUnloadedTabs, SettingsItem_TabStatusStyle, SettingsItem_AddressDisplay, SettingsItem_TintsPaletteWithSpaceAccent, SettingsItem_ShowsCopyUrlButton, SettingsItem_CleansCopiedLinks, SettingsItem_FoldersIconOnly, SettingsItem_FoldersShowTabCounts, SettingsItem_GroupsShowTabCounts, SettingsItem_PreviewsTabsOnHover, SettingsItem_PreviewsFoldersOnHover, SettingsItem_AppIcon, SettingsItem_MoreCustomization, SettingsItem_ResetLookAndFeel, SettingsItem_FitsSpaceIcons, SettingsItem_SpaceIconScale, SettingsItem_WindowBorderWidth, SettingsItem_SurfaceMaterial, SettingsItem_SurfaceTone, SettingsItem_DarkSpaceDimming, SettingsItem_SidebarRevealWidth, SettingsItem_PinsFillRow, SettingsItem_TabBorders, SettingsItem_OutlinesSelectedTabs, SettingsItem_SelectedTabStyle, SettingsItem_SelectedTabOpacity, SettingsItem_TintsSelectedPins, SettingsItem_PinFill, SettingsItem_PinGlow, SettingsItem_HoverFill, SettingsItem_ShowsAudioVisualizer, SettingsItem_AddressFill, SettingsItem_AddressBorder, SettingsItem_UsesAccentWhenEditing, SettingsItem_AnimatesIntoCommandPalette, SettingsItem_FoldersTintTitle, SettingsItem_FoldersAlwaysVisible, SettingsItem_FoldersShowBorders, SettingsItem_GroupsTintTitle, SettingsItem_GroupsAlwaysVisible, SettingsItem_GroupsShowBorders, SettingsItem_SpaceSearch, SettingsItem_SpaceSearchSuggestions, SettingsItem_CurrentTabCleanup, SettingsItem_ArchiveCurrentTabsNow, SettingsItem_SpaceAutofill, SettingsItem_SeparatePinnedTabs, SettingsItem_AsksWhereToSaveDownloads, SettingsItem_DownloadLocation, SettingsItem_SpaceLock, SettingsItem_KeepsHistory, SettingsItem_KeepsArchivedTabs, SettingsItem_KeepsDownloadRecords, SettingsItem_SystemPermissions, SettingsItem_SpacePrivacyLinks, SettingsItem_ChosenSpacePrivacy, SettingsItem_SpaceExtensions] as readonly SettingsItem[],
     named(name: string | null | undefined): SettingsItem | undefined {
         return SettingsItem.all.find(member => member.name === name);
     },
@@ -7236,6 +7326,7 @@ const SettingsSection_Keep: SettingsSection = Object.freeze({ tag: 63, name: "ke
 const SettingsSection_SystemPermissions: SettingsSection = Object.freeze({ tag: 64, name: "systemPermissions", title: "System permissions" });
 const SettingsSection_SpacesPrivacy: SettingsSection = Object.freeze({ tag: 65, name: "spacesPrivacy", title: "Spaces" });
 const SettingsSection_ChosenSpacePrivacy: SettingsSection = Object.freeze({ tag: 66, name: "chosenSpacePrivacy", title: null });
+const SettingsSection_SpaceExtensions: SettingsSection = Object.freeze({ tag: 67, name: "spaceExtensions", title: null });
 export const SettingsSection = Object.freeze({
     defaultBrowser: SettingsSection_DefaultBrowser,
     startup: SettingsSection_Startup,
@@ -7304,7 +7395,8 @@ export const SettingsSection = Object.freeze({
     systemPermissions: SettingsSection_SystemPermissions,
     spacesPrivacy: SettingsSection_SpacesPrivacy,
     chosenSpacePrivacy: SettingsSection_ChosenSpacePrivacy,
-    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets, SettingsSection_ExternalLinks, SettingsSection_QuickWindow, SettingsSection_Peek, SettingsSection_Routing, SettingsSection_AppIdentity, SettingsSection_SoftwareUpdates, SettingsSection_ReleaseNotes, SettingsSection_CommunityAndSupport, SettingsSection_Setup, SettingsSection_FeatureFlags, SettingsSection_ImportAndExport, SettingsSection_Search, SettingsSection_Results, SettingsSection_PaletteSections, SettingsSection_AlsoShow, SettingsSection_Typing, SettingsSection_SearchProviders, SettingsSection_ContentBlockingLevel, SettingsSection_AdsAndTrackers, SettingsSection_RegionalFilterLists, SettingsSection_AnnoyancesFilterLists, SettingsSection_FilterListUpdates, SettingsSection_CustomFilterLists, SettingsSection_CustomFilters, SettingsSection_BlockingSites, SettingsSection_Shortcuts, SettingsSection_Performance, SettingsSection_EngineFeatureFlags, SettingsSection_LookAndFeelPreview, SettingsSection_AddressBar, SettingsSection_SpaceIcons, SettingsSection_Window, SettingsSection_TabsAndPins, SettingsSection_TabStatus, SettingsSection_AddressField, SettingsSection_Folders, SettingsSection_Groups, SettingsSection_HoverPreviews, SettingsSection_HoldPreviews, SettingsSection_Page, SettingsSection_AppIcon, SettingsSection_MoreCustomization, SettingsSection_LookAndFeelReset, SettingsSection_SpaceBrowsing, SettingsSection_SpaceAutofill, SettingsSection_SpacePinnedTabs, SettingsSection_SpaceDownloads, SettingsSection_SpaceLock, SettingsSection_Keep, SettingsSection_SystemPermissions, SettingsSection_SpacesPrivacy, SettingsSection_ChosenSpacePrivacy] as readonly SettingsSection[],
+    spaceExtensions: SettingsSection_SpaceExtensions,
+    all: [SettingsSection_DefaultBrowser, SettingsSection_Startup, SettingsSection_Sidebar, SettingsSection_Translation, SettingsSection_TranslationLanguages, SettingsSection_Webpages, SettingsSection_PictureInPicture, SettingsSection_Developer, SettingsSection_Quitting, SettingsSection_NewTabs, SettingsSection_PinnedAndSavedTabs, SettingsSection_SplitView, SettingsSection_Switching, SettingsSection_Tidy, SettingsSection_SidebarWidgets, SettingsSection_ExternalLinks, SettingsSection_QuickWindow, SettingsSection_Peek, SettingsSection_Routing, SettingsSection_AppIdentity, SettingsSection_SoftwareUpdates, SettingsSection_ReleaseNotes, SettingsSection_CommunityAndSupport, SettingsSection_Setup, SettingsSection_FeatureFlags, SettingsSection_ImportAndExport, SettingsSection_Search, SettingsSection_Results, SettingsSection_PaletteSections, SettingsSection_AlsoShow, SettingsSection_Typing, SettingsSection_SearchProviders, SettingsSection_ContentBlockingLevel, SettingsSection_AdsAndTrackers, SettingsSection_RegionalFilterLists, SettingsSection_AnnoyancesFilterLists, SettingsSection_FilterListUpdates, SettingsSection_CustomFilterLists, SettingsSection_CustomFilters, SettingsSection_BlockingSites, SettingsSection_Shortcuts, SettingsSection_Performance, SettingsSection_EngineFeatureFlags, SettingsSection_LookAndFeelPreview, SettingsSection_AddressBar, SettingsSection_SpaceIcons, SettingsSection_Window, SettingsSection_TabsAndPins, SettingsSection_TabStatus, SettingsSection_AddressField, SettingsSection_Folders, SettingsSection_Groups, SettingsSection_HoverPreviews, SettingsSection_HoldPreviews, SettingsSection_Page, SettingsSection_AppIcon, SettingsSection_MoreCustomization, SettingsSection_LookAndFeelReset, SettingsSection_SpaceBrowsing, SettingsSection_SpaceAutofill, SettingsSection_SpacePinnedTabs, SettingsSection_SpaceDownloads, SettingsSection_SpaceLock, SettingsSection_Keep, SettingsSection_SystemPermissions, SettingsSection_SpacesPrivacy, SettingsSection_ChosenSpacePrivacy, SettingsSection_SpaceExtensions] as readonly SettingsSection[],
     named(name: string | null | undefined): SettingsSection | undefined {
         return SettingsSection.all.find(member => member.name === name);
     },
@@ -7371,6 +7463,7 @@ const SettingsSurface_DownloadLocation: SettingsSurface = Object.freeze({ tag: 2
 const SettingsSurface_SpaceLock: SettingsSurface = Object.freeze({ tag: 27, name: "spaceLock" });
 const SettingsSurface_SystemPermissions: SettingsSurface = Object.freeze({ tag: 28, name: "systemPermissions" });
 const SettingsSurface_ChosenSpacePrivacy: SettingsSurface = Object.freeze({ tag: 29, name: "chosenSpacePrivacy" });
+const SettingsSurface_SpaceExtensions: SettingsSurface = Object.freeze({ tag: 30, name: "spaceExtensions" });
 export const SettingsSurface = Object.freeze({
     defaultBrowser: SettingsSurface_DefaultBrowser,
     translationLanguages: SettingsSurface_TranslationLanguages,
@@ -7402,7 +7495,8 @@ export const SettingsSurface = Object.freeze({
     spaceLock: SettingsSurface_SpaceLock,
     systemPermissions: SettingsSurface_SystemPermissions,
     chosenSpacePrivacy: SettingsSurface_ChosenSpacePrivacy,
-    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets, SettingsSurface_LinkRoutes, SettingsSurface_AppIdentity, SettingsSurface_SoftwareUpdates, SettingsSurface_ReleaseNotes, SettingsSurface_DataPortability, SettingsSurface_PaletteSections, SettingsSurface_SearchProviders, SettingsSurface_AdsAndTrackersFilterLists, SettingsSurface_RegionalFilterLists, SettingsSurface_AnnoyancesFilterLists, SettingsSurface_FilterListUpdates, SettingsSurface_CustomFilterLists, SettingsSurface_CustomFilters, SettingsSurface_BlockingSites, SettingsSurface_Shortcuts, SettingsSurface_EngineFeatureFlags, SettingsSurface_LookAndFeelPreview, SettingsSurface_AddressBarPlacement, SettingsSurface_SpaceIconDisplay, SettingsSurface_AppearanceAccent, SettingsSurface_AppIcon, SettingsSurface_DownloadLocation, SettingsSurface_SpaceLock, SettingsSurface_SystemPermissions, SettingsSurface_ChosenSpacePrivacy] as readonly SettingsSurface[],
+    spaceExtensions: SettingsSurface_SpaceExtensions,
+    all: [SettingsSurface_DefaultBrowser, SettingsSurface_TranslationLanguages, SettingsSurface_PictureInPicturePreview, SettingsSurface_TabTidying, SettingsSurface_SidebarWidgets, SettingsSurface_LinkRoutes, SettingsSurface_AppIdentity, SettingsSurface_SoftwareUpdates, SettingsSurface_ReleaseNotes, SettingsSurface_DataPortability, SettingsSurface_PaletteSections, SettingsSurface_SearchProviders, SettingsSurface_AdsAndTrackersFilterLists, SettingsSurface_RegionalFilterLists, SettingsSurface_AnnoyancesFilterLists, SettingsSurface_FilterListUpdates, SettingsSurface_CustomFilterLists, SettingsSurface_CustomFilters, SettingsSurface_BlockingSites, SettingsSurface_Shortcuts, SettingsSurface_EngineFeatureFlags, SettingsSurface_LookAndFeelPreview, SettingsSurface_AddressBarPlacement, SettingsSurface_SpaceIconDisplay, SettingsSurface_AppearanceAccent, SettingsSurface_AppIcon, SettingsSurface_DownloadLocation, SettingsSurface_SpaceLock, SettingsSurface_SystemPermissions, SettingsSurface_ChosenSpacePrivacy, SettingsSurface_SpaceExtensions] as readonly SettingsSurface[],
     named(name: string | null | undefined): SettingsSurface | undefined {
         return SettingsSurface.all.find(member => member.name === name);
     },
@@ -7440,6 +7534,7 @@ export interface SettingsSurfaceVisitor<T> {
     spaceLock(): T;
     systemPermissions(): T;
     chosenSpacePrivacy(): T;
+    spaceExtensions(): T;
 }
 const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>) => T)[] = Object.freeze([
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.defaultBrowser(),
@@ -7472,6 +7567,7 @@ const settingsSurfaceVisitors: readonly (<T>(visitor: SettingsSurfaceVisitor<T>)
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.spaceLock(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.systemPermissions(),
     <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.chosenSpacePrivacy(),
+    <T>(visitor: SettingsSurfaceVisitor<T>): T => visitor.spaceExtensions(),
 ]);
 /** Forwards `value` to the matching method on `visitor`. */
 export function visitSettingsSurface<T>(value: SettingsSurface, visitor: SettingsSurfaceVisitor<T>): T {
@@ -53176,6 +53272,20 @@ export function writeExportFormat(writer: WireWriter, value: ExportFormat): void
     writer.writeEnum(value.tag);
 }
 
+export function readExtensionActionLabel(reader: WireReader): ExtensionActionLabel {
+    return ExtensionActionLabel.all[reader.readEnum(ExtensionActionLabel.all.length)]!;
+}
+export function writeExtensionActionLabel(writer: WireWriter, value: ExtensionActionLabel): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readExtensionCopyLabel(reader: WireReader): ExtensionCopyLabel {
+    return ExtensionCopyLabel.all[reader.readEnum(ExtensionCopyLabel.all.length)]!;
+}
+export function writeExtensionCopyLabel(writer: WireWriter, value: ExtensionCopyLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readExtensionInstallFailure(reader: WireReader): ExtensionInstallFailure {
     return ExtensionInstallFailure.all[reader.readEnum(ExtensionInstallFailure.all.length)]!;
 }
@@ -53201,6 +53311,13 @@ export function readExtensionReviewLabel(reader: WireReader): ExtensionReviewLab
     return ExtensionReviewLabel.all[reader.readEnum(ExtensionReviewLabel.all.length)]!;
 }
 export function writeExtensionReviewLabel(writer: WireWriter, value: ExtensionReviewLabel): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readExtensionSettingsLabel(reader: WireReader): ExtensionSettingsLabel {
+    return ExtensionSettingsLabel.all[reader.readEnum(ExtensionSettingsLabel.all.length)]!;
+}
+export function writeExtensionSettingsLabel(writer: WireWriter, value: ExtensionSettingsLabel): void {
     writer.writeEnum(value.tag);
 }
 

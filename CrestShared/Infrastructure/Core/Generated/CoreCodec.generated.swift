@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xae, 0xbc, 0x6e, 0x2e, 0x88, 0x5e, 0x6c, 0xb6, 0xf2, 0x4b, 0x0a, 0x54, 0x79, 0x5a, 0xef, 0x4e, 0x21, 0x60, 0xcf, 0x89, 0x9c, 0x27, 0x1e, 0x81, 0xc9, 0xbc, 0xc8, 0x5d, 0x2f, 0x63, 0x09, 0xf7
+        0x4f, 0x7b, 0x76, 0x6b, 0x00, 0xb5, 0xf1, 0xf3, 0x0e, 0x01, 0xad, 0xe5, 0x78, 0x2b, 0xb2, 0x28, 0x34, 0xe2, 0x4f, 0xc8, 0xad, 0xa0, 0x48, 0xa8, 0x4c, 0xf4, 0xf0, 0xc0, 0xe4, 0x28, 0xbd, 0x5c
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -40692,6 +40692,34 @@ extension ExportFormat {
     }
 }
 
+extension ExtensionActionLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ExtensionActionLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension ExtensionCopyLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ExtensionCopyLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension ExtensionInstallFailure {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -40739,6 +40767,20 @@ extension ExtensionReviewLabel {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown ExtensionReviewLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension ExtensionSettingsLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ExtensionSettingsLabel \(tag)")
         }
         self = Self.all[tag]
     }
