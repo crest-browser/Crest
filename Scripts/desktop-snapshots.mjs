@@ -4866,6 +4866,20 @@ class SceneCatalog {
                 await gone(page, ".site-control-panel");
                 await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
             }),
+            ...this.promptScenePair("prompt-permission-long-origin", ".site-control-panel", async (page) => {
+                const child = `${"long-camera-frame.".repeat(18)}capture.example`;
+                permissionId = await raise(page, "cameraAndMicrophone", host, child);
+                await page.waitForCondition(
+                    `document.querySelector(".site-permission-detail")?.textContent.trim() ===
+                        ${JSON.stringify(`https://${child}:8443, inside https://${host}`)}`,
+                    5000,
+                    "the full child origin and its embedding site",
+                );
+            }),
+            new Scene("prompt-permission-long-origin-withdrawn", ColorScheme.light, async (page) => {
+                await withdrawPermission(page);
+                await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
+            }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
             ...this.promptExtensionScenes(url),

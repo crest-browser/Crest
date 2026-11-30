@@ -301,15 +301,31 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     }
 
     /** Reports a camera request from the top frame or a different origin inside it. */
-    public async camera(pageId: string, topHost: string, requestHost: string): Promise<string> {
+    public camera(pageId: string, topHost: string, requestHost: string): Promise<string> {
+        return this.permission(pageId, topHost, requestHost, SitePermission.camera, 443);
+    }
+
+    /** Reports the longest question Windows offers, from a long child origin with its own port. */
+    public cameraAndMicrophone(pageId: string, topHost: string, requestHost: string): Promise<string> {
+        return this.permission(pageId, topHost, requestHost, SitePermission.cameraAndMicrophone, 8443);
+    }
+
+    /** Reports the request as the engine supplies it, from inside the top-level origin. */
+    private async permission(
+        pageId: string,
+        topHost: string,
+        requestHost: string,
+        permission: SitePermission,
+        port: number,
+    ): Promise<string> {
         const promptId = crypto.randomUUID();
         await this.registered.report(
             PermissionRequested({
                 promptId,
                 pageId,
                 question: {
-                    permission: SitePermission.camera,
-                    origin: { scheme: "https", host: requestHost, port: 443 },
+                    permission,
+                    origin: { scheme: "https", host: requestHost, port },
                     topLevelOrigin: { scheme: "https", host: topHost, port: 443 },
                 },
             }),

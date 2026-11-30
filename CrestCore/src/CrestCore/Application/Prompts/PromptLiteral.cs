@@ -75,9 +75,15 @@ internal sealed class PromptLiteral {
     /// The name of a Space offered as a copy destination.
     public static readonly PromptLiteral SpaceName = new(name: "spaceName", limit: 100, keepsLineBreaks: false, keepsEnd: false);
 
+    /// The whole origin the Windows permission panel wraps. The three
+    /// characters in "://" and the six in the longest port suffix fit as well.
+    public static readonly PromptLiteral FullPermissionOrigin = new(name: "fullPermissionOrigin",
+        limit: SiteOrigin.MaximumSchemeLength + 3 + SiteOrigin.MaximumHostLength + 6,
+        keepsLineBreaks: false, keepsEnd: true);
+
     /// Every kind of value a question shows.
     public static IReadOnlyList<PromptLiteral> All { get; } =
-        [Message, FieldText, Realm, Host, Origin, Filename, ExtensionName, ExtensionSummary, ExtensionVersion, Permission, SpaceName];
+        [Message, FieldText, Realm, Host, Origin, Filename, ExtensionName, ExtensionSummary, ExtensionVersion, Permission, SpaceName, FullPermissionOrigin];
 
     #endregion
 

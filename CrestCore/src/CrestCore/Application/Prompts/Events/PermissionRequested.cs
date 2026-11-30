@@ -34,10 +34,11 @@ public sealed record PermissionRequested(Guid PromptId, Guid PageId, PermissionQ
     /// assistive technologies and neither pressed by Return or Escape; and the
     /// choice to remember the answer in the Space, which starts chosen.
     private PromptSurface Request(PromptContext context) {
-        var site = PromptLiteral.Origin.Text(Question.Origin.DisplayName);
+        var origin = context.Platform.ShowsFullPermissionOrigins ? PromptLiteral.FullPermissionOrigin : PromptLiteral.Origin;
+        var site = origin.Text(Question.Origin.DisplayName);
         var permission = new PromptPermissionTitleText(Question.Permission);
         PromptText detail = Question.Origin == Question.TopLevelOrigin
-            ? site : PromptLabel.PermissionFrame.Pairing(site, PromptLiteral.Origin.Text(Question.TopLevelOrigin.DisplayName));
+            ? site : PromptLabel.PermissionFrame.Pairing(site, origin.Text(Question.TopLevelOrigin.DisplayName));
         var dismissal = context.Platform.DescribesPermissionDismissal
             ? context.Answering(new AnswerPermission(PromptId, Grants: false, Remembers: false)) : null;
         return new AnchoredPermissionPrompt(PageId, new(new PromptPermissionQuestionText(Question.Permission), [detail], [

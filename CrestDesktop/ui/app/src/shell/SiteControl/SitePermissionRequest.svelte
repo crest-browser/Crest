@@ -15,25 +15,29 @@
 
 <div class="site-permission-request" role="group" aria-label={waiting.title} data-prompt-id={waiting.promptId}>
     <div class="site-permission-row">
-        <SymbolIcon name={waiting.symbol} size={13} />
-        <span class="site-permission-words">
-            <span class="site-permission-title">{waiting.title}</span>
-            {#each waiting.details as detail, index (index)}
-                <span class="site-permission-detail">{detail}</span>
+        <div class="site-permission-copy">
+            <SymbolIcon name={waiting.symbol} size={13} />
+            <span class="site-permission-words">
+                <span class="site-permission-title">{waiting.title}</span>
+                {#each waiting.details as detail, index (index)}
+                    <span class="site-permission-detail">{detail}</span>
+                {/each}
+            </span>
+        </div>
+        <div class="site-permission-actions">
+            {#each waiting.buttons as button, index (index)}
+                <button
+                    type="button"
+                    class={["setup-button", "site-permission-answer", button.isProminent && "primary"]}
+                    aria-label={button.accessibilityTitle ?? undefined}
+                    onpointerdown={(event) => waiting.beginPress(event)}
+                    onpointerup={(event) => waiting.finishPress(event, button)}
+                    onpointercancel={() => waiting.cancelPress()}
+                >
+                    {button.title}
+                </button>
             {/each}
-        </span>
-        {#each waiting.buttons as button, index (index)}
-            <button
-                type="button"
-                class={["setup-button", "site-permission-answer", button.isProminent && "primary"]}
-                aria-label={button.accessibilityTitle ?? undefined}
-                onpointerdown={(event) => waiting.beginPress(event)}
-                onpointerup={(event) => waiting.finishPress(event, button)}
-                onpointercancel={() => waiting.cancelPress()}
-            >
-                {button.title}
-            </button>
-        {/each}
+        </div>
     </div>
     <label class="site-permission-remember">
         <input type="checkbox" bind:checked={waiting.choice.remembers} />
@@ -54,35 +58,38 @@
 
     .site-permission-row {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: calc(var(--crest-space-small) + 1px);
+        gap: 5px calc(var(--crest-space-small) + 1px);
         color: var(--prompt-ink-secondary);
+    }
+
+    .site-permission-copy {
+        display: grid;
+        grid-template-columns: 13px minmax(0, 1fr);
+        align-items: start;
+        gap: calc(var(--crest-space-small) + 1px);
+        flex: 1 0 max-content;
+        max-width: 100%;
     }
 
     .site-permission-words {
         display: flex;
-        flex: 1;
         flex-direction: column;
         gap: 1px;
-        min-width: 0;
+        overflow-wrap: anywhere;
     }
 
     .site-permission-title {
-        overflow: hidden;
         color: var(--prompt-ink);
         font-weight: 600;
-        text-overflow: ellipsis;
-        white-space: nowrap;
     }
 
-    .site-permission-detail {
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-    }
-
-    .site-permission-row .site-permission-answer {
+    .site-permission-actions {
+        display: flex;
         flex: none;
+        gap: calc(var(--crest-space-small) + 1px);
+        margin-inline-start: auto;
     }
 
     .site-permission-remember {

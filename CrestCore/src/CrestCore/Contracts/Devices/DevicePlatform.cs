@@ -105,6 +105,7 @@ public sealed class DevicePlatform {
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
         describesPermissionDismissal: false,
+        showsFullPermissionOrigins: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
@@ -214,6 +215,7 @@ public sealed class DevicePlatform {
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
         describesPermissionDismissal: false,
+        showsFullPermissionOrigins: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
@@ -321,6 +323,7 @@ public sealed class DevicePlatform {
         keepsEndedExtensionReviews: true,
         listsExtensionReviewsAcrossSpaces: true,
         describesPermissionDismissal: true,
+        showsFullPermissionOrigins: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
@@ -898,6 +901,11 @@ public sealed class DevicePlatform {
     /// platforms, whose own presenters handle this. The core's own rule.
     internal bool DescribesPermissionDismissal { get; }
 
+    /// Whether the waiting permission shows the whole, cleaned origin within
+    /// SiteOrigin's bounds. True on Windows, whose panel wraps the address.
+    /// Apple presentations keep their own formatting. The core's own rule.
+    internal bool ShowsFullPermissionOrigins { get; }
+
     #endregion
 
     #region Constructors
@@ -932,6 +940,7 @@ public sealed class DevicePlatform {
         bool answersPromptsOnlyThroughWindows, bool requiresDownloadDestinationFilename,
         bool answersDownloadDestinationsAcrossSpaces, bool requiresOwningWindowToCancelPromptedDownloads,
         bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces, bool describesPermissionDismissal,
+        bool showsFullPermissionOrigins,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -1037,6 +1046,7 @@ public sealed class DevicePlatform {
         KeepsEndedExtensionReviews = keepsEndedExtensionReviews;
         ListsExtensionReviewsAcrossSpaces = listsExtensionReviewsAcrossSpaces;
         DescribesPermissionDismissal = describesPermissionDismissal;
+        ShowsFullPermissionOrigins = showsFullPermissionOrigins;
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;
