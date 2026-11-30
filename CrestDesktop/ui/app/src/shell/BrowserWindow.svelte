@@ -1,35 +1,7 @@
-<script lang="ts" module>
-    import { type PageState, type SpaceState, TabPlacement, TabSurface } from "@crest/contracts";
-
-    /** The cards of a window that shows no Space yet. */
-
-    /**
-     * The pinned tab each Space shows in this window, for the Spaces that show
-     * one rather than another tab or a Start Page on entry, as the Mac's page
-     * area counts them: neighbours in a group that show the same one share a place.
-     */
-    function shownPins(
-        spaces: readonly SpaceState[],
-        shownSpaceId: string,
-        shownTabs: ReadonlyMap<string, string>,
-        pages: readonly PageState[],
-    ): Map<string, string> {
-        const pins = new Map<string, string>();
-        for (const space of spaces) {
-            const tabId = shownTabs.get(space.id);
-            const tab = tabId ? space.tabs.find((candidate) => candidate.id === tabId) : undefined;
-            if (!tabId || tab?.placement !== TabPlacement.pinned) continue;
-            const opensStartPage = tab.surface === TabSurface.webPage && !pages.some((page) => page.tabId === tabId);
-            if (space.id === shownSpaceId || !opensStartPage) pins.set(space.id, tabId);
-        }
-        return pins;
-    }
-</script>
-
 <script lang="ts">
     import { tick, untrack } from "svelte";
 
-    import { PagePresentation, readEnginePresentation, ShowStartPage, ShowTab, WireReader } from "@crest/contracts";
+    import { type PageState, readEnginePresentation, ShowTab, type SpaceState, WireReader } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
@@ -37,24 +9,20 @@
     import { Browsing } from "../browsing";
     import { Downloads } from "../Downloads.svelte";
     import { extensions } from "../extensions";
-    import { ExternalOpening } from "../ExternalOpening";
     import { presentationPickup } from "../motion";
     import { CommandPalette } from "../palette/CommandPalette";
     import { WindowSettings } from "../settings/WindowSettings";
     import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
     import { pageStills } from "../spaces/PageStills";
-    import { isLocked } from "../spaces/space-access";
-    import { spacePager } from "../spaces/space-pager";
     import { spaceAccess } from "../spaces/SpaceAccess";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
-    import { SpaceNavigation } from "../spaces/SpaceNavigation";
     import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
     import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
     import { TabPictures } from "../switcher/tab-pictures";
-    import { coreState, useCoreVersion } from "../use-core";
+    import { coreState } from "../use-core";
     import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
     import { WindowClipboard } from "../WindowClipboard";
     import { blockedPopups } from "./blocked-popups";
@@ -67,7 +35,6 @@
     import { HostWindow } from "./HostWindow";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
-    import { usePagePresentation } from "./page-presentation.svelte";
     import { focusShownPage } from "./PageCard.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
     import { PageZoom } from "./PageZoom";
@@ -85,7 +52,6 @@
     import SidebarSlot from "./SidebarSlot.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
-    import { SpaceCards } from "./SpaceCards";
     import TitleBar from "./TitleBar.svelte";
     import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
     import { WindowChromeLayout } from "./WindowChromeLayout.svelte";
@@ -95,7 +61,7 @@
     import { WindowFindPages } from "./WindowFindPages.svelte";
     import { WindowPeek } from "./WindowPeek.svelte";
     import { WindowShortcuts } from "./WindowShortcuts.svelte";
-    import { WindowSplitColumns } from "./WindowSplitColumns";
+    import { WindowSpaceState } from "./WindowSpaceState.svelte";
 
     /**
      * One Crest window: the Space's banner behind everything, the sidebar over it
@@ -172,109 +138,16 @@
         extensions,
         clipboard,
     });
-    const window = $derived(coreState(session).windows.get(session.windowId));
-    const workspace = $derived(coreState(session).workspaces.get(session.workspaceId));
-    const spaces = $derived(
-        (workspace?.order ?? []).map((id) => workspace?.spaces.get(id)).filter((space): space is SpaceState => !!space),
+    const projection = new WindowSpaceState(
+        {
+            get session() {
+                return session;
+            },
+        },
+        opened,
+        contents,
+        spaceQuestions,
     );
-    const space = $derived(window ? workspace?.spaces.get(window.shownSpaceId) : undefined);
-    const shownSpaceId = $derived(space?.id ?? null);
-    const shownTabId = $derived(
-        window?.shownTabs.find((shown) => shown.spaceId === window.shownSpaceId)?.tabId ?? null,
-    );
-    const shownTabs = $derived(
-        new Map(
-            (window?.shownTabs ?? []).flatMap((shown) => (shown.tabId ? [[shown.spaceId, shown.tabId] as const] : [])),
-        ),
-    );
-    // Links and documents other apps hand Crest open where the core places
-    // them, once the window shows the browser rather than first-run Setup.
-    $effect(() => untrack(() => ExternalOpening.hear(session)));
-
-    // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
-    const spaceIds = $derived(spaces.map((candidate) => candidate.id).join());
-    const spaceNavigation = new SpaceNavigation(opened, spacePager, pageStills);
-    $effect(() => {
-        const ids = spaceIds;
-        const shownId = shownSpaceId;
-        if (shownId === null) return;
-        untrack(() => spacePager.update(ids.split(","), shownId, spaceNavigation));
-    });
-    // A Space whose deletion the last launch began goes now, as the Mac's window carries it on.
-    $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
-    // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
-    $effect(() => untrack(() => spaceAccess.lockWhenCrestInactive(session)));
-    const pages = $derived(
-        [...coreState(session).pages.values()].filter((candidate) => candidate.phase.holdsEnginePage),
-    );
-    const pagesByTab = $derived(
-        new Map(pages.flatMap((candidate) => (candidate.tabId ? [[candidate.tabId, candidate.id] as const] : []))),
-    );
-    const page = $derived(pages.find((candidate) => candidate.tabId === shownTabId) ?? null);
-    const opening = new Set<string>();
-    const tab = $derived(space?.tabs.find((candidate) => candidate.id === shownTabId));
-
-    // What the page card shows is the core's answer for the shown tab. A tab
-    // whose surface is a page and that has none restores itself, as the Mac's
-    // window restores the tab it shows.
-    const presentation = usePagePresentation(
-        untrack(() => session.core),
-        () => ({
-            surface: tab?.surface ?? null,
-            hasPage: page !== null,
-            hasNavigationFailure: !!page?.live.failure,
-            hasProcessFailure: false,
-            restoresUnloaded: true,
-        }),
-    );
-    const showsStartPage = $derived(presentation.current === PagePresentation.startPage);
-
-    // Entering a Space shows the pages it holds, but does not open its
-    // remembered unloaded tab on the person's behalf: the window shows a Start
-    // Page there instead, as the Mac's does. The tab the session remembers
-    // stays as it was.
-    let enteredSpace: string | null = null;
-    const enteringSpace: { current: string | null } = { current: null };
-    // Only entering another Space asks this.
-    $effect(() => {
-        const entered = shownSpaceId;
-        untrack(() => {
-            const previous = enteredSpace;
-            enteredSpace = entered;
-            if (!space || previous === null || previous === space.id) return;
-            if (tab?.surface !== TabSurface.webPage || page) return;
-            const spaceId = space.id;
-            enteringSpace.current = spaceId;
-            void session.core
-                .send(
-                    ShowStartPage({
-                        workspaceId: session.workspaceId,
-                        windowId: session.windowId,
-                        spaceId,
-                        tabId: crypto.randomUUID(),
-                        outsideSplits: true,
-                        placesAsNewTab: false,
-                    }),
-                )
-                .catch((error: unknown) => {
-                    if (!(error instanceof CoreRejection)) throw error;
-                })
-                .finally(() => {
-                    if (enteringSpace.current === spaceId) enteringSpace.current = null;
-                    contents.entered();
-                });
-        });
-    });
-
-    // Each card the window shows opens its own tab's page (SpaceCard); a page's
-    // first load goes through the core's Navigate.
-    const loading = new Set<string>();
-
-    // The window's commands act on what it shows now, from the keys the core
-    // binds them to on this device, for the commands the window can run now.
-    const splitColumns = untrack(() => new WindowSplitColumns(session));
-    const cards = $derived(SpaceCards.inSpace(window, space?.id ?? "", shownTabId));
-    const shownCards = $derived(cards.tabIds);
 
     // Pictures of the pages the window shows, for the recent-tab switcher:
     // taken once a page has shown for a second and a half, and again after it
@@ -285,8 +158,8 @@
         pageStills.clear();
     });
     const pictured = $derived(
-        shownCards.flatMap((tabId) => {
-            const shownPage = pages.find((candidate) => candidate.tabId === tabId);
+        projection.shownCards.flatMap((tabId) => {
+            const shownPage = projection.pages.find((candidate) => candidate.tabId === tabId);
             return shownPage?.phase.name === "live" && shownPage.live.url && !shownPage.live.isLoading
                 ? [{ pageId: shownPage.id, tabId, address: shownPage.live.url }]
                 : [];
@@ -303,18 +176,7 @@
 
     const bindings = $derived(coreState(session).shortcuts?.bindings);
 
-    const layout = new WindowChromeLayout(
-        opened,
-        {
-            get session() {
-                return session;
-            },
-            get spaces() {
-                return spaces;
-            },
-        },
-        windowSidebar,
-    );
+    const layout = new WindowChromeLayout(opened, projection, windowSidebar);
     // What a page's engine reports reaches the page's find bar, and the
     // pop-ups it blocked and the pop-up choice it enforces follow its documents.
     $effect(() => {
@@ -356,25 +218,14 @@
         });
     });
 
-    const shownSpaceLocked = $derived((useCoreVersion(session), !!space && isLocked(session.core, space)));
-
-    const isPrivate = $derived(workspace?.kind.isPrivate ?? false);
-    const livePageIds = $derived(
-        new Set(
-            cards.tabIds.flatMap((tabId) => {
-                const shownPage = pagesByTab.get(tabId);
-                return shownPage ? [shownPage] : [];
-            }),
-        ),
-    );
     const host: CardHost = {
         finds: pageFinds,
         get session() {
             return session;
         },
-        opening,
-        loading,
-        entering: enteringSpace,
+        opening: projection.opening,
+        loading: projection.loading,
+        entering: projection.enteringSpace,
         adopting: windowPeek.adopting,
         get entries() {
             return contents.entryCount;
@@ -387,16 +238,16 @@
             return palette.isOpen;
         },
         get isPrivate() {
-            return isPrivate;
+            return projection.isPrivate;
         },
         get startPageFocus() {
             return palette.startPageFocus;
         },
         get livePageIds() {
-            return livePageIds;
+            return projection.livePageIds;
         },
         get spaces() {
-            return spaces;
+            return projection.spaces;
         },
         menus: windowMenus,
         menuLayer: untrack(() => menuLayer),
@@ -406,6 +257,7 @@
     // to follow it, unless a field of the window's holds the keys or a drag
     // holds the pointer.
     const focusCard = (tabId: string, byPointer: boolean) => {
+        const { space, shownTabId, workspace } = projection;
         if (tabId === shownTabId || !space) return;
         if (byPointer) {
             const active = document.activeElement;
@@ -421,7 +273,7 @@
     const editCardLocation = async (tabId: string): Promise<void> => {
         await focusCard(tabId, false);
         await tick();
-        if (shownTabId === tabId) palette.openLocation(null);
+        if (projection.shownTabId === tabId) palette.openLocation(null);
     };
 </script>
 
@@ -449,17 +301,18 @@
             space={barSpace}
             page={barPage}
             {focused}
-            tab={barSpace.tabs.find((candidate) => candidate.id === barTab)}
+            tab={projection.tabIn(barSpace, barTab)}
             activate={barTab ? () => void editCardLocation(barTab) : undefined}
         />
     </div>
 {/snippet}
 
-{#if !space}
+{#if !projection.space}
     <div class="window-loading"></div>
 {:else}
     <!-- Inside Crest's own window the title bar is the interface's; in a
        development browser the browser's window has one. -->
+    {@const space = projection.space}
     {@const shell = session.shell}
     <div
         bind:this={layout.windowRoot}
@@ -493,7 +346,7 @@
         style:--sidebar-width="{layout.sidebarWidth}px"
         style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
     >
-        <SpaceBanner {spaces} spaceId={space.id} paints={session.paints} />
+        <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
         <SidebarSlot
             appearance={session.appearance}
             paints={session.paints}
@@ -504,7 +357,7 @@
             onResize={(width) => layout.resizeSidebar(width)}
             onResizeEnded={(width) => layout.commitSidebarWidth(width)}
             spaceId={space.id}
-            {spaces}
+            spaces={projection.spaces}
             {shell}
             edgeHost={layout.edgeHost}
             {menuLayer}
@@ -513,11 +366,11 @@
                 {session}
                 {browsing}
                 {space}
-                {spaces}
-                {shownTabId}
-                {shownTabs}
-                {page}
-                {pagesByTab}
+                spaces={projection.spaces}
+                shownTabId={projection.shownTabId}
+                shownTabs={projection.shownTabs}
+                page={projection.page}
+                pagesByTab={projection.pagesByTab}
                 previews={{
                     pictures,
                     enabled:
@@ -538,26 +391,29 @@
             />
         </SidebarSlot>
         <SpaceContentStrip
-            {spaces}
+            spaces={projection.spaces}
             liveId={space.id}
             appearance={session.appearance}
             paints={session.paints}
-            shownPins={shownPins(spaces, space.id, shownTabs, pages)}
+            shownPins={projection.shownPins(space.id)}
             embedsPages={!!shell}
             onRest={focusShownPage}
         >
             {#snippet toolbar()}
-                {#if layout.topAddress && cards.tabIds.length < 2 && !windowPeek.coversToolbar}
-                    <div class="page-address-toolbar" role="group" aria-label="Address bar" inert={shownSpaceLocked}>
-                        {@render pageBar(space, shownTabId, page, true, true)}
+                {#if layout.topAddress && projection.cards.tabIds.length < 2 && !windowPeek.coversToolbar}
+                    <div
+                        class="page-address-toolbar"
+                        role="group"
+                        aria-label="Address bar"
+                        inert={projection.shownSpaceLocked}
+                    >
+                        {@render pageBar(space, projection.shownTabId, projection.page, true, true)}
                     </div>
                 {/if}
             {/snippet}
             {#snippet render(candidate: SpaceState, live: boolean)}
                 <!-- Another Space's cards are its preview in passing, still, as the Mac's. -->
-                {@const rowCards = live
-                    ? cards
-                    : SpaceCards.inSpace(window, candidate.id, shownTabs.get(candidate.id) ?? null)}
+                {@const rowCards = projection.cardsIn(candidate, live)}
                 {#snippet overlay()}
                     {#if live}
                         <div class="page-row-overlay">
@@ -575,22 +431,28 @@
                     {/if}
                 {/snippet}
                 <!-- A locked Space's card holds its lock screen, and none of its pages, until it's unlocked. -->
-                {#if (useCoreVersion(session), isLocked(session.core, candidate))}
-                    <SpaceAccessView {session} menus={windowMenus} space={candidate} {spaces} passive={!live}>
+                {#if projection.isLocked(candidate)}
+                    <SpaceAccessView
+                        {session}
+                        menus={windowMenus}
+                        space={candidate}
+                        spaces={projection.spaces}
+                        passive={!live}
+                    >
                         {@render overlay()}
                     </SpaceAccessView>
                 {:else}
                     <PageColumns
-                        {splitColumns}
+                        splitColumns={projection.splitColumns}
                         cards={rowCards}
-                        focusedTabId={live ? shownTabId : (shownTabs.get(candidate.id) ?? null)}
+                        focusedTabId={projection.tabIdIn(candidate, live)}
                         accent={candidate.settings.paint.primary}
                         interactive={live}
                         onFocus={focusCard}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}
                             {#if layout.topAddress && rowCards.tabIds.length > 1}
-                                {@const cardPage = pages.find((candidate) => candidate.tabId === tabId) ?? null}
+                                {@const cardPage = projection.pageFor(tabId)}
                                 <div
                                     class="page-address-toolbar split-address-toolbar"
                                     role="group"
@@ -605,7 +467,14 @@
                                     )}
                                 </div>
                             {/if}
-                            <SpaceCard {host} space={candidate} {tabId} {pages} passive={!live} {card} />
+                            <SpaceCard
+                                {host}
+                                space={candidate}
+                                {tabId}
+                                pages={projection.pages}
+                                passive={!live}
+                                {card}
+                            />
                         {/snippet}
                         {@render overlay()}
                     </PageColumns>
@@ -616,7 +485,7 @@
                     {session}
                     menus={windowMenus}
                     peek={shownPeek}
-                    {spaces}
+                    spaces={projection.spaces}
                     hidden={!windowPeek.isShown}
                     guestCommitted={windowPeek.hasCommitted(shownPeek.pageId)}
                     painted={windowPeek.hasPainted(shownPeek.pageId)}
@@ -642,8 +511,8 @@
             {#key recentTabs.held.key}
                 <RecentTabSwitcher
                     {session}
-                    {spaces}
-                    {pagesByTab}
+                    spaces={projection.spaces}
+                    pagesByTab={projection.pagesByTab}
                     {pictures}
                     start={recentTabs.held.start}
                     register={(controls) => recentTabs.register(controls)}
@@ -667,7 +536,7 @@
          the stretch that moves the window. -->
         {#if shell}
             <TitleBar {shell}>
-                {#if !layout.topAddress}<NavigationButtons {browsing} {page} />{/if}
+                {#if !layout.topAddress}<NavigationButtons {browsing} page={projection.page} />{/if}
             </TitleBar>
         {/if}
     </div>

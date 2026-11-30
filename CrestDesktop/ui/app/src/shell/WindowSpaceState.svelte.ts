@@ -1,0 +1,283 @@
+import { untrack } from "svelte";
+
+import {
+    PagePresentation,
+    type PageState,
+    ShowStartPage,
+    type SpaceState,
+    TabPlacement,
+    TabSurface,
+} from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
+
+import type { Session } from "../boot";
+import { ExternalOpening } from "../ExternalOpening";
+import { pageStills } from "../spaces/PageStills";
+import { isLocked } from "../spaces/space-access";
+import { spacePager } from "../spaces/space-pager";
+import { spaceAccess } from "../spaces/SpaceAccess";
+import { SpaceNavigation } from "../spaces/SpaceNavigation";
+import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
+import { coreState, useCoreVersion } from "../use-core";
+import { usePagePresentation } from "./page-presentation.svelte";
+import type { PagePresentationReading } from "./PagePresentationReading.svelte";
+import { SpaceCards } from "./SpaceCards";
+import type { WindowContents } from "./WindowContents.svelte";
+import { WindowSplitColumns } from "./WindowSplitColumns";
+
+// #region Types
+
+/** The window's session as the component receives it. */
+interface WindowSpaceSource {
+    readonly session: Session;
+}
+
+// #endregion
+
+/** Projects the core's window and what its Spaces show, including what to display on entry. */
+export class WindowSpaceState {
+    // #region Variables
+
+    /** The window as supplied by its parent. */
+    private readonly source: WindowSpaceSource;
+
+    /** Local bookkeeping for entry into a Space. */
+    private readonly contents: WindowContents;
+
+    /** The session this window currently draws. */
+    public get session(): Session {
+        return this.source.session;
+    }
+
+    /** The core's presentation reading for the card the window shows. */
+    private readonly presentation: PagePresentationReading;
+
+    /** Whether the current card's own presentation is a Start Page. */
+    public readonly showsStartPage: boolean;
+
+    /** The core window this interface draws. */
+    public readonly window = $derived(coreState(this.session).windows.get(this.session.windowId));
+
+    /** The workspace the window stands in. */
+    public readonly workspace = $derived(coreState(this.session).workspaces.get(this.session.workspaceId));
+
+    /** The workspace’s Spaces in pager order. */
+    public readonly spaces = $derived(
+        (this.workspace?.order ?? [])
+            .map((id) => this.workspace?.spaces.get(id))
+            .filter((space): space is SpaceState => !!space),
+    );
+
+    /** The Space the core shows in this window. */
+    public readonly space = $derived(this.window ? this.workspace?.spaces.get(this.window.shownSpaceId) : undefined);
+
+    /** The identity of the current Space. */
+    private readonly shownSpaceId = $derived(this.space?.id ?? null);
+
+    /** The current Space’s focused tab. */
+    public readonly shownTabId = $derived.by(() => {
+        const window = this.window;
+        return window?.shownTabs.find((shown) => shown.spaceId === window.shownSpaceId)?.tabId ?? null;
+    });
+
+    /** The tab this window shows in each Space. */
+    public readonly shownTabs = $derived(
+        new Map(
+            (this.window?.shownTabs ?? []).flatMap((shown) =>
+                shown.tabId ? [[shown.spaceId, shown.tabId] as const] : [],
+            ),
+        ),
+    );
+
+    /** The order the pager follows, compared by value. */
+    private readonly spaceIds = $derived(this.spaces.map((candidate) => candidate.id).join());
+
+    /** The pages that still hold engine surfaces. */
+    public readonly pages = $derived(
+        [...coreState(this.session).pages.values()].filter((candidate) => candidate.phase.holdsEnginePage),
+    );
+
+    /** The live page identity for each tab. */
+    public readonly pagesByTab = $derived(
+        new Map(this.pages.flatMap((candidate) => (candidate.tabId ? [[candidate.tabId, candidate.id] as const] : []))),
+    );
+
+    /** The current tab’s live page. */
+    public readonly page = $derived(this.pages.find((candidate) => candidate.tabId === this.shownTabId) ?? null);
+
+    /** The tabs whose cards are asking for a live page. */
+    public readonly opening = new Set<string>();
+
+    /** The current Space’s focused tab state. */
+    private readonly tab = $derived(this.space?.tabs.find((candidate) => candidate.id === this.shownTabId));
+
+    /** The previous Space reached by the window. */
+    private enteredSpace: string | null = null;
+
+    /** The Space whose Start Page is opening on entry. */
+    public readonly enteringSpace: { current: string | null } = { current: null };
+
+    /** The pages whose cards are asking for their first navigation. */
+    public readonly loading = new Set<string>();
+
+    /** Split widths and interaction for this window. */
+    public readonly splitColumns: WindowSplitColumns;
+
+    /** The current Space’s card arrangement. */
+    public readonly cards = $derived(SpaceCards.inSpace(this.window, this.space?.id ?? "", this.shownTabId));
+
+    /** The tabs whose cards the window shows now. */
+    public readonly shownCards = $derived(this.cards.tabIds);
+
+    /** Whether the current Space must be unlocked before it shows its cards. */
+    public readonly shownSpaceLocked = $derived(
+        (useCoreVersion(this.session), !!this.space && isLocked(this.session.core, this.space)),
+    );
+    /** Whether this is a private window. */
+    public readonly isPrivate = $derived(this.workspace?.kind.isPrivate ?? false);
+
+    /** The live pages already drawn in the focused Space, which passive cards leave to it. */
+    public readonly livePageIds = $derived(
+        new Set(
+            this.cards.tabIds.flatMap((tabId) => {
+                const shownPage = this.pagesByTab.get(tabId);
+                return shownPage ? [shownPage] : [];
+            }),
+        ),
+    );
+
+    // #endregion
+
+    // #region Constructors
+
+    /** Reads the window, follows its Space pager, and continues pending Space work. */
+    public constructor(
+        source: WindowSpaceSource,
+        opened: Session,
+        contents: WindowContents,
+        spaceQuestions: SpaceQuestions,
+    ) {
+        this.source = source;
+        this.contents = contents;
+        // Links and documents other apps hand Crest open where the core places
+        // them, once the window shows the browser rather than first-run Setup.
+        $effect(() => untrack(() => ExternalOpening.hear(this.session)));
+
+        // The Space pager follows the Space the window shows, and asks for the one a swipe settles on.
+        const spaceNavigation = new SpaceNavigation(opened, spacePager, pageStills);
+        $effect(() => {
+            const ids = this.spaceIds;
+            const shownId = this.shownSpaceId;
+            if (shownId === null) return;
+            untrack(() => spacePager.update(ids.split(","), shownId, spaceNavigation));
+        });
+        // A Space whose deletion the last launch began goes now, as the Mac's window carries it on.
+        $effect(() => untrack(() => spaceQuestions.resumeDeletions()));
+        // Spaces that ask for authentication lock once Crest is no longer in front, as the Mac's do.
+        $effect(() => untrack(() => spaceAccess.lockWhenCrestInactive(this.session)));
+        // What the page card shows is the core's answer for the shown tab. A tab
+        // whose surface is a page and that has none restores itself, as the Mac's
+        // window restores the tab it shows.
+        this.presentation = usePagePresentation(
+            untrack(() => this.session.core),
+            () => ({
+                surface: this.tab?.surface ?? null,
+                hasPage: this.page !== null,
+                hasNavigationFailure: !!this.page?.live.failure,
+                hasProcessFailure: false,
+                restoresUnloaded: true,
+            }),
+        );
+
+        this.showsStartPage = $derived(this.presentation.current === PagePresentation.startPage);
+
+        // Only entering another Space asks for a Start Page.
+        $effect(() => {
+            const entered = this.shownSpaceId;
+            untrack(() => this.enter(entered));
+        });
+        this.splitColumns = untrack(() => new WindowSplitColumns(this.session));
+    }
+
+    // #endregion
+
+    // #region Actions - Space entry
+
+    /** Shows a Start Page on entry instead of opening a remembered unloaded web tab. */
+    private enter(entered: string | null): void {
+        const { space, session } = this;
+        const previous = this.enteredSpace;
+        this.enteredSpace = entered;
+        if (!space || previous === null || previous === space.id) return;
+        if (this.tab?.surface !== TabSurface.webPage || this.page) return;
+        const spaceId = space.id;
+        this.enteringSpace.current = spaceId;
+        void session.core
+            .send(
+                ShowStartPage({
+                    workspaceId: session.workspaceId,
+                    windowId: session.windowId,
+                    spaceId,
+                    tabId: crypto.randomUUID(),
+                    outsideSplits: true,
+                    placesAsNewTab: false,
+                }),
+            )
+            .catch((error: unknown) => {
+                if (!(error instanceof CoreRejection)) throw error;
+            })
+            .finally(() => {
+                if (this.enteringSpace.current === spaceId) this.enteringSpace.current = null;
+                this.contents.entered();
+            });
+    }
+
+    // #endregion
+
+    // #region Actions - Cards
+
+    /**
+     * The pinned tab each Space shows in this window, for the Spaces that show
+     * one rather than another tab or a Start Page on entry, as the Mac's page
+     * area counts them: neighbours in a group that show the same one share a place.
+     */
+    public shownPins(shownSpaceId: string): Map<string, string> {
+        const pins = new Map<string, string>();
+        for (const space of this.spaces) {
+            const tabId = this.shownTabs.get(space.id);
+            const tab = tabId ? space.tabs.find((candidate) => candidate.id === tabId) : undefined;
+            if (!tabId || tab?.placement !== TabPlacement.pinned) continue;
+            const opensStartPage =
+                tab.surface === TabSurface.webPage && !this.pages.some((page) => page.tabId === tabId);
+            if (space.id === shownSpaceId || !opensStartPage) pins.set(space.id, tabId);
+        }
+        return pins;
+    }
+
+    /** The tab whose card will have focus when this Space is shown. */
+    public tabIdIn(space: SpaceState, live: boolean): string | null {
+        return live ? this.shownTabId : (this.shownTabs.get(space.id) ?? null);
+    }
+
+    /** The card arrangement for the live Space or a Space drawn in passing. */
+    public cardsIn(space: SpaceState, live: boolean): SpaceCards {
+        return live ? this.cards : SpaceCards.inSpace(this.window, space.id, this.tabIdIn(space, false));
+    }
+
+    /** Whether the Space must show its lock screen. */
+    public isLocked(space: SpaceState): boolean {
+        return (useCoreVersion(this.session), isLocked(this.session.core, space));
+    }
+
+    /** The live web page shown for this tab, if it has one. */
+    public pageFor(tabId: string): PageState | null {
+        return this.pages.find((candidate) => candidate.tabId === tabId) ?? null;
+    }
+
+    /** The tab a card's address bar is drawn for. */
+    public tabIn(space: SpaceState, tabId: string | null): SpaceState["tabs"][number] | undefined {
+        return space.tabs.find((candidate) => candidate.id === tabId);
+    }
+
+    // #endregion
+}
