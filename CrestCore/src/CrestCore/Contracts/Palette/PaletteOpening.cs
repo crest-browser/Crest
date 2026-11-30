@@ -25,13 +25,13 @@ public sealed class PaletteOpening {
     /// Opens beside the source tab in Split View.
     public static readonly PaletteOpening SplitView = new(name: "splitView", modifiers: ShortcutModifiers.Shift,
         title: "Open in Split View", symbol: "rectangle.split.2x1", offered: (platform, origin) =>
-            platform.OffersSplitPaletteOpening && origin.TabId is not null,
+            platform.Palette.OffersSplitOpening && origin.TabId is not null,
         move: (pick, _) => new PaletteCommitMove(pick), open: (pick, target, context) => pick.OpenSplit(target, context));
 
     /// Opens in the host's Quick Window.
     public static readonly PaletteOpening QuickWindow = new(name: "quickWindow", modifiers: ShortcutModifiers.Option,
         title: "Open in Quick Window", symbol: "macwindow", offered: (platform, origin) =>
-            platform.OffersQuickWindowPaletteOpening && origin.TabId is not null,
+            platform.Palette.OffersQuickWindowOpening && origin.TabId is not null,
         move: (pick, target) => pick.Native(target), open: null);
 
     /// Every opening in stable wire order.

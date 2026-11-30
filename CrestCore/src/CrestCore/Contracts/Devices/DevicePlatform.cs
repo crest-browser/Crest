@@ -61,10 +61,7 @@ public sealed class DevicePlatform {
         supportsQuitConfirmation: true,
         hasCommandKey: true,
         supportsDataPortability: true,
-        supportsPasteAndGo: true,
         supportsEditingSearchProviders: true,
-        offersQuickWindowPaletteOpening: true,
-        offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: true,
         startsPagesAtDefaultZoom: true,
         publishesSiteControlDocuments: false,
@@ -130,7 +127,11 @@ public sealed class DevicePlatform {
             supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
             supportsSizing: true,
-            supportsSample: true));
+            supportsSample: true),
+        palette: new PaletteRules(
+            supportsPasteAndGo: true,
+            offersQuickWindowOpening: true,
+            offersSplitOpening: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -187,10 +188,7 @@ public sealed class DevicePlatform {
         supportsQuitConfirmation: false,
         hasCommandKey: true,
         supportsDataPortability: true,
-        supportsPasteAndGo: false,
         supportsEditingSearchProviders: true,
-        offersQuickWindowPaletteOpening: false,
-        offersSplitPaletteOpening: false,
         supportsPagePerformanceSettings: false,
         startsPagesAtDefaultZoom: true,
         publishesSiteControlDocuments: false,
@@ -256,7 +254,11 @@ public sealed class DevicePlatform {
             supportsDraggingLinks: false,
             supportsBackgroundDimming: false,
             supportsSizing: false,
-            supportsSample: false));
+            supportsSample: false),
+        palette: new PaletteRules(
+            supportsPasteAndGo: false,
+            offersQuickWindowOpening: false,
+            offersSplitOpening: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -311,10 +313,7 @@ public sealed class DevicePlatform {
         supportsQuitConfirmation: false,
         hasCommandKey: false,
         supportsDataPortability: false,
-        supportsPasteAndGo: false,
         supportsEditingSearchProviders: false,
-        offersQuickWindowPaletteOpening: false,
-        offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: false,
         startsPagesAtDefaultZoom: false,
         publishesSiteControlDocuments: true,
@@ -380,7 +379,11 @@ public sealed class DevicePlatform {
             supportsDraggingLinks: false,
             supportsBackgroundDimming: true,
             supportsSizing: true,
-            supportsSample: true));
+            supportsSample: true),
+        palette: new PaletteRules(
+            supportsPasteAndGo: false,
+            offersQuickWindowOpening: false,
+            offersSplitOpening: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -562,26 +565,10 @@ public sealed class DevicePlatform {
     /// and bookmarks files. The core's own rule, which no platform reads.
     internal bool SupportsDataPortability { get; }
 
-    /// Whether the palette offers the address a person copied when it opens,
-    /// which a person turns on or off, where the platform reads its
-    /// pasteboard as the palette opens. The core's own rule, which no
-    /// platform reads.
-    internal bool SupportsPasteAndGo { get; }
-
     /// Whether Settings lists every search provider, each opened to its
     /// shortcuts and options and edited, with the ways to add one and to
     /// restore the built-ins. The core's own rule, which no platform reads.
     internal bool SupportsEditingSearchProviders { get; }
-
-    /// The Mac offers Quick Window in BrowserRootCommandPaletteLayer.swift:44.
-    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
-    /// Windows offers only tab and split alternates in palette-model.ts:220–224.
-    internal bool OffersQuickWindowPaletteOpening { get; }
-
-    /// The Mac offers Split View in BrowserRootCommandPaletteLayer.swift:44.
-    /// Mobile has only here and tabs in MobileBrowserCommandPaletteLayer.swift:42.
-    /// Windows offers split with a source tab in palette-model.ts:223.
-    internal bool OffersSplitPaletteOpening { get; }
 
     /// Whether Feature Flags offers the WebKit performance settings (background
     /// tab activity and Allow 120 FPS) above the engine's flag list, as the Mac
@@ -673,6 +660,9 @@ public sealed class DevicePlatform {
     /// How the platform opens, sizes and previews Peek.
     internal PeekRules Peek { get; }
 
+    /// What the command palette accepts and where it opens addresses.
+    internal PaletteRules Palette { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -708,8 +698,8 @@ public sealed class DevicePlatform {
         bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
         bool supportsQuitConfirmation,
         bool hasCommandKey,
-        bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
-        bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
+        bool supportsDataPortability, bool supportsEditingSearchProviders,
+        bool supportsPagePerformanceSettings,
         bool startsPagesAtDefaultZoom, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
@@ -723,7 +713,8 @@ public sealed class DevicePlatform {
         AppearanceRules appearance,
         SidebarRules sidebar,
         TabRules tabs,
-        PeekRules peek) {
+        PeekRules peek,
+        PaletteRules palette) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -773,7 +764,6 @@ public sealed class DevicePlatform {
         SupportsQuitConfirmation = supportsQuitConfirmation;
         HasCommandKey = hasCommandKey;
         SupportsDataPortability = supportsDataPortability;
-        SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
         SupportsPagePerformanceSettings = supportsPagePerformanceSettings;
         StartsPagesAtDefaultZoom = startsPagesAtDefaultZoom;
@@ -782,8 +772,6 @@ public sealed class DevicePlatform {
             [MemoryPressureLevel.Warning] = warningReleaseLimit,
             [MemoryPressureLevel.Critical] = criticalReleaseLimit
         };
-        OffersQuickWindowPaletteOpening = offersQuickWindowPaletteOpening;
-        OffersSplitPaletteOpening = offersSplitPaletteOpening;
         this.signInScope = signInScope;
         ListsSystemPermissions = listsSystemPermissions;
         DefaultBrowserRequest = defaultBrowserRequest;
@@ -799,6 +787,7 @@ public sealed class DevicePlatform {
         Sidebar = sidebar;
         Tabs = tabs;
         Peek = peek;
+        Palette = palette;
     }
 
     #endregion

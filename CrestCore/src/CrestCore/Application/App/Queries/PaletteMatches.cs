@@ -43,7 +43,7 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
                 ? device.PaletteCommands(window, workspace, catalog) : [];
             var settings = surface.OffersSettings ? catalog.Pages : [];
             inputs = Narrowing.Apply(new PaletteSuggestions(Origin.WindowId, Text, commands, settings, [], Provider: null, Scope: null,
-                AllowsCompletion, platform.SupportsPasteAndGo ? Pasteboard : null, Origin.SpaceId), device.SearchCatalog);
+                AllowsCompletion, platform.Palette.SupportsPasteAndGo ? Pasteboard : null, Origin.SpaceId), device.SearchCatalog);
         }
         return palette.Frame(Origin, platform, inputs, Remote);
     }

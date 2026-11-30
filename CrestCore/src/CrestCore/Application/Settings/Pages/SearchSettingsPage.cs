@@ -59,7 +59,7 @@ internal sealed class SearchSettingsPage() : SettingsPageDescription(Sections) {
             Offering(SettingsItem.ShowsSettingsPages, PaletteSource.SettingsPages),
             Offering(SettingsItem.ShowsScopeFilters, PaletteSource.Scopes),
             Offering(SettingsItem.ShowsCalculator, PaletteSource.Calculator),
-            Offering(SettingsItem.ShowsPasteAndGo, PaletteSource.PasteAndGo, offered: context => context.Platform.SupportsPasteAndGo)
+            Offering(SettingsItem.ShowsPasteAndGo, PaletteSource.PasteAndGo, offered: context => context.Platform.Palette.SupportsPasteAndGo)
         ]),
         new(SettingsSection.Typing, [
             new SwitchRowDescription(SettingsItem.PrefersSitesOverSearch, AppPreferenceSwitch.PrefersSitesOverSearch),
