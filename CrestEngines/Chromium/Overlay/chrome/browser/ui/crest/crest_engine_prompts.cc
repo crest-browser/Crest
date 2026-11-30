@@ -8,6 +8,7 @@
 #include "base/functional/bind.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/uuid.h"
+#include "build/build_config.h"
 #include "chrome/browser/permissions/system/system_permission_settings.h"
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
@@ -63,6 +64,11 @@ std::optional<engine::SitePermission> PermissionFor(permissions::PermissionPromp
   return several ? std::nullopt : single;
 }
 
+// Whether Chromium asks the system for a camera or a microphone here. Only
+// macOS answers that request; on every other platform Chromium has no system
+// answer to read for either device, and asking for one ends the process.
+constexpr bool kAsksSystemForCaptureDevices = BUILDFLAG(IS_MAC);
+
 // The capture devices a batch of engine requests asks for. Chromium keeps the
 // system's answer for each, and reads it again only when it asks the system
 // itself.
@@ -113,19 +119,20 @@ class EnginePrompts::PermissionPrompt final : public permissions::PermissionProm
   base::WeakPtr<PermissionPrompt> GetWeakPtr() { return weak_factory_.GetWeakPtr(); }
 
   // A grant or block the site's later requests follow, or one for this
-  // request alone. A camera or microphone grant waits until Chromium has read
-  // the system's answer for each device, asking the system when it has none.
-  // Crest's own question has usually asked the system already, which Chromium
-  // does not hear; granted before Chromium reads that answer, a page's
-  // embedded camera or microphone control waits for a system answer it never
-  // sees.
+  // request alone. Where Chromium asks the system for capture devices, a
+  // camera or microphone grant waits until Chromium has read the system's
+  // answer for each device, asking the system when it has none. Crest's own
+  // question has usually asked the system already, which Chromium does not
+  // hear; granted before Chromium reads that answer, a page's embedded camera
+  // or microphone control waits for a system answer it never sees. Elsewhere
+  // the grant waits on nothing.
   void Answer(bool grants, bool remembers) {
     answered_ = true;
     if (!delegate_) {
       return;
     }
     std::vector<ContentSettingsType> devices;
-    if (grants) {
+    if (grants && kAsksSystemForCaptureDevices) {
       devices = CaptureDevicesFor(*delegate_);
     }
     if (devices.empty()) {
