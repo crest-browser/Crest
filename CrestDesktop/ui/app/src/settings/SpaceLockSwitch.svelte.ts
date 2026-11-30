@@ -3,7 +3,6 @@ import { SettingsLabel, SpaceMenuAction, SpaceMenuChoice, type SpaceState } from
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { isAuthenticating } from "../spaces/space-access";
-import { coreState } from "../use-core";
 
 /**
  * The lock on a Space, as the Mac's BrowserSpaceAccessPolicySection draws it
@@ -33,14 +32,14 @@ export class SpaceLockSwitch {
 
     /** Whether the lock is changing: Windows Hello is asking before the lock comes off. */
     public get isUpdating(): boolean {
-        coreState(this.session);
+        this.session.state;
         return isAuthenticating(this.session.core, this.space.id);
     }
 
     /** The Space as the core holds it now. */
     private get space(): SpaceState {
         const shown = this.spaceOf();
-        return coreState(this.session).space(this.session.workspaceId, shown.id) ?? shown;
+        return this.session.state.space(this.session.workspaceId, shown.id) ?? shown;
     }
 
     // #endregion

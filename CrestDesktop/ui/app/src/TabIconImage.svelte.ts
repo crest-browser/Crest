@@ -1,6 +1,5 @@
 import { PageIcon, PagePhase } from "@crest/contracts";
 
-import { CoreVersions } from "./core/CoreVersions";
 import { TabIconImages } from "./TabIconImages";
 import type { TabIconInput } from "./TabIconPresentation.svelte";
 import { TabIconStore } from "./TabIconStore";
@@ -55,7 +54,7 @@ export class TabIconImage {
     private pageSettled(): boolean {
         const { session, pageId } = this.input;
         if (!pageId) return false;
-        CoreVersions.coreVersion(session);
+        void session.coreVersion;
         const page = session.core.state.pages.get(pageId);
         return page?.phase === PagePhase.live && !page.live.isLoading;
     }

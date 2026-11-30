@@ -4,7 +4,6 @@ import { motion } from "@crest/design";
 
 import { reducesMotion, timed } from "../../motion";
 import type { Session } from "../../Session";
-import { useCoreVersion } from "../../use-core";
 import { SidebarLayout } from "../SidebarLayout";
 import type { SidebarLift } from "./SidebarLift.svelte";
 import { SidebarLiftGeometry } from "./SidebarLiftGeometry";
@@ -30,7 +29,7 @@ export class SidebarRowMotion {
         this.disclosed = null;
         this.last = null;
         $effect(() => {
-            useCoreVersion(session);
+            void session.coreVersion;
             void sidebar.projection;
             untrack(() => this.update());
         });

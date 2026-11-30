@@ -1,6 +1,5 @@
 import { type FilterLists, type SearchCatalogChanged, type SearchProvider, SetDefaultSearch } from "@crest/contracts";
 
-import { CoreVersions } from "../../core/CoreVersions";
 import type { Session } from "../../Session";
 
 /**
@@ -29,8 +28,8 @@ export class SetupHomePageModel {
     /** Reads and changes `session`'s search and ad blocking. */
     public constructor(session: Session) {
         this.session = session;
-        this.catalog = $derived.by(() => (CoreVersions.coreVersion(session), session.core.state.search));
-        this.lists = $derived.by(() => (CoreVersions.coreVersion(session), session.core.state.filterLists));
+        this.catalog = $derived.by(() => (session.coreVersion, session.core.state.search));
+        this.lists = $derived.by(() => (session.coreVersion, session.core.state.filterLists));
         this.choices = $derived(this.catalog?.defaultChoices ?? []);
     }
 

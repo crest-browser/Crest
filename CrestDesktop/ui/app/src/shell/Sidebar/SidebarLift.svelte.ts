@@ -18,7 +18,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../Session";
 import { isLocked } from "../../spaces/space-access";
-import { useCoreVersion } from "../../use-core";
 import { WindowNotices } from "../../WindowNotices";
 import { PointerHold } from "../PointerHold";
 import { SplitDropZone } from "../SplitDropZone";
@@ -152,7 +151,7 @@ export class SidebarLift {
             if (next) untrack(() => this.makeRoom(next));
         });
         $effect(() => {
-            useCoreVersion(session);
+            void session.coreVersion;
             const outline = sidebar.space?.sidebar;
             const shownTabId = sidebar.shownTabId;
             untrack(() => this.reconcile(outline, shownTabId));

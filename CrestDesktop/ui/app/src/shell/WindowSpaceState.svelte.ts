@@ -18,7 +18,6 @@ import { spacePager } from "../spaces/space-pager";
 import { spaceAccess } from "../spaces/SpaceAccess";
 import { SpaceNavigation } from "../spaces/SpaceNavigation";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
-import { coreState, useCoreVersion } from "../use-core";
 import { PagePresentationReading } from "./PagePresentationReading.svelte";
 import { SpaceCards } from "./SpaceCards";
 import type { WindowContents } from "./WindowContents.svelte";
@@ -55,10 +54,10 @@ export class WindowSpaceState {
     public readonly showsStartPage: boolean;
 
     /** The core window this interface draws. */
-    public readonly window = $derived(coreState(this.session).windows.get(this.session.windowId));
+    public readonly window = $derived(this.session.state.windows.get(this.session.windowId));
 
     /** The workspace the window stands in. */
-    public readonly workspace = $derived(coreState(this.session).workspaces.get(this.session.workspaceId));
+    public readonly workspace = $derived(this.session.state.workspaces.get(this.session.workspaceId));
 
     /** The workspace’s Spaces in pager order. */
     public readonly spaces = $derived(
@@ -93,7 +92,7 @@ export class WindowSpaceState {
 
     /** The pages that still hold engine surfaces. */
     public readonly pages = $derived(
-        [...coreState(this.session).pages.values()].filter((candidate) => candidate.phase.holdsEnginePage),
+        [...this.session.state.pages.values()].filter((candidate) => candidate.phase.holdsEnginePage),
     );
 
     /** The live page identity for each tab. */
@@ -130,7 +129,7 @@ export class WindowSpaceState {
 
     /** Whether the current Space must be unlocked before it shows its cards. */
     public readonly shownSpaceLocked = $derived(
-        (useCoreVersion(this.session), !!this.space && isLocked(this.session.core, this.space)),
+        (this.session.coreVersion, !!this.space && isLocked(this.session.core, this.space)),
     );
     /** Whether this is a private window. */
     public readonly isPrivate = $derived(this.workspace?.kind.isPrivate ?? false);
@@ -265,7 +264,7 @@ export class WindowSpaceState {
 
     /** Whether the Space must show its lock screen. */
     public isLocked(space: SpaceState): boolean {
-        return (useCoreVersion(this.session), isLocked(this.session.core, space));
+        return (this.session.coreVersion, isLocked(this.session.core, space));
     }
 
     /** The live web page shown for this tab, if it has one. */

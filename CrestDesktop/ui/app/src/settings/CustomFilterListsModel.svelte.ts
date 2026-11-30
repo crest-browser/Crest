@@ -15,7 +15,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The filter lists the person subscribes to by address, and the field that
@@ -50,7 +49,7 @@ export class CustomFilterListsModel implements CustomFilterListCheckVisitor<bool
 
     /** Subscribed custom filter lists in the order added. */
     public get lists(): readonly CustomFilterListState[] {
-        return coreState(this.session).filterLists?.customLists ?? [];
+        return this.session.state.filterLists?.customLists ?? [];
     }
 
     /** Whether the current address input contains a non-blank string. */

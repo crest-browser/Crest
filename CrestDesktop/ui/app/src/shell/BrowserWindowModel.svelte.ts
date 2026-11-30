@@ -12,7 +12,6 @@ import { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
-import { coreState } from "../use-core";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
 import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
@@ -189,7 +188,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** Downloads from the core read model, which drive the flights. */
     public get liveDownloads(): Session["core"]["state"]["downloads"] {
-        return coreState(this.session).downloads;
+        return this.session.state.downloads;
     }
 
     // #endregion
@@ -266,7 +265,7 @@ export class BrowserWindowModel implements CardHost {
         });
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions);
         const { pictures } = new WindowPagePictures(projection);
-        this.currentBindings = $derived(coreState(this.session).shortcuts?.bindings);
+        this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 
         const layout = new WindowChromeLayout(opened, projection, windowSidebar);
         new WindowEngineReports(projection, pageFinds, windowPeek, pictures);

@@ -2,7 +2,6 @@ import { untrack } from "svelte";
 
 import { ApplyManualSetup, ImportPreview, type SetupDraft, type SpaceState } from "@crest/contracts";
 
-import { CoreVersions } from "../core/CoreVersions";
 import type { Session } from "../Session";
 
 /**
@@ -36,7 +35,7 @@ export class SetupPreviewSpaces {
     /** Follows `session`'s Setup draft. */
     public constructor(session: Session) {
         this.session = session;
-        this.draft = $derived.by(() => (CoreVersions.coreVersion(session), session.core.state.setupDraft));
+        this.draft = $derived.by(() => (session.coreVersion, session.core.state.setupDraft));
         this.last = 0;
         this.timer = null;
         this.current = $state.raw<readonly SpaceState[]>([]);

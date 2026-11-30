@@ -15,7 +15,6 @@ import { CoreRejection } from "@crest/core-client";
 import heraldryCredits from "../../../../../CrestShared/Resources/HeraldicArtworkCredits.txt?raw";
 import type { Session } from "../Session";
 import type { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
-import { useCoreVersion } from "../use-core";
 import { WindowNotices } from "../WindowNotices";
 import { unlockSpace } from "./space-access";
 import { SpaceDeletionQuestion } from "./SpaceDeletionQuestion.svelte";
@@ -241,7 +240,7 @@ export class SpaceQuestions {
     }
 
     private space(spaceId: string): SpaceState | undefined {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.session.core.state.workspaces.get(this.session.workspaceId)?.spaces.get(spaceId);
     }
 

@@ -3,7 +3,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import { FilterListUpdater } from "../FilterListUpdater";
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 // #region Types
 
@@ -54,7 +53,7 @@ export class FilterListUpdatesModel {
     }
 
     private get filterLists(): FilterLists | null {
-        return coreState(this.session).filterLists;
+        return this.session.state.filterLists;
     }
 
     private get lastUpdate(): Date | null {

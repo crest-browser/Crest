@@ -10,7 +10,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { useCoreVersion } from "../use-core";
 import { PageFindSession } from "./PageFindSession.svelte";
 
 /** The find sessions of the pages this window has opened a find bar on. */
@@ -30,7 +29,7 @@ export class WindowFindPages extends EnginePresentationResponder {
         this.session = session;
         this.pages = new SvelteMap();
         $effect(() => {
-            useCoreVersion(session);
+            void session.coreVersion;
             untrack(() => this.reconcile());
         });
         $effect(() => {

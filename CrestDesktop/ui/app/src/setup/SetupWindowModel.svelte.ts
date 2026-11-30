@@ -22,7 +22,6 @@ import { motion as tokens } from "@crest/design";
 import { KeyboardKey } from "../core/KeyboardKey";
 import { animatePose, reducesMotion, timed, type Timing, transitionStyle } from "../motion";
 import type { Session } from "../Session";
-import { useCoreVersion } from "../use-core";
 import { SetupHandOver } from "./SetupHandOver";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 import { SetupRefusal } from "./SetupRefusal";
@@ -79,11 +78,11 @@ export class SetupWindowModel implements SetupMovePerformer {
 
     /** The flow this presentation opened, once its StartSetup answer has arrived. */
     public readonly flow = $derived.by((): SetupFlowState | null => {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.starting ? null : this.session.core.state.setupFlow;
     });
 
-    private readonly draft = $derived.by(() => (useCoreVersion(this.session), this.session.core.state.setupDraft));
+    private readonly draft = $derived.by(() => (this.session.coreVersion, this.session.core.state.setupDraft));
 
     /** The first draft Space, ready beneath the welcome. */
     public readonly firstSpaceId = $derived(this.draft?.spaces[0]?.spaceId ?? null);

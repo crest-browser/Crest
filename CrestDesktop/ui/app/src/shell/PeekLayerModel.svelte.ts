@@ -14,7 +14,6 @@ import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { reducesMotion, timed } from "../motion";
 import type { Session } from "../Session";
 import { LinkPreferencesModel } from "../settings/LinkPreferencesModel.svelte";
-import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import { PeekMotion } from "./PeekMotion";
 import type { Peek, PeekExit } from "./WindowPeek.svelte";
@@ -105,7 +104,7 @@ export class PeekLayerModel {
 
     /** What assistive technologies call the dialog. */
     public get sourceLabel(): string {
-        useCoreVersion(this.layer.session);
+        this.layer.session.coreVersion;
         const sourceId = this.layer.peek.sourcePageId;
         const source = sourceId ? this.layer.session.core.state.pages.get(sourceId) : null;
         const title = sourceId
@@ -145,9 +144,9 @@ export class PeekLayerModel {
         this.framesElapsed = $state(false);
         this.paintWaitEnded = $state(false);
         this.pageId = $derived(this.layer.peek.pageId);
-        this.page = $derived(coreState(this.layer.session).pages.get(this.pageId));
+        this.page = $derived(this.layer.session.state.pages.get(this.pageId));
         this.framed = $derived(
-            (useEngineVersion(this.layer.session), this.layer.session.engine?.pages.get(this.pageId)?.url),
+            (this.layer.session.engineVersion, this.layer.session.engine?.pages.get(this.pageId)?.url),
         );
         this.tint = $derived(this.space?.settings.paint.wells[SpaceWell.background.slot] ?? null);
         this.live = $derived(this.page?.phase === PagePhase.live);

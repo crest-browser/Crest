@@ -16,7 +16,6 @@ import { presentationPickup } from "../motion";
 import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { spacePager } from "../spaces/space-pager";
-import { useCoreVersion } from "../use-core";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SidebarLayoutStore } from "./SidebarLayoutStore";
 import { SidebarPresentation } from "./SidebarPresentation";
@@ -147,7 +146,7 @@ export class WindowChromeLayout {
                     return layout.windowRoot;
                 },
                 get spaces() {
-                    return (useCoreVersion(source.session), source.spaces);
+                    return (source.session.coreVersion, source.spaces);
                 },
             },
             opened.paints,

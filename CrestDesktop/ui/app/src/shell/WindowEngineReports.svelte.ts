@@ -14,7 +14,6 @@ import { extensions } from "../extensions";
 import type { Session } from "../Session";
 import { pageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
-import { coreState } from "../use-core";
 import { blockedPopups } from "./BlockedPopups";
 import { PeekPaintMessage } from "./PeekPaintMessage";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
@@ -70,7 +69,7 @@ export class WindowEngineReports extends EnginePresentationResponder {
             };
         });
         $effect(() => {
-            const model = coreState(source.session);
+            const model = source.session.state;
             untrack(() => {
                 const { session } = source;
                 if (!session.shell) return;

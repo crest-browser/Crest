@@ -6,7 +6,6 @@ import { CoreRejection } from "@crest/core-client";
 import { extensionPages, extensions } from "../extensions";
 import { reader } from "../reactive";
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 import { ExtensionRegistry } from "./ExtensionRegistry";
 
 /** The installed extensions and add actions of the Mac's BrowserExtensionsView. */
@@ -34,13 +33,13 @@ export class ExtensionTabModel {
 
     /** The live list, sorted by the same localized name order used by the Mac. */
     public get installed(): readonly InstalledExtension[] {
-        const listed = coreState(this.session).installedExtensions.get(this.space.profileId) ?? [];
+        const listed = this.session.state.installedExtensions.get(this.space.profileId) ?? [];
         return [...listed].sort((left, right) => this.order.compare(left.name, right.name));
     }
 
     /** The Spaces this window holds, in the workspace's order. */
     public get spaces(): readonly SpaceState[] {
-        const workspace = coreState(this.session).workspaces.get(this.session.workspaceId);
+        const workspace = this.session.state.workspaces.get(this.session.workspaceId);
         return workspace ? workspace.order.flatMap((id) => workspace.spaces.get(id) ?? []) : [];
     }
 
@@ -95,7 +94,7 @@ export class ExtensionTabModel {
     }
 
     private followArtwork(): (() => void) | undefined {
-        const listed = coreState(this.session).installedExtensions.get(this.space.profileId);
+        const listed = this.session.state.installedExtensions.get(this.space.profileId);
         if (listed === this.lastList) return;
         this.lastList = listed;
         let current = true;

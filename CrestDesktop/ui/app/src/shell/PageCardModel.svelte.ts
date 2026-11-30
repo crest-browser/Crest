@@ -8,7 +8,6 @@ import type { Session } from "../Session";
 import { type PageStill, pageStills } from "../spaces/PageStills";
 import { StripPlace } from "../spaces/SpaceContentStrip";
 import { spacePager } from "../spaces/SpacePager";
-import { coreState, useEngineVersion } from "../use-core";
 import { CardSnapHold } from "./CardSnapHold";
 import { PointerHold } from "./PointerHold";
 import { type CardLayout, RowMotion } from "./RowMotion";
@@ -104,8 +103,8 @@ export class PageCardModel implements CardLayout {
 
     /** The development browser's frames for the pages the card keeps: every live page, or its own alone. */
     public get framedPages(): readonly DevPage[] {
-        const pages = coreState(this.session).pages;
-        useEngineVersion(this.session);
+        const pages = this.session.state.pages;
+        this.session.engineVersion;
         const all = this.source.focused;
         const pageId = this.source.pageId;
         return [...(this.session.engine?.pages.values() ?? [])].filter(

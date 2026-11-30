@@ -25,7 +25,6 @@ import { SidebarMenus } from "../shell/Sidebar/SidebarMenus";
 import { WindowSidebar } from "../shell/Sidebar/WindowSidebar.svelte";
 import type { SpaceCards } from "../shell/SpaceCards";
 import { WindowContents } from "../shell/WindowContents.svelte";
-import { useCoreVersion } from "../use-core";
 import { WindowClipboard } from "../WindowClipboard";
 import { PracticeActionPerformer } from "./PracticeActionPerformer";
 import type { PracticeSession } from "./PracticeSession.svelte";
@@ -108,19 +107,19 @@ export class PracticeWindowModel {
 
     /** The practice Space as the core holds it. */
     public get space(): SpaceState | undefined {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.practice.space;
     }
 
     /** The practice window as the core holds it. */
     public get window(): WindowState | undefined {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.practice.window;
     }
 
     /** The tab currently shown in the practice window. */
     public get shownTabId(): string | null {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.practice.shownTabId;
     }
 
@@ -136,7 +135,7 @@ export class PracticeWindowModel {
 
     /** The cards the practice window currently shows. */
     public get cards(): SpaceCards {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.practice.cards;
     }
 
@@ -268,7 +267,7 @@ export class PracticeWindowModel {
 
     /** Whether `tabId` can move `offset` places in its split. */
     public canMove(tabId: string, offset: number): boolean {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.practice.canMove(tabId, offset);
     }
 
@@ -313,7 +312,7 @@ export class PracticeWindowModel {
     public ignoreDockToggle(): void {}
 
     private shortcutPairText(left: ShortcutCommand, right: ShortcutCommand, template: string): string | null {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         const bindings = this.session.core.state.shortcuts?.bindings ?? [];
         const firstKeys = bindings.find((binding) => binding.command === left)?.keys;
         const secondKeys = bindings.find((binding) => binding.command === right)?.keys;

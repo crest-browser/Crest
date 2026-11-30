@@ -8,7 +8,6 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The built-in filter lists by group, as the Mac's
@@ -37,7 +36,7 @@ export class FilterListsModel {
 
     /** The built-in filter lists belonging to `group`, in core order. */
     public statesIn(group: FilterListGroup): readonly FilterListState[] {
-        return (coreState(this.session).filterLists?.lists ?? []).filter((state) => state.list.group === group);
+        return (this.session.state.filterLists?.lists ?? []).filter((state) => state.list.group === group);
     }
 
     /** The failure note under `state`, or undefined when it is off or healthy. */

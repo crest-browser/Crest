@@ -16,7 +16,6 @@ import {
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
 import { spaceAccess } from "../spaces/SpaceAccess";
-import { useCoreVersion } from "../use-core";
 import { type Choice, keptScroll } from "./controls";
 import { SettingsPageModel } from "./SettingsPageModel.svelte";
 import type { SettingsViewModel } from "./SettingsViewModel.svelte";
@@ -83,24 +82,24 @@ export class SpacePageModel {
     /** Whether the window is private and doesn't offer Space groups. */
     public readonly isPrivate = $derived.by(
         () => (
-            useCoreVersion(this.session),
+            this.session.coreVersion,
             this.session.core.state.workspaces.get(this.session.workspaceId)?.kind.isPrivate ?? false
         ),
     );
 
     /** Whether the Space is locked, hiding its settings until it is unlocked. */
     public readonly locked = $derived.by(
-        () => (useCoreVersion(this.session), spaceAccess.isLocked(this.session.core, this.space)),
+        () => (this.session.coreVersion, spaceAccess.isLocked(this.session.core, this.space)),
     );
 
     /** Whether anyone's unlock attempt has the device's attention. */
     public readonly anyAuthenticating = $derived.by(
-        () => (useCoreVersion(this.session), spaceAccess.isAuthenticating(this.session.core)),
+        () => (this.session.coreVersion, spaceAccess.isAuthenticating(this.session.core)),
     );
 
     /** Whether this Space's unlock attempt is awaiting the owner's response. */
     private readonly authenticating = $derived.by(
-        () => (useCoreVersion(this.session), spaceAccess.isAuthenticating(this.session.core, this.space.id)),
+        () => (this.session.coreVersion, spaceAccess.isAuthenticating(this.session.core, this.space.id)),
     );
 
     /** The accessible name of the unlock action. */
@@ -130,7 +129,7 @@ export class SpacePageModel {
     /** Whether the group can add another Space immediately. */
     public readonly offersAnother = $derived.by(
         () => (
-            useCoreVersion(this.session),
+            this.session.coreVersion,
             !this.isPrivate &&
                 !(
                     this.session.core.state.workspaces

@@ -26,7 +26,6 @@ import { pageStills } from "../../spaces/PageStills";
 import { spaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";
 import { spacePager } from "../../spaces/SpacePager";
-import { coreState, useCoreVersion } from "../../use-core";
 import { UtilityPresentation } from "../../utilities/UtilityPresentation.svelte";
 import { FolderArtworkModel } from "../FolderArtworkModel.svelte";
 import { PreviewState } from "../PreviewState.svelte";
@@ -92,13 +91,13 @@ export class SidebarModel implements SidebarPageHost {
 
     /** Whether the active Space is currently locked. */
     public readonly shownLocked = $derived.by(() => {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return spaceAccess.isLocked(this.session.core, this.source.space);
     });
 
     /** The set of tab ids currently resident (engine page, native view, or practice tab). */
     private readonly residents = $derived.by(() => {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return new Set([
             ...this.source.pagesByTab.keys(),
             ...residentNativeTabs,
@@ -317,14 +316,14 @@ export class SidebarModel implements SidebarPageHost {
         const rows = isLive
             ? this.projection
             : this.owner.visibility.project(pageSpace, pageShownTabId, this.residents, savedTabsExpanded);
-        const cards = coreState(this.session)
-            .windows.get(this.session.windowId)
+        const cards = this.session.state.windows
+            .get(this.session.windowId)
             ?.cards.find((candidate) => candidate.spaceId === pageSpace.id);
         const canClearAll = isLive && !this.shownLocked && (rows.current?.tabCount ?? 0) > 0;
         const canClearOthers = isLive && !this.shownLocked && (cards?.canClearOthers ?? canClearAll);
         const locked = isLive
             ? this.shownLocked
-            : (useCoreVersion(this.session), spaceAccess.isLocked(this.session.core, pageSpace));
+            : (this.session.coreVersion, spaceAccess.isLocked(this.session.core, pageSpace));
         return new SidebarPageView(
             this,
             pageSpace,
@@ -349,7 +348,7 @@ export class SidebarModel implements SidebarPageHost {
 
     /** Whether `tabId` is resident without an engine page (native view or practice tab). */
     public residesWithoutPage(tabId: string): boolean {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return Boolean(this.source.practice) || residentNativeTabs.has(tabId);
     }
 
@@ -357,7 +356,7 @@ export class SidebarModel implements SidebarPageHost {
     public isTabLoaded(tabId: string): boolean {
         if (this.residesWithoutPage(tabId)) return true;
         const pageId = this.source.pagesByTab.get(tabId) ?? null;
-        return pageId !== null && coreState(this.session).pages.get(pageId)?.phase === PagePhase.live;
+        return pageId !== null && this.session.state.pages.get(pageId)?.phase === PagePhase.live;
     }
 
     /** Whether `item` is marked selected in the active Space. */

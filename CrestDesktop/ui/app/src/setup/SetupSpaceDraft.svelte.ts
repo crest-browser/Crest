@@ -2,7 +2,6 @@ import { untrack } from "svelte";
 
 import { CustomizeSetupSpace, type SetupDraftSpace, type SpaceCustomization } from "@crest/contracts";
 
-import { CoreVersions } from "../core/CoreVersions";
 import type { Session } from "../Session";
 import { SetupRefusal } from "./SetupRefusal";
 
@@ -95,7 +94,7 @@ export class SetupSpaceDraft implements SetupSpace {
 
     private draftSpace(): SetupDraftSpace | null {
         const { session } = this.source;
-        CoreVersions.coreVersion(session);
+        void session.coreVersion;
         const id = this.source.spaceId;
         return session.core.state.setupDraft?.spaces.find((each) => each.spaceId === id) ?? null;
     }

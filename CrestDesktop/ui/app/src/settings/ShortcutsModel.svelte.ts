@@ -23,7 +23,6 @@ import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { coreState } from "../use-core";
 import type { SettingsCommits } from "./SettingsCommits";
 
 // #region Types
@@ -106,7 +105,7 @@ export class ShortcutsModel implements ShortcutAssignmentVisitor<void> {
     }
 
     private get shortcuts(): ShortcutsChanged | null {
-        return coreState(this.session).shortcuts;
+        return this.session.state.shortcuts;
     }
 
     private get filteredBindings(): readonly ShortcutBinding[] {

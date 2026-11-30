@@ -6,7 +6,6 @@ import { SpecialKey } from "../core/SpecialKey";
 import { Portal } from "../Portal";
 import type { Session } from "../Session";
 import type { TabPictures } from "../switcher/TabPictures";
-import { useCoreVersion } from "../use-core";
 import { PreviewState, type ShownPreview } from "./PreviewState.svelte";
 
 // #region Types
@@ -115,7 +114,7 @@ export class TabPreviewLayerModel {
         );
         this.area = $derived.by(() => {
             if (!this.shown) return undefined;
-            useCoreVersion(this.sidebar.session);
+            this.sidebar.session.coreVersion;
             return document.querySelector(".space-content")?.getBoundingClientRect();
         });
         this.edge = $derived(

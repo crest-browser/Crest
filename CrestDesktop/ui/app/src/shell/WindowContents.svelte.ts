@@ -1,7 +1,6 @@
 import type { PageState, SpaceState, TabState, WindowState } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * What a window shows now, as the core's window state says: the Space, the
@@ -15,13 +14,13 @@ export class WindowContents {
 
     /** The window as the core keeps it. */
     public readonly window: WindowState | undefined = $derived.by(() =>
-        coreState(this.session).windows.get(this.session.windowId),
+        this.session.state.windows.get(this.session.windowId),
     );
 
     /** The Space the window shows. */
     public readonly space: SpaceState | undefined = $derived.by(() =>
         this.window
-            ? coreState(this.session).workspaces.get(this.session.workspaceId)?.spaces.get(this.window.shownSpaceId)
+            ? this.session.state.workspaces.get(this.session.workspaceId)?.spaces.get(this.window.shownSpaceId)
             : undefined,
     );
 
@@ -71,7 +70,7 @@ export class WindowContents {
     /** The live page tab `tabId` holds in the window's workspace, or null. */
     public pageOf(tabId: string | null): PageState | null {
         if (tabId === null) return null;
-        for (const page of coreState(this.session).pages.values()) {
+        for (const page of this.session.state.pages.values()) {
             if (page.tabId === tabId && page.phase.holdsEnginePage) return page;
         }
         return null;

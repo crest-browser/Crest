@@ -8,7 +8,6 @@ import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
-import { coreState } from "../use-core";
 import { WindowNotices } from "../WindowNotices";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { InterfaceShortcut } from "./InterfaceShortcut";
@@ -97,7 +96,7 @@ export class WindowShortcuts {
 
     /** Binds the keys the window answers now, telling the shell when they changed. */
     private bind(): void {
-        const state = coreState(this.session);
+        const state = this.session.state;
         const bindings = state.shortcuts?.bindings ?? [];
         const unavailable = new Set(state.windows.get(this.session.windowId)?.unavailableCommands ?? []);
         const holdsKeys = this.recentTabs.held !== null || KeyCapture.shared.isActive;

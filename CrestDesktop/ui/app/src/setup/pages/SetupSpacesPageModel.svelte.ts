@@ -8,7 +8,6 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import { CoreVersions } from "../../core/CoreVersions";
 import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import { SetupRefusal } from "../SetupRefusal";
@@ -55,7 +54,7 @@ export class SetupSpacesPageModel {
         this.walk = walk;
         this.adding = false;
         this.error = $state<string | null>(null);
-        this.draft = $derived.by(() => (CoreVersions.coreVersion(session), session.core.state.setupDraft));
+        this.draft = $derived.by(() => (session.coreVersion, session.core.state.setupDraft));
         this.primaries = $derived(this.draft?.spaces.filter((space) => space.primaryId === null) ?? []);
     }
 

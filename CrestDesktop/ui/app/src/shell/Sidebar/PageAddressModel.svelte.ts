@@ -11,7 +11,6 @@ import type {
 
 import type { Session } from "../../Session";
 import { spaceAccess } from "../../spaces/SpaceAccess";
-import { useCoreVersion } from "../../use-core";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
@@ -51,7 +50,7 @@ export class PageAddressModel implements SiteControlsPopoverSource {
 
     /** Whether the Space this address belongs to is currently locked. */
     public readonly shownLocked = $derived.by(() => {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return spaceAccess.isLocked(this.session.core, this.source.space);
     });
 

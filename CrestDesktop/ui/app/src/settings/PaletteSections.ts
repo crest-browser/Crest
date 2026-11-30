@@ -9,7 +9,6 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The palette's sections, which the core leaves to the platform
@@ -38,7 +37,7 @@ export class PaletteSections {
     }
 
     private get palette(): PalettePreferences {
-        const preferences = coreState(this.session).workspaces.get(this.session.workspaceId)?.appPreferences;
+        const preferences = this.session.state.workspaces.get(this.session.workspaceId)?.appPreferences;
         return preferences?.palette ?? PalettePreferencesStatics.default;
     }
 

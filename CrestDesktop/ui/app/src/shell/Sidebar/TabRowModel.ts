@@ -2,7 +2,6 @@ import { MenuLabel, PagePhase, SidebarChromeLabel } from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
-import { coreState } from "../../use-core";
 import { SidebarLayout } from "../SidebarLayout";
 
 /** Reactive state and handlers supplied to a sidebar tab row. */
@@ -29,7 +28,7 @@ export class TabRowModel {
     public get loaded(): boolean {
         if (this.source.resident) return true;
         const id = this.source.pageId;
-        return id !== null && coreState(this.session).pages.get(id)?.phase === PagePhase.live;
+        return id !== null && this.session.state.pages.get(id)?.phase === PagePhase.live;
     }
 
     /** The scaled icon size in CSS pixels for this row. */

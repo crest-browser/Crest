@@ -15,7 +15,6 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { useCoreVersion } from "../use-core";
 import { UtilityAnswerView } from "./UtilityAnswerView";
 import type { UtilityPresentation } from "./UtilityPresentation.svelte";
 import { UtilityRowView } from "./UtilityRowView";
@@ -198,7 +197,7 @@ export class UtilityListModel {
     }
 
     private acknowledgeDownloads(): void {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         const surface = this.presentation.surface;
         const downloads = this.downloads;
         const profileId = this.space.profileId;

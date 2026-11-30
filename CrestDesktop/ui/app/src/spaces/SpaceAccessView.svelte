@@ -8,7 +8,6 @@
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { useCoreVersion } from "../use-core";
     import { failureMessages, isAuthenticating, unlockSpace, useAccessFailure } from "./space-access";
     import { SpaceIdentityIcon } from "./SpaceIdentity";
 
@@ -38,8 +37,8 @@
     } = $props();
 
     const failure = $derived(useAccessFailure(space.id));
-    const authenticating = $derived((useCoreVersion(session), isAuthenticating(session.core, space.id)));
-    const anyAuthenticating = $derived((useCoreVersion(session), isAuthenticating(session.core)));
+    const authenticating = $derived((session.coreVersion, isAuthenticating(session.core, space.id)));
+    const anyAuthenticating = $derived((session.coreVersion, isAuthenticating(session.core)));
     const others = $derived(spaces.filter((candidate) => candidate.id !== space.id));
 </script>
 

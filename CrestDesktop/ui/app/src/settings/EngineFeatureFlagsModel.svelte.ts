@@ -14,7 +14,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
 import { isLocked } from "../spaces/space-access";
-import { coreState } from "../use-core";
 
 /**
  * The embedded Chromium feature flags surface (`crest://flags/`), as the Mac's
@@ -54,7 +53,7 @@ export class EngineFeatureFlagsModel {
         return (
             Boolean(this.session.shell) &&
             Boolean(
-                coreState(this.session).engines?.engines.some(
+                this.session.state.engines?.engines.some(
                     (engine) => engine.isDefault && engine.capabilities.includes(EngineCapability.featureFlags),
                 ),
             ) &&
@@ -65,7 +64,7 @@ export class EngineFeatureFlagsModel {
     private get livePageId(): string | null {
         const id = this.pageId;
         if (!id) return null;
-        return coreState(this.session).pages.get(id)?.phase === PagePhase.live ? id : null;
+        return this.session.state.pages.get(id)?.phase === PagePhase.live ? id : null;
     }
 
     // #endregion

@@ -13,7 +13,6 @@ import { PointerPress } from "../../core/PointerPress";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
 import { SpecialKey } from "../../core/SpecialKey";
 import type { Session } from "../../Session";
-import { useCoreVersion } from "../../use-core";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
@@ -253,7 +252,7 @@ export class SiteControlsPopover {
 
     /** Confirms a held answer is still for a page this window shows. */
     public canShow(content: SiteControlsContent): boolean {
-        void useCoreVersion(this.session);
+        void this.session.coreVersion;
         return (
             this.source.canOpen &&
             content.target.pageId === this.pageId &&

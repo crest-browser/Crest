@@ -1,7 +1,6 @@
 import { BrowsingDataRange, ClearHistory, type SpaceState } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 import { IntentQuestion } from "./questions/IntentQuestion";
 
 /**
@@ -16,7 +15,7 @@ export class HistoryClearing extends IntentQuestion {
     private readonly spaceId: string;
 
     public override get isMoot(): boolean {
-        const state = coreState(this.session);
+        const state = this.session.state;
         const shown = state.windows.get(this.session.windowId)?.shownSpaceId === this.spaceId;
         return !shown || !state.workspaces.get(this.session.workspaceId)?.spaces.has(this.spaceId);
     }

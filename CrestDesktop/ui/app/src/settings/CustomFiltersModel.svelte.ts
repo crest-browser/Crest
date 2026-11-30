@@ -3,7 +3,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The person's own filter rules editor, with Revert and Save, as the Mac's
@@ -48,7 +47,7 @@ export class CustomFiltersModel {
     }
 
     private get saved(): string {
-        return coreState(this.session).filterLists?.customFilters ?? "";
+        return this.session.state.filterLists?.customFilters ?? "";
     }
 
     // #endregion

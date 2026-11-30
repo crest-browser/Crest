@@ -8,7 +8,6 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The sites where Crest blocks nothing, with search over long lists and a
@@ -39,7 +38,7 @@ export class BlockingSitesModel {
     /** Distinct sites with blocking off, one row per origin. */
     public get uniqueSites(): readonly SiteContentBlocking[] {
         const seen = new Set<string>();
-        return coreState(this.session).blockingSites.filter((site) => {
+        return this.session.state.blockingSites.filter((site) => {
             const key = BlockingSitesModel.originName(site.origin);
             if (seen.has(key)) return false;
             seen.add(key);

@@ -50,7 +50,7 @@ import type { ExtensionSnapshotFixture } from "./dev-engine/ExtensionSnapshotFix
 import { FilterListUpdater } from "./FilterListUpdater";
 import { PracticeSession } from "./guide/PracticeSession.svelte";
 import { LaunchSessionRejection } from "./LaunchSessionRejection";
-import type { CoreConnection, HeldLaunch, Session } from "./Session";
+import { type CoreConnection, type HeldLaunch, Session } from "./Session";
 import { SettingsDestinations } from "./settings/SettingsDestinations";
 import { FaviconColorReader } from "./shell/Sidebar/FaviconColorReader";
 import { touchpadPhases } from "./spaces/space-pager";
@@ -339,7 +339,7 @@ export class BrowserBoot {
             engine && address.has("windowSnapshotShell")
                 ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install()
                 : null;
-        const session: Session = {
+        const session = new Session({
             core,
             platform: this.configuration.platform,
             appearance,
@@ -356,7 +356,7 @@ export class BrowserBoot {
             setup,
             settingsCatalog: await settingsCatalog,
             lookTiles: await lookTiles,
-        };
+        });
         if (engine && address.has("sessionSnapshotFixture")) {
             const { SessionSnapshotFixture } = await import("./dev-engine/SessionSnapshotFixture");
             SessionSnapshotFixture.install(session);

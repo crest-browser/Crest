@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import { AdoptLinkPreferences, type LinkBehavior, type LinkPreferences, SetLinkBehavior } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 import { SettingsIntent } from "./SettingsIntent";
 
 // #region Types
@@ -30,7 +29,7 @@ export class LinkPreferencesModel {
     /** Follows the preferences in the connection's current session. */
     public constructor(connection: LinkPreferencesConnection) {
         this.connection = connection;
-        this.current = $derived(coreState(connection.session).links);
+        this.current = $derived(connection.session.state.links);
         $effect(() => this.adopt(this.current));
     }
 

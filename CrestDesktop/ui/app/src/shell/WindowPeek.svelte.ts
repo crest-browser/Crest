@@ -18,7 +18,6 @@ import {
 import { presentationPickup } from "../motion";
 import type { Session } from "../Session";
 import { isLocked } from "../spaces/space-access";
-import { coreState, useCoreVersion } from "../use-core";
 import { firstPaintScript } from "./peek-paint";
 import { sampleAddress } from "./peek-sample";
 import { ShownPage } from "./ShownPage";
@@ -247,9 +246,9 @@ export class WindowPeek implements PeekExit {
     private closeWhenGone(): void {
         const peek = this.shown;
         if (!peek) return;
-        const state = coreState(this.session);
+        const state = this.session.state;
         const pageGone = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
-        const sourceGone = (useCoreVersion(this.session), !this.sourceAvailable(peek.spaceId, peek.sourceTabId));
+        const sourceGone = (this.session.coreVersion, !this.sourceAvailable(peek.spaceId, peek.sourceTabId));
         untrack(() => {
             if (pageGone) this.close(false, false);
             if (!pageGone && sourceGone) this.close(false);

@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import { PagePhase } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { useCoreVersion } from "../use-core";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { ShownPage } from "./ShownPage";
 
@@ -39,7 +38,7 @@ export class EmbeddedPageModel {
     private readonly live = $derived.by(() => {
         const id = this.source.pageId;
         if (!id) return false;
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         return this.session.core.state.pages.get(id)?.phase === PagePhase.live;
     });
 

@@ -3,7 +3,6 @@ import { untrack } from "svelte";
 import { AdoptLinkPreferences } from "@crest/contracts";
 
 import type { Session } from "../Session";
-import { coreState } from "../use-core";
 
 /**
  * The device's link preferences, adopted once from what this platform kept
@@ -17,7 +16,7 @@ export class LinkPreferencesAdoption {
     private readonly session: Session;
 
     /** Whether the core publishes the device's link preferences. */
-    public readonly isAdopted = $derived.by(() => coreState(this.session).links !== null);
+    public readonly isAdopted = $derived.by(() => this.session.state.links !== null);
 
     // #endregion
 

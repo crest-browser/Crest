@@ -25,7 +25,6 @@ import {
 
 import type { PreparedAnswer } from "../../core/PreparedAnswer";
 import type { Session } from "../../Session";
-import { useCoreVersion } from "../../use-core";
 import { CrestStudioModel } from "../CrestStudio/CrestStudioModel.svelte";
 import { CrestLayerFill } from "./CrestLayerFill";
 import type { EditedFill } from "./EditedFill";
@@ -101,7 +100,7 @@ export class SpaceAppearanceModel extends LookEditor {
     private readonly openingLook: SpaceBranding;
     /** The figure the look the page opened on bears, as the core says. */
     private readonly openingCharge: CrestCharge;
-    private readonly space = $derived.by(() => this.spaceIn(useCoreVersion(this.session)));
+    private readonly space = $derived.by(() => this.spaceIn(this.session.coreVersion));
     /** A slider drag's look, shown while it moves and until the core holds its last value. */
     private held = $state.raw<SpaceBranding | null>(null);
     private history = $state.raw<readonly SpaceBranding[]>([]);

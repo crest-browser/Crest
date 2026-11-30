@@ -18,7 +18,6 @@ import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";
-import { coreState } from "../use-core";
 import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
 
 // #region Types
@@ -64,7 +63,7 @@ export class WebsiteDataList implements SettingsRequest {
     private asked = "";
 
     /** How many deletions have ended, which changes only when one ends, so following it reads no other change. */
-    private readonly deletionsEnded = $derived.by(() => coreState(this.session).deletionsEnded);
+    private readonly deletionsEnded = $derived.by(() => this.session.state.deletionsEnded);
 
     /** The profile the Space browses with, which changes only when the Space does. */
     private readonly profileId = $derived.by(() => this.spaceOf().profileId);
@@ -125,7 +124,7 @@ export class WebsiteDataList implements SettingsRequest {
 
     /** Whether the Space's profile keeps its data only in memory, as a private window's does. */
     private get ephemeral(): boolean {
-        return coreState(this.session).workspaces.get(this.session.workspaceId)?.kind.isPrivate ?? false;
+        return this.session.state.workspaces.get(this.session.workspaceId)?.kind.isPrivate ?? false;
     }
 
     // #endregion

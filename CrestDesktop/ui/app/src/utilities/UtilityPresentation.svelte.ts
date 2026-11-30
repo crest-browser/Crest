@@ -16,7 +16,6 @@ import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import type { Session } from "../Session";
-import { useCoreVersion } from "../use-core";
 import { UtilityListModel } from "./UtilityListModel.svelte";
 import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";
 
@@ -79,7 +78,7 @@ export class UtilityPresentation {
 
     /** The Space the window shows. */
     public get space(): SpaceState | null {
-        useCoreVersion(this.session);
+        this.session.coreVersion;
         const state = this.session.core.state;
         const shownSpaceId = state.windows.get(this.session.windowId)?.shownSpaceId;
         return shownSpaceId ? (state.workspaces.get(this.session.workspaceId)?.spaces.get(shownSpaceId) ?? null) : null;

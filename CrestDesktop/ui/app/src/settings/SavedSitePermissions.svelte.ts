@@ -9,7 +9,6 @@ import {
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
-import { coreState } from "../use-core";
 
 /**
  * The choices a Space saved for sites (`SettingsSurface.savedSitePermissions`),
@@ -40,7 +39,7 @@ export class SavedSitePermissions {
 
     /** The choices the Space saved, as the core publishes them, in the core's order. */
     public get records(): readonly SitePermissionRecordState[] {
-        return coreState(this.session).sitePermissions.get(this.spaceOf().id) ?? [];
+        return this.session.state.sitePermissions.get(this.spaceOf().id) ?? [];
     }
 
     // #endregion

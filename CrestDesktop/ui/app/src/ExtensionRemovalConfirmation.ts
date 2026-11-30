@@ -9,7 +9,6 @@ import { CoreRejection } from "@crest/core-client";
 
 import type { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
 import { WindowQuestion } from "./shell/questions/WindowQuestion";
-import { coreState } from "./use-core";
 
 /** Adapts the core's removal question and its moves to the window's question sheet. */
 export class ExtensionRemovalConfirmation extends WindowQuestion implements PromptMovePerformer {
@@ -22,7 +21,7 @@ export class ExtensionRemovalConfirmation extends WindowQuestion implements Prom
     /** Whether the extension or its Space disappeared while the question was open. */
     public override get isMoot(): boolean {
         const { session, removal } = this.request;
-        const state = coreState(session);
+        const state = session.state;
         const space = state.space(session.workspaceId, removal.spaceId);
         return (
             !space ||

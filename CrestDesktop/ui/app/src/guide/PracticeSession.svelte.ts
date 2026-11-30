@@ -21,7 +21,7 @@ import {
 
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
-import type { Session } from "../Session";
+import { Session } from "../Session";
 import { SpaceCards } from "../shell/SpaceCards";
 import { SpacePaints } from "../spaces/SpacePaints.svelte";
 import { TabIconImages } from "../TabIconImages";
@@ -118,7 +118,7 @@ export class PracticeSession {
             appearance: base.appearance,
             workspaceId,
         });
-        const session: Session = {
+        const session = new Session({
             core: base.core,
             platform: base.platform,
             appearance: base.appearance,
@@ -133,7 +133,7 @@ export class PracticeSession {
             setup: { current: null },
             settingsCatalog: base.settingsCatalog,
             lookTiles: base.lookTiles,
-        };
+        });
         try {
             await base.core.send(
                 OpenWindow({
