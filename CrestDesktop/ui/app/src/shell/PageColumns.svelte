@@ -30,14 +30,14 @@
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { CardIdentities } from "./CardIdentities";
-    import { useCardsSnap } from "./cards-snap";
+    import { CardSnapHold } from "./CardSnapHold";
     import { PointerHold } from "./PointerHold";
     import { RowMotion } from "./RowMotion";
     import type { SpaceCards } from "./SpaceCards";
-    import { useSplitDropIndex } from "./split-drop";
     import { SplitColumnLayout } from "./SplitColumnLayout";
     import SplitDivider from "./SplitDivider.svelte";
     import { SplitDividerDraft } from "./SplitDividerDraft.svelte";
+    import { SplitDropZone } from "./SplitDropZone";
     import type { WindowSplitColumns } from "./WindowSplitColumns";
 
     /**
@@ -81,7 +81,7 @@
         return { keys, settles: identities.settles };
     });
     const held = $derived(PointerHold.shared.isHeld);
-    const snaps = $derived(useCardsSnap());
+    const snaps = $derived(CardSnapHold.shared.isSnapping);
     let row = $state<HTMLDivElement>();
 
     let rowWidth = $state(0);
@@ -93,7 +93,7 @@
     // Where a lift from the sidebar would join the cards: a column of the
     // width the card will have, drawn before it lands.
     const placeholder = $derived.by(() => {
-        const aimed = useSplitDropIndex(splitColumns.windowId);
+        const aimed = SplitDropZone.shared.indexFor(splitColumns.windowId);
         return interactive && aimed !== null && aimed <= cards.tabIds.length ? aimed : null;
     });
     const slotShares = $derived(placeholder === null ? shares : SplitColumnLayout.inserting(placeholder, shares));

@@ -1,34 +1,25 @@
 <script lang="ts">
-    import {
-        type BrandColor,
-        CollapseSplit,
-        type SpaceState,
-        type SplitGroupState,
-        SplitGroupStateTexts,
-        type TabState,
-    } from "@crest/contracts";
+    import { untrack } from "svelte";
+
+    import type { BrandColor, SpaceState, SplitGroupState, TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
     import type { Session } from "../boot";
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeckCard from "./DeckCard.svelte";
-    import { ColorPicker, EmojiPicker, folderDefault, Popover } from "./pickers";
+    import { ColorPicker, EmojiPicker, Popover } from "./pickers";
     import { TabIcon } from "./Sidebar";
     import type { SidebarMenus } from "./Sidebar/SidebarMenus";
     import { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";
     import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
+    import { SplitGroupHeaderModel } from "./SplitGroupHeaderModel.svelte";
     import SplitNameField from "./SplitNameField.svelte";
 
     /**
      * The Mac's BrowserSidebarSplitGroupHeader: the split's own row, standing as
      * a folder's header does, with its members' icons stacked in the folder
-     * symbol's column, or a chevron while it is collapsed, and its title. A click
-     * opens or closes the members under it, a double click renames it, and its
-     * menu, the core's, behind the trailing ellipsis and a right-click alike,
-     * names it, gives it an emoji or a colour, separates its tabs or closes
-     * them. Its name's field and its pickers are the sidebar's (`WindowSidebar`),
-     * which the core asks to show them.
+     * symbol's column, or a chevron while it is collapsed, and its title.
      */
     let {
         session,
@@ -61,37 +52,36 @@
         motion: SidebarRowMotion;
     } = $props();
 
-    const title = $derived(group?.displayTitle ?? SplitGroupStateTexts.defaultTitle.text);
-    const collapsed = $derived(group?.isCollapsed ?? false);
-    const renaming = $derived(sidebar.renamedSplit === groupId);
-    const colorAnchor = $derived(sidebar.splitColorAnchor(groupId));
-    const iconAnchor = $derived(sidebar.splitIconAnchor(groupId));
-    const toggle = () => {
-        motion.prepare();
-        void session.core
-            .send(
-                CollapseSplit({
-                    workspaceId: session.workspaceId,
-                    spaceId: space.id,
-                    groupId,
-                    isCollapsed: !collapsed,
-                }),
-            )
-            .catch(() => {});
-    };
-
-    // The icon's column shows one of three: the chevron, the split's emoji, or its members' deck.
-    const icon = $derived(collapsed ? "chevron" : group?.displayEmojiIcon ? "emoji" : "deck");
-    /**
-     * The members' icons stacked like cards, at most three, the focused one last
-     * and on top: each further back is a little smaller, turned a little about
-     * its foot, and lifted a little; the deck slides as focus moves, and the
-     * focused icon hops.
-     */
-    const glyph = 18;
-    const memberById = $derived(new Map(members.map((member) => [member.id, member])));
-    const deck = $derived(focusedDeck?.flatMap((id) => memberById.get(id) ?? []) ?? members.slice(0, 3));
-    const front = $derived(Math.max(deck.length - 1, 0));
+    const model = new SplitGroupHeaderModel(
+        untrack(() => session),
+        untrack(() => sidebar),
+        untrack(() => menus),
+        untrack(() => motion),
+        {
+            get space() {
+                return space;
+            },
+            get groupId() {
+                return groupId;
+            },
+            get group() {
+                return group;
+            },
+            get members() {
+                return members;
+            },
+            get focusedId() {
+                return focusedId;
+            },
+            get focusedDeck() {
+                return focusedDeck;
+            },
+            get pagesByTab() {
+                return pagesByTab;
+            },
+        },
+    );
+    const glyph = SplitGroupHeaderModel.glyphSize;
 </script>
 
 <div
@@ -99,27 +89,20 @@
     style={SidebarRowMotion.placement(depth, true)}
     role="button"
     tabindex="0"
-    aria-expanded={!collapsed}
-    aria-label={title}
+    aria-expanded={!model.collapsed}
+    aria-label={model.title}
     data-split-group={groupId}
     {@attach sidebar.elements.mount(groupId)}
-    {...{ "aria-description": collapsed ? "Expands this Split View" : "Collapses this Split View" }}
-    onclick={(event) => {
-        if (renaming || event.detail > 1) return;
-        toggle();
-    }}
-    onkeydown={(event) => {
-        if (renaming || event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
-        event.preventDefault();
-        toggle();
-    }}
-    ondblclick={() => sidebar.renameSplitGroup(space.id, groupId)}
-    onauxclick={(event) => menus.closeSplit(event, space.id, groupId)}
-    oncontextmenu={(event) => menus.splitGroup(event, space.id, groupId, members[0]?.id ?? "")}
+    {...{ "aria-description": model.description }}
+    onclick={(event) => model.click(event)}
+    onkeydown={(event) => model.keyDown(event)}
+    ondblclick={() => model.doubleClick()}
+    onauxclick={(event) => model.auxClick(event)}
+    oncontextmenu={(event) => model.contextMenu(event)}
 >
     <!-- The one going leaves the column to the one coming, in its place. -->
     <span class="split-header-icon" aria-hidden="true">
-        {#each icon === "chevron" ? ["chevron"] : [] as key (key)}
+        {#each model.chevronSlots as slot (slot.key)}
             <span
                 class="split-chevron"
                 in:presence={{ pose: { opacity: 0, rotate: 90 }, timing: tokens.disclosure }}
@@ -128,78 +111,64 @@
                 <SymbolIcon name="chevron.right" size={glyph * 0.75} strokeWidth={2.25} />
             </span>
         {/each}
-        {#each icon === "emoji" ? [group?.displayEmojiIcon] : [] as emoji ("emoji")}
+        {#each model.emojiSlots as slot (slot.key)}
             <span
                 class="split-emoji"
                 style:font-size="{glyph * 0.9}px"
                 in:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
                 out:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
             >
-                {emoji}
+                {slot.emoji}
             </span>
         {/each}
-        {#each icon === "deck" ? ["deck"] : [] as key (key)}
+        {#each model.deckSlots as slot (slot.key)}
             <span
                 in:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure }}
                 out:presence={{ pose: { opacity: 0 }, timing: tokens.disclosure, pop: true }}
             >
                 <span class="split-deck" style:width="{glyph * 1.45}px" style:height="{glyph}px">
-                    {#each deck as member, index (member.id)}
-                        <DeckCard
-                            focused={member.id === focusedId}
-                            {focusedId}
-                            size={glyph}
-                            style={{
-                                scale: 1 - (front - index) * 0.055,
-                                rotate: (index - front) * 3.5,
-                                x: index * glyph * 0.28,
-                                y: (front - index) * glyph * 0.045,
-                                zIndex: index,
-                            }}
-                        >
-                            <TabIcon {session} tab={member} pageId={pagesByTab.get(member.id) ?? null} size={glyph} />
+                    {#each model.deckEntries as entry (entry.member.id)}
+                        <DeckCard focused={entry.focused} {focusedId} size={glyph} style={entry.style}>
+                            <TabIcon {session} tab={entry.member} pageId={entry.pageId} size={glyph} />
                         </DeckCard>
                     {/each}
                 </span>
             </span>
         {/each}
     </span>
-    {#if renaming}
-        <SplitNameField initial={title} onDone={(name) => sidebar.finishSplitRename(name)} />
+    {#if model.renaming}
+        <SplitNameField initial={model.title} onDone={(name) => model.finishRename(name)} />
     {:else}
-        <span class="row-title split-header-title">{title}</span>
+        <span class="row-title split-header-title">{model.title}</span>
     {/if}
     <button
         type="button"
         class="split-header-actions"
-        aria-label="Split View actions"
-        title="Split View actions"
-        onclick={(event) => {
-            event.stopPropagation();
-            menus.splitGroupActions(event.currentTarget, space.id, groupId);
-        }}
+        aria-label={model.actionsLabel}
+        title={model.actionsLabel}
+        onclick={(event) => model.openActions(event)}
     >
         <SymbolIcon name="ellipsis" size={14} />
     </button>
-    {#if colorAnchor}
-        <Popover anchor={colorAnchor} label="Split View Color" onClose={() => sidebar.closeSplitLook()}>
+    {#if model.colorAnchor}
+        <Popover anchor={model.colorAnchor} label={model.colorLabel} onClose={() => model.closeLook()}>
             <ColorPicker
-                title="Split View Color"
-                color={group?.tint ?? folderDefault}
-                resetTitle={group?.tint ? "Use Default Color" : null}
-                onChoose={(tint: BrandColor) => sidebar.tintSplit(groupId, tint)}
-                onReset={() => sidebar.tintSplit(groupId, null)}
+                title={model.colorLabel}
+                color={model.tintColor}
+                resetTitle={model.colorResetLabel}
+                onChoose={(tint: BrandColor) => model.setTint(tint)}
+                onReset={() => model.setTint(null)}
             />
         </Popover>
     {/if}
-    {#if iconAnchor}
-        <Popover anchor={iconAnchor} label="Split View Icon" onClose={() => sidebar.closeSplitLook()}>
+    {#if model.iconAnchor}
+        <Popover anchor={model.iconAnchor} label={model.iconLabel} onClose={() => model.closeLook()}>
             <EmojiPicker
-                title="Split View Icon"
-                current={group?.displayEmojiIcon ?? null}
-                resetTitle={group?.displayEmojiIcon ? "Use Stacked Icons" : null}
-                onChoose={(emoji) => sidebar.setSplitIcon(groupId, emoji)}
-                onReset={() => sidebar.setSplitIcon(groupId, null)}
+                title={model.iconLabel}
+                current={model.emojiIcon}
+                resetTitle={model.iconResetLabel}
+                onChoose={(emoji) => model.setIcon(emoji)}
+                onReset={() => model.setIcon(null)}
             />
         </Popover>
     {/if}

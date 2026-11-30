@@ -21,7 +21,7 @@ import { failureNotice, notices } from "../../notices";
 import { isLocked } from "../../spaces/space-access";
 import { useCoreVersion } from "../../use-core";
 import { PointerHold } from "../PointerHold";
-import { splitDrop } from "../split-drop";
+import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
 import type { SidebarLiftAim } from "./SidebarLiftAim";
 import { SidebarLiftGeometry, type SidebarLiftScope } from "./SidebarLiftGeometry";
@@ -446,7 +446,7 @@ export class SidebarLift {
     private update(next: Lift | null): void {
         this.current = next;
         this.lift = next;
-        splitDrop.set(next?.refusal ? null : (next?.aim?.split?.index ?? null), this.session.windowId);
+        SplitDropZone.shared.set(next?.refusal ? null : (next?.aim?.split?.index ?? null), this.session.windowId);
     }
 
     private reset(): void {

@@ -1,12 +1,10 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { SidebarLabel, TextFormat } from "@crest/contracts";
-
     import { presence, type Timing } from "../motion";
     import { RowMotion } from "./RowMotion";
-    import { SplitColumnLayout } from "./SplitColumnLayout";
     import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
+    import { SplitDividerModel } from "./SplitDividerModel.svelte";
 
     /**
      * BrowserSplitCardResizeHandle: the gap between two cards, which overhangs
@@ -29,36 +27,44 @@
         transition: Timing;
     } = $props();
 
-    const text = new TextFormat();
-    const active = $derived(draft.active === index);
-
-    // A divider that goes fades on the row's motion as it last stood with it,
-    // as a leaving child keeps the props it last had.
-    let shownTransition = untrack(() => transition);
-    $effect(() => {
-        shownTransition = transition;
-    });
-    const leaving = () => ({ pose: { opacity: 0 }, timing: shownTransition });
+    const model = new SplitDividerModel(
+        untrack(() => draft),
+        {
+            get index() {
+                return index;
+            },
+            get interactive() {
+                return interactive;
+            },
+            get transition() {
+                return transition;
+            },
+        },
+    );
 </script>
 
-<div class="split-divider" in:presence={{ pose: { opacity: 0 }, timing: transition }} out:RowMotion.liftOut={leaving()}>
+<div
+    class="split-divider"
+    in:presence={{ pose: { opacity: 0 }, timing: transition }}
+    out:RowMotion.liftOut={model.leaving()}
+>
     {#if shows}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
-            class={["split-divider-handle", active && "active"]}
-            style:width="{SplitColumnLayout.handleHitWidth}px"
-            style:left="{(SplitColumnLayout.gap - SplitColumnLayout.handleHitWidth) / 2}px"
+            class={["split-divider-handle", model.active && "active"]}
+            style:width="{model.handleHitWidth}px"
+            style:left="{model.handleLeft}px"
             role="separator"
             aria-orientation="vertical"
-            aria-label={SidebarLabel.resizeColumns.text}
-            aria-valuetext={text.format(SidebarLabel.dividerPosition.text, [index + 1])}
+            aria-label={model.label}
+            aria-valuetext={model.valueText}
             tabindex={interactive ? 0 : -1}
-            onpointerdown={(event) => interactive && draft.begin(index, event)}
-            onpointermove={(event) => draft.move(event)}
-            onpointerup={(event) => draft.release(event)}
-            onpointercancel={(event) => draft.cancel(event)}
-            onlostpointercapture={(event) => draft.cancel(event)}
-            onkeydown={(event) => interactive && draft.step(index, event)}
+            onpointerdown={(event) => model.begin(event)}
+            onpointermove={(event) => model.move(event)}
+            onpointerup={(event) => model.release(event)}
+            onpointercancel={(event) => model.cancel(event)}
+            onlostpointercapture={(event) => model.cancel(event)}
+            onkeydown={(event) => model.step(event)}
         >
             <span class="split-divider-indicator" aria-hidden="true"></span>
         </div>

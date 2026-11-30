@@ -10,7 +10,7 @@ import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
 import { portal } from "../attachments";
 import { presentationPickup, reducesMotion } from "../motion";
 import type { SpacePaints } from "../spaces/SpacePaints.svelte";
-import { holdCards } from "./cards-snap";
+import { CardSnapHold } from "./CardSnapHold";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { PageResizeHold } from "./PageResizeHold";
 import { tabPreview } from "./preview-state.svelte";
@@ -452,7 +452,7 @@ export class SidebarSlotModel {
         this.setOffsets(null);
         this.holdTransitions(false);
         this.releaseCards();
-        const release = holdCards();
+        const release = CardSnapHold.shared.take();
         flushSync(() => {
             this.morphing = null;
             this.props.onPresentation(next);
@@ -501,7 +501,7 @@ export class SidebarSlotModel {
         element.style.transform = "none";
         if (this.shadow) this.shadow.style.transform = "none";
         flushSync(() => {
-            this.cardsHeld ??= holdCards();
+            this.cardsHeld ??= CardSnapHold.shared.take();
             this.morphing = transition;
             if (dress) this.dressing = dress;
             this.props.onPresentation(during);

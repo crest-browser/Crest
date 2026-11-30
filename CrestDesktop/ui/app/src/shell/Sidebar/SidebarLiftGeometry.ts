@@ -9,7 +9,7 @@ import {
 
 import type { WindowAppearance } from "../../appearance/WindowAppearance.svelte";
 import { reducesMotion } from "../../motion";
-import { splitInsertionIndex } from "../split-drop";
+import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
 import type { LiftItem } from "./SidebarLift.svelte";
 import { SidebarLiftAim } from "./SidebarLiftAim";
@@ -142,7 +142,7 @@ export class SidebarLiftGeometry {
     ): SidebarLiftAim | null {
         // Over the page area, the lift joins the shown cards as a split, at the
         // slot the pointer has passed, where the core offers it.
-        const slot = splitInsertionIndex(x, y, scope.practice);
+        const slot = SplitDropZone.insertionIndex(x, y, scope.practice);
         if (slot !== null) {
             const targetTabId = targets ? targets.split?.tabId : shownTabId;
             if (!targetTabId) return null;

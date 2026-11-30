@@ -50,7 +50,7 @@
     import { spacePager } from "../spaces/space-pager";
     import { StripPlace } from "../spaces/SpaceContentStrip";
     import { coreState, useEngineVersion } from "../use-core";
-    import { useCardsSnap } from "./cards-snap";
+    import { CardSnapHold } from "./CardSnapHold";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PointerHold } from "./PointerHold";
     import { RowMotion } from "./RowMotion";
@@ -122,7 +122,7 @@
         if (!element) return;
         return RowMotion.registerCard(element, {
             timing: () =>
-                !passive && spacePager.read().phase.isAtRest && !useCardsSnap()
+                !passive && spacePager.read().phase.isAtRest && !CardSnapHold.shared.isSnapping
                     ? PointerHold.shared.isHeld
                         ? { duration: 0 }
                         : (transition ?? tokens.chrome)
