@@ -32,12 +32,13 @@ public sealed partial class BrowserContractsTests {
 
     #region Fixtures
 
-    private static PromptDesk Desk(DevicePlatform? platform = null) {
+    private static PromptDesk Desk(DevicePlatform? platform = null, EngineKind? kind = null) {
         var session = TwoSpaceSession();
         var (first, second) = (SpaceId(session["spaces"]![0]!), SpaceId(session["spaces"]![1]!));
         var app = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Desktop));
         var binding = new RecordingEngine();
-        var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
+        var engine = app.RegisterEngine(
+            new EngineRegistration(Kind: kind ?? EngineKind.WebKit, Capabilities: EngineCapability.Required, IsDefault: true), binding.Run);
         var workspace = TestWorkspaces.Open(app, session);
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
@@ -215,10 +216,107 @@ public sealed partial class BrowserContractsTests {
         var member = Guid.NewGuid();
         desk.App.Send(new AddSubSpace(desk.Workspace, desk.Window, member, desk.Second));
         var spaceMove = Guid.NewGuid();
-        desk.App.Report(desk.Engine, new ScriptDialogOpened(spaceMove, desk.Hidden, Dialog(JavaScriptDialogKind.Confirm)));
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(PromptId: spaceMove, PageId: desk.Hidden,
+            Question: Dialog(JavaScriptDialogKind.BeforeUnload, message: "")));
         desk.App.Drain();
         commands = desk.Binding.Commands.Count;
         Moved(spaceMove, desk.App.Send(new MovePage(desk.Hidden, desk.Workspace, member, null, desk.Window)), commands);
+    }
+
+    #endregion
+
+    #region Before unload
+
+    [Theory]
+    [InlineData("windows", false)]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("desktop", true)]
+    [InlineData("mobile", false)]
+    [InlineData("mobile", true)]
+    public void ABeforeUnloadDialogWaitsThroughProvisionalStateAndSettlesTheNavigationOnce(string platform, bool leaves) {
+        var device = DevicePlatform.Named(platform);
+        using var desk = Desk(platform: device, kind: EngineKind.Chromium);
+        const string source = "https://example.com/form";
+        const string next = "https://example.net/next";
+        var document = Showing(source);
+        var pending = document with { Url = next, PendingUrl = next };
+        desk.App.Report(desk.Engine, new NavigationCommitted(PageId: desk.Shown, Url: source, SameDocument: false));
+        desk.App.Report(desk.Engine, new NavigationFinished(PageId: desk.Shown, Url: source, Title: "Draft"));
+        desk.App.Report(desk.Engine, new PageStateChanged(PageId: desk.Shown, Snapshot: document));
+        desk.App.Send(new Navigate(PageId: desk.Shown, Input: next));
+        Assert.Equal(new LoadPage(PageId: desk.Shown, Url: next), desk.Binding.Commands[^1]);
+
+        // A typed load can publish its pending address before or in the same
+        // flush as the dialog. The binding drains events before due snapshots.
+        // The navigation starts after the renderer gets permission to leave.
+        var prompt = Guid.NewGuid();
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(PromptId: prompt, PageId: desk.Shown,
+            Question: new ScriptDialogQuestion(Kind: JavaScriptDialogKind.BeforeUnload, Message: "", DefaultText: "", SourceUrl: source)));
+        desk.App.Report(desk.Engine, new PageStateChanged(PageId: desk.Shown, Snapshot: pending));
+        Assert.Contains(desk.App.Drain(), change => change is ScriptDialogAsked asked && asked.PromptId == prompt);
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        Assert.Empty(desk.Waiting(desk.Other));
+
+        var tab = desk.App.Pages.Hosted(desk.Shown)!.TabId;
+        desk.App.Send(new ShowTab(WindowId: desk.Window, SpaceId: desk.First, TabId: null));
+        Assert.Empty(desk.Waiting(desk.Window));
+        desk.App.Send(new ShowTab(WindowId: desk.Window, SpaceId: desk.First, TabId: tab));
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        Assert.DoesNotContain(desk.Binding.Commands, command => command is SettleScriptDialog);
+
+        var answer = new AnswerScriptDialog(PromptId: prompt, Accepted: leaves, Text: null);
+        Intent commit = device == DevicePlatform.Windows ? new AnswerWindowPrompt(WindowId: desk.Window, Answer: answer) : answer;
+        Assert.Contains(new PromptSettled(PromptId: prompt), desk.App.Send(commit));
+        Assert.Equal(new SettleScriptDialog(PromptId: prompt, Accepted: leaves, Text: null),
+            Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
+        Assert.Equal(new UnknownPrompt(PromptId: prompt), Refusal(desk.App, commit));
+        Assert.Empty(desk.Waiting(desk.Window));
+
+        if (leaves) {
+            desk.App.Report(desk.Engine, new NavigationStarted(PageId: desk.Shown, Url: next, SameDocument: false));
+            desk.App.Report(desk.Engine, new NavigationCommitted(PageId: desk.Shown, Url: next, SameDocument: false));
+            desk.App.Report(desk.Engine, new PageStateChanged(PageId: desk.Shown, Snapshot: Showing(next)));
+        }
+        Assert.Equal(leaves ? next : source, desk.App.Pages.Hosted(desk.Shown)!.DocumentAddress);
+    }
+
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void AReplacementBeforeUnloadDialogSurvivesTheOldWithdrawalAndOnlyWindowsRefusesItWhenItsWindowCloses(
+        string platform, bool refuses) {
+        using var desk = Desk(platform: DevicePlatform.Named(platform), kind: EngineKind.Chromium);
+        var (first, second) = (Guid.NewGuid(), Guid.NewGuid());
+        var question = Dialog(JavaScriptDialogKind.BeforeUnload, message: "");
+        desk.App.Report(desk.Engine, new NavigationCommitted(PageId: desk.Shown, Url: question.SourceUrl, SameDocument: false));
+        desk.App.Send(new Navigate(PageId: desk.Shown, Input: "https://example.com/first"));
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(PromptId: first, PageId: desk.Shown, Question: question));
+        Assert.Equal([first], desk.Waiting(desk.Window));
+
+        desk.App.Send(new Navigate(PageId: desk.Shown, Input: "https://example.com/second"));
+        Assert.Equal([first], desk.Waiting(desk.Window));
+        desk.App.Report(desk.Engine, new PromptWithdrawn(PromptId: first));
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(PromptId: second, PageId: desk.Shown, Question: question));
+        Assert.Single(desk.App.Drain().OfType<PromptSettled>(), settled => settled.PromptId == first);
+        Assert.Equal([second], desk.Waiting(desk.Window));
+        Assert.DoesNotContain(desk.Binding.Commands, command => command is SettleScriptDialog);
+
+        var closed = desk.App.Send(new CloseWindow(WindowId: desk.Window));
+        var refusal = new SettleScriptDialog(PromptId: second, Accepted: false, Text: null);
+        Assert.Equal(refuses, closed.Contains(new PromptSettled(PromptId: second)));
+        Assert.Equal(refuses ? [refusal] : [], desk.Binding.Commands.OfType<SettleScriptDialog>());
+        var answer = new AnswerScriptDialog(PromptId: second, Accepted: true, Text: null);
+        if (refuses) {
+            Assert.Equal(new UnknownPrompt(PromptId: second),
+                Refusal(desk.App, new AnswerWindowPrompt(WindowId: desk.Other, Answer: answer)));
+            Assert.Equal(refusal, Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
+        } else {
+            Assert.Contains(new PromptSettled(PromptId: second), desk.App.Send(answer));
+            Assert.Equal(new SettleScriptDialog(PromptId: second, Accepted: true, Text: null),
+                Assert.Single(desk.Binding.Commands.OfType<SettleScriptDialog>()));
+        }
     }
 
     #endregion
