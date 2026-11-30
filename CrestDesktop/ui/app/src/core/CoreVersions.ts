@@ -4,10 +4,9 @@ import type { Session } from "../Session";
 import { FollowedStore } from "./FollowedStore";
 
 /**
- * A session's read model and development engine, followed by Svelte: each
- * one's version moves with every batch it publishes, so an expression that
- * reads the version runs again after each. One follows each session, made
- * the first time anything reads it.
+ * A session's read model and development engine, followed by Svelte.
+ * Expressions follow batches that update the model they read. Each session
+ * makes this object the first time anything reads either version.
  */
 export class CoreVersions {
     // #region Variables
@@ -16,7 +15,7 @@ export class CoreVersions {
     private readonly core: FollowedStore<number>;
     private readonly engine: FollowedStore<number>;
 
-    /** The read model's version, which follows every batch the core publishes. */
+    /** The read model's version, followed when the core updates the model. */
     public get coreVersion(): number {
         return this.core.current;
     }
@@ -39,7 +38,10 @@ export class CoreVersions {
     public constructor(session: Session) {
         this.session = session;
         this.core = new FollowedStore(
-            (listener) => session.core.state.subscribe(listener),
+            (listener) =>
+                session.core.state.subscribe((_changes, updatedReadModel) => {
+                    if (updatedReadModel) listener();
+                }),
             () => session.core.state.version,
         );
         this.engine = new FollowedStore(

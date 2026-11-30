@@ -59,12 +59,20 @@ import {
 
 import type { CoreState } from "./CoreState";
 
+// #region Types
+
+interface ChangeApplication {
+    updatesReadModel: boolean;
+}
+
+// #endregion
+
 /**
  * Applies each core `Change` to its owning `CoreState` read model. Every
  * member of `Change` is implemented as a method so new contract changes are
  * enforced at compile time.
  */
-export class CoreStateChanges implements ChangePerformer {
+export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     // #region Variables
 
     private readonly state: CoreState;
@@ -82,17 +90,23 @@ export class CoreStateChanges implements ChangePerformer {
 
     // #region Actions - Applying
 
-    /** Applies every published change in `changes` to the read model in order. */
-    public applyBatch(changes: readonly Change[]): void {
+    /** Applies the batch in order and answers whether it updated the read model. */
+    public applyBatch(changes: readonly Change[]): boolean {
+        const application = { updatesReadModel: true };
+        let updated = false;
         for (let index = 0; index < changes.length; index++) {
             const change = changes[index];
-            if (change !== undefined) performChange(change, this, undefined);
+            if (change === undefined) continue;
+            application.updatesReadModel = true;
+            performChange(change, this, application);
+            updated ||= application.updatesReadModel;
         }
+        return updated;
     }
 
     /** Applies a single published `change` to the read model. */
     public apply(change: Change): void {
-        performChange(change, this, undefined);
+        performChange(change, this, { updatesReadModel: true });
     }
 
     /**
@@ -289,7 +303,8 @@ export class CoreStateChanges implements ChangePerformer {
     }
 
     /** Queues a window platform action to run once the current batch finishes applying. */
-    public platformActionRequested(change: PlatformActionRequested): void {
+    public platformActionRequested(change: PlatformActionRequested, application: ChangeApplication): void {
+        application.updatesReadModel = false;
         this.state.platformActions.request(change);
     }
 

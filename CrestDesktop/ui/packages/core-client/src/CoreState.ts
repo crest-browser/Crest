@@ -55,7 +55,7 @@ export interface WorkspaceModel {
 export type PagePrompt = ScriptDialogAsked | AuthenticationAsked | PermissionAsked;
 
 /** Receives each non-empty batch the core applied to the read model. */
-export type CoreStateListener = (changes: readonly Change[]) => void;
+export type CoreStateListener = (changes: readonly Change[], updatedReadModel: boolean) => void;
 
 // #endregion
 
@@ -160,9 +160,9 @@ export class CoreState {
         if (changes.length === 0) return;
         this.applyingDepth++;
         try {
-            this.changes.applyBatch(changes);
+            const updatedReadModel = this.changes.applyBatch(changes);
             this.version++;
-            for (const listener of this.listeners) this.notify(listener, changes);
+            for (const listener of this.listeners) this.notify(listener, changes, updatedReadModel);
         } finally {
             this.applyingDepth--;
         }
@@ -211,9 +211,9 @@ export class CoreState {
         });
     }
 
-    private notify(listener: CoreStateListener, changes: readonly Change[]): void {
+    private notify(listener: CoreStateListener, changes: readonly Change[], updatedReadModel: boolean): void {
         try {
-            listener(changes);
+            listener(changes, updatedReadModel);
         } catch (error: unknown) {
             globalThis.reportError(error);
         }
