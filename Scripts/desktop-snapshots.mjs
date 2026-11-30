@@ -5156,6 +5156,61 @@ class SceneCatalog {
                 if (separated) throw new Error("A separator from the feed reached the settings.");
                 await noInstall(page);
             }),
+            new Scene("update-recheck-unreadable", ColorScheme.light, async (page) => {
+                // A build the shell cannot read just before an install fails closed: no install is asked for.
+                await check(page, feed([item({ version: "0.11.95", build: "1095" })]), "Update Available");
+                await tell(page, "unreadableSettings()");
+                await press(page, "Download and Install");
+                await step(page, "Update Check Failed");
+                await shows(page, "This copy of Crest can't install updates.");
+                await noInstall(page);
+            }),
+            new Scene("update-overlapping-checks", ColorScheme.light, async (page) => {
+                // A scheduled check overtaken by the person's own applies nothing when its answer comes late.
+                const address = new URL(await page.evaluate("location.href"));
+                const next = new URL(address.origin);
+                next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
+                next.searchParams.set("shellSnapshotFixture", "");
+                next.searchParams.set("answerDelay", "1");
+                await page.evaluate(`localStorage.removeItem("crest.softwareUpdates.lastCheck")`);
+                await page.navigate(next.href);
+                await page.waitForSelector(".browser-window", 30_000);
+                await this.choosePromptPaletteRow(page, "General");
+                await page.waitForSelector(settings);
+                await this.selectSettingsNav(page, "About");
+                await page.waitForCondition(`Boolean(${button("Check for Updates…")})`, 5000, "nothing under way");
+                await page.waitUntilIdle();
+                await page.evaluate(`(() => {
+                    window.__snapshotUpdateNotices = [];
+                    window.__snapshotUpdateObserver = new MutationObserver(() => {
+                        for (const notice of document.querySelectorAll(".notices .notice"))
+                            window.__snapshotUpdateNotices.push(notice.textContent.trim());
+                    });
+                    window.__snapshotUpdateObserver.observe(document.body, { childList: true, subtree: true });
+                    window.crestRefreshCheck.enabled = false;
+                    window.crestAnswerDelay.hold();
+                })()`);
+                await tell(page, `offer("0.11.95", 1095)`);
+                const automatic = this.settingsSwitchLocator("Check for updates automatically");
+                await page.clickElement(automatic, "automatic checks off");
+                await page.clickElement(automatic, "automatic checks on");
+                await page.waitForCondition("window.crestAnswerDelay.heldAnswers >= 1", 10_000, "the scheduled check held");
+                await tell(page, "upToDate()");
+                await press(page, "Check for Updates…");
+                await page.waitForCondition("window.crestAnswerDelay.heldAnswers >= 2", 10_000, "both checks held");
+                await page.evaluate(`(() => { window.crestAnswerDelay.release(); window.crestRefreshCheck.enabled = true; })()`);
+                await step(page, "Crest Is Up to Date");
+                await page.waitUntilIdle();
+                await page.evaluate("new Promise((resolve) => setTimeout(resolve, 500))");
+                const seen = await page.evaluate(`(() => {
+                    window.__snapshotUpdateObserver.disconnect();
+                    return window.__snapshotUpdateNotices.join(" | ");
+                })()`);
+                if (seen) throw new Error(`The overtaken scheduled check still showed "${seen}".`);
+                if (!(await page.evaluate(rowTitled("Crest Is Up to Date"))))
+                    throw new Error("The overtaken scheduled check replaced the person's newer answer.");
+                await noInstall(page);
+            }),
         ];
     }
 
