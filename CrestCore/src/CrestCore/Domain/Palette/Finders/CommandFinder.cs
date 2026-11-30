@@ -10,11 +10,12 @@ internal sealed class CommandFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (!narrowed && query.Text.Length < 2) yield break;
         foreach (var command in question.Commands.Where(command => command.Command.OffersInPalette)) {
             string terms = context.SearchesCommandTerms && command.Command.SearchTerms is { } extra
                 ? $"{command.SectionTitle} {extra}" : command.SectionTitle;
+            if (command.ExtraTerms is { } aliases) terms = $"{terms} {aliases}";
             int? score = query.IsEmpty ? 0 : query.Score(command.Title, terms) ?? query.Abbreviates(command.Title);
             if (score is not { } matched) continue;
             var row = Row(command);
@@ -22,7 +23,7 @@ internal sealed class CommandFinder : PaletteFinder {
         }
     }
 
-    internal override IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteSuggestions question) =>
+    internal override IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteRankingInput question) =>
         [.. question.Commands.Where(command => command.Command.OffersInPalette && command.Command.PaletteRest is not null)
             .OrderBy(command => command.Command.PaletteRest)
             .Take(Math.Min(context.Preferences.Limit(PaletteSource.Actions), PaletteSection.Actions.RestingLimit))

@@ -21,7 +21,7 @@ public sealed record RememberPalettePick(PaletteOrigin Origin, string Text, Pale
 
     /// Records for an origin the current turn has already checked.
     internal void Record(Device device, DateTimeOffset now) =>
-        device.RecordPaletteChoice(Origin.WindowId, Origin.SpaceId, Text, Destination, Address, now);
+        device.RememberPick(Origin.WindowId, Origin.SpaceId, Text, Destination, Address, now);
 
     #endregion
 }

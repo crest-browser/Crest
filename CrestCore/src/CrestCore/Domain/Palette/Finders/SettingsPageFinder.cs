@@ -15,7 +15,7 @@ internal sealed class SettingsPageFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (query.Text.Length < 2) yield break;
         foreach (var page in question.SettingsPages) {
             if ((query.Score(page.Title, $"{Section} {page.Terms}") ?? query.Abbreviates(page.Title)) is not { } score) continue;

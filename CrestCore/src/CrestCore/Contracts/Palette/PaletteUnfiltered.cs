@@ -1,4 +1,5 @@
 using CrestCore.Application;
+using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
@@ -7,7 +8,7 @@ public sealed record PaletteUnfiltered() : PaletteNarrowing {
     #region Actions - Ranking
 
     /// Leaves the ranker's inputs unfiltered.
-    internal override PaletteSuggestions Apply(PaletteSuggestions question, SearchCatalog catalog) => question;
+    internal override PaletteRankingInput Apply(PaletteRankingInput question, SearchCatalog catalog) => question;
 
     #endregion
 }

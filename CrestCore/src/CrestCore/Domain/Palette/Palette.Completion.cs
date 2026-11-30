@@ -131,7 +131,7 @@ public sealed partial class Palette {
     /// visited at least four times before the Space began remembering. Null
     /// when none does, when one is exactly what was typed, or when the field
     /// may not complete now.
-    private AddressMatch? Completion(PaletteSuggestions question) {
+    private AddressMatch? Completion(PaletteRankingInput question) {
         if (context.Space is null || !question.AllowsCompletion || !Preferences.CompletesInline
             || TypedAddress.Of(question.Text) is not { } typed)
             return null;

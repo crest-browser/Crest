@@ -6,7 +6,7 @@ public sealed partial class Palette {
     #region Actions - Suggestions
 
     /// Ranks with the reply only when the palette would request that exact address now.
-    internal PaletteAnswer Answer(PaletteSuggestions question, PaletteRemoteReply? reply) {
+    internal PaletteAnswer Answer(PaletteRankingInput question, PaletteRemoteReply? reply) {
         if (reply is null || question.Scope is not null) return Answer(question);
         string? expected = question.Provider is { } entered
             ? context.Catalog.Named(entered.Name) is { } provider

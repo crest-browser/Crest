@@ -31,7 +31,7 @@ public sealed record ForgetPalettePick(PaletteOrigin Origin, PaletteDestination?
                 throw new Rejected(new PaletteHistoryUnavailable(space.Id));
             new RemoveHistoryAddress(workspace.WorkspaceId, space.Id, address).Commit(app, changes);
         }
-        if (Destination is { } destination) app.Device.ForgetPaletteChoices(Origin.WindowId, space.Id, destination);
+        if (Destination is { } destination) app.Device.ForgetPick(Origin.WindowId, space.Id, destination);
     });
 
     #endregion

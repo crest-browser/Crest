@@ -75,12 +75,9 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(session, platform: DevicePlatform.Windows);
         var window = device.Open(space);
         var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.NewTab);
-        var legacy = new PaletteSuggestions(window, "yt", [], [], [], Provider: null, Scope: null,
-            AllowsCompletion: false, Pasteboard: null);
-
         var providerOffer = device.Query(Matching(origin, "yt"));
         var provider = Assert.IsType<PaletteProviderMove>(providerOffer.Tab.WithoutCompletion);
-        Assert.Equal(device.Query(legacy).OfferedSearch?.Provider, provider.Provider);
+        Assert.Equal(BuiltInSearchProvider.YouTube, provider.Provider.BuiltIn);
         Assert.Equal(provider, Assert.Single(providerOffer.ProviderChips).Enter);
         Assert.Equal("Search YouTube…", provider.Field.Placeholder);
         Assert.Equal("Stop searching YouTube", provider.Field.LeaveSearchLabel);
@@ -89,13 +86,34 @@ public sealed partial class BrowserContractsTests {
         }).Field);
 
         var scope = Assert.IsType<PaletteScopeMove>(device.Query(Matching(origin, "@history")).Tab.WithoutCompletion);
-        Assert.Equal(device.Query(legacy with { Text = "@history" }).OfferedScope, scope.Scope);
+        Assert.Equal(PaletteScope.History, scope.Scope);
         Assert.Equal("Search History…", scope.Field.Placeholder);
         Assert.Equal("Show all results", scope.Field.LeaveSearchTitle);
         Assert.Equal("Stop searching History", scope.Field.LeaveSearchLabel);
         Assert.Equal(scope.Field, device.Query(Matching(origin, "") with {
             Narrowing = new PaletteScopeFilter(scope.Scope)
         }).Field);
+    }
+
+    /// Local aliases may rename and find entries, but cannot offer an unavailable command.
+    [Fact]
+    public void LocalizedPaletteAliasesUseTheOfferedCatalog() {
+        var (session, space) = PaletteSession([]);
+        using var device = new TestDevice(session);
+        var window = device.Open(space);
+        var origin = new PaletteOrigin(window, space, device.Tab(window, space), null, PaletteSurface.Location);
+        var aliases = new PaletteTextAliases([
+            new(ShortcutCommand.ShowHistory, "Afficher le journal", "Présentation"),
+            new(ShortcutCommand.FindNext, "Journal suivant", "Modification")
+        ], [new(SettingsDestination.Search, "Recherche", "commandes de recherche")]);
+
+        var commands = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "journal"), aliases)));
+        Assert.Contains(commands, row => row.Row.Command == ShortcutCommand.ShowHistory && row.Row.Title == "Afficher le journal");
+        Assert.DoesNotContain(commands, row => row.Row.Command == ShortcutCommand.FindNext);
+
+        var settings = Ranked(device.Query(new LocalizedPaletteMatches(Matching(origin, "commandes de recherche"), aliases)));
+        var destination = Assert.Single(settings, row => row.Row.SettingsPage == SettingsDestination.Search.Name);
+        Assert.Equal(SettingsDestination.Search, Assert.IsType<PaletteSettingsMove>(destination.Primary.Move).Destination);
     }
 
     /// A preview ranks the Space's remembered card, and cannot activate or learn a result.
@@ -141,7 +159,7 @@ public sealed partial class BrowserContractsTests {
             row => row.Row.Title == "Remembered");
     }
 
-    /// Both palette paths learn the same accepted command, even if it archives the source tab.
+    /// A palette pick remembers an accepted command even if it archives its source tab.
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -151,7 +169,7 @@ public sealed partial class BrowserContractsTests {
         var (session, spaceId) = PaletteSession([OpenTab(tab, "Notes", "https://notes.example/")]);
         var clock = new TestClock(DateTimeOffset.UtcNow);
 
-        PaletteMemory Learn(bool typed) {
+        PaletteMemory Learn() {
             using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows), clock, new TestIds());
             app.RegisterEngine(new EngineRegistration(EngineKind.Chromium, EngineCapability.Required, IsDefault: true), _ => { });
             var workspace = TestWorkspaces.Open(app, session);
@@ -160,16 +178,8 @@ public sealed partial class BrowserContractsTests {
                 [new ShownTab(spaceId, tab)], RestoresTabs: true));
             var origin = new PaletteOrigin(window, spaceId, tab, null, PaletteSurface.NewTab);
             string text = command.Title;
-            Intent intent;
-            if (typed) {
-                var row = Ranked(app.Query(Matching(origin, text))).Single(result => result.Row.Command == command);
-                intent = Assert.IsType<PaletteCommandMove>(row.Primary.Move).Remember!;
-            } else {
-                var row = app.Query(new PaletteSuggestions(window, text, [new PaletteCommand(command, text, command.Section.Title)], [], [],
-                    Provider: null, Scope: null, AllowsCompletion: true, Pasteboard: null))
-                    .Groups.SelectMany(group => group.Rows).Single(result => result.Command == command);
-                intent = new RecordPaletteChoice(window, text, row);
-            }
+            var row = Ranked(app.Query(Matching(origin, text))).Single(result => result.Row.Command == command);
+            var intent = Assert.IsType<PaletteCommandMove>(row.Primary.Move).Remember!;
 
             var changes = app.Send(new PerformCommand(command, ContextFor(window)));
             var space = app.Workspace(workspace).Current.Space(spaceId)!;
@@ -184,11 +194,11 @@ public sealed partial class BrowserContractsTests {
             return app.Device.MemoryOf(spaceId);
         }
 
-        var legacy = Learn(typed: false);
-        var typed = Learn(typed: true);
-        Assert.Single(typed.Choices);
-        Assert.Equal(legacy.Choices.ToArray(), typed.Choices.ToArray());
-        Assert.Equal(legacy.Places, typed.Places);
+        var learned = Learn();
+        var choice = Assert.Single(learned.Choices);
+        Assert.Equal(PaletteDestination.Named(PaletteDestinationKind.Command, command.Name), choice.Destination);
+        var saved = PaletteMemoryDocument.Write(learned);
+        Assert.Equal(saved, PaletteMemoryDocument.Write(PaletteMemoryDocument.Read(saved)!));
     }
 
     /// A move to another Space learns in the Space that ranked the row.

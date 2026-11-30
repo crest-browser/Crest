@@ -22,14 +22,18 @@ public sealed partial class BrowserContractsTests {
         var (session, space) = PaletteSession([], ("https://news.example.org/today", "Today", 1, 2, 1));
         using var device = new TestDevice(session, WorkspaceKind.Named("private"));
         var window = device.Open(space);
-        var history = device.Query(Asking(window, "news")).Groups.SelectMany(group => group.Rows).First(row => row.Kind == PaletteRowKind.History);
+        var question = Asking(device, window, "news");
+        var history = device.Query(question).Groups.SelectMany(group => group.Rows).First(row => row.Row.Kind == PaletteRowKind.History);
+        var pick = Assert.IsType<PaletteCommitMove>(history.Primary.Move).Commit;
+        Assert.Null(pick.Remember);
 
-        device.Send(new RecordPaletteChoice(window, "news", history));
-        device.Send(new RecordPaletteChoice(window, "news", history));
+        var remember = new RememberPalettePick(question.Origin, "news",
+            PaletteDestination.Named(PaletteDestinationKind.Address, history.Row.Address!), history.Row.Address);
+        Assert.IsType<PaletteSourceChanged>(Assert.Throws<Rejected>(() => device.Send(remember)).Rejection);
 
-        var answer = device.Query(Asking(window, "news"));
-        Assert.Null(answer.Completion);
-        Assert.DoesNotContain(answer.Groups.SelectMany(group => group.Rows), row => row.Reason == PaletteReason.Learned);
+        var answer = device.Query(Asking(device, window, "news"));
+        Assert.Null(answer.Continuation);
+        Assert.DoesNotContain(answer.Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row)), row => row.Reason == PaletteReason.Learned);
     }
 
     /// The address row for a site typed without a scheme falls back to http
@@ -41,7 +45,7 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(session);
         var window = device.Open(space);
         PaletteRow Address(string text) =>
-            device.Query(Asking(window, text)).Groups.SelectMany(group => group.Rows).First(row => row.Kind == PaletteRowKind.OpenAddress);
+            device.Query(Asking(device, window, text)).Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row)).First(row => row.Kind == PaletteRowKind.OpenAddress);
 
         Assert.Equal(("https://example.org/", (string?)null), (Address("example.org").Address, Address("example.org").HttpFallback));
         Assert.Equal(("https://httpforever.com", "http://httpforever.com"),
@@ -60,7 +64,7 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(session);
         var window = device.Open(space);
         string? Opens(string text) =>
-            device.Query(Asking(window, text)).Groups.SelectMany(group => group.Rows).First().Address;
+            device.Query(Asking(device, window, text)).Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row)).First().Address;
 
         Assert.Equal("https://app.example/#view=002", Opens("https://app.example/#view=002"));
         Assert.Equal("https://app.example/", Opens("https://app.example/"));
@@ -117,11 +121,11 @@ public sealed partial class BrowserContractsTests {
         var (session, space, shown) = RankingSpace();
         using var device = new TestDevice(session);
         var window = device.Open(space, (space, shown));
-        var answer = device.Query(Asking(window, text));
-        var first = answer.Groups.SelectMany(group => group.Rows).First();
+        var answer = device.Query(Asking(device, window, text));
+        var first = answer.Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row)).First();
         var (kind, title, completes) = LeadingCases[text];
 
-        Assert.Equal((kind, title ?? first.Title, completes), (first.Kind, first.Title, answer.Completion?.Accepted));
+        Assert.Equal((kind, title ?? first.Title, completes), (first.Kind, first.Title, answer.Continuation?.Completion.Accepted));
     }
 
     /// Text that searches first still lists what matches it below the
@@ -132,15 +136,15 @@ public sealed partial class BrowserContractsTests {
         var (session, space, shown) = RankingSpace();
         using var device = new TestDevice(session);
         var window = device.Open(space, (space, shown));
-        IReadOnlyList<PaletteRow> Rows(PaletteSuggestions question) => [.. device.Query(question).Groups.SelectMany(group => group.Rows)];
+        IReadOnlyList<PaletteRow> Rows(PaletteMatches question) => [.. device.Query(question).Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row))];
 
-        var phrase = Rows(Asking(window, "crest browser"));
+        var phrase = Rows(Asking(device, window, "crest browser"));
         Assert.Equal(PaletteRowKind.Search, phrase[0].Kind);
         Assert.Contains(phrase, row => row.Kind == PaletteRowKind.History && row.Title == "Crest Browser Notes");
-        var deleted = Rows(Asking(window, "parl") with { AllowsCompletion = false });
+        var deleted = Rows(Asking(device, window, "parl") with { AllowsCompletion = false });
         Assert.Equal(PaletteRowKind.Search, deleted[0].Kind);
         Assert.Contains(deleted, row => row.Kind == PaletteRowKind.Tab && row.Title == "#general - Parlor");
-        Assert.Equal("http://localhost:3000", Rows(Asking(window, "localhost:3000"))[0].Address);
+        Assert.Equal("http://localhost:3000", Rows(Asking(device, window, "localhost:3000"))[0].Address);
     }
 
     [Fact]
@@ -202,7 +206,7 @@ public sealed partial class BrowserContractsTests {
         session["appPreferences"] = new JsonObject { ["palette"] = new JsonObject { ["prefersSitesOverSearch"] = true } };
         using var device = new TestDevice(session);
         var window = device.Open(space, (space, shown));
-        IReadOnlyList<PaletteRow> Rows(string text) => [.. device.Query(Asking(window, text)).Groups.SelectMany(group => group.Rows)];
+        IReadOnlyList<PaletteRow> Rows(string text) => [.. device.Query(Asking(device, window, text)).Groups.SelectMany(group => group.Rows.Select(ranked => ranked.Row))];
 
         var word = Rows("weather");
         Assert.Equal((PaletteRowKind.History, "Weather Forecast"), (word[0].Kind, word[0].Title));

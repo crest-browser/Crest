@@ -1,4 +1,5 @@
 using CrestCore.Application;
+using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
@@ -8,7 +9,7 @@ public sealed record PaletteScopeFilter(PaletteScope Scope) : PaletteNarrowing {
     #region Actions - Ranking
 
     /// Applies the named scope.
-    internal override PaletteSuggestions Apply(PaletteSuggestions question, SearchCatalog catalog) => question with { Scope = Scope };
+    internal override PaletteRankingInput Apply(PaletteRankingInput question, SearchCatalog catalog) => question with { Scope = Scope };
 
     #endregion
 }

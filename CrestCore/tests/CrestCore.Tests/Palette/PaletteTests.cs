@@ -21,14 +21,15 @@ public sealed partial class BrowserContractsTests {
         using var device = new TestDevice(session, WorkspaceKind.Named(kind));
         var window = device.Open(space);
 
-        var answer = device.Query(Asking(window, "crest browser"));
+        var answer = device.Query(Asking(device, window, "crest browser"));
 
         Assert.Equal(asks, answer.SuggestionAddress is not null);
-        Assert.Null(device.Query(Asking(window, "   ")).SuggestionAddress);
-        // Fetched suggestions join the answer the same way in every window.
-        var merged = device.Query(Asking(window, "crest browser") with { Remote = ["crest browser download", "Crest Browser"] });
-        Assert.Equal(["crest browser download"], merged.Groups.Single(group => group.Section == PaletteSection.SearchSuggestions).Rows
-            .Select(row => row.Title));
+        Assert.Null(device.Query(Asking(device, window, "   ")).SuggestionAddress);
+        var reply = new PaletteRemoteReply(answer.SuggestionAddress ?? "https://suggest.example/", ["crest browser download", "Crest Browser"]);
+        var merged = device.Query(Asking(device, window, "crest browser") with { Remote = reply });
+        var suggestions = merged.Groups.Where(group => group.Section == PaletteSection.SearchSuggestions)
+            .SelectMany(group => group.Rows).Select(row => row.Row.Title);
+        Assert.Equal(asks ? ["crest browser download"] : Array.Empty<string>(), suggestions);
     }
 
     [Fact]
@@ -37,24 +38,27 @@ public sealed partial class BrowserContractsTests {
         var identity = Identity(session);
         using var device = new TestDevice(session);
         var window = device.Open(identity.Space);
-        PaletteAnswer Asked(string text) => device.Query(Asking(window, text));
+        PaletteFrame Asked(string text) => device.Query(Asking(device, window, text));
 
         foreach (var text in new[] { "", "reading", "earlier", "example.co" }) {
             var locked = Asked(text);
             Assert.All(locked.Groups, group => Assert.Contains(group.Section, new[] { PaletteSection.Intent, PaletteSection.Actions }));
-            Assert.Null(locked.Completion);
+            Assert.Null(locked.Continuation);
             Assert.Null(locked.SuggestionAddress);
         }
         Assert.Null(Asked("$yt cats").Entry);
-        Assert.Empty(Asked("yt").MatchingProviders);
-        Assert.NotNull(Asked("@spaces work").Entry?.Scope);
+        Assert.Empty(Asked("yt").ProviderChips);
+        Assert.IsType<PaletteScopeMove>(Asked("@spaces work").Entry);
 
         Unlock(device.Send, device.Workspace, identity.Space);
         Assert.Contains(Asked("reading").Groups, group => group.Section == PaletteSection.Saved);
-        Assert.NotNull(Asked("example.co").Completion);
+        Assert.NotNull(Asked("example.co").Continuation);
     }
 
     /// What window `window` asks its palette for `text`, completing inline.
-    private static PaletteSuggestions Asking(Guid window, string text) =>
-        new(window, text, [], [], [], Provider: null, Scope: null, AllowsCompletion: true, Pasteboard: null);
+    private static PaletteMatches Asking(TestDevice device, Guid window, string text) {
+        var space = device.Space(window);
+        return new(new(window, space, device.Tab(window, space), null, PaletteSurface.Location), text,
+            new PaletteUnfiltered(), AllowsCompletion: true, Pasteboard: null, Remote: null);
+    }
 }

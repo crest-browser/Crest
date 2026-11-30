@@ -66,7 +66,7 @@ public sealed partial class Palette {
     /// or a scope when the person entered one or names one in the palette's
     /// notation, the resting rows before anything is typed, and otherwise
     /// every kind it ranks.
-    public PaletteAnswer Answer(PaletteSuggestions question) {
+    internal PaletteAnswer Answer(PaletteRankingInput question) {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentNullException.ThrowIfNull(question.Text);
         var query = new PaletteQuery(question.Text);
@@ -79,14 +79,14 @@ public sealed partial class Palette {
     /// What the palette offers once it enters what the text names in its
     /// notation, for the text that followed, with the entry the platform
     /// makes.
-    private PaletteAnswer Entered(PaletteEntry entry, PaletteSuggestions question) =>
+    private PaletteAnswer Entered(PaletteEntry entry, PaletteRankingInput question) =>
         Answer(question with { Text = entry.Text, Provider = entry.Provider, Scope = entry.Scope, Remote = [], Pasteboard = null })
             with { Entry = entry };
 
     /// The one search the provider the person entered runs for what was
     /// typed, then the suggestions fetched from the provider, each a search
     /// with it, where it offers them.
-    private PaletteAnswer ProviderSearching(SearchProvider entered, PaletteQuery query, PaletteSuggestions question) {
+    private PaletteAnswer ProviderSearching(SearchProvider entered, PaletteQuery query, PaletteRankingInput question) {
         if (context.Catalog.Named(entered.Name) is not { } provider || query.IsEmpty) return Answered([]);
         var row = PaletteRow.Of(PaletteRowKind.Search, query.Text, provider.Kind.RowTitle(provider.Title), provider: provider,
             address: provider.Search(query.Text));
@@ -98,7 +98,7 @@ public sealed partial class Palette {
 
     /// Everything of the scope's kind that matches, or all of it before
     /// anything is typed, without a cap below the scope's own.
-    private PaletteAnswer Scoped(PaletteScope scope, PaletteQuery query, PaletteSuggestions question) {
+    private PaletteAnswer Scoped(PaletteScope scope, PaletteQuery query, PaletteRankingInput question) {
         var section = scope.Source.Section;
         var rows = scope.Source.Candidates(context, query, question, narrowed: true)
             .OrderByDescending(ranked => ranked.Score).Take(section.ScopedLimit).Select(ranked => ranked.Row).ToList();
@@ -108,7 +108,7 @@ public sealed partial class Palette {
     /// Before anything is typed: the rows offered above every section, then
     /// each kind's resting rows where the person ordered it, so the first of
     /// them holds the row Return runs.
-    private PaletteAnswer Resting(PaletteSuggestions question) {
+    private PaletteAnswer Resting(PaletteRankingInput question) {
         List<PaletteGroup> groups = [];
         var offers = PaletteSource.All.Where(Preferences.Offers).SelectMany(source => source.RestingOffers(context, question)).ToList();
         if (offers.Count > 0) groups.Add(new(PaletteSection.Intent, offers));
@@ -125,7 +125,7 @@ public sealed partial class Palette {
     /// names a place: a phrase, a single letter or a word followed by a space
     /// completes nothing, so only a calculation may lead above the search,
     /// and Return does what the field shows.
-    private PaletteAnswer Typed(PaletteQuery query, PaletteSuggestions question) {
+    private PaletteAnswer Typed(PaletteQuery query, PaletteRankingInput question) {
         var found = Intents(query);
         bool searches = found.FirstOrDefault()?.Kind == PaletteRowKind.Search;
         bool completes = question.AllowsCompletion && (!searches || query.IsName);
@@ -168,7 +168,7 @@ public sealed partial class Palette {
     /// open in a tab is that tab, kept wins over history, and the address the
     /// text opens is never repeated as history. `intent` is the first row the
     /// text runs, whose address the text opens or searches.
-    private List<PaletteCandidate> Rank(PaletteQuery query, PaletteSuggestions question, PaletteRow? intent) {
+    private List<PaletteCandidate> Rank(PaletteQuery query, PaletteRankingInput question, PaletteRow? intent) {
         List<PaletteCandidate> ranked = [.. PaletteSource.All.Where(Preferences.Offers)
             .SelectMany(source => source.Candidates(context, query, question, narrowed: false))];
         var claimed = new HashSet<string>(StringComparer.Ordinal);

@@ -19,8 +19,8 @@ public sealed partial class BrowserContractsTests {
             ["palette"] = new JsonObject { ["searchesSitesWithTab"] = tabEnabled }
         };
         using var device = new TestDevice(session);
-        var answer = device.Query(Asking(device.Open(space), "$yt cats"));
-        Assert.Equal(tabEnabled, answer.Entry?.Provider?.Name == "youTube");
+        var answer = device.Query(Asking(device, device.Open(space), "$yt cats"));
+        Assert.Equal(tabEnabled, answer.Entry is PaletteProviderMove { Provider.BuiltIn: var provider } && provider == BuiltInSearchProvider.YouTube);
     }
 
     [Fact]
@@ -42,8 +42,8 @@ public sealed partial class BrowserContractsTests {
         Assert.True(restored.SearchesSitesWithTab);
         Assert.Equal(SearchProviderSpaceTrigger.Off, restored.ProviderSpaceTrigger);
         var window = relaunched.Open(space);
-        Assert.Null(relaunched.Query(Asking(window, "$yt cats")).Entry);
-        Assert.NotNull(relaunched.Query(Asking(window, "yt")).OfferedSearch);
+        Assert.Null(relaunched.Query(Asking(relaunched, window, "$yt cats")).Entry);
+        Assert.IsType<PaletteProviderMove>(relaunched.Query(Asking(relaunched, window, "yt")).Tab.WithoutCompletion);
     }
 
     /// A reply belongs to the current request and cannot supply suggestions when the palette cannot ask.
@@ -57,7 +57,8 @@ public sealed partial class BrowserContractsTests {
         var now = device.Clock.Now;
         Palette Capture(SpaceState? visible, bool isPrivate = false) =>
             new(visible, null, isPrivate, false, AppPreferences.Default, catalog, PaletteMemory.Starting(now), [], now);
-        var question = Asking(Guid.NewGuid(), "two words");
+        var question = new PaletteRankingInput("two words", [], [], [], Provider: null, Scope: null,
+            AllowsCompletion: true, Pasteboard: null);
         var palette = Capture(space);
         var address = palette.Answer(question).SuggestionAddress;
         Assert.NotNull(address);

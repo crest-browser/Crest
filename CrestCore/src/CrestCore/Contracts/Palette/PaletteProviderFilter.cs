@@ -1,4 +1,5 @@
 using CrestCore.Application;
+using CrestCore.Domain;
 
 namespace CrestCore.Contracts;
 
@@ -16,7 +17,7 @@ public sealed record PaletteProviderFilter(string Name) : PaletteNarrowing {
     #region Actions - Ranking
 
     /// Resolves the provider through the current offered catalog.
-    internal override PaletteSuggestions Apply(PaletteSuggestions question, SearchCatalog catalog) {
+    internal override PaletteRankingInput Apply(PaletteRankingInput question, SearchCatalog catalog) {
         var provider = catalog.Named(Name);
         if (provider is null || !catalog.IsEnabled(provider)) throw new Rejected(new PaletteProviderUnavailable(Name));
         return question with { Provider = provider };

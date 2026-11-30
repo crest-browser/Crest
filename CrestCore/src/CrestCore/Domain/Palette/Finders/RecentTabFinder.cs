@@ -8,7 +8,7 @@ namespace CrestCore.Domain;
 internal sealed class RecentTabFinder : PaletteFinder {
     #region Actions - Finding
 
-    internal override IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteSuggestions question) => context.Space is not { } space
+    internal override IReadOnlyList<PaletteRow> Resting(PaletteContext context, PaletteRankingInput question) => context.Space is not { } space
         ? []
         : [.. space.Tabs.Where(tab => tab.Id != context.ShownTabId && !tab.IsStartPage).OrderByDescending(tab => tab.LastActivatedAt)
             .Take(context.Preferences.Limit(PaletteSource.RecentTabs))

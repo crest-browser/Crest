@@ -21,7 +21,7 @@ internal sealed class OpenTabFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (context.Space is not { } space) yield break;
         foreach (var tab in space.Tabs.Where(tab => tab.Id != context.ShownTabId && !tab.IsStartPage && !tab.Placement.IsDurable)) {
             var row = PaletteRow.Of(PaletteRowKind.Tab, tab.DisplayTitle, PaletteContext.Host(tab.Url) ?? tab.Url ?? "", tab: tab.Id);

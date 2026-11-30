@@ -87,11 +87,11 @@ public sealed class PaletteRowKind {
     public bool IsPrimary { get; }
 
     /// What activating a row of this kind does.
-    public PaletteActivation Activation { get; }
+    internal PaletteActivation Activation { get; }
 
     /// Forgetting the row, as Shift-Delete does, removes its page from the
     /// Space's history as well as what the palette learned about it.
-    public bool ForgetsFromHistory { get; }
+    internal bool ForgetsFromHistory { get; }
 
     /// Where a row of this kind leads, as the palette remembers a pick, given
     /// how to read a tab's address; null for a row it never learns, such as a

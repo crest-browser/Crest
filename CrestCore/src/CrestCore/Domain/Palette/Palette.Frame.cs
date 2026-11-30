@@ -15,7 +15,7 @@ public sealed partial class Palette {
     #region Actions - Frame
 
     /// Runs the shared ranker once and projects its capped rows and field offers.
-    internal PaletteFrame Frame(PaletteOrigin origin, DevicePlatform platform, PaletteSuggestions question, PaletteRemoteReply? remote) {
+    internal PaletteFrame Frame(PaletteOrigin origin, DevicePlatform platform, PaletteRankingInput question, PaletteRemoteReply? remote) {
         var answer = Answer(question, remote);
         string text = answer.Entry?.Text ?? question.Text;
         var rows = new PaletteProjection(origin, platform, context, text);

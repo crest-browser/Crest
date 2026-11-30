@@ -17,24 +17,6 @@ internal sealed partial class Device {
 
     #region Actions - Queries
 
-    /// The palette of a window at `now`: over the Space it shows, leaving out
-    /// the tab it shows there, or over `asked` for a page outside its tabs,
-    /// leaving out none, unless that Space is locked or being deleted; under
-    /// the device's app-wide preferences and with what the palette of the
-    /// Space's group remembers, offering the workspace's other Spaces to
-    /// switch to. It searches the whole group's history.
-    public Palette Palette(Guid windowId, Guid? asked, bool allowsInternalPages, DateTimeOffset now) {
-        var window = Opened(windowId);
-        var authority = Workspace(window.WorkspaceId);
-        Guid spaceId;
-        Guid? shown;
-        lock (gate) {
-            spaceId = asked ?? window.ShownSpaceId;
-            shown = asked is null ? window.Tab(spaceId) : null;
-        }
-        return CapturePalette(authority, spaceId, shown, allowsInternalPages, now);
-    }
-
     /// The rule that would refuse `intent` in `authority` now, or null when it
     /// would be accepted. The identities a check draws are never used.
     internal static Rejection? Refusal(NativeSessionAuthority authority, SessionIntent intent, DateTimeOffset now, Pages pages) {

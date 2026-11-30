@@ -25,7 +25,7 @@ internal sealed class HistoryFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (context.Space is not { } space) yield break;
         foreach (var entry in space.History.Take(Scan)) {
             string title = entry.Title.Length > 0 ? entry.Title : PaletteContext.Host(entry.Url) ?? entry.Url;

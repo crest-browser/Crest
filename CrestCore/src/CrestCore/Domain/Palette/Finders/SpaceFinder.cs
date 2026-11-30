@@ -8,7 +8,7 @@ internal sealed class SpaceFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         foreach (var other in context.Spaces) {
             string name = other.Settings.Name;
             int? score = query.IsEmpty ? 0 : query.Score(name) ?? query.Abbreviates(name);

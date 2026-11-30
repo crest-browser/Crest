@@ -19,7 +19,7 @@ internal sealed class SavedTabFinder : PaletteFinder {
     #region Actions - Finding
 
     internal override IEnumerable<PaletteCandidate> Find(PaletteContext context, PaletteSource source, PaletteQuery query,
-        PaletteSuggestions question, bool narrowed) {
+        PaletteRankingInput question, bool narrowed) {
         if (context.Space is not { } space) yield break;
         var tree = new FolderTree(space.Folders);
         foreach (var tab in space.Tabs.Where(tab => tab.Placement.IsDurable)) {
