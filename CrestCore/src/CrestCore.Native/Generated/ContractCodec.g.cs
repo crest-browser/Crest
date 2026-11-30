@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x2e, 0x39, 0x97, 0x97, 0x3b, 0x9a, 0xcf, 0x94, 0x39, 0x6c, 0x77, 0xa8, 0x85, 0x01, 0x2a, 0x91, 0x23, 0x2d, 0xdb, 0x37, 0x29, 0x87, 0x85, 0xa6, 0x0b, 0x6b, 0x4d, 0x4b, 0x32, 0x65, 0x15, 0x7d
+        0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -37552,6 +37552,17 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(ShortcutSpecialKey.All, value));
     }
 
+    public static SidebarChromeLabel ReadSidebarChromeLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return SidebarChromeLabel.All[reader.ReadEnum(SidebarChromeLabel.All.Count)];
+    }
+
+    public static void WriteSidebarChromeLabel(WireWriter writer, SidebarChromeLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(SidebarChromeLabel.All, value));
+    }
+
     public static SidebarLabel ReadSidebarLabel(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return SidebarLabel.All[reader.ReadEnum(SidebarLabel.All.Count)];
@@ -38265,6 +38276,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(WebsiteDataKind.All, value));
+    }
+
+    public static WindowChromeLabel ReadWindowChromeLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return WindowChromeLabel.All[reader.ReadEnum(WindowChromeLabel.All.Count)];
+    }
+
+    public static void WriteWindowChromeLabel(WireWriter writer, WindowChromeLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(WindowChromeLabel.All, value));
     }
 
     public static WorkspaceKind ReadWorkspaceKind(WireReader reader) {

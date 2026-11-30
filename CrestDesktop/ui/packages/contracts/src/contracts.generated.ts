@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x2e, 0x39, 0x97, 0x97, 0x3b, 0x9a, 0xcf, 0x94, 0x39, 0x6c, 0x77, 0xa8, 0x85, 0x01, 0x2a, 0x91, 0x23, 0x2d, 0xdb, 0x37, 0x29, 0x87, 0x85, 0xa6, 0x0b, 0x6b, 0x4d, 0x4b, 0x32, 0x65, 0x15, 0x7d);
+export const fingerprint = Uint8Array.of(0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8440,6 +8440,80 @@ export const ShortcutSpecialKey = Object.freeze({
     },
 });
 
+/** A member of the core's `SidebarChromeLabel`. Its wire tag is its index in `all`. */
+export interface SidebarChromeLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const SidebarChromeLabel_SavedTabsLabel: SidebarChromeLabel = Object.freeze({ tag: 0, name: "savedTabsLabel", text: "%@ saved tabs" });
+const SidebarChromeLabel_CollapsesSavedTabs: SidebarChromeLabel = Object.freeze({ tag: 1, name: "collapsesSavedTabs", text: "Collapses saved tabs" });
+const SidebarChromeLabel_ExpandsSavedTabs: SidebarChromeLabel = Object.freeze({ tag: 2, name: "expandsSavedTabs", text: "Expands saved tabs" });
+const SidebarChromeLabel_PrivateSpace: SidebarChromeLabel = Object.freeze({ tag: 3, name: "privateSpace", text: "Private Space" });
+const SidebarChromeLabel_SpaceActions: SidebarChromeLabel = Object.freeze({ tag: 4, name: "spaceActions", text: "Space Actions" });
+const SidebarChromeLabel_HideSidebar: SidebarChromeLabel = Object.freeze({ tag: 5, name: "hideSidebar", text: "Hide Sidebar" });
+const SidebarChromeLabel_DockSidebar: SidebarChromeLabel = Object.freeze({ tag: 6, name: "dockSidebar", text: "Dock Sidebar" });
+const SidebarChromeLabel_GroupColor: SidebarChromeLabel = Object.freeze({ tag: 7, name: "groupColor", text: "Group Color" });
+const SidebarChromeLabel_FolderColor: SidebarChromeLabel = Object.freeze({ tag: 8, name: "folderColor", text: "Folder Color" });
+const SidebarChromeLabel_FolderIcon: SidebarChromeLabel = Object.freeze({ tag: 9, name: "folderIcon", text: "Folder Icon" });
+const SidebarChromeLabel_UseFolderIcon: SidebarChromeLabel = Object.freeze({ tag: 10, name: "useFolderIcon", text: "Use Folder Icon" });
+const SidebarChromeLabel_TabIcon: SidebarChromeLabel = Object.freeze({ tag: 11, name: "tabIcon", text: "Tab Icon" });
+const SidebarChromeLabel_UseWebsiteIcon: SidebarChromeLabel = Object.freeze({ tag: 12, name: "useWebsiteIcon", text: "Use Website Icon" });
+const SidebarChromeLabel_TabName: SidebarChromeLabel = Object.freeze({ tag: 13, name: "tabName", text: "Tab Name" });
+const SidebarChromeLabel_GroupName: SidebarChromeLabel = Object.freeze({ tag: 14, name: "groupName", text: "Group Name" });
+const SidebarChromeLabel_FolderName: SidebarChromeLabel = Object.freeze({ tag: 15, name: "folderName", text: "Folder Name" });
+const SidebarChromeLabel_AddToSplitView: SidebarChromeLabel = Object.freeze({ tag: 16, name: "addToSplitView", text: "Add to Split View" });
+const SidebarChromeLabel_SplitViewColumns: SidebarChromeLabel = Object.freeze({ tag: 17, name: "splitViewColumns", text: "Split View Columns" });
+const SidebarChromeLabel_ExpandsSplitView: SidebarChromeLabel = Object.freeze({ tag: 18, name: "expandsSplitView", text: "Expands this Split View" });
+const SidebarChromeLabel_CollapsesSplitView: SidebarChromeLabel = Object.freeze({ tag: 19, name: "collapsesSplitView", text: "Collapses this Split View" });
+const SidebarChromeLabel_SplitViewActions: SidebarChromeLabel = Object.freeze({ tag: 20, name: "splitViewActions", text: "Split View actions" });
+const SidebarChromeLabel_SplitViewColor: SidebarChromeLabel = Object.freeze({ tag: 21, name: "splitViewColor", text: "Split View Color" });
+const SidebarChromeLabel_UseDefaultColor: SidebarChromeLabel = Object.freeze({ tag: 22, name: "useDefaultColor", text: "Use Default Color" });
+const SidebarChromeLabel_SplitViewIcon: SidebarChromeLabel = Object.freeze({ tag: 23, name: "splitViewIcon", text: "Split View Icon" });
+const SidebarChromeLabel_UseStackedIcons: SidebarChromeLabel = Object.freeze({ tag: 24, name: "useStackedIcons", text: "Use Stacked Icons" });
+const SidebarChromeLabel_SplitViewName: SidebarChromeLabel = Object.freeze({ tag: 25, name: "splitViewName", text: "Split View Name" });
+const SidebarChromeLabel_ShowMoreTabs: SidebarChromeLabel = Object.freeze({ tag: 26, name: "showMoreTabs", text: "Show more tabs" });
+const SidebarChromeLabel_ResizeSidebar: SidebarChromeLabel = Object.freeze({ tag: 27, name: "resizeSidebar", text: "Resize Sidebar" });
+const SidebarChromeLabel_RenameTab: SidebarChromeLabel = Object.freeze({ tag: 28, name: "renameTab", text: "Rename Tab" });
+const SidebarChromeLabel_Cancel: SidebarChromeLabel = Object.freeze({ tag: 29, name: "cancel", text: "Cancel" });
+export const SidebarChromeLabel = Object.freeze({
+    savedTabsLabel: SidebarChromeLabel_SavedTabsLabel,
+    collapsesSavedTabs: SidebarChromeLabel_CollapsesSavedTabs,
+    expandsSavedTabs: SidebarChromeLabel_ExpandsSavedTabs,
+    privateSpace: SidebarChromeLabel_PrivateSpace,
+    spaceActions: SidebarChromeLabel_SpaceActions,
+    hideSidebar: SidebarChromeLabel_HideSidebar,
+    dockSidebar: SidebarChromeLabel_DockSidebar,
+    groupColor: SidebarChromeLabel_GroupColor,
+    folderColor: SidebarChromeLabel_FolderColor,
+    folderIcon: SidebarChromeLabel_FolderIcon,
+    useFolderIcon: SidebarChromeLabel_UseFolderIcon,
+    tabIcon: SidebarChromeLabel_TabIcon,
+    useWebsiteIcon: SidebarChromeLabel_UseWebsiteIcon,
+    tabName: SidebarChromeLabel_TabName,
+    groupName: SidebarChromeLabel_GroupName,
+    folderName: SidebarChromeLabel_FolderName,
+    addToSplitView: SidebarChromeLabel_AddToSplitView,
+    splitViewColumns: SidebarChromeLabel_SplitViewColumns,
+    expandsSplitView: SidebarChromeLabel_ExpandsSplitView,
+    collapsesSplitView: SidebarChromeLabel_CollapsesSplitView,
+    splitViewActions: SidebarChromeLabel_SplitViewActions,
+    splitViewColor: SidebarChromeLabel_SplitViewColor,
+    useDefaultColor: SidebarChromeLabel_UseDefaultColor,
+    splitViewIcon: SidebarChromeLabel_SplitViewIcon,
+    useStackedIcons: SidebarChromeLabel_UseStackedIcons,
+    splitViewName: SidebarChromeLabel_SplitViewName,
+    showMoreTabs: SidebarChromeLabel_ShowMoreTabs,
+    resizeSidebar: SidebarChromeLabel_ResizeSidebar,
+    renameTab: SidebarChromeLabel_RenameTab,
+    cancel: SidebarChromeLabel_Cancel,
+    all: [SidebarChromeLabel_SavedTabsLabel, SidebarChromeLabel_CollapsesSavedTabs, SidebarChromeLabel_ExpandsSavedTabs, SidebarChromeLabel_PrivateSpace, SidebarChromeLabel_SpaceActions, SidebarChromeLabel_HideSidebar, SidebarChromeLabel_DockSidebar, SidebarChromeLabel_GroupColor, SidebarChromeLabel_FolderColor, SidebarChromeLabel_FolderIcon, SidebarChromeLabel_UseFolderIcon, SidebarChromeLabel_TabIcon, SidebarChromeLabel_UseWebsiteIcon, SidebarChromeLabel_TabName, SidebarChromeLabel_GroupName, SidebarChromeLabel_FolderName, SidebarChromeLabel_AddToSplitView, SidebarChromeLabel_SplitViewColumns, SidebarChromeLabel_ExpandsSplitView, SidebarChromeLabel_CollapsesSplitView, SidebarChromeLabel_SplitViewActions, SidebarChromeLabel_SplitViewColor, SidebarChromeLabel_UseDefaultColor, SidebarChromeLabel_SplitViewIcon, SidebarChromeLabel_UseStackedIcons, SidebarChromeLabel_SplitViewName, SidebarChromeLabel_ShowMoreTabs, SidebarChromeLabel_ResizeSidebar, SidebarChromeLabel_RenameTab, SidebarChromeLabel_Cancel] as readonly SidebarChromeLabel[],
+    named(name: string | null | undefined): SidebarChromeLabel | undefined {
+        return SidebarChromeLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `SidebarLabel`. Its wire tag is its index in `all`. */
 export interface SidebarLabel {
     readonly tag: number;
@@ -10370,6 +10444,36 @@ export const WebsiteDataKind = Object.freeze({
     all: [WebsiteDataKind_Cookies, WebsiteDataKind_Storage, WebsiteDataKind_Cache] as readonly WebsiteDataKind[],
     named(name: string | null | undefined): WebsiteDataKind | undefined {
         return WebsiteDataKind.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `WindowChromeLabel`. Its wire tag is its index in `all`. */
+export interface WindowChromeLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const WindowChromeLabel_Minimize: WindowChromeLabel = Object.freeze({ tag: 0, name: "minimize", text: "Minimize" });
+const WindowChromeLabel_Maximize: WindowChromeLabel = Object.freeze({ tag: 1, name: "maximize", text: "Maximize" });
+const WindowChromeLabel_Restore: WindowChromeLabel = Object.freeze({ tag: 2, name: "restore", text: "Restore" });
+const WindowChromeLabel_RestoreDown: WindowChromeLabel = Object.freeze({ tag: 3, name: "restoreDown", text: "Restore Down" });
+const WindowChromeLabel_Close: WindowChromeLabel = Object.freeze({ tag: 4, name: "close", text: "Close" });
+const WindowChromeLabel_DownloadStarted: WindowChromeLabel = Object.freeze({ tag: 5, name: "downloadStarted", text: "Download started" });
+const WindowChromeLabel_UnsupportedNativeTabTitle: WindowChromeLabel = Object.freeze({ tag: 6, name: "unsupportedNativeTabTitle", text: "This tab needs a newer Crest" });
+const WindowChromeLabel_UnsupportedNativeTabDescription: WindowChromeLabel = Object.freeze({ tag: 7, name: "unsupportedNativeTabDescription", text: "Its content is still saved. Update Crest to open it." });
+export const WindowChromeLabel = Object.freeze({
+    minimize: WindowChromeLabel_Minimize,
+    maximize: WindowChromeLabel_Maximize,
+    restore: WindowChromeLabel_Restore,
+    restoreDown: WindowChromeLabel_RestoreDown,
+    close: WindowChromeLabel_Close,
+    downloadStarted: WindowChromeLabel_DownloadStarted,
+    unsupportedNativeTabTitle: WindowChromeLabel_UnsupportedNativeTabTitle,
+    unsupportedNativeTabDescription: WindowChromeLabel_UnsupportedNativeTabDescription,
+    all: [WindowChromeLabel_Minimize, WindowChromeLabel_Maximize, WindowChromeLabel_Restore, WindowChromeLabel_RestoreDown, WindowChromeLabel_Close, WindowChromeLabel_DownloadStarted, WindowChromeLabel_UnsupportedNativeTabTitle, WindowChromeLabel_UnsupportedNativeTabDescription] as readonly WindowChromeLabel[],
+    named(name: string | null | undefined): WindowChromeLabel | undefined {
+        return WindowChromeLabel.all.find(member => member.name === name);
     },
 });
 
@@ -54714,6 +54818,13 @@ export function writeShortcutSpecialKey(writer: WireWriter, value: ShortcutSpeci
     writer.writeEnum(value.tag);
 }
 
+export function readSidebarChromeLabel(reader: WireReader): SidebarChromeLabel {
+    return SidebarChromeLabel.all[reader.readEnum(SidebarChromeLabel.all.length)]!;
+}
+export function writeSidebarChromeLabel(writer: WireWriter, value: SidebarChromeLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readSidebarLabel(reader: WireReader): SidebarLabel {
     return SidebarLabel.all[reader.readEnum(SidebarLabel.all.length)]!;
 }
@@ -55166,6 +55277,13 @@ export function readWebsiteDataKind(reader: WireReader): WebsiteDataKind {
     return WebsiteDataKind.all[reader.readEnum(WebsiteDataKind.all.length)]!;
 }
 export function writeWebsiteDataKind(writer: WireWriter, value: WebsiteDataKind): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readWindowChromeLabel(reader: WireReader): WindowChromeLabel {
+    return WindowChromeLabel.all[reader.readEnum(WindowChromeLabel.all.length)]!;
+}
+export function writeWindowChromeLabel(writer: WireWriter, value: WindowChromeLabel): void {
     writer.writeEnum(value.tag);
 }
 

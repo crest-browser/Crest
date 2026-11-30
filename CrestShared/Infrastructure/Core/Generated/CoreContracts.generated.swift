@@ -40572,6 +40572,197 @@ struct ShortcutSpecialKey: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SidebarChromeLabel`. A member's wire tag is its index in `all`.
+struct SidebarChromeLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let savedTabsLabel = SidebarChromeLabel(
+        tag: 0,
+        name: "savedTabsLabel",
+        text: LocalizedStringResource("%@ saved tabs")
+    )
+    static let collapsesSavedTabs = SidebarChromeLabel(
+        tag: 1,
+        name: "collapsesSavedTabs",
+        text: LocalizedStringResource("Collapses saved tabs")
+    )
+    static let expandsSavedTabs = SidebarChromeLabel(
+        tag: 2,
+        name: "expandsSavedTabs",
+        text: LocalizedStringResource("Expands saved tabs")
+    )
+    static let privateSpace = SidebarChromeLabel(
+        tag: 3,
+        name: "privateSpace",
+        text: LocalizedStringResource("Private Space")
+    )
+    static let spaceActions = SidebarChromeLabel(
+        tag: 4,
+        name: "spaceActions",
+        text: LocalizedStringResource("Space Actions")
+    )
+    static let hideSidebar = SidebarChromeLabel(
+        tag: 5,
+        name: "hideSidebar",
+        text: LocalizedStringResource("Hide Sidebar")
+    )
+    static let dockSidebar = SidebarChromeLabel(
+        tag: 6,
+        name: "dockSidebar",
+        text: LocalizedStringResource("Dock Sidebar")
+    )
+    static let groupColor = SidebarChromeLabel(tag: 7, name: "groupColor", text: LocalizedStringResource("Group Color"))
+    static let folderColor = SidebarChromeLabel(
+        tag: 8,
+        name: "folderColor",
+        text: LocalizedStringResource("Folder Color")
+    )
+    static let folderIcon = SidebarChromeLabel(tag: 9, name: "folderIcon", text: LocalizedStringResource("Folder Icon"))
+    static let useFolderIcon = SidebarChromeLabel(
+        tag: 10,
+        name: "useFolderIcon",
+        text: LocalizedStringResource("Use Folder Icon")
+    )
+    static let tabIcon = SidebarChromeLabel(tag: 11, name: "tabIcon", text: LocalizedStringResource("Tab Icon"))
+    static let useWebsiteIcon = SidebarChromeLabel(
+        tag: 12,
+        name: "useWebsiteIcon",
+        text: LocalizedStringResource("Use Website Icon")
+    )
+    static let tabName = SidebarChromeLabel(tag: 13, name: "tabName", text: LocalizedStringResource("Tab Name"))
+    static let groupName = SidebarChromeLabel(tag: 14, name: "groupName", text: LocalizedStringResource("Group Name"))
+    static let folderName = SidebarChromeLabel(
+        tag: 15,
+        name: "folderName",
+        text: LocalizedStringResource("Folder Name")
+    )
+    static let addToSplitView = SidebarChromeLabel(
+        tag: 16,
+        name: "addToSplitView",
+        text: LocalizedStringResource("Add to Split View")
+    )
+    static let splitViewColumns = SidebarChromeLabel(
+        tag: 17,
+        name: "splitViewColumns",
+        text: LocalizedStringResource("Split View Columns")
+    )
+    static let expandsSplitView = SidebarChromeLabel(
+        tag: 18,
+        name: "expandsSplitView",
+        text: LocalizedStringResource("Expands this Split View")
+    )
+    static let collapsesSplitView = SidebarChromeLabel(
+        tag: 19,
+        name: "collapsesSplitView",
+        text: LocalizedStringResource("Collapses this Split View")
+    )
+    static let splitViewActions = SidebarChromeLabel(
+        tag: 20,
+        name: "splitViewActions",
+        text: LocalizedStringResource("Split View actions")
+    )
+    static let splitViewColor = SidebarChromeLabel(
+        tag: 21,
+        name: "splitViewColor",
+        text: LocalizedStringResource("Split View Color")
+    )
+    static let useDefaultColor = SidebarChromeLabel(
+        tag: 22,
+        name: "useDefaultColor",
+        text: LocalizedStringResource("Use Default Color")
+    )
+    static let splitViewIcon = SidebarChromeLabel(
+        tag: 23,
+        name: "splitViewIcon",
+        text: LocalizedStringResource("Split View Icon")
+    )
+    static let useStackedIcons = SidebarChromeLabel(
+        tag: 24,
+        name: "useStackedIcons",
+        text: LocalizedStringResource("Use Stacked Icons")
+    )
+    static let splitViewName = SidebarChromeLabel(
+        tag: 25,
+        name: "splitViewName",
+        text: LocalizedStringResource("Split View Name")
+    )
+    static let showMoreTabs = SidebarChromeLabel(
+        tag: 26,
+        name: "showMoreTabs",
+        text: LocalizedStringResource("Show more tabs")
+    )
+    static let resizeSidebar = SidebarChromeLabel(
+        tag: 27,
+        name: "resizeSidebar",
+        text: LocalizedStringResource("Resize Sidebar")
+    )
+    static let renameTab = SidebarChromeLabel(tag: 28, name: "renameTab", text: LocalizedStringResource("Rename Tab"))
+    static let cancel = SidebarChromeLabel(tag: 29, name: "cancel", text: LocalizedStringResource("Cancel"))
+
+    static let all: [SidebarChromeLabel] = [
+        savedTabsLabel,
+        collapsesSavedTabs,
+        expandsSavedTabs,
+        privateSpace,
+        spaceActions,
+        hideSidebar,
+        dockSidebar,
+        groupColor,
+        folderColor,
+        folderIcon,
+        useFolderIcon,
+        tabIcon,
+        useWebsiteIcon,
+        tabName,
+        groupName,
+        folderName,
+        addToSplitView,
+        splitViewColumns,
+        expandsSplitView,
+        collapsesSplitView,
+        splitViewActions,
+        splitViewColor,
+        useDefaultColor,
+        splitViewIcon,
+        useStackedIcons,
+        splitViewName,
+        showMoreTabs,
+        resizeSidebar,
+        renameTab,
+        cancel
+    ]
+
+    static func named(_ name: String?) -> SidebarChromeLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SidebarChromeLabel, rhs: SidebarChromeLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `SidebarLabel`. A member's wire tag is its index in `all`.
 struct SidebarLabel: Hashable, Sendable {
     let tag: Int
@@ -49078,6 +49269,77 @@ struct WebsiteDataKind: Hashable, Sendable {
         init(name: String, title: LocalizedStringResource) {
             self.name = name
             self.title = title
+        }
+    }
+}
+
+/// The members of the core's `WindowChromeLabel`. A member's wire tag is its index in `all`.
+struct WindowChromeLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let minimize = WindowChromeLabel(tag: 0, name: "minimize", text: LocalizedStringResource("Minimize"))
+    static let maximize = WindowChromeLabel(tag: 1, name: "maximize", text: LocalizedStringResource("Maximize"))
+    static let restore = WindowChromeLabel(tag: 2, name: "restore", text: LocalizedStringResource("Restore"))
+    static let restoreDown = WindowChromeLabel(
+        tag: 3,
+        name: "restoreDown",
+        text: LocalizedStringResource("Restore Down")
+    )
+    static let close = WindowChromeLabel(tag: 4, name: "close", text: LocalizedStringResource("Close"))
+    static let downloadStarted = WindowChromeLabel(
+        tag: 5,
+        name: "downloadStarted",
+        text: LocalizedStringResource("Download started")
+    )
+    static let unsupportedNativeTabTitle = WindowChromeLabel(
+        tag: 6,
+        name: "unsupportedNativeTabTitle",
+        text: LocalizedStringResource("This tab needs a newer Crest")
+    )
+    static let unsupportedNativeTabDescription = WindowChromeLabel(
+        tag: 7,
+        name: "unsupportedNativeTabDescription",
+        text: LocalizedStringResource("Its content is still saved. Update Crest to open it.")
+    )
+
+    static let all: [WindowChromeLabel] = [
+        minimize,
+        maximize,
+        restore,
+        restoreDown,
+        close,
+        downloadStarted,
+        unsupportedNativeTabTitle,
+        unsupportedNativeTabDescription
+    ]
+
+    static func named(_ name: String?) -> WindowChromeLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: WindowChromeLabel, rhs: WindowChromeLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }

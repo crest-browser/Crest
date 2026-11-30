@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x2e, 0x39, 0x97, 0x97, 0x3b, 0x9a, 0xcf, 0x94, 0x39, 0x6c, 0x77, 0xa8, 0x85, 0x01, 0x2a, 0x91, 0x23, 0x2d, 0xdb, 0x37, 0x29, 0x87, 0x85, 0xa6, 0x0b, 0x6b, 0x4d, 0x4b, 0x32, 0x65, 0x15, 0x7d
+        0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -42431,6 +42431,20 @@ extension ShortcutSpecialKey {
     }
 }
 
+extension SidebarChromeLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown SidebarChromeLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension SidebarLabel {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -43332,6 +43346,20 @@ extension WebsiteDataKind {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown WebsiteDataKind \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension WindowChromeLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown WindowChromeLabel \(tag)")
         }
         self = Self.all[tag]
     }
