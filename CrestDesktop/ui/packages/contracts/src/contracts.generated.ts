@@ -25293,6 +25293,506 @@ export type Change =
     | WorkspaceClosed
     | WorkspaceOpened;
 
+/** Performs each member of `Change`, one method per case. */
+export interface ChangePerformer<TContext = void> {
+    agentPreferencesChanged(value: AgentPreferencesChanged, context: TContext): void;
+    agentSessionsChanged(value: AgentSessionsChanged, context: TContext): void;
+    appPreferencesChanged(value: AppPreferencesChanged, context: TContext): void;
+    archiveChanged(value: ArchiveChanged, context: TContext): void;
+    authenticationAsked(value: AuthenticationAsked, context: TContext): void;
+    closeReady(value: CloseReady, context: TContext): void;
+    cloudMergeBegan(value: CloudMergeBegan, context: TContext): void;
+    cloudSyncAdvanced(value: CloudSyncAdvanced, context: TContext): void;
+    cloudTransportChanged(value: CloudTransportChanged, context: TContext): void;
+    contentRuleListsChanged(value: ContentRuleListsChanged, context: TContext): void;
+    dataDeleted(value: DataDeleted, context: TContext): void;
+    deviceAppearanceChanged(value: DeviceAppearanceChanged, context: TContext): void;
+    downloadApprovalAsked(value: DownloadApprovalAsked, context: TContext): void;
+    downloadDestinationAsked(value: DownloadDestinationAsked, context: TContext): void;
+    downloadPreferencesChanged(value: DownloadPreferencesChanged, context: TContext): void;
+    downloadStarted(value: DownloadStarted, context: TContext): void;
+    downloadUpdated(value: DownloadUpdated, context: TContext): void;
+    downloadsRemoved(value: DownloadsRemoved, context: TContext): void;
+    enginePreferencesChanged(value: EnginePreferencesChanged, context: TContext): void;
+    enginesChanged(value: EnginesChanged, context: TContext): void;
+    extensionInstallAsked(value: ExtensionInstallAsked, context: TContext): void;
+    extensionInstallChanged(value: ExtensionInstallChanged, context: TContext): void;
+    filterListsChanged(value: FilterListsChanged, context: TContext): void;
+    foldersChanged(value: FoldersChanged, context: TContext): void;
+    historyChanged(value: HistoryChanged, context: TContext): void;
+    installedExtensionsChanged(value: InstalledExtensionsChanged, context: TContext): void;
+    linkPreferencesChanged(value: LinkPreferencesChanged, context: TContext): void;
+    navigationRecorded(value: NavigationRecorded, context: TContext): void;
+    offeredPageAdopted(value: OfferedPageAdopted, context: TContext): void;
+    offeredWindowAdopted(value: OfferedWindowAdopted, context: TContext): void;
+    pageChanged(value: PageChanged, context: TContext): void;
+    pageOpened(value: PageOpened, context: TContext): void;
+    pagePreferencesChanged(value: PagePreferencesChanged, context: TContext): void;
+    pageRehosted(value: PageRehosted, context: TContext): void;
+    pageRemoved(value: PageRemoved, context: TContext): void;
+    pageUnloaded(value: PageUnloaded, context: TContext): void;
+    permissionAsked(value: PermissionAsked, context: TContext): void;
+    platformActionRequested(value: PlatformActionRequested, context: TContext): void;
+    promptSettled(value: PromptSettled, context: TContext): void;
+    quitWithDownloadsAsked(value: QuitWithDownloadsAsked, context: TContext): void;
+    releaseNotesDue(value: ReleaseNotesDue, context: TContext): void;
+    saved(value: Saved, context: TContext): void;
+    scriptDialogAsked(value: ScriptDialogAsked, context: TContext): void;
+    searchCatalogChanged(value: SearchCatalogChanged, context: TContext): void;
+    sessionAdopted(value: SessionAdopted, context: TContext): void;
+    setupCompletedChanged(value: SetupCompletedChanged, context: TContext): void;
+    setupDraftChanged(value: SetupDraftChanged, context: TContext): void;
+    setupFinished(value: SetupFinished, context: TContext): void;
+    setupFlowChanged(value: SetupFlowChanged, context: TContext): void;
+    shortcutsChanged(value: ShortcutsChanged, context: TContext): void;
+    sidebarChanged(value: SidebarChanged, context: TContext): void;
+    siteContentBlockingChanged(value: SiteContentBlockingChanged, context: TContext): void;
+    siteControlTopActionsChanged(value: SiteControlTopActionsChanged, context: TContext): void;
+    sitePermissionsChanged(value: SitePermissionsChanged, context: TContext): void;
+    siteZoomChanged(value: SiteZoomChanged, context: TContext): void;
+    spaceLockChanged(value: SpaceLockChanged, context: TContext): void;
+    spaceSettingsChanged(value: SpaceSettingsChanged, context: TContext): void;
+    spacesChanged(value: SpacesChanged, context: TContext): void;
+    splitGroupsChanged(value: SplitGroupsChanged, context: TContext): void;
+    storageFailed(value: StorageFailed, context: TContext): void;
+    syncJournalChanged(value: SyncJournalChanged, context: TContext): void;
+    syncRecordsSkipped(value: SyncRecordsSkipped, context: TContext): void;
+    syncStagingFailed(value: SyncStagingFailed, context: TContext): void;
+    tabCopied(value: TabCopied, context: TContext): void;
+    tabFaviconAssigned(value: TabFaviconAssigned, context: TContext): void;
+    tabPagePutAway(value: TabPagePutAway, context: TContext): void;
+    tabSavedImageChanged(value: TabSavedImageChanged, context: TContext): void;
+    tabsChanged(value: TabsChanged, context: TContext): void;
+    tabsImported(value: TabsImported, context: TContext): void;
+    tabsOpened(value: TabsOpened, context: TContext): void;
+    transientPageClosed(value: TransientPageClosed, context: TContext): void;
+    transientPagePromoted(value: TransientPagePromoted, context: TContext): void;
+    websiteDataRead(value: WebsiteDataRead, context: TContext): void;
+    windowBroughtForward(value: WindowBroughtForward, context: TContext): void;
+    windowChanged(value: WindowChanged, context: TContext): void;
+    windowClosed(value: WindowClosed, context: TContext): void;
+    windowRecordsAdopted(value: WindowRecordsAdopted, context: TContext): void;
+    workspaceChanged(value: WorkspaceChanged, context: TContext): void;
+    workspaceClosed(value: WorkspaceClosed, context: TContext): void;
+    workspaceOpened(value: WorkspaceOpened, context: TContext): void;
+}
+/** Forwards `value` to the matching method on `performer`. */
+export function performChange<TContext = void>(value: Change, performer: ChangePerformer<TContext>, context: TContext): void {
+    switch (value.$kind) {
+        case "AgentPreferencesChanged": return performer.agentPreferencesChanged(value, context);
+        case "AgentSessionsChanged": return performer.agentSessionsChanged(value, context);
+        case "AppPreferencesChanged": return performer.appPreferencesChanged(value, context);
+        case "ArchiveChanged": return performer.archiveChanged(value, context);
+        case "AuthenticationAsked": return performer.authenticationAsked(value, context);
+        case "CloseReady": return performer.closeReady(value, context);
+        case "CloudMergeBegan": return performer.cloudMergeBegan(value, context);
+        case "CloudSyncAdvanced": return performer.cloudSyncAdvanced(value, context);
+        case "CloudTransportChanged": return performer.cloudTransportChanged(value, context);
+        case "ContentRuleListsChanged": return performer.contentRuleListsChanged(value, context);
+        case "DataDeleted": return performer.dataDeleted(value, context);
+        case "DeviceAppearanceChanged": return performer.deviceAppearanceChanged(value, context);
+        case "DownloadApprovalAsked": return performer.downloadApprovalAsked(value, context);
+        case "DownloadDestinationAsked": return performer.downloadDestinationAsked(value, context);
+        case "DownloadPreferencesChanged": return performer.downloadPreferencesChanged(value, context);
+        case "DownloadStarted": return performer.downloadStarted(value, context);
+        case "DownloadUpdated": return performer.downloadUpdated(value, context);
+        case "DownloadsRemoved": return performer.downloadsRemoved(value, context);
+        case "EnginePreferencesChanged": return performer.enginePreferencesChanged(value, context);
+        case "EnginesChanged": return performer.enginesChanged(value, context);
+        case "ExtensionInstallAsked": return performer.extensionInstallAsked(value, context);
+        case "ExtensionInstallChanged": return performer.extensionInstallChanged(value, context);
+        case "FilterListsChanged": return performer.filterListsChanged(value, context);
+        case "FoldersChanged": return performer.foldersChanged(value, context);
+        case "HistoryChanged": return performer.historyChanged(value, context);
+        case "InstalledExtensionsChanged": return performer.installedExtensionsChanged(value, context);
+        case "LinkPreferencesChanged": return performer.linkPreferencesChanged(value, context);
+        case "NavigationRecorded": return performer.navigationRecorded(value, context);
+        case "OfferedPageAdopted": return performer.offeredPageAdopted(value, context);
+        case "OfferedWindowAdopted": return performer.offeredWindowAdopted(value, context);
+        case "PageChanged": return performer.pageChanged(value, context);
+        case "PageOpened": return performer.pageOpened(value, context);
+        case "PagePreferencesChanged": return performer.pagePreferencesChanged(value, context);
+        case "PageRehosted": return performer.pageRehosted(value, context);
+        case "PageRemoved": return performer.pageRemoved(value, context);
+        case "PageUnloaded": return performer.pageUnloaded(value, context);
+        case "PermissionAsked": return performer.permissionAsked(value, context);
+        case "PlatformActionRequested": return performer.platformActionRequested(value, context);
+        case "PromptSettled": return performer.promptSettled(value, context);
+        case "QuitWithDownloadsAsked": return performer.quitWithDownloadsAsked(value, context);
+        case "ReleaseNotesDue": return performer.releaseNotesDue(value, context);
+        case "Saved": return performer.saved(value, context);
+        case "ScriptDialogAsked": return performer.scriptDialogAsked(value, context);
+        case "SearchCatalogChanged": return performer.searchCatalogChanged(value, context);
+        case "SessionAdopted": return performer.sessionAdopted(value, context);
+        case "SetupCompletedChanged": return performer.setupCompletedChanged(value, context);
+        case "SetupDraftChanged": return performer.setupDraftChanged(value, context);
+        case "SetupFinished": return performer.setupFinished(value, context);
+        case "SetupFlowChanged": return performer.setupFlowChanged(value, context);
+        case "ShortcutsChanged": return performer.shortcutsChanged(value, context);
+        case "SidebarChanged": return performer.sidebarChanged(value, context);
+        case "SiteContentBlockingChanged": return performer.siteContentBlockingChanged(value, context);
+        case "SiteControlTopActionsChanged": return performer.siteControlTopActionsChanged(value, context);
+        case "SitePermissionsChanged": return performer.sitePermissionsChanged(value, context);
+        case "SiteZoomChanged": return performer.siteZoomChanged(value, context);
+        case "SpaceLockChanged": return performer.spaceLockChanged(value, context);
+        case "SpaceSettingsChanged": return performer.spaceSettingsChanged(value, context);
+        case "SpacesChanged": return performer.spacesChanged(value, context);
+        case "SplitGroupsChanged": return performer.splitGroupsChanged(value, context);
+        case "StorageFailed": return performer.storageFailed(value, context);
+        case "SyncJournalChanged": return performer.syncJournalChanged(value, context);
+        case "SyncRecordsSkipped": return performer.syncRecordsSkipped(value, context);
+        case "SyncStagingFailed": return performer.syncStagingFailed(value, context);
+        case "TabCopied": return performer.tabCopied(value, context);
+        case "TabFaviconAssigned": return performer.tabFaviconAssigned(value, context);
+        case "TabPagePutAway": return performer.tabPagePutAway(value, context);
+        case "TabSavedImageChanged": return performer.tabSavedImageChanged(value, context);
+        case "TabsChanged": return performer.tabsChanged(value, context);
+        case "TabsImported": return performer.tabsImported(value, context);
+        case "TabsOpened": return performer.tabsOpened(value, context);
+        case "TransientPageClosed": return performer.transientPageClosed(value, context);
+        case "TransientPagePromoted": return performer.transientPagePromoted(value, context);
+        case "WebsiteDataRead": return performer.websiteDataRead(value, context);
+        case "WindowBroughtForward": return performer.windowBroughtForward(value, context);
+        case "WindowChanged": return performer.windowChanged(value, context);
+        case "WindowClosed": return performer.windowClosed(value, context);
+        case "WindowRecordsAdopted": return performer.windowRecordsAdopted(value, context);
+        case "WorkspaceChanged": return performer.workspaceChanged(value, context);
+        case "WorkspaceClosed": return performer.workspaceClosed(value, context);
+        case "WorkspaceOpened": return performer.workspaceOpened(value, context);
+    }
+    throw new Error(`Unknown Change kind: ${(value as { $kind: string }).$kind}.`);
+}
+
+/** Responds to selected members of `Change`, one method per case. */
+export abstract class ChangeResponder<TContext = void, TResult = void> {
+    /** Forwards `value` to its case method and returns its response, if any. */
+    public respond(value: Change, context: TContext): TResult | undefined {
+        switch (value.$kind) {
+            case "AgentPreferencesChanged": return this.agentPreferencesChanged(value, context);
+            case "AgentSessionsChanged": return this.agentSessionsChanged(value, context);
+            case "AppPreferencesChanged": return this.appPreferencesChanged(value, context);
+            case "ArchiveChanged": return this.archiveChanged(value, context);
+            case "AuthenticationAsked": return this.authenticationAsked(value, context);
+            case "CloseReady": return this.closeReady(value, context);
+            case "CloudMergeBegan": return this.cloudMergeBegan(value, context);
+            case "CloudSyncAdvanced": return this.cloudSyncAdvanced(value, context);
+            case "CloudTransportChanged": return this.cloudTransportChanged(value, context);
+            case "ContentRuleListsChanged": return this.contentRuleListsChanged(value, context);
+            case "DataDeleted": return this.dataDeleted(value, context);
+            case "DeviceAppearanceChanged": return this.deviceAppearanceChanged(value, context);
+            case "DownloadApprovalAsked": return this.downloadApprovalAsked(value, context);
+            case "DownloadDestinationAsked": return this.downloadDestinationAsked(value, context);
+            case "DownloadPreferencesChanged": return this.downloadPreferencesChanged(value, context);
+            case "DownloadStarted": return this.downloadStarted(value, context);
+            case "DownloadUpdated": return this.downloadUpdated(value, context);
+            case "DownloadsRemoved": return this.downloadsRemoved(value, context);
+            case "EnginePreferencesChanged": return this.enginePreferencesChanged(value, context);
+            case "EnginesChanged": return this.enginesChanged(value, context);
+            case "ExtensionInstallAsked": return this.extensionInstallAsked(value, context);
+            case "ExtensionInstallChanged": return this.extensionInstallChanged(value, context);
+            case "FilterListsChanged": return this.filterListsChanged(value, context);
+            case "FoldersChanged": return this.foldersChanged(value, context);
+            case "HistoryChanged": return this.historyChanged(value, context);
+            case "InstalledExtensionsChanged": return this.installedExtensionsChanged(value, context);
+            case "LinkPreferencesChanged": return this.linkPreferencesChanged(value, context);
+            case "NavigationRecorded": return this.navigationRecorded(value, context);
+            case "OfferedPageAdopted": return this.offeredPageAdopted(value, context);
+            case "OfferedWindowAdopted": return this.offeredWindowAdopted(value, context);
+            case "PageChanged": return this.pageChanged(value, context);
+            case "PageOpened": return this.pageOpened(value, context);
+            case "PagePreferencesChanged": return this.pagePreferencesChanged(value, context);
+            case "PageRehosted": return this.pageRehosted(value, context);
+            case "PageRemoved": return this.pageRemoved(value, context);
+            case "PageUnloaded": return this.pageUnloaded(value, context);
+            case "PermissionAsked": return this.permissionAsked(value, context);
+            case "PlatformActionRequested": return this.platformActionRequested(value, context);
+            case "PromptSettled": return this.promptSettled(value, context);
+            case "QuitWithDownloadsAsked": return this.quitWithDownloadsAsked(value, context);
+            case "ReleaseNotesDue": return this.releaseNotesDue(value, context);
+            case "Saved": return this.saved(value, context);
+            case "ScriptDialogAsked": return this.scriptDialogAsked(value, context);
+            case "SearchCatalogChanged": return this.searchCatalogChanged(value, context);
+            case "SessionAdopted": return this.sessionAdopted(value, context);
+            case "SetupCompletedChanged": return this.setupCompletedChanged(value, context);
+            case "SetupDraftChanged": return this.setupDraftChanged(value, context);
+            case "SetupFinished": return this.setupFinished(value, context);
+            case "SetupFlowChanged": return this.setupFlowChanged(value, context);
+            case "ShortcutsChanged": return this.shortcutsChanged(value, context);
+            case "SidebarChanged": return this.sidebarChanged(value, context);
+            case "SiteContentBlockingChanged": return this.siteContentBlockingChanged(value, context);
+            case "SiteControlTopActionsChanged": return this.siteControlTopActionsChanged(value, context);
+            case "SitePermissionsChanged": return this.sitePermissionsChanged(value, context);
+            case "SiteZoomChanged": return this.siteZoomChanged(value, context);
+            case "SpaceLockChanged": return this.spaceLockChanged(value, context);
+            case "SpaceSettingsChanged": return this.spaceSettingsChanged(value, context);
+            case "SpacesChanged": return this.spacesChanged(value, context);
+            case "SplitGroupsChanged": return this.splitGroupsChanged(value, context);
+            case "StorageFailed": return this.storageFailed(value, context);
+            case "SyncJournalChanged": return this.syncJournalChanged(value, context);
+            case "SyncRecordsSkipped": return this.syncRecordsSkipped(value, context);
+            case "SyncStagingFailed": return this.syncStagingFailed(value, context);
+            case "TabCopied": return this.tabCopied(value, context);
+            case "TabFaviconAssigned": return this.tabFaviconAssigned(value, context);
+            case "TabPagePutAway": return this.tabPagePutAway(value, context);
+            case "TabSavedImageChanged": return this.tabSavedImageChanged(value, context);
+            case "TabsChanged": return this.tabsChanged(value, context);
+            case "TabsImported": return this.tabsImported(value, context);
+            case "TabsOpened": return this.tabsOpened(value, context);
+            case "TransientPageClosed": return this.transientPageClosed(value, context);
+            case "TransientPagePromoted": return this.transientPagePromoted(value, context);
+            case "WebsiteDataRead": return this.websiteDataRead(value, context);
+            case "WindowBroughtForward": return this.windowBroughtForward(value, context);
+            case "WindowChanged": return this.windowChanged(value, context);
+            case "WindowClosed": return this.windowClosed(value, context);
+            case "WindowRecordsAdopted": return this.windowRecordsAdopted(value, context);
+            case "WorkspaceChanged": return this.workspaceChanged(value, context);
+            case "WorkspaceClosed": return this.workspaceClosed(value, context);
+            case "WorkspaceOpened": return this.workspaceOpened(value, context);
+        }
+        return undefined;
+    }
+
+    /** Ignores `AgentPreferencesChanged` unless overridden. */
+    public agentPreferencesChanged(_value: AgentPreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentSessionsChanged` unless overridden. */
+    public agentSessionsChanged(_value: AgentSessionsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AppPreferencesChanged` unless overridden. */
+    public appPreferencesChanged(_value: AppPreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ArchiveChanged` unless overridden. */
+    public archiveChanged(_value: ArchiveChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AuthenticationAsked` unless overridden. */
+    public authenticationAsked(_value: AuthenticationAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CloseReady` unless overridden. */
+    public closeReady(_value: CloseReady, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CloudMergeBegan` unless overridden. */
+    public cloudMergeBegan(_value: CloudMergeBegan, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CloudSyncAdvanced` unless overridden. */
+    public cloudSyncAdvanced(_value: CloudSyncAdvanced, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CloudTransportChanged` unless overridden. */
+    public cloudTransportChanged(_value: CloudTransportChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ContentRuleListsChanged` unless overridden. */
+    public contentRuleListsChanged(_value: ContentRuleListsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DataDeleted` unless overridden. */
+    public dataDeleted(_value: DataDeleted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DeviceAppearanceChanged` unless overridden. */
+    public deviceAppearanceChanged(_value: DeviceAppearanceChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadApprovalAsked` unless overridden. */
+    public downloadApprovalAsked(_value: DownloadApprovalAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadDestinationAsked` unless overridden. */
+    public downloadDestinationAsked(_value: DownloadDestinationAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadPreferencesChanged` unless overridden. */
+    public downloadPreferencesChanged(_value: DownloadPreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadStarted` unless overridden. */
+    public downloadStarted(_value: DownloadStarted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadUpdated` unless overridden. */
+    public downloadUpdated(_value: DownloadUpdated, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadsRemoved` unless overridden. */
+    public downloadsRemoved(_value: DownloadsRemoved, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EnginePreferencesChanged` unless overridden. */
+    public enginePreferencesChanged(_value: EnginePreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EnginesChanged` unless overridden. */
+    public enginesChanged(_value: EnginesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionInstallAsked` unless overridden. */
+    public extensionInstallAsked(_value: ExtensionInstallAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionInstallChanged` unless overridden. */
+    public extensionInstallChanged(_value: ExtensionInstallChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FilterListsChanged` unless overridden. */
+    public filterListsChanged(_value: FilterListsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FoldersChanged` unless overridden. */
+    public foldersChanged(_value: FoldersChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `HistoryChanged` unless overridden. */
+    public historyChanged(_value: HistoryChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InstalledExtensionsChanged` unless overridden. */
+    public installedExtensionsChanged(_value: InstalledExtensionsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LinkPreferencesChanged` unless overridden. */
+    public linkPreferencesChanged(_value: LinkPreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NavigationRecorded` unless overridden. */
+    public navigationRecorded(_value: NavigationRecorded, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `OfferedPageAdopted` unless overridden. */
+    public offeredPageAdopted(_value: OfferedPageAdopted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `OfferedWindowAdopted` unless overridden. */
+    public offeredWindowAdopted(_value: OfferedWindowAdopted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageChanged` unless overridden. */
+    public pageChanged(_value: PageChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageOpened` unless overridden. */
+    public pageOpened(_value: PageOpened, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PagePreferencesChanged` unless overridden. */
+    public pagePreferencesChanged(_value: PagePreferencesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageRehosted` unless overridden. */
+    public pageRehosted(_value: PageRehosted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageRemoved` unless overridden. */
+    public pageRemoved(_value: PageRemoved, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageUnloaded` unless overridden. */
+    public pageUnloaded(_value: PageUnloaded, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PermissionAsked` unless overridden. */
+    public permissionAsked(_value: PermissionAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PlatformActionRequested` unless overridden. */
+    public platformActionRequested(_value: PlatformActionRequested, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PromptSettled` unless overridden. */
+    public promptSettled(_value: PromptSettled, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `QuitWithDownloadsAsked` unless overridden. */
+    public quitWithDownloadsAsked(_value: QuitWithDownloadsAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ReleaseNotesDue` unless overridden. */
+    public releaseNotesDue(_value: ReleaseNotesDue, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `Saved` unless overridden. */
+    public saved(_value: Saved, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ScriptDialogAsked` unless overridden. */
+    public scriptDialogAsked(_value: ScriptDialogAsked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SearchCatalogChanged` unless overridden. */
+    public searchCatalogChanged(_value: SearchCatalogChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionAdopted` unless overridden. */
+    public sessionAdopted(_value: SessionAdopted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SetupCompletedChanged` unless overridden. */
+    public setupCompletedChanged(_value: SetupCompletedChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SetupDraftChanged` unless overridden. */
+    public setupDraftChanged(_value: SetupDraftChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SetupFinished` unless overridden. */
+    public setupFinished(_value: SetupFinished, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SetupFlowChanged` unless overridden. */
+    public setupFlowChanged(_value: SetupFlowChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ShortcutsChanged` unless overridden. */
+    public shortcutsChanged(_value: ShortcutsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SidebarChanged` unless overridden. */
+    public sidebarChanged(_value: SidebarChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SiteContentBlockingChanged` unless overridden. */
+    public siteContentBlockingChanged(_value: SiteContentBlockingChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SiteControlTopActionsChanged` unless overridden. */
+    public siteControlTopActionsChanged(_value: SiteControlTopActionsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SitePermissionsChanged` unless overridden. */
+    public sitePermissionsChanged(_value: SitePermissionsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SiteZoomChanged` unless overridden. */
+    public siteZoomChanged(_value: SiteZoomChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceLockChanged` unless overridden. */
+    public spaceLockChanged(_value: SpaceLockChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceSettingsChanged` unless overridden. */
+    public spaceSettingsChanged(_value: SpaceSettingsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpacesChanged` unless overridden. */
+    public spacesChanged(_value: SpacesChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SplitGroupsChanged` unless overridden. */
+    public splitGroupsChanged(_value: SplitGroupsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StorageFailed` unless overridden. */
+    public storageFailed(_value: StorageFailed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SyncJournalChanged` unless overridden. */
+    public syncJournalChanged(_value: SyncJournalChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SyncRecordsSkipped` unless overridden. */
+    public syncRecordsSkipped(_value: SyncRecordsSkipped, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SyncStagingFailed` unless overridden. */
+    public syncStagingFailed(_value: SyncStagingFailed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabCopied` unless overridden. */
+    public tabCopied(_value: TabCopied, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabFaviconAssigned` unless overridden. */
+    public tabFaviconAssigned(_value: TabFaviconAssigned, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabPagePutAway` unless overridden. */
+    public tabPagePutAway(_value: TabPagePutAway, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabSavedImageChanged` unless overridden. */
+    public tabSavedImageChanged(_value: TabSavedImageChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabsChanged` unless overridden. */
+    public tabsChanged(_value: TabsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabsImported` unless overridden. */
+    public tabsImported(_value: TabsImported, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabsOpened` unless overridden. */
+    public tabsOpened(_value: TabsOpened, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TransientPageClosed` unless overridden. */
+    public transientPageClosed(_value: TransientPageClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TransientPagePromoted` unless overridden. */
+    public transientPagePromoted(_value: TransientPagePromoted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WebsiteDataRead` unless overridden. */
+    public websiteDataRead(_value: WebsiteDataRead, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WindowBroughtForward` unless overridden. */
+    public windowBroughtForward(_value: WindowBroughtForward, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WindowChanged` unless overridden. */
+    public windowChanged(_value: WindowChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WindowClosed` unless overridden. */
+    public windowClosed(_value: WindowClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WindowRecordsAdopted` unless overridden. */
+    public windowRecordsAdopted(_value: WindowRecordsAdopted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WorkspaceChanged` unless overridden. */
+    public workspaceChanged(_value: WorkspaceChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WorkspaceClosed` unless overridden. */
+    public workspaceClosed(_value: WorkspaceClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WorkspaceOpened` unless overridden. */
+    public workspaceOpened(_value: WorkspaceOpened, _context: TContext): TResult | undefined { return undefined; }
+}
+
 export type Rejection =
     | AgentNotApproved
     | AgentSessionsFull
@@ -25569,6 +26069,812 @@ export function messageOfRejection(value: Rejection): string | null {
         case "WebPagesOnly": return "This action requires webpage tabs. Deselect built-in pages first.";
         default: return null;
     }
+}
+
+/** Responds to selected members of `Rejection`, one method per case. */
+export abstract class RejectionResponder<TContext = void, TResult = void> {
+    /** Forwards `value` to its case method and returns its response, if any. */
+    public respond(value: Rejection, context: TContext): TResult | undefined {
+        switch (value.$kind) {
+            case "AgentNotApproved": return this.agentNotApproved(value, context);
+            case "AgentSessionsFull": return this.agentSessionsFull(value, context);
+            case "AgentSpaceUnavailable": return this.agentSpaceUnavailable(value, context);
+            case "AgentTabStopped": return this.agentTabStopped(value, context);
+            case "AgentTabUnavailable": return this.agentTabUnavailable(value, context);
+            case "AgentsFull": return this.agentsFull(value, context);
+            case "AgentsOff": return this.agentsOff(value, context);
+            case "AgentsUnavailable": return this.agentsUnavailable(value, context);
+            case "AlreadyInSpace": return this.alreadyInSpace(value, context);
+            case "AlreadyInSplit": return this.alreadyInSplit(value, context);
+            case "ArchiveInvalid": return this.archiveInvalid(value, context);
+            case "ArchiveTooLarge": return this.archiveTooLarge(value, context);
+            case "AuthenticationBusy": return this.authenticationBusy(value, context);
+            case "BookmarksHaveNoLinks": return this.bookmarksHaveNoLinks(value, context);
+            case "BookmarksOverLimits": return this.bookmarksOverLimits(value, context);
+            case "BookmarksTooLarge": return this.bookmarksTooLarge(value, context);
+            case "BookmarksUnrecognized": return this.bookmarksUnrecognized(value, context);
+            case "BorrowedProfileRequiresOwner": return this.borrowedProfileRequiresOwner(value, context);
+            case "BorrowedWorkspaceRequiresSpace": return this.borrowedWorkspaceRequiresSpace(value, context);
+            case "CannotBecomeGroup": return this.cannotBecomeGroup(value, context);
+            case "CannotDeleteLastSpace": return this.cannotDeleteLastSpace(value, context);
+            case "CannotMoveSplitAcrossSpaces": return this.cannotMoveSplitAcrossSpaces(value, context);
+            case "CannotPinSplit": return this.cannotPinSplit(value, context);
+            case "ClearedTabsGone": return this.clearedTabsGone(value, context);
+            case "ClosePreparationUnderway": return this.closePreparationUnderway(value, context);
+            case "ContentRuleListUnavailable": return this.contentRuleListUnavailable(value, context);
+            case "CredentialRecordLimitReached": return this.credentialRecordLimitReached(value, context);
+            case "CurrentTabsOnly": return this.currentTabsOnly(value, context);
+            case "CustomFilterListLimitReached": return this.customFilterListLimitReached(value, context);
+            case "CustomFiltersTooLarge": return this.customFiltersTooLarge(value, context);
+            case "DefaultEngineAlreadyRegistered": return this.defaultEngineAlreadyRegistered(value, context);
+            case "DownloadLimitReached": return this.downloadLimitReached(value, context);
+            case "DuplicateCredential": return this.duplicateCredential(value, context);
+            case "DuplicateDownload": return this.duplicateDownload(value, context);
+            case "DuplicateMediaSession": return this.duplicateMediaSession(value, context);
+            case "DuplicatePage": return this.duplicatePage(value, context);
+            case "DuplicateSearchEngineName": return this.duplicateSearchEngineName(value, context);
+            case "DuplicateSearchShortcut": return this.duplicateSearchShortcut(value, context);
+            case "ElementSelectorInvalid": return this.elementSelectorInvalid(value, context);
+            case "EngineAlreadyRegistered": return this.engineAlreadyRegistered(value, context);
+            case "EngineLacksCapability": return this.engineLacksCapability(value, context);
+            case "EngineNotRegistered": return this.engineNotRegistered(value, context);
+            case "ExtensionInstallNeedsReview": return this.extensionInstallNeedsReview(value, context);
+            case "ExtensionNotChangeable": return this.extensionNotChangeable(value, context);
+            case "ExtensionReviewNotInWindow": return this.extensionReviewNotInWindow(value, context);
+            case "ExtensionReviewPageMismatch": return this.extensionReviewPageMismatch(value, context);
+            case "FileUnreadable": return this.fileUnreadable(value, context);
+            case "FilterListAddressInvalid": return this.filterListAddressInvalid(value, context);
+            case "FolderAlreadyExists": return this.folderAlreadyExists(value, context);
+            case "FolderCycle": return this.folderCycle(value, context);
+            case "FolderDepthLimitReached": return this.folderDepthLimitReached(value, context);
+            case "FolderLimitReached": return this.folderLimitReached(value, context);
+            case "GroupHoldsOnlyTabs": return this.groupHoldsOnlyTabs(value, context);
+            case "GuideSpaceLocked": return this.guideSpaceLocked(value, context);
+            case "IncompleteSplit": return this.incompleteSplit(value, context);
+            case "InvalidAgent": return this.invalidAgent(value, context);
+            case "InvalidAutofillRecord": return this.invalidAutofillRecord(value, context);
+            case "InvalidBlockedPopup": return this.invalidBlockedPopup(value, context);
+            case "InvalidCodeSetup": return this.invalidCodeSetup(value, context);
+            case "InvalidCodeTime": return this.invalidCodeTime(value, context);
+            case "InvalidCredentialDate": return this.invalidCredentialDate(value, context);
+            case "InvalidCredentialFile": return this.invalidCredentialFile(value, context);
+            case "InvalidCredentialOrigin": return this.invalidCredentialOrigin(value, context);
+            case "InvalidCredentialRecord": return this.invalidCredentialRecord(value, context);
+            case "InvalidCredentialUsername": return this.invalidCredentialUsername(value, context);
+            case "InvalidDownloadDestination": return this.invalidDownloadDestination(value, context);
+            case "InvalidDownloadIdentity": return this.invalidDownloadIdentity(value, context);
+            case "InvalidDownloadProgress": return this.invalidDownloadProgress(value, context);
+            case "InvalidDownloadSample": return this.invalidDownloadSample(value, context);
+            case "InvalidDownloadText": return this.invalidDownloadText(value, context);
+            case "InvalidFolderPlacement": return this.invalidFolderPlacement(value, context);
+            case "InvalidFolderSymbol": return this.invalidFolderSymbol(value, context);
+            case "InvalidImport": return this.invalidImport(value, context);
+            case "InvalidLinkRouteEdit": return this.invalidLinkRouteEdit(value, context);
+            case "InvalidMediaSessionCount": return this.invalidMediaSessionCount(value, context);
+            case "InvalidName": return this.invalidName(value, context);
+            case "InvalidNewPrimary": return this.invalidNewPrimary(value, context);
+            case "InvalidPasswordLength": return this.invalidPasswordLength(value, context);
+            case "InvalidRetentionLifetime": return this.invalidRetentionLifetime(value, context);
+            case "InvalidSearchEngine": return this.invalidSearchEngine(value, context);
+            case "InvalidSearchShortcut": return this.invalidSearchShortcut(value, context);
+            case "InvalidSession": return this.invalidSession(value, context);
+            case "InvalidShortcut": return this.invalidShortcut(value, context);
+            case "InvalidSiteHost": return this.invalidSiteHost(value, context);
+            case "InvalidSiteOrigin": return this.invalidSiteOrigin(value, context);
+            case "InvalidSitePermissionDetail": return this.invalidSitePermissionDetail(value, context);
+            case "InvalidSitePermissionGrant": return this.invalidSitePermissionGrant(value, context);
+            case "InvalidSiteZoom": return this.invalidSiteZoom(value, context);
+            case "InvalidSiteZoomAddress": return this.invalidSiteZoomAddress(value, context);
+            case "InvalidSpaceOrder": return this.invalidSpaceOrder(value, context);
+            case "InvalidSplitColumnShares": return this.invalidSplitColumnShares(value, context);
+            case "InvalidSplitIcon": return this.invalidSplitIcon(value, context);
+            case "InvalidSyncRecords": return this.invalidSyncRecords(value, context);
+            case "InvalidTabContent": return this.invalidTabContent(value, context);
+            case "InvalidTabIcon": return this.invalidTabIcon(value, context);
+            case "LanguageTooLong": return this.languageTooLong(value, context);
+            case "LastStartPage": return this.lastStartPage(value, context);
+            case "LegacyCloudStateUnreadable": return this.legacyCloudStateUnreadable(value, context);
+            case "LinkPatternTooLong": return this.linkPatternTooLong(value, context);
+            case "LinkRouteExists": return this.linkRouteExists(value, context);
+            case "LinkRoutesFull": return this.linkRoutesFull(value, context);
+            case "MediaSessionLimitReached": return this.mediaSessionLimitReached(value, context);
+            case "MismatchedCodeLength": return this.mismatchedCodeLength(value, context);
+            case "NoArchivedTabs": return this.noArchivedTabs(value, context);
+            case "NoBrowsingDataCategory": return this.noBrowsingDataCategory(value, context);
+            case "NoCurrentTabs": return this.noCurrentTabs(value, context);
+            case "NoIncludedSpaces": return this.noIncludedSpaces(value, context);
+            case "NoManualSetup": return this.noManualSetup(value, context);
+            case "NoSavedAddress": return this.noSavedAddress(value, context);
+            case "NoSetup": return this.noSetup(value, context);
+            case "NoSplitStep": return this.noSplitStep(value, context);
+            case "NoStoredSession": return this.noStoredSession(value, context);
+            case "NotAnArchive": return this.notAnArchive(value, context);
+            case "NotPrivateWorkspace": return this.notPrivateWorkspace(value, context);
+            case "PageNotLoadable": return this.pageNotLoadable(value, context);
+            case "PageProfileMismatch": return this.pageProfileMismatch(value, context);
+            case "PaletteHistoryUnavailable": return this.paletteHistoryUnavailable(value, context);
+            case "PaletteOpeningUnavailable": return this.paletteOpeningUnavailable(value, context);
+            case "PaletteProviderUnavailable": return this.paletteProviderUnavailable(value, context);
+            case "PaletteSourceChanged": return this.paletteSourceChanged(value, context);
+            case "PersistentWorkspaceRequired": return this.persistentWorkspaceRequired(value, context);
+            case "PinnedTabsDragAlone": return this.pinnedTabsDragAlone(value, context);
+            case "PinnedTabsFull": return this.pinnedTabsFull(value, context);
+            case "PinnedTabsStayPut": return this.pinnedTabsStayPut(value, context);
+            case "PinsOneTabAtATime": return this.pinsOneTabAtATime(value, context);
+            case "PrimaryCannotJoin": return this.primaryCannotJoin(value, context);
+            case "PrimaryCannotSeparate": return this.primaryCannotSeparate(value, context);
+            case "PrivateSpaceCannotLock": return this.privateSpaceCannotLock(value, context);
+            case "PrivateSpaceCannotShare": return this.privateSpaceCannotShare(value, context);
+            case "PrivateWorkspaceBoundary": return this.privateWorkspaceBoundary(value, context);
+            case "ProfileInUse": return this.profileInUse(value, context);
+            case "PromptAnswerMismatch": return this.promptAnswerMismatch(value, context);
+            case "PromptAnswerNeedsWindow": return this.promptAnswerNeedsWindow(value, context);
+            case "PromptNotInWindow": return this.promptNotInWindow(value, context);
+            case "RecoveryCheckpointUnusable": return this.recoveryCheckpointUnusable(value, context);
+            case "SaveFailed": return this.saveFailed(value, context);
+            case "SearchEngineLimitReached": return this.searchEngineLimitReached(value, context);
+            case "SelectionChanged": return this.selectionChanged(value, context);
+            case "SelectionHoldsFolders": return this.selectionHoldsFolders(value, context);
+            case "SessionEncrypted": return this.sessionEncrypted(value, context);
+            case "SessionHasNoTabs": return this.sessionHasNoTabs(value, context);
+            case "SessionOverLimits": return this.sessionOverLimits(value, context);
+            case "SessionTooLarge": return this.sessionTooLarge(value, context);
+            case "SessionUnrecognized": return this.sessionUnrecognized(value, context);
+            case "SetupBusy": return this.setupBusy(value, context);
+            case "ShortcutInUse": return this.shortcutInUse(value, context);
+            case "SitePermissionLimitReached": return this.sitePermissionLimitReached(value, context);
+            case "SpaceAlreadyExists": return this.spaceAlreadyExists(value, context);
+            case "SpaceBeingDeleted": return this.spaceBeingDeleted(value, context);
+            case "SpaceDataNotErased": return this.spaceDataNotErased(value, context);
+            case "SpaceDeletionUnderway": return this.spaceDeletionUnderway(value, context);
+            case "SpaceIsPrivate": return this.spaceIsPrivate(value, context);
+            case "SpaceLimitReached": return this.spaceLimitReached(value, context);
+            case "SpaceLocked": return this.spaceLocked(value, context);
+            case "SpaceProfileChanged": return this.spaceProfileChanged(value, context);
+            case "SplitBoundary": return this.splitBoundary(value, context);
+            case "SplitLimitReached": return this.splitLimitReached(value, context);
+            case "SplitNeedsTwoTabs": return this.splitNeedsTwoTabs(value, context);
+            case "StagedLinkElsewhere": return this.stagedLinkElsewhere(value, context);
+            case "StaleCredentialComparison": return this.staleCredentialComparison(value, context);
+            case "StaleUnlockRequest": return this.staleUnlockRequest(value, context);
+            case "StartPageNotCopied": return this.startPageNotCopied(value, context);
+            case "StorageFromNewerApp": return this.storageFromNewerApp(value, context);
+            case "StorageRestoreInterrupted": return this.storageRestoreInterrupted(value, context);
+            case "StorageUnreadable": return this.storageUnreadable(value, context);
+            case "StoredSessionClosed": return this.storedSessionClosed(value, context);
+            case "SyncStagingRefused": return this.syncStagingRefused(value, context);
+            case "TabAlreadyExists": return this.tabAlreadyExists(value, context);
+            case "TabAlreadyHasPage": return this.tabAlreadyHasPage(value, context);
+            case "TabCannotBeTidied": return this.tabCannotBeTidied(value, context);
+            case "TabLimitReached": return this.tabLimitReached(value, context);
+            case "TidyTopicNeedsTwoTabs": return this.tidyTopicNeedsTwoTabs(value, context);
+            case "TransientAlreadyCompleted": return this.transientAlreadyCompleted(value, context);
+            case "TranslationRuleLimitReached": return this.translationRuleLimitReached(value, context);
+            case "UnknownAgentSession": return this.unknownAgentSession(value, context);
+            case "UnknownArchivedTab": return this.unknownArchivedTab(value, context);
+            case "UnknownCloudMerge": return this.unknownCloudMerge(value, context);
+            case "UnknownExtension": return this.unknownExtension(value, context);
+            case "UnknownFolder": return this.unknownFolder(value, context);
+            case "UnknownLinkRoute": return this.unknownLinkRoute(value, context);
+            case "UnknownPage": return this.unknownPage(value, context);
+            case "UnknownPrompt": return this.unknownPrompt(value, context);
+            case "UnknownSearchEngine": return this.unknownSearchEngine(value, context);
+            case "UnknownSearchOption": return this.unknownSearchOption(value, context);
+            case "UnknownSpace": return this.unknownSpace(value, context);
+            case "UnknownSplitGroup": return this.unknownSplitGroup(value, context);
+            case "UnknownTab": return this.unknownTab(value, context);
+            case "UnknownWorkspace": return this.unknownWorkspace(value, context);
+            case "UnpreparedImport": return this.unpreparedImport(value, context);
+            case "UnregisteredEngine": return this.unregisteredEngine(value, context);
+            case "UnrelatedWorkspaces": return this.unrelatedWorkspaces(value, context);
+            case "UnsavedWorkspace": return this.unsavedWorkspace(value, context);
+            case "UnsuitableDefaultSearch": return this.unsuitableDefaultSearch(value, context);
+            case "UnsupportedAddress": return this.unsupportedAddress(value, context);
+            case "UnsupportedArchiveVersion": return this.unsupportedArchiveVersion(value, context);
+            case "WebPagesOnly": return this.webPagesOnly(value, context);
+            case "WindowNotOpen": return this.windowNotOpen(value, context);
+            case "WorkspaceBusy": return this.workspaceBusy(value, context);
+            case "WrongDeletionOperation": return this.wrongDeletionOperation(value, context);
+        }
+        return undefined;
+    }
+
+    /** Ignores `AgentNotApproved` unless overridden. */
+    public agentNotApproved(_value: AgentNotApproved, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentSessionsFull` unless overridden. */
+    public agentSessionsFull(_value: AgentSessionsFull, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentSpaceUnavailable` unless overridden. */
+    public agentSpaceUnavailable(_value: AgentSpaceUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentTabStopped` unless overridden. */
+    public agentTabStopped(_value: AgentTabStopped, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentTabUnavailable` unless overridden. */
+    public agentTabUnavailable(_value: AgentTabUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentsFull` unless overridden. */
+    public agentsFull(_value: AgentsFull, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentsOff` unless overridden. */
+    public agentsOff(_value: AgentsOff, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AgentsUnavailable` unless overridden. */
+    public agentsUnavailable(_value: AgentsUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AlreadyInSpace` unless overridden. */
+    public alreadyInSpace(_value: AlreadyInSpace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AlreadyInSplit` unless overridden. */
+    public alreadyInSplit(_value: AlreadyInSplit, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ArchiveInvalid` unless overridden. */
+    public archiveInvalid(_value: ArchiveInvalid, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ArchiveTooLarge` unless overridden. */
+    public archiveTooLarge(_value: ArchiveTooLarge, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `AuthenticationBusy` unless overridden. */
+    public authenticationBusy(_value: AuthenticationBusy, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BookmarksHaveNoLinks` unless overridden. */
+    public bookmarksHaveNoLinks(_value: BookmarksHaveNoLinks, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BookmarksOverLimits` unless overridden. */
+    public bookmarksOverLimits(_value: BookmarksOverLimits, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BookmarksTooLarge` unless overridden. */
+    public bookmarksTooLarge(_value: BookmarksTooLarge, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BookmarksUnrecognized` unless overridden. */
+    public bookmarksUnrecognized(_value: BookmarksUnrecognized, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BorrowedProfileRequiresOwner` unless overridden. */
+    public borrowedProfileRequiresOwner(_value: BorrowedProfileRequiresOwner, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `BorrowedWorkspaceRequiresSpace` unless overridden. */
+    public borrowedWorkspaceRequiresSpace(_value: BorrowedWorkspaceRequiresSpace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CannotBecomeGroup` unless overridden. */
+    public cannotBecomeGroup(_value: CannotBecomeGroup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CannotDeleteLastSpace` unless overridden. */
+    public cannotDeleteLastSpace(_value: CannotDeleteLastSpace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CannotMoveSplitAcrossSpaces` unless overridden. */
+    public cannotMoveSplitAcrossSpaces(_value: CannotMoveSplitAcrossSpaces, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CannotPinSplit` unless overridden. */
+    public cannotPinSplit(_value: CannotPinSplit, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ClearedTabsGone` unless overridden. */
+    public clearedTabsGone(_value: ClearedTabsGone, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ClosePreparationUnderway` unless overridden. */
+    public closePreparationUnderway(_value: ClosePreparationUnderway, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ContentRuleListUnavailable` unless overridden. */
+    public contentRuleListUnavailable(_value: ContentRuleListUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CredentialRecordLimitReached` unless overridden. */
+    public credentialRecordLimitReached(_value: CredentialRecordLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CurrentTabsOnly` unless overridden. */
+    public currentTabsOnly(_value: CurrentTabsOnly, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CustomFilterListLimitReached` unless overridden. */
+    public customFilterListLimitReached(_value: CustomFilterListLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CustomFiltersTooLarge` unless overridden. */
+    public customFiltersTooLarge(_value: CustomFiltersTooLarge, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DefaultEngineAlreadyRegistered` unless overridden. */
+    public defaultEngineAlreadyRegistered(_value: DefaultEngineAlreadyRegistered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadLimitReached` unless overridden. */
+    public downloadLimitReached(_value: DownloadLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicateCredential` unless overridden. */
+    public duplicateCredential(_value: DuplicateCredential, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicateDownload` unless overridden. */
+    public duplicateDownload(_value: DuplicateDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicateMediaSession` unless overridden. */
+    public duplicateMediaSession(_value: DuplicateMediaSession, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicatePage` unless overridden. */
+    public duplicatePage(_value: DuplicatePage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicateSearchEngineName` unless overridden. */
+    public duplicateSearchEngineName(_value: DuplicateSearchEngineName, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DuplicateSearchShortcut` unless overridden. */
+    public duplicateSearchShortcut(_value: DuplicateSearchShortcut, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ElementSelectorInvalid` unless overridden. */
+    public elementSelectorInvalid(_value: ElementSelectorInvalid, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EngineAlreadyRegistered` unless overridden. */
+    public engineAlreadyRegistered(_value: EngineAlreadyRegistered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EngineLacksCapability` unless overridden. */
+    public engineLacksCapability(_value: EngineLacksCapability, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EngineNotRegistered` unless overridden. */
+    public engineNotRegistered(_value: EngineNotRegistered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionInstallNeedsReview` unless overridden. */
+    public extensionInstallNeedsReview(_value: ExtensionInstallNeedsReview, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionNotChangeable` unless overridden. */
+    public extensionNotChangeable(_value: ExtensionNotChangeable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionReviewNotInWindow` unless overridden. */
+    public extensionReviewNotInWindow(_value: ExtensionReviewNotInWindow, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionReviewPageMismatch` unless overridden. */
+    public extensionReviewPageMismatch(_value: ExtensionReviewPageMismatch, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FileUnreadable` unless overridden. */
+    public fileUnreadable(_value: FileUnreadable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FilterListAddressInvalid` unless overridden. */
+    public filterListAddressInvalid(_value: FilterListAddressInvalid, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FolderAlreadyExists` unless overridden. */
+    public folderAlreadyExists(_value: FolderAlreadyExists, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FolderCycle` unless overridden. */
+    public folderCycle(_value: FolderCycle, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FolderDepthLimitReached` unless overridden. */
+    public folderDepthLimitReached(_value: FolderDepthLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FolderLimitReached` unless overridden. */
+    public folderLimitReached(_value: FolderLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `GroupHoldsOnlyTabs` unless overridden. */
+    public groupHoldsOnlyTabs(_value: GroupHoldsOnlyTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `GuideSpaceLocked` unless overridden. */
+    public guideSpaceLocked(_value: GuideSpaceLocked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `IncompleteSplit` unless overridden. */
+    public incompleteSplit(_value: IncompleteSplit, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidAgent` unless overridden. */
+    public invalidAgent(_value: InvalidAgent, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidAutofillRecord` unless overridden. */
+    public invalidAutofillRecord(_value: InvalidAutofillRecord, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidBlockedPopup` unless overridden. */
+    public invalidBlockedPopup(_value: InvalidBlockedPopup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCodeSetup` unless overridden. */
+    public invalidCodeSetup(_value: InvalidCodeSetup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCodeTime` unless overridden. */
+    public invalidCodeTime(_value: InvalidCodeTime, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCredentialDate` unless overridden. */
+    public invalidCredentialDate(_value: InvalidCredentialDate, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCredentialFile` unless overridden. */
+    public invalidCredentialFile(_value: InvalidCredentialFile, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCredentialOrigin` unless overridden. */
+    public invalidCredentialOrigin(_value: InvalidCredentialOrigin, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCredentialRecord` unless overridden. */
+    public invalidCredentialRecord(_value: InvalidCredentialRecord, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidCredentialUsername` unless overridden. */
+    public invalidCredentialUsername(_value: InvalidCredentialUsername, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidDownloadDestination` unless overridden. */
+    public invalidDownloadDestination(_value: InvalidDownloadDestination, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidDownloadIdentity` unless overridden. */
+    public invalidDownloadIdentity(_value: InvalidDownloadIdentity, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidDownloadProgress` unless overridden. */
+    public invalidDownloadProgress(_value: InvalidDownloadProgress, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidDownloadSample` unless overridden. */
+    public invalidDownloadSample(_value: InvalidDownloadSample, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidDownloadText` unless overridden. */
+    public invalidDownloadText(_value: InvalidDownloadText, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidFolderPlacement` unless overridden. */
+    public invalidFolderPlacement(_value: InvalidFolderPlacement, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidFolderSymbol` unless overridden. */
+    public invalidFolderSymbol(_value: InvalidFolderSymbol, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidImport` unless overridden. */
+    public invalidImport(_value: InvalidImport, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidLinkRouteEdit` unless overridden. */
+    public invalidLinkRouteEdit(_value: InvalidLinkRouteEdit, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidMediaSessionCount` unless overridden. */
+    public invalidMediaSessionCount(_value: InvalidMediaSessionCount, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidName` unless overridden. */
+    public invalidName(_value: InvalidName, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidNewPrimary` unless overridden. */
+    public invalidNewPrimary(_value: InvalidNewPrimary, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidPasswordLength` unless overridden. */
+    public invalidPasswordLength(_value: InvalidPasswordLength, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidRetentionLifetime` unless overridden. */
+    public invalidRetentionLifetime(_value: InvalidRetentionLifetime, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSearchEngine` unless overridden. */
+    public invalidSearchEngine(_value: InvalidSearchEngine, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSearchShortcut` unless overridden. */
+    public invalidSearchShortcut(_value: InvalidSearchShortcut, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSession` unless overridden. */
+    public invalidSession(_value: InvalidSession, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidShortcut` unless overridden. */
+    public invalidShortcut(_value: InvalidShortcut, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSiteHost` unless overridden. */
+    public invalidSiteHost(_value: InvalidSiteHost, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSiteOrigin` unless overridden. */
+    public invalidSiteOrigin(_value: InvalidSiteOrigin, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSitePermissionDetail` unless overridden. */
+    public invalidSitePermissionDetail(_value: InvalidSitePermissionDetail, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSitePermissionGrant` unless overridden. */
+    public invalidSitePermissionGrant(_value: InvalidSitePermissionGrant, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSiteZoom` unless overridden. */
+    public invalidSiteZoom(_value: InvalidSiteZoom, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSiteZoomAddress` unless overridden. */
+    public invalidSiteZoomAddress(_value: InvalidSiteZoomAddress, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSpaceOrder` unless overridden. */
+    public invalidSpaceOrder(_value: InvalidSpaceOrder, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSplitColumnShares` unless overridden. */
+    public invalidSplitColumnShares(_value: InvalidSplitColumnShares, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSplitIcon` unless overridden. */
+    public invalidSplitIcon(_value: InvalidSplitIcon, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidSyncRecords` unless overridden. */
+    public invalidSyncRecords(_value: InvalidSyncRecords, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidTabContent` unless overridden. */
+    public invalidTabContent(_value: InvalidTabContent, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InvalidTabIcon` unless overridden. */
+    public invalidTabIcon(_value: InvalidTabIcon, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LanguageTooLong` unless overridden. */
+    public languageTooLong(_value: LanguageTooLong, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LastStartPage` unless overridden. */
+    public lastStartPage(_value: LastStartPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LegacyCloudStateUnreadable` unless overridden. */
+    public legacyCloudStateUnreadable(_value: LegacyCloudStateUnreadable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LinkPatternTooLong` unless overridden. */
+    public linkPatternTooLong(_value: LinkPatternTooLong, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LinkRouteExists` unless overridden. */
+    public linkRouteExists(_value: LinkRouteExists, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LinkRoutesFull` unless overridden. */
+    public linkRoutesFull(_value: LinkRoutesFull, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `MediaSessionLimitReached` unless overridden. */
+    public mediaSessionLimitReached(_value: MediaSessionLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `MismatchedCodeLength` unless overridden. */
+    public mismatchedCodeLength(_value: MismatchedCodeLength, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoArchivedTabs` unless overridden. */
+    public noArchivedTabs(_value: NoArchivedTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoBrowsingDataCategory` unless overridden. */
+    public noBrowsingDataCategory(_value: NoBrowsingDataCategory, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoCurrentTabs` unless overridden. */
+    public noCurrentTabs(_value: NoCurrentTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoIncludedSpaces` unless overridden. */
+    public noIncludedSpaces(_value: NoIncludedSpaces, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoManualSetup` unless overridden. */
+    public noManualSetup(_value: NoManualSetup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoSavedAddress` unless overridden. */
+    public noSavedAddress(_value: NoSavedAddress, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoSetup` unless overridden. */
+    public noSetup(_value: NoSetup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoSplitStep` unless overridden. */
+    public noSplitStep(_value: NoSplitStep, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NoStoredSession` unless overridden. */
+    public noStoredSession(_value: NoStoredSession, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NotAnArchive` unless overridden. */
+    public notAnArchive(_value: NotAnArchive, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `NotPrivateWorkspace` unless overridden. */
+    public notPrivateWorkspace(_value: NotPrivateWorkspace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageNotLoadable` unless overridden. */
+    public pageNotLoadable(_value: PageNotLoadable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageProfileMismatch` unless overridden. */
+    public pageProfileMismatch(_value: PageProfileMismatch, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PaletteHistoryUnavailable` unless overridden. */
+    public paletteHistoryUnavailable(_value: PaletteHistoryUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PaletteOpeningUnavailable` unless overridden. */
+    public paletteOpeningUnavailable(_value: PaletteOpeningUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PaletteProviderUnavailable` unless overridden. */
+    public paletteProviderUnavailable(_value: PaletteProviderUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PaletteSourceChanged` unless overridden. */
+    public paletteSourceChanged(_value: PaletteSourceChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PersistentWorkspaceRequired` unless overridden. */
+    public persistentWorkspaceRequired(_value: PersistentWorkspaceRequired, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PinnedTabsDragAlone` unless overridden. */
+    public pinnedTabsDragAlone(_value: PinnedTabsDragAlone, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PinnedTabsFull` unless overridden. */
+    public pinnedTabsFull(_value: PinnedTabsFull, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PinnedTabsStayPut` unless overridden. */
+    public pinnedTabsStayPut(_value: PinnedTabsStayPut, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PinsOneTabAtATime` unless overridden. */
+    public pinsOneTabAtATime(_value: PinsOneTabAtATime, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PrimaryCannotJoin` unless overridden. */
+    public primaryCannotJoin(_value: PrimaryCannotJoin, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PrimaryCannotSeparate` unless overridden. */
+    public primaryCannotSeparate(_value: PrimaryCannotSeparate, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PrivateSpaceCannotLock` unless overridden. */
+    public privateSpaceCannotLock(_value: PrivateSpaceCannotLock, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PrivateSpaceCannotShare` unless overridden. */
+    public privateSpaceCannotShare(_value: PrivateSpaceCannotShare, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PrivateWorkspaceBoundary` unless overridden. */
+    public privateWorkspaceBoundary(_value: PrivateWorkspaceBoundary, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ProfileInUse` unless overridden. */
+    public profileInUse(_value: ProfileInUse, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PromptAnswerMismatch` unless overridden. */
+    public promptAnswerMismatch(_value: PromptAnswerMismatch, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PromptAnswerNeedsWindow` unless overridden. */
+    public promptAnswerNeedsWindow(_value: PromptAnswerNeedsWindow, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PromptNotInWindow` unless overridden. */
+    public promptNotInWindow(_value: PromptNotInWindow, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `RecoveryCheckpointUnusable` unless overridden. */
+    public recoveryCheckpointUnusable(_value: RecoveryCheckpointUnusable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SaveFailed` unless overridden. */
+    public saveFailed(_value: SaveFailed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SearchEngineLimitReached` unless overridden. */
+    public searchEngineLimitReached(_value: SearchEngineLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SelectionChanged` unless overridden. */
+    public selectionChanged(_value: SelectionChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SelectionHoldsFolders` unless overridden. */
+    public selectionHoldsFolders(_value: SelectionHoldsFolders, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionEncrypted` unless overridden. */
+    public sessionEncrypted(_value: SessionEncrypted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionHasNoTabs` unless overridden. */
+    public sessionHasNoTabs(_value: SessionHasNoTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionOverLimits` unless overridden. */
+    public sessionOverLimits(_value: SessionOverLimits, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionTooLarge` unless overridden. */
+    public sessionTooLarge(_value: SessionTooLarge, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SessionUnrecognized` unless overridden. */
+    public sessionUnrecognized(_value: SessionUnrecognized, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SetupBusy` unless overridden. */
+    public setupBusy(_value: SetupBusy, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ShortcutInUse` unless overridden. */
+    public shortcutInUse(_value: ShortcutInUse, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SitePermissionLimitReached` unless overridden. */
+    public sitePermissionLimitReached(_value: SitePermissionLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceAlreadyExists` unless overridden. */
+    public spaceAlreadyExists(_value: SpaceAlreadyExists, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceBeingDeleted` unless overridden. */
+    public spaceBeingDeleted(_value: SpaceBeingDeleted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceDataNotErased` unless overridden. */
+    public spaceDataNotErased(_value: SpaceDataNotErased, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceDeletionUnderway` unless overridden. */
+    public spaceDeletionUnderway(_value: SpaceDeletionUnderway, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceIsPrivate` unless overridden. */
+    public spaceIsPrivate(_value: SpaceIsPrivate, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceLimitReached` unless overridden. */
+    public spaceLimitReached(_value: SpaceLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceLocked` unless overridden. */
+    public spaceLocked(_value: SpaceLocked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SpaceProfileChanged` unless overridden. */
+    public spaceProfileChanged(_value: SpaceProfileChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SplitBoundary` unless overridden. */
+    public splitBoundary(_value: SplitBoundary, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SplitLimitReached` unless overridden. */
+    public splitLimitReached(_value: SplitLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SplitNeedsTwoTabs` unless overridden. */
+    public splitNeedsTwoTabs(_value: SplitNeedsTwoTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StagedLinkElsewhere` unless overridden. */
+    public stagedLinkElsewhere(_value: StagedLinkElsewhere, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StaleCredentialComparison` unless overridden. */
+    public staleCredentialComparison(_value: StaleCredentialComparison, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StaleUnlockRequest` unless overridden. */
+    public staleUnlockRequest(_value: StaleUnlockRequest, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StartPageNotCopied` unless overridden. */
+    public startPageNotCopied(_value: StartPageNotCopied, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StorageFromNewerApp` unless overridden. */
+    public storageFromNewerApp(_value: StorageFromNewerApp, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StorageRestoreInterrupted` unless overridden. */
+    public storageRestoreInterrupted(_value: StorageRestoreInterrupted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StorageUnreadable` unless overridden. */
+    public storageUnreadable(_value: StorageUnreadable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StoredSessionClosed` unless overridden. */
+    public storedSessionClosed(_value: StoredSessionClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SyncStagingRefused` unless overridden. */
+    public syncStagingRefused(_value: SyncStagingRefused, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabAlreadyExists` unless overridden. */
+    public tabAlreadyExists(_value: TabAlreadyExists, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabAlreadyHasPage` unless overridden. */
+    public tabAlreadyHasPage(_value: TabAlreadyHasPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabCannotBeTidied` unless overridden. */
+    public tabCannotBeTidied(_value: TabCannotBeTidied, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabLimitReached` unless overridden. */
+    public tabLimitReached(_value: TabLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TidyTopicNeedsTwoTabs` unless overridden. */
+    public tidyTopicNeedsTwoTabs(_value: TidyTopicNeedsTwoTabs, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TransientAlreadyCompleted` unless overridden. */
+    public transientAlreadyCompleted(_value: TransientAlreadyCompleted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TranslationRuleLimitReached` unless overridden. */
+    public translationRuleLimitReached(_value: TranslationRuleLimitReached, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownAgentSession` unless overridden. */
+    public unknownAgentSession(_value: UnknownAgentSession, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownArchivedTab` unless overridden. */
+    public unknownArchivedTab(_value: UnknownArchivedTab, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownCloudMerge` unless overridden. */
+    public unknownCloudMerge(_value: UnknownCloudMerge, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownExtension` unless overridden. */
+    public unknownExtension(_value: UnknownExtension, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownFolder` unless overridden. */
+    public unknownFolder(_value: UnknownFolder, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownLinkRoute` unless overridden. */
+    public unknownLinkRoute(_value: UnknownLinkRoute, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownPage` unless overridden. */
+    public unknownPage(_value: UnknownPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownPrompt` unless overridden. */
+    public unknownPrompt(_value: UnknownPrompt, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownSearchEngine` unless overridden. */
+    public unknownSearchEngine(_value: UnknownSearchEngine, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownSearchOption` unless overridden. */
+    public unknownSearchOption(_value: UnknownSearchOption, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownSpace` unless overridden. */
+    public unknownSpace(_value: UnknownSpace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownSplitGroup` unless overridden. */
+    public unknownSplitGroup(_value: UnknownSplitGroup, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownTab` unless overridden. */
+    public unknownTab(_value: UnknownTab, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnknownWorkspace` unless overridden. */
+    public unknownWorkspace(_value: UnknownWorkspace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnpreparedImport` unless overridden. */
+    public unpreparedImport(_value: UnpreparedImport, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnregisteredEngine` unless overridden. */
+    public unregisteredEngine(_value: UnregisteredEngine, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnrelatedWorkspaces` unless overridden. */
+    public unrelatedWorkspaces(_value: UnrelatedWorkspaces, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnsavedWorkspace` unless overridden. */
+    public unsavedWorkspace(_value: UnsavedWorkspace, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnsuitableDefaultSearch` unless overridden. */
+    public unsuitableDefaultSearch(_value: UnsuitableDefaultSearch, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnsupportedAddress` unless overridden. */
+    public unsupportedAddress(_value: UnsupportedAddress, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `UnsupportedArchiveVersion` unless overridden. */
+    public unsupportedArchiveVersion(_value: UnsupportedArchiveVersion, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WebPagesOnly` unless overridden. */
+    public webPagesOnly(_value: WebPagesOnly, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WindowNotOpen` unless overridden. */
+    public windowNotOpen(_value: WindowNotOpen, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WorkspaceBusy` unless overridden. */
+    public workspaceBusy(_value: WorkspaceBusy, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WrongDeletionOperation` unless overridden. */
+    public wrongDeletionOperation(_value: WrongDeletionOperation, _context: TContext): TResult | undefined { return undefined; }
 }
 
 export type Query =
@@ -26153,6 +27459,218 @@ export type EngineCommand =
     | SettleScriptDialog
     | StageNavigation;
 
+/** Performs each member of `EngineCommand`, one method per case. */
+export interface EngineCommandPerformer<TContext = void> {
+    adoptOfferedPage(value: AdoptOfferedPage, context: TContext): void;
+    approveEngineDownload(value: ApproveEngineDownload, context: TContext): void;
+    cancelEngineDownload(value: CancelEngineDownload, context: TContext): void;
+    changeEngineExtension(value: ChangeEngineExtension, context: TContext): void;
+    checkBeforeUnload(value: CheckBeforeUnload, context: TContext): void;
+    closePage(value: ClosePage, context: TContext): void;
+    createPage(value: CreatePage, context: TContext): void;
+    downloadExtension(value: DownloadExtension, context: TContext): void;
+    dropStagedLink(value: DropStagedLink, context: TContext): void;
+    endExtensionInstall(value: EndExtensionInstall, context: TContext): void;
+    eraseBrowsingData(value: EraseBrowsingData, context: TContext): void;
+    eraseProfileData(value: EraseProfileData, context: TContext): void;
+    eraseSiteData(value: EraseSiteData, context: TContext): void;
+    exitPictureInPicture(value: ExitPictureInPicture, context: TContext): void;
+    goToHistoryEntry(value: GoToHistoryEntry, context: TContext): void;
+    groupPages(value: GroupPages, context: TContext): void;
+    installExtensionPackage(value: InstallExtensionPackage, context: TContext): void;
+    listEngineExtensions(value: ListEngineExtensions, context: TContext): void;
+    loadPage(value: LoadPage, context: TContext): void;
+    moveEngineExtensionPin(value: MoveEngineExtensionPin, context: TContext): void;
+    pauseEngineDownload(value: PauseEngineDownload, context: TContext): void;
+    readSiteData(value: ReadSiteData, context: TContext): void;
+    recoverPage(value: RecoverPage, context: TContext): void;
+    rejectOfferedPage(value: RejectOfferedPage, context: TContext): void;
+    removeEngineDownload(value: RemoveEngineDownload, context: TContext): void;
+    resumeEngineDownload(value: ResumeEngineDownload, context: TContext): void;
+    settleAuthentication(value: SettleAuthentication, context: TContext): void;
+    settleDownloadDestination(value: SettleDownloadDestination, context: TContext): void;
+    settleExtensionInstall(value: SettleExtensionInstall, context: TContext): void;
+    settlePermission(value: SettlePermission, context: TContext): void;
+    settleScriptDialog(value: SettleScriptDialog, context: TContext): void;
+    stageNavigation(value: StageNavigation, context: TContext): void;
+}
+/** Forwards `value` to the matching method on `performer`. */
+export function performEngineCommand<TContext = void>(value: EngineCommand, performer: EngineCommandPerformer<TContext>, context: TContext): void {
+    switch (value.$kind) {
+        case "AdoptOfferedPage": return performer.adoptOfferedPage(value, context);
+        case "ApproveEngineDownload": return performer.approveEngineDownload(value, context);
+        case "CancelEngineDownload": return performer.cancelEngineDownload(value, context);
+        case "ChangeEngineExtension": return performer.changeEngineExtension(value, context);
+        case "CheckBeforeUnload": return performer.checkBeforeUnload(value, context);
+        case "ClosePage": return performer.closePage(value, context);
+        case "CreatePage": return performer.createPage(value, context);
+        case "DownloadExtension": return performer.downloadExtension(value, context);
+        case "DropStagedLink": return performer.dropStagedLink(value, context);
+        case "EndExtensionInstall": return performer.endExtensionInstall(value, context);
+        case "EraseBrowsingData": return performer.eraseBrowsingData(value, context);
+        case "EraseProfileData": return performer.eraseProfileData(value, context);
+        case "EraseSiteData": return performer.eraseSiteData(value, context);
+        case "ExitPictureInPicture": return performer.exitPictureInPicture(value, context);
+        case "GoToHistoryEntry": return performer.goToHistoryEntry(value, context);
+        case "GroupPages": return performer.groupPages(value, context);
+        case "InstallExtensionPackage": return performer.installExtensionPackage(value, context);
+        case "ListEngineExtensions": return performer.listEngineExtensions(value, context);
+        case "LoadPage": return performer.loadPage(value, context);
+        case "MoveEngineExtensionPin": return performer.moveEngineExtensionPin(value, context);
+        case "PauseEngineDownload": return performer.pauseEngineDownload(value, context);
+        case "ReadSiteData": return performer.readSiteData(value, context);
+        case "RecoverPage": return performer.recoverPage(value, context);
+        case "RejectOfferedPage": return performer.rejectOfferedPage(value, context);
+        case "RemoveEngineDownload": return performer.removeEngineDownload(value, context);
+        case "ResumeEngineDownload": return performer.resumeEngineDownload(value, context);
+        case "SettleAuthentication": return performer.settleAuthentication(value, context);
+        case "SettleDownloadDestination": return performer.settleDownloadDestination(value, context);
+        case "SettleExtensionInstall": return performer.settleExtensionInstall(value, context);
+        case "SettlePermission": return performer.settlePermission(value, context);
+        case "SettleScriptDialog": return performer.settleScriptDialog(value, context);
+        case "StageNavigation": return performer.stageNavigation(value, context);
+    }
+    throw new Error(`Unknown EngineCommand kind: ${(value as { $kind: string }).$kind}.`);
+}
+
+/** Responds to selected members of `EngineCommand`, one method per case. */
+export abstract class EngineCommandResponder<TContext = void, TResult = void> {
+    /** Forwards `value` to its case method and returns its response, if any. */
+    public respond(value: EngineCommand, context: TContext): TResult | undefined {
+        switch (value.$kind) {
+            case "AdoptOfferedPage": return this.adoptOfferedPage(value, context);
+            case "ApproveEngineDownload": return this.approveEngineDownload(value, context);
+            case "CancelEngineDownload": return this.cancelEngineDownload(value, context);
+            case "ChangeEngineExtension": return this.changeEngineExtension(value, context);
+            case "CheckBeforeUnload": return this.checkBeforeUnload(value, context);
+            case "ClosePage": return this.closePage(value, context);
+            case "CreatePage": return this.createPage(value, context);
+            case "DownloadExtension": return this.downloadExtension(value, context);
+            case "DropStagedLink": return this.dropStagedLink(value, context);
+            case "EndExtensionInstall": return this.endExtensionInstall(value, context);
+            case "EraseBrowsingData": return this.eraseBrowsingData(value, context);
+            case "EraseProfileData": return this.eraseProfileData(value, context);
+            case "EraseSiteData": return this.eraseSiteData(value, context);
+            case "ExitPictureInPicture": return this.exitPictureInPicture(value, context);
+            case "GoToHistoryEntry": return this.goToHistoryEntry(value, context);
+            case "GroupPages": return this.groupPages(value, context);
+            case "InstallExtensionPackage": return this.installExtensionPackage(value, context);
+            case "ListEngineExtensions": return this.listEngineExtensions(value, context);
+            case "LoadPage": return this.loadPage(value, context);
+            case "MoveEngineExtensionPin": return this.moveEngineExtensionPin(value, context);
+            case "PauseEngineDownload": return this.pauseEngineDownload(value, context);
+            case "ReadSiteData": return this.readSiteData(value, context);
+            case "RecoverPage": return this.recoverPage(value, context);
+            case "RejectOfferedPage": return this.rejectOfferedPage(value, context);
+            case "RemoveEngineDownload": return this.removeEngineDownload(value, context);
+            case "ResumeEngineDownload": return this.resumeEngineDownload(value, context);
+            case "SettleAuthentication": return this.settleAuthentication(value, context);
+            case "SettleDownloadDestination": return this.settleDownloadDestination(value, context);
+            case "SettleExtensionInstall": return this.settleExtensionInstall(value, context);
+            case "SettlePermission": return this.settlePermission(value, context);
+            case "SettleScriptDialog": return this.settleScriptDialog(value, context);
+            case "StageNavigation": return this.stageNavigation(value, context);
+        }
+        return undefined;
+    }
+
+    /** Ignores `AdoptOfferedPage` unless overridden. */
+    public adoptOfferedPage(_value: AdoptOfferedPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ApproveEngineDownload` unless overridden. */
+    public approveEngineDownload(_value: ApproveEngineDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CancelEngineDownload` unless overridden. */
+    public cancelEngineDownload(_value: CancelEngineDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ChangeEngineExtension` unless overridden. */
+    public changeEngineExtension(_value: ChangeEngineExtension, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CheckBeforeUnload` unless overridden. */
+    public checkBeforeUnload(_value: CheckBeforeUnload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ClosePage` unless overridden. */
+    public closePage(_value: ClosePage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `CreatePage` unless overridden. */
+    public createPage(_value: CreatePage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DownloadExtension` unless overridden. */
+    public downloadExtension(_value: DownloadExtension, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `DropStagedLink` unless overridden. */
+    public dropStagedLink(_value: DropStagedLink, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EndExtensionInstall` unless overridden. */
+    public endExtensionInstall(_value: EndExtensionInstall, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EraseBrowsingData` unless overridden. */
+    public eraseBrowsingData(_value: EraseBrowsingData, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EraseProfileData` unless overridden. */
+    public eraseProfileData(_value: EraseProfileData, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `EraseSiteData` unless overridden. */
+    public eraseSiteData(_value: EraseSiteData, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExitPictureInPicture` unless overridden. */
+    public exitPictureInPicture(_value: ExitPictureInPicture, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `GoToHistoryEntry` unless overridden. */
+    public goToHistoryEntry(_value: GoToHistoryEntry, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `GroupPages` unless overridden. */
+    public groupPages(_value: GroupPages, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InstallExtensionPackage` unless overridden. */
+    public installExtensionPackage(_value: InstallExtensionPackage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ListEngineExtensions` unless overridden. */
+    public listEngineExtensions(_value: ListEngineExtensions, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LoadPage` unless overridden. */
+    public loadPage(_value: LoadPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `MoveEngineExtensionPin` unless overridden. */
+    public moveEngineExtensionPin(_value: MoveEngineExtensionPin, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PauseEngineDownload` unless overridden. */
+    public pauseEngineDownload(_value: PauseEngineDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ReadSiteData` unless overridden. */
+    public readSiteData(_value: ReadSiteData, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `RecoverPage` unless overridden. */
+    public recoverPage(_value: RecoverPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `RejectOfferedPage` unless overridden. */
+    public rejectOfferedPage(_value: RejectOfferedPage, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `RemoveEngineDownload` unless overridden. */
+    public removeEngineDownload(_value: RemoveEngineDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ResumeEngineDownload` unless overridden. */
+    public resumeEngineDownload(_value: ResumeEngineDownload, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SettleAuthentication` unless overridden. */
+    public settleAuthentication(_value: SettleAuthentication, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SettleDownloadDestination` unless overridden. */
+    public settleDownloadDestination(_value: SettleDownloadDestination, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SettleExtensionInstall` unless overridden. */
+    public settleExtensionInstall(_value: SettleExtensionInstall, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SettlePermission` unless overridden. */
+    public settlePermission(_value: SettlePermission, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SettleScriptDialog` unless overridden. */
+    public settleScriptDialog(_value: SettleScriptDialog, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StageNavigation` unless overridden. */
+    public stageNavigation(_value: StageNavigation, _context: TContext): TResult | undefined { return undefined; }
+}
+
 export type EngineEvent =
     | AuthenticationChallenged
     | BeforeUnloadAnswered
@@ -26294,6 +27812,220 @@ export interface PageRequestAnswers {
 }
 export type AnswerOfPageRequest<Q extends PageRequest> = PageRequestAnswers[Q["$kind"]];
 
+/** Responds to selected members of `PageRequest`, one method per case. */
+export abstract class PageRequestResponder<TContext = void> {
+    /** Forwards `value` to its case method and returns its response, if any. */
+    public respond(value: PageRequest, context: TContext): AnswerOfPageRequest<PageRequest> | undefined {
+        switch (value.$kind) {
+            case "ActivateMediaSession": return this.activateMediaSession(value, context);
+            case "AddContentScript": return this.addContentScript(value, context);
+            case "AnswerInfoBar": return this.answerInfoBar(value, context);
+            case "AnswerProfileNotification": return this.answerProfileNotification(value, context);
+            case "AnswerWebNotification": return this.answerWebNotification(value, context);
+            case "CapturePage": return this.capturePage(value, context);
+            case "ChooseShareSource": return this.chooseShareSource(value, context);
+            case "ClickPage": return this.clickPage(value, context);
+            case "CloseInspector": return this.closeInspector(value, context);
+            case "EnterPictureInPicture": return this.enterPictureInPicture(value, context);
+            case "EvaluateContentScript": return this.evaluateContentScript(value, context);
+            case "EvaluatePageScript": return this.evaluatePageScript(value, context);
+            case "ExportPage": return this.exportPage(value, context);
+            case "ExtensionIcons": return this.extensionIcons(value, context);
+            case "FindInPage": return this.findInPage(value, context);
+            case "HasSidePanel": return this.hasSidePanel(value, context);
+            case "HidePage": return this.hidePage(value, context);
+            case "HoldPageRendering": return this.holdPageRendering(value, context);
+            case "HoverPage": return this.hoverPage(value, context);
+            case "LayoutInspector": return this.layoutInspector(value, context);
+            case "MovePageToWindow": return this.movePageToWindow(value, context);
+            case "MuteMediaSession": return this.muteMediaSession(value, context);
+            case "ObserveAudioSpectrum": return this.observeAudioSpectrum(value, context);
+            case "ObservePageActivity": return this.observePageActivity(value, context);
+            case "OpenInspector": return this.openInspector(value, context);
+            case "PageCertificates": return this.pageCertificates(value, context);
+            case "PageExtensions": return this.pageExtensions(value, context);
+            case "PageIcon": return this.pageIcon(value, context);
+            case "PageInspected": return this.pageInspected(value, context);
+            case "PageMedia": return this.pageMedia(value, context);
+            case "PerformMediaAction": return this.performMediaAction(value, context);
+            case "PinnedExtensions": return this.pinnedExtensions(value, context);
+            case "PressKeyInPage": return this.pressKeyInPage(value, context);
+            case "ReadPageConsole": return this.readPageConsole(value, context);
+            case "ReadPageNetwork": return this.readPageNetwork(value, context);
+            case "RefreshPageIcon": return this.refreshPageIcon(value, context);
+            case "RefreshStoreListing": return this.refreshStoreListing(value, context);
+            case "ReloadPage": return this.reloadPage(value, context);
+            case "ResetPageScale": return this.resetPageScale(value, context);
+            case "RestoreInteractionState": return this.restoreInteractionState(value, context);
+            case "SaveInteractionState": return this.saveInteractionState(value, context);
+            case "ScrollPage": return this.scrollPage(value, context);
+            case "SetSitePermission": return this.setSitePermission(value, context);
+            case "ShowBlockedPopups": return this.showBlockedPopups(value, context);
+            case "ShowPage": return this.showPage(value, context);
+            case "StopLoading": return this.stopLoading(value, context);
+            case "StopMediaCapture": return this.stopMediaCapture(value, context);
+            case "StopTabSharing": return this.stopTabSharing(value, context);
+            case "TypeInPage": return this.typeInPage(value, context);
+            case "WatchPage": return this.watchPage(value, context);
+            case "ZoomPage": return this.zoomPage(value, context);
+        }
+        return undefined;
+    }
+
+    /** Ignores `ActivateMediaSession` unless overridden. */
+    public activateMediaSession(_value: ActivateMediaSession, _context: TContext): AnswerOfPageRequest<ActivateMediaSession> | undefined { return undefined; }
+
+    /** Ignores `AddContentScript` unless overridden. */
+    public addContentScript(_value: AddContentScript, _context: TContext): AnswerOfPageRequest<AddContentScript> | undefined { return undefined; }
+
+    /** Ignores `AnswerInfoBar` unless overridden. */
+    public answerInfoBar(_value: AnswerInfoBar, _context: TContext): AnswerOfPageRequest<AnswerInfoBar> | undefined { return undefined; }
+
+    /** Ignores `AnswerProfileNotification` unless overridden. */
+    public answerProfileNotification(_value: AnswerProfileNotification, _context: TContext): AnswerOfPageRequest<AnswerProfileNotification> | undefined { return undefined; }
+
+    /** Ignores `AnswerWebNotification` unless overridden. */
+    public answerWebNotification(_value: AnswerWebNotification, _context: TContext): AnswerOfPageRequest<AnswerWebNotification> | undefined { return undefined; }
+
+    /** Ignores `CapturePage` unless overridden. */
+    public capturePage(_value: CapturePage, _context: TContext): AnswerOfPageRequest<CapturePage> | undefined { return undefined; }
+
+    /** Ignores `ChooseShareSource` unless overridden. */
+    public chooseShareSource(_value: ChooseShareSource, _context: TContext): AnswerOfPageRequest<ChooseShareSource> | undefined { return undefined; }
+
+    /** Ignores `ClickPage` unless overridden. */
+    public clickPage(_value: ClickPage, _context: TContext): AnswerOfPageRequest<ClickPage> | undefined { return undefined; }
+
+    /** Ignores `CloseInspector` unless overridden. */
+    public closeInspector(_value: CloseInspector, _context: TContext): AnswerOfPageRequest<CloseInspector> | undefined { return undefined; }
+
+    /** Ignores `EnterPictureInPicture` unless overridden. */
+    public enterPictureInPicture(_value: EnterPictureInPicture, _context: TContext): AnswerOfPageRequest<EnterPictureInPicture> | undefined { return undefined; }
+
+    /** Ignores `EvaluateContentScript` unless overridden. */
+    public evaluateContentScript(_value: EvaluateContentScript, _context: TContext): AnswerOfPageRequest<EvaluateContentScript> | undefined { return undefined; }
+
+    /** Ignores `EvaluatePageScript` unless overridden. */
+    public evaluatePageScript(_value: EvaluatePageScript, _context: TContext): AnswerOfPageRequest<EvaluatePageScript> | undefined { return undefined; }
+
+    /** Ignores `ExportPage` unless overridden. */
+    public exportPage(_value: ExportPage, _context: TContext): AnswerOfPageRequest<ExportPage> | undefined { return undefined; }
+
+    /** Ignores `ExtensionIcons` unless overridden. */
+    public extensionIcons(_value: ExtensionIcons, _context: TContext): AnswerOfPageRequest<ExtensionIcons> | undefined { return undefined; }
+
+    /** Ignores `FindInPage` unless overridden. */
+    public findInPage(_value: FindInPage, _context: TContext): AnswerOfPageRequest<FindInPage> | undefined { return undefined; }
+
+    /** Ignores `HasSidePanel` unless overridden. */
+    public hasSidePanel(_value: HasSidePanel, _context: TContext): AnswerOfPageRequest<HasSidePanel> | undefined { return undefined; }
+
+    /** Ignores `HidePage` unless overridden. */
+    public hidePage(_value: HidePage, _context: TContext): AnswerOfPageRequest<HidePage> | undefined { return undefined; }
+
+    /** Ignores `HoldPageRendering` unless overridden. */
+    public holdPageRendering(_value: HoldPageRendering, _context: TContext): AnswerOfPageRequest<HoldPageRendering> | undefined { return undefined; }
+
+    /** Ignores `HoverPage` unless overridden. */
+    public hoverPage(_value: HoverPage, _context: TContext): AnswerOfPageRequest<HoverPage> | undefined { return undefined; }
+
+    /** Ignores `LayoutInspector` unless overridden. */
+    public layoutInspector(_value: LayoutInspector, _context: TContext): AnswerOfPageRequest<LayoutInspector> | undefined { return undefined; }
+
+    /** Ignores `MovePageToWindow` unless overridden. */
+    public movePageToWindow(_value: MovePageToWindow, _context: TContext): AnswerOfPageRequest<MovePageToWindow> | undefined { return undefined; }
+
+    /** Ignores `MuteMediaSession` unless overridden. */
+    public muteMediaSession(_value: MuteMediaSession, _context: TContext): AnswerOfPageRequest<MuteMediaSession> | undefined { return undefined; }
+
+    /** Ignores `ObserveAudioSpectrum` unless overridden. */
+    public observeAudioSpectrum(_value: ObserveAudioSpectrum, _context: TContext): AnswerOfPageRequest<ObserveAudioSpectrum> | undefined { return undefined; }
+
+    /** Ignores `ObservePageActivity` unless overridden. */
+    public observePageActivity(_value: ObservePageActivity, _context: TContext): AnswerOfPageRequest<ObservePageActivity> | undefined { return undefined; }
+
+    /** Ignores `OpenInspector` unless overridden. */
+    public openInspector(_value: OpenInspector, _context: TContext): AnswerOfPageRequest<OpenInspector> | undefined { return undefined; }
+
+    /** Ignores `PageCertificates` unless overridden. */
+    public pageCertificates(_value: PageCertificates, _context: TContext): AnswerOfPageRequest<PageCertificates> | undefined { return undefined; }
+
+    /** Ignores `PageExtensions` unless overridden. */
+    public pageExtensions(_value: PageExtensions, _context: TContext): AnswerOfPageRequest<PageExtensions> | undefined { return undefined; }
+
+    /** Ignores `PageIcon` unless overridden. */
+    public pageIcon(_value: PageIcon, _context: TContext): AnswerOfPageRequest<PageIcon> | undefined { return undefined; }
+
+    /** Ignores `PageInspected` unless overridden. */
+    public pageInspected(_value: PageInspected, _context: TContext): AnswerOfPageRequest<PageInspected> | undefined { return undefined; }
+
+    /** Ignores `PageMedia` unless overridden. */
+    public pageMedia(_value: PageMedia, _context: TContext): AnswerOfPageRequest<PageMedia> | undefined { return undefined; }
+
+    /** Ignores `PerformMediaAction` unless overridden. */
+    public performMediaAction(_value: PerformMediaAction, _context: TContext): AnswerOfPageRequest<PerformMediaAction> | undefined { return undefined; }
+
+    /** Ignores `PinnedExtensions` unless overridden. */
+    public pinnedExtensions(_value: PinnedExtensions, _context: TContext): AnswerOfPageRequest<PinnedExtensions> | undefined { return undefined; }
+
+    /** Ignores `PressKeyInPage` unless overridden. */
+    public pressKeyInPage(_value: PressKeyInPage, _context: TContext): AnswerOfPageRequest<PressKeyInPage> | undefined { return undefined; }
+
+    /** Ignores `ReadPageConsole` unless overridden. */
+    public readPageConsole(_value: ReadPageConsole, _context: TContext): AnswerOfPageRequest<ReadPageConsole> | undefined { return undefined; }
+
+    /** Ignores `ReadPageNetwork` unless overridden. */
+    public readPageNetwork(_value: ReadPageNetwork, _context: TContext): AnswerOfPageRequest<ReadPageNetwork> | undefined { return undefined; }
+
+    /** Ignores `RefreshPageIcon` unless overridden. */
+    public refreshPageIcon(_value: RefreshPageIcon, _context: TContext): AnswerOfPageRequest<RefreshPageIcon> | undefined { return undefined; }
+
+    /** Ignores `RefreshStoreListing` unless overridden. */
+    public refreshStoreListing(_value: RefreshStoreListing, _context: TContext): AnswerOfPageRequest<RefreshStoreListing> | undefined { return undefined; }
+
+    /** Ignores `ReloadPage` unless overridden. */
+    public reloadPage(_value: ReloadPage, _context: TContext): AnswerOfPageRequest<ReloadPage> | undefined { return undefined; }
+
+    /** Ignores `ResetPageScale` unless overridden. */
+    public resetPageScale(_value: ResetPageScale, _context: TContext): AnswerOfPageRequest<ResetPageScale> | undefined { return undefined; }
+
+    /** Ignores `RestoreInteractionState` unless overridden. */
+    public restoreInteractionState(_value: RestoreInteractionState, _context: TContext): AnswerOfPageRequest<RestoreInteractionState> | undefined { return undefined; }
+
+    /** Ignores `SaveInteractionState` unless overridden. */
+    public saveInteractionState(_value: SaveInteractionState, _context: TContext): AnswerOfPageRequest<SaveInteractionState> | undefined { return undefined; }
+
+    /** Ignores `ScrollPage` unless overridden. */
+    public scrollPage(_value: ScrollPage, _context: TContext): AnswerOfPageRequest<ScrollPage> | undefined { return undefined; }
+
+    /** Ignores `SetSitePermission` unless overridden. */
+    public setSitePermission(_value: SetSitePermission, _context: TContext): AnswerOfPageRequest<SetSitePermission> | undefined { return undefined; }
+
+    /** Ignores `ShowBlockedPopups` unless overridden. */
+    public showBlockedPopups(_value: ShowBlockedPopups, _context: TContext): AnswerOfPageRequest<ShowBlockedPopups> | undefined { return undefined; }
+
+    /** Ignores `ShowPage` unless overridden. */
+    public showPage(_value: ShowPage, _context: TContext): AnswerOfPageRequest<ShowPage> | undefined { return undefined; }
+
+    /** Ignores `StopLoading` unless overridden. */
+    public stopLoading(_value: StopLoading, _context: TContext): AnswerOfPageRequest<StopLoading> | undefined { return undefined; }
+
+    /** Ignores `StopMediaCapture` unless overridden. */
+    public stopMediaCapture(_value: StopMediaCapture, _context: TContext): AnswerOfPageRequest<StopMediaCapture> | undefined { return undefined; }
+
+    /** Ignores `StopTabSharing` unless overridden. */
+    public stopTabSharing(_value: StopTabSharing, _context: TContext): AnswerOfPageRequest<StopTabSharing> | undefined { return undefined; }
+
+    /** Ignores `TypeInPage` unless overridden. */
+    public typeInPage(_value: TypeInPage, _context: TContext): AnswerOfPageRequest<TypeInPage> | undefined { return undefined; }
+
+    /** Ignores `WatchPage` unless overridden. */
+    public watchPage(_value: WatchPage, _context: TContext): AnswerOfPageRequest<WatchPage> | undefined { return undefined; }
+
+    /** Ignores `ZoomPage` unless overridden. */
+    public zoomPage(_value: ZoomPage, _context: TContext): AnswerOfPageRequest<ZoomPage> | undefined { return undefined; }
+}
+
 export type EnginePresentation =
     | AudioSpectrumChanged
     | ContentFullscreenChanged
@@ -26339,6 +28071,192 @@ export type EnginePresentation =
     | TabSharingChanged
     | WebNotificationClosed
     | WebNotificationPosted;
+
+/** Responds to selected members of `EnginePresentation`, one method per case. */
+export abstract class EnginePresentationResponder<TContext = void, TResult = void> {
+    /** Forwards `value` to its case method and returns its response, if any. */
+    public respond(value: EnginePresentation, context: TContext): TResult | undefined {
+        switch (value.$kind) {
+            case "AudioSpectrumChanged": return this.audioSpectrumChanged(value, context);
+            case "ContentFullscreenChanged": return this.contentFullscreenChanged(value, context);
+            case "ContentMessagePosted": return this.contentMessagePosted(value, context);
+            case "ContentScriptEvaluated": return this.contentScriptEvaluated(value, context);
+            case "ExtensionDownloadProgressed": return this.extensionDownloadProgressed(value, context);
+            case "ExtensionsChanged": return this.extensionsChanged(value, context);
+            case "FindFinished": return this.findFinished(value, context);
+            case "InfoBarRemoved": return this.infoBarRemoved(value, context);
+            case "InfoBarShown": return this.infoBarShown(value, context);
+            case "InspectorClosed": return this.inspectorClosed(value, context);
+            case "InspectorLayoutChanged": return this.inspectorLayoutChanged(value, context);
+            case "LinkHovered": return this.linkHovered(value, context);
+            case "MediaSessionChanged": return this.mediaSessionChanged(value, context);
+            case "PageCaptured": return this.pageCaptured(value, context);
+            case "PageContentPainted": return this.pageContentPainted(value, context);
+            case "PageExported": return this.pageExported(value, context);
+            case "PageInputDelivered": return this.pageInputDelivered(value, context);
+            case "PageInteracted": return this.pageInteracted(value, context);
+            case "PageLoadProgressed": return this.pageLoadProgressed(value, context);
+            case "PageLoadingChanged": return this.pageLoadingChanged(value, context);
+            case "PageNavigationCommitted": return this.pageNavigationCommitted(value, context);
+            case "PageNavigationFailed": return this.pageNavigationFailed(value, context);
+            case "PageNavigationStarted": return this.pageNavigationStarted(value, context);
+            case "PagePasswordControlChanged": return this.pagePasswordControlChanged(value, context);
+            case "PageRendererGone": return this.pageRendererGone(value, context);
+            case "PageScriptEvaluated": return this.pageScriptEvaluated(value, context);
+            case "PageThemeChanged": return this.pageThemeChanged(value, context);
+            case "PageViewClosed": return this.pageViewClosed(value, context);
+            case "PageViewReady": return this.pageViewReady(value, context);
+            case "PageViewUnavailable": return this.pageViewUnavailable(value, context);
+            case "PeekRequested": return this.peekRequested(value, context);
+            case "PopupBlocked": return this.popupBlocked(value, context);
+            case "ProfileNotificationClosed": return this.profileNotificationClosed(value, context);
+            case "ProfileNotificationPosted": return this.profileNotificationPosted(value, context);
+            case "ProfileReleased": return this.profileReleased(value, context);
+            case "ScreenCaptureAccessMissing": return this.screenCaptureAccessMissing(value, context);
+            case "ShareSourcesOffered": return this.shareSourcesOffered(value, context);
+            case "ShareSourcesWithdrawn": return this.shareSourcesWithdrawn(value, context);
+            case "SidePanelRequested": return this.sidePanelRequested(value, context);
+            case "StoreInstallRequested": return this.storeInstallRequested(value, context);
+            case "StoreRemovalRequested": return this.storeRemovalRequested(value, context);
+            case "TabSharingChanged": return this.tabSharingChanged(value, context);
+            case "WebNotificationClosed": return this.webNotificationClosed(value, context);
+            case "WebNotificationPosted": return this.webNotificationPosted(value, context);
+        }
+        return undefined;
+    }
+
+    /** Ignores `AudioSpectrumChanged` unless overridden. */
+    public audioSpectrumChanged(_value: AudioSpectrumChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ContentFullscreenChanged` unless overridden. */
+    public contentFullscreenChanged(_value: ContentFullscreenChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ContentMessagePosted` unless overridden. */
+    public contentMessagePosted(_value: ContentMessagePosted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ContentScriptEvaluated` unless overridden. */
+    public contentScriptEvaluated(_value: ContentScriptEvaluated, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionDownloadProgressed` unless overridden. */
+    public extensionDownloadProgressed(_value: ExtensionDownloadProgressed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ExtensionsChanged` unless overridden. */
+    public extensionsChanged(_value: ExtensionsChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `FindFinished` unless overridden. */
+    public findFinished(_value: FindFinished, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InfoBarRemoved` unless overridden. */
+    public infoBarRemoved(_value: InfoBarRemoved, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InfoBarShown` unless overridden. */
+    public infoBarShown(_value: InfoBarShown, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InspectorClosed` unless overridden. */
+    public inspectorClosed(_value: InspectorClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `InspectorLayoutChanged` unless overridden. */
+    public inspectorLayoutChanged(_value: InspectorLayoutChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `LinkHovered` unless overridden. */
+    public linkHovered(_value: LinkHovered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `MediaSessionChanged` unless overridden. */
+    public mediaSessionChanged(_value: MediaSessionChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageCaptured` unless overridden. */
+    public pageCaptured(_value: PageCaptured, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageContentPainted` unless overridden. */
+    public pageContentPainted(_value: PageContentPainted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageExported` unless overridden. */
+    public pageExported(_value: PageExported, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageInputDelivered` unless overridden. */
+    public pageInputDelivered(_value: PageInputDelivered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageInteracted` unless overridden. */
+    public pageInteracted(_value: PageInteracted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageLoadProgressed` unless overridden. */
+    public pageLoadProgressed(_value: PageLoadProgressed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageLoadingChanged` unless overridden. */
+    public pageLoadingChanged(_value: PageLoadingChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageNavigationCommitted` unless overridden. */
+    public pageNavigationCommitted(_value: PageNavigationCommitted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageNavigationFailed` unless overridden. */
+    public pageNavigationFailed(_value: PageNavigationFailed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageNavigationStarted` unless overridden. */
+    public pageNavigationStarted(_value: PageNavigationStarted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PagePasswordControlChanged` unless overridden. */
+    public pagePasswordControlChanged(_value: PagePasswordControlChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageRendererGone` unless overridden. */
+    public pageRendererGone(_value: PageRendererGone, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageScriptEvaluated` unless overridden. */
+    public pageScriptEvaluated(_value: PageScriptEvaluated, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageThemeChanged` unless overridden. */
+    public pageThemeChanged(_value: PageThemeChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageViewClosed` unless overridden. */
+    public pageViewClosed(_value: PageViewClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageViewReady` unless overridden. */
+    public pageViewReady(_value: PageViewReady, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PageViewUnavailable` unless overridden. */
+    public pageViewUnavailable(_value: PageViewUnavailable, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PeekRequested` unless overridden. */
+    public peekRequested(_value: PeekRequested, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `PopupBlocked` unless overridden. */
+    public popupBlocked(_value: PopupBlocked, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ProfileNotificationClosed` unless overridden. */
+    public profileNotificationClosed(_value: ProfileNotificationClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ProfileNotificationPosted` unless overridden. */
+    public profileNotificationPosted(_value: ProfileNotificationPosted, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ProfileReleased` unless overridden. */
+    public profileReleased(_value: ProfileReleased, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ScreenCaptureAccessMissing` unless overridden. */
+    public screenCaptureAccessMissing(_value: ScreenCaptureAccessMissing, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ShareSourcesOffered` unless overridden. */
+    public shareSourcesOffered(_value: ShareSourcesOffered, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `ShareSourcesWithdrawn` unless overridden. */
+    public shareSourcesWithdrawn(_value: ShareSourcesWithdrawn, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `SidePanelRequested` unless overridden. */
+    public sidePanelRequested(_value: SidePanelRequested, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StoreInstallRequested` unless overridden. */
+    public storeInstallRequested(_value: StoreInstallRequested, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `StoreRemovalRequested` unless overridden. */
+    public storeRemovalRequested(_value: StoreRemovalRequested, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `TabSharingChanged` unless overridden. */
+    public tabSharingChanged(_value: TabSharingChanged, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WebNotificationClosed` unless overridden. */
+    public webNotificationClosed(_value: WebNotificationClosed, _context: TContext): TResult | undefined { return undefined; }
+
+    /** Ignores `WebNotificationPosted` unless overridden. */
+    public webNotificationPosted(_value: WebNotificationPosted, _context: TContext): TResult | undefined { return undefined; }
+}
 
 export type EngineQuestion =
     | LinkActivation
