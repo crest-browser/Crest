@@ -306,8 +306,8 @@ export class SoftwareUpdates {
                 }),
             );
         } catch (error) {
-            if (!(error instanceof CoreRejection)) throw error;
             if (this.holdsInstall(turn, release, channel)) this.current = UpdatePhase.failed(UpdateFailure.unavailable);
+            if (!(error instanceof CoreRejection)) throw error;
             return;
         }
         // Immediately before the request: the install still holds and the settings still show this release.

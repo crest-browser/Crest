@@ -10,6 +10,7 @@ let CoreRejection;
 let SetupBusy;
 let UpdateChannel;
 let UpdateCommand;
+let UpdateFailure;
 let UpdateStep;
 
 before(async () => {
@@ -20,7 +21,8 @@ before(async () => {
     ({ Appcast } = await server.ssrLoadModule("/src/updates/Appcast.ts"));
     ({ SoftwareUpdates } = await server.ssrLoadModule("/src/updates/SoftwareUpdates.svelte.ts"));
     ({ CoreRejection } = await server.ssrLoadModule("@crest/core-client"));
-    ({ SetupBusy, UpdateChannel, UpdateCommand, UpdateStep } = await server.ssrLoadModule("@crest/contracts"));
+    ({ SetupBusy, UpdateChannel, UpdateCommand, UpdateFailure, UpdateStep } =
+        await server.ssrLoadModule("@crest/contracts"));
 });
 
 after(async () => {
@@ -256,8 +258,18 @@ test("lets a check run again after the core refuses the install's version query"
     session.queryError = null;
     assert.equal(await session.updates.check(), true);
     assert.equal(session.updates.phase.step, UpdateStep.available);
+});
 
+test("settles the install before propagating a failed bridge query", async (context) => {
+    const session = new UpdateSession();
+    await session.offer(context);
     session.queryError = new Error("unexpected query failure");
     await assert.rejects(session.updates.install(), session.queryError);
+    assert.equal(session.updates.phase.step, UpdateStep.failed);
+    assert.equal(session.updates.phase.detail, UpdateFailure.unavailable.message);
     assert.equal(session.installs, 0);
+
+    session.queryError = null;
+    assert.equal(await session.updates.check(), true);
+    assert.equal(session.updates.phase.step, UpdateStep.available);
 });
