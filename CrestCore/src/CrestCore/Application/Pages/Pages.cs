@@ -244,11 +244,12 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
 
     /// Closes what owns `page`, as the person closing it would. Its tab closes
     /// the way its section closes one (see `CloseTab`), and the window that
-    /// hosts the page returns to `returningTo` while its Space holds that tab,
-    /// or else to the tab it showed before; whatever shows a Quick Window's or
-    /// Peek's page closes, keeping nothing of it. A tab its Space no longer
-    /// holds and a Space being deleted have nothing to close, and a locked
-    /// Space, or the Start Page as its Space's only tab, keeps its tab.
+    /// hosts the page returns to `returningTo` while its Space holds that tab
+    /// and its page is loaded, or else goes back as `CloseTab` does; whatever
+    /// shows a Quick Window's or Peek's page closes, keeping nothing of it. A
+    /// tab its Space no longer holds and a Space being deleted have nothing
+    /// to close, and a locked Space, or the Start Page as its Space's only
+    /// tab, keeps its tab.
     internal void CloseOwner(Page page, PageTurn turn, Guid? returningTo = null) {
         if (device.Attached(page.WorkspaceId) is not { } workspace) return;
         if (page.TabId is null) {
@@ -362,6 +363,14 @@ internal sealed class Pages(Device device, Engines engines, IClock clock, IIdSou
     internal IReadOnlySet<Guid> LoadedTabs(Guid workspaceId) =>
         open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage).Select(page => page.TabId)
             .OfType<Guid>().ToHashSet();
+
+    /// The tabs of `workspaceId` whose page the window `windowId` shows
+    /// without loading one: a loaded page it hosts, or one another of the
+    /// workspace's windows hosts where they share their pages.
+    internal IReadOnlySet<Guid> LoadedTabs(Guid workspaceId, Guid windowId) =>
+        open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase.HoldsEnginePage
+                && (page.WindowId == windowId || !GoesWithItsWindow(page)))
+            .Select(page => page.TabId).OfType<Guid>().ToHashSet();
 
     /// The tabs of `workspaceId` whose pages run media, which stay open and
     /// loaded however long nobody looks at them.

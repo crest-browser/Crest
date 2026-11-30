@@ -192,10 +192,15 @@ its controls look like.
   session's Picture in Picture action itself, as a call floats its own
   document, decides for itself. A video that plays without sound, or in a muted
   tab, never joins the session (muting a tab takes its players out): when
-  muted video may float, the video playing now floats instead (the one that
-  started last, or another still playing) or, for the entry that follows the
-  page leaving the screen, the one that played as it left (the engine pauses a
-  muted video in a hidden page), and only when its page allows it.
+  muted video may float, the first video playing now that its page allows
+  floats instead (one with sound first, then the one that started last) or,
+  for the entry that follows the page leaving the screen, the first that
+  played as it left. The engine pauses a muted video in a
+  hidden page and resumes it as it enters; a video the page paused itself
+  stays. Crest's host reports a video whose controls list asks for no
+  Picture in Picture as unavailable to the browser's own entry, which the
+  session and the muted path both read, so it stays too; the page's own
+  request is unchanged.
 
 ## Recognizing a player in WebKit
 

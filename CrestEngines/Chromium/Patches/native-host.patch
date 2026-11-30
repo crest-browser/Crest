@@ -3955,3 +3955,92 @@
    bool has_audio_wake_lock_for_testing() const {
      return has_audio_wake_lock_for_testing_;
    }
+--- a/third_party/blink/renderer/core/html/media/html_video_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_video_element.cc
+@@ -48,6 +48,7 @@
+ #include "third_party/blink/renderer/core/dom/attribute.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/dom_exception.h"
++#include "third_party/blink/renderer/core/dom/dom_token_list.h"
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
+ #include "third_party/blink/renderer/core/execution_context/agent.h"
+ #include "third_party/blink/renderer/core/fileapi/blob.h"
+@@ -423,8 +424,14 @@
+     return;
+   }
+ 
++  // Crest: the browser enters Picture-in-Picture on its own only for a video
++  // whose controls list does not ask for no Picture-in-Picture. The page's own
++  // request is unchanged.
++  const bool available =
++      SupportsPictureInPicture() &&
++      !controlsList()->contains(AtomicString("nopictureinpicture"));
+   for (auto& observer : GetMediaPlayerObserverRemoteSet()) {
+-    observer->OnPictureInPictureAvailabilityChanged(SupportsPictureInPicture());
++    observer->OnPictureInPictureAvailabilityChanged(available);
+   }
+ }
+ 
+@@ -736,6 +743,14 @@
+ 
+ void HTMLVideoElement::RequestEnterPictureInPicture(
+     const std::optional<gfx::Size>& min_size) {
++  // Crest: the browser floats a video only while it plays. One paused only
++  // because its page or frame is hidden resumes as it enters; one the page
++  // paused stays.
++  if (paused() && !(GetWebMediaPlayer() &&
++                    GetWebMediaPlayer()->IsPausedBecauseHidden())) {
++    return;
++  }
++
+   bool meets_constraint =
+       MeetsRequestEnterPictureInPictureSizeConstraint(min_size);
+ 
+@@ -1289,6 +1304,11 @@
+     const AttributeModificationParams& params) {
+   HTMLElement::AttributeChanged(params);
+ 
++  if (params.name == html_names::kControlslistAttr) {
++    UpdatePictureInPictureAvailability();
++    return;
++  }
++
+   if (params.name != html_names::kDisablepictureinpictureAttr) {
+     return;
+   }
+--- a/third_party/blink/public/platform/web_media_player.h
++++ b/third_party/blink/public/platform/web_media_player.h
+@@ -283,6 +283,9 @@
+ 
+   // Getters of playback state.
+   virtual bool Paused() const = 0;
++  // Crest: whether the player is paused only because its page or frame is
++  // hidden, a pause it undoes as it enters Picture-in-Picture.
++  virtual bool IsPausedBecauseHidden() const { return false; }
+   virtual bool Seeking() const = 0;
+   // MSE allows authors to assign double values for duration.
+   // Here, we return double rather than TimeDelta to ensure
+--- a/third_party/blink/renderer/platform/media/web_media_player_impl.h
++++ b/third_party/blink/renderer/platform/media/web_media_player_impl.h
+@@ -237,6 +237,7 @@
+ 
+   // Getters of playback state.
+   bool Paused() const override;
++  bool IsPausedBecauseHidden() const override;
+   bool Seeking() const override;
+   double Duration() const override;
+   virtual double timelineOffset() const;
+--- a/third_party/blink/renderer/platform/media/web_media_player_impl.cc
++++ b/third_party/blink/renderer/platform/media/web_media_player_impl.cc
+@@ -1397,6 +1397,11 @@
+   return paused_;
+ }
+ 
++bool WebMediaPlayerImpl::IsPausedBecauseHidden() const {
++  DCHECK(main_task_runner_->BelongsToCurrentThread());
++  return IsPausedBecausePageHidden() || IsPausedBecauseFrameHidden();
++}
++
+ bool WebMediaPlayerImpl::Seeking() const {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
+ 

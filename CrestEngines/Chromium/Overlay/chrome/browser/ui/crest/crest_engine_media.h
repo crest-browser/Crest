@@ -135,9 +135,9 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // sound unless `includes_muted`, and the site allows that player Picture in
   // Picture, or the page floats its own picture.
   bool SessionFloats(bool includes_muted) const;
-  // The video playing now: the one that started last while it plays, or
-  // else another that still plays.
-  std::optional<content::MediaPlayerId> PlayingVideo() const;
+  // The videos playing now, in the order they float: those with sound first,
+  // and among each, the one that started last first.
+  std::vector<content::MediaPlayerId> PlayingVideos() const;
 
   const raw_ptr<content::WebContents> contents_;
   const engine::Guid page_;
@@ -180,10 +180,10 @@ class PageMedia final : public media_session::mojom::MediaSessionObserver {
   // muting the tab takes its players out.
   std::set<content::MediaPlayerId> muted_;
   bool played_before_hidden_ = false;
-  // The video player that started playing last, and the one that still played
-  // as the page left the screen.
+  // The video player that started playing last, and the ones that still played
+  // as the page left the screen, in the order they float.
   std::optional<content::MediaPlayerId> last_started_video_;
-  std::optional<content::MediaPlayerId> video_before_hidden_;
+  std::vector<content::MediaPlayerId> videos_before_hidden_;
   base::TimeTicks hidden_at_;
   // The page left Picture in Picture in the task running now.
   bool leaving_picture_in_picture_ = false;

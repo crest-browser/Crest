@@ -26,6 +26,10 @@ struct BrowserTabReselection: Sendable {
             })
     }
 
+    /// Whatever it already held: the action came from one tab rather than from
+    /// the selection, so it leaves the person's own picks as they were.
+    static let unchanged = BrowserTabReselection { _, _, _ in }
+
     // MARK: - Variables
 
     /// Selects what the action leaves selected in the window's `selection`.

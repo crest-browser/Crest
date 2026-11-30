@@ -70,7 +70,8 @@ struct BrowserPeekUnlockedContent: View {
             BrowserWebContentView(
                 page: page,
                 browser: model.browser,
-                pages: pages
+                pages: pages,
+                spaceAccess: model.spaceAccess
             )
         }
     }

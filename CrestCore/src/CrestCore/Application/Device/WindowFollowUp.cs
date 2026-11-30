@@ -87,6 +87,16 @@ internal sealed class WindowFollowUp(Window? window) {
         return shown.DismissalFallback(spaceId, tabId, available);
     }
 
+    /// The tabs the window showed in `spaceId` before `tabId`, the latest
+    /// first, once `tabId` leaves it: see `Window.ShownBefore`. Only a window
+    /// that shows `tabId` there has any, and the dismissal is remembered for
+    /// when the command commits.
+    public IReadOnlyList<Guid> ShownBeforeDismissing(Guid spaceId, Guid tabId) {
+        if (Window is not { } shown || shown.Tab(spaceId) != tabId) return [];
+        Dismiss(spaceId, tabId);
+        return shown.ShownBefore(spaceId);
+    }
+
     /// The tabs the window opened behind `tabId` and has not shown since: see
     /// `Window.UnvisitedBehind`. None for a command issued without a window.
     public IReadOnlySet<Guid> UnvisitedBehind(Guid spaceId, Guid tabId, IReadOnlySet<Guid> available) =>

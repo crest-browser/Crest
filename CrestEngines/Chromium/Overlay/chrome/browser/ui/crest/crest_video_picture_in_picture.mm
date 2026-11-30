@@ -15,6 +15,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/strings/sys_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/time/time.h"
 #include "base/timer/timer.h"
 #include "base/values.h"
 #include "cc/layers/deadline_policy.h"
@@ -339,6 +340,14 @@ class SystemVideoPictureInPictureWindow final
   }
 
   void SetPlaybackState(PlaybackState state) override {
+    // A pending seek target moves on only while the video plays, so it takes
+    // the time played so far before playback starts or stops.
+    if (seek_target_) {
+      const base::TimeTicks now = base::TimeTicks::Now();
+      const double rate = is_playing_ ? position_->playback_rate() : 0;
+      seek_target_ = *seek_target_ + (now - seek_target_at_) * rate;
+      seek_target_at_ = now;
+    }
     is_playing_ = state == kPlaying;
     [presenter_ setPlaying:is_playing_];
     ReportPlaybackState();
@@ -551,13 +560,20 @@ class SystemVideoPictureInPictureWindow final
   void Skip(double interval) {
     if (!position_)
       return;
-    base::TimeDelta target =
-        seek_target_.value_or(position_->GetPosition()) +
-        base::Seconds(interval);
+    const base::TimeTicks now = base::TimeTicks::Now();
+    base::TimeDelta from = position_->GetPosition();
+    if (seek_target_) {
+      // The panel's timeline moves on from the target while the video plays,
+      // so the target does too.
+      const double rate = is_playing_ ? position_->playback_rate() : 0;
+      from = *seek_target_ + (now - seek_target_at_) * rate;
+    }
+    base::TimeDelta target = from + base::Seconds(interval);
     target = std::max(target, base::TimeDelta());
     if (!position_->duration().is_max())
       target = std::min(target, position_->duration());
     seek_target_ = target;
+    seek_target_at_ = now;
     controller_->SeekTo(target);
   }
 
@@ -586,9 +602,11 @@ class SystemVideoPictureInPictureWindow final
   viz::SurfaceId surface_;
   gfx::Size natural_size_{320, 180};
   std::optional<media_session::MediaPosition> position_;
-  // Where the last seek went, which a skip starts from until the engine
-  // reports the video's position again.
+  // Where the last seek went and when, which a skip starts from, moving on at
+  // the video's rate while it plays, until the engine reports the video's
+  // position again.
   std::optional<base::TimeDelta> seek_target_;
+  base::TimeTicks seek_target_at_;
   bool is_playing_ = false;
   bool system_closing_ = false;
   bool exit_requested_ = false;

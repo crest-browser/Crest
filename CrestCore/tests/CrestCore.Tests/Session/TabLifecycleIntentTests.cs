@@ -48,24 +48,96 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
-    public void ClosingTheOnlyTabAWindowShowedShowsTheTabBesideIt() {
+    public void ClosingATabGoesBackThroughTheLoadedTabsTheWindowShowedAndNeverLoadsOne() {
         var fixture = new BatchSpace();
         using var device = new TestDevice(fixture.Session);
-
-        // A window that has shown nothing else in the Space, as after a
-        // relaunch, shows the tab below the one it closed rather than none,
-        // and the other side of a split it closed one side of.
         var window = device.Open(fixture.Space, (fixture.Space, fixture.Open));
-        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Open));
-        Assert.Equal(fixture.Left, device.Tab(window, fixture.Space));
-        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Left));
-        Assert.Equal(fixture.Right, device.Tab(window, fixture.Space));
+        void Show(Guid tab, bool loads = true) {
+            device.Send(new ShowTab(window, fixture.Space, tab));
+            if (loads) Load(device, window, fixture.Space, tab);
+        }
+        void Close(Guid tab, Guid? returning = null) =>
+            device.Send(new CloseTab(device.Workspace, window, fixture.Space, tab, returning));
+        Guid? Shown() => device.Tab(window, fixture.Space);
 
-        // A tab the window showed before still comes first.
-        device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
-        device.Send(new ShowTab(window, fixture.Space, fixture.Last));
-        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Last));
-        Assert.Equal(fixture.Pinned, device.Tab(window, fixture.Space));
+        // A window with no other loaded tab to go back to, as after a
+        // relaunch, shows none rather than the tab beside the closed one,
+        // whose page is not loaded.
+        Load(device, window, fixture.Space, fixture.Open);
+        Close(fixture.Open);
+        Assert.Null(Shown());
+
+        // A card of a split with nothing to go back to turns to the other
+        // card on screen beside it, and closing that shows none.
+        Show(fixture.Left);
+        Load(device, window, fixture.Space, fixture.Right);
+        Close(fixture.Left);
+        Assert.Equal(fixture.Right, Shown());
+        Close(fixture.Right);
+        Assert.Null(Shown());
+
+        // It goes back through the tabs it showed, newest first, passing over
+        // one whose page is no longer loaded, and so does a tab going back
+        // past its first page to an opener whose page is not loaded.
+        Show(fixture.Pinned);
+        Show(fixture.Saved, loads: false);
+        Show(fixture.Last);
+        Close(fixture.Last);
+        Assert.Equal(fixture.Pinned, Shown());
+        Show(fixture.Filed);
+        Close(fixture.Filed, returning: fixture.Saved);
+        Assert.Equal(fixture.Pinned, Shown());
+
+        // Of the tabs a page opened behind it, closing it shows the nearest
+        // whose page is loaded, and closing that goes back past the rest.
+        Guid Opened() {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://links.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: null, Shows: true, PlacesAsNewTab: true));
+            return id;
+        }
+        Guid Behind(Guid opener, bool loads = true) {
+            var id = Guid.NewGuid();
+            device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
+                View: null, Title: null), TabPlacement.Current, AfterTabId: opener, Shows: false, PlacesAsNewTab: true));
+            if (loads) Load(device, window, fixture.Space, id);
+            return id;
+        }
+        var links = Opened();
+        Load(device, window, fixture.Space, links);
+        Behind(links, loads: false);
+        var read = Behind(links);
+        Close(links);
+        Assert.Equal(read, Shown());
+        Close(read);
+        Assert.Equal(fixture.Pinned, Shown());
+
+        // One of them read after their opener's page went still walks the
+        // others before going back past the opener.
+        var source = Opened();
+        var sourcePage = device.ShowPage(window, fixture.Space, source, PageSnapshot.Blank);
+        Guid first = Behind(source), second = Behind(source);
+        Show(first);
+        device.Send(new ReleasePage(sourcePage, KeepsState: false));
+        Close(first);
+        Assert.Equal(second, Shown());
+        Close(second);
+        Assert.Equal(fixture.Pinned, Shown());
+
+        // Where windows keep their own pages, a tab loaded only in another
+        // window would load in this one, so it is passed over too.
+        var separate = new BatchSpace();
+        using var own = new TestDevice(separate.Session, WorkspaceKind.Private);
+        Guid here = own.Open(separate.Space, (separate.Space, separate.Open)),
+            there = own.Open(separate.Space, (separate.Space, separate.Open));
+        own.Send(new ShowTab(here, separate.Space, separate.Pinned));
+        Load(own, here, separate.Space, separate.Pinned);
+        own.Send(new ShowTab(here, separate.Space, separate.Saved));
+        Load(own, there, separate.Space, separate.Saved);
+        own.Send(new ShowTab(here, separate.Space, separate.Last));
+        Load(own, here, separate.Space, separate.Last);
+        own.Send(new CloseTab(own.Workspace, here, separate.Space, separate.Last));
+        Assert.Equal(separate.Pinned, own.Tab(here, separate.Space));
     }
 
     [Fact]
@@ -92,9 +164,14 @@ public sealed partial class BrowserContractsTests {
         device.Send(new PutAwayTabs(device.Workspace, window, fixture.Space, [fixture.Saved, fixture.Pinned]));
         Assert.Null(device.Tab(window, fixture.Space));
 
-        // A tab whose page is loaded, it goes back to.
+        // A tab whose page is loaded, it goes back to, past one shown since
+        // whose page is not.
         Load(device, window, fixture.Space, fixture.Last);
         device.Send(new ShowTab(window, fixture.Space, fixture.Last));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
+        device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Pinned));
+        Assert.Equal(fixture.Last, device.Tab(window, fixture.Space));
+        device.Send(new ShowTab(window, fixture.Space, fixture.Open));
         device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Pinned));
         Assert.Equal(fixture.Last, device.Tab(window, fixture.Space));
@@ -148,6 +225,7 @@ public sealed partial class BrowserContractsTests {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
                 View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Pinned, Shows: false, PlacesAsNewTab: true));
+            Load(device, window, fixture.Space, id);
             return id;
         }
 
@@ -155,6 +233,7 @@ public sealed partial class BrowserContractsTests {
         // closing walks to the next one the window has not shown, then the
         // last, and only then back to the pinned tab.
         device.Send(new ShowTab(window, fixture.Space, fixture.Pinned));
+        Load(device, window, fixture.Space, fixture.Pinned);
         Guid first = Behind(), second = Behind(), third = Behind();
         device.Send(new ShowTab(window, fixture.Space, first));
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, first));
@@ -193,13 +272,18 @@ public sealed partial class BrowserContractsTests {
             var id = Guid.NewGuid();
             device.Send(new OpenTab(device.Workspace, window, fixture.Space, id, new TabContent($"https://behind.example/{id}",
                 View: null, Title: null), TabPlacement.Current, AfterTabId: fixture.Last, Shows: false, PlacesAsNewTab: true));
+            Load(device, window, fixture.Space, id);
             return id;
+        }
+        void Show(Guid tab) {
+            device.Send(new ShowTab(window, fixture.Space, tab));
+            Load(device, window, fixture.Space, tab);
         }
 
         // A page of links opens three of them behind it, at the top of the
         // open tabs, in a window with no earlier tab, as after a relaunch.
         // Closing it shows the nearest of them, and closing each walks the
-        // rest before the tab beside the last.
+        // rest; closing the last shows none, with no loaded tab to go back to.
         Guid a = Behind(), b = Behind(), c = Behind();
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Open));
         Assert.Equal(a, device.Tab(window, fixture.Space));
@@ -208,10 +292,11 @@ public sealed partial class BrowserContractsTests {
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, b));
         Assert.Equal(c, device.Tab(window, fixture.Space));
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, c));
-        Assert.Equal(fixture.Left, device.Tab(window, fixture.Space));
+        Assert.Null(device.Tab(window, fixture.Space));
 
         // With a tab shown before, the walk returns there instead.
-        device.Send(new ShowTab(window, fixture.Space, fixture.Last));
+        Show(fixture.Pinned);
+        Show(fixture.Last);
         Guid first = Behind(), second = Behind(), third = Behind();
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Last));
         Assert.Equal(first, device.Tab(window, fixture.Space));
@@ -220,14 +305,14 @@ public sealed partial class BrowserContractsTests {
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, second));
         Assert.Equal(third, device.Tab(window, fixture.Space));
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, third));
-        Assert.Equal(fixture.Left, device.Tab(window, fixture.Space));
+        Assert.Equal(fixture.Pinned, device.Tab(window, fixture.Space));
 
         // Once the window has shown each of them, closing it goes back.
-        device.Send(new ShowTab(window, fixture.Space, fixture.Filed));
+        Show(fixture.Filed);
         Guid read = Behind();
-        device.Send(new ShowTab(window, fixture.Space, read));
-        device.Send(new ShowTab(window, fixture.Space, fixture.Right));
-        device.Send(new ShowTab(window, fixture.Space, fixture.Filed));
+        Show(read);
+        Show(fixture.Right);
+        Show(fixture.Filed);
         device.Send(new CloseTab(device.Workspace, window, fixture.Space, fixture.Filed));
         Assert.Equal(fixture.Right, device.Tab(window, fixture.Space));
     }
