@@ -63,6 +63,8 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         private static let platformPasswordsSections: [BrowserSettingsSection] = [
             .passwordsSpace, .crestPasswords, .savedPasswords, .systemPasskeys, .addresses, .paymentCards,
         ]
+        private static let platformLookAndFeelSections: [BrowserSettingsSection] =
+            [.addressBar] + sharedLookAndFeelSections
     #else
         private static let platformGeneralSections: [BrowserSettingsSection] = [
             .defaultBrowser, .startup, .floatingSidebar, .translation,
@@ -74,8 +76,10 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
             .spaceList, .spaceGroup, .spaceCustomization, .spaceBrowsing, .spaceSeparatePinnedTabs, .spaceLock,
             .spaceDownloads, .spaceDeletion, .crestStudio,
         ]
+        /// A Space's lock is on its Spaces page here, beside its other
+        /// protections, rather than on Privacy.
         private static let platformPrivacySections: [BrowserSettingsSection] = [
-            .privacySpace, .spaceLock, .dataRetention, .sitePermissions, .websiteData, .clearBrowsingData,
+            .privacySpace, .dataRetention, .sitePermissions, .websiteData, .clearBrowsingData,
         ]
         private static let platformAboutSections: [BrowserSettingsSection] = [.version, .whatsNew, .community]
         private static let platformAdvancedSections: [BrowserSettingsSection] = [.setup, .dataPortability]
@@ -84,7 +88,17 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         private static let platformPasswordsSections: [BrowserSettingsSection] = [
             .passwordsSpace, .crestPasswords, .systemPasskeys, .addresses, .paymentCards,
         ]
+        /// The phone and tablet keep the address where their layout puts it,
+        /// so they draw no address bar placement.
+        private static let platformLookAndFeelSections: [BrowserSettingsSection] = sharedLookAndFeelSections
     #endif
+
+    /// The Appearance sections every platform draws, after the Mac's address
+    /// bar placement.
+    private static let sharedLookAndFeelSections: [BrowserSettingsSection] = [
+        .spaceIcons, .windowAppearance, .pageZoom, .tabAppearance, .tabStatus, .addressAppearance,
+        .folderAppearance, .groupAppearance, .hoverPreviews, .appIcon, .moreCustomization, .resetAppearance,
+    ]
 
     // Each destination is a tile of Crest's paper in one of its brand colors,
     // its glyph solid, the colors taken in turn so neighbouring rows never
@@ -103,10 +117,7 @@ struct BrowserSettingsDestination: Hashable, Identifiable, Sendable {
         symbol: "magnifyingglass", color: CrestBrandPalette.butter)
     static let lookAndFeel = BrowserSettingsDestination(
         kind: .lookAndFeel, name: "lookAndFeel", title: "Appearance", subtitle: "Window, tabs, zoom and motion",
-        sections: [
-            .addressBar, .spaceIcons, .windowAppearance, .pageZoom, .tabAppearance, .tabStatus, .addressAppearance,
-            .folderAppearance, .groupAppearance, .hoverPreviews, .appIcon, .moreCustomization, .resetAppearance,
-        ],
+        sections: platformLookAndFeelSections,
         symbol: "paintpalette.fill", color: CrestBrandPalette.coral)
     static let engines = BrowserSettingsDestination(
         kind: .engines, name: "engines", title: "Engines", subtitle: "Default engine and website rules",

@@ -7,6 +7,7 @@ struct BrowserSplitFocusSettingsSection: View {
     var body: some View {
         Section("Split View") {
             Toggle("Focus follows pointer", isOn: $preferences.splitFocusFollowsMouse)
+                .settingsRow(.splitFocusFollowsPointer)
         }
     }
 }

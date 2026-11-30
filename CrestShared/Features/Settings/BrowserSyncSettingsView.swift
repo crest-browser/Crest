@@ -15,15 +15,18 @@ struct BrowserSyncSettingsView: View {
                 Section("iCloud") {
                     Toggle("Sync with iCloud", isOn: $cloudSync.isEnabled)
                         .accessibilityIdentifier("icloud-sync-enabled")
+                        .settingsRow(.syncWithICloud)
 
                     CrestSettingsStatusRow("Status") {
                         Label(cloudSync.phase.title, systemImage: cloudSync.phase.symbol)
                             .foregroundStyle(CrestStatusTone(cloudSync.phase.tone)?.color ?? .secondary)
                     }
+                    .settingsRow(.syncStatus)
                     CrestSettingsStatusRow("iCloud account") {
                         Text(cloudSync.accountState.title)
                             .foregroundStyle(.secondary)
                     }
+                    .settingsRow(.iCloudAccount)
 
                     // Each button is its own row: a form row holding two buttons
                     // takes one tap target on iOS, so only one of them answers.
@@ -33,6 +36,7 @@ struct BrowserSyncSettingsView: View {
                         }
                         .disabled(!canSyncNow)
                         .accessibilityIdentifier("icloud-sync-now")
+                        .settingsRow(.syncNow)
 
                         Button("Pull from iCloud…") {
                             confirmsPullingFromICloud = true
@@ -40,6 +44,7 @@ struct BrowserSyncSettingsView: View {
                         .disabled(!canSyncNow)
                         .accessibilityIdentifier("icloud-sync-pull")
                         .accessibilityHint("Downloads a fresh copy and merges it with this device’s content")
+                        .settingsRow(.pullFromICloud)
                     }
 
                     if let error = cloudSync.errorDescription {
@@ -106,6 +111,7 @@ struct BrowserSyncSettingsView: View {
                         Button("Show…") { showsDiagnostics = true }
                             .accessibilityIdentifier("icloud-sync-diagnostics")
                     }
+                    .settingsRow(.syncDiagnostics)
                 }
             }
         }

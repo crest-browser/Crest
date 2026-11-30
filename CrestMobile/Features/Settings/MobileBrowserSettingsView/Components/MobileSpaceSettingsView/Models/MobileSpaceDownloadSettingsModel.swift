@@ -34,7 +34,6 @@ final class MobileSpaceDownloadSettingsModel {
             usesCustomDirectory: chosenDirectoryName != nil,
             errorMessage: errorMessage,
             chooseDirectory: { [self] in chooseDirectory(for: space.id) },
-            resetTitle: "Use Crest Folder",
             resetDirectory: { [self] in resetDirectory(for: space.id) })
     }
 

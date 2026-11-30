@@ -30,6 +30,7 @@ struct BrowserAdvancedSettingsPane: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("settings-featureFlags")
+                        .settingsRow(.featureFlags)
                     }
                 }
             }

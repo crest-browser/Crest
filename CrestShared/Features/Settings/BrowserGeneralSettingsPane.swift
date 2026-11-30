@@ -30,9 +30,11 @@ struct BrowserGeneralSettingsPane: View {
                                 Text(behavior.title).tag(behavior)
                             }
                         }
+                        .settingsRow(.startupBehavior)
                     #else
                         Toggle("Start on new tab", isOn: startsOnNewTab)
                             .accessibilityIdentifier("start-on-new-tab")
+                            .settingsRow(.startOnNewTab)
                     #endif
 
                     CrestSpaceMenuPicker(
@@ -41,6 +43,7 @@ struct BrowserGeneralSettingsPane: View {
                         spaces: CrestSpaceIdentity.list(browser.spaceModels),
                         accessibilityIdentifier: "default-space-picker"
                     )
+                    .settingsRow(.defaultSpace)
                 }
             }
 
@@ -49,6 +52,7 @@ struct BrowserGeneralSettingsPane: View {
                     Section("Sidebar") {
                         Toggle("Allow floating sidebar", isOn: $appearance.allowsFloatingSidebar)
                             .accessibilityIdentifier("allow-floating-sidebar")
+                            .settingsRow(.allowFloatingSidebar)
                     }
                 }
             #endif
@@ -63,6 +67,7 @@ struct BrowserGeneralSettingsPane: View {
                 BrowserSettingsSectionSlot(.webpages) {
                     Section {
                         BrowserSpellCheckingToggle()
+                            .settingsRow(.checkSpelling)
                     } header: {
                         Text("Webpages")
                     } footer: {
@@ -78,6 +83,7 @@ struct BrowserGeneralSettingsPane: View {
                     Section("Quitting") {
                         Toggle("Ask before quitting", isOn: $appPreferences.confirmsQuit)
                             .accessibilityIdentifier("ask-before-quitting")
+                            .settingsRow(.askBeforeQuitting)
                     }
                 }
             #endif

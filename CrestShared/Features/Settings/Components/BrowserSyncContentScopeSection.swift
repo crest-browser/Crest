@@ -5,8 +5,11 @@ struct BrowserSyncContentScopeSection: View {
     var body: some View {
         Section("What syncs") {
             LabeledContent("Spaces, tabs and history", value: String(localized: "iCloud"))
+                .settingsRow(.syncsSpacesTabsHistory)
             LabeledContent("Crest Passwords", value: String(localized: "iCloud Keychain, per Space"))
+                .settingsRow(.syncsCrestPasswords)
             LabeledContent("Cookies and website data", value: String(localized: "This device only"))
+                .settingsRow(.syncsWebsiteData)
         }
     }
 }

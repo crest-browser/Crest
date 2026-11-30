@@ -5,6 +5,13 @@ import Foundation
 /// The choices that change how Crest reads and behaves sit on the page; the
 /// fine tuning of fills, borders and highlights waits in More Customization.
 extension BrowserSettingsRow {
+    // MARK: - Address bar
+
+    #if os(macOS)
+        static let addressBarPlacement = BrowserSettingsRow(
+            name: "addressBarPlacement", title: "Address bar", choices: BrowserAddressBarPlacement.all.map(\.title))
+    #endif
+
     // MARK: - Window
 
     static let windowBorder = BrowserSettingsRow(
@@ -115,4 +122,29 @@ extension BrowserSettingsRow {
 
     static let tabHoverPreview = BrowserSettingsRow(name: "tabHoverPreview", title: "Tabs")
     static let folderHoverPreview = BrowserSettingsRow(name: "folderHoverPreview", title: "Folders")
+
+    // MARK: - App icon
+
+    /// The icons to choose from: Crest's own, each house's that has one, and
+    /// on the Mac one in colors of the person's own.
+    static let appIconChoice = BrowserSettingsRow(
+        name: "appIconChoice", title: "App icon", choices: appIconTitles)
+    #if os(macOS)
+        static let appIconColors = BrowserSettingsRow(name: "appIconColors", title: "Colors")
+        static let appIconAppearance = BrowserSettingsRow(
+            name: "appIconAppearance", title: "Appearance", choices: BrowserAppearanceMode.all.map(\.title))
+    #endif
+
+    private static var appIconTitles: [LocalizedStringResource] {
+        let houses = SpaceHouse.all.filter { $0.appIconName != nil }.map(\.title)
+        #if os(macOS)
+            return ["Crest"] + houses + ["Custom"]
+        #else
+            return ["Crest"] + houses
+        #endif
+    }
+
+    // MARK: - Reset
+
+    static let resetAllAppearance = BrowserSettingsRow(name: "resetAllAppearance", title: "Reset All…")
 }

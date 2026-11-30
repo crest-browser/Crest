@@ -47,6 +47,7 @@ private struct BrowserSystemPermissionSettingsContent: View {
                         Task { await controller.chooseFolder(spaceID: spaceID) }
                     }
                 )
+                .settingsRow(.systemPermission(permission))
             }
         }
         .task(id: spaceID) { await controller.refresh(spaceID: spaceID) }

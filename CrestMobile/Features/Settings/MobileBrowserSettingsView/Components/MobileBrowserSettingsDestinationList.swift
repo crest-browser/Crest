@@ -15,6 +15,7 @@ struct MobileBrowserSettingsDestinationList: View {
     let browser: BrowserStore
 
     @Environment(\.locale) private var locale
+    @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
 
     // Rows are buttons rather than the list's own selection: a selection
     // list inside the browser's page surface never receives the tap.
@@ -71,7 +72,9 @@ struct MobileBrowserSettingsDestinationList: View {
     private func listedTargets(of destination: BrowserSettingsDestination) -> [BrowserSettingsTarget] {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query.count >= 2 else { return [] }
-        return destination.targets(matching: query, locale: locale, in: browser)
+        // The Spaces page draws some sections only in one of its layouts.
+        let spaces = MobileSpaceSettingsLayout.shown(usesLiveSidebar: usesLiveSidebar)
+        return destination.targets(matching: query, locale: locale, in: browser).filter(spaces.draws)
     }
 
     private var filteredDestinations: [BrowserSettingsDestination] {

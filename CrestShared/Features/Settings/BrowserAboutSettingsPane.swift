@@ -40,6 +40,7 @@ struct BrowserAboutSettingsPane: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("about-whats-new-link")
+                        .settingsRow(.whatsNewInCrest)
                     }
                 }
             }
@@ -52,18 +53,21 @@ struct BrowserAboutSettingsPane: View {
                         destination: BrowserAboutLinks.feedback,
                         identifier: "about-feedback-link"
                     )
+                    .settingsRow(.shareFeedback)
                     BrowserAboutLink(
                         title: "Report an Issue",
                         imageName: "AboutGitHub",
                         destination: BrowserAboutLinks.issues,
                         identifier: "about-issues-link"
                     )
+                    .settingsRow(.reportIssue)
                     BrowserAboutLink(
                         title: "View the Roadmap",
                         imageName: "AboutGitHub",
                         destination: BrowserAboutLinks.roadmap,
                         identifier: "about-roadmap-link"
                     )
+                    .settingsRow(.viewRoadmap)
                 } header: {
                     Text("Community and support")
                 } footer: {

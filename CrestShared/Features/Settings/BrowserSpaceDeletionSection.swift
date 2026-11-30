@@ -21,6 +21,7 @@ struct BrowserSpaceDeletionSection: View {
                     }
                 }
                 .accessibilityIdentifier("space-deletion-successor")
+                .settingsRow(.groupSuccessor)
             }
 
             Button(

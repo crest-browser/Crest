@@ -19,16 +19,20 @@ struct BrowserPaletteResultsSettingsSection: View {
             }
             .pickerStyle(.segmented)
             .accessibilityIdentifier("palette-layout")
+            .settingsRow(.paletteLayout)
 
             Toggle("Top Hit", isOn: $preferences.palette.showsTopHit)
                 .accessibilityIdentifier("palette-top-hit")
+                .settingsRow(.paletteTopHit)
             Toggle("Prefer open tabs", isOn: $preferences.palette.prefersOpenTabs)
                 .accessibilityIdentifier("palette-prefer-open-tabs")
+                .settingsRow(.palettePrefersOpenTabs)
             Toggle(isOn: $preferences.palette.showsReasons) {
                 Text("Show match reasons")
                 Text("Notes why each result is there, such as “Often visited” or “Already open”.")
             }
             .accessibilityIdentifier("palette-shows-reasons")
+            .settingsRow(.paletteShowsReasons)
         } header: {
             Text("Results")
         }
@@ -45,6 +49,7 @@ struct BrowserPaletteResultsSettingsSection: View {
             }
             .disabled(preferences.palette.sections.map(\.source) == PalettePreferences.default.sections.map(\.source))
             .accessibilityIdentifier("palette-reset-order")
+            .settingsRow(.paletteResetOrder)
         } header: {
             Text("Sections")
         } footer: {

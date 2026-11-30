@@ -45,6 +45,7 @@ struct BrowserDefaultSearchSettingsSection: View {
                 }
             }
             .accessibilityIdentifier("default-search")
+            .settingsRow(.defaultSearchProvider)
 
             Picker("Private windows", selection: privateProvider) {
                 ForEach(catalog.defaultChoices) { provider in
@@ -53,15 +54,18 @@ struct BrowserDefaultSearchSettingsSection: View {
                 }
             }
             .accessibilityIdentifier("private-search")
+            .settingsRow(.privateSearchProvider)
 
             Toggle("Search suggestions", isOn: suggestions)
                 .accessibilityIdentifier("default-search-suggestions")
+                .settingsRow(.searchSuggestions)
 
             Toggle(isOn: $preferences.palette.searchesSitesWithTab) {
                 Text("Tab to search providers")
                 Text("Type a provider’s name or shortcut and press Tab.")
             }
             .accessibilityIdentifier("palette-tab-to-search")
+            .settingsRow(.tabToSearchProviders)
 
             Picker(selection: $preferences.palette.providerSpaceTrigger) {
                 ForEach(SearchProviderSpaceTrigger.all, id: \.self) { trigger in
@@ -72,6 +76,7 @@ struct BrowserDefaultSearchSettingsSection: View {
                 Text(preferences.palette.providerSpaceTrigger.example)
             }
             .accessibilityIdentifier("palette-space-to-search")
+            .settingsRow(.spaceToSearchProviders)
         } header: {
             Text("Search")
         } footer: {

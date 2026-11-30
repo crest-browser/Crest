@@ -177,6 +177,7 @@ struct BrowserSettingsSpacePage: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("space-settings-autofill")
+            .settingsRow(.spacePasswordsAndAutofill)
         }
     }
 

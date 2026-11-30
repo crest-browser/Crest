@@ -7,13 +7,16 @@ import Foundation
 extension BrowserSettingsSection {
     static let iCloud = BrowserSettingsSection(
         name: "iCloud", title: "iCloud",
-        searchTerms: "iCloud CloudKit sync now pull from iCloud status account upload download errors sync with iCloud")
+        searchTerms: "iCloud CloudKit sync now pull from iCloud status account upload download errors sync with iCloud",
+        rows: [.syncWithICloud, .syncStatus, .iCloudAccount, .syncNow, .pullFromICloud])
     static let syncScope = BrowserSettingsSection(
         name: "syncScope", title: "What syncs",
         searchTerms:
-            "Spaces tabs history Crest Passwords cookies website data cookies and website data Spaces, tabs and history"
+            "Spaces tabs history Crest Passwords cookies website data cookies and website data Spaces, tabs and history",
+        rows: [.syncsSpacesTabsHistory, .syncsCrestPasswords, .syncsWebsiteData]
     )
     static let syncDiagnostics = BrowserSettingsSection(
         name: "syncDiagnostics", title: "Diagnostics",
-        searchTerms: "diagnostics monitor pending records")
+        searchTerms: "diagnostics monitor pending records",
+        rows: [.syncDiagnostics])
 }

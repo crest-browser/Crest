@@ -5,6 +5,8 @@ struct MobileSpaceSettingsView: View {
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserSettingsSelectLiveSpace) private var liveSpaceSelection
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// A search result on its way to one of the page's sections.
+    @Environment(\.browserSettingsOpeningTarget) private var opening
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
@@ -108,14 +110,14 @@ struct MobileSpaceSettingsView: View {
             if let space {
                 if canReveal(space) {
                     Group {
-                        switch editorSection.kind {
+                        switch shownEditorSection.kind {
                         case .appearance:
                             BrowserCrestForge(
                                 branding: browser.spaceBrandingBinding(in: space),
                                 symbol: browser.spaceSymbolBinding(in: space), step: $forgeStep,
                                 name: browser.spaceNameBinding(in: space))
                         case .settings:
-                            Form {
+                            BrowserSettingsPane(.spaces) {
                                 detailSections(for: space)
                             }
                         }
@@ -136,6 +138,15 @@ struct MobileSpaceSettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CrestBrandTheme.canvas)
+        // The half a search result opened stays shown once it arrives.
+        .onChange(of: shownEditorSection, initial: true) { _, half in editorSection = half }
+    }
+
+    /// The half of the editor to show: the one that draws the section a
+    /// search result is opening, chosen as the page draws so the other half
+    /// never starts looking for it, or else the one last picked.
+    private var shownEditorSection: BrowserSpaceEditorSection {
+        opening.flatMap { BrowserSpaceEditorSection.drawing($0.section) } ?? editorSection
     }
 
     /// The crests of `space`'s group, which pick the Space these settings

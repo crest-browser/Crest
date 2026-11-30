@@ -21,6 +21,7 @@ struct BrowserPeekSettingsSection: View {
                 isOn: $automaticallyOpensPeek
             )
             .accessibilityIdentifier("automatic-peek")
+            .settingsRow(.peekOpensCrossSiteLinks)
 
             Picker("Open Peek with", selection: $clickModifier) {
                 ForEach(LinkPeekModifier.all, id: \.self) { modifier in
@@ -28,15 +29,18 @@ struct BrowserPeekSettingsSection: View {
                 }
             }
             .accessibilityIdentifier("peek-click-modifier")
+            .settingsRow(.peekClickModifier)
 
             if let dragsLinksToPeek {
                 Toggle("Drag links to Peek", isOn: dragsLinksToPeek)
                     .accessibilityIdentifier("drag-links-to-peek-toggle")
+                    .settingsRow(.dragLinksToPeek)
             }
 
             if let dimsPageBehindPeek {
                 Toggle("Dim the page behind Peek", isOn: dimsPageBehindPeek)
                     .accessibilityIdentifier("dim-page-behind-peek-toggle")
+                    .settingsRow(.dimPageBehindPeek)
             }
 
             if let peekSize {
@@ -46,6 +50,7 @@ struct BrowserPeekSettingsSection: View {
                     range: BrowserTransientCardArrangement.pointerCardShares,
                     identifier: "peek-size"
                 )
+                .settingsRow(.peekSize)
             }
 
             if let peekSpeed {
@@ -56,12 +61,14 @@ struct BrowserPeekSettingsSection: View {
                     readout: .milliseconds(zero: "Instant"),
                     identifier: "peek-animation-time"
                 )
+                .settingsRow(.peekAnimationTime)
             }
 
             if let testPeek {
                 Button("Test Peek", systemImage: "rectangle.on.rectangle", action: testPeek)
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("test-peek")
+                    .settingsRow(.testPeek)
             }
         } header: {
             Text("Peek")

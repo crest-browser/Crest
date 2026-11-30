@@ -11,8 +11,10 @@ extension BrowserSettingsSection {
     /// engine provides them, so search does too.
     static let featureFlagsLink = BrowserSettingsSection(
         name: "featureFlagsLink", title: "Feature Flags",
-        searchTerms: "feature flags experimental", requiredCapability: .featureFlags)
+        searchTerms: "feature flags experimental", rows: [.featureFlags],
+        requiredCapability: .featureFlags)
     static let dataPortability = BrowserSettingsSection(
         name: "dataPortability", title: "Import and export",
-        searchTerms: "import export backup portability data records another browser")
+        searchTerms: "import export backup portability data records another browser",
+        rows: [.exportBrowserData, .importBrowserData, .exportBookmarks])
 }

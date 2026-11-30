@@ -45,7 +45,11 @@ struct BrowserLookAndFeelSettingsPane: View {
 
     private func form(showsInlinePreviews: Bool) -> some View {
         BrowserSettingsPane(.lookAndFeel) {
-            BrowserSettingsSectionSlot(.addressBar) { BrowserPlatformAddressBarSettingsSection() }
+            // The phone and tablet keep the address where their layout puts
+            // it, so only the Mac offers to move it.
+            #if os(macOS)
+                BrowserSettingsSectionSlot(.addressBar) { BrowserPlatformAddressBarSettingsSection() }
+            #endif
             groups(.page, showsInlinePreviews: showsInlinePreviews)
             BrowserSettingsSectionSlot(.appIcon) { BrowserPlatformAppIconSettingsSection() }
             BrowserSettingsDisclosureRegion(.moreCustomization, under: .moreCustomization) { isExpanded in

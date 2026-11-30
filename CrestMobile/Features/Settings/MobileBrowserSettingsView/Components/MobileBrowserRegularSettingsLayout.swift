@@ -32,6 +32,7 @@ struct MobileBrowserRegularSettingsLayout: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { MobileBrowserSettingsToolbar(dismiss: dismiss) }
             .environment(\.browserSettingsTargetRequest, $requestedTarget)
+            .environment(\.browserSettingsOpeningTarget, requestedTarget)
         }
         .navigationSplitViewStyle(.balanced)
     }

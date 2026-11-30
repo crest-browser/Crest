@@ -32,12 +32,14 @@ struct BrowserEngineSettingsPane: View {
                             isRecommended: BrowserEngineRegistration.current.kind == option.engine,
                             isAvailable: availableEngines.contains(option.engine)
                         ) { selectDefault(option.engine) }
+                        .settingsRow(.engineChoice(option.engine))
                     }
                     if preferences.defaultEngine != nil {
                         HStack {
                             Spacer()
                             Button("Use Recommended") { selectDefault(nil) }
                         }
+                        .settingsRow(.useRecommendedEngine)
                     }
                 } header: {
                     Text("Default engine")
@@ -80,6 +82,7 @@ struct BrowserEngineSettingsPane: View {
                         }
                         .accessibilityIdentifier("add-engine-rule")
                     }
+                    .settingsRow(.addWebsiteRule)
                 } header: {
                     Text("Website rules")
                 } footer: {

@@ -8,7 +8,8 @@ import Foundation
 extension BrowserSettingsSection {
     static let addressBar = BrowserSettingsSection(
         name: "addressBar", title: "Address bar",
-        searchTerms: "address bar toolbar position layout")
+        searchTerms: "address bar toolbar position layout",
+        rows: addressBarRows)
     static let spaceIcons = BrowserSettingsSection(
         name: "spaceIcons", title: "Space icons",
         searchTerms: "Space icons fit size sidebar automatic dots",
@@ -16,7 +17,7 @@ extension BrowserSettingsSection {
     static let windowAppearance = BrowserSettingsSection(
         name: "windowAppearance", title: "Window",
         searchTerms:
-            "appearance look and feel theme light dark accent color transparency sidebar left right borderless full screen fullscreen interface",
+            "appearance look and feel theme accent color transparency sidebar left right borderless full screen fullscreen interface",
         rows: windowRows)
     static let pageZoom = BrowserSettingsSection(
         name: "pageZoom", title: "Page",
@@ -43,11 +44,11 @@ extension BrowserSettingsSection {
         ])
     static let folderAppearance = BrowserSettingsSection(
         name: "folderAppearance", title: "Folders",
-        searchTerms: "folders icon tint title highlights tab counts color borders",
+        searchTerms: "folders",
         rows: [.folderIconOnly, .folderTintTitle, .folderHighlights, .folderTabCounts, .folderBorders])
     static let groupAppearance = BrowserSettingsSection(
         name: "groupAppearance", title: "Groups",
-        searchTerms: "groups tint group name highlights tab counts color borders",
+        searchTerms: "groups",
         rows: [.groupTintTitle, .groupHighlights, .groupTabCounts, .groupBorders])
     /// The cards a sidebar row shows when the pointer rests on it, and on a
     /// touch device when a finger holds it too, which each platform names
@@ -58,13 +59,15 @@ extension BrowserSettingsSection {
         rows: [.tabHoverPreview, .folderHoverPreview])
     static let appIcon = BrowserSettingsSection(
         name: "appIcon", title: "App icon",
-        searchTerms: "app icon Dock alternate icon")
+        searchTerms: "app icon Dock alternate icon",
+        rows: appIconRows)
     static let moreCustomization = BrowserSettingsSection(
         name: "moreCustomization", title: "More Customization",
         searchTerms: "more customization animation motion fine tuning")
     static let resetAppearance = BrowserSettingsSection(
         name: "resetAppearance", title: "Reset",
-        searchTerms: "reset appearance defaults")
+        searchTerms: "reset appearance defaults",
+        rows: [.resetAllAppearance])
 
     // MARK: - Platform rows
 
@@ -81,6 +84,24 @@ extension BrowserSettingsSection {
             ]
         #else
             return shared + [.spacePageMotion]
+        #endif
+    }
+
+    /// Only the Mac lets the address move; the phone and tablet keep it
+    /// where their layout puts it.
+    private static var addressBarRows: [BrowserSettingsRow] {
+        #if os(macOS)
+            [.addressBarPlacement]
+        #else
+            []
+        #endif
+    }
+
+    private static var appIconRows: [BrowserSettingsRow] {
+        #if os(macOS)
+            [.appIconChoice, .appIconColors, .appIconAppearance]
+        #else
+            [.appIconChoice]
         #endif
     }
 

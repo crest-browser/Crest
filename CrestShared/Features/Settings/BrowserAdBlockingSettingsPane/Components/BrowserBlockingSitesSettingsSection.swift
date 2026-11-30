@@ -25,6 +25,7 @@ struct BrowserBlockingSitesSettingsSection: View {
             if isSearchable {
                 CrestSearchField("Search Sites", text: $query)
                     .accessibilityIdentifier("ad-blocking-site-search")
+                    .settingsRow(.searchBlockingSites)
             }
             CrestFormRows(matches, id: \.origin) { site in
                 row(site)

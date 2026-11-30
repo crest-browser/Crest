@@ -11,16 +11,17 @@ struct BrowserAgentsSettingsPane: View {
     /// An agent Crest knows how to connect, with the line that adds Crest to
     /// it.
     private struct Setup: Identifiable {
-        let name: LocalizedStringKey
+        /// The row that names the agent the setup is for.
+        let row: BrowserSettingsRow
         let line: (String) -> String
 
         var id: String { line("") }
 
         static var all: [Self] {
             [
-                Self(name: "Claude Code") { "claude mcp add --transport stdio crest -- \"\($0)\" mcp" },
-                Self(name: "Codex") { "codex mcp add crest -- \"\($0)\" mcp" },
-                Self(name: "Other agents") {
+                Self(row: .claudeCodeSetup) { "claude mcp add --transport stdio crest -- \"\($0)\" mcp" },
+                Self(row: .codexSetup) { "codex mcp add crest -- \"\($0)\" mcp" },
+                Self(row: .otherAgentsSetup) {
                     #"{ "mcpServers": { "crest": { "command": "\#($0)", "args": ["mcp"] } } }"#
                 },
             ]
@@ -66,6 +67,7 @@ struct BrowserAgentsSettingsPane: View {
                 Section {
                     Toggle("Allow agents to use Crest", isOn: isOn)
                         .accessibilityIdentifier("agents-enabled")
+                        .settingsRow(.allowAgents)
                 } footer: {
                     CrestFormFootnote(
                         "Coding agents on this Mac can read and act on tabs and history in the Spaces you choose, and open windows. Crest asks before each new agent connects."
@@ -94,6 +96,7 @@ struct BrowserAgentsSettingsPane: View {
             BrowserSettingsSectionSlot(.agentScripts) {
                 Section {
                     Toggle("Let agents run scripts in pages", isOn: runsScripts)
+                        .settingsRow(.agentsRunScripts)
                 } footer: {
                     CrestFormFootnote("Scripts run with the page’s own access to the site.")
                 }
@@ -114,6 +117,7 @@ struct BrowserAgentsSettingsPane: View {
                             }
                         }
                         Button("Stop All Agents") { send(StopAllAgents()) }
+                            .settingsRow(.stopAllAgents)
                     } header: {
                         Text("Connected")
                     } footer: {
@@ -155,12 +159,15 @@ struct BrowserAgentsSettingsPane: View {
                 Text(failure.message).foregroundStyle(CrestColor.danger)
             } else {
                 ForEach(Setup.all) { setup in
-                    LabeledContent(setup.name) {
+                    LabeledContent {
                         Button("Copy Setup") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(setup.line(helper), forType: .string)
                         }
+                    } label: {
+                        Text(setup.row.title)
                     }
+                    .settingsRow(setup.row)
                 }
             }
         } header: {

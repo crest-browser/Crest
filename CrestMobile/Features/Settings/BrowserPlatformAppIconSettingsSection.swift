@@ -21,6 +21,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
             }
             .padding(.vertical, CrestSpacing.small)
             .disabled(isChanging || !UIApplication.shared.supportsAlternateIcons)
+            .settingsRow(.appIconChoice)
         }
         .onAppear { selectedName = UIApplication.shared.alternateIconName }
         // Reset All changes the icon too, without going through this picker.

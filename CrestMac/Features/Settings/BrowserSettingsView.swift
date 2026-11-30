@@ -60,6 +60,7 @@ struct BrowserSettingsView: View {
         .tint(CrestBrandTheme.accent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.browserSettingsTabState, tabState)
+        .environment(\.browserSettingsOpeningTarget, tabState.requestedTarget)
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
         .environment(\.browserSettingsOpenSpace, openSpaceAction)

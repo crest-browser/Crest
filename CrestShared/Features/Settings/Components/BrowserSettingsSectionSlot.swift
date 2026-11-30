@@ -114,6 +114,7 @@ extension EnvironmentValues {
     }
 
     /// Where a search result or route is opening the page being drawn, while
-    /// it is on its way, which a folded part of the page opens for.
+    /// it is on its way: a folded part of the page opens for it, and a page
+    /// that shows one of its kinds at a time shows the kind that draws it.
     @Entry var browserSettingsOpeningTarget: BrowserSettingsTarget? = nil
 }

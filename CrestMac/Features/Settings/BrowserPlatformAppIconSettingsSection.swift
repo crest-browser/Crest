@@ -41,6 +41,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
                 iconChoice(name: BrowserMacCustomAppIcon.name, title: "Custom")
             }
             .padding(.vertical, 8)
+            .settingsRow(.appIconChoice)
             if !systemDrawsIcons {
                 if selectedName == BrowserMacCustomAppIcon.name {
                     customColors
@@ -118,6 +119,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("app-icon-custom-colors")
+        .settingsRow(.appIconColors)
     }
 
     /// Whether every icon follows the system's appearance or keeps to its
@@ -137,6 +139,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
             .fixedSize()
             .accessibilityIdentifier("app-icon-appearance")
         }
+        .settingsRow(.appIconAppearance)
     }
 
     // MARK: - Actions - Icons

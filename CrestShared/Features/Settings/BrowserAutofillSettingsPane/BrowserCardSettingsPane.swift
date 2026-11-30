@@ -22,6 +22,7 @@ struct BrowserCardSettingsPane<Header: View>: View {
                     if !cards.isEmpty {
                         CrestSearchField("Search payment cards", text: $searchText)
                             .accessibilityIdentifier("card-search")
+                            .settingsRow(.searchPaymentCards)
                     }
                     if !searchText.isEmpty, shownCards.isEmpty {
                         Text("No matches").foregroundStyle(.secondary)
@@ -48,6 +49,7 @@ struct BrowserCardSettingsPane<Header: View>: View {
                             billingAddressID: nil)
                     }
                     .accessibilityIdentifier("add-card")
+                    .settingsRow(.addCard)
                 }
             }
             BrowserSettingsPaneNote {

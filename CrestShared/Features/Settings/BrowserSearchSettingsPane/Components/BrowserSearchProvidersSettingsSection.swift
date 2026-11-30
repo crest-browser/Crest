@@ -35,10 +35,12 @@ struct BrowserSearchProvidersSettingsSection: View {
                 editing = .adding
             }
             .accessibilityIdentifier("add-search-provider")
+            .settingsRow(.addSearchProvider)
             Button("Restore Defaults…") {
                 confirmsResetting = true
             }
             .accessibilityIdentifier("restore-search-providers")
+            .settingsRow(.restoreSearchProviders)
         }
         .confirmationDialog("Restore the built-in providers?", isPresented: $confirmsResetting) {
             Button("Restore Defaults", role: .destructive) { catalog.reset() }

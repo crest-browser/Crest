@@ -22,6 +22,7 @@ struct BrowserWebsiteDataSection: View {
                     if !sites.isEmpty {
                         CrestSearchField("Search Websites", text: $query)
                             .accessibilityIdentifier("website-data-search")
+                            .settingsRow(.searchWebsiteData)
                         CrestFormRows(list.sites(matching: query), id: \.site) { site in
                             BrowserWebsiteDataRow(site: site, isRemoving: list.isRemoving) {
                                 Task { await list.remove([site]) }
@@ -38,6 +39,7 @@ struct BrowserWebsiteDataSection: View {
                         Button("Remove All…", role: .destructive) { confirmsRemoveAll = true }
                             .disabled(list.isRemoving)
                     }
+                    .settingsRow(.removeAllWebsiteData)
                 }
                 if !list.isComplete {
                     Text("Some sites may be missing.")

@@ -40,7 +40,7 @@
     "app icon Dock alternate icon" : {
 
     },
-    "appearance look and feel theme light dark accent color transparency sidebar left right borderless full screen fullscreen interface" : {
+    "appearance look and feel theme accent color transparency sidebar left right borderless full screen fullscreen interface" : {
 
     },
     "Archive Tabs" : {
@@ -50,6 +50,9 @@
 
     },
     "choose Space" : {
+
+    },
+    "Chromium Extension Manager" : {
 
     },
     "Chromium WebKit hybrid default browser engine recommended" : {
@@ -150,7 +153,7 @@
     "Folder actions" : {
 
     },
-    "folders icon tint title highlights tab counts color borders" : {
+    "folders" : {
 
     },
     "Group" : {
@@ -174,7 +177,7 @@
     "Groups" : {
 
     },
-    "groups tint group name highlights tab counts color borders" : {
+    "groups" : {
 
     },
     "history retention keep records archive downloads delete older records" : {
@@ -223,6 +226,9 @@
     "New Group" : {
 
     },
+    "Open Chrome Web Store" : {
+
+    },
     "passkeys system access" : {
 
     },
@@ -233,6 +239,9 @@
 
     },
     "payment cards credit card add card" : {
+
+    },
+    "Peek animation time" : {
 
     },
     "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek" : {
@@ -289,6 +298,9 @@
 
     },
     "setup onboarding again" : {
+
+    },
+    "Shortcuts…" : {
 
     },
     "Show group color borders" : {

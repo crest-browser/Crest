@@ -10,6 +10,7 @@ struct MobileBrowserCompactSettingsLayout: View {
     let dismiss: (() -> Void)?
 
     @Environment(\.locale) private var locale
+    @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     /// Where a section row pushes its page open.
     @State private var requestedTarget: BrowserSettingsTarget?
 
@@ -57,6 +58,7 @@ struct MobileBrowserCompactSettingsLayout: View {
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar { MobileBrowserSettingsToolbar(dismiss: dismiss) }
                 .environment(\.browserSettingsTargetRequest, $requestedTarget)
+                .environment(\.browserSettingsOpeningTarget, requestedTarget)
             }
         }
     }
@@ -69,7 +71,9 @@ struct MobileBrowserCompactSettingsLayout: View {
     /// search is long enough to mean something.
     private func listedTargets(of destination: BrowserSettingsDestination) -> [BrowserSettingsTarget] {
         guard query.count >= 2 else { return [] }
-        return destination.targets(matching: query, locale: locale, in: browser)
+        // The Spaces page draws some sections only in one of its layouts.
+        let spaces = MobileSpaceSettingsLayout.shown(usesLiveSidebar: usesLiveSidebar)
+        return destination.targets(matching: query, locale: locale, in: browser).filter(spaces.draws)
     }
 
     private var filteredDestinations: [BrowserSettingsDestination] {

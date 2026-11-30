@@ -10,12 +10,27 @@ extension BrowserSettingsSection {
     static let softwareUpdates = BrowserSettingsSection(
         name: "softwareUpdates", title: "Software updates",
         searchTerms:
-            "updates update channel check for updates automatically download install download and install updates automatically"
+            "updates update channel check for updates automatically download install download and install updates automatically",
+        rows: softwareUpdateRows
     )
     static let whatsNew = BrowserSettingsSection(
         name: "whatsNew", title: "What's New",
-        searchTerms: "what's new changelog release notes")
+        searchTerms: "what's new changelog release notes",
+        rows: [.whatsNewInCrest])
     static let community = BrowserSettingsSection(
         name: "community", title: "Community and support",
-        searchTerms: "feedback Reddit GitHub issues report roadmap support community")
+        searchTerms: "feedback Reddit GitHub issues report roadmap support community",
+        rows: [.shareFeedback, .reportIssue, .viewRoadmap])
+
+    // MARK: - Platform rows
+
+    /// Crest updates itself only on the Mac; the App Store updates it
+    /// elsewhere.
+    private static var softwareUpdateRows: [BrowserSettingsRow] {
+        #if os(macOS)
+            [.checkForUpdatesAutomatically, .installUpdatesAutomatically, .updateChannel, .checkForUpdates]
+        #else
+            []
+        #endif
+    }
 }

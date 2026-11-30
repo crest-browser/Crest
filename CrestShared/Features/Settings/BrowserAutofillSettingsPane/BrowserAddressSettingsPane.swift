@@ -20,6 +20,7 @@ struct BrowserAddressSettingsPane<Header: View>: View {
                     if !addresses.isEmpty {
                         CrestSearchField("Search addresses", text: $searchText)
                             .accessibilityIdentifier("address-search")
+                            .settingsRow(.searchAddresses)
                     }
                     if !searchText.isEmpty, shownAddresses.isEmpty {
                         Text("No matches").foregroundStyle(.secondary)
@@ -56,6 +57,7 @@ struct BrowserAddressSettingsPane<Header: View>: View {
                             phone: "", email: "")
                     }
                     .accessibilityIdentifier("add-address")
+                    .settingsRow(.addAddress)
                 }
             }
             BrowserSettingsPaneNote {

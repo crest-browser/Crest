@@ -26,9 +26,6 @@ struct BrowserSpaceDownloadSettings {
     /// Opens the shell's folder chooser.
     var chooseDirectory: () -> Void
 
-    /// What returning to the platform's own folder is called.
-    var resetTitle: LocalizedStringKey = "Use Downloads"
-
     /// Returns this Space to the platform's own download folder.
     var resetDirectory: () -> Void
 }

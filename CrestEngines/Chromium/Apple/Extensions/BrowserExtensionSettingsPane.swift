@@ -18,7 +18,9 @@ struct BrowserExtensionSettingsPane: View {
                     Section {
                         CrestSpaceMenuPicker(
                             "Space", selection: $selectedSpaceID,
-                            spaces: CrestSpaceIdentity.list(browser.spaceModels))
+                            spaces: CrestSpaceIdentity.list(browser.spaceModels)
+                        )
+                        .settingsRow(.extensionsSpace)
                     }
                 }
             }
@@ -63,11 +65,14 @@ struct BrowserExtensionsView: View {
             Section("Add extensions") {
                 HStack(spacing: 12) {
                     Button("Open Chrome Web Store") { run(.store) }
+                        .settingsRow(.openChromeWebStore)
                     Button("Chromium Extension Manager") { run(.manage) }
+                        .settingsRow(.chromiumExtensionManager)
                     Spacer(minLength: 0)
                     // Extension shortcuts are the engine's own bindings: Crest routes an
                     // unclaimed key equivalent to them but does not own their list.
                     Button("Shortcuts…") { run(.shortcuts) }
+                        .settingsRow(.extensionShortcuts)
                 }
             }
             if usesLiveSidebar { installedExtensions }

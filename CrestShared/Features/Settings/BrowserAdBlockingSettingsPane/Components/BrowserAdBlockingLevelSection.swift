@@ -37,6 +37,7 @@ struct BrowserAdBlockingLevelSection: View {
                     .accessibilityIdentifier("ad-blocking-level")
                 }
             }
+            .settingsRow(.blockingLevel)
             if lists.level.blocksContent, let errorDescription {
                 Label(errorDescription, systemImage: "exclamationmark.triangle.fill")
                     .font(.footnote)

@@ -246,6 +246,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                             selection: selectedSpaceBinding,
                             spaces: CrestSpaceIdentity.list(browser.spaceModels)
                         )
+                        .settingsRow(.passwordsSpace)
                     }
                 }
             }
@@ -264,6 +265,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                             .accessibilityIdentifier(
                                 "space-crest-passwords-enabled"
                             )
+                            .settingsRow(.useCrestPasswords)
 
                             Group {
                                 if layout.showsCredentialPreferences {
@@ -274,6 +276,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                                     Button("Manage Saved Passwords…") {
                                         manage?()
                                     }
+                                    .settingsRow(.manageSavedPasswords)
                                 }
 
                             }
@@ -295,6 +298,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                         BrowserSettingsSectionSlot(.savedPasswords) {
                             Section {
                                 listBar(space: space)
+                                    .settingsRow(.searchSavedPasswords)
                                 healthChips
                                 if isSelectingCredentials {
                                     selectionActions
@@ -311,6 +315,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                                     }
                                     .disabled(!space.settings.credentialPreferences.isEnabled || credentials.isLoading)
                                     .accessibilityIdentifier("add-password")
+                                    .settingsRow(.addPassword)
                                 }
                             } header: {
                                 Text("Saved passwords")
@@ -540,6 +545,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
             )
         )
         .disabled(credentials.isChangingSynchronization)
+        .settingsRow(.syncWithICloudKeychain)
 
         if credentials.isChangingSynchronization {
             ProgressView("Updating existing credentials…")
@@ -553,6 +559,7 @@ struct BrowserPasswordSettingsPane<Header: View>: View {
                     in: space
                 )
             )
+            .settingsRow(.offerCopyToPasswords)
         }
     }
 

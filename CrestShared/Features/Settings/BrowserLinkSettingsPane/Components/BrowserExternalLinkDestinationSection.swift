@@ -13,6 +13,7 @@ struct BrowserExternalLinkDestinationSection: View {
                 }
             }
             .accessibilityIdentifier("external-link-destination")
+            .settingsRow(.externalLinkDestination)
 
             if destination.asksForSpace {
                 CrestSpaceMenuPicker(
@@ -20,6 +21,7 @@ struct BrowserExternalLinkDestinationSection: View {
                     selection: $spaceID,
                     spaces: CrestSpaceIdentity.list(spaces)
                 )
+                .settingsRow(.externalLinkSpace)
             }
         }
     }

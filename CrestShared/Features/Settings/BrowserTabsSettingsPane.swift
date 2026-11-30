@@ -44,12 +44,14 @@ struct BrowserNewTabSettingsSection: View {
                 Text("Hold Shift as you open a link to do the opposite.")
             }
             .accessibilityIdentifier(Self.controlIdentifier)
+            .settingsRow(.switchToOpenedTabs)
 
             Toggle(
                 "Follow tabs moved to another Space",
                 isOn: preferences.binding(.followsMovedTabs, reading: \.followsMovedTabs)
             )
             .accessibilityIdentifier("follow-tabs-moved-to-another-space-toggle")
+            .settingsRow(.followMovedTabs)
 
             Picker("Open new tabs at", selection: $appPreferences.newTabPosition) {
                 ForEach(NewTabPosition.all, id: \.self) { position in
@@ -57,9 +59,11 @@ struct BrowserNewTabSettingsSection: View {
                 }
             }
             .accessibilityIdentifier("new-tab-position")
+            .settingsRow(.newTabPosition)
 
             Toggle("Open new tabs in the current folder", isOn: $appPreferences.newTabsJoinFolder)
                 .accessibilityIdentifier("new-tabs-join-folder-toggle")
+                .settingsRow(.newTabsJoinFolder)
         } header: {
             Text("New tabs")
         }

@@ -6,11 +6,12 @@ import Foundation
 extension BrowserSettingsSection {
     static let extensionsSpace = BrowserSettingsSection(
         name: "extensionsSpace", title: "Space",
-        searchTerms: "choose Space", requiredCapability: .extensions)
+        searchTerms: "choose Space", rows: [.extensionsSpace], requiredCapability: .extensions)
     static let installedExtensions = BrowserSettingsSection(
         name: "installedExtensions", title: "Add extensions",
         searchTerms:
             "extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies",
+        rows: [.openChromeWebStore, .chromiumExtensionManager, .extensionShortcuts],
         requiredCapability: .extensions
     )
 }

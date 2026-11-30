@@ -6,16 +6,33 @@ import Foundation
 extension BrowserSettingsSection {
     static let externalLinks = BrowserSettingsSection(
         name: "externalLinks", title: "Links from other apps",
-        searchTerms: "external apps open in Space default links")
+        searchTerms: "external apps open in Space default links",
+        rows: [.externalLinkDestination, .externalLinkSpace])
     static let quickWindow = BrowserSettingsSection(
         name: "quickWindow", title: "Quick Window",
-        searchTerms: "Quick Window auto-archive remember the chosen Space for each site")
+        searchTerms: "Quick Window auto-archive remember the chosen Space for each site",
+        rows: [.quickWindowAutoArchive, .quickWindowRemembersSpace])
     static let peek = BrowserSettingsSection(
         name: "peek", title: "Peek",
         searchTerms:
-            "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek"
+            "Peek cross-site links pinned saved open with modifier drag links dim page size speed test Peek animation time Peek size open Peek with dim the page behind Peek drag links to Peek open cross-site links from pinned and saved tabs in Peek",
+        rows: peekRows
     )
     static let linkRouting = BrowserSettingsSection(
         name: "linkRouting", title: "Routing",
-        searchTerms: "routes routing rules sites open in Space new route")
+        searchTerms: "routes routing rules sites open in Space new route",
+        rows: [.newRoute])
+
+    /// The Mac also drags links into Peek, dims behind it, sizes it and tries
+    /// it out from Settings.
+    private static var peekRows: [BrowserSettingsRow] {
+        #if os(macOS)
+            [
+                .peekOpensCrossSiteLinks, .peekClickModifier, .dragLinksToPeek, .dimPageBehindPeek, .peekSize,
+                .peekAnimationTime, .testPeek,
+            ]
+        #else
+            [.peekOpensCrossSiteLinks, .peekClickModifier, .peekAnimationTime]
+        #endif
+    }
 }

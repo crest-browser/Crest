@@ -30,6 +30,7 @@ struct BrowserFilterListsSettingsSection: View {
                         .accessibilityIdentifier("ad-blocking-update-now")
                 }
             }
+            .settingsRow(.filterListsUpdated)
         }
         .onChange(of: lastUpdate) { requestedUpdate = nil }
     }
