@@ -4,17 +4,17 @@ import SwiftUI
 /// shared, on every Space on this device.
 struct BrowserTabStatusAppearanceGroup: View {
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
-        let settings = filter.settings(rows)
-        if !settings.isEmpty {
-            group(settings: settings)
-        }
+        // Drawn even with nothing to show, as an empty section, so a search
+        // result can still scroll to it and to the groups after it.
+        group(settings: filter.settings(rows))
     }
 
     private func group(settings: [CrestResettableSetting]) -> some View {
-        CrestSettingsGroup("Tab status", settings: settings) {
+        CrestSettingsGroup(Text(BrowserSettingsSection.tabStatus.title), settings: settings, isShown: !settings.isEmpty)
+        {
             CrestSettingRow("Status", setting: style.resettable("Status")) {
                 Picker("Status", selection: style.binding) {
                     Text("Badge").tag(BrowserTabAppearance.StatusStyle.badge)
@@ -25,12 +25,12 @@ struct BrowserTabStatusAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityLabel("Status")
             }
-            .browserAppearanceSetting(.tabStatus)
+            .settingsRow(.tabStatus)
             CrestSettingRow("Audio visualizer", setting: visualizer.resettable("Audio visualizer")) {
                 Toggle("Audio visualizer", isOn: visualizer.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.audioVisualizer)
+            .settingsRow(.audioVisualizer)
         }
     }
 
@@ -44,7 +44,7 @@ struct BrowserTabStatusAppearanceGroup: View {
             default: BrowserLookAndFeelDefaults.tabs.showsAudioVisualizer)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [(.tabStatus, style.resettable("Status")), (.audioVisualizer, visualizer.resettable("Audio visualizer"))]
     }
 }

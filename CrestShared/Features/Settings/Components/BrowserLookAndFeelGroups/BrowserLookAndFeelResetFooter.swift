@@ -15,6 +15,7 @@ struct BrowserLookAndFeelResetFooter: View {
                 Button("Reset All…") { confirmsReset = true }
                     .accessibilityIdentifier("reset-look-and-feel")
             }
+            .settingsRow(.resetAllAppearance)
             .confirmationDialog(
                 "Reset all Look and Feel settings?",
                 isPresented: $confirmsReset,

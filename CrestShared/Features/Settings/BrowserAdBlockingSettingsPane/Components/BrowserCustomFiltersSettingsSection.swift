@@ -36,6 +36,7 @@ struct BrowserCustomFiltersSettingsSection: View {
                 }
                 .accessibilityLabel("My Filters")
                 .accessibilityIdentifier("ad-blocking-my-filters")
+                .settingsRow(.customFilterRules)
             HStack {
                 if let saveError {
                     Text(saveError)
@@ -51,6 +52,7 @@ struct BrowserCustomFiltersSettingsSection: View {
                     .keyboardShortcut(.defaultAction)
             }
             .disabled(draft == nil)
+            .settingsRow(.customFilterRules)
         } header: {
             Text("My Filters")
         } footer: {

@@ -30,6 +30,7 @@ struct MobileSpaceSelectionSection: View {
                     }
                 }
             }
+            .settingsRow(.spaceOrder)
         } header: {
             Text("Spaces")
         }

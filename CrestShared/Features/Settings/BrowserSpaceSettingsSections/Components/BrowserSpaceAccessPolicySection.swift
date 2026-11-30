@@ -24,6 +24,7 @@ struct BrowserSpaceAccessPolicySection: View {
                 }
                 .disabled(isUpdating)
                 .accessibilityIdentifier("private-space-toggle")
+                .settingsRow(.spaceLock)
 
                 if isUpdating {
                     ProgressView("Updating Space protection…")

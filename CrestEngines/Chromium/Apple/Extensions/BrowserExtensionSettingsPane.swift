@@ -14,20 +14,30 @@ struct BrowserExtensionSettingsPane: View {
     var body: some View {
         BrowserSettingsPane(.extensions) {
             if fixedSpaceID == nil {
-                Section {
-                    CrestSpaceMenuPicker(
-                        "Space", selection: $selectedSpaceID,
-                        spaces: CrestSpaceIdentity.list(browser.spaceModels))
+                BrowserSettingsSectionSlot(.extensionsSpace) {
+                    Section {
+                        CrestSpaceMenuPicker(
+                            "Space", selection: $selectedSpaceID,
+                            spaces: CrestSpaceIdentity.list(browser.spaceModels)
+                        )
+                        .settingsRow(.extensionsSpace)
+                    }
                 }
             }
             if let space, !spaceAccess.isLocked(space) {
-                BrowserExtensionsView(space: space, store: store).id(space.profileID)
+                BrowserSettingsSectionSlot(.installedExtensions) {
+                    BrowserExtensionsView(space: space, store: store).id(space.profileID)
+                }
             } else if let space {
-                BrowserSettingsPrivateSpaceAccessSection(
-                    space: space, accessController: spaceAccess,
-                    detail: "Unlock this Space to see its extensions.")
+                BrowserSettingsPaneNote {
+                    BrowserSettingsPrivateSpaceAccessSection(
+                        space: space, accessController: spaceAccess,
+                        detail: "Unlock this Space to see its extensions.")
+                }
             }
-            BrowserSpaceGroupSharingNote(browser: browser, spaceID: space?.id)
+            BrowserSettingsPaneNote {
+                BrowserSpaceGroupSharingNote(browser: browser, spaceID: space?.id)
+            }
         }
         .onAppear { if selectedSpaceID == nil { selectedSpaceID = browser.selectedSpaceID } }
         .onChange(of: browser.spaceModels.map(\.id)) {
@@ -55,11 +65,14 @@ struct BrowserExtensionsView: View {
             Section("Add extensions") {
                 HStack(spacing: 12) {
                     Button("Open Chrome Web Store") { run(.store) }
+                        .settingsRow(.openChromeWebStore)
                     Button("Chromium Extension Manager") { run(.manage) }
+                        .settingsRow(.chromiumExtensionManager)
                     Spacer(minLength: 0)
                     // Extension shortcuts are the engine's own bindings: Crest routes an
                     // unclaimed key equivalent to them but does not own their list.
                     Button("Shortcuts…") { run(.shortcuts) }
+                        .settingsRow(.extensionShortcuts)
                 }
             }
             if usesLiveSidebar { installedExtensions }

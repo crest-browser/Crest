@@ -11,11 +11,13 @@ struct BrowserQuickWindowSettingsSection: View {
                     Text(policy.title).tag(policy)
                 }
             }
+            .settingsRow(.quickWindowAutoArchive)
 
             Toggle(
                 "Remember the chosen Space for each site",
                 isOn: $remembersSpaceBySite
             )
+            .settingsRow(.quickWindowRemembersSpace)
         }
     }
 }

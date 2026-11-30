@@ -29,13 +29,17 @@ struct BrowserSpaceBrowsingSection: View {
     var body: some View {
         Section {
             searchPicker
+                .settingsRow(.spaceSearchProvider)
             suggestionsPicker
+                .settingsRow(.spaceSearchSuggestions)
             cleanupPolicyPicker
+                .settingsRow(.archiveCurrentTabs)
 
             Button("Archive Now") {
                 browser.cleanupCurrentTabs(in: space.id)
             }
             .disabled(currentPreferences.currentTabCleanup == .never)
+            .settingsRow(.archiveNow)
         } header: {
             Text("Browsing")
         } footer: {

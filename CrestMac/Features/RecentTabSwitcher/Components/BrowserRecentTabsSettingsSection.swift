@@ -8,6 +8,7 @@ struct BrowserRecentTabsSettingsSection: View {
     var body: some View {
         Section("Switching") {
             Toggle("Show recent tabs while switching", isOn: $preferences.showsRecentTabs)
+                .settingsRow(.showRecentTabs)
         }
     }
 }

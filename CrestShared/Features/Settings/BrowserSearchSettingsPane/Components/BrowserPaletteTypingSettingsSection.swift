@@ -15,14 +15,18 @@ struct BrowserPaletteTypingSettingsSection: View {
                 Text("Type a space after a word to search it.")
             }
             .accessibilityIdentifier("palette-prefers-sites")
+            .settingsRow(.paletteSitesBeforeSearch)
             Toggle("Complete addresses inline", isOn: $preferences.palette.completesInline)
                 .accessibilityIdentifier("palette-completes-inline")
+                .settingsRow(.paletteCompletesInline)
             Toggle("Learn from my choices", isOn: $preferences.palette.learnsChoices)
                 .accessibilityIdentifier("palette-learns-choices")
+                .settingsRow(.paletteLearnsChoices)
             Button("Clear Learned Choices…", role: .destructive) {
                 confirmsClearing = true
             }
             .accessibilityIdentifier("palette-clear-learned")
+            .settingsRow(.paletteClearLearned)
         } header: {
             Text("Typing")
         } footer: {

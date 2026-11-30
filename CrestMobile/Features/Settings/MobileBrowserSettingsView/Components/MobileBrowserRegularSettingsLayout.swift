@@ -8,13 +8,16 @@ struct MobileBrowserRegularSettingsLayout: View {
     @Binding var selection: BrowserSettingsDestination
     @Binding var searchText: String
     let dismiss: (() -> Void)?
+    /// Where a section row opens its page.
+    @State private var requestedTarget: BrowserSettingsTarget?
 
     var body: some View {
         NavigationSplitView {
             MobileBrowserSettingsDestinationList(
                 selection: $selection,
                 searchText: $searchText,
-                state: browser.core.state
+                requestedTarget: $requestedTarget,
+                browser: browser
             )
             .navigationTitle("Settings")
         } detail: {
@@ -28,6 +31,8 @@ struct MobileBrowserRegularSettingsLayout: View {
             .navigationTitle(Text(selection.title))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { MobileBrowserSettingsToolbar(dismiss: dismiss) }
+            .environment(\.browserSettingsTargetRequest, $requestedTarget)
+            .environment(\.browserSettingsOpeningTarget, requestedTarget)
         }
         .navigationSplitViewStyle(.balanced)
     }

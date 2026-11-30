@@ -35,6 +35,7 @@ struct BrowserLinkRoutingSection: View {
                 add(selectedSpaceID)
             }
             .buttonStyle(.bordered)
+            .settingsRow(.newRoute)
         } header: {
             Text("Routing")
         } footer: {

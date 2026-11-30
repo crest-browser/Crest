@@ -7,16 +7,70 @@
     "%@ group" : {
 
     },
+    "Add extensions" : {
+
+    },
     "Add to Group" : {
+
+    },
+    "address bar toolbar position layout" : {
+
+    },
+    "address field two lines one line site only accent outline editing copy URL" : {
+
+    },
+    "addresses autofill add address" : {
+
+    },
+    "ads trackers content blocking level strict balanced off customized" : {
+
+    },
+    "agent Spaces allowed" : {
+
+    },
+    "allow agents to use Crest AI MCP model context protocol coding agents automation Claude Codex Cursor" : {
+
+    },
+    "allowed agents remove" : {
 
     },
     "Always show group highlights" : {
 
     },
+    "app icon Dock alternate icon" : {
+
+    },
+    "appearance look and feel theme accent color transparency sidebar left right borderless full screen fullscreen interface" : {
+
+    },
     "Archive Tabs" : {
 
     },
+    "ask before quitting quit confirm" : {
+
+    },
+    "choose Space" : {
+
+    },
+    "Chromium Extension Manager" : {
+
+    },
+    "Chromium WebKit hybrid default browser engine recommended" : {
+
+    },
+    "clear browsing data history cache time range" : {
+
+    },
     "Collapses this group" : {
+
+    },
+    "command palette address bar layout top hit prefer open tabs match reasons results order sections blended also show reset order results shown" : {
+
+    },
+    "connect an agent command line terminal" : {
+
+    },
+    "connected agents sessions activity stop all disconnect" : {
 
     },
     "Convert to Folder" : {
@@ -25,10 +79,84 @@
     "Convert to Group" : {
 
     },
+    "cookies website data cache storage remove signed out" : {
+
+    },
+    "Crest Studio name icon emblem colors theme banner background sidebar pattern gradient accent profile identity intensity text color light dark automatic preview" : {
+
+    },
+    "default browser make Crest the default check again" : {
+
+    },
+    "default page zoom percentage scale" : {
+
+    },
+    "default search engine Google private windows suggestions Tab Space search providers search suggestions" : {
+
+    },
+    "Delete Space" : {
+
+    },
+    "delete Space remove" : {
+
+    },
+    "developer toolbar localhost local pages developer toolbar on local pages" : {
+
+    },
+    "diagnostics monitor pending records" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التشخيص المراقبة السجلات المعلقة"
+          }
+        }
+      }
+    },
+    "downloads folder save location ask where to save choose folder download location ask where to save each download" : {
+
+    },
+    "each Space history site permissions privacy" : {
+
+    },
     "Expands this group" : {
 
     },
+    "extensions add-ons Chrome Web Store install remove installed Chromium extension manager shortcuts permissions copies" : {
+
+    },
+    "external apps open in Space default links" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التطبيقات الخارجية فتح"
+          }
+        }
+      }
+    },
+    "feature flags experimental" : {
+
+    },
+    "feedback Reddit GitHub issues report roadmap support community" : {
+
+    },
+    "Filter lists" : {
+
+    },
+    "filter lists EasyList uBlock AdGuard cookie notices update now" : {
+
+    },
+    "floating sidebar allow allow floating sidebar" : {
+
+    },
     "Folder actions" : {
+
+    },
+    "folders" : {
+
+    },
+    "Group" : {
 
     },
     "Group actions" : {
@@ -40,10 +168,47 @@
     "Group Color…" : {
 
     },
+    "group crests Sub-Space" : {
+
+    },
     "Group Name" : {
 
     },
     "Groups" : {
+
+    },
+    "groups" : {
+
+    },
+    "history retention keep records archive downloads delete older records" : {
+
+    },
+    "hover preview tabs folders cards" : {
+
+    },
+    "iCloud CloudKit sync now pull from iCloud status account upload download errors sync with iCloud" : {
+
+    },
+    "import export backup portability data records another browser" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاستيراد التصدير النسخ الاحتياطي قابلية النقل البيانات السجلات"
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts" : {
+
+    },
+    "let agents run scripts in pages" : {
+
+    },
+    "lock Touch ID Face ID password private protect locks again background" : {
+
+    },
+    "more customization animation motion fine tuning" : {
 
     },
     "Move to Group" : {
@@ -52,7 +217,53 @@
     "Move to Saved Tabs as Folder" : {
 
     },
+    "my filters custom rules block element" : {
+
+    },
+    "name crest colors background appearance" : {
+
+    },
     "New Group" : {
+
+    },
+    "Open Chrome Web Store" : {
+
+    },
+    "passkeys system access" : {
+
+    },
+    "passwords autofill" : {
+
+    },
+    "passwords credentials autofill iCloud Keychain synchronization use Crest Passwords manage" : {
+
+    },
+    "payment cards credit card add card" : {
+
+    },
+    "Peek animation time" : {
+
+    },
+    "Peek cross-site links pinned saved open with modifier animation time open Peek with open cross-site links from pinned and saved tabs in Peek" : {
+
+    },
+    "pinned saved close resume restore root URL favicon unload unloading return click the favicon to return to the saved URL keep saved tabs after unloading" : {
+
+    },
+    "Pinned tabs" : {
+
+    },
+    "Quick Window auto-archive remember the chosen Space for each site" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "النافذة السريعة"
+          }
+        }
+      }
+    },
+    "recent tabs switcher switching Control-Tab show recent tabs while switching" : {
 
     },
     "Remove from Group" : {
@@ -61,16 +272,119 @@
     "Rename Group" : {
 
     },
+    "reset appearance defaults" : {
+
+    },
+    "routes routing rules sites open in Space new route" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التوجيه فتح"
+          }
+        }
+      }
+    },
+    "saved passwords search sort import export select add password never saved sites one-time codes authenticator two-factor" : {
+
+    },
+    "Scripts" : {
+
+    },
+    "search engine suggestions archive tabs cleanup archive now search with isolation independence" : {
+
+    },
+    "separate pinned tabs group" : {
+
+    },
+    "setup onboarding again" : {
+
+    },
+    "Shortcuts…" : {
+
+    },
     "Show group color borders" : {
 
     },
     "Show group tab counts" : {
 
     },
+    "sidebar widgets Now Playing media cards" : {
+
+    },
+    "site permissions camera microphone location notifications reset all" : {
+
+    },
+    "site searches providers shortcuts keywords YouTube Wikipedia scopes add provider restore defaults" : {
+
+    },
+    "sites allowlist exceptions turn on blocking" : {
+
+    },
+    "sites before search complete addresses inline autocomplete learn from my choices clear learned choices calculator paste and go" : {
+
+    },
+    "Space accent in command palette" : {
+
+    },
+    "Space icons sidebar dots" : {
+
+    },
+    "Spaces order reorder add Sub-Space" : {
+
+    },
+    "Spaces tabs history Crest Passwords cookies website data cookies and website data Spaces, tabs and history" : {
+
+    },
+    "spelling spell check check spelling typing text editing" : {
+
+    },
+    "Split View focus follows pointer mouse" : {
+
+    },
+    "startup when Crest opens launch restore start on new tab default Space" : {
+
+    },
+    "subscribe custom filter lists address URL add list" : {
+
+    },
+    "switch focus tabs opened from links Shift follow tabs moved to another Space move between Spaces open new tabs at position current folder Command-click middle-click open new tabs in the current folder" : {
+
+    },
+    "system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair" : {
+
+    },
+    "tab status badge replace icon audio" : {
+
+    },
+    "tabs pins corner radius spacing padding density pin layout balanced rows accent" : {
+
+    },
+    "Tidy organize sort open tabs into groups by topic Apple Intelligence offer Tidy for open tabs" : {
+
+    },
     "Tint Group Name" : {
 
     },
+    "translate pages automatically languages download offer translation translate to offer to translate pages translate automatically" : {
+
+    },
     "Ungroup" : {
+
+    },
+    "updates update channel check for updates automatically download install download and install updates automatically" : {
+
+    },
+    "version build bundle identifier" : {
+
+    },
+    "video floating PiP" : {
+
+    },
+    "websites rules site engine protected video DRM compatibility add website rule" : {
+
+    },
+    "what's new changelog release notes" : {
 
     },
     "·" : {
@@ -2259,9 +2573,6 @@
     "Ads and Trackers Options" : {
 
     },
-    "ads trackers content blocking filter lists subscribe EasyList uBlock AdGuard my filters custom rules block element cookie notices strict balanced" : {
-
-    },
     "ads trackers privacy protection" : {
       "localizations" : {
         "ar" : {
@@ -2320,9 +2631,6 @@
       }
     },
     "Agents" : {
-
-    },
-    "agents AI MCP model context protocol coding agents scripts automation Claude Codex Cursor command line terminal" : {
 
     },
     "Agents are turned off in Crest’s settings." : {
@@ -3395,9 +3703,6 @@
         }
       }
     },
-    "browser startup default Space typing spelling spell check text editing Picture in Picture video developer toolbar localhost local pages translation system permissions access camera microphone location notifications passkeys files folders downloads allow blocked repair new tab floating sidebar" : {
-
-    },
     "Browser window preview" : {
 
     },
@@ -3433,9 +3738,6 @@
 
     },
     "Camera & Microphone" : {
-
-    },
-    "camera microphone site access history cookies data website cache clear browsing" : {
 
     },
     "Cancel" : {
@@ -3837,9 +4139,6 @@
     },
     "Chromium" : {
       "comment" : "The name of a browser engine. Keep the product name as it is."
-    },
-    "Chromium WebKit hybrid default browser engine websites rules protected video DRM compatibility" : {
-
     },
     "Chromium without Google’s data collection. Smooth browsing and extensions." : {
 
@@ -5135,9 +5434,6 @@
           }
         }
       }
-    },
-    "crest studio name icon emblem colors theme banner background sidebar pattern gradient accent" : {
-
     },
     "Crest Studio step" : {
 
@@ -6629,13 +6925,7 @@
         }
       }
     },
-    "extensions add-ons Chrome Web Store install remove" : {
-
-    },
     "Extensions can’t be changed in a private window." : {
-
-    },
-    "extensions permissions Chromium Chrome Web Store install copies Spaces" : {
 
     },
     "extensions popup menu cycle pinned toolbar" : {
@@ -6645,6 +6935,7 @@
 
     },
     "external apps Quick Window Peek pinned saved routing open" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -6929,9 +7220,6 @@
           }
         }
       }
-    },
-    "focus switch new tabs follow move between Spaces Command-click middle-click Shift pinned saved close resume restore root URL favicon Split View focus follows mouse pointer sidebar widgets Now Playing media cards" : {
-
     },
     "Focus this card" : {
 
@@ -7533,6 +7821,7 @@
       }
     },
     "iCloud CloudKit account upload download conflict status monitor diagnostics pending records" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -7653,6 +7942,7 @@
       }
     },
     "import export backup portability data records" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ar" : {
           "stringUnit" : {
@@ -8350,9 +8640,6 @@
 
     },
     "Long press to choose a skin tone variation." : {
-
-    },
-    "look and feel theme accent color transparency page zoom percentage sidebar left right borderless window fullscreen layout interface animation motion page cards folder groups highlights counts borders preview density spacing padding scale icons space size fit automatic" : {
 
     },
     "Look for Other Browsers" : {
@@ -10130,9 +10417,6 @@
     "passwords credentials autofill iCloud Keychain import export" : {
 
     },
-    "passwords credentials autofill iCloud Keychain passkeys synchronization one-time codes authenticator two-factor addresses payment cards credit" : {
-
-    },
     "Passwords for sites without HTTPS come in, but Crest won’t fill them in." : {
 
     },
@@ -10843,9 +11127,6 @@
         }
       }
     },
-    "privacy lock Touch ID password private history retention archive downloads records content blocking ads trackers site permissions camera microphone location notifications" : {
-
-    },
     "Private" : {
       "localizations" : {
         "ar" : {
@@ -10894,9 +11175,6 @@
           }
         }
       }
-    },
-    "profile name identity icon color appearance theme search cleanup isolation reorder browsing archive independence folder intensity text color light dark automatic preview" : {
-
     },
     "Profiles and appearance" : {
       "localizations" : {
@@ -12579,13 +12857,7 @@
     "Search Engine" : {
 
     },
-    "search engine Google suggestions command palette address bar results order top hit blended sections complete addresses inline autocomplete learn choices clear site searches shortcuts Tab YouTube Wikipedia scopes calculator paste and go reasons" : {
-
-    },
     "Search engine names must be 64 characters or fewer." : {
-
-    },
-    "search engine suggestions archive tabs cleanup downloads folder save location delete Space" : {
 
     },
     "Search engine templates may only use the standard HTTPS port." : {
@@ -16345,9 +16617,6 @@
 
     },
     "Version %@ (%@)" : {
-
-    },
-    "version build updates changelog what's new feedback Reddit GitHub issues roadmap support community" : {
 
     },
     "Version, updates, and support" : {

@@ -5,6 +5,8 @@ struct MobileSpaceSettingsView: View {
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserSettingsSelectLiveSpace) private var liveSpaceSelection
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// A search result on its way to one of the page's sections.
+    @Environment(\.browserSettingsOpeningTarget) private var opening
     let browser: BrowserStore
     let spaceAccess: BrowserSpaceAccessController
     let dataDeleter: any BrowserSpaceDataDeleting
@@ -49,33 +51,41 @@ struct MobileSpaceSettingsView: View {
 
     private var compactSettings: some View {
         BrowserSettingsPane(.spaces) {
-            MobileSpaceSelectionSection(
-                browser: browser,
-                selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
-                addSubSpace: addSubSpace,
-                requestGroupChange: { pendingGroupChange = $0 },
-                requestDeletion: { pendingDeletion = $0 }
-            )
+            BrowserSettingsSectionSlot(.spaceList) {
+                MobileSpaceSelectionSection(
+                    browser: browser,
+                    selectedSpaceID: Binding(get: { editedSpaceID }, set: { selectEditedSpace($0) }),
+                    addSubSpace: addSubSpace,
+                    requestGroupChange: { pendingGroupChange = $0 },
+                    requestDeletion: { pendingDeletion = $0 }
+                )
+            }
 
             if let space, !browser.isPrivateBrowsing {
-                Section {
-                    groupCrestRow(for: space)
+                BrowserSettingsSectionSlot(.spaceGroup) {
+                    Section {
+                        groupCrestRow(for: space)
+                    }
                 }
             }
 
             if let space, canReveal(space) {
-                MobileSpaceCustomizationSection(
-                    space: space,
-                    editAppearance: { editingAppearanceSpace = space }
-                )
+                BrowserSettingsSectionSlot(.spaceCustomization) {
+                    MobileSpaceCustomizationSection(
+                        space: space,
+                        editAppearance: { editingAppearanceSpace = space }
+                    )
+                }
 
                 detailSections(for: space)
             } else if let space {
-                BrowserSettingsPrivateSpaceAccessSection(
-                    space: space,
-                    accessController: spaceAccess,
-                    detail: "Unlock this Space to see its settings."
-                )
+                BrowserSettingsPaneNote {
+                    BrowserSettingsPrivateSpaceAccessSection(
+                        space: space,
+                        accessController: spaceAccess,
+                        detail: "Unlock this Space to see its settings."
+                    )
+                }
             }
         }
     }
@@ -100,14 +110,14 @@ struct MobileSpaceSettingsView: View {
             if let space {
                 if canReveal(space) {
                     Group {
-                        switch editorSection.kind {
+                        switch shownEditorSection.kind {
                         case .appearance:
                             BrowserCrestForge(
                                 branding: browser.spaceBrandingBinding(in: space),
                                 symbol: browser.spaceSymbolBinding(in: space), step: $forgeStep,
                                 name: browser.spaceNameBinding(in: space))
                         case .settings:
-                            Form {
+                            BrowserSettingsPane(.spaces) {
                                 detailSections(for: space)
                             }
                         }
@@ -115,9 +125,11 @@ struct MobileSpaceSettingsView: View {
                     .id(space.id)
                 } else {
                     BrowserSettingsPane(.spaces) {
-                        BrowserSettingsPrivateSpaceAccessSection(
-                            space: space, accessController: spaceAccess,
-                            detail: "Unlock this Space to see its settings.")
+                        BrowserSettingsPaneNote {
+                            BrowserSettingsPrivateSpaceAccessSection(
+                                space: space, accessController: spaceAccess,
+                                detail: "Unlock this Space to see its settings.")
+                        }
                     }
                 }
             } else {
@@ -126,6 +138,15 @@ struct MobileSpaceSettingsView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(CrestBrandTheme.canvas)
+        // The half a search result opened stays shown once it arrives.
+        .onChange(of: shownEditorSection, initial: true) { _, half in editorSection = half }
+    }
+
+    /// The half of the editor to show: the one that draws the section a
+    /// search result is opening, chosen as the page draws so the other half
+    /// never starts looking for it, or else the one last picked.
+    private var shownEditorSection: BrowserSpaceEditorSection {
+        opening.flatMap { BrowserSpaceEditorSection.drawing($0.section) } ?? editorSection
     }
 
     /// The crests of `space`'s group, which pick the Space these settings
@@ -149,7 +170,7 @@ struct MobileSpaceSettingsView: View {
         selectEditedSpace(browser.selectedSpaceID)
     }
 
-    private func detailSections(for space: SpaceModel) -> some View {
+    private func detailSections(for space: SpaceModel) -> BrowserSpaceSettingsSections {
         BrowserSpaceSettingsSections(
             browser: browser,
             space: space,

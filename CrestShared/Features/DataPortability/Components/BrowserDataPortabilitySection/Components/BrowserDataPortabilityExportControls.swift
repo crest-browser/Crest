@@ -10,6 +10,7 @@ struct BrowserDataPortabilityExportControls: View {
             }
             .disabled(model.preparingFormat != nil)
             .accessibilityIdentifier("export-browser-data")
+            .settingsRow(.exportBrowserData)
         } else {
             Text("Unlock these Spaces to export their tabs and history.")
                 .foregroundStyle(.secondary)
@@ -26,6 +27,7 @@ struct BrowserDataPortabilityExportControls: View {
             model.beginImport()
         }
         .accessibilityIdentifier("import-browser-data")
+        .settingsRow(.importBrowserData)
 
         if model.lockedSpaces.isEmpty {
             Button("Export Bookmarks as HTML…") {
@@ -33,6 +35,7 @@ struct BrowserDataPortabilityExportControls: View {
             }
             .disabled(model.preparingFormat != nil)
             .accessibilityIdentifier("export-bookmarks-html")
+            .settingsRow(.exportBookmarks)
         }
     }
 }

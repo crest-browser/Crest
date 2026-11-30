@@ -16,6 +16,8 @@ struct BrowserAutofillSettingsPane: View {
     var importFromAnotherBrowser: (() -> Void)?
 
     @State private var kind = BrowserAutofillKind.passwords
+    /// A search result on its way to one of the page's sections.
+    @Environment(\.browserSettingsOpeningTarget) private var opening
     @State private var pickedSpaceID: UUID?
 
     init(
@@ -45,11 +47,20 @@ struct BrowserAutofillSettingsPane: View {
                     kind = .passwords
                 }
             }
+            // The kind a search result opened stays shown once it arrives.
+            .onChange(of: shownKind, initial: true) { _, shown in kind = shown }
+    }
+
+    /// The kind to show: the one that draws the section a search result is
+    /// opening, chosen as the page draws so no other kind looks for it, or
+    /// else the one last picked.
+    private var shownKind: BrowserAutofillKind {
+        opening.flatMap { BrowserAutofillKind.drawing($0.section) } ?? kind
     }
 
     @ViewBuilder
     private var content: some View {
-        switch kind.id {
+        switch shownKind.id {
         case BrowserAutofillKind.addresses.id:
             BrowserAddressSettingsPane(browser: browser) { header }
         case BrowserAutofillKind.cards.id:
@@ -71,15 +82,18 @@ struct BrowserAutofillSettingsPane: View {
                 String(localized: $0.title)
             }
             .accessibilityIdentifier("autofill-kind")
-            if kind.isPerSpace {
-                CrestSpaceMenuPicker(
-                    "Space",
-                    selection: $pickedSpaceID,
-                    spaces: CrestSpaceIdentity.list(browser.spaceModels)
-                )
+            if shownKind.isPerSpace {
+                BrowserSettingsSectionSlot(.passwordsSpace) {
+                    CrestSpaceMenuPicker(
+                        "Space",
+                        selection: $pickedSpaceID,
+                        spaces: CrestSpaceIdentity.list(browser.spaceModels)
+                    )
+                    .settingsRow(.passwordsSpace)
+                }
             }
         } footer: {
-            if !kind.isPerSpace {
+            if !shownKind.isPerSpace {
                 CrestFormFootnote("Shared with all Spaces.")
             }
         }

@@ -15,6 +15,7 @@ struct BrowserDataRetentionSettingsSection: View {
                     }
                 }
                 .accessibilityIdentifier(category.accessibilityIdentifier)
+                .settingsRow(.keeping(category))
             }
         } header: {
             Text("Keep")

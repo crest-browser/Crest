@@ -22,6 +22,7 @@ struct BrowserClearBrowsingDataSection: View {
                     Text(range.title).tag(range)
                 }
             }
+            .settingsRow(.clearingTimeRange)
             ForEach(BrowsingDataCategory.all, id: \.self) { category in
                 Toggle(isOn: chosen(category)) {
                     Text(category.title)
@@ -29,6 +30,7 @@ struct BrowserClearBrowsingDataSection: View {
                         Text(detail)
                     }
                 }
+                .settingsRow(.clearing(category))
             }
             HStack {
                 Label(outcome?.title ?? "Cleared", systemImage: outcome?.symbol ?? "checkmark")
@@ -40,6 +42,7 @@ struct BrowserClearBrowsingDataSection: View {
                 Button("Clear…", role: .destructive) { confirmsClear = true }
                     .disabled(categories.isEmpty || isClearing)
             }
+            .settingsRow(.clearBrowsingData)
         }
         .confirmationDialog(
             "Clear browsing data in “\(space.settings.name)”?", isPresented: $confirmsClear, titleVisibility: .visible

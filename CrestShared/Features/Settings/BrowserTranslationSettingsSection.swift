@@ -25,9 +25,11 @@ struct BrowserTranslationSettingsSection: View {
     var body: some View {
         Section("Translation") {
             Toggle("Offer to translate pages", isOn: $preferences.offersTranslation)
+                .settingsRow(.offerTranslation)
             if BrowserPageTranslation.canTranslateAutomatically {
                 Toggle("Translate automatically", isOn: $preferences.automaticallyTranslates)
                     .accessibilityIdentifier("automatic-translation-toggle")
+                    .settingsRow(.translateAutomatically)
             }
         }
         if automaticallyTranslates {
@@ -77,14 +79,17 @@ struct BrowserTranslationSettingsSection: View {
         }
         .disabled(catalog.isRefreshing)
         .accessibilityIdentifier("refresh-translation-languages")
+        .settingsRow(.refreshTranslationLanguages)
         #if os(macOS)
             Button("Download Languages…") {
                 openLanguages(URL(string: "x-apple.systempreferences:com.apple.Localization-Settings.extension")!)
             }
+            .settingsRow(.downloadTranslationLanguages)
         #else
             Button("Open Translate…") {
                 openLanguages(URL(string: "translate://")!)
             }
+            .settingsRow(.openTranslate)
         #endif
     }
 

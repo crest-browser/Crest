@@ -21,6 +21,7 @@ struct MobileSpaceCustomizationSection: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier(BrowserMobileAccessibilityID.spaceCustomize)
+            .settingsRow(.editSpaceAppearance)
         }
     }
 

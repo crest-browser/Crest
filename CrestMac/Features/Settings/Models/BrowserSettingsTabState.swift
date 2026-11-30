@@ -18,7 +18,14 @@ final class BrowserSettingsTabState {
     var draggedSpaceID: UUID?
     let sidebarScroll = BrowserNativeScrollState()
     private(set) var consumedRouteRevision = 0
-    var requestedSection: BrowserSettingsDestinationRequest.Section?
+    /// Where the shown page opens: a search result's section, or a route's.
+    var requestedTarget: BrowserSettingsTarget? {
+        didSet { requestRevision += 1 }
+    }
+    /// Counts every request, even one for the same section as the last, so a
+    /// page whose reveal is cut short can tell whether the request is still
+    /// the one it was revealing or one another page has taken since.
+    @ObservationIgnored private(set) var requestRevision = 0
     var pictureInPicturePreviewSpace: BrowserSpaceRuntimeAssignment?
     @ObservationIgnored private var scrollStates: [String: BrowserNativeScrollState] = [:]
     @ObservationIgnored private var shortcuts: BrowserShortcutSettingsModel?
@@ -57,7 +64,7 @@ final class BrowserSettingsTabState {
         guard revision > consumedRouteRevision else { return }
         consumedRouteRevision = revision
         if let searchText { navigation.searchText = searchText }
-        requestedSection = nil
+        requestedTarget = nil
         pictureInPicturePreviewSpace = nil
         request.apply(to: self, spaceID: spaceID)
     }

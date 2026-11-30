@@ -11,16 +11,17 @@ struct BrowserAgentsSettingsPane: View {
     /// An agent Crest knows how to connect, with the line that adds Crest to
     /// it.
     private struct Setup: Identifiable {
-        let name: LocalizedStringKey
+        /// The row that names the agent the setup is for.
+        let row: BrowserSettingsRow
         let line: (String) -> String
 
         var id: String { line("") }
 
         static var all: [Self] {
             [
-                Self(name: "Claude Code") { "claude mcp add --transport stdio crest -- \"\($0)\" mcp" },
-                Self(name: "Codex") { "codex mcp add crest -- \"\($0)\" mcp" },
-                Self(name: "Other agents") {
+                Self(row: .claudeCodeSetup) { "claude mcp add --transport stdio crest -- \"\($0)\" mcp" },
+                Self(row: .codexSetup) { "codex mcp add crest -- \"\($0)\" mcp" },
+                Self(row: .otherAgentsSetup) {
                     #"{ "mcpServers": { "crest": { "command": "\#($0)", "args": ["mcp"] } } }"#
                 },
             ]
@@ -62,71 +63,89 @@ struct BrowserAgentsSettingsPane: View {
 
     var body: some View {
         BrowserSettingsPane(.agents) {
-            Section {
-                Toggle("Allow agents to use Crest", isOn: isOn)
-                    .accessibilityIdentifier("agents-enabled")
-            } footer: {
-                CrestFormFootnote(
-                    "Coding agents on this Mac can read and act on tabs and history in the Spaces you choose, and open windows. Crest asks before each new agent connects."
-                )
-            }
-            if preferences.isOn { connection }
-            Section {
-                ForEach(spaces) { space in
-                    Toggle(isOn: allows(space)) {
-                        BrowserSpaceIdentityLabel(space: space)
-                    }
-                }
-            } header: {
-                Text("Spaces")
-            } footer: {
-                CrestFormFootnote(
-                    "Agents can open a private window but never reach into one, and see only the name of a locked Space."
-                )
-            }
-            .disabled(!preferences.isOn)
-            Section {
-                Toggle("Let agents run scripts in pages", isOn: runsScripts)
-            } footer: {
-                CrestFormFootnote("Scripts run with the page’s own access to the site.")
-            }
-            .disabled(!preferences.isOn)
-            if !core.state.agentSessions.isEmpty {
+            BrowserSettingsSectionSlot(.agentAccess) {
                 Section {
-                    ForEach(core.state.agentSessions, id: \.sessionID) { session in
-                        BrowserAgentRow(name: session.name, detail: nil, color: session.color ?? .agentDefault) {
-                            Button("Disconnect") { send(EndAgentSession(sessionID: session.sessionID)) }
-                        }
-                        ForEach(
-                            Array(session.activity.suffix(Self.shownActivity).reversed().enumerated()), id: \.offset
-                        ) {
-                            _, activity in
-                            BrowserAgentActivityRow(activity: activity)
-                        }
-                    }
-                    Button("Stop All Agents") { send(StopAllAgents()) }
-                } header: {
-                    Text("Connected")
+                    Toggle("Allow agents to use Crest", isOn: isOn)
+                        .accessibilityIdentifier("agents-enabled")
+                        .settingsRow(.allowAgents)
                 } footer: {
                     CrestFormFootnote(
-                        "Stopping every agent disconnects it and keeps it out of the tabs it used until Crest quits.")
+                        "Coding agents on this Mac can read and act on tabs and history in the Spaces you choose, and open windows. Crest asks before each new agent connects."
+                    )
                 }
             }
-            Section {
-                if preferences.agents.isEmpty {
-                    Text("No agents yet").foregroundStyle(.secondary)
+            BrowserSettingsSectionSlot(.agentConnection) {
+                if preferences.isOn { connection }
+            }
+            BrowserSettingsSectionSlot(.agentSpaces) {
+                Section {
+                    ForEach(spaces) { space in
+                        Toggle(isOn: allows(space)) {
+                            BrowserSpaceIdentityLabel(space: space)
+                        }
+                    }
+                } header: {
+                    Text("Spaces")
+                } footer: {
+                    CrestFormFootnote(
+                        "Agents can open a private window but never reach into one, and see only the name of a locked Space."
+                    )
                 }
-                ForEach(Array(preferences.agents.enumerated()), id: \.offset) { _, agent in
-                    BrowserAgentRow(name: agent.name, detail: Self.detail(of: agent.identity), color: nil) {
-                        Button("Forget") { send(ForgetAgent(identity: agent.identity)) }
+                .disabled(!preferences.isOn)
+            }
+            BrowserSettingsSectionSlot(.agentScripts) {
+                Section {
+                    Toggle("Let agents run scripts in pages", isOn: runsScripts)
+                        .settingsRow(.agentsRunScripts)
+                } footer: {
+                    CrestFormFootnote("Scripts run with the page’s own access to the site.")
+                }
+                .disabled(!preferences.isOn)
+            }
+            BrowserSettingsSectionSlot(.agentSessions) {
+                if !core.state.agentSessions.isEmpty {
+                    Section {
+                        ForEach(core.state.agentSessions, id: \.sessionID) { session in
+                            BrowserAgentRow(name: session.name, detail: nil, color: session.color ?? .agentDefault) {
+                                Button("Disconnect") { send(EndAgentSession(sessionID: session.sessionID)) }
+                            }
+                            ForEach(
+                                Array(session.activity.suffix(Self.shownActivity).reversed().enumerated()), id: \.offset
+                            ) {
+                                _, activity in
+                                BrowserAgentActivityRow(activity: activity)
+                            }
+                        }
+                        Button("Stop All Agents") { send(StopAllAgents()) }
+                            .settingsRow(.stopAllAgents)
+                    } header: {
+                        Text("Connected")
+                    } footer: {
+                        CrestFormFootnote(
+                            "Stopping every agent disconnects it and keeps it out of the tabs it used until Crest quits."
+                        )
                     }
                 }
-            } header: {
-                Text("Allowed agents")
-            } footer: {
-                CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
             }
-            if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
+            BrowserSettingsSectionSlot(.allowedAgents) {
+                Section {
+                    if preferences.agents.isEmpty {
+                        Text("No agents yet").foregroundStyle(.secondary)
+                    }
+                    ForEach(Array(preferences.agents.enumerated()), id: \.offset) { _, agent in
+                        BrowserAgentRow(name: agent.name, detail: Self.detail(of: agent.identity), color: nil) {
+                            Button("Forget") { send(ForgetAgent(identity: agent.identity)) }
+                        }
+                    }
+                } header: {
+                    Text("Allowed agents")
+                } footer: {
+                    CrestFormFootnote("Forgetting an agent disconnects it. Crest asks again the next time it connects.")
+                }
+            }
+            BrowserSettingsPaneNote {
+                if let failure { Text(failure).foregroundStyle(CrestColor.danger) }
+            }
         }
     }
 
@@ -140,12 +159,15 @@ struct BrowserAgentsSettingsPane: View {
                 Text(failure.message).foregroundStyle(CrestColor.danger)
             } else {
                 ForEach(Setup.all) { setup in
-                    LabeledContent(setup.name) {
+                    LabeledContent {
                         Button("Copy Setup") {
                             NSPasteboard.general.clearContents()
                             NSPasteboard.general.setString(setup.line(helper), forType: .string)
                         }
+                    } label: {
+                        Text(setup.row.title)
                     }
+                    .settingsRow(setup.row)
                 }
             }
         } header: {

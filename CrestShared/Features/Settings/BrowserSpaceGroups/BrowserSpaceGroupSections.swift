@@ -33,6 +33,7 @@ struct BrowserSpaceGroupPinnedTabsSection: View {
                         set: { browser.setSeparatePinnedTabs($0, in: space.id) })
                 )
                 .accessibilityIdentifier("space-separate-pinned-tabs")
+                .settingsRow(.separatePinnedTabs)
             } footer: {
                 Text(footnote).crestFormFootnote()
             }

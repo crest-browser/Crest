@@ -62,7 +62,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                 .fixedSize()
                 .accessibilityIdentifier("appearance-mode")
             }
-            .browserAppearanceSetting(.appearanceMode)
+            .settingsRow(.appearanceMode)
 
             CrestSettingSlider(
                 "Dim Space colors in dark",
@@ -70,7 +70,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                 readout: .percent(zero: "Off", full: "Full"),
                 identifier: "dark-space-dimming"
             )
-            .browserAppearanceSetting(.darkSpaceDimming)
+            .settingsRow(.darkSpaceDimming)
 
             BrowserSpacePageMotionRow(motion: motion)
 
@@ -83,7 +83,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                 onEditingChanged: { _ in SidebarRevealWidthPreview.shared.adjusted() }
             )
             .onChange(of: appearance.sidebarRevealWidth) { SidebarRevealWidthPreview.shared.adjusted() }
-            .browserAppearanceSetting(.sidebarRevealWidth)
+            .settingsRow(.sidebarRevealWidth)
 
             CrestSettingSlider(
                 "Sidebar hover delay",
@@ -92,7 +92,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                 readout: .milliseconds(zero: "Instant"),
                 identifier: "sidebar-reveal-delay"
             )
-            .browserAppearanceSetting(.sidebarRevealDelay)
+            .settingsRow(.sidebarRevealDelay)
 
             CrestSettingSlider(
                 "Sidebar slide time",
@@ -101,7 +101,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                 readout: .milliseconds(zero: "Snap"),
                 identifier: "sidebar-slide-time"
             )
-            .browserAppearanceSetting(.sidebarSlideDuration)
+            .settingsRow(.sidebarSlideDuration)
 
             CrestSettingRow(
                 "Show sidebar on hover in full screen",
@@ -111,7 +111,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                     .labelsHidden()
                     .accessibilityIdentifier("sidebar-fullscreen-reveal")
             }
-            .browserAppearanceSetting(.fullScreenSidebarReveal)
+            .settingsRow(.fullScreenSidebarReveal)
 
             CrestSettingRow(
                 "Show sidebar when switching Spaces with shortcuts",
@@ -121,7 +121,7 @@ struct BrowserPlatformAppearanceSettingsSection: View {
                     .labelsHidden()
                     .accessibilityIdentifier("sidebar-space-shortcut-reveal")
             }
-            .browserAppearanceSetting(.spaceShortcutSidebarReveal)
+            .settingsRow(.spaceShortcutSidebarReveal)
         }
     }
 }

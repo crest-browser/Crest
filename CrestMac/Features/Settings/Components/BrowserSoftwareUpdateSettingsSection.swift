@@ -14,6 +14,7 @@ struct BrowserSoftwareUpdateSettingsSection: View {
                     set: softwareUpdates.setAutomaticallyChecksForUpdates
                 )
             )
+            .settingsRow(.checkForUpdatesAutomatically)
 
             Toggle(
                 "Download and install updates automatically",
@@ -23,6 +24,7 @@ struct BrowserSoftwareUpdateSettingsSection: View {
                 )
             )
             .disabled(!softwareUpdates.automaticallyChecksForUpdates)
+            .settingsRow(.installUpdatesAutomatically)
 
             Picker(
                 "Update channel",
@@ -35,6 +37,7 @@ struct BrowserSoftwareUpdateSettingsSection: View {
                     Text(channel.title).tag(channel)
                 }
             }
+            .settingsRow(.updateChannel)
 
             if softwareUpdates.model.phase == .idle {
                 HStack {
@@ -44,6 +47,7 @@ struct BrowserSoftwareUpdateSettingsSection: View {
                     }
                     .disabled(!softwareUpdates.isEnabled)
                 }
+                .settingsRow(.checkForUpdates)
             } else {
                 BrowserSoftwareUpdateStatusRow(model: softwareUpdates.model)
                 BrowserSoftwareUpdateActions(model: softwareUpdates.model, confirmsWithReturn: false)

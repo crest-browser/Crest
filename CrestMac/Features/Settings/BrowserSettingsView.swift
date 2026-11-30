@@ -52,7 +52,7 @@ struct BrowserSettingsView: View {
             // The page stays built while its Space is off screen, as a webpage
             // does, so switching to this Space doesn't rebuild the form.
             page
-                .id(tabState.navigation.selection)
+                .id(tabState.navigation.selection.page)
                 .frame(minWidth: 320, maxWidth: .infinity, maxHeight: .infinity)
         }
         .ignoresSafeArea(.container, edges: .top)
@@ -60,6 +60,7 @@ struct BrowserSettingsView: View {
         .tint(CrestBrandTheme.accent)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .environment(\.browserSettingsTabState, tabState)
+        .environment(\.browserSettingsOpeningTarget, tabState.requestedTarget)
         .environment(\.browserSettingsIsTab, true)
         .environment(\.browserSettingsUsesLiveSidebar, usesLiveSidebar)
         .environment(\.browserSettingsOpenSpace, openSpaceAction)
@@ -86,7 +87,7 @@ struct BrowserSettingsView: View {
             )
         }
         .onChange(of: browser.spaceModels.map(\.id)) { _, ids in
-            if case .space(let id) = tabState.navigation.selection, !ids.contains(id) {
+            if case .space(let id) = tabState.navigation.selection.page, !ids.contains(id) {
                 tabState.navigation.selection = .destination(.general)
             }
         }
@@ -94,7 +95,7 @@ struct BrowserSettingsView: View {
 
     @ViewBuilder
     private var page: some View {
-        switch tabState.navigation.selection {
+        switch tabState.navigation.selection.page {
         case .destination(let destination):
             BrowserSettingsDestinationPage(
                 destination: destination,
@@ -116,6 +117,9 @@ struct BrowserSettingsView: View {
                     addSubSpace: addSubSpace
                 )
             }
+        case .section, .spaceSection:
+            // A selection's page is always a settings page or a Space.
+            EmptyView()
         }
     }
 
@@ -156,12 +160,19 @@ struct BrowserSettingsView: View {
             let selected = BrowserSettingsSpaceSelectionAction(browser: browser, spaceAccess: spaceAccess)
                 .select(id, matching: tabAssignment)
         else {
-            // A locked Space asks to be unlocked in the window first.
+            // A locked Space asks to be unlocked in the window first. The
+            // section it was asked for goes with this attempt, so this page
+            // doesn't open at it instead.
+            tabState.requestedTarget = nil
             if spaceAccess.isLocked(space) { browser.selectSpace(id) }
             return
         }
+        // The Space's own Settings tab opens the page at the section a search
+        // result asked this one for.
+        let target = tabState.requestedTarget
+        tabState.requestedTarget = nil
         spaceSettingsPresentation.present(
-            BrowserSettingsSpaceRequest(tab: tab, intent: intent),
+            BrowserSettingsSpaceRequest(tab: tab, intent: intent, target: target),
             assignment: BrowserSpaceRuntimeAssignment(spaceID: selected.spaceID, profileID: selected.profileID),
             searchText: tabState.navigation.searchText
         )

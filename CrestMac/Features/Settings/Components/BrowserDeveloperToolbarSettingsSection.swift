@@ -7,6 +7,7 @@ struct BrowserDeveloperToolbarSettingsSection: View {
         Section {
             Toggle("Developer toolbar on local pages", isOn: $preferences.automaticallyShowsDeveloperToolbar)
                 .accessibilityIdentifier("automatic-developer-toolbar-toggle")
+                .settingsRow(.developerToolbarOnLocalPages)
         } header: {
             Text("Developer")
         } footer: {

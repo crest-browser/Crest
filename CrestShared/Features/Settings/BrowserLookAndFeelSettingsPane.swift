@@ -9,7 +9,6 @@ struct BrowserLookAndFeelSettingsPane: View {
     let browser: BrowserStore
     var space: BrowserSpaceAppearance? = nil
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
-    @State private var showsMore = false
 
     var body: some View {
         if usesLiveSidebar {
@@ -46,41 +45,73 @@ struct BrowserLookAndFeelSettingsPane: View {
 
     private func form(showsInlinePreviews: Bool) -> some View {
         BrowserSettingsPane(.lookAndFeel) {
-            BrowserPlatformAddressBarSettingsSection()
-            Group {
-                BrowserSpaceIconsAppearanceGroup()
-                groups(showsInlinePreviews: showsInlinePreviews)
+            // The phone and tablet keep the address where their layout puts
+            // it, so only the Mac offers to move it.
+            #if os(macOS)
+                BrowserSettingsSectionSlot(.addressBar) { BrowserPlatformAddressBarSettingsSection() }
+            #endif
+            groups(.page, showsInlinePreviews: showsInlinePreviews)
+            BrowserSettingsSectionSlot(.appIcon) { BrowserPlatformAppIconSettingsSection() }
+            BrowserSettingsDisclosureRegion(.moreCustomization, under: .moreCustomization) { isExpanded in
+                BrowserMoreCustomizationHeader(isExpanded: isExpanded)
+            } content: {
+                groups(.inside(.moreCustomization), showsInlinePreviews: showsInlinePreviews)
             }
-            .environment(\.browserAppearanceSettingFilter, .page)
-            BrowserPlatformAppIconSettingsSection()
-            BrowserMoreCustomizationHeader(isExpanded: $showsMore)
-            if showsMore {
-                Group {
-                    BrowserSpaceIconsAppearanceGroup()
-                    groups(showsInlinePreviews: showsInlinePreviews)
-                }
-                .environment(\.browserAppearanceSettingFilter, .more)
-            }
-            BrowserPlatformLookAndFeelResetSection()
+            BrowserSettingsSectionSlot(.resetAppearance) { BrowserPlatformLookAndFeelResetSection() }
         }
     }
 
     /// Every group whose rows may wait in More Customization, each showing
-    /// the rows its part of the page keeps.
-    @ViewBuilder private func groups(showsInlinePreviews: Bool) -> some View {
-        BrowserPlatformAppearanceSettingsSection(space: space, showsPreview: showsInlinePreviews)
-        if !usesLiveSidebar {
-            BrowserDefaultPageZoomSettingsSection(
-                preferences: .shared, space: space, showsPreview: showsInlinePreviews)
-        }
-        BrowserTabAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-        BrowserTabStatusAppearanceGroup()
-        BrowserAddressAppearanceGroup(space: space, showsPreview: showsInlinePreviews, links: browser.linkPreferences)
-        BrowserFolderAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
-        BrowserGroupAppearanceGroup()
-        BrowserHoverPreviewAppearanceGroup()
-        if usesLiveSidebar {
-            BrowserDefaultPageZoomSettingsSection(preferences: .shared, space: space, showsPreview: false)
+    /// the rows `filter`'s part of the page keeps, which the page or the
+    /// region around it sets. A search result scrolls to whichever copy of a
+    /// group holds the row it found.
+    private func groups(
+        _ filter: BrowserSettingsRowFilter, showsInlinePreviews: Bool
+    ) -> BrowserSettingsSectionList<some View> {
+        BrowserSettingsSectionList {
+            // A group with no rows for this part of the page stays out of the
+            // form here, as an empty section would add a gap. On the page
+            // itself, where search results scroll to them, both always show.
+            if BrowserSpaceIconsAppearanceGroup.hasRows(in: filter) {
+                BrowserSettingsSectionSlot(.spaceIcons) {
+                    BrowserSpaceIconsAppearanceGroup()
+                }
+            }
+            BrowserSettingsSectionSlot(.windowAppearance) {
+                BrowserPlatformAppearanceSettingsSection(space: space, showsPreview: showsInlinePreviews)
+            }
+            if !usesLiveSidebar, BrowserDefaultPageZoomSettingsSection.hasRows(in: filter) {
+                BrowserSettingsSectionSlot(.pageZoom) {
+                    BrowserDefaultPageZoomSettingsSection(
+                        preferences: .shared, space: space, showsPreview: showsInlinePreviews
+                    )
+                }
+            }
+            BrowserSettingsSectionSlot(.tabAppearance) {
+                BrowserTabAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
+            }
+            BrowserSettingsSectionSlot(.tabStatus) {
+                BrowserTabStatusAppearanceGroup()
+            }
+            BrowserSettingsSectionSlot(.addressAppearance) {
+                BrowserAddressAppearanceGroup(
+                    space: space, showsPreview: showsInlinePreviews, links: browser.linkPreferences
+                )
+            }
+            BrowserSettingsSectionSlot(.folderAppearance) {
+                BrowserFolderAppearanceGroup(space: space, showsPreview: showsInlinePreviews)
+            }
+            BrowserSettingsSectionSlot(.groupAppearance) {
+                BrowserGroupAppearanceGroup()
+            }
+            BrowserSettingsSectionSlot(.hoverPreviews) {
+                BrowserHoverPreviewAppearanceGroup()
+            }
+            if usesLiveSidebar, BrowserDefaultPageZoomSettingsSection.hasRows(in: filter) {
+                BrowserSettingsSectionSlot(.pageZoom) {
+                    BrowserDefaultPageZoomSettingsSection(preferences: .shared, space: space, showsPreview: false)
+                }
+            }
         }
     }
 }

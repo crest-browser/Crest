@@ -11,6 +11,7 @@ struct BrowserPrivacySpaceSection: View {
                 selection: $selectedSpaceID,
                 spaces: CrestSpaceIdentity.list(spaces)
             )
+            .settingsRow(.privacySpace)
         }
     }
 }

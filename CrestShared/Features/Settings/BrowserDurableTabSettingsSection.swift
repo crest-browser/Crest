@@ -7,15 +7,19 @@ struct BrowserDurableTabSettingsSection: View {
         Section("Pinned and saved tabs") {
             closePicker("Pinned tabs after closing", selection: $preferences.pinnedTabClosePolicy)
                 .accessibilityIdentifier("pinned-tab-close-policy")
+                .settingsRow(.pinnedTabsAfterClosing)
             closePicker("Saved tabs after closing", selection: $preferences.savedTabClosePolicy)
                 .accessibilityIdentifier("saved-tab-close-policy")
+                .settingsRow(.savedTabsAfterClosing)
             Toggle("Keep saved tabs after unloading", isOn: $preferences.unloadedSavedTabsStay)
                 .accessibilityIdentifier("saved-tab-unload-keeps-tab")
+                .settingsRow(.keepSavedTabsAfterUnloading)
             #if os(macOS)
                 Toggle(
                     "Click the favicon to return to the saved URL", isOn: $preferences.returnsToSavedURLOnFaviconClick
                 )
                 .accessibilityIdentifier("saved-tab-favicon-root-return")
+                .settingsRow(.faviconReturnsToSavedURL)
             #endif
         }
     }

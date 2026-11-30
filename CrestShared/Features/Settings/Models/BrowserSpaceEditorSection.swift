@@ -12,8 +12,11 @@ struct BrowserSpaceEditorSection: Hashable, Identifiable, Sendable {
 
     // MARK: - Static Variables
 
-    static let appearance = BrowserSpaceEditorSection(kind: .appearance, name: "appearance", title: "Appearance")
-    static let settings = BrowserSpaceEditorSection(kind: .settings, name: "settings", title: "Details")
+    static let appearance = BrowserSpaceEditorSection(
+        kind: .appearance, name: "appearance", title: "Appearance", sections: [.crestStudio])
+    static let settings = BrowserSpaceEditorSection(
+        kind: .settings, name: "settings", title: "Details",
+        sections: [.spaceBrowsing, .spaceSeparatePinnedTabs, .spaceLock, .spaceDownloads, .spaceDeletion])
 
     /// Every half, in the picker's order.
     static let all: [BrowserSpaceEditorSection] = [appearance, settings]
@@ -24,14 +27,26 @@ struct BrowserSpaceEditorSection: Hashable, Identifiable, Sendable {
     let name: String
     let title: LocalizedStringResource
 
+    /// The settings sections the half draws, so a search result for one of
+    /// them opens this half.
+    let sections: [BrowserSettingsSection]
+
     var id: String { name }
 
     // MARK: - Initializers
 
-    private init(kind: Kinds, name: String, title: LocalizedStringResource) {
+    private init(kind: Kinds, name: String, title: LocalizedStringResource, sections: [BrowserSettingsSection]) {
         self.kind = kind
         self.name = name
         self.title = title
+        self.sections = sections
+    }
+
+    // MARK: - Actions - Lookup
+
+    /// The half that draws `section`, or nil for a section drawn above both.
+    static func drawing(_ section: BrowserSettingsSection) -> BrowserSpaceEditorSection? {
+        all.first { $0.sections.contains(section) }
     }
 
     // MARK: - Actions - Identity

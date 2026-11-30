@@ -14,6 +14,7 @@ struct BrowserTidySettingsSection: View {
             Toggle("Offer Tidy for open tabs", isOn: $tidying.isOn)
                 .disabled(!TabTidying.isModelAvailable && !tidying.isOn)
                 .accessibilityIdentifier("offer-tab-tidying-toggle")
+                .settingsRow(.offerTidy)
         } header: {
             Text("Tidy")
         } footer: {

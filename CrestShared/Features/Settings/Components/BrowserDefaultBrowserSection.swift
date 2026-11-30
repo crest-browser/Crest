@@ -30,6 +30,7 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
                         checkAgainButton
                     }
                 }
+                .settingsRow(.defaultBrowser)
             #else
                 HStack(spacing: CrestSpacing.small) {
                     Text("Default browser")
@@ -38,7 +39,10 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
                     checkAgainButton
                 }
                 .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+                .settingsRow(.defaultBrowser)
+                // The action is the same row's, on a line of its own.
                 actions
+                    .settingsRow(.defaultBrowser)
             #endif
         } header: {
             header

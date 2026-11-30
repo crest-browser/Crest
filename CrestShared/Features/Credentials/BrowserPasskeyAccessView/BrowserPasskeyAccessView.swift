@@ -42,6 +42,7 @@ struct BrowserPasskeyAccessView: View {
                     Task { await access.requestAccess() }
                 }
                 .accessibilityIdentifier("request-passkey-access")
+                .settingsRow(.allowPasskeys)
             }
 
             Text("Passkeys can appear in every Space.")

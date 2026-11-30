@@ -43,6 +43,7 @@ struct BrowserPlatformAddressBarSettingsSection: View {
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("address-bar-placement")
+            .settingsRow(.addressBarPlacement)
         }
     }
 

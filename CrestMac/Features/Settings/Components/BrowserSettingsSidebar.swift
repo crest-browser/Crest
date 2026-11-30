@@ -47,6 +47,11 @@ struct BrowserSettingsSidebar: View {
         .onChange(of: navigation.query.isEmpty) { _, isEmpty in
             if !isEmpty { tabState.isArrangingSpaces = false }
         }
+        .onChange(of: navigation.query) {
+            // A chosen result the search no longer lists hands the highlight
+            // back to its page's row; the page stays where it is.
+            if !lists(navigation.selection) { tabState.navigation.selection = navigation.selection.page }
+        }
     }
 
     private var searchField: some View {
@@ -68,7 +73,64 @@ struct BrowserSettingsSidebar: View {
                 }
                 .settingsSidebarRow(.destination(destination), hovered: $hoveredItem, selection: selection)
                 .accessibilityIdentifier("settings-\(destination.name)")
+                ForEach(listedTargets(of: destination)) { target in
+                    sectionRow(
+                        target.section, item: .section(target, of: destination), on: Text(destination.navigationTitle)
+                    )
+                    .accessibilityIdentifier("settings-result-\(destination.name)-\(target.anchor)")
+                }
             }
+        }
+    }
+
+    // MARK: - Search results
+
+    /// The sections of `destination` a search lists under its row: every one
+    /// it matches, once the search is long enough to mean something.
+    private func listedTargets(of destination: BrowserSettingsDestination) -> [BrowserSettingsTarget] {
+        guard navigation.listsSections else { return [] }
+        return destination.targets(matching: navigation.query, locale: locale, in: state)
+    }
+
+    /// The sections of a Space's pages a search lists under each Space's row.
+    private var listedSpaceTargets: [(tab: BrowserSpaceSettingsTab, target: BrowserSettingsTarget)] {
+        guard navigation.listsSections else { return [] }
+        return BrowserSpaceSettingsTab.targets(matching: navigation.query, locale: locale, in: state)
+    }
+
+    /// Those of `targets` that `space`'s pages draw for it, which a search
+    /// lists under that Space.
+    private func listedTargets(
+        _ targets: [(tab: BrowserSpaceSettingsTab, target: BrowserSettingsTarget)], of space: SpaceModel
+    ) -> [(tab: BrowserSpaceSettingsTab, target: BrowserSettingsTarget)] {
+        targets.filter { $0.target.section.isShown(for: space, in: browser) }
+    }
+
+    /// A section a search matched, indented under the row of the page it's
+    /// on, which `page` names. Choosing it opens the page there.
+    private func sectionRow(
+        _ section: BrowserSettingsSection, item: BrowserSettingsSidebarItem, on page: Text
+    ) -> some View {
+        Text(section.title)
+            .lineLimit(1)
+            .padding(.leading, BrowserSettingsSidebarMetrics.sectionRowIndent)
+            // VoiceOver says where the result goes as well as what it is.
+            .accessibilityLabel(Text("\(Text(section.title)), \(page)"))
+            .settingsSidebarRow(item, hovered: $hoveredItem, selection: selection)
+    }
+
+    /// Whether the sidebar lists `item`'s row right now. A page or Space row
+    /// always counts as listed; the selection only ever drops a result.
+    private func lists(_ item: BrowserSettingsSidebarItem) -> Bool {
+        switch item {
+        case .destination, .space:
+            true
+        case .section(let target, let destination):
+            visibleGroups.contains { $0.contains(destination) } && listedTargets(of: destination).contains(target)
+        case .spaceSection(let target, _, let id):
+            visibleSpaces.first { $0.id == id }.map { space in
+                listedTargets(listedSpaceTargets, of: space).contains { $0.target == target }
+            } ?? false
         }
     }
 
@@ -92,6 +154,25 @@ struct BrowserSettingsSidebar: View {
                             guard source.count == 1, let from = source.first else { return }
                             place(spaces[from], before: destination, in: spaces)
                         }
+                } else if navigation.listsSections {
+                    // While searching, each Space lists the sections of its
+                    // pages the search matched.
+                    let targets = listedSpaceTargets
+                    ForEach(spaces) { space in
+                        spaceRow(space)
+                        // Each row is identified by its whole item: every
+                        // Space lists the same sections, and rows sharing an
+                        // identity in one list highlight together.
+                        let items = listedTargets(targets, of: space).map { result in
+                            BrowserSettingsSidebarItem.spaceSection(result.target, tab: result.tab, space: space.id)
+                        }
+                        ForEach(items, id: \.self) { item in
+                            if let target = item.target {
+                                sectionRow(target.section, item: item, on: Text(spaceName(space)))
+                                    .accessibilityIdentifier("settings-result-space-\(space.id)-\(target.anchor)")
+                            }
+                        }
+                    }
                 } else {
                     ForEach(spaces) { space in spaceRow(space) }
                         .onInsert(of: [.plainText]) { index, _ in
@@ -153,7 +234,7 @@ struct BrowserSettingsSidebar: View {
                 .accessibilityHidden(true)
             }
             Label {
-                Text(space.settings.name.isEmpty ? String(localized: "Untitled Space") : space.settings.name)
+                Text(spaceName(space))
                     .lineLimit(1)
             } icon: {
                 BrowserSpaceIdentityIcon(space: space, size: 18)
@@ -198,6 +279,10 @@ struct BrowserSettingsSidebar: View {
             ) { dragged in requestJoin(of: dragged, into: browser.primary(of: space)) }
         )
         .accessibilityIdentifier("settings-space-\(space.id)")
+    }
+
+    private func spaceName(_ space: SpaceModel) -> String {
+        space.settings.name.isEmpty ? String(localized: "Untitled Space") : space.settings.name
     }
 
     /// Asks to make `space` a Sub-Space of `group`'s group. Answers whether it
@@ -254,8 +339,12 @@ struct BrowserSettingsSidebar: View {
         Binding {
             navigation.selection.row
         } set: { item in
-            item?.select(on: tabState) { id in
-                openSpace(id, tab: navigation.matchingSpaceTab(locale: locale, in: state))
+            let spaceTab = navigation.matchingSpaceTab(locale: locale, in: state)
+            // A section row opens its page at the section; a page row opens
+            // the page as it always does.
+            tabState.requestedTarget = item?.target
+            item?.select(on: tabState) { id, tab in
+                openSpace(id, tab: tab ?? spaceTab)
             }
         }
     }
@@ -301,6 +390,8 @@ private enum BrowserSettingsSidebarMetrics {
     static let headerTrailingInset: CGFloat = 6
     static let headerButtonSize = CGSize(width: 22, height: 22)
     static let spaceRowSpacing: CGFloat = 6
+    /// Lines a search result's section up with the title of the page above it.
+    static let sectionRowIndent: CGFloat = 26
 }
 
 /// Lets a Space's Settings row take a Space dragged onto it, from another row

@@ -16,12 +16,14 @@ struct BrowserSpaceDownloadsSection: View {
             if let asksWhereToSave = settings.asksWhereToSave {
                 Toggle("Ask where to save each download", isOn: asksWhereToSave)
                     .accessibilityIdentifier("space-download-save-panel")
+                    .settingsRow(.askWhereToSave)
             }
 
             LabeledContent("Download location") {
                 Text(settings.directoryName)
                     .foregroundStyle(.secondary)
             }
+            .settingsRow(.downloadLocation)
 
             // A touch form row takes every tap in it, so each button keeps a
             // row of its own there.
@@ -46,8 +48,14 @@ struct BrowserSpaceDownloadsSection: View {
     private var folderButtons: some View {
         Button("Choose Folder…") { settings.chooseDirectory() }
             .accessibilityIdentifier("space-download-choose-folder")
-        Button(settings.resetTitle) { settings.resetDirectory() }
-            .disabled(!settings.usesCustomDirectory)
-            .accessibilityIdentifier("space-download-reset-folder")
+            .settingsRow(.chooseDownloadFolder)
+        Button {
+            settings.resetDirectory()
+        } label: {
+            Text(BrowserSettingsRow.resetDownloadFolder.title)
+        }
+        .disabled(!settings.usesCustomDirectory)
+        .accessibilityIdentifier("space-download-reset-folder")
+        .settingsRow(.resetDownloadFolder)
     }
 }

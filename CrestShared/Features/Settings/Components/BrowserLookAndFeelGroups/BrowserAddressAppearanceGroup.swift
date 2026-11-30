@@ -11,25 +11,27 @@ struct BrowserAddressAppearanceGroup: View {
     var links: BrowserLinkPreferenceStore?
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
-        let settings = filter.settings(rows)
-        if !settings.isEmpty {
-            group(settings: settings)
-        }
+        // Drawn even with nothing to show, as an empty section, so a search
+        // result can still scroll to it and to the groups after it.
+        group(settings: filter.settings(rows))
     }
 
     private func group(settings: [CrestResettableSetting]) -> some View {
-        CrestSettingsGroup("Address field", settings: settings, footnote: footnote) {
+        CrestSettingsGroup(
+            Text(BrowserSettingsSection.addressAppearance.title), settings: settings, footnote: footnote,
+            isShown: !settings.isEmpty
+        ) {
             if showsPreview {
                 BrowserLookAndFeelPreview(space: space, focus: .addressField)
             }
         } content: {
             CrestSettingSlider("Color fill", value: fill, readout: .percent(zero: "None", full: "Strong"))
-                .browserAppearanceSetting(.addressFill)
+                .settingsRow(.addressFill)
             CrestSettingSlider("Border", value: border, readout: .percent(zero: "None", full: "Strong"))
-                .browserAppearanceSetting(.addressBorder)
+                .settingsRow(.addressBorder)
             CrestSettingRow("Address", setting: display.resettable("Address")) {
                 Picker("Address", selection: display.binding) {
                     Text("Two lines").tag(BrowserAddressAppearance.Display.twoLines)
@@ -41,7 +43,7 @@ struct BrowserAddressAppearanceGroup: View {
                 .fixedSize()
                 .accessibilityLabel("Address")
             }
-            .browserAppearanceSetting(.addressDisplay)
+            .settingsRow(.addressDisplay)
             CrestSettingRow(
                 "Accent outline while editing",
                 setting: outline.resettable("Accent outline while editing")
@@ -49,7 +51,7 @@ struct BrowserAddressAppearanceGroup: View {
                 Toggle("Accent outline while editing", isOn: outline.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.addressEditingOutline)
+            .settingsRow(.addressEditingOutline)
             CrestSettingRow(
                 "Animate into command palette",
                 setting: paletteMorph.resettable("Animate into command palette")
@@ -57,7 +59,7 @@ struct BrowserAddressAppearanceGroup: View {
                 Toggle("Animate into command palette", isOn: paletteMorph.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.commandPaletteMotion)
+            .settingsRow(.commandPaletteMotion)
             CrestSettingRow(
                 "Space accent in command palette",
                 setting: paletteAccent.resettable("Space accent in command palette")
@@ -65,20 +67,20 @@ struct BrowserAddressAppearanceGroup: View {
                 Toggle("Space accent in command palette", isOn: paletteAccent.binding)
                     .labelsHidden()
             }
-            .browserAppearanceSetting(.commandPaletteAccent)
+            .settingsRow(.commandPaletteAccent)
             #if os(macOS)
                 CrestSettingRow("Copy URL button", setting: copyURLButton.resettable("Copy URL button")) {
                     Toggle("Copy URL button", isOn: copyURLButton.binding)
                         .labelsHidden()
                 }
-                .browserAppearanceSetting(.copyURLButton)
+                .settingsRow(.copyURLButton)
             #endif
             if let superCopy {
                 CrestSettingRow("Super Copy", setting: superCopy.resettable("Super Copy")) {
                     Toggle("Super Copy", isOn: superCopy.binding)
                         .labelsHidden()
                 }
-                .browserAppearanceSetting(.superCopy)
+                .settingsRow(.superCopy)
             }
         }
     }
@@ -133,8 +135,8 @@ struct BrowserAddressAppearanceGroup: View {
             default: BrowserLookAndFeelDefaults.address.showsCopyURLButton)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
-        var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] = [
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
+        var rows: [(BrowserSettingsRow, CrestResettableSetting)] = [
             (.addressFill, fill.resettable("Color fill")),
             (.addressBorder, border.resettable("Border")),
             (.addressDisplay, display.resettable("Address")),

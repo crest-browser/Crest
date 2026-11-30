@@ -7,19 +7,19 @@ struct BrowserFolderAppearanceGroup: View {
     var showsPreview = false
 
     @Bindable private var appearance = BrowserDeviceAppearanceStore.shared
-    @Environment(\.browserAppearanceSettingFilter) private var filter
+    @Environment(\.browserSettingsRowFilter) private var filter
 
     var body: some View {
-        let settings = filter.settings(rows)
-        if !settings.isEmpty {
-            group(settings: settings)
-        }
+        // Drawn even with nothing to show, as an empty section, so a search
+        // result can still scroll to it and to the groups after it.
+        group(settings: filter.settings(rows))
     }
 
     private func group(settings: [CrestResettableSetting]) -> some View {
         CrestSettingsGroup(
-            "Folders",
-            settings: settings
+            Text(BrowserSettingsSection.folderAppearance.title),
+            settings: settings,
+            isShown: !settings.isEmpty
         ) {
             if showsPreview {
                 BrowserLookAndFeelPreview(space: space, focus: .folders)
@@ -31,13 +31,13 @@ struct BrowserFolderAppearanceGroup: View {
                     .accessibilityIdentifier("folder-icon-only")
                     .help("Show a static custom icon or emoji instead of folder artwork.")
             }
-            .browserAppearanceSetting(.folderIconOnly)
+            .settingsRow(.folderIconOnly)
             CrestSettingRow("Tint Folder Title", setting: titles.resettable("Tint Folder Title")) {
                 Toggle("Tint Folder Title", isOn: titles.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("folder-tint-title")
             }
-            .browserAppearanceSetting(.folderTintTitle)
+            .settingsRow(.folderTintTitle)
             CrestSettingRow(
                 "Always show folder highlights", setting: highlights.resettable("Always show folder highlights")
             ) {
@@ -45,19 +45,19 @@ struct BrowserFolderAppearanceGroup: View {
                     .labelsHidden()
                     .accessibilityIdentifier("folder-always-show-highlights")
             }
-            .browserAppearanceSetting(.folderHighlights)
+            .settingsRow(.folderHighlights)
             CrestSettingRow("Show folder tab counts", setting: counts.resettable("Show folder tab counts")) {
                 Toggle("Show folder tab counts", isOn: counts.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("folder-show-tab-counts")
             }
-            .browserAppearanceSetting(.folderTabCounts)
+            .settingsRow(.folderTabCounts)
             CrestSettingRow("Show folder color borders", setting: borders.resettable("Show folder color borders")) {
                 Toggle("Show folder color borders", isOn: borders.binding)
                     .labelsHidden()
                     .accessibilityIdentifier("folder-show-color-borders")
             }
-            .browserAppearanceSetting(.folderBorders)
+            .settingsRow(.folderBorders)
         }
     }
 
@@ -73,7 +73,7 @@ struct BrowserFolderAppearanceGroup: View {
         CrestSettingValue($appearance.foldersShowBorders, default: BrowserLookAndFeelDefaults.foldersShowBorders)
     }
 
-    private var rows: [(BrowserAppearanceSetting, CrestResettableSetting)] {
+    private var rows: [(BrowserSettingsRow, CrestResettableSetting)] {
         [
             (.folderIconOnly, icons.resettable("Icon Only Folders")),
             (.folderTintTitle, titles.resettable("Tint Folder Title")),
