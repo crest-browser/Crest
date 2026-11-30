@@ -5836,6 +5836,7 @@ class SceneCatalog {
                     before.permissions !== settled.permissions || before.opens !== settled.opens) {
                     throw new Error("A popup request reached the engine after its document changed.");
                 }
+                await this.waitForPromptSurface(page, panel);
             }),
         ];
     }
