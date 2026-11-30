@@ -192,6 +192,14 @@ final class BrowserWebKitFeatureFlagStore {
         requiresRestart = true
     }
 
+    /// Keeps the live WebKit override and restart notice in step with the core's preferences.
+    func performancePreferencesChanged() {
+        if canConfigureAllow120FPS {
+            overrides[Self.preferPageRenderingUpdatesNear60FPSKey] = allows120FPS ? .disabled : .enabled
+        }
+        requiresRestart = true
+    }
+
     /// Saves the flags this device overrode, leaving out the 60 frames a
     /// second flag, which the core keeps as a page preference.
     private func persistChange() {

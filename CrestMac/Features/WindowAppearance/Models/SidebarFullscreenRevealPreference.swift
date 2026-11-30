@@ -9,6 +9,6 @@ enum SidebarFullscreenRevealPreference {
     /// The stored choice, for code that has no view to read it through.
     @MainActor
     static var isEnabled: Bool {
-        BrowserChromeAppearancePreference.defaults.object(forKey: key) as? Bool ?? defaultValue
+        BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen
     }
 }

@@ -17,8 +17,7 @@ struct BrowserRootShell: View, BrowserChromeAnimating {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @State private var downloadFeedback = BrowserMacDownloadFeedbackState()
     @State private var spacePagerPresentation = SpacePagerPresentation()
-    @AppStorage(SidebarFullscreenRevealPreference.key, store: BrowserChromeAppearancePreference.defaults)
-    private var revealsSidebarInFullscreen = SidebarFullscreenRevealPreference.defaultValue
+    private var revealsSidebarInFullscreen: Bool { BrowserDeviceAppearanceStore.shared.revealsSidebarInFullScreen }
 
     /// The shell places the sidebar; the page frames under it read the rest.
     private var sidebarOnRight: Bool { BrowserDeviceAppearanceStore.shared.sidebarOnRight }

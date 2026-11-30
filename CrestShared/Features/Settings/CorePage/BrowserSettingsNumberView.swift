@@ -10,26 +10,31 @@ struct BrowserSettingsNumberView: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        let binding = Binding(get: { number.value }, set: change)
+        let setting = CrestSettingValue(
+            Binding(get: { number.value }, set: change), default: number.value)
         let title = LocalizedStringKey(row.title)
         CrestSettingSlider(
-            title, value: CrestSettingValue(binding, default: number.value),
+            title, value: setting,
             range: number.minimum...number.maximum,
             step: number.step,
             readout: CrestSettingSliderReadout(label: readout),
-            identifier: row.item.accessibilityIdentifier
+            identifier: row.item.accessibilityIdentifier,
+            resetting: CrestResettableSetting(title: title, isDefault: row.reset == nil) {
+                if let reset = row.reset { presenter.commit(reset) }
+            },
+            onEditingChanged: { _ in updateSidebarPreview() }
         )
+        .onChange(of: number.value) { updateSidebarPreview() }
+    }
+
+    private func updateSidebarPreview() {
+        #if os(macOS)
+            if row.item == .sidebarRevealWidth { SidebarRevealWidthPreview.shared.adjusted() }
+        #endif
     }
 
     private func change(_ value: Double) {
-        switch number.target {
-        case .settingsAppearanceNumberTarget(let target):
-            presenter.send(SetAppearanceNumber(number: target.number, value: value))
-        case .settingsSurfaceMaterialTarget:
-            let index = Int(value.rounded())
-            guard SurfaceMaterial.all.indices.contains(index) else { return }
-            presenter.send(ChooseSurfaceMaterial(material: SurfaceMaterial.all[index]))
-        }
+        presenter.send(SetSettingsNumber(target: number.target, value: value))
     }
 
     private nonisolated func readout(_ value: Double) -> String {

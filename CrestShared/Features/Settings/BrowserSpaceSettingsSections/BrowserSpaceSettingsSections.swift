@@ -15,13 +15,20 @@ struct BrowserSpaceSettingsSections: View {
     var dismissKeyboard: @MainActor () -> Void = {}
 
     var body: some View {
-        BrowserSpaceBrowsingSection(
-            browser: browser,
-            space: space,
-            dismissKeyboard: dismissKeyboard
+        BrowserSettingsCorePage(
+            destination: .spaces, core: browser.core,
+            question: SettingsSpaceTabContent(
+                tab: .browsing, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
+                spaceID: space.id, systemFeatures: []
+            ),
+            surfaces: BrowserSettingsSurfaceViews(
+                previewSpace: nil, widgetRuntime: nil,
+                browser: browser, space: space, dismissKeyboard: dismissKeyboard
+            ),
+            wrapsForm: false,
+            hidesSpaceBrowsingLinks: true
         )
-
-        BrowserSpaceGroupPinnedTabsSection(browser: browser, space: space)
+        .id(space.id)
 
         BrowserSpaceAccessPolicySection(
             browser: browser,

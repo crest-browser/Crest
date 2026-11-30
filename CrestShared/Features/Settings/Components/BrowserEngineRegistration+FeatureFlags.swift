@@ -7,7 +7,7 @@ extension BrowserEngineRegistration {
     @MainActor @ViewBuilder
     static func featureFlagsPane(space: SpaceModel?, browser: BrowserStore) -> some View {
         #if os(macOS)
-            BrowserWebKitFeatureFlagSettingsPane(store: BrowserWebKitFeatureFlagStore.active)
+            BrowserWebKitFeatureFlagSettingsPane(store: BrowserWebKitFeatureFlagStore.active, browser: browser)
         #endif
     }
 }

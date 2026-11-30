@@ -125,6 +125,7 @@ final class BrowserMacApplication {
         // The core's device store keeps what an older release kept in its
         // defaults, carried once; the link preferences come first, since every
         // window's store reads them.
+        BrowserDeviceAppearanceStore.shared.adopt(into: core, environment: launchEnvironment)
         let legacyDevice = BrowserLegacyDeviceDefaults.read(for: launchEnvironment)
         BrowserLinkPreferenceStore.adopt(legacyDevice.linkPreferences, into: core)
         // The page and download preferences come next, since every page reads

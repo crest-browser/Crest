@@ -1,6 +1,12 @@
 import Foundation
 
 extension DeviceAppearanceChanged {
-    /// The Mac keeps its appearance in its own store until it adopts the core's.
-    @MainActor func apply(to state: CoreState) {}
+    @MainActor func apply(to state: CoreState) {
+        state.deviceAppearance = appearance
+    }
+
+    @MainActor func apply(to core: CrestCore, in batch: inout CoreChangeBatch) {
+        apply(to: core.state)
+        batch.deviceAppearance = appearance
+    }
 }

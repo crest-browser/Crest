@@ -161,32 +161,29 @@ struct BrowserSettingsSpacePage: View {
         }
     }
 
-    /// The way into Autofill on this Space, where its passwords and codes live.
-    private var autofillRow: some View {
-        Section {
-            Button {
-                tabState.navigation.selection = .destination(.passwords)
-            } label: {
-                LabeledContent {
-                    CrestFormDisclosureChevron()
-                } label: {
-                    Label("Passwords and Autofill", systemImage: "key.fill")
-                }
-                .contentShape(.rect)
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("space-settings-autofill")
-        }
-    }
-
     /// The Space's browsing, downloads and deletion, with its download
     /// settings read fresh whenever the Space changes.
     private var browsingPane: some View {
         BrowserSettingsPane(.spaces) {
-            BrowserSpaceBrowsingSection(browser: browser, space: space)
-            autofillRow
-            BrowserSpaceGroupPinnedTabsSection(browser: browser, space: space)
-            BrowserSpaceDownloadsSection(settings: downloads.settings(for: space))
+            BrowserSettingsCorePage(
+                destination: .spaces, core: browser.core,
+                question: SettingsSpaceTabContent(
+                    tab: .browsing, workspaceID: browser.profileSettingsBrowser.family.workspaceID,
+                    spaceID: space.id, systemFeatures: []
+                ),
+                surfaces: BrowserSettingsSurfaceViews(
+                    previewSpace: nil, widgetRuntime: nil,
+                    nativeSections: [
+                        .downloadLocation: {
+                            AnyView(BrowserSpaceDownloadsSection(settings: downloads.settings(for: space)).locationRows)
+                        }
+                    ],
+                    browser: browser, space: space
+                ),
+                openDestination: { tabState.navigation.selection = .destination($0) },
+                wrapsForm: false
+            )
+            .id(space.id)
             BrowserSpaceDeletionSection(browser: browser, spaceID: space.id, dataDeleter: dataDeleter)
         }
         .task(id: space.id) { downloads.refresh(for: space.id) }

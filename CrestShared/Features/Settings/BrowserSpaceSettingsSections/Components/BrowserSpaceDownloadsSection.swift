@@ -18,27 +18,33 @@ struct BrowserSpaceDownloadsSection: View {
                     .accessibilityIdentifier("space-download-save-panel")
             }
 
-            LabeledContent("Download location") {
-                Text(settings.directoryName)
-                    .foregroundStyle(.secondary)
-            }
+            locationRows
 
-            // A touch form row takes every tap in it, so each button keeps a
-            // row of its own there.
-            if capabilities.supportsTouch {
-                folderButtons
-            } else {
-                HStack { folderButtons }
-            }
+        }
+    }
 
-            if let errorMessage = settings.errorMessage {
-                Label(
-                    errorMessage,
-                    systemImage: "exclamationmark.triangle.fill"
-                )
-                .font(.footnote)
-                .foregroundStyle(CrestColor.danger)
-            }
+    @ViewBuilder
+    var locationRows: some View {
+        LabeledContent("Download location") {
+            Text(settings.directoryName)
+                .foregroundStyle(.secondary)
+        }
+
+        // A touch form row takes every tap in it, so each button keeps a
+        // row of its own there.
+        if capabilities.supportsTouch {
+            folderButtons
+        } else {
+            HStack { folderButtons }
+        }
+
+        if let errorMessage = settings.errorMessage {
+            Label(
+                errorMessage,
+                systemImage: "exclamationmark.triangle.fill"
+            )
+            .font(.footnote)
+            .foregroundStyle(CrestColor.danger)
         }
     }
 

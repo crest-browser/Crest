@@ -4,73 +4,19 @@ import SwiftUI
 /// best match leads and each row says why it is there, the kinds that show as
 /// sections with how many rows each shows and in what order, and the kinds
 /// that join them.
-struct BrowserPaletteResultsSettingsSection: View {
+struct BrowserPaletteSectionsSettingsRows: View {
     @Bindable var preferences: BrowserAppPreferenceStore
 
     /// The section a person is dragging, while they drag one.
     @State private var dragged: PaletteSource?
 
     var body: some View {
-        Section {
-            Picker("Layout", selection: $preferences.palette.layout) {
-                ForEach(PaletteLayout.all, id: \.self) { layout in
-                    Text(layout.title).tag(layout)
-                }
-            }
-            .pickerStyle(.segmented)
-            .accessibilityIdentifier("palette-layout")
-
-            Toggle("Top Hit", isOn: $preferences.palette.showsTopHit)
-                .accessibilityIdentifier("palette-top-hit")
-            Toggle("Prefer open tabs", isOn: $preferences.palette.prefersOpenTabs)
-                .accessibilityIdentifier("palette-prefer-open-tabs")
-            Toggle(isOn: $preferences.palette.showsReasons) {
-                Text("Show match reasons")
-                Text("Notes why each result is there, such as “Often visited” or “Already open”.")
-            }
-            .accessibilityIdentifier("palette-shows-reasons")
-        } header: {
-            Text("Results")
+        ForEach(preferences.palette.sections, id: \.source) { choice in
+            sectionRow(for: choice)
         }
-
-        Section {
-            ForEach(preferences.palette.sections, id: \.source) { choice in
-                sectionRow(for: choice)
-            }
-            .onMove { offsets, destination in
-                preferences.palette = preferences.palette.movingSections(from: offsets, to: destination)
-            }
-            Button("Reset Order") {
-                preferences.palette = preferences.palette.restoringSectionOrder()
-            }
-            .disabled(preferences.palette.sections.map(\.source) == PalettePreferences.default.sections.map(\.source))
-            .accessibilityIdentifier("palette-reset-order")
-        } header: {
-            Text("Sections")
-        } footer: {
-            CrestFormFootnote("Drag to change the order.")
+        .onMove { offsets, destination in
+            preferences.palette = preferences.palette.movingSections(from: offsets, to: destination)
         }
-
-        Section("Also show") {
-            ForEach(extras, id: \.source) { choice in
-                Toggle(isOn: offers(choice.source)) {
-                    Text(choice.source.title)
-                    if let detail = choice.source.detail {
-                        Text(detail)
-                    }
-                }
-                .accessibilityIdentifier("palette-source-\(choice.source.name)")
-            }
-        }
-    }
-
-    /// The kinds that join a section or lead the list, as this platform offers them.
-    private var extras: [PaletteSourceChoice] {
-        #if os(macOS)
-            preferences.palette.extras
-        #else
-            preferences.palette.extras.filter { $0.source != .pasteAndGo }
-        #endif
     }
 
     // MARK: - Sections

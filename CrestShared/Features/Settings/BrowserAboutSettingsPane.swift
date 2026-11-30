@@ -5,6 +5,7 @@ struct BrowserAboutSettingsPane: View {
     /// size the pane shows it.
     private static let appIconCornerRadius: CGFloat = 13
 
+    let browser: BrowserStore
     var buildInformation = BrowserAboutBuildInformation.current
 
     @Environment(\.browserOpenWebsite) private var openWebsite
@@ -13,57 +14,58 @@ struct BrowserAboutSettingsPane: View {
     @State private var releasePage: BrowserReleasePage?
 
     var body: some View {
-        BrowserSettingsPane(.about) {
-            Section {
-                appIdentity
-            }
-
-            #if os(macOS)
-                BrowserSoftwareUpdateSettingsSection()
-            #endif
-
-            if let openWebsite, let releasePage {
-                Section {
-                    // This build's release page on the site lists what changed in it.
-                    Button {
-                        openWebsite(releasePage.url)
-                    } label: {
+        BrowserSettingsCoreDestination(
+            destination: .about, browser: browser,
+            nativeSections: [
+                .appIdentity: { AnyView(Section { appIdentity }) },
+                .softwareUpdates: { softwareUpdates },
+                .releaseNotes: { AnyView(whatsNew) },
+            ],
+            linkLabel: { item, title in
+                let links: [SettingsItem: (SupportLink, String)] = [
+                    .shareFeedback: (.feedback, "AboutReddit"),
+                    .reportIssue: (.issues, "AboutGitHub"),
+                    .viewRoadmap: (.roadmap, "AboutGitHub"),
+                ]
+                guard let (link, imageName) = links[item], let url = URL(string: link.url) else { return nil }
+                return AnyView(
+                    Link(destination: url) {
                         BrowserAboutLinkLabel(
-                            title: "What's New in Crest \(buildInformation.version)",
-                            icon: Image(systemName: "sparkles")
+                            title: Text(title),
+                            icon: Image(imageName).renderingMode(.original).resizable()
                         )
                     }
                     .buttonStyle(.plain)
-                    .accessibilityIdentifier("about-whats-new-link")
-                }
+                )
             }
+        )
+        .task { releasePage = await BrowserReleasePage.current() }
+    }
 
+    private var softwareUpdates: AnyView {
+        #if os(macOS)
+            AnyView(BrowserSoftwareUpdateSettingsSection())
+        #else
+            AnyView(EmptyView())
+        #endif
+    }
+
+    @ViewBuilder
+    private var whatsNew: some View {
+        if let openWebsite, let releasePage {
             Section {
-                BrowserAboutLink(
-                    title: "Share Feedback on r/CrestBrowser",
-                    imageName: "AboutReddit",
-                    destination: BrowserAboutLinks.feedback,
-                    identifier: "about-feedback-link"
-                )
-                BrowserAboutLink(
-                    title: "Report an Issue",
-                    imageName: "AboutGitHub",
-                    destination: BrowserAboutLinks.issues,
-                    identifier: "about-issues-link"
-                )
-                BrowserAboutLink(
-                    title: "View the Roadmap",
-                    imageName: "AboutGitHub",
-                    destination: BrowserAboutLinks.roadmap,
-                    identifier: "about-roadmap-link"
-                )
-            } header: {
-                Text("Community and support")
-            } footer: {
-                CrestFormFootnote("Reddit is public. Leave out private details.")
+                Button {
+                    openWebsite(releasePage.url)
+                } label: {
+                    BrowserAboutLinkLabel(
+                        title: Text("What's New in Crest \(buildInformation.version)"),
+                        icon: Image(systemName: "sparkles")
+                    )
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("about-whats-new-link")
             }
         }
-        .task { releasePage = await BrowserReleasePage.current() }
     }
 
     private var appIdentity: some View {
@@ -97,28 +99,10 @@ struct BrowserAboutSettingsPane: View {
 
 }
 
-private struct BrowserAboutLink: View {
-    let title: LocalizedStringResource
-    let imageName: String
-    let destination: URL
-    let identifier: String
-
-    var body: some View {
-        Link(destination: destination) {
-            BrowserAboutLinkLabel(
-                title: title,
-                icon: Image(imageName).renderingMode(.original).resizable()
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier(identifier)
-    }
-}
-
 /// A row that leads to a page on the web: its icon, its title, and an arrow
 /// that says it leaves Settings.
 private struct BrowserAboutLinkLabel: View {
-    let title: LocalizedStringResource
+    let title: Text
     let icon: Image
 
     var body: some View {
@@ -127,7 +111,7 @@ private struct BrowserAboutLinkLabel: View {
                 .scaledToFit()
                 .frame(width: 18, height: 18)
                 .accessibilityHidden(true)
-            Text(title)
+            title
                 .foregroundStyle(.primary)
             Spacer(minLength: CrestSpacing.small)
             Image(systemName: "arrow.up.right")

@@ -4,6 +4,7 @@ import SwiftUI
 struct BrowserLookAndFeelResetFooter: View {
     /// What this shell puts back alongside the shared choices: window
     /// transparency and Space page motion on the desktop, the app icon on both.
+    var resetAppearance: (() -> Void)? = nil
     var resetPlatformChoices: () -> Void = {}
 
     @State private var confirmsReset = false
@@ -31,7 +32,7 @@ struct BrowserLookAndFeelResetFooter: View {
     }
 
     private func reset() {
-        BrowserLookAndFeelDefaults.resetAll()
+        if let resetAppearance { resetAppearance() } else { BrowserLookAndFeelDefaults.resetAll() }
         resetPlatformChoices()
         // A platform choice kept in the store, such as the sidebar's hover
         // area, is written at once too.

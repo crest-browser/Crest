@@ -17,6 +17,7 @@ final class CoreState {
     // MARK: - Variables
 
     var settingsCatalog: SettingsCatalogAnswer?
+    var deviceAppearance = DeviceAppearance.default
 
     /// Each workspace attached to this device, by workspace. The dictionary
     /// changes only when a workspace joins or leaves.

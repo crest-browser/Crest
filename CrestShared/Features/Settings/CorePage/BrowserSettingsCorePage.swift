@@ -6,8 +6,11 @@ struct BrowserSettingsCorePage: View {
 
     let destination: BrowserSettingsDestination
     let openDestination: (SettingsDestination) -> Void
-    let openSpace: (UUID, SettingsSpaceTab) -> Void
+    let openSpace: ((UUID, SettingsSpaceTab) -> Void)?
     let surfaces: BrowserSettingsSurfaceViews
+    let wrapsForm: Bool
+    let hidesSpaceLock: Bool
+    let hidesSpaceBrowsingLinks: Bool
 
     @StateObject private var presenter: BrowserSettingsPagePresenter
 
@@ -19,30 +22,38 @@ struct BrowserSettingsCorePage: View {
         question: Question,
         surfaces: BrowserSettingsSurfaceViews,
         openDestination: @escaping (SettingsDestination) -> Void = { _ in },
-        openSpace: @escaping (UUID, SettingsSpaceTab) -> Void = { _, _ in }
+        openSpace: ((UUID, SettingsSpaceTab) -> Void)? = nil,
+        wrapsForm: Bool = true,
+        hidesSpaceLock: Bool = false,
+        hidesSpaceBrowsingLinks: Bool = false
     ) where Question.Answer == SettingsPageContentAnswer {
         self.destination = destination
         self.surfaces = surfaces
         self.openDestination = openDestination
         self.openSpace = openSpace
+        self.wrapsForm = wrapsForm
+        self.hidesSpaceLock = hidesSpaceLock
+        self.hidesSpaceBrowsingLinks = hidesSpaceBrowsingLinks
         _presenter = StateObject(wrappedValue: BrowserSettingsPagePresenter(core: core, question: question))
     }
 
     // MARK: - Actions - Drawing
 
     var body: some View {
-        BrowserSettingsPane(destination) {
-            ForEach(presenter.content?.sections ?? [], id: \.section) { section in
-                sectionView(section)
-                    .id(section.section)
+        Group {
+            if wrapsForm {
+                BrowserSettingsPane(destination) { sectionViews }
+            } else {
+                sectionViews
             }
         }
-        .alert(
+        .confirmationDialog(
             presenter.confirmation?.title ?? "",
             isPresented: Binding(
                 get: { presenter.confirmation != nil },
                 set: { if !$0 { presenter.confirmation = nil } }
             ),
+            titleVisibility: destination == .search ? .automatic : .visible,
             presenting: presenter.confirmation
         ) { confirmation in
             Button(confirmation.confirmTitle, role: confirmation.isDestructive ? .destructive : nil) {
@@ -51,6 +62,18 @@ struct BrowserSettingsCorePage: View {
             Button("Cancel", role: .cancel) {}
         } message: { confirmation in
             Text(confirmation.message)
+        }
+    }
+
+    private var sectionViews: some View {
+        let sections = (presenter.content?.sections ?? []).filter { section in
+            (openSpace != nil || section.section != .spacesPrivacy)
+                && (!hidesSpaceLock || section.section != .spaceLock)
+                && (!hidesSpaceBrowsingLinks || ![.spaceAutofill, .spaceDownloads].contains(section.section))
+        }
+        return ForEach(sections, id: \.section) { section in
+            sectionView(section)
+                .id(section.section)
         }
     }
 
@@ -66,10 +89,21 @@ struct BrowserSettingsCorePage: View {
                         openDestination: openDestination, openSpace: openSpace
                     )
                 }
+                if section.section == .contentBlockingLevel, let error = surfaces.contentBlockingErrorDescription {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(CrestColor.warning)
+                }
             } header: {
                 if let title = section.title { Text(title) }
             } footer: {
-                if let footer = section.footer { Text(footer).crestFormFootnote() }
+                if let footer = section.footer {
+                    if section.section == .contentBlockingLevel {
+                        Text(footer)
+                    } else {
+                        Text(footer).crestFormFootnote()
+                    }
+                }
             }
         }
     }

@@ -151,7 +151,7 @@ export class SettingsPageModel {
     /** What the core is asked for `destination`'s page in this window's workspace. */
     public static destinationQuestion(session: Session, destination: SettingsDestination): SettingsPageContent {
         const systemFeatures = SettingsPageModel.systemFeatures;
-        return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures });
+        return SettingsPageContent({ destination, workspaceId: session.workspaceId, systemFeatures, windowId: null });
     }
 
     /** What the core is asked for `tab` of the page of the Space `spaceId` in this window's workspace. */

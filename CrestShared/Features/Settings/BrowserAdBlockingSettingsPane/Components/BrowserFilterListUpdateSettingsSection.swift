@@ -3,7 +3,7 @@ import SwiftUI
 /// The catalog's filter lists by group, each on or off as the level set it
 /// unless the person turned it themselves, and when they were last updated,
 /// with a way to update them now. Lists download and update on their own.
-struct BrowserFilterListsSettingsSection: View {
+struct BrowserFilterListUpdateSettingsSection: View {
     let core: CrestCore
 
     @Environment(\.filterListUpdater) private var filterListUpdater
@@ -11,15 +11,6 @@ struct BrowserFilterListsSettingsSection: View {
     @State private var requestedUpdate: Date?
 
     var body: some View {
-        ForEach(FilterListGroup.all, id: \.self) { group in
-            Section {
-                ForEach(core.state.filterLists.lists.filter { $0.list.group == group }, id: \.list) { state in
-                    row(state)
-                }
-            } header: {
-                Text(group.title)
-            }
-        }
         Section {
             CrestSettingRow("Updated") {
                 HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
@@ -32,29 +23,6 @@ struct BrowserFilterListsSettingsSection: View {
             }
         }
         .onChange(of: lastUpdate) { requestedUpdate = nil }
-    }
-
-    // MARK: - Actions - Lists
-
-    private func row(_ state: FilterListState) -> some View {
-        Toggle(isOn: isOn(state.list)) {
-            VStack(alignment: .leading, spacing: CrestFormRowMetrics.titleSpacing) {
-                Text(state.list.title)
-                if state.isOn, state.isFailing {
-                    Text("Couldn’t update")
-                        .font(CrestTypography.metadata)
-                        .foregroundStyle(CrestColor.textSecondary)
-                }
-            }
-        }
-    }
-
-    private func isOn(_ list: FilterList) -> Binding<Bool> {
-        Binding {
-            core.state.filterLists.lists.first { $0.list == list }?.isOn ?? false
-        } set: { isOn in
-            _ = try? core.send(SetFilterList(list: list, isOn: isOn))
-        }
     }
 
     // MARK: - Actions - Updates

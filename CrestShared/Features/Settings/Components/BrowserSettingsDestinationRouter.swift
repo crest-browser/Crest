@@ -60,10 +60,19 @@ struct BrowserSettingsDestinationRouter: View {
         case .shortcuts:
             #if os(macOS)
                 shortcuts.map { shortcuts in
-                    BrowserShortcutSettingsView(
-                        shortcuts: shortcuts,
-                        requestedSpaceID: requestedSpaceID,
-                        requestRevision: requestRevision
+                    BrowserSettingsCoreDestination(
+                        destination: .shortcuts, browser: browser,
+                        nativeSections: [
+                            .shortcuts: {
+                                AnyView(
+                                    BrowserShortcutSettingsView(
+                                        shortcuts: shortcuts, requestedSpaceID: requestedSpaceID,
+                                        requestRevision: requestRevision
+                                    )
+                                )
+                            }
+                        ],
+                        wrapsForm: false
                     )
                 }
             #endif
@@ -117,7 +126,7 @@ struct BrowserSettingsDestinationRouter: View {
                 openFeatureFlags: openFeatureFlags
             )
         case .about:
-            BrowserAboutSettingsPane()
+            BrowserAboutSettingsPane(browser: browser)
         case .agents:
             #if os(macOS)
                 BrowserAgentsSettingsPane(core: browser.core)

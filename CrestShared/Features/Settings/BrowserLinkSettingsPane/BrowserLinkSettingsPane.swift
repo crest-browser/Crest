@@ -8,9 +8,27 @@ struct BrowserLinkSettingsPane: View {
     var testPeek: (() -> Void)? = nil
 
     var body: some View {
-        BrowserSettingsPane(.links) {
-            BrowserLinkSettingsContent(
-                browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences, testPeek: testPeek)
-        }
+        BrowserSettingsCoreDestination(
+            destination: .links, browser: browser,
+            nativeSections: [
+                .linkRoutes: {
+                    AnyView(
+                        BrowserLinkRoutingSettingsSection(
+                            browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences
+                        )
+                    )
+                }
+            ],
+            actionLabel: testPeekLabel
+        )
+    }
+
+    private func testPeekLabel(_ item: SettingsItem, title: String) -> AnyView? {
+        guard item == .testPeek else { return nil }
+        guard let testPeek else { return AnyView(EmptyView()) }
+        return AnyView(
+            Button(title, systemImage: "rectangle.on.rectangle", action: testPeek)
+                .buttonStyle(.bordered)
+        )
     }
 }
