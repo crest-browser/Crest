@@ -1,4 +1,4 @@
-import type { RoutedExtensionReview } from "@crest/contracts";
+import type { ExtensionConsentDestination, RoutedExtensionReview } from "@crest/contracts";
 
 import type { ConsentChoice } from "./ConsentChoice.svelte";
 import { PromptButton } from "./PromptButton";
@@ -28,6 +28,11 @@ export class ExtensionInstallReview {
     public readonly consent: ConsentQuestion | null;
     /** What the person chose, which the consent's Add Extension sends. */
     public readonly choice: ConsentChoice;
+
+    /** The copy destinations the core says are still offered, with their display names. */
+    public get destinations(): readonly ExtensionConsentDestination[] {
+        return this.consent?.surface.destinations ?? [];
+    }
 
     /** Whether the review shows what the package asks for, and the choices to make about it. */
     public get asks(): boolean {

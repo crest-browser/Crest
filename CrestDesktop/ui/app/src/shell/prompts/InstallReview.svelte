@@ -94,7 +94,7 @@
                         {/if}
                     </div>
                 {/if}
-                {#if consent.copies.spaceIds.length > 0}
+                {#if review.destinations.length > 0}
                     <div class="extension-other-spaces">
                         <button
                             type="button"
@@ -107,14 +107,14 @@
                     </div>
                     {#if model.copiesOpen}
                         <div class="extension-spaces" role="group" aria-label={consent.copiesLabel}>
-                            {#each consent.copies.spaceIds as spaceId (spaceId)}
+                            {#each review.destinations as destination (destination.spaceId)}
                                 <label class="extension-space">
                                     <input
                                         type="checkbox"
-                                        checked={review.choice.copiesTo(spaceId)}
-                                        onchange={() => review.choice.toggleCopy(spaceId)}
+                                        checked={review.choice.copiesTo(destination.spaceId)}
+                                        onchange={() => review.choice.toggleCopy(destination.spaceId)}
                                     />
-                                    {model.spaceName(spaceId)}
+                                    {destination.label}
                                 </label>
                             {/each}
                         </div>

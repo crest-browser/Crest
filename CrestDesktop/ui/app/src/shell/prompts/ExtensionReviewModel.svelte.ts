@@ -120,12 +120,6 @@ export class ExtensionReviewModel {
         this.copiesOpen = !this.copiesOpen;
     }
 
-    /** The name of the Space `spaceId` names, as the person wrote it. */
-    public spaceName(spaceId: string): string {
-        const workspace = this.session.core.state.workspaces.get(this.session.workspaceId);
-        return workspace?.spaces.get(spaceId)?.settings.name ?? "";
-    }
-
     /** The review takes the keyboard as it comes, never on Add Extension, so Escape reaches it. */
     public hold(): Attachment<HTMLElement> {
         return (element) => {
