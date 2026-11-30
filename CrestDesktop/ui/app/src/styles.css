@@ -3281,7 +3281,7 @@ button {
    trailing edge up with the field's, as wide as the Mac's. */
 /* Site Controls, as the Mac's crestPopover: a neutral flyout in the Space
    look's scheme, centred under its trigger with an arrow at the trigger and
-   reaching over the card, 520 tall at most. */
+   reaching over the card within the available window height. */
 .site-control-panel {
     position: absolute;
     top: calc(100% + 9px);
@@ -3347,10 +3347,11 @@ button {
     --site-danger: rgb(178 50 37);
 }
 
-.site-control-scroll {
-    max-height: 520px;
-    overflow-y: auto;
+.site-control-frame {
+    display: flex;
+    max-height: calc(100dvh - var(--site-control-top, 0px) - var(--crest-space-medium));
     border-radius: inherit;
+    overflow: hidden;
 }
 
 .site-control-arrow {
@@ -3361,11 +3362,30 @@ button {
     pointer-events: none;
 }
 
-.site-control-content {
+.site-control-content,
+.site-control-scroll {
     display: flex;
     flex-direction: column;
     gap: var(--crest-space-medium);
+    min-height: 0;
+}
+
+.site-control-content {
+    flex: 1;
+    min-width: 0;
     padding: var(--crest-space-medium);
+}
+
+.site-control-scroll {
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    margin-inline: calc(-1 * var(--crest-space-medium));
+    padding-inline: var(--crest-space-medium);
+}
+
+.site-control-content > :not(.site-control-scroll),
+.site-control-scroll > * {
+    flex-shrink: 0;
 }
 
 .site-control-header {

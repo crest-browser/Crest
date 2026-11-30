@@ -4797,6 +4797,29 @@ class SceneCatalog {
             }
         };
 
+        const permissionEndScenes = (name) => ColorScheme.all.map((scheme) => new Scene(
+            `${name}-end-${scheme.value}`,
+            scheme,
+            async (page) => {
+                await settled(page, permission);
+                const reachesEnd = await page.evaluate(`(() => {
+                    const panel = document.querySelector(".site-control-panel");
+                    const scroll = panel.querySelector(".site-control-scroll");
+                    scroll.scrollTop = scroll.scrollHeight;
+                    const controls = [...panel.querySelectorAll("button")].filter((button) =>
+                        ["Clear Cookies", "Clear Cache"].includes(button.textContent.trim()));
+                    return panel.getBoundingClientRect().bottom <= innerHeight &&
+                        controls.length === 2 && controls.every((control) => {
+                            const box = control.getBoundingClientRect();
+                            return control.contains(document.elementFromPoint(
+                                box.x + box.width / 2, box.y + box.height / 2));
+                        });
+                })()`);
+                if (!reachesEnd) throw new Error("The waiting permission hid the site data controls.");
+            },
+            (page) => page.evaluate('document.querySelector(".site-control-scroll").scrollTop = 0'),
+        ));
+
         return [
             ...this.promptScenePair("prompt-alert", sheet, async (page) => {
                 await this.restartInterface(page, ["promptSnapshotFixture"]);
@@ -4809,6 +4832,7 @@ class SceneCatalog {
                 await closeSheet(page, primary);
                 permissionId = await raise(page, "camera", host, host);
             }),
+            ...permissionEndScenes("prompt-permission-camera"),
             new Scene("prompt-permission-camera-keys", ColorScheme.light, async (page) => {
                 // Return does not answer; Escape puts the panel away and sends a single unremembered denial.
                 await page.waitForSelector(permission);
@@ -4899,6 +4923,7 @@ class SceneCatalog {
                     "the child request names its embedding site",
                 );
             }),
+            ...permissionEndScenes("prompt-permission-camera-child"),
             new Scene("prompt-permission-camera-withdrawn", ColorScheme.light, withdrawPermission),
             new Scene("prompt-permission-camera-answered", ColorScheme.light, async (page) => {
                 // The remember switch goes out as the person left it, and the panel opened for the request closes.
@@ -5911,6 +5936,69 @@ class SceneCatalog {
             await active(page, "(session, id) => session.engine.siteControlsSnapshot.blockPopup(session, id)");
             await page.waitForSelector(popup);
         };
+        const askForCamera = (page) => active(page, `(_session, pageId) =>
+            globalThis.crestPromptSnapshotFixture.camera(pageId, ${JSON.stringify(host)}, ${JSON.stringify(host)})`);
+        const startAtHeight = async (page, height) => {
+            await this.restartInterface(page, ["siteControlsSnapshotFixture", "promptSnapshotFixture"]);
+            await viewport(page, height);
+            await this.openFixtureTab(page, url, host);
+        };
+        const scrollState = (page) => page.evaluate(`(() => {
+            const panel = document.querySelector("${panel}");
+            const scroll = panel.querySelector(".site-control-scroll");
+            const rect = scroll.getBoundingClientRect();
+            const header = panel.querySelector(".site-control-header");
+            const waiting = panel.querySelector(".site-permission-request");
+            const hit = (element) => {
+                const box = element.getBoundingClientRect();
+                const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+                return element.contains(at);
+            };
+            const clears = [...scroll.querySelectorAll("button")].filter((button) =>
+                ["Clear Cookies", "Clear Cache"].includes(button.textContent.trim()));
+            return {
+                header: header.getBoundingClientRect().top,
+                waiting: waiting.getBoundingClientRect().top,
+                pinnedVisible: hit(header) && hit(waiting),
+                panelBottom: panel.getBoundingClientRect().bottom,
+                scrollTop: scroll.scrollTop,
+                max: scroll.scrollHeight - scroll.clientHeight,
+                reachesDataActions: clears.length === 2 && clears.every(hit),
+                x: rect.x + rect.width / 2,
+                y: rect.y + rect.height / 2,
+            };
+        })()`);
+        const shortWindow = (height, end) => new Scene(
+            `site-controls-${height}-${end ? "end" : "top"}`,
+            ColorScheme.light,
+            async (page) => {
+                await startAtHeight(page, height);
+                await askForCamera(page);
+                await this.waitForPromptSurface(page, panel);
+                const top = await scrollState(page);
+                if (!top.pinnedVisible || top.scrollTop !== 0 || top.panelBottom > height ||
+                    (height === 900 && (top.max !== 0 || !top.reachesDataActions))) {
+                    throw new Error(`Site Controls did not fit its initial viewport: ${JSON.stringify(top)}`);
+                }
+                if (!end) return;
+                if (top.max > 0) await page.client.send("Input.dispatchMouseEvent", {
+                    type: "mouseWheel", x: top.x, y: top.y, deltaX: 0, deltaY: top.max + 100,
+                });
+                await page.waitForCondition(
+                    `(() => {
+                        const scroll = document.querySelector("${panel} .site-control-scroll");
+                        return Math.abs(scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop) <= 1;
+                    })()`, 5000, "the controls scrolled to the end",
+                );
+                const bottom = await scrollState(page);
+                if (!bottom.pinnedVisible || !bottom.reachesDataActions ||
+                    bottom.header !== top.header || bottom.waiting !== top.waiting) {
+                    throw new Error(`The data controls or pinned rows were out of reach: ${JSON.stringify(bottom)}`);
+                }
+            },
+            restore,
+        );
+
         return [
             ...permissions.flatMap((title, index) => [
                 new Scene(`site-controls-permission-menu-${index + 1}`, ColorScheme.light, async (page) => {
@@ -5999,6 +6087,50 @@ class SceneCatalog {
                 await start(page);
                 await viewport(page, 560);
                 await open(page);
+            }, restore),
+            new Scene("site-controls-short-window", ColorScheme.light, async (page) => {
+                await start(page);
+                await viewport(page, 560);
+                await open(page);
+            }, restore),
+            ...[900, 720, 560].flatMap((height) => [shortWindow(height, false), shortWindow(height, true)]),
+            new Scene("site-controls-waiting-resizes-open-panel", ColorScheme.light, async (page) => {
+                const waiting = `${panel} .site-permission-request`;
+                const bounds = (selector) => page.evaluate(
+                    `document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect().toJSON()`,
+                );
+                const buttons = (page) => page.evaluate(`[...document.querySelectorAll("${waiting} button")]
+                    .map((button) => button.getBoundingClientRect().toJSON())`);
+                await startAtHeight(page, 720);
+                await open(page);
+                const before = await bounds(panel);
+                const id = await askForCamera(page);
+                await this.waitForPromptSurface(page, waiting);
+                const withRequest = await bounds(panel);
+                if (withRequest.top !== before.top || withRequest.height <= before.height ||
+                    withRequest.bottom > 720) {
+                    throw new Error("The open panel did not grow from the same top edge.");
+                }
+                const shownButtons = await buttons(page);
+                const allow = `${waiting} button[aria-label^="Allow"]`;
+                await page.pointAt(`document.querySelector(${JSON.stringify(allow)})`, "the waiting Allow button");
+                await page.evaluate(`(() => {
+                    const scroll = document.querySelector("${panel} .site-control-scroll");
+                    scroll.scrollTop = scroll.scrollHeight;
+                })()`);
+                if (JSON.stringify(await buttons(page)) !== JSON.stringify(shownButtons)) {
+                    throw new Error("The waiting buttons moved while the body scrolled.");
+                }
+                await page.evaluate(
+                    `window.crestPromptSnapshotFixture.withdrawPermission(${JSON.stringify(id)})`,
+                );
+                await page.waitForCondition(
+                    `!document.querySelector(${JSON.stringify(waiting)})`, 5000, "the waiting request withdrew",
+                );
+                const withdrawn = await bounds(panel);
+                if (withdrawn.top !== before.top || withdrawn.height !== before.height) {
+                    throw new Error("The open panel did not return to its original size.");
+                }
             }, restore),
         ];
     }

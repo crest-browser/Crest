@@ -48,6 +48,9 @@ export class SiteControlPanelModel {
     /** The arrow's horizontal offset from the panel's leading edge. */
     public arrowOffset = $state<string>();
 
+    /** The panel's top edge in viewport pixels, measured without its entrance transform. */
+    public topOffset = $state<string>();
+
     /** Whether the permission rows are disclosed. */
     public permissionsExpanded = $state(true);
 
@@ -110,9 +113,11 @@ export class SiteControlPanelModel {
         const trigger = area?.querySelector(".site-control-trigger");
         if (!element || !area || !trigger) return;
         const bounds = trigger.getBoundingClientRect();
-        const x = bounds.left + bounds.width / 2 - area.getBoundingClientRect().left - element.offsetLeft;
+        const anchor = area.getBoundingClientRect();
+        const x = bounds.left + bounds.width / 2 - anchor.left - element.offsetLeft;
         this.arrowOffset = `${x}px`;
-        if (this.source.popover.takesFocus) element.focus();
+        this.topOffset = `${anchor.top + element.offsetTop}px`;
+        if (this.source.popover.takesFocus) element.focus({ preventScroll: true });
     }
 
     /** Routes outside presses and Escape to the popover while it is mounted. */
