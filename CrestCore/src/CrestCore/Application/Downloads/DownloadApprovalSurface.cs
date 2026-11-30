@@ -61,7 +61,7 @@ internal sealed class DownloadApprovalSurface {
         paragraphs.Add(asked.SourceHost is { } host
             ? PromptLabel.DownloadSourceAndSpace.Pairing(PromptLiteral.Host.Text(host), context.Space)
             : PromptLabel.DownloadSpace.Naming(context.Space));
-        if (notesMarking && context.Platform.DownloadMarking is { } marking) paragraphs.Add(marking.Plain());
+        if (notesMarking && context.Platform.Downloads.Marking is { } marking) paragraphs.Add(marking.Plain());
         var goesOn = new PromptAction(approve.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: approvesByDefault,
             AnswersEscape: false, context.Answering(new AnswerDownloadApproval(asked.PromptId, Approved: true)));
         var cancels = new PromptAction(PromptLabel.Cancel.Plain(), AccessibilityTitle: null, IsDestructive: false,

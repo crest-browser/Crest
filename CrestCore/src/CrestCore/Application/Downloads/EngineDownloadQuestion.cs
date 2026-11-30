@@ -17,7 +17,7 @@ internal sealed class EngineDownloadQuestion {
             // A path that names no file on this device is refused before anything settles, so the
             // question keeps waiting, and the record it makes is ready before the prompt goes.
             SetDownloadDestination? destined = null;
-            var requiresFilename = app.Device.Platform.RequiresDownloadDestinationFilename;
+            var requiresFilename = app.Device.Platform.Downloads.RequiresDestinationFilename;
             if (answer.Path is { } path && (path.Length > 0 || requiresFilename)) {
                 if (EngineDownloads.LocalFileAddress(path, requiresFilename) is not { } address)
                     throw new Rejected(new InvalidDownloadDestination(answer.PromptId));

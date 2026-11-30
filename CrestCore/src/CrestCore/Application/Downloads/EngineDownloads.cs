@@ -205,7 +205,7 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// Requires the owner of a waiting download question to cancel it on
     /// platforms that scope cancellation to that window.
     internal void RequireCancellationOwner(Guid downloadId, Guid? windowId) {
-        if (!device.Platform.RequiresOwningWindowToCancelPromptedDownloads || Tracking(downloadId) is not { } download) return;
+        if (!device.Platform.Downloads.RequiresOwningWindowToCancelWhenPrompted || Tracking(downloadId) is not { } download) return;
         foreach (var (promptId, prompt) in waiting) {
             if (prompt.Download != download) continue;
             if (windowId is not { } window) throw new Rejected(new PromptAnswerNeedsWindow(promptId));

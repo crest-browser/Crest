@@ -27,7 +27,7 @@ public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : In
             return asked.Owner is { } listedOwner && window.Lists(listedOwner);
         var prompt = app.EngineDownloads.Prompt(Answer.PromptId);
         if (prompt.Download.Owner is not { } owner) return false;
-        return prompt.Question.AsksForDestination && app.Device.Platform.AnswersDownloadDestinationsAcrossSpaces
+        return prompt.Question.AsksForDestination && app.Device.Platform.Downloads.AnswersDestinationsAcrossSpaces
             ? window.Owns(owner) : window.Lists(owner);
     }
 

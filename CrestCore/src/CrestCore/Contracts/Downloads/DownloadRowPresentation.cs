@@ -39,7 +39,7 @@ public sealed record DownloadRowPresentation(
 
         var phase = download.Phase;
         var telemetry = download.Telemetry;
-        var sizes = platform.ByteSizeStyle;
+        var sizes = platform.Downloads.ByteSizeStyle;
         bool isActivelyDownloading = phase.IsTransferring && !telemetry.IsPaused;
         UtilityText statusText = phase.IsTransferring && telemetry.IsPaused
             ? new UtilityLabelText(UtilityLabel.Paused)

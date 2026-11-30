@@ -22,7 +22,6 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
-        byteSizeStyle: ByteSizeStyle.Decimal,
         supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: true,
@@ -95,14 +94,8 @@ public sealed class DevicePlatform {
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
-        downloadMarking: PromptLabel.MacQuarantine,
-        requiresDownloadDestinationFilename: false,
-        answersDownloadDestinationsAcrossSpaces: false,
-        requiresOwningWindowToCancelPromptedDownloads: false,
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
-        asksWhereToSaveDownloads: true,
-        choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
@@ -123,7 +116,15 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false));
+            honorsOneTimeDenials: false),
+        downloads: new DownloadRules(
+            byteSizeStyle: ByteSizeStyle.Decimal,
+            marking: PromptLabel.MacQuarantine,
+            requiresDestinationFilename: false,
+            answersDestinationsAcrossSpaces: false,
+            requiresOwningWindowToCancelWhenPrompted: false,
+            asksWhereToSave: true,
+            choosesSpaceFolder: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -141,7 +142,6 @@ public sealed class DevicePlatform {
         engineConditions: ["env_safari", "ext_ublock"],
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
-        byteSizeStyle: ByteSizeStyle.Decimal,
         supportsBlankWindows: false,
         supportsQuickWindows: true,
         supportsSystemShare: true,
@@ -214,14 +214,8 @@ public sealed class DevicePlatform {
         keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
-        downloadMarking: null,
-        requiresDownloadDestinationFilename: false,
-        answersDownloadDestinationsAcrossSpaces: false,
-        requiresOwningWindowToCancelPromptedDownloads: false,
         keepsEndedExtensionReviews: false,
         listsExtensionReviewsAcrossSpaces: false,
-        asksWhereToSaveDownloads: false,
-        choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: false,
         refusesOlderDisplayedUpdate: false,
@@ -242,7 +236,15 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: false,
             describesPermissionDismissal: false,
             showsFullPermissionOrigins: false,
-            honorsOneTimeDenials: false));
+            honorsOneTimeDenials: false),
+        downloads: new DownloadRules(
+            byteSizeStyle: ByteSizeStyle.Decimal,
+            marking: null,
+            requiresDestinationFilename: false,
+            answersDestinationsAcrossSpaces: false,
+            requiresOwningWindowToCancelWhenPrompted: false,
+            asksWhereToSave: false,
+            choosesSpaceFolder: true));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -258,7 +260,6 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
-        byteSizeStyle: ByteSizeStyle.Binary,
         supportsBlankWindows: false,
         supportsQuickWindows: false,
         supportsSystemShare: false,
@@ -331,14 +332,8 @@ public sealed class DevicePlatform {
         keepsSplitProportions: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
-        downloadMarking: PromptLabel.WindowsMarking,
-        requiresDownloadDestinationFilename: true,
-        answersDownloadDestinationsAcrossSpaces: true,
-        requiresOwningWindowToCancelPromptedDownloads: true,
         keepsEndedExtensionReviews: true,
         listsExtensionReviewsAcrossSpaces: true,
-        asksWhereToSaveDownloads: false,
-        choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
         resetsUpdateChannelWhenRepackaged: true,
         refusesOlderDisplayedUpdate: true,
@@ -359,7 +354,15 @@ public sealed class DevicePlatform {
             answersOnlyThroughWindows: true,
             describesPermissionDismissal: true,
             showsFullPermissionOrigins: true,
-            honorsOneTimeDenials: true));
+            honorsOneTimeDenials: true),
+        downloads: new DownloadRules(
+            byteSizeStyle: ByteSizeStyle.Binary,
+            marking: PromptLabel.WindowsMarking,
+            requiresDestinationFilename: true,
+            answersDestinationsAcrossSpaces: true,
+            requiresOwningWindowToCancelWhenPrompted: true,
+            asksWhereToSave: false,
+            choosesSpaceFolder: false));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -405,10 +408,6 @@ public sealed class DevicePlatform {
 
     /// Where clicking a finished download's row goes on this platform.
     public DownloadDestination PrimaryDownloadDestination { get; }
-
-    /// The byte-size unit convention this platform uses for file sizes
-    /// (decimal on Apple platforms, binary on Windows). The core's own rule.
-    internal ByteSizeStyle ByteSizeStyle { get; }
 
     /// Whether the platform opens temporary blank windows.
     public bool SupportsBlankWindows { get; }
@@ -729,25 +728,6 @@ public sealed class DevicePlatform {
     /// rule, which no platform reads.
     internal bool KeepsSplitProportions { get; }
 
-    /// Whether a Space's Browsing settings offer to ask where each download
-    /// is saved, which the platform's download panel then asks: the Mac does
-    /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:33-37). iPhone and
-    /// iPad offer no such switch (MobileSpaceDownloadSettingsModel.swift:32
-    /// passes none), and nothing on Windows reads the preference: neither its
-    /// interface nor its shell reads `SpaceDownloadPreferences`, so Chromium
-    /// saves where its own preference says. The core's own rule, which no
-    /// platform reads.
-    internal bool AsksWhereToSaveDownloads { get; }
-
-    /// Whether a Space's Browsing settings show where its downloads land,
-    /// with a way to choose another folder and to go back: the Mac does
-    /// (CrestMac's BrowserSpaceDownloadSettingsModel.swift:38-42), and iPhone
-    /// and iPad do with the Files picker (MobileSpaceDownloadSettingsModel
-    /// .swift:31-39). Windows has no folder of a Space's own to show: nothing
-    /// on Windows reads `SpaceDownloadPreferences`. The core's own rule,
-    /// which no platform reads.
-    internal bool ChoosesSpaceDownloadFolder { get; }
-
     /// Whether the Privacy page lists what the operating system lets Crest
     /// reach, each with the way to ask for it or open the system's settings,
     /// as the Mac's does (CrestMac's BrowserSystemPrivacySettingsPane.swift:11).
@@ -821,6 +801,9 @@ public sealed class DevicePlatform {
     /// How a platform owns page prompts and handles site permission requests.
     internal PromptRules Prompts { get; }
 
+    /// How a platform presents, saves and answers for downloads.
+    internal DownloadRules Downloads { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -834,30 +817,6 @@ public sealed class DevicePlatform {
     /// keep sign-ins, whether Crest may save it; on Windows, which keeps
     /// none, only its Space. The core's own rule, which no platform reads.
     private readonly Func<bool, PromptLabel> signInScope;
-
-    /// What the question whether to go on with a dangerous download says the
-    /// system does with the finished file: macOS quarantines it, Windows marks
-    /// it as from the internet, and iPhone and iPad say nothing. The core's
-    /// own rule, which no platform reads.
-    internal PromptLabel? DownloadMarking { get; }
-
-    /// Whether a non-null download destination must end in a filename.
-    /// True on Windows, where the shell answers with a path from its Save
-    /// chooser or a free path in Downloads. The Apple apps keep their
-    /// existing path handling. The core's own rule, which no platform reads.
-    internal bool RequiresDownloadDestinationFilename { get; }
-
-    /// Whether the window that owns a download destination question may
-    /// answer it after showing another Space, while the download's Space
-    /// remains accessible. True on Windows, where the shell's chooser can
-    /// return after a Space change. The core's own rule, which no platform reads.
-    internal bool AnswersDownloadDestinationsAcrossSpaces { get; }
-
-    /// Whether cancelling a download with a waiting question requires its
-    /// owning window. True on Windows, where download rows send choices in
-    /// their window's command context. The Apple apps also cancel with a
-    /// bare intent. The core's own rule, which no platform reads.
-    internal bool RequiresOwningWindowToCancelPromptedDownloads { get; }
 
     /// Keeps an ended install available for the reviewing window to acknowledge.
     /// True on Windows, which reads the core's prompt queue. False on the Apple
@@ -886,7 +845,6 @@ public sealed class DevicePlatform {
         Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
-        ByteSizeStyle byteSizeStyle,
         bool supportsBlankWindows, bool supportsQuickWindows, bool supportsSystemShare, bool supportsTabSharing,
         bool supportsTabTidying, bool supportsMultipleWindows, bool supportsSplitView, bool offersSplitInSiteControls,
         bool supportsMenuBar, bool supportsMenuSelectionActions, bool supportsCompactHeaderActions, bool supportsDeveloperTools,
@@ -907,17 +865,16 @@ public sealed class DevicePlatform {
         bool drawsSurfaceMaterial, bool shapesSidebarCorners, bool drawsTabColorTreatments, bool drawsTabStatusStyles,
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
-        Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking,
-        bool requiresDownloadDestinationFilename,
-        bool answersDownloadDestinationsAcrossSpaces, bool requiresOwningWindowToCancelPromptedDownloads,
+        Func<bool, PromptLabel> signInScope,
         bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces,
-        bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
+        bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
         bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards,
         bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces,
         SetupRules setup,
-        PromptRules prompts) {
+        PromptRules prompts,
+        DownloadRules downloads) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -928,7 +885,6 @@ public sealed class DevicePlatform {
         EngineConditions = engineConditions;
         DownloadDestinations = downloadDestinations;
         PrimaryDownloadDestination = primaryDownloadDestination;
-        ByteSizeStyle = byteSizeStyle;
         SupportsBlankWindows = supportsBlankWindows;
         SupportsQuickWindows = supportsQuickWindows;
         SupportsSystemShare = supportsSystemShare;
@@ -1005,14 +961,8 @@ public sealed class DevicePlatform {
         OffersSplitPaletteOpening = offersSplitPaletteOpening;
         KeepsSplitProportions = keepsSplitProportions;
         this.signInScope = signInScope;
-        DownloadMarking = downloadMarking;
-        RequiresDownloadDestinationFilename = requiresDownloadDestinationFilename;
-        AnswersDownloadDestinationsAcrossSpaces = answersDownloadDestinationsAcrossSpaces;
-        RequiresOwningWindowToCancelPromptedDownloads = requiresOwningWindowToCancelPromptedDownloads;
         KeepsEndedExtensionReviews = keepsEndedExtensionReviews;
         ListsExtensionReviewsAcrossSpaces = listsExtensionReviewsAcrossSpaces;
-        AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
-        ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;
         ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
         RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
@@ -1024,6 +974,7 @@ public sealed class DevicePlatform {
         ProtectsEndedExtensionReviewSpaces = protectsEndedExtensionReviewSpaces;
         Setup = setup;
         Prompts = prompts;
+        Downloads = downloads;
     }
 
     #endregion
