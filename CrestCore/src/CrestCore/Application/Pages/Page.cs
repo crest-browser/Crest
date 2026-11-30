@@ -125,6 +125,9 @@ internal sealed class Page {
     /// The Windows panel's identity includes failures that replaced the document.
     private long siteControlRevision;
 
+    /// Whether the current document has committed but its engine has yet to report a snapshot.
+    private bool awaitsSiteControlSnapshot;
+
     /// Whether the committed page is a replacement error document for Site Controls.
     internal bool SiteControlShowsError { get; private set; }
 
@@ -321,11 +324,13 @@ internal sealed class Page {
 
     #region Actions - Navigation
 
-    /// Gives Site Controls the snapshot's security only when it describes the committed origin.
+    /// Gives Site Controls the snapshot's security only when it describes the committed document and origin.
     internal SiteConnectionReading SiteConnection(PageSecurity security, SiteOrigin? origin, bool hasCertificate) {
+        if (awaitsSiteControlSnapshot || SiteControlShowsError)
+            return SiteConnectionReading.Classify(security: null, origin: origin, hasCertificate: false);
         var snapshotDescribesOrigin = shown.Url == DocumentAddress
             || (shown.Url is { } address ? new WebAddress(address).Origin : null) == origin;
-        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin && !SiteControlShowsError ? security : null,
+        return SiteConnectionReading.Classify(security: snapshotDescribesOrigin ? security : null,
             origin: origin, hasCertificate: hasCertificate);
     }
 
@@ -342,6 +347,7 @@ internal sealed class Page {
             if (PublishesSiteControlDocument) {
                 siteControlRevision++;
                 SiteControlShowsError = false;
+                awaitsSiteControlSnapshot = true;
             }
         }
         if (sameDocument && documentUrl is { } shown && new WebAddress(shown).IsSamePage(new WebAddress(url))) return;
@@ -470,7 +476,11 @@ internal sealed class Page {
     }
 
     /// The engine reported what the page shows now.
-    public void Show(PageSnapshot snapshot) => shown = snapshot;
+    public void Show(PageSnapshot snapshot) {
+        shown = snapshot;
+        // The binding delivers snapshots and commits in order.
+        awaitsSiteControlSnapshot = false;
+    }
 
     /// The engine reported an icon for the document. Answers whether its tab
     /// may wear it now: the page has a tab and the document is recorded, so

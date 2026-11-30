@@ -31,7 +31,7 @@ public sealed record SiteConnectionReading(string? OriginName, SettingsText Titl
             AddressTitle: new SiteControlLabelText(Label: addressLabel),
             AddressSymbol: unconfirmed ? "lock" : security.IsSecure ? "lock.fill" : "lock.open.fill",
             IsHazardous: !unconfirmed && !security.IsSecure,
-            ReviewTitle: hasCertificate ? new SiteControlLabelText(Label: SiteControlLabel.ReviewCertificate) : null);
+            ReviewTitle: security.IsSecure && hasCertificate ? new SiteControlLabelText(Label: SiteControlLabel.ReviewCertificate) : null);
     }
 
     #endregion

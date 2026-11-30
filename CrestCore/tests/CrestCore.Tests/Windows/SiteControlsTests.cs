@@ -348,6 +348,30 @@ public sealed partial class BrowserContractsTests {
         Assert.Same(secure ? StatusTone.Success : StatusTone.Warning, reading.Tone);
     }
 
+    /// Even a reload at the same address waits for the new document's security judgement.
+    [Theory]
+    [InlineData("https://news.example/")]
+    [InlineData("https://news.example/next")]
+    public void AFullSameOriginNavigationWaitsForItsOwnSecuritySnapshot(string address) {
+        using var host = new SiteControlsHost();
+        var withCertificate = host.Question with { HasCertificate = true };
+        Assert.NotNull(host.App.Query(withCertificate).Connection.ReviewTitle);
+
+        host.App.Report(host.Engine, new NavigationCommitted(PageId: host.Page, Url: address, SameDocument: false));
+        var pending = Assert.Single(host.App.Drain().OfType<PageChanged>()).Page.SiteControlDocument!;
+        Assert.Equal(pending.WithCertificate, pending.WithoutCertificate);
+        Assert.Null(pending.WithCertificate.Tone);
+        Assert.Null(pending.WithCertificate.ReviewTitle);
+        Assert.Equal(pending.WithCertificate, host.App.Query(withCertificate).Connection);
+
+        var insecure = PageSecurityFacts.Unknown with { CryptographicScheme = true, ConnectionJudged = true, EngineWarns = true };
+        var judged = Assert.Single(host.ReportSnapshot(address, security: insecure).OfType<PageChanged>()).Page.SiteControlDocument!;
+        Assert.Equal(judged.WithCertificate, judged.WithoutCertificate);
+        Assert.Same(StatusTone.Warning, judged.WithCertificate.Tone);
+        Assert.Null(judged.WithCertificate.ReviewTitle);
+        Assert.Equal(judged.WithCertificate, host.App.Query(withCertificate).Connection);
+    }
+
     /// Filters page-supplied text consistently without changing the underlying origin used by the ledger.
     [Fact]
     public void SiteControlsBoundAndFilterTheTitleAndPopupHost() {
@@ -449,11 +473,11 @@ public sealed partial class BrowserContractsTests {
             return ReportSnapshot(address, title);
         }
 
-        internal IReadOnlyList<Change> ReportSnapshot(string address, string title = "News") {
+        internal IReadOnlyList<Change> ReportSnapshot(string address, string title = "News", PageSecurityFacts? security = null) {
             bool secure = new WebAddress(address).Origin is { } origin && WebScheme.Named(origin.Scheme)?.IsSecure == true;
             App.Report(Engine, new PageStateChanged(PageId: Page, Snapshot: new PageSnapshot(
                 Url: address, PendingUrl: null, Title: title, IsLoading: false,
-                Security: PageSecurityFacts.Unknown with { CryptographicScheme = secure, ConnectionJudged = secure },
+                Security: security ?? PageSecurityFacts.Unknown with { CryptographicScheme = secure, ConnectionJudged = secure },
                 Media: PageMediaActivity.None)));
             return App.Drain();
         }
