@@ -4,8 +4,6 @@
     import { ExtensionSettingsLabel, type SettingsRow, type SpaceState } from "@crest/contracts";
 
     import type { Session } from "../boot";
-    import { presence } from "../motion";
-    import { motionFade } from "../shell/motion-defaults";
     import { Button, Group, Row } from "./controls";
     import ExtensionCopySheet from "./ExtensionCopySheet.svelte";
     import ExtensionRow from "./ExtensionRow.svelte";
@@ -46,11 +44,5 @@
 </Group>
 {#if tab.sharing}<p class="settings-footer">{tab.sharing}</p>{/if}
 {#if tab.copying}
-    <div
-        class="sheet-backdrop"
-        in:presence={{ pose: { opacity: 0 }, timing: motionFade }}
-        out:presence={{ pose: { opacity: 0 }, timing: motionFade }}
-    >
-        <ExtensionCopySheet {session} {space} spaces={tab.spaces} item={tab.copying} onDone={() => tab.stopCopy()} />
-    </div>
+    <ExtensionCopySheet {tab} item={tab.copying} />
 {/if}
