@@ -172,13 +172,15 @@ internal sealed class ExtensionInstall {
     /// to withhold its site access where the package allows it; and the
     /// copies `copies` offers.
     public PromptSurface ConsentSurface(ExtensionInstallQuestion question, PromptContext context, ExtensionCopyDestinationList copies) =>
-        new ExtensionConsentPrompt(Id, Consenting(question, context), question, ExtensionReviewLabel.InstallIn.Plain(),
-            ExtensionReviewLabel.NamedSpace.Naming(context.Space), ExtensionReviewLabel.Version.Plain(), ExtensionReviewLabel.Caution.Plain(),
+        new ExtensionConsentPrompt(Id, Consenting(question, context), question.Icon, ExtensionReviewLabel.InstallIn.Plain(),
+            ExtensionReviewLabel.NamedSpace.Naming(context.Space), ExtensionReviewLabel.Version.Plain(),
+            PromptLiteral.ExtensionVersion.Text(question.Version), ExtensionReviewLabel.Caution.Plain(),
             ExtensionReviewLabel.ReviewAccess.Plain(), ExtensionReviewLabel.AccessHeading.Plain(),
             question.Permissions.Count > 0
                 ? [.. question.Permissions.Select(PromptLiteral.Permission.Text)]
                 : [ExtensionReviewLabel.NoAccess.Plain()],
-            question.CanWithholdSiteAccess ? ExtensionReviewLabel.Withhold.Plain() : null, ExtensionReviewLabel.ChooseCopies.Plain(), copies);
+            question.CanWithholdSiteAccess ? ExtensionReviewLabel.Withhold.Plain() : null, question.WithholdsSiteAccess,
+            ExtensionReviewLabel.ChooseCopies.Plain(), copies);
 
     /// What the review shows while the package is on its way, as the Mac
     /// shows it while it prepares (lines 22, 31-39): headed Install

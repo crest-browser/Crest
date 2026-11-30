@@ -33,7 +33,7 @@ internal sealed class ScriptDialogSurface {
             new(PromptLabel.Okay.Plain(), AccessibilityTitle: null, IsDestructive: false, IsDefault: true, AnswersEscape: false,
                 new PromptSubmitTextMove(context.Owner.WindowId, context.PromptId)),
             Declining(PromptLabel.Cancel, context)
-        ], Warns: false), question.DefaultText));
+        ], Warns: false), PromptLiteral.FieldText.Shown(question.DefaultText)));
 
     /// `presentBeforeUnload`: a warning that names the page's server; Leave
     /// Page leaves and is the default, Stay on Page keeps the page and

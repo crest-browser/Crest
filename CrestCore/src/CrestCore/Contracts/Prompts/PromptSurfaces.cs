@@ -82,7 +82,8 @@ public abstract record PromptSurface;
 public sealed record ButtonPrompt(PromptDisplay Display) : PromptSurface;
 
 /// A script's question that takes text, in the window's question sheet:
-/// `DefaultText` is what the page put in its field.
+/// `DefaultText` is what the page put in its field, cleaned and bounded as
+/// `PromptLiteral.FieldText` says.
 public sealed record ScriptTextPrompt(PromptDisplay Display, string DefaultText) : PromptSurface;
 
 /// A server's request for a user name and password, in the window's question
@@ -108,17 +109,20 @@ public sealed record AnchoredPermissionPrompt(Guid PageId, PromptDisplay Display
 public sealed record FileDestinationPrompt(Guid DownloadId, string SuggestedFilename, bool AsksWhereToSave) : PromptSurface;
 
 /// The consent of the extension install `InstallId`, on its install review:
-/// the package the engine verified, as `Review` describes it, which the
-/// person installs in the Space `Destination` names and, where they choose,
-/// copies to the Spaces of `Copies`. `InstallInLabel`, `VersionLabel` and
-/// `CopiesLabel` name the review's rows; `Caution` warns above the access,
-/// which opens under `AccessDisclosure` and lists, under `AccessHeading`,
-/// `Access`: each permission as the engine words it, or that it asks for
-/// none. `WithholdLabel` names the choice to keep its site access back where
-/// the package allows it, which starts as `Review.WithholdsSiteAccess`.
-public sealed record ExtensionConsentPrompt(Guid InstallId, PromptDisplay Display, ExtensionInstallQuestion Review,
-    PromptText InstallInLabel, PromptText Destination, PromptText VersionLabel, PromptText Caution, PromptText AccessDisclosure,
-    PromptText AccessHeading, IReadOnlyList<PromptText> Access, PromptText? WithholdLabel, PromptText CopiesLabel,
+/// the package the engine verified, drawn with its `Icon` as PNG bytes where
+/// it has one, which the person installs in the Space `Destination` names
+/// and, where they choose, copies to the Spaces of `Copies`.
+/// `InstallInLabel`, `VersionLabel` and `CopiesLabel` name the review's
+/// rows, and `Version` is the package's own; `Caution` warns above the
+/// access, which opens under `AccessDisclosure` and lists, under
+/// `AccessHeading`, `Access`: each permission as the engine words it, or
+/// that it asks for none. `WithholdLabel` names the choice to keep its site
+/// access back where the package allows it, which starts chosen when
+/// `Withholds`. Every word a package or its engine supplied is cleaned and
+/// bounded as `PromptLiteral` says.
+public sealed record ExtensionConsentPrompt(Guid InstallId, PromptDisplay Display, byte[]? Icon, PromptText InstallInLabel,
+    PromptText Destination, PromptText VersionLabel, PromptText Version, PromptText Caution, PromptText AccessDisclosure,
+    PromptText AccessHeading, IReadOnlyList<PromptText> Access, PromptText? WithholdLabel, bool Withholds, PromptText CopiesLabel,
     ExtensionCopyDestinationList Copies) : PromptSurface;
 
 #endregion

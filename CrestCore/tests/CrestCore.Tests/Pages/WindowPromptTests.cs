@@ -802,5 +802,58 @@ public sealed partial class BrowserContractsTests {
         Assert.EndsWith("…", flooded, StringComparison.Ordinal);
     }
 
+    /// Every field a page, a site or a package supplies loses line and
+    /// paragraph separators, and a long origin keeps its end: a script's
+    /// message keeps only its line breaks, its field's text keeps none of the
+    /// characters that reverse it, a permission's sites are bounded, and a
+    /// consent's version is cleaned like its other words.
+    [Fact]
+    public void WhatASiteOrPackageSuppliesIsCleanedInEveryFieldAPromptShows() {
+        using var desk = Desk(DevicePlatform.Windows);
+        PromptSurface Surface(Guid prompt) => desk.Queue(desk.Window).Waiting.Single(waiting => waiting.PromptId == prompt).Surface;
+
+        var realm = Guid.NewGuid();
+        desk.App.Report(desk.Engine, new AuthenticationChallenged(realm, desk.Shown, SignInQuestion() with { Realm = "Staff\u2028Admin\u2029" }));
+        Assert.Equal(new PromptLiteralText("StaffAdmin"),
+            Assert.IsType<PromptNamedText>(Assert.IsType<SignInPrompt>(Surface(realm)).Display.Paragraphs[0]).Argument);
+
+        var text = Guid.NewGuid();
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(text, desk.Shown,
+            Dialog(JavaScriptDialogKind.Prompt, message: "One\u2028two\nthree", defaultText: "abc\u202Edef\u2029")));
+        var field = Assert.IsType<ScriptTextPrompt>(Surface(text));
+        Assert.Equal(new PromptLiteralText("Onetwo\nthree"), Assert.Single(field.Display.Paragraphs));
+        Assert.Equal("abcdef", field.DefaultText);
+
+        var asked = Guid.NewGuid();
+        var host = new string('a', 900) + ".bank.example";
+        desk.App.Report(desk.Engine, new PermissionRequested(asked, desk.Shown, new PermissionQuestion(SitePermission.Camera,
+            new SiteOrigin("https", host, 443), new SiteOrigin("https", "top.example", 443))));
+        var request = Assert.IsType<AnchoredPermissionPrompt>(Surface(asked));
+        var frame = Assert.IsType<PromptPairText>(Assert.Single(request.Display.Paragraphs));
+        var site = Assert.IsType<PromptLiteralText>(frame.First).Text;
+        Assert.Equal(PromptLiteral.Origin.Limit, site.Length);
+        Assert.StartsWith("…", site, StringComparison.Ordinal);
+        Assert.EndsWith(".bank.example", site, StringComparison.Ordinal);
+        Assert.All(request.Display.Actions, action =>
+            Assert.Equal(site, Assert.IsType<PromptLiteralText>(Assert.IsType<PromptPairText>(action.AccessibilityTitle).First).Text));
+    }
+
+    [Fact]
+    public void AConsentsVersionIsCleanedAndBoundedLikeItsOtherWords() {
+        var (app, chromium, _, _, window, first, _, _, _, listing) = ReviewHost();
+        using var disposal = app;
+        var install = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(install, window, first, listing, EngineKind.Chromium, "reader", []));
+        app.Report(chromium, new ExtensionDownloaded(install));
+        app.Report(chromium, new ExtensionInstallRequested(Guid.NewGuid(), install, new ExtensionInstallQuestion("reader",
+            "Reader\u2028", "2.1\u202E" + new string('9', 200), "", [], Icon: null, CanWithholdSiteAccess: true, WithholdsSiteAccess: true)));
+        var consent = Assert.IsType<ExtensionConsentPrompt>(Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).Surface);
+        var version = Assert.IsType<PromptLiteralText>(consent.Version).Text;
+        Assert.Equal(PromptLiteral.ExtensionVersion.Limit, version.Length);
+        Assert.StartsWith("2.19", version, StringComparison.Ordinal);
+        Assert.Equal(new PromptLiteralText("Reader"), consent.Display.Title);
+        Assert.True(consent.Withholds);
+    }
+
     #endregion
 }
