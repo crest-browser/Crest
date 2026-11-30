@@ -6,7 +6,7 @@ namespace CrestCore.Tests;
 
 /// Split column share arithmetic, write-boundary membership checks, per-window
 /// settled shares, and membership-preserving proportion repair gated by
-/// `DevicePlatform.KeepsSplitProportions`.
+/// `DevicePlatform.Tabs.KeepsSplitProportions`.
 public sealed partial class BrowserContractsTests {
     /// `Seeded` and `Inserting` match the Mac's `BrowserSplitColumnLayout`
     /// outputs verbatim; `Accepted` enforces the write boundary; and `Reordered`
@@ -158,9 +158,9 @@ public sealed partial class BrowserContractsTests {
     /// leaving Apple behavior unchanged until adoption.
     [Fact]
     public void SplitColumnsResetToEqualOnDesktopWhenMembershipChanges() {
-        Assert.False(DevicePlatform.Desktop.KeepsSplitProportions);
-        Assert.False(DevicePlatform.Mobile.KeepsSplitProportions);
-        Assert.True(DevicePlatform.Windows.KeepsSplitProportions);
+        Assert.False(DevicePlatform.Desktop.Tabs.KeepsSplitProportions);
+        Assert.False(DevicePlatform.Mobile.Tabs.KeepsSplitProportions);
+        Assert.True(DevicePlatform.Windows.Tabs.KeepsSplitProportions);
 
         var f = new OrderSpace();
         using var device = new TestDevice(f.Session, platform: DevicePlatform.Desktop);

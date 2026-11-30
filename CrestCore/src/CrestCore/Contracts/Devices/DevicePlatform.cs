@@ -59,10 +59,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: true,
         supportsPictureInPictureWindow: true,
         supportsQuitConfirmation: true,
-        supportsSeparatePinnedTabClose: true,
-        supportsFaviconReturnToSavedUrl: true,
-        supportsSplitFocusFollowingPointer: true,
-        supportsRecentTabSwitcher: true,
         supportsDraggingLinksToPeek: true,
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
@@ -75,7 +71,6 @@ public sealed class DevicePlatform {
         offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: true,
         startsPagesAtDefaultZoom: true,
-        keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
@@ -128,7 +123,13 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: true,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: false));
+            holdsToPreviewTabs: false),
+        tabs: new TabRules(
+            supportsSeparatePinnedTabClose: true,
+            supportsFaviconReturnToSavedUrl: true,
+            supportsSplitFocusFollowingPointer: true,
+            supportsRecentTabSwitcher: true,
+            keepsSplitProportions: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -183,10 +184,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
-        supportsSeparatePinnedTabClose: true,
-        supportsFaviconReturnToSavedUrl: false,
-        supportsSplitFocusFollowingPointer: false,
-        supportsRecentTabSwitcher: false,
         supportsDraggingLinksToPeek: false,
         supportsDimmingBehindPeek: false,
         supportsSizingPeek: false,
@@ -199,7 +196,6 @@ public sealed class DevicePlatform {
         offersSplitPaletteOpening: false,
         supportsPagePerformanceSettings: false,
         startsPagesAtDefaultZoom: true,
-        keepsSplitProportions: false,
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
@@ -252,7 +248,13 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: false,
             drawsSurfaceMaterial: true,
             shapesCorners: true,
-            holdsToPreviewTabs: true));
+            holdsToPreviewTabs: true),
+        tabs: new TabRules(
+            supportsSeparatePinnedTabClose: true,
+            supportsFaviconReturnToSavedUrl: false,
+            supportsSplitFocusFollowingPointer: false,
+            supportsRecentTabSwitcher: false,
+            keepsSplitProportions: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -305,10 +307,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
-        supportsSeparatePinnedTabClose: true,
-        supportsFaviconReturnToSavedUrl: true,
-        supportsSplitFocusFollowingPointer: true,
-        supportsRecentTabSwitcher: true,
         supportsDraggingLinksToPeek: false,
         supportsDimmingBehindPeek: true,
         supportsSizingPeek: true,
@@ -321,7 +319,6 @@ public sealed class DevicePlatform {
         offersSplitPaletteOpening: true,
         supportsPagePerformanceSettings: false,
         startsPagesAtDefaultZoom: false,
-        keepsSplitProportions: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
@@ -374,7 +371,13 @@ public sealed class DevicePlatform {
             revealsOnSpaceShortcut: false,
             drawsSurfaceMaterial: false,
             shapesCorners: false,
-            holdsToPreviewTabs: false));
+            holdsToPreviewTabs: false),
+        tabs: new TabRules(
+            supportsSeparatePinnedTabClose: true,
+            supportsFaviconReturnToSavedUrl: true,
+            supportsSplitFocusFollowingPointer: true,
+            supportsRecentTabSwitcher: true,
+            keepsSplitProportions: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -546,22 +549,6 @@ public sealed class DevicePlatform {
     /// The core's own rule, which no platform reads.
     internal bool SupportsQuitConfirmation { get; }
 
-    /// Whether a person chooses where a closed pinned tab opens apart from a
-    /// closed saved tab. The core's own rule, which no platform reads.
-    internal bool SupportsSeparatePinnedTabClose { get; }
-
-    /// Whether clicking a saved tab's favicon can return it to its saved URL.
-    /// The core's own rule, which no platform reads.
-    internal bool SupportsFaviconReturnToSavedUrl { get; }
-
-    /// Whether the page of a Split View the pointer moves over can take the
-    /// focus. The core's own rule, which no platform reads.
-    internal bool SupportsSplitFocusFollowingPointer { get; }
-
-    /// Whether holding a Most Recent Tab shortcut can show the recent tabs to
-    /// switch between. The core's own rule, which no platform reads.
-    internal bool SupportsRecentTabSwitcher { get; }
-
     /// Whether dragging a link out of a page can open it in Peek, which a
     /// person turns on or off. A pointer gesture the Mac alone has built. The
     /// core's own rule, which no platform reads.
@@ -626,12 +613,6 @@ public sealed class DevicePlatform {
     /// reads the default when a page opens. The core's own rule, which no
     /// platform reads.
     internal bool StartsPagesAtDefaultZoom { get; }
-
-    /// Whether a Split View's resized columns keep their proportions when a
-    /// column joins, leaves or moves; where false they return to equal widths,
-    /// as the Mac and iPad draw them until they adopt the rule. The core's own
-    /// rule, which no platform reads.
-    internal bool KeepsSplitProportions { get; }
 
     /// Whether the Privacy page lists what the operating system lets Crest
     /// reach, each with the way to ask for it or open the system's settings,
@@ -703,6 +684,9 @@ public sealed class DevicePlatform {
     /// How the sidebar appears and what it can show.
     internal SidebarRules Sidebar { get; }
 
+    /// Which tab actions and split view behaviors the platform supports.
+    internal TabRules Tabs { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -736,13 +720,12 @@ public sealed class DevicePlatform {
         bool supportsShortcutCustomization, bool supportsCloudSync, bool supportsAutofill, bool supportsFeatureFlags,
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
-        bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
-        bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher,
+        bool supportsQuitConfirmation,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
         bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
-        bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
+        bool startsPagesAtDefaultZoom, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -753,7 +736,8 @@ public sealed class DevicePlatform {
         ExtensionReviewRules extensionReviews,
         UpdateRules updates,
         AppearanceRules appearance,
-        SidebarRules sidebar) {
+        SidebarRules sidebar,
+        TabRules tabs) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -801,10 +785,6 @@ public sealed class DevicePlatform {
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsQuitConfirmation = supportsQuitConfirmation;
-        SupportsSeparatePinnedTabClose = supportsSeparatePinnedTabClose;
-        SupportsFaviconReturnToSavedUrl = supportsFaviconReturnToSavedUrl;
-        SupportsSplitFocusFollowingPointer = supportsSplitFocusFollowingPointer;
-        SupportsRecentTabSwitcher = supportsRecentTabSwitcher;
         SupportsDraggingLinksToPeek = supportsDraggingLinksToPeek;
         SupportsDimmingBehindPeek = supportsDimmingBehindPeek;
         SupportsSizingPeek = supportsSizingPeek;
@@ -822,7 +802,6 @@ public sealed class DevicePlatform {
         };
         OffersQuickWindowPaletteOpening = offersQuickWindowPaletteOpening;
         OffersSplitPaletteOpening = offersSplitPaletteOpening;
-        KeepsSplitProportions = keepsSplitProportions;
         this.signInScope = signInScope;
         ListsSystemPermissions = listsSystemPermissions;
         DefaultBrowserRequest = defaultBrowserRequest;
@@ -836,6 +815,7 @@ public sealed class DevicePlatform {
         Updates = updates;
         Appearance = appearance;
         Sidebar = sidebar;
+        Tabs = tabs;
     }
 
     #endregion
