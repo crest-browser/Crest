@@ -69,9 +69,10 @@ export class SpacePaints {
         this.appearance.readsDark && this.appearance.current.dimsSpaceColorsInDark ? this.held : null,
     );
 
-    /** Whether the window may draw: it needs no dimmed paints, or the core has answered them. */
+    /** Whether the first frame can use the Space's own paint or the core has answered its dimmed paint. */
     private readonly isReady = $derived.by(
         () =>
+            !this.appearance.readsDark ||
             !this.appearance.current.dimsSpaceColorsInDark ||
             this.answer.current !== null ||
             this.answer.refusal !== null,

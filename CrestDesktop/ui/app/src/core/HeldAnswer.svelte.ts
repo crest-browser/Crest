@@ -6,8 +6,8 @@ import { PreparedAnswer } from "./PreparedAnswer";
 
 /**
  * The core's answer to a question with no inputs of its own, held for the
- * whole session, as the Settings catalog is: asked before the window first
- * paints, so whatever shows it never draws without it, and asked again
+ * whole session, as the Settings catalog is: asked before the surface that
+ * uses it first paints, and asked again
  * whenever the core publishes a change the question declares refreshes it,
  * keeping the answer it has until the new one is in. Every part of the
  * window that needs it reads this one answer rather than asking again.

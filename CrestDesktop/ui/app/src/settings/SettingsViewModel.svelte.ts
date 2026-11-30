@@ -12,7 +12,7 @@ import {
     UpdateLabel,
 } from "@crest/contracts";
 
-import type { Session } from "../Session";
+import type { Session, SessionCatalogs } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import { SettingsEngineCredit } from "./SettingsEngineCredit.svelte";
@@ -51,7 +51,7 @@ export class SettingsViewModel {
     private readonly kept: SettingsTabState;
 
     /** The Settings catalog held since the window opened. */
-    private readonly destinations: Session["settingsCatalog"];
+    private readonly destinations: SessionCatalogs["settings"];
 
     /** The Settings tab's prepared navigation. */
     public readonly navigation: SettingsNavigation;
@@ -125,7 +125,7 @@ export class SettingsViewModel {
     }
 
     /** The Space tabs the core offers. */
-    public get tabs(): Session["settingsCatalog"]["spaceTabs"] {
+    public get tabs(): SessionCatalogs["settings"]["spaceTabs"] {
         return this.destinations.spaceTabs;
     }
 
@@ -148,7 +148,7 @@ export class SettingsViewModel {
         this.source = source;
         this.memory = SettingsTabMemory.shared;
         this.kept = this.memory.place(source.tabId);
-        this.destinations = source.session.settingsCatalog;
+        this.destinations = source.session.presentedCatalogs.settings;
         this.navigation = new SettingsNavigation(source.session, source.tabId, this.kept);
         this.credit = new SettingsEngineCredit(navigator);
         $effect(() => this.memory.markResident(this.source.tabId));

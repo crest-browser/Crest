@@ -446,7 +446,14 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public presentSetup(action: Actions.PresentSetup): void {
-        this.parts.setup.open(action.entry);
+        if (this.session.readyCatalogs) {
+            this.parts.setup.open(action.entry);
+            return;
+        }
+        void this.session.catalogs.then(
+            () => this.parts.setup.open(action.entry),
+            () => undefined,
+        );
     }
 
     // #endregion

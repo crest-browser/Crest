@@ -17,6 +17,7 @@ import {
     type LaunchWindowPlan,
     LaunchWindows,
     LookTiles,
+    NativeView,
     OpenWindow,
     OpenWorkspace,
     ReleasePage,
@@ -261,22 +262,15 @@ export class BrowserBoot {
             const locale = new Intl.Locale(navigator.language);
             await core.send(RestoreSearchCatalog({ language: locale.language, region: locale.region ?? null }));
         }
-        // Each window keeps its own read model, so one that opens after others
-        // hears what it missed: the engines and shortcuts, the search catalog, the
-        // downloads, and the questions still waiting.
-        core.state.apply((await core.query(CatchUp())).changes);
-        // Ad blocking's lists and the sites it leaves alone, which the core
-        // publishes only as they change, read once as the Mac's core reads them.
-        core.state.apply([
-            FilterListsChanged({ lists: await core.query(GetFilterLists()) }),
-            SiteContentBlockingChanged({ sites: await core.query(GetSiteContentBlocking()) }),
+        // These questions read the core after the startup intents. Apply the
+        // catch-up batch before the two blocking snapshots, as on a serial read.
+        const [catchUp, lists, sites] = await Promise.all([
+            core.query(CatchUp()),
+            core.query(GetFilterLists()),
+            core.query(GetSiteContentBlocking()),
         ]);
-        // The Settings catalog, asked now and held for the session, so nothing
-        // that lists Settings' pages draws before it; awaited with the window.
-        const settingsCatalog = SettingsDestinations.ask(core, shell === null);
-        // The house and palette tiles the appearance editor and Setup draw, held the same way, so an
-        // Appearance page is whole from its first frame.
-        const lookTiles = HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null));
+        core.state.apply(catchUp.changes);
+        core.state.apply([FilterListsChanged({ lists }), SiteContentBlockingChanged({ sites })]);
         const setup: { current: HeldLaunch | null } = { current: null };
         if (shell && launches) {
             const plan = await core.query(LaunchWindows({ environment: LaunchEnvironmentStatics.installed }));
@@ -339,6 +333,12 @@ export class BrowserBoot {
             engine && address.has("windowSnapshotShell")
                 ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install()
                 : null;
+        // Settings and Setup each present their catalogs whole. An ordinary
+        // browsing window has no use for these answers until one of them opens.
+        const catalogs = Promise.all([
+            SettingsDestinations.ask(core, shell === null),
+            HeldAnswer.ask(core, LookTiles(), new AnswerRefreshCheck(core, shell === null)),
+        ]).then(([settings, looks]) => ({ settings, looks }));
         const session = new Session({
             core,
             platform: this.configuration.platform,
@@ -354,9 +354,9 @@ export class BrowserBoot {
             windowId,
             closing,
             setup,
-            settingsCatalog: await settingsCatalog,
-            lookTiles: await lookTiles,
+            catalogs,
         });
+        if (setup.current || this.restoresSettings(session)) await session.catalogs;
         if (engine && address.has("sessionSnapshotFixture")) {
             const { SessionSnapshotFixture } = await import("./dev-engine/SessionSnapshotFixture");
             SessionSnapshotFixture.install(session);
@@ -366,6 +366,25 @@ export class BrowserBoot {
             EnginePageSnapshotFixture.install(registeredEngine, session);
         }
         return session;
+    }
+
+    private restoresSettings(session: Session): boolean {
+        const { core, workspaceId, windowId } = session;
+        const window = core.state.windows.get(windowId);
+        if (!window) return false;
+        const workspace = core.state.workspaces.get(workspaceId);
+        return (
+            window.cards.some((cards) =>
+                workspace?.spaces
+                    .get(cards.spaceId)
+                    ?.tabs.some((tab) => tab.nativeView === NativeView.settings && cards.tabIds.includes(tab.id)),
+            ) ||
+            window.shownTabs.some((shown) =>
+                workspace?.spaces
+                    .get(shown.spaceId)
+                    ?.tabs.some((tab) => tab.id === shown.tabId && tab.nativeView === NativeView.settings),
+            )
+        );
     }
 
     // #endregion

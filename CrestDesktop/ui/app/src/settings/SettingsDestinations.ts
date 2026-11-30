@@ -11,7 +11,7 @@ import type { SettingsSearch } from "./SettingsSearch";
  * engines offer: the sidebar's pages before the Spaces and after them, each
  * Space's tabs, as the Mac's platform
  * catalog lists them. The window holds the one catalog for its session, asked
- * before it first paints (`HeldAnswer`), so Settings' sidebar, each Space
+ * before Settings first paints (`HeldAnswer`), so Settings' sidebar and each Space
  * page's tabs are whole from their first
  * frame, and none of them asks again.
  */

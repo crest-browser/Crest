@@ -76,6 +76,7 @@ export class AppModel {
         if (import.meta.env.DEV) Object.assign(window, { crest: session });
         this.launcher.holdLaunch(session.setup.current?.entry ?? null);
         this.session = session;
+        void session.catalogs.catch((error: unknown) => this.failed(error));
     }
 
     private failed(error: unknown): void {

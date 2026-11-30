@@ -60,7 +60,7 @@ export abstract class LookEditor {
     protected constructor(session: Session, prepared: PreparedAnswer<LookChoices> | null = null) {
         this.core = session.core;
         this.choicesAnswer = new CoreAnswer(session, () => LookChoices({ look: this.look }), prepared);
-        this.tilesAnswer = session.lookTiles;
+        this.tilesAnswer = session.presentedCatalogs.looks;
     }
 
     // #endregion

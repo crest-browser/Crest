@@ -131,8 +131,7 @@ export class PracticeSession {
             shell: base.shell,
             closing: { current: false },
             setup: { current: null },
-            settingsCatalog: base.settingsCatalog,
-            lookTiles: base.lookTiles,
+            catalogs: base.catalogs,
         });
         try {
             await base.core.send(

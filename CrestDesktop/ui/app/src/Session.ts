@@ -20,6 +20,12 @@ export interface CoreConnection {
     readonly shell: ShellTransport | null;
 }
 
+/** Catalogs that a Settings tab or Setup needs before presenting its content. */
+export interface SessionCatalogs {
+    readonly settings: SettingsDestinations;
+    readonly looks: HeldAnswer<LookTiles>;
+}
+
 interface SessionSource extends CoreConnection {
     /** The device platform this host runs on, carrying platform capability facts from the core. */
     readonly platform: DevicePlatform;
@@ -38,10 +44,7 @@ interface SessionSource extends CoreConnection {
     readonly closing: { current: boolean };
     /** The launch this window holds back for first-run Setup, until Setup finishes and opens it. */
     readonly setup: { current: HeldLaunch | null };
-    /** The pages of Settings this device offers, held for the session from before the window first paints. */
-    readonly settingsCatalog: SettingsDestinations;
-    /** What every house and palette tile draws, held for the session from before the window first paints. */
-    readonly lookTiles: HeldAnswer<LookTiles>;
+    readonly catalogs: Promise<SessionCatalogs>;
 }
 
 /** A launch held for Setup: the setup it opens, and the windows it opens once Setup finishes. */
@@ -57,6 +60,7 @@ export class Session implements CoreConnection {
     // #region Variables
 
     private readonly source: SessionSource;
+    private preparedCatalogs: SessionCatalogs | null = null;
     private versions?: CoreVersions;
 
     public readonly core: CrestCore;
@@ -70,8 +74,19 @@ export class Session implements CoreConnection {
     public readonly guests: ComparisonGuests | null;
     public readonly closing: { current: boolean };
     public readonly setup: { current: HeldLaunch | null };
-    public readonly settingsCatalog: SettingsDestinations;
-    public readonly lookTiles: HeldAnswer<LookTiles>;
+    /** Settles once Settings and Setup can use their session catalogs. */
+    public readonly catalogs: Promise<SessionCatalogs>;
+
+    /** Catalogs already answered, if their consumers can draw immediately. */
+    public get readyCatalogs(): SessionCatalogs | null {
+        return this.preparedCatalogs;
+    }
+
+    /** The catalogs after the surface preparing them has waited for its answers. */
+    public get presentedCatalogs(): SessionCatalogs {
+        if (!this.preparedCatalogs) throw new Error("The window's presentation catalogs are still pending.");
+        return this.preparedCatalogs;
+    }
 
     /** The shell transport can become available after the window opens. */
     public get shell(): ShellTransport | null {
@@ -114,8 +129,10 @@ export class Session implements CoreConnection {
         this.guests = source.guests;
         this.closing = source.closing;
         this.setup = source.setup;
-        this.settingsCatalog = source.settingsCatalog;
-        this.lookTiles = source.lookTiles;
+        this.catalogs = source.catalogs.then((catalogs) => {
+            this.preparedCatalogs = catalogs;
+            return catalogs;
+        });
     }
 
     // #endregion

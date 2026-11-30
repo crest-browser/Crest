@@ -150,6 +150,13 @@ export class SpaceCardModel {
         return this.nativeView === NativeView.settings;
     }
 
+    /** Settings starts with its session catalog in place. */
+    public get drawsSettings(): boolean {
+        return this.showsSettings && this.catalogsReady;
+    }
+
+    private catalogsReady = $state(false);
+
     /** Whether this card displays the Getting Started native view. */
     public get showsGettingStarted(): boolean {
         return this.nativeView === NativeView.gettingStarted;
@@ -208,6 +215,14 @@ export class SpaceCardModel {
     /** Creates the Space card model and wires restore, navigation, and palette lifecycle effects. */
     public constructor(source: SpaceCardSource) {
         this.source = source;
+        const session = untrack(() => source.host.session);
+        this.catalogsReady = session.readyCatalogs !== null;
+        if (!this.catalogsReady) {
+            void session.catalogs.then(
+                () => (this.catalogsReady = true),
+                () => undefined,
+            );
+        }
         this.focusRequest = 0;
         this.presentation = new PagePresentationReading(
             untrack(() => this.source.host.session.core),

@@ -57,7 +57,7 @@
 </script>
 
 {#snippet nativeContent()}
-    {#if model.showsSettings}
+    {#if model.drawsSettings}
         <SettingsView session={host.session} menus={host.menus} {tabId} spaces={host.spaces} shownSpace={space} />
     {/if}
     {#if model.showsGettingStarted}

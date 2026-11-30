@@ -110,6 +110,13 @@ export class WindowSettings {
 
     /** Shows `space`'s Settings tab, opening one there when it has none, and asks it for `selection`. */
     private show(space: SpaceState, selection: SettingsDestination | null): void {
+        if (!this.session.readyCatalogs) {
+            void this.session.catalogs.then(
+                () => this.show(space, selection),
+                () => undefined,
+            );
+            return;
+        }
         const existing = space.tabs.find((candidate) => candidate.nativeView === NativeView.settings);
         const opening = this.opening.get(space.id);
         const tabId = existing?.id ?? opening ?? crypto.randomUUID();
