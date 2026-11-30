@@ -46,15 +46,7 @@
 
 <div class="color-popover-content">
     <div class="color-popover-wheel-group">
-        <ColorWheel
-            fill={draft.fill}
-            ids={draft.ids}
-            selection={draft.chosenIndex}
-            springs={draft.springs}
-            reducesMotion={reduced}
-            onChoose={(index) => draft.choose(index)}
-            onPlace={(color, index, springs) => draft.move(color, index, springs)}
-        />
+        <ColorWheel {draft} />
         <div class="color-popover-controls">
             <div class="color-popover-count">
                 <button
