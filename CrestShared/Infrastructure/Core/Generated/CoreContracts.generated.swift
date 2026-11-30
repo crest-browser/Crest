@@ -5408,6 +5408,16 @@ struct DescribeFindCompletion: Query, Equatable, Sendable {
     let activeMatch: Int
 }
 
+struct DescribePageZoomStep: Query, Equatable, Sendable {
+    typealias Answer = PageZoomTarget
+
+    static let levels = [0.5, 0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3]
+
+    let step: PageZoomStep
+    let current: Double
+    let defaultZoom: Double
+}
+
 struct DesignRgb: Equatable, Sendable {
     let red: Int
     let green: Int
@@ -8949,6 +8959,10 @@ struct PageViewReady: Equatable, Sendable {
 
 struct PageViewUnavailable: Equatable, Sendable {
     let pageID: UUID
+}
+
+struct PageZoomTarget: Equatable, Sendable {
+    let factor: Double?
 }
 
 struct PaletteAcceptMove: Equatable, Sendable {
