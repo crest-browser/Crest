@@ -14,11 +14,11 @@ public sealed class DevicePlatform {
     /// browsers installed on it. First-run setup opens in a window of its own
     /// before any browser window. Agents the person runs on the Mac may use it.
     public static readonly DevicePlatform Desktop = new(name: "desktop", warningReleaseLimit: _ => 1,
-        criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false, choosesLook: true,
+        criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false,
         importsBrowsers: true,
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
-        setupHoldsFirstWindow: true, setupShowsOverWindow: false, showcaseOpensStartPage: false, offersAgents: true, filterConditions: [],
+        offersAgents: true, filterConditions: [],
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInFinder],
         primaryDownloadDestination: DownloadDestination.RevealInFinder,
@@ -73,7 +73,6 @@ public sealed class DevicePlatform {
         hasCommandKey: true,
         supportsSoftwareUpdates: true,
         supportsReleaseNotes: true,
-        supportsManualSetupEntry: true,
         supportsDataPortability: true,
         supportsPasteAndGo: true,
         supportsEditingSearchProviders: true,
@@ -117,7 +116,13 @@ public sealed class DevicePlatform {
         dragsSplitCards: true,
         honorsOneTimePermissionDenials: false,
         prioritizesWaitingExtensionReviews: false,
-        protectsEndedExtensionReviewSpaces: false);
+        protectsEndedExtensionReviewSpaces: false,
+        setup: new SetupRules(
+            choosesLook: true,
+            holdsFirstWindow: true,
+            showsOverWindow: false,
+            showcaseOpensStartPage: false,
+            supportsManualEntry: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -128,10 +133,10 @@ public sealed class DevicePlatform {
     /// setup covers the browser, which opens beneath it as the person chose. No
     /// agent uses it.
     public static readonly DevicePlatform Mobile = new(name: "mobile", warningReleaseLimit: _ => 0,
-        criticalReleaseLimit: _ => 1, keepsSetupDraft: true, choosesLook: true, importsBrowsers: false,
+        criticalReleaseLimit: _ => 1, keepsSetupDraft: true, importsBrowsers: false,
         sharesPagesAcrossWindows: false,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesMobileSetup,
-        setupHoldsFirstWindow: false, setupShowsOverWindow: false, showcaseOpensStartPage: true, offersAgents: false, filterConditions: ["env_mobile"],
+        offersAgents: false, filterConditions: ["env_mobile"],
         engineConditions: ["env_safari", "ext_ublock"],
         downloadDestinations: [DownloadDestination.QuickLook, DownloadDestination.Share, DownloadDestination.Files],
         primaryDownloadDestination: DownloadDestination.QuickLook,
@@ -186,7 +191,6 @@ public sealed class DevicePlatform {
         hasCommandKey: true,
         supportsSoftwareUpdates: false,
         supportsReleaseNotes: true,
-        supportsManualSetupEntry: false,
         supportsDataPortability: true,
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: true,
@@ -230,7 +234,13 @@ public sealed class DevicePlatform {
         dragsSplitCards: false,
         honorsOneTimePermissionDenials: false,
         prioritizesWaitingExtensionReviews: false,
-        protectsEndedExtensionReviewSpaces: false);
+        protectsEndedExtensionReviewSpaces: false,
+        setup: new SetupRules(
+            choosesLook: true,
+            holdsFirstWindow: false,
+            showsOverWindow: false,
+            showcaseOpensStartPage: true,
+            supportsManualEntry: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -238,11 +248,11 @@ public sealed class DevicePlatform {
     /// Setup doesn't offer to import other browsers yet, since reading their
     /// profiles is the Mac's alone so far, and no agent uses it.
     public static readonly DevicePlatform Windows = new(name: "windows", warningReleaseLimit: _ => 1,
-        criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false, choosesLook: true,
+        criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false,
         importsBrowsers: false,
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
-        setupHoldsFirstWindow: true, setupShowsOverWindow: true, showcaseOpensStartPage: false, offersAgents: false, filterConditions: [],
+        offersAgents: false, filterConditions: [],
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
@@ -297,7 +307,6 @@ public sealed class DevicePlatform {
         hasCommandKey: false,
         supportsSoftwareUpdates: true,
         supportsReleaseNotes: false,
-        supportsManualSetupEntry: true,
         supportsDataPortability: false,
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: false,
@@ -341,7 +350,13 @@ public sealed class DevicePlatform {
         dragsSplitCards: false,
         honorsOneTimePermissionDenials: true,
         prioritizesWaitingExtensionReviews: true,
-        protectsEndedExtensionReviewSpaces: true);
+        protectsEndedExtensionReviewSpaces: true,
+        setup: new SetupRules(
+            choosesLook: true,
+            holdsFirstWindow: true,
+            showsOverWindow: true,
+            showcaseOpensStartPage: false,
+            supportsManualEntry: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -355,10 +370,6 @@ public sealed class DevicePlatform {
     /// launch.
     public bool KeepsSetupDraft { get; }
 
-    /// Whether setup asks which look the Spaces it makes wear, on its way
-    /// from the welcome. The core's own rule, which no platform reads.
-    internal bool ChoosesLook { get; }
-
     /// Whether setup offers to import from other browsers installed here.
     /// Where it does not, setup goes from the welcome to setting up Spaces by
     /// hand.
@@ -371,23 +382,6 @@ public sealed class DevicePlatform {
 
     /// Whether the UI rechecks a Site Controls action against the published document.
     internal bool PublishesSiteControlDocuments { get; }
-
-    /// Whether first-run setup holds the launch's first browser window back
-    /// until it finishes, as the Mac's does, so that window opens on the tab
-    /// the person left rather than their startup choice. The core's own rule,
-    /// which no platform reads.
-    internal bool SetupHoldsFirstWindow { get; }
-
-    /// Whether setup opened from the app shows over the window it was opened
-    /// from, as the Windows interface draws it, rather than in a window or
-    /// cover of its own, so its welcome offers Cancel for a rerun. The core's
-    /// own rule, which no platform reads.
-    internal bool SetupShowsOverWindow { get; }
-
-    /// Whether a launch that presents the showcase always opens on the Start
-    /// Page, as the mobile showcase does, rather than where the launch would.
-    /// The core's own rule, which no platform reads.
-    internal bool ShowcaseOpensStartPage { get; }
 
     /// Whether agents the person runs on the device, such as coding agents,
     /// may use Crest. The core's own rule, which no platform reads.
@@ -598,11 +592,6 @@ public sealed class DevicePlatform {
     /// where the platform ships a release-notes channel. The core's own rule,
     /// which no platform reads.
     internal bool SupportsReleaseNotes { get; }
-
-    /// Whether Advanced Settings offers opening setup directly on Spaces
-    /// review and customization alongside rerunning onboarding from the start.
-    /// The core's own rule, which no platform reads.
-    internal bool SupportsManualSetupEntry { get; }
 
     /// Whether Advanced Settings offers importing and exporting browser data
     /// and bookmarks files. The core's own rule, which no platform reads.
@@ -823,6 +812,9 @@ public sealed class DevicePlatform {
     /// and omits the card-drag sentence (`CrestDesktop/ui/app/src/guide/PracticeWindow.svelte:163`).
     public bool DragsSplitCards { get; }
 
+    /// How first-run setup, the showcase and manual setup open.
+    internal SetupRules Setup { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -933,8 +925,8 @@ public sealed class DevicePlatform {
     #region Constructors
 
     private DevicePlatform(string name, Func<int, int> warningReleaseLimit, Func<int, int> criticalReleaseLimit,
-        bool keepsSetupDraft, bool choosesLook, bool importsBrowsers, bool sharesPagesAcrossWindows,
-        Func<LaunchEnvironment, bool> forcesSetup, bool setupHoldsFirstWindow, bool setupShowsOverWindow, bool showcaseOpensStartPage, bool offersAgents,
+        bool keepsSetupDraft, bool importsBrowsers, bool sharesPagesAcrossWindows,
+        Func<LaunchEnvironment, bool> forcesSetup, bool offersAgents,
         IReadOnlyList<string> filterConditions, IReadOnlyList<string> engineConditions,
         IReadOnlyList<DownloadDestination> downloadDestinations, DownloadDestination primaryDownloadDestination,
         ByteSizeStyle byteSizeStyle,
@@ -951,7 +943,7 @@ public sealed class DevicePlatform {
         bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
         bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
-        bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes, bool supportsManualSetupEntry,
+        bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
         bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
         bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
@@ -967,16 +959,13 @@ public sealed class DevicePlatform {
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
         bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards, bool honorsOneTimePermissionDenials,
-        bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces) {
+        bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces,
+        SetupRules setup) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
-        ChoosesLook = choosesLook;
         ImportsBrowsers = importsBrowsers;
         SharesPagesAcrossWindows = sharesPagesAcrossWindows;
-        SetupHoldsFirstWindow = setupHoldsFirstWindow;
-        SetupShowsOverWindow = setupShowsOverWindow;
-        ShowcaseOpensStartPage = showcaseOpensStartPage;
         OffersAgents = offersAgents;
         FilterConditions = filterConditions;
         EngineConditions = engineConditions;
@@ -1033,7 +1022,6 @@ public sealed class DevicePlatform {
         HasCommandKey = hasCommandKey;
         SupportsSoftwareUpdates = supportsSoftwareUpdates;
         SupportsReleaseNotes = supportsReleaseNotes;
-        SupportsManualSetupEntry = supportsManualSetupEntry;
         SupportsDataPortability = supportsDataPortability;
         SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
@@ -1082,6 +1070,7 @@ public sealed class DevicePlatform {
         HonorsOneTimePermissionDenials = honorsOneTimePermissionDenials;
         PrioritizesWaitingExtensionReviews = prioritizesWaitingExtensionReviews;
         ProtectsEndedExtensionReviewSpaces = protectsEndedExtensionReviewSpaces;
+        Setup = setup;
     }
 
     #endregion

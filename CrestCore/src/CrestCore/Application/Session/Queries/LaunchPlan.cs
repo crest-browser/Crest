@@ -11,7 +11,7 @@ public sealed record LaunchPlan(Guid WorkspaceId, DevicePlatform Platform, Launc
     #region Actions - Answering
 
     internal override LaunchDecision Answer(CrestApp app) {
-        bool gated = Platform.SetupHoldsFirstWindow && app.Device.LaunchSetup(Environment, Platform) is not null;
+        bool gated = Platform.Setup.HoldsFirstWindow && app.Device.LaunchSetup(Environment, Platform) is not null;
         return Answer(app.Device.Workspace(WorkspaceId), gated);
     }
 

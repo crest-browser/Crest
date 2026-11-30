@@ -25,7 +25,7 @@ public sealed class SetupEntry {
     /// Setup again from the start. Finishing always opens the guide.
     public static readonly SetupEntry Rerun = new(name: "rerun", firstStep: SetupStep.Welcome, isGuided: true,
         startsManualSetupOver: true, opensGuide: _ => true,
-        opening: _ => new SetupWelcomePlace(), leavable: platform => platform.SetupShowsOverWindow);
+        opening: _ => new SetupWelcomePlace(), leavable: platform => platform.Setup.ShowsOverWindow);
 
     /// Every entry through which setup can open.
     public static IReadOnlyList<SetupEntry> All { get; } = [FirstRun, ImportBrowser, ManualSetup, Rerun];

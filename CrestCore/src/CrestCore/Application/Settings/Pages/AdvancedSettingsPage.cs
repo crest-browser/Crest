@@ -15,7 +15,7 @@ internal sealed class AdvancedSettingsPage() : SettingsPageDescription(Sections)
                 _ => new SettingsImmediateCommit(new OpenSetup(SetupEntry.Rerun))),
             new ActionRowDescription(SettingsItem.ReviewAndCustomizeSetup,
                 _ => new SettingsImmediateCommit(new OpenSetup(SetupEntry.ManualSetup)),
-                offered: context => context.Platform.SupportsManualSetupEntry),
+                offered: context => context.Platform.Setup.SupportsManualEntry),
             new ActionRowDescription(SettingsItem.ImportFromAnotherBrowser,
                 _ => new SettingsImmediateCommit(new OpenSetup(SetupEntry.ImportBrowser)),
                 offered: context => context.Platform.ImportsBrowsers)

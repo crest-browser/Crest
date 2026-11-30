@@ -17,7 +17,7 @@ public sealed class SetupStep {
 
     /// Where setup opens for a person new to Crest, or who asked to see it again.
     public static readonly SetupStep Welcome = new(Kinds.Welcome, name: "welcome", progressPosition: 0,
-        next: platform => platform.ChoosesLook ? Look : platform.ImportsBrowsers ? ImportBrowser : ManualSetup,
+        next: platform => platform.Setup.ChoosesLook ? Look : platform.ImportsBrowsers ? ImportBrowser : ManualSetup,
         back: (_, _) => null);
     /// The tour of Spaces, tabs and sync, one page each.
     public static readonly SetupStep FeatureSpaces = new(Kinds.FeatureSpaces, name: "featureSpaces", progressPosition: 0,
@@ -28,7 +28,7 @@ public sealed class SetupStep {
         next: _ => ManualSetup, back: (_, _) => null);
     /// Choosing the browsers to import from, and reading them.
     public static readonly SetupStep ImportBrowser = new(Kinds.ImportBrowser, name: "importBrowser", progressPosition: 2,
-        next: _ => null, back: (entry, platform) => !entry.IsGuided ? null : platform.ChoosesLook ? Look : Welcome);
+        next: _ => null, back: (entry, platform) => !entry.IsGuided ? null : platform.Setup.ChoosesLook ? Look : Welcome);
     /// Reviewing what one browser brings, and importing it.
     public static readonly SetupStep Review = new(Kinds.Review, name: "review", progressPosition: 3, next: _ => null,
         back: (_, _) => ImportBrowser);
@@ -37,7 +37,7 @@ public sealed class SetupStep {
         next: _ => null,
         back: (entry, platform) => !entry.IsGuided ? null
             : platform.ImportsBrowsers ? ImportBrowser
-            : platform.ChoosesLook ? Look
+            : platform.Setup.ChoosesLook ? Look
             : Welcome);
     /// What setup is about to do, or did, before Crest opens. Setup that
     /// walks the person through Crest reaches it from the manual setup, which
