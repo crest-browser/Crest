@@ -48,14 +48,14 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
                     : new SettingsPeekModifierKeyText(modifier),
                 choosing: (_, modifier) => new ChoosePeekModifier(modifier)),
             new SwitchRowDescription(SettingsItem.DragsLinksToPeek, LinkBehavior.DragsLinksToPeek,
-                offered: context => context.Platform.SupportsDraggingLinksToPeek),
+                offered: context => context.Platform.Peek.SupportsDraggingLinks),
             new SwitchRowDescription(SettingsItem.DimsPageBehindPeek, LinkBehavior.DimsPageBehindPeek,
-                offered: context => context.Platform.SupportsDimmingBehindPeek),
+                offered: context => context.Platform.Peek.SupportsBackgroundDimming),
             new NumberRowDescription(SettingsItem.PeekSize, AppearanceNumber.PeekSize, SettingsReadout.Percent,
-                offered: context => context.Platform.SupportsSizingPeek),
+                offered: context => context.Platform.Peek.SupportsSizing),
             new NumberRowDescription(SettingsItem.PeekOpenLength, AppearanceNumber.PeekOpenLength, SettingsReadout.Milliseconds),
             new ActionRowDescription(SettingsItem.TestPeek, _ => new SettingsImmediateCommit(new ShowSamplePeek()),
-                symbol: "rectangle.on.rectangle", offered: context => context.Platform.SupportsSamplePeek)
+                symbol: "rectangle.on.rectangle", offered: context => context.Platform.Peek.SupportsSample)
         ], footnotes: [SettingsFootnote.PeekClicksAndDrags, SettingsFootnote.PeekClicks, SettingsFootnote.PeekClicksWithCtrl]),
         new(SettingsSection.Routing, [new SurfaceRowDescription(SettingsItem.LinkRoutes, SettingsSurface.LinkRoutes)],
             footnotes: [SettingsFootnote.LinkRoutes])

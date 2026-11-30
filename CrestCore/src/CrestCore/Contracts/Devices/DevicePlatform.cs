@@ -59,10 +59,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: true,
         supportsPictureInPictureWindow: true,
         supportsQuitConfirmation: true,
-        supportsDraggingLinksToPeek: true,
-        supportsDimmingBehindPeek: true,
-        supportsSizingPeek: true,
-        supportsSamplePeek: true,
         hasCommandKey: true,
         supportsDataPortability: true,
         supportsPasteAndGo: true,
@@ -129,7 +125,12 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            keepsSplitProportions: false));
+            keepsSplitProportions: false),
+        peek: new PeekRules(
+            supportsDraggingLinks: true,
+            supportsBackgroundDimming: true,
+            supportsSizing: true,
+            supportsSample: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -184,10 +185,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
-        supportsDraggingLinksToPeek: false,
-        supportsDimmingBehindPeek: false,
-        supportsSizingPeek: false,
-        supportsSamplePeek: false,
         hasCommandKey: true,
         supportsDataPortability: true,
         supportsPasteAndGo: false,
@@ -254,7 +251,12 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: false,
             supportsSplitFocusFollowingPointer: false,
             supportsRecentTabSwitcher: false,
-            keepsSplitProportions: false));
+            keepsSplitProportions: false),
+        peek: new PeekRules(
+            supportsDraggingLinks: false,
+            supportsBackgroundDimming: false,
+            supportsSizing: false,
+            supportsSample: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -307,10 +309,6 @@ public sealed class DevicePlatform {
         supportsSpellChecking: false,
         supportsPictureInPictureWindow: false,
         supportsQuitConfirmation: false,
-        supportsDraggingLinksToPeek: false,
-        supportsDimmingBehindPeek: true,
-        supportsSizingPeek: true,
-        supportsSamplePeek: true,
         hasCommandKey: false,
         supportsDataPortability: false,
         supportsPasteAndGo: false,
@@ -377,7 +375,12 @@ public sealed class DevicePlatform {
             supportsFaviconReturnToSavedUrl: true,
             supportsSplitFocusFollowingPointer: true,
             supportsRecentTabSwitcher: true,
-            keepsSplitProportions: true));
+            keepsSplitProportions: true),
+        peek: new PeekRules(
+            supportsDraggingLinks: false,
+            supportsBackgroundDimming: true,
+            supportsSizing: true,
+            supportsSample: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -549,26 +552,6 @@ public sealed class DevicePlatform {
     /// The core's own rule, which no platform reads.
     internal bool SupportsQuitConfirmation { get; }
 
-    /// Whether dragging a link out of a page can open it in Peek, which a
-    /// person turns on or off. A pointer gesture the Mac alone has built. The
-    /// core's own rule, which no platform reads.
-    internal bool SupportsDraggingLinksToPeek { get; }
-
-    /// Whether a person chooses if the page behind Peek is dimmed, where Peek
-    /// floats over a page it lets show around it. The core's own rule, which
-    /// no platform reads.
-    internal bool SupportsDimmingBehindPeek { get; }
-
-    /// Whether a person chooses how much of the room beside the sidebar Peek
-    /// takes, where it floats in that room rather than filling the screen.
-    /// The core's own rule, which no platform reads.
-    internal bool SupportsSizingPeek { get; }
-
-    /// Whether Settings can float a sample Peek over itself, where Settings is
-    /// a tab a Peek can open over, so a person can try the Peek they chose.
-    /// The core's own rule, which no platform reads.
-    internal bool SupportsSamplePeek { get; }
-
     /// Whether the keyboard's modifier keys are Command and Option, which
     /// Settings writes with their symbols, as the Mac's and an iPad's
     /// keyboards have them; elsewhere they are Ctrl and Alt. The core's own
@@ -687,6 +670,9 @@ public sealed class DevicePlatform {
     /// Which tab actions and split view behaviors the platform supports.
     internal TabRules Tabs { get; }
 
+    /// How the platform opens, sizes and previews Peek.
+    internal PeekRules Peek { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -721,7 +707,6 @@ public sealed class DevicePlatform {
         bool listsSpacesInSettings, bool supportsStartingOnNewTab,
         bool supportsPageTranslation, bool supportsSpellChecking, bool supportsPictureInPictureWindow,
         bool supportsQuitConfirmation,
-        bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
         bool hasCommandKey,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
         bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
@@ -737,7 +722,8 @@ public sealed class DevicePlatform {
         UpdateRules updates,
         AppearanceRules appearance,
         SidebarRules sidebar,
-        TabRules tabs) {
+        TabRules tabs,
+        PeekRules peek) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -785,10 +771,6 @@ public sealed class DevicePlatform {
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsQuitConfirmation = supportsQuitConfirmation;
-        SupportsDraggingLinksToPeek = supportsDraggingLinksToPeek;
-        SupportsDimmingBehindPeek = supportsDimmingBehindPeek;
-        SupportsSizingPeek = supportsSizingPeek;
-        SupportsSamplePeek = supportsSamplePeek;
         HasCommandKey = hasCommandKey;
         SupportsDataPortability = supportsDataPortability;
         SupportsPasteAndGo = supportsPasteAndGo;
@@ -816,6 +798,7 @@ public sealed class DevicePlatform {
         Appearance = appearance;
         Sidebar = sidebar;
         Tabs = tabs;
+        Peek = peek;
     }
 
     #endregion
