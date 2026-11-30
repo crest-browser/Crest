@@ -264,6 +264,11 @@ final class BrowserPage: NSObject, BrowserMediaSessionCommandEndpoint {
     var credentialState: BrowserCredentialPageState<BrowserCredentialSession.FillTarget> {
         credentialSession.state
     }
+    /// Whether Crest filled a saved login into the page for an agent. It stays
+    /// so until the page goes, whatever the agent or the person allows later:
+    /// the document filled, and the copy the back-forward cache keeps once the
+    /// page goes on, may hold the password.
+    @ObservationIgnored var isFilledForAgent = false
     @ObservationIgnored let httpAuthenticationSession: BrowserHTTPAuthenticationSession
 
     // Session-only presentation state belongs to the live page, including in splits.

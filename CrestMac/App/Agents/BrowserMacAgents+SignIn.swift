@@ -9,7 +9,8 @@ import Foundation
 /// person lets agents sign in and doesn't let them run scripts in pages,
 /// which could read what was filled, and only on a page Crest shows as
 /// secure, in its own form that sends the password back to it by POST, in a
-/// Space whose Crest Passwords fills.
+/// Space whose Crest Passwords fills. Once the person lets agents run scripts,
+/// Crest lets go of every page it filled for an agent.
 extension BrowserMacAgents {
     // MARK: - Types
 
@@ -105,6 +106,10 @@ extension BrowserMacAgents {
             guard logins.contains(where: { $0.id == chosen }),
                 let credential = try? await self.application.browser.credential(id: chosen, in: page.spaceID)
             else { throw .signInChanged }
+            // The page is marked before the password reaches it, in the same
+            // turn as the last check, so scripts allowed from now on find it.
+            try self.allowsSignIn()
+            page.isFilledForAgent = true
             do {
                 try await page.fillCredential(credential, for: request.id)
             } catch {
@@ -199,5 +204,25 @@ extension BrowserMacAgents {
     /// The origin of the document `page` shows now.
     private static func origin(of page: BrowserPage) -> CredentialOrigin? {
         page.live.url.flatMap(URL.init(string:)).flatMap(CredentialOrigin.init(url:))
+    }
+
+    // MARK: - Actions - Filled pages
+
+    /// Lets go of every tab's page Crest filled a saved login into for an
+    /// agent, keeping the tab's history, once agents may run scripts: a script
+    /// could read what was filled, in the page or in the copy the back-forward
+    /// cache keeps, which Back restores, once the page went on. Reloading the
+    /// page would leave that copy. A tab a window shows opens again from its
+    /// history at once; any other opens when it is next shown or used.
+    func letGoOfPagesFilledForAgents() {
+        let store = application.pages.runtimeStore
+        let filled = Set(store.runtimes.compactMap { $0.value.page.isFilledForAgent ? $0.key : nil })
+        guard !filled.isEmpty else { return }
+        var seen = Set<ObjectIdentifier>()
+        let showing = ([application.pages] + store.registeredPools).filter { pool in
+            seen.insert(ObjectIdentifier(pool)).inserted && !filled.isDisjoint(with: pool.presentedTabIDs)
+        }
+        for tabID in filled { store.host.unloadPage(for: tabID) }
+        for pool in showing { pool.select() }
     }
 }

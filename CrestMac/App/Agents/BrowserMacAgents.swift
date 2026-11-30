@@ -115,8 +115,10 @@ final class BrowserMacAgents {
     /// Opens or removes the socket as agents are turned on or off, ends the
     /// connections of an agent the core no longer keeps connected, as when
     /// the person forgot it, and lets go of the pages of tabs an agent may no
-    /// longer use, as one the person stopped it in.
+    /// longer use, as one the person stopped it in. Once agents may run
+    /// scripts, it lets go of every page Crest filled a password into for one.
     private func apply(_ preferences: AgentPreferences, connected: [AgentSessionState]) {
+        if preferences.runsScripts { letGoOfPagesFilledForAgents() }
         guard preferences.isOn else {
             closeEndpoint()
             return

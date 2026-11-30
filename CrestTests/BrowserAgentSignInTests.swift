@@ -39,6 +39,15 @@ final class BrowserAgentSignInTests: XCTestCase {
           <button type="button">Sign In</button>
         </form>
         """
+    /// A site's script that keeps a copy of what its password field holds.
+    private static let passwordCopyScript = """
+        <script>
+          setInterval(() => {
+            const field = document.querySelector("input[type=password]");
+            if (field.value) window.copied = field.value;
+          }, 10);
+        </script>
+        """
 
     // MARK: - Actions - Boundaries
 
@@ -228,6 +237,63 @@ final class BrowserAgentSignInTests: XCTestCase {
         XCTAssertEqual(fixture.answers.signIns.count, 1)
         try await assertFields(of: page, hold: [""])
         XCTAssertFalse(page.credentialState.awaitsPasswordStep(at: origin, now: .now))
+    }
+
+    /// Turning scripts on, once sign-in is off, lets go of every page Crest
+    /// filled a password into for an agent, so no script reads the password:
+    /// not in the page, where its site keeps a copy, nor in a page the agent
+    /// left, which Back would restore from the back-forward cache.
+    func testNoScriptReadsAPasswordCrestFilledForAnAgent() async throws {
+        let fixture = try BrowserAgentFixture()
+        let browser = fixture.application.browser
+        guard browser.credentialVault is InMemoryCredentialVault else {
+            return XCTFail("The test must never reach the Keychain.")
+        }
+        let url = try XCTUnwrap(URL(string: Self.address))
+        try await browser.saveCredential(
+            username: Self.username, password: Self.password, for: url, in: fixture.space.id)
+        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: true))
+        let keepsCopy = Self.signInDocument + Self.passwordCopyScript
+        let (tab, page) = try await openPage(fixture, showing: keepsCopy)
+        let reference: [String: AgentJSON] = ["tab": .string(tab.uuidString)]
+
+        // The agent signs in, then again on the site's next page, so the
+        // first filled page waits for Back.
+        for address in [Self.address, Self.address + "/again"] {
+            let loaded = page.completedNavigationCount
+            page.webView.loadSimulatedRequest(
+                URLRequest(url: try XCTUnwrap(URL(string: address))), responseHTML: keepsCopy)
+            try await waitUntil { page.completedNavigationCount > loaded }
+            let outline = try await fixture.message("take_snapshot", reference)
+            let field = try Self.uid(in: outline) { $0.contains("[password]") }
+            _ = try await fixture.message("fill_credential", reference.merging(["uid": .string(field)]) { $1 })
+            try await waitUntil("the site's copy") {
+                try await page.webView.callAsyncJavaScript(
+                    "return window.copied", arguments: [:], in: nil, contentWorld: .page) as? String == Self.password
+            }
+        }
+
+        try fixture.core.send(SetAgentPasswordFill(fillsPasswords: false))
+        try fixture.core.send(SetAgentScripts(runsScripts: true))
+        let readsEverything = reference.merging([
+            "function": .string(
+                "return [String(window.copied), ...[...document.querySelectorAll('input')].map((input) => input.value)];"
+            )
+        ]) { $1 }
+        let read = try await fixture.message("evaluate_script", readsEverything)
+        XCTAssertFalse(read.contains(Self.password), read)
+        let reopened = try fixture.page(for: tab)
+        XCTAssertFalse(reopened === page, "The filled page went, with what its back-forward cache kept.")
+        // Back restores a page from that cache with its scripts' state, which
+        // still holds the site's copy.
+        let committed = reopened.committedNavigationCount
+        _ = try? await fixture.message("navigate", reference.merging(["action": .string("back")]) { $1 })
+        try await waitUntil("Back") {
+            !reopened.live.isLoading && reopened.live.pendingURL == nil
+                && (reopened.committedNavigationCount > committed || reopened.live.failure != nil)
+        }
+        let back = try await fixture.message("evaluate_script", readsEverything)
+        XCTAssertFalse(back.contains(Self.password), back)
     }
 
     // MARK: - Actions - Helpers
