@@ -5246,6 +5246,24 @@ class SceneCatalog {
             await page.waitForSelector(review);
             await this.waitForPromptSurface(page, review);
         };
+        let originalBranding = null;
+        const showOtherSheet = async (page) => {
+            // The sheet follows the Space's ink tone independently of the window's system appearance.
+            originalBranding = await inSession(page, `(async () => {
+                const { core, workspaceId } = session;
+                const branding = space.settings.branding ?? space.settings.accent.house;
+                await core.send({ $kind: "SetSpaceBranding", workspaceId, spaceId: space.id,
+                    branding: { ...branding, textColorMode: { tag: 2 } } });
+                return branding;
+            })()`);
+            await page.waitForSelector(".browser-window.reads-dark .extension-review");
+            await shown(page);
+        };
+        const restoreSheetTone = async (page) => {
+            await inSession(page, `session.core.send({ $kind: "SetSpaceBranding", workspaceId: session.workspaceId,
+                spaceId: space.id, branding: ${JSON.stringify(originalBranding)} })`);
+            await page.waitForSelector(".browser-window.reads-light .extension-review");
+        };
         let consentId = null;
         let copyDestination = null;
         return [
@@ -5264,7 +5282,9 @@ class SceneCatalog {
                 await page.waitForSelector(`${review} button.primary:not(:disabled)`);
                 await shown(page);
             }),
+            new Scene("prompt-extension-review-asking-dark", ColorScheme.dark, showOtherSheet),
             new Scene("prompt-extension-review-consent-reasked", ColorScheme.light, async (page) => {
+                await restoreSheetTone(page);
                 const withhold = `${review} .extension-withhold input`;
                 await page.clickSelector(withhold);
                 await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(consentId)})`));
@@ -5289,7 +5309,9 @@ class SceneCatalog {
                     5000, "the completed install's result");
                 await shown(page);
             }),
+            new Scene("prompt-extension-review-installed-dark", ColorScheme.dark, showOtherSheet),
             new Scene("prompt-extension-removal", ColorScheme.light, async (page) => {
+                await restoreSheetTone(page);
                 // The completed review retains the keyboard after the consent's button goes away.
                 await page.press(KeySpec.enter, "\r");
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "Return acknowledged the review");
@@ -5316,7 +5338,9 @@ class SceneCatalog {
                     5000, "the failed install's reason");
                 await shown(page);
             }),
+            new Scene("prompt-extension-review-failed-dark", ColorScheme.dark, showOtherSheet),
             new Scene("prompt-extension-review-other-space", ColorScheme.light, async (page) => {
+                await restoreSheetTone(page);
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the failed review acknowledged");
                 await inSession(page, `(async () => {

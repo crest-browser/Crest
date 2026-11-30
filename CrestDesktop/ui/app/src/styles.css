@@ -4884,8 +4884,13 @@ embed.page-frame {
     z-index: auto;
 }
 
-/* The Mac's BrowserChromeWebStoreInstallView. */
+/* The Mac's BrowserChromeWebStoreInstallView. The review's text and inner
+   surfaces take the alert's ink, even when the window has another scheme. */
 .extension-review {
+    --prompt-ink: var(--alert-ink);
+    --prompt-ink-secondary: var(--alert-secondary);
+    --alert-accent: rgb(var(--crest-accent-text-light));
+    --alert-on-accent: var(--crest-cream);
     width: min(460px, 100%);
     text-align: start;
 }
@@ -4930,7 +4935,7 @@ embed.page-frame {
     align-items: center;
     gap: 4px;
     font-size: 12px;
-    color: rgb(52 168 83);
+    color: var(--alert-secondary);
 }
 
 .extension-progress {
@@ -5065,6 +5070,17 @@ embed.page-frame {
     gap: 6px;
     margin: 0;
     color: rgb(214 133 34);
+}
+
+.extension-review .sheet-button.primary:not(:disabled) {
+    background: var(--alert-accent);
+    color: var(--alert-on-accent);
+}
+
+.extension-review .sheet-button:disabled {
+    background: var(--alert-button);
+    color: var(--alert-secondary);
+    opacity: 1;
 }
 
 .sheet-button:disabled {
