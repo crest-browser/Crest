@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xb8, 0x32, 0x4c, 0xc5, 0xf0, 0xde, 0x2f, 0xbb, 0xd6, 0xa5, 0x61, 0x28, 0x0a, 0x24, 0xc9, 0x81, 0x61, 0x71, 0x51, 0x7e, 0xba, 0xa8, 0x50, 0x91, 0x64, 0xe5, 0x1a, 0xba, 0xef, 0xc5, 0x43, 0x9f);
+export const fingerprint = Uint8Array.of(0x2e, 0xfd, 0xa9, 0x60, 0x03, 0x5e, 0xed, 0xad, 0x17, 0x81, 0xcc, 0x3b, 0xe6, 0x9f, 0x6f, 0x8c, 0x7f, 0xc4, 0xed, 0x6e, 0xd9, 0x5a, 0x75, 0x76, 0x4a, 0x0f, 0x8a, 0x6c, 0x88, 0xd9, 0x59, 0xf1);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -4725,6 +4725,12 @@ const ExtensionReviewLabel_NoAccess: ExtensionReviewLabel = Object.freeze({ tag:
 const ExtensionReviewLabel_Withhold: ExtensionReviewLabel = Object.freeze({ tag: 11, name: "withhold", text: "Withhold website access until I grant it" });
 const ExtensionReviewLabel_Downloading: ExtensionReviewLabel = Object.freeze({ tag: 12, name: "downloading", text: "Downloading extension…" });
 const ExtensionReviewLabel_Preparing: ExtensionReviewLabel = Object.freeze({ tag: 13, name: "preparing", text: "Preparing extension…" });
+const ExtensionReviewLabel_Installed: ExtensionReviewLabel = Object.freeze({ tag: 14, name: "installed", text: "Extension Installed" });
+const ExtensionReviewLabel_ReadyIn: ExtensionReviewLabel = Object.freeze({ tag: 15, name: "readyIn", text: "%@ is ready in %@." });
+const ExtensionReviewLabel_AdditionalSpaces: ExtensionReviewLabel = Object.freeze({ tag: 16, name: "additionalSpaces", text: "Installed in %lld additional Spaces." });
+const ExtensionReviewLabel_SpacesBeforeError: ExtensionReviewLabel = Object.freeze({ tag: 17, name: "spacesBeforeError", text: "Installed in %lld Spaces before this error." });
+const ExtensionReviewLabel_Done: ExtensionReviewLabel = Object.freeze({ tag: 18, name: "done", text: "Done" });
+const ExtensionReviewLabel_VerifiedPackage: ExtensionReviewLabel = Object.freeze({ tag: 19, name: "verifiedPackage", text: "Verified Chrome Web Store package" });
 export const ExtensionReviewLabel = Object.freeze({
     addExtension: ExtensionReviewLabel_AddExtension,
     installIn: ExtensionReviewLabel_InstallIn,
@@ -4740,7 +4746,13 @@ export const ExtensionReviewLabel = Object.freeze({
     withhold: ExtensionReviewLabel_Withhold,
     downloading: ExtensionReviewLabel_Downloading,
     preparing: ExtensionReviewLabel_Preparing,
-    all: [ExtensionReviewLabel_AddExtension, ExtensionReviewLabel_InstallIn, ExtensionReviewLabel_NamedSpace, ExtensionReviewLabel_Version, ExtensionReviewLabel_ReviewAccess, ExtensionReviewLabel_ChooseCopies, ExtensionReviewLabel_InstallExtension, ExtensionReviewLabel_Extension, ExtensionReviewLabel_Caution, ExtensionReviewLabel_AccessHeading, ExtensionReviewLabel_NoAccess, ExtensionReviewLabel_Withhold, ExtensionReviewLabel_Downloading, ExtensionReviewLabel_Preparing] as readonly ExtensionReviewLabel[],
+    installed: ExtensionReviewLabel_Installed,
+    readyIn: ExtensionReviewLabel_ReadyIn,
+    additionalSpaces: ExtensionReviewLabel_AdditionalSpaces,
+    spacesBeforeError: ExtensionReviewLabel_SpacesBeforeError,
+    done: ExtensionReviewLabel_Done,
+    verifiedPackage: ExtensionReviewLabel_VerifiedPackage,
+    all: [ExtensionReviewLabel_AddExtension, ExtensionReviewLabel_InstallIn, ExtensionReviewLabel_NamedSpace, ExtensionReviewLabel_Version, ExtensionReviewLabel_ReviewAccess, ExtensionReviewLabel_ChooseCopies, ExtensionReviewLabel_InstallExtension, ExtensionReviewLabel_Extension, ExtensionReviewLabel_Caution, ExtensionReviewLabel_AccessHeading, ExtensionReviewLabel_NoAccess, ExtensionReviewLabel_Withhold, ExtensionReviewLabel_Downloading, ExtensionReviewLabel_Preparing, ExtensionReviewLabel_Installed, ExtensionReviewLabel_ReadyIn, ExtensionReviewLabel_AdditionalSpaces, ExtensionReviewLabel_SpacesBeforeError, ExtensionReviewLabel_Done, ExtensionReviewLabel_VerifiedPackage] as readonly ExtensionReviewLabel[],
     named(name: string | null | undefined): ExtensionReviewLabel | undefined {
         return ExtensionReviewLabel.all.find(member => member.name === name);
     },
@@ -11145,12 +11157,14 @@ export interface AnchoredPermissionPrompt {
     readonly symbol: string;
     readonly rememberLabel: string;
     readonly remembers: boolean;
+    readonly dismissal: PromptMove | null;
 }
 export function AnchoredPermissionPrompt(fields: Omit<AnchoredPermissionPrompt, "$kind">): AnchoredPermissionPrompt {
     return protectAnchoredPermissionPrompt({ $kind: "AnchoredPermissionPrompt", ...fields }, fields);
 }
 function protectAnchoredPermissionPrompt(value: AnchoredPermissionPrompt, fields: Omit<AnchoredPermissionPrompt, "$kind">): AnchoredPermissionPrompt {
     if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    if (value !== fields) Object.assign(value, { dismissal: (fields.dismissal === null ? null : (fields.dismissal.$kind === "PromptCommitMove" ? protectPromptCommitMove({ ...fields.dismissal }, fields.dismissal) : fields.dismissal)) });
     return value;
 }
 
@@ -14908,6 +14922,11 @@ export function ExtensionActionMenu(fields: Omit<ExtensionActionMenu, "$kind">):
     return { $kind: "ExtensionActionMenu", ...fields };
 }
 
+export interface ExtensionConsentDestination {
+    readonly spaceId: string;
+    readonly label: string;
+}
+
 export interface ExtensionConsentPrompt {
     readonly $kind: "ExtensionConsentPrompt";
     readonly installId: string;
@@ -14925,6 +14944,8 @@ export interface ExtensionConsentPrompt {
     readonly withholds: boolean;
     readonly copiesLabel: string;
     readonly copies: ExtensionCopyDestinationList;
+    readonly destinations: readonly ExtensionConsentDestination[] | null;
+    readonly verifiedPackage: string | null;
 }
 export function ExtensionConsentPrompt(fields: Omit<ExtensionConsentPrompt, "$kind">): ExtensionConsentPrompt {
     return protectExtensionConsentPrompt({ $kind: "ExtensionConsentPrompt", ...fields }, fields);
@@ -19724,6 +19745,7 @@ export interface PromptAction {
     readonly isDefault: boolean;
     readonly answersEscape: boolean;
     readonly move: PromptMove;
+    readonly isProminent: boolean;
 }
 function protectPromptAction(value: PromptAction, fields: PromptAction): PromptAction {
     if (value !== fields) Object.assign(value, { move: (fields.move.$kind === "PromptCommitMove" ? protectPromptCommitMove({ ...fields.move }, fields.move) : fields.move) });
@@ -27549,6 +27571,11 @@ export type WorkspaceIntent =
 
 const textFormat = new TextFormat();
 
+const extensionReviewLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
+    16: Object.freeze({ other: "Installed in %lld additional Spaces." }),
+    17: Object.freeze({ other: "Installed in %lld Spaces before this error." }),
+});
+
 const findLabelTextCountPairPlurals: Readonly<Partial<Record<number, { readonly forms: PluralForms; readonly argument: 1 | 2 }>>> = Object.freeze({
     4: Object.freeze({ forms: Object.freeze({ other: "%lld of %lld" }), argument: 1 }),
     5: Object.freeze({ forms: Object.freeze({ other: "Match %lld of %lld" }), argument: 1 }),
@@ -31393,6 +31420,23 @@ export function readPromptText(reader: WireReader, depth = 0): string {
         case 7: return readSitePermission(reader).title;
         case 8: return readDownloadRiskReason(reader).message;
         case 9: return readDownloadWarning(reader).approvalMessage;
+        case 10: {
+            const value = readExtensionReviewLabel(reader);
+            const count = reader.readInt32();
+            const forms = extensionReviewLabelTextCountPlurals[value.tag];
+            if (forms === undefined)
+                throw new Error(`ExtensionReviewLabel ${value.name} does not take a count.`);
+            return textFormat.plural(forms, count, [count]);
+        }
+        case 11: {
+            const value = readExtensionReviewLabel(reader);
+            const first = readPromptText(reader, depth + 1);
+            const second = readPromptText(reader, depth + 1);
+            const template = value.text;
+            if (template.split("%@").length - 1 !== 2 || template.includes("%lld"))
+                throw new Error(`ExtensionReviewLabel ${value.name} does not take two text arguments.`);
+            return textFormat.format(template, [first, second]);
+        }
         default: throw new Error(`Unknown PromptText tag ${tag}.`);
     }
 }
@@ -32727,7 +32771,8 @@ export function readAnchoredPermissionPrompt(reader: WireReader): AnchoredPermis
     const symbol = reader.readString();
     const rememberLabel = readPromptText(reader);
     const remembers = reader.readBool();
-    const decoded: AnchoredPermissionPrompt = { $kind: "AnchoredPermissionPrompt", pageId, display, symbol, rememberLabel, remembers };
+    const dismissal = (reader.readPresence() ? readPromptMove(reader) : null);
+    const decoded: AnchoredPermissionPrompt = { $kind: "AnchoredPermissionPrompt", pageId, display, symbol, rememberLabel, remembers, dismissal };
     return protectAnchoredPermissionPrompt(decoded, decoded);
 }
 
@@ -38411,6 +38456,12 @@ export function writeExtensionActionMenu(writer: WireWriter, value: ExtensionAct
     writer.writeBool(value.offersSidePanel);
 }
 
+export function readExtensionConsentDestination(reader: WireReader): ExtensionConsentDestination {
+    const spaceId = reader.readGuid();
+    const label = readPromptText(reader);
+    return { spaceId, label };
+}
+
 export function readExtensionConsentPrompt(reader: WireReader): ExtensionConsentPrompt {
     const installId = reader.readGuid();
     const display = readPromptDisplay(reader);
@@ -38427,7 +38478,9 @@ export function readExtensionConsentPrompt(reader: WireReader): ExtensionConsent
     const withholds = reader.readBool();
     const copiesLabel = readPromptText(reader);
     const copies = readExtensionCopyDestinationList(reader);
-    const decoded: ExtensionConsentPrompt = { $kind: "ExtensionConsentPrompt", installId, display, icon, installInLabel, destination, versionLabel, version, caution, accessDisclosure, accessHeading, access, withholdLabel, withholds, copiesLabel, copies };
+    const destinations = (reader.readPresence() ? reader.readList(() => readExtensionConsentDestination(reader)) : null);
+    const verifiedPackage = (reader.readPresence() ? readPromptText(reader) : null);
+    const decoded: ExtensionConsentPrompt = { $kind: "ExtensionConsentPrompt", installId, display, icon, installInLabel, destination, versionLabel, version, caution, accessDisclosure, accessHeading, access, withholdLabel, withholds, copiesLabel, copies, destinations, verifiedPackage };
     return protectExtensionConsentPrompt(decoded, decoded);
 }
 
@@ -45752,7 +45805,8 @@ export function readPromptAction(reader: WireReader): PromptAction {
     const isDefault = reader.readBool();
     const answersEscape = reader.readBool();
     const move = readPromptMove(reader);
-    const decoded: PromptAction = { title, accessibilityTitle, isDestructive, isDefault, answersEscape, move };
+    const isProminent = reader.readBool();
+    const decoded: PromptAction = { title, accessibilityTitle, isDestructive, isDefault, answersEscape, move, isProminent };
     return protectPromptAction(decoded, decoded);
 }
 

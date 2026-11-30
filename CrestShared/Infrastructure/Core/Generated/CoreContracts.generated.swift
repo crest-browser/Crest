@@ -3438,6 +3438,7 @@ struct AnchoredPermissionPrompt: Sendable {
     let symbol: String
     let rememberLabel: String
     let remembers: Bool
+    let dismissal: PromptMove?
 }
 
 struct AngularDrawnFill: Equatable, Sendable {
@@ -6290,6 +6291,11 @@ struct ExtensionActionMenu: Query, Equatable, Sendable {
     let offersSidePanel: Bool
 }
 
+struct ExtensionConsentDestination: Equatable, Sendable {
+    let spaceID: UUID
+    let label: String
+}
+
 struct ExtensionConsentPrompt: Sendable {
     let installID: UUID
     let display: PromptDisplay
@@ -6306,6 +6312,8 @@ struct ExtensionConsentPrompt: Sendable {
     let withholds: Bool
     let copiesLabel: String
     let copies: ExtensionCopyDestinationList
+    let destinations: [ExtensionConsentDestination]?
+    let verifiedPackage: String?
 }
 
 struct ExtensionCopyDestinationList: Equatable, Sendable {
@@ -9737,6 +9745,7 @@ struct PromptAction: Sendable {
     let isDefault: Bool
     let answersEscape: Bool
     let move: PromptMove
+    let isProminent: Bool
 }
 
 struct PromptAnswerMismatch: Equatable, Sendable {
@@ -24723,6 +24732,32 @@ struct ExtensionReviewLabel: Hashable, Sendable {
         name: "preparing",
         text: LocalizedStringResource("Preparing extension…")
     )
+    static let installed = ExtensionReviewLabel(
+        tag: 14,
+        name: "installed",
+        text: LocalizedStringResource("Extension Installed")
+    )
+    static let readyIn = ExtensionReviewLabel(
+        tag: 15,
+        name: "readyIn",
+        text: LocalizedStringResource("%@ is ready in %@.")
+    )
+    static let additionalSpaces = ExtensionReviewLabel(
+        tag: 16,
+        name: "additionalSpaces",
+        text: LocalizedStringResource("Installed in %lld additional Spaces.")
+    )
+    static let spacesBeforeError = ExtensionReviewLabel(
+        tag: 17,
+        name: "spacesBeforeError",
+        text: LocalizedStringResource("Installed in %lld Spaces before this error.")
+    )
+    static let done = ExtensionReviewLabel(tag: 18, name: "done", text: LocalizedStringResource("Done"))
+    static let verifiedPackage = ExtensionReviewLabel(
+        tag: 19,
+        name: "verifiedPackage",
+        text: LocalizedStringResource("Verified Chrome Web Store package")
+    )
 
     static let all: [ExtensionReviewLabel] = [
         addExtension,
@@ -24738,7 +24773,13 @@ struct ExtensionReviewLabel: Hashable, Sendable {
         noAccess,
         withhold,
         downloading,
-        preparing
+        preparing,
+        installed,
+        readyIn,
+        additionalSpaces,
+        spacesBeforeError,
+        done,
+        verifiedPackage
     ]
 
     static func named(_ name: String?) -> ExtensionReviewLabel? {

@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xb8, 0x32, 0x4c, 0xc5, 0xf0, 0xde, 0x2f, 0xbb, 0xd6, 0xa5, 0x61, 0x28, 0x0a, 0x24, 0xc9, 0x81, 0x61, 0x71, 0x51, 0x7e, 0xba, 0xa8, 0x50, 0x91, 0x64, 0xe5, 0x1a, 0xba, 0xef, 0xc5, 0x43, 0x9f
+        0x2e, 0xfd, 0xa9, 0x60, 0x03, 0x5e, 0xed, 0xad, 0x17, 0x81, 0xcc, 0x3b, 0xe6, 0x9f, 0x6f, 0x8c, 0x7f, 0xc4, 0xed, 0x6e, 0xd9, 0x5a, 0x75, 0x76, 0x4a, 0x0f, 0x8a, 0x6c, 0x88, 0xd9, 0x59, 0xf1
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -752,6 +752,15 @@ enum CoreCodec {
             return String(localized: try DownloadRiskReason(from: &reader).message)
         case 9:
             return String(localized: try DownloadWarning(from: &reader).approvalMessage)
+        case 10:
+            let value = try ExtensionReviewLabel(from: &reader)
+            let count = try reader.readInt()
+            return try value.localizedText(count: count)
+        case 11:
+            let value = try ExtensionReviewLabel(from: &reader)
+            let first = try decodePromptText(from: &reader, depth: depth + 1)
+            let second = try decodePromptText(from: &reader, depth: depth + 1)
+            return try value.localizedText(first: first, second: second)
         default:
             throw WireError.malformed("Unknown PromptText tag \(tag)")
         }
@@ -4307,7 +4316,14 @@ extension AnchoredPermissionPrompt {
         let symbol = try reader.readString()
         let rememberLabel = try CoreCodec.decodePromptText(from: &reader)
         let remembers = try reader.readBool()
-        self.init(pageID: pageID, display: display, symbol: symbol, rememberLabel: rememberLabel, remembers: remembers)
+        let dismissal: PromptMove?
+        if try reader.readPresence() {
+            let dismissalValue = try PromptMove(from: &reader)
+            dismissal = dismissalValue
+        } else {
+            dismissal = nil
+        }
+        self.init(pageID: pageID, display: display, symbol: symbol, rememberLabel: rememberLabel, remembers: remembers, dismissal: dismissal)
     }
 }
 
@@ -13843,6 +13859,14 @@ extension ExtensionActionMenu {
     }
 }
 
+extension ExtensionConsentDestination {
+    init(from reader: inout WireReader) throws(WireError) {
+        let spaceID = try reader.readUUID()
+        let label = try CoreCodec.decodePromptText(from: &reader)
+        self.init(spaceID: spaceID, label: label)
+    }
+}
+
 extension ExtensionConsentPrompt {
     init(from reader: inout WireReader) throws(WireError) {
         let installID = try reader.readUUID()
@@ -13878,7 +13902,27 @@ extension ExtensionConsentPrompt {
         let withholds = try reader.readBool()
         let copiesLabel = try CoreCodec.decodePromptText(from: &reader)
         let copies = try ExtensionCopyDestinationList(from: &reader)
-        self.init(installID: installID, display: display, icon: icon, installInLabel: installInLabel, destination: destination, versionLabel: versionLabel, version: version, caution: caution, accessDisclosure: accessDisclosure, accessHeading: accessHeading, access: access, withholdLabel: withholdLabel, withholds: withholds, copiesLabel: copiesLabel, copies: copies)
+        let destinations: [ExtensionConsentDestination]?
+        if try reader.readPresence() {
+            let destinationsValueCount = try reader.readCount()
+            var destinationsValue: [ExtensionConsentDestination] = []
+            destinationsValue.reserveCapacity(destinationsValueCount)
+            for _ in 0..<destinationsValueCount {
+                let destinationsValueElement = try ExtensionConsentDestination(from: &reader)
+                destinationsValue.append(destinationsValueElement)
+            }
+            destinations = destinationsValue
+        } else {
+            destinations = nil
+        }
+        let verifiedPackage: String?
+        if try reader.readPresence() {
+            let verifiedPackageValue = try CoreCodec.decodePromptText(from: &reader)
+            verifiedPackage = verifiedPackageValue
+        } else {
+            verifiedPackage = nil
+        }
+        self.init(installID: installID, display: display, icon: icon, installInLabel: installInLabel, destination: destination, versionLabel: versionLabel, version: version, caution: caution, accessDisclosure: accessDisclosure, accessHeading: accessHeading, access: access, withholdLabel: withholdLabel, withholds: withholds, copiesLabel: copiesLabel, copies: copies, destinations: destinations, verifiedPackage: verifiedPackage)
     }
 }
 
@@ -26241,7 +26285,8 @@ extension PromptAction {
         let isDefault = try reader.readBool()
         let answersEscape = try reader.readBool()
         let move = try PromptMove(from: &reader)
-        self.init(title: title, accessibilityTitle: accessibilityTitle, isDestructive: isDestructive, isDefault: isDefault, answersEscape: answersEscape, move: move)
+        let isProminent = try reader.readBool()
+        self.init(title: title, accessibilityTitle: accessibilityTitle, isDestructive: isDestructive, isDefault: isDefault, answersEscape: answersEscape, move: move, isProminent: isProminent)
     }
 }
 
@@ -43486,8 +43531,25 @@ extension ExtensionReviewLabel {
             return String(localized: "Downloading extension…")
         case Self.preparing.tag:
             return String(localized: "Preparing extension…")
+        case Self.installed.tag:
+            return String(localized: "Extension Installed")
+        case Self.done.tag:
+            return String(localized: "Done")
+        case Self.verifiedPackage.tag:
+            return String(localized: "Verified Chrome Web Store package")
         default:
             throw WireError.malformed("ExtensionReviewLabel \(name) has no plain text")
+        }
+    }
+
+    func localizedText(count: Int) throws(WireError) -> String {
+        switch tag {
+        case Self.additionalSpaces.tag:
+            return String(localized: "Installed in \(count) additional Spaces.")
+        case Self.spacesBeforeError.tag:
+            return String(localized: "Installed in \(count) Spaces before this error.")
+        default:
+            throw WireError.malformed("ExtensionReviewLabel \(name) does not take a count")
         }
     }
 
@@ -43497,6 +43559,15 @@ extension ExtensionReviewLabel {
             return String(localized: "\(argument) Space")
         default:
             throw WireError.malformed("ExtensionReviewLabel \(name) does not take a text argument")
+        }
+    }
+
+    func localizedText(first: String, second: String) throws(WireError) -> String {
+        switch tag {
+        case Self.readyIn.tag:
+            return String(localized: "\(first) is ready in \(second).")
+        default:
+            throw WireError.malformed("ExtensionReviewLabel \(name) does not take two text arguments")
         }
     }
 }

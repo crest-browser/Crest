@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xb8, 0x32, 0x4c, 0xc5, 0xf0, 0xde, 0x2f, 0xbb, 0xd6, 0xa5, 0x61, 0x28, 0x0a, 0x24, 0xc9, 0x81, 0x61, 0x71, 0x51, 0x7e, 0xba, 0xa8, 0x50, 0x91, 0x64, 0xe5, 0x1a, 0xba, 0xef, 0xc5, 0x43, 0x9f
+        0x2e, 0xfd, 0xa9, 0x60, 0x03, 0x5e, 0xed, 0xad, 0x17, 0x81, 0xcc, 0x3b, 0xe6, 0x9f, 0x6f, 0x8c, 0x7f, 0xc4, 0xed, 0x6e, 0xd9, 0x5a, 0x75, 0x76, 0x4a, 0x0f, 0x8a, 0x6c, 0x88, 0xd9, 0x59, 0xf1
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -5585,6 +5585,8 @@ public static class ContractCodec {
             case 7: return ReadPromptPermissionTitleText(reader);
             case 8: return ReadPromptRiskReasonText(reader);
             case 9: return ReadPromptWarningText(reader);
+            case 10: return ReadPromptWordsWithCountText(reader);
+            case 11: return ReadPromptWordsWithPairText(reader);
             default: throw new WireFormatException($"Unknown PromptText tag {tag}.");
         }
     }
@@ -5632,6 +5634,14 @@ public static class ContractCodec {
             case PromptWarningText member:
                 writer.WriteTag(9);
                 WritePromptWarningText(writer, member);
+                break;
+            case PromptWordsWithCountText member:
+                writer.WriteTag(10);
+                WritePromptWordsWithCountText(writer, member);
+                break;
+            case PromptWordsWithPairText member:
+                writer.WriteTag(11);
+                WritePromptWordsWithPairText(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract PromptText.");
         }
@@ -8293,7 +8303,8 @@ public static class ContractCodec {
             ReadPromptDisplay(reader),
             reader.ReadString(),
             ReadPromptText(reader),
-            reader.ReadBool());
+            reader.ReadBool(),
+            reader.ReadPresence() ? (PromptMove?)ReadPromptMove(reader) : null);
     }
 
     public static void WriteAnchoredPermissionPrompt(WireWriter writer, AnchoredPermissionPrompt value) {
@@ -8304,6 +8315,12 @@ public static class ContractCodec {
         writer.WriteString(value.Symbol);
         WritePromptText(writer, value.RememberLabel);
         writer.WriteBool(value.Remembers);
+        if (value.Dismissal is { } presentDismissal) {
+            writer.WritePresence(true);
+            WritePromptMove(writer, presentDismissal);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static AngularDrawnFill ReadAngularDrawnFill(WireReader reader) {
@@ -15442,6 +15459,20 @@ public static class ContractCodec {
         writer.WriteBool(value.OffersSidePanel);
     }
 
+    public static ExtensionConsentDestination ReadExtensionConsentDestination(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new ExtensionConsentDestination(
+            reader.ReadGuid(),
+            ReadPromptText(reader));
+    }
+
+    public static void WriteExtensionConsentDestination(WireWriter writer, ExtensionConsentDestination value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteGuid(value.SpaceId);
+        WritePromptText(writer, value.Label);
+    }
+
     public static ExtensionConsentPrompt ReadExtensionConsentPrompt(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return new ExtensionConsentPrompt(
@@ -15459,7 +15490,9 @@ public static class ContractCodec {
             reader.ReadPresence() ? (PromptText?)ReadPromptText(reader) : null,
             reader.ReadBool(),
             ReadPromptText(reader),
-            ReadExtensionCopyDestinationList(reader));
+            ReadExtensionCopyDestinationList(reader),
+            reader.ReadPresence() ? (IReadOnlyList<ExtensionConsentDestination>?)reader.ReadList(() => ReadExtensionConsentDestination(reader)) : null,
+            reader.ReadPresence() ? (PromptText?)ReadPromptText(reader) : null);
     }
 
     public static void WriteExtensionConsentPrompt(WireWriter writer, ExtensionConsentPrompt value) {
@@ -15493,6 +15526,21 @@ public static class ContractCodec {
         writer.WriteBool(value.Withholds);
         WritePromptText(writer, value.CopiesLabel);
         WriteExtensionCopyDestinationList(writer, value.Copies);
+        if (value.Destinations is { } presentDestinations) {
+            writer.WritePresence(true);
+            writer.WriteCount(presentDestinations.Count);
+            foreach (var itemDestinationsValue in presentDestinations) {
+                WriteExtensionConsentDestination(writer, itemDestinationsValue);
+            }
+        } else {
+            writer.WritePresence(false);
+        }
+        if (value.VerifiedPackage is { } presentVerifiedPackage) {
+            writer.WritePresence(true);
+            WritePromptText(writer, presentVerifiedPackage);
+        } else {
+            writer.WritePresence(false);
+        }
     }
 
     public static ExtensionCopyDestinationList ReadExtensionCopyDestinationList(WireReader reader) {
@@ -24261,7 +24309,8 @@ public static class ContractCodec {
             reader.ReadBool(),
             reader.ReadBool(),
             reader.ReadBool(),
-            ReadPromptMove(reader));
+            ReadPromptMove(reader),
+            reader.ReadBool());
     }
 
     public static void WritePromptAction(WireWriter writer, PromptAction value) {
@@ -24278,6 +24327,7 @@ public static class ContractCodec {
         writer.WriteBool(value.IsDefault);
         writer.WriteBool(value.AnswersEscape);
         WritePromptMove(writer, value.Move);
+        writer.WriteBool(value.IsProminent);
     }
 
     public static PromptAnswerMismatch ReadPromptAnswerMismatch(WireReader reader) {
@@ -24546,6 +24596,36 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.PromptId);
+    }
+
+    public static PromptWordsWithCountText ReadPromptWordsWithCountText(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new PromptWordsWithCountText(
+            ReadExtensionReviewLabel(reader),
+            reader.ReadInt32());
+    }
+
+    public static void WritePromptWordsWithCountText(WireWriter writer, PromptWordsWithCountText value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WriteExtensionReviewLabel(writer, value.Label);
+        writer.WriteInt32(value.Count);
+    }
+
+    public static PromptWordsWithPairText ReadPromptWordsWithPairText(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new PromptWordsWithPairText(
+            ReadExtensionReviewLabel(reader),
+            ReadPromptText(reader),
+            ReadPromptText(reader));
+    }
+
+    public static void WritePromptWordsWithPairText(WireWriter writer, PromptWordsWithPairText value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        WriteExtensionReviewLabel(writer, value.Label);
+        WritePromptText(writer, value.First);
+        WritePromptText(writer, value.Second);
     }
 
     public static ProtectedMediaUnavailable ReadProtectedMediaUnavailable(WireReader reader) {
