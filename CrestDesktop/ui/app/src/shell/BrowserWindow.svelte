@@ -29,14 +29,7 @@
 <script lang="ts">
     import { tick, untrack } from "svelte";
 
-    import {
-        AppearanceNumber,
-        PagePresentation,
-        readEnginePresentation,
-        ShowStartPage,
-        ShowTab,
-        WireReader,
-    } from "@crest/contracts";
+    import { PagePresentation, readEnginePresentation, ShowStartPage, ShowTab, WireReader } from "@crest/contracts";
     import { CoreRejection } from "@crest/core-client";
 
     import type { Session } from "../boot";
@@ -50,7 +43,6 @@
     import { WindowSettings } from "../settings/WindowSettings";
     import { SetupLauncher } from "../setup/SetupLauncher.svelte";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
-    import { ChromeLook } from "../spaces/ChromeLook.svelte";
     import { pageStills } from "../spaces/PageStills";
     import { isLocked } from "../spaces/space-access";
     import { spacePager } from "../spaces/space-pager";
@@ -89,19 +81,17 @@
     import PageAddress from "./Sidebar/PageAddress.svelte";
     import { SidebarMenus } from "./Sidebar/SidebarMenus";
     import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
-    import { captureSidebar, initialSidebarIsPresented, initialSidebarWidth } from "./sidebar-layout";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
-    import { SidebarPresentation } from "./SidebarPresentation";
     import SidebarSlot from "./SidebarSlot.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard, { type CardHost } from "./SpaceCard.svelte";
     import { SpaceCards } from "./SpaceCards";
     import TitleBar from "./TitleBar.svelte";
     import { WindowActionPerformer } from "./WindowActionPerformer.svelte";
+    import { WindowChromeLayout } from "./WindowChromeLayout.svelte";
     import { WindowCommandContext } from "./WindowCommandContext";
     import { WindowCommands } from "./WindowCommands";
     import { WindowContents } from "./WindowContents.svelte";
-    import { useWindowIsCornerless } from "./WindowControls.svelte";
     import { WindowFindPages } from "./WindowFindPages.svelte";
     import { WindowPeek } from "./WindowPeek.svelte";
     import { WindowShortcuts } from "./WindowShortcuts.svelte";
@@ -313,49 +303,18 @@
 
     const bindings = $derived(coreState(session).shortcuts?.bindings);
 
-    // Where the sidebar is: Ctrl+S hides it or docks it again, and its own
-    // button floats it over the page or docks it, as on the Mac. The window
-    // keeps whether it is shown, and its width, on this device.
-    const sidebarMorph = windowSidebar.morph;
-    let edgeHost = $state<HTMLDivElement | null>(null);
-    let windowRoot = $state<HTMLDivElement | null>(null);
-    // The window's chrome takes the look the Space pager stands at, as it moves;
-    // and, as the window draws again with each batch, any part of it drawn anew.
-    new ChromeLook(
-        spacePager,
+    const layout = new WindowChromeLayout(
+        opened,
         {
-            get element() {
-                return windowRoot;
+            get session() {
+                return session;
             },
             get spaces() {
-                return (useCoreVersion(session), spaces);
+                return spaces;
             },
         },
-        opened.paints,
+        windowSidebar,
     );
-    const restored = untrack(() => ({
-        presented: initialSidebarIsPresented(session.windowId),
-        width: initialSidebarWidth(session.windowId),
-    }));
-    let sidebar = $state<SidebarPresentation>(
-        restored.presented ? SidebarPresentation.docked : SidebarPresentation.collapsed,
-    );
-    let sidebarWidth = $state(restored.width);
-    let committedWidth = restored.width;
-    const commitSidebarWidth = (width: number): void => {
-        if (width === committedWidth) return;
-        committedWidth = width;
-        captureSidebar(session.windowId, { width });
-    };
-    let presentedBefore = restored.presented;
-    $effect(() => {
-        const presented = sidebar.isDocked;
-        untrack(() => {
-            if (presented === presentedBefore) return;
-            presentedBefore = presented;
-            captureSidebar(session.windowId, { isPresented: presented });
-        });
-    });
     // What a page's engine reports reaches the page's find bar, and the
     // pop-ups it blocked and the pop-up choice it enforces follow its documents.
     $effect(() => {
@@ -397,15 +356,7 @@
         });
     });
 
-    // The page card's corner follows the window's, which a maximized or full-screen window has none of.
-    const appearance = $derived(session.appearance.current);
-    const cornerless = $derived(useWindowIsCornerless(session.shell));
-    const pageSeam = $derived((appearance.windowBorderWidth * 1.5) / AppearanceNumber.windowBorderWidth.standard);
-    const pageCorner = $derived(
-        appearance.isBorderless ? 0 : Math.max(0, (cornerless ? 13 : 16 - appearance.windowBorderWidth) - pageSeam),
-    );
     const shownSpaceLocked = $derived((useCoreVersion(session), !!space && isLocked(session.core, space)));
-    const topAddress = $derived(appearance.addressBarPlacement.showsBarInPageCards);
 
     const isPrivate = $derived(workspace?.kind.isPrivate ?? false);
     const livePageIds = $derived(
@@ -481,12 +432,12 @@
     focused: boolean,
     leading: boolean,
 )}
-    {#if leading && !sidebar.isDocked}
+    {#if leading && !layout.sidebar.isDocked}
         <ChromeButton
-            symbol={appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
+            symbol={layout.appearance.sidebarOnRight ? "sidebar.right" : "sidebar.left"}
             label="Dock Sidebar"
             className="page-bar-dock"
-            onClick={() => sidebarMorph.current?.toggle()}
+            onClick={() => layout.toggleDock()}
         />
     {/if}
     <NavigationButtons {browsing} page={barPage} />
@@ -511,20 +462,20 @@
        development browser the browser's window has one. -->
     {@const shell = session.shell}
     <div
-        bind:this={windowRoot}
-        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${sidebar.name}${cornerless ? " cornerless" : ""}`}
-        class:paper-selection={appearance.tabs.selectedTabStyle.liesOnPaper}
-        class:tint-selected-pins={appearance.tabs.tintsSelectedPins}
-        class:dim-unloaded={appearance.tabs.dimsUnloadedTabs}
-        class:top-address={topAddress}
-        class:sidebar-right={appearance.sidebarOnRight}
+        bind:this={layout.windowRoot}
+        class={`browser-window ${shell ? "with-title-bar" : ""} ${session.paints.toneOf(space).readsLight ? "reads-light" : "reads-dark"} sidebar-${layout.sidebar.name}${layout.cornerless ? " cornerless" : ""}`}
+        class:paper-selection={layout.appearance.tabs.selectedTabStyle.liesOnPaper}
+        class:tint-selected-pins={layout.appearance.tabs.tintsSelectedPins}
+        class:dim-unloaded={layout.appearance.tabs.dimsUnloadedTabs}
+        class:top-address={layout.topAddress}
+        class:sidebar-right={layout.appearance.sidebarOnRight}
         style:--sidebar-hover-pickup={session.appearance.sidebarMotionFactor
             ? `${presentationPickup.pointer}ms`
             : "0ms"}
-        style:--window-inset="{appearance.windowBorderWidth + pageSeam}px"
-        style:--sidebar-gap="{pageSeam}px"
-        style:--page-seam="{pageSeam}px"
-        style:--page-corner="{pageCorner}px"
+        style:--window-inset="{layout.windowInset}px"
+        style:--sidebar-gap="{layout.pageSeam}px"
+        style:--page-seam="{layout.pageSeam}px"
+        style:--page-corner="{layout.pageCorner}px"
         style:--chrome-accent={session.appearance.customAccent
             ? css(session.appearance.customAccent)
             : css(space.settings.paint.primary)}
@@ -534,28 +485,28 @@
         style:--selected-tab-fill={session.appearance.customAccent
             ? "color-mix(in srgb, var(--chrome-accent) 18%, var(--surface-selected))"
             : undefined}
-        style:--selected-paper-opacity={appearance.tabs.selectedTabOpacity}
-        style:--tab-scale={appearance.tabSize}
-        style:--tab-content-scale={appearance.tabContentScale}
-        style:--pin-spacing="{appearance.pinSpacing}px"
-        style:--sidebar-spacing={appearance.sidebarSpacing.factor}
-        style:--sidebar-width="{sidebarWidth}px"
+        style:--selected-paper-opacity={layout.appearance.tabs.selectedTabOpacity}
+        style:--tab-scale={layout.appearance.tabSize}
+        style:--tab-content-scale={layout.appearance.tabContentScale}
+        style:--pin-spacing="{layout.appearance.pinSpacing}px"
+        style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
+        style:--sidebar-width="{layout.sidebarWidth}px"
         style:--sidebar-motion-factor={session.appearance.sidebarMotionFactor}
     >
         <SpaceBanner {spaces} spaceId={space.id} paints={session.paints} />
         <SidebarSlot
             appearance={session.appearance}
             paints={session.paints}
-            presentation={sidebar}
-            onPresentation={(next) => (sidebar = next)}
-            morph={sidebarMorph}
-            width={sidebarWidth}
-            onResize={(width) => (sidebarWidth = width)}
-            onResizeEnded={commitSidebarWidth}
+            presentation={layout.sidebar}
+            onPresentation={(next) => layout.showSidebar(next)}
+            morph={layout.sidebarMorph}
+            width={layout.sidebarWidth}
+            onResize={(width) => layout.resizeSidebar(width)}
+            onResizeEnded={(width) => layout.commitSidebarWidth(width)}
             spaceId={space.id}
             {spaces}
             {shell}
-            {edgeHost}
+            edgeHost={layout.edgeHost}
             {menuLayer}
         >
             <Sidebar
@@ -570,20 +521,20 @@
                 previews={{
                     pictures,
                     enabled:
-                        !sidebar.isCollapsed &&
+                        !layout.sidebar.isCollapsed &&
                         !palette.isOpen &&
                         !recentTabs.held &&
                         !windowSidebar.dialog &&
                         !windowQuestions.current,
                 }}
-                addressInSidebar={!topAddress}
-                showsNavigation={!shell && !topAddress}
+                addressInSidebar={!layout.topAddress}
+                showsNavigation={!shell && !layout.topAddress}
                 downloads={shell ? downloads : null}
                 {windowSidebar}
                 {sidebarMenus}
                 utilityPresentation={utilities}
-                docked={sidebar.isDocked}
-                onToggleDock={() => sidebarMorph.current?.toggle()}
+                docked={layout.sidebar.isDocked}
+                onToggleDock={() => layout.toggleDock()}
             />
         </SidebarSlot>
         <SpaceContentStrip
@@ -596,7 +547,7 @@
             onRest={focusShownPage}
         >
             {#snippet toolbar()}
-                {#if topAddress && cards.tabIds.length < 2 && !windowPeek.coversToolbar}
+                {#if layout.topAddress && cards.tabIds.length < 2 && !windowPeek.coversToolbar}
                     <div class="page-address-toolbar" role="group" aria-label="Address bar" inert={shownSpaceLocked}>
                         {@render pageBar(space, shownTabId, page, true, true)}
                     </div>
@@ -638,7 +589,7 @@
                         onFocus={focusCard}
                     >
                         {#snippet renderCard(tabId: string, card: ColumnCard)}
-                            {#if topAddress && rowCards.tabIds.length > 1}
+                            {#if layout.topAddress && rowCards.tabIds.length > 1}
                                 {@const cardPage = pages.find((candidate) => candidate.tabId === tabId) ?? null}
                                 <div
                                     class="page-address-toolbar split-address-toolbar"
@@ -678,7 +629,7 @@
         </SpaceContentStrip>
         <!-- The sidebar's edge comes after the page area, whose margin moves the
          window: Chromium lays each box's drag area over those before it. -->
-        <div bind:this={edgeHost} class="sidebar-edge-host"></div>
+        <div bind:this={layout.edgeHost} class="sidebar-edge-host"></div>
         {#if palette.model}
             <CommandPalette model={palette.model} morph={palette.morph} bindings={bindings ?? []} tabs={space.tabs} />
         {/if}
@@ -716,7 +667,7 @@
          the stretch that moves the window. -->
         {#if shell}
             <TitleBar {shell}>
-                {#if !topAddress}<NavigationButtons {browsing} {page} />{/if}
+                {#if !layout.topAddress}<NavigationButtons {browsing} {page} />{/if}
             </TitleBar>
         {/if}
     </div>
