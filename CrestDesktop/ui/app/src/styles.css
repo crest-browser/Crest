@@ -3287,8 +3287,8 @@ button {
     top: calc(100% + 9px);
     /* Centred on the trigger, 23 in from the field's end, unless that would
      cross the window's edge. */
-    left: max(-4px, calc(100% - 23px - 144.5px));
-    width: 289px;
+    left: var(--site-control-left, max(-4px, calc(100% - 23px - 144.5px)));
+    width: min(289px, calc(100dvw - 8px));
     border-radius: 18px;
     background: var(--prompt-surface);
     color: var(--prompt-ink);

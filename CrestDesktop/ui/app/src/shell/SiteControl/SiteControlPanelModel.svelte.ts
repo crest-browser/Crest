@@ -31,6 +31,13 @@ export interface SiteControlPanelSource {
 
 /** Presents the prepared document's controls, aligned and focused under the address field. */
 export class SiteControlPanelModel {
+    // #region Static Variables
+
+    /** The space left between a flyout and the viewport edge. */
+    private static readonly edgeInset = 4;
+
+    // #endregion
+
     // #region Variables
 
     /** The live inputs for this presentation. */
@@ -47,6 +54,9 @@ export class SiteControlPanelModel {
 
     /** The arrow's horizontal offset from the panel's leading edge. */
     public arrowOffset = $state<string>();
+
+    /** The panel's left edge in its address area's coordinates. */
+    public leftOffset = $state<string>();
 
     /** The panel's top edge in viewport pixels, measured without its entrance transform. */
     public topOffset = $state<string>();
@@ -106,18 +116,36 @@ export class SiteControlPanelModel {
         this.source.menus.openBelow(anchor, menu, 0, scope);
     }
 
-    /** Aligns the arrow with the trigger and focuses the dialog on a manual open. */
-    private align(): void {
+    /** Positions the flyout while its address area is mounted and sized. */
+    private align(): (() => void) | undefined {
         const element = this.element;
         const area = element?.offsetParent;
         const trigger = area?.querySelector(".site-control-trigger");
         if (!element || !area || !trigger) return;
+        const place = (): void => this.place(element, area, trigger);
+        place();
+        const observer = new ResizeObserver(place);
+        observer.observe(area);
+        window.addEventListener("resize", place);
+        if (this.source.popover.takesFocus) element.focus({ preventScroll: true });
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", place);
+        };
+    }
+
+    /** Clamps the panel to both edges while keeping its arrow over the trigger. */
+    private place(element: HTMLElement, area: Element, trigger: Element): void {
         const bounds = trigger.getBoundingClientRect();
         const anchor = area.getBoundingClientRect();
-        const x = bounds.left + bounds.width / 2 - anchor.left - element.offsetLeft;
-        this.arrowOffset = `${x}px`;
+        const center = bounds.left + bounds.width / 2;
+        const width = element.offsetWidth;
+        const inset = SiteControlPanelModel.edgeInset;
+        const preferred = Math.max(anchor.left - inset, center - width / 2);
+        const left = Math.max(inset, Math.min(preferred, document.documentElement.clientWidth - inset - width));
+        this.leftOffset = `${left - anchor.left}px`;
+        this.arrowOffset = `${center - left}px`;
         this.topOffset = `${anchor.top + element.offsetTop}px`;
-        if (this.source.popover.takesFocus) element.focus({ preventScroll: true });
     }
 
     /** Routes outside presses and Escape to the popover while it is mounted. */

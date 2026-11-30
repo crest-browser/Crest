@@ -26,6 +26,7 @@
         role="dialog"
         aria-label={SiteControlLabel.controls.text}
         tabindex="-1"
+        style:--site-control-left={model.leftOffset}
         style:--arrow-x={model.arrowOffset}
         style:--site-control-top={model.topOffset}
         in:Presence.transition|global={{
