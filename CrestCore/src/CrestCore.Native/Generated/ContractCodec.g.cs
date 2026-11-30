@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x00, 0x88, 0x36, 0xdc, 0x72, 0x9f, 0x0d, 0xa9, 0xa1, 0xd1, 0x4b, 0x69, 0x1d, 0x54, 0xc5, 0xe5, 0x41, 0xdf, 0x32, 0x7a, 0xde, 0x08, 0x8c, 0x03, 0x60, 0xcd, 0xb0, 0x50, 0xba, 0x65, 0x36, 0x82
+        0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -357,26 +357,25 @@ public static class ContractCodec {
             case 331: return ReadShowMostRecentTab(reader);
             case 332: return ReadShowSamplePeek(reader);
             case 333: return ReadShowSetupPlace(reader);
-            case 334: return ReadShowSetupStep(reader);
-            case 335: return ReadShowSpace(reader);
-            case 336: return ReadShowStartPage(reader);
-            case 337: return ReadShowTab(reader);
-            case 338: return ReadSplitTabs(reader);
-            case 339: return ReadStageLink(reader);
-            case 340: return ReadStartCloudSync(reader);
-            case 341: return ReadStartSetup(reader);
-            case 342: return ReadStepHistory(reader);
-            case 343: return ReadStepSplitMember(reader);
-            case 344: return ReadStopAgentTab(reader);
-            case 345: return ReadStopAllAgents(reader);
-            case 346: return ReadSweepExpiredRecords(reader);
-            case 347: return ReadTakeReleaseNotes(reader);
-            case 348: return ReadTidyTabs(reader);
-            case 349: return ReadTintSplit(reader);
-            case 350: return ReadToggleImportSource(reader);
-            case 351: return ReadTogglePin(reader);
-            case 352: return ReadUnassignShortcut(reader);
-            case 353: return ReadUnblockElements(reader);
+            case 334: return ReadShowSpace(reader);
+            case 335: return ReadShowStartPage(reader);
+            case 336: return ReadShowTab(reader);
+            case 337: return ReadSplitTabs(reader);
+            case 338: return ReadStageLink(reader);
+            case 339: return ReadStartCloudSync(reader);
+            case 340: return ReadStartSetup(reader);
+            case 341: return ReadStepHistory(reader);
+            case 342: return ReadStepSplitMember(reader);
+            case 343: return ReadStopAgentTab(reader);
+            case 344: return ReadStopAllAgents(reader);
+            case 345: return ReadSweepExpiredRecords(reader);
+            case 346: return ReadTakeReleaseNotes(reader);
+            case 347: return ReadTidyTabs(reader);
+            case 348: return ReadTintSplit(reader);
+            case 349: return ReadToggleImportSource(reader);
+            case 350: return ReadTogglePin(reader);
+            case 351: return ReadUnassignShortcut(reader);
+            case 352: return ReadUnblockElements(reader);
             default: throw new WireFormatException($"Unknown Intent tag {tag}.");
         }
     }
@@ -1721,84 +1720,80 @@ public static class ContractCodec {
                 writer.WriteTag(333);
                 WriteShowSetupPlace(writer, member);
                 break;
-            case ShowSetupStep member:
-                writer.WriteTag(334);
-                WriteShowSetupStep(writer, member);
-                break;
             case ShowSpace member:
-                writer.WriteTag(335);
+                writer.WriteTag(334);
                 WriteShowSpace(writer, member);
                 break;
             case ShowStartPage member:
-                writer.WriteTag(336);
+                writer.WriteTag(335);
                 WriteShowStartPage(writer, member);
                 break;
             case ShowTab member:
-                writer.WriteTag(337);
+                writer.WriteTag(336);
                 WriteShowTab(writer, member);
                 break;
             case SplitTabs member:
-                writer.WriteTag(338);
+                writer.WriteTag(337);
                 WriteSplitTabs(writer, member);
                 break;
             case StageLink member:
-                writer.WriteTag(339);
+                writer.WriteTag(338);
                 WriteStageLink(writer, member);
                 break;
             case StartCloudSync member:
-                writer.WriteTag(340);
+                writer.WriteTag(339);
                 WriteStartCloudSync(writer, member);
                 break;
             case StartSetup member:
-                writer.WriteTag(341);
+                writer.WriteTag(340);
                 WriteStartSetup(writer, member);
                 break;
             case StepHistory member:
-                writer.WriteTag(342);
+                writer.WriteTag(341);
                 WriteStepHistory(writer, member);
                 break;
             case StepSplitMember member:
-                writer.WriteTag(343);
+                writer.WriteTag(342);
                 WriteStepSplitMember(writer, member);
                 break;
             case StopAgentTab member:
-                writer.WriteTag(344);
+                writer.WriteTag(343);
                 WriteStopAgentTab(writer, member);
                 break;
             case StopAllAgents member:
-                writer.WriteTag(345);
+                writer.WriteTag(344);
                 WriteStopAllAgents(writer, member);
                 break;
             case SweepExpiredRecords member:
-                writer.WriteTag(346);
+                writer.WriteTag(345);
                 WriteSweepExpiredRecords(writer, member);
                 break;
             case TakeReleaseNotes member:
-                writer.WriteTag(347);
+                writer.WriteTag(346);
                 WriteTakeReleaseNotes(writer, member);
                 break;
             case TidyTabs member:
-                writer.WriteTag(348);
+                writer.WriteTag(347);
                 WriteTidyTabs(writer, member);
                 break;
             case TintSplit member:
-                writer.WriteTag(349);
+                writer.WriteTag(348);
                 WriteTintSplit(writer, member);
                 break;
             case ToggleImportSource member:
-                writer.WriteTag(350);
+                writer.WriteTag(349);
                 WriteToggleImportSource(writer, member);
                 break;
             case TogglePin member:
-                writer.WriteTag(351);
+                writer.WriteTag(350);
                 WriteTogglePin(writer, member);
                 break;
             case UnassignShortcut member:
-                writer.WriteTag(352);
+                writer.WriteTag(351);
                 WriteUnassignShortcut(writer, member);
                 break;
             case UnblockElements member:
-                writer.WriteTag(353);
+                writer.WriteTag(352);
                 WriteUnblockElements(writer, member);
                 break;
             default: throw new ArgumentOutOfRangeException(nameof(value), value.GetType().Name, "Not a contract Intent.");
@@ -6616,13 +6611,13 @@ public static class ContractCodec {
             case 322: return ReadSetSpaceSearch(reader);
             case 323: return ReadSetSplitIcon(reader);
             case 324: return ReadSetTranslationRule(reader);
-            case 336: return ReadShowStartPage(reader);
-            case 338: return ReadSplitTabs(reader);
-            case 343: return ReadStepSplitMember(reader);
-            case 346: return ReadSweepExpiredRecords(reader);
-            case 348: return ReadTidyTabs(reader);
-            case 349: return ReadTintSplit(reader);
-            case 351: return ReadTogglePin(reader);
+            case 335: return ReadShowStartPage(reader);
+            case 337: return ReadSplitTabs(reader);
+            case 342: return ReadStepSplitMember(reader);
+            case 345: return ReadSweepExpiredRecords(reader);
+            case 347: return ReadTidyTabs(reader);
+            case 348: return ReadTintSplit(reader);
+            case 350: return ReadTogglePin(reader);
             default: throw new WireFormatException($"Intent tag {tag} is not a SessionIntent.");
         }
     }
@@ -28935,9 +28930,6 @@ public static class ContractCodec {
         return new SetupFlowState(
             reader.ReadGuid(),
             ReadSetupEntry(reader),
-            ReadSetupStep(reader),
-            reader.ReadPresence() ? (SetupStep?)ReadSetupStep(reader) : null,
-            reader.ReadPresence() ? (SetupStep?)ReadSetupStep(reader) : null,
             ReadSetupPhase(reader),
             reader.ReadList(() => ReadImportSource(reader)),
             reader.ReadList(() => ReadImportSource(reader)),
@@ -28959,19 +28951,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.WorkspaceId);
         WriteSetupEntry(writer, value.Entry);
-        WriteSetupStep(writer, value.Step);
-        if (value.BackStep is { } presentBackStep) {
-            writer.WritePresence(true);
-            WriteSetupStep(writer, presentBackStep);
-        } else {
-            writer.WritePresence(false);
-        }
-        if (value.NextStep is { } presentNextStep) {
-            writer.WritePresence(true);
-            WriteSetupStep(writer, presentNextStep);
-        } else {
-            writer.WritePresence(false);
-        }
         WriteSetupPhase(writer, value.Phase);
         writer.WriteCount(value.Offered.Count);
         foreach (var itemOffered in value.Offered) {
@@ -29741,18 +29720,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         WriteSetupPlace(writer, value.Place);
-    }
-
-    public static ShowSetupStep ReadShowSetupStep(WireReader reader) {
-        ArgumentNullException.ThrowIfNull(reader);
-        return new ShowSetupStep(
-            ReadSetupStep(reader));
-    }
-
-    public static void WriteShowSetupStep(WireWriter writer, ShowSetupStep value) {
-        ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(value);
-        WriteSetupStep(writer, value.Step);
     }
 
     public static ShowSpace ReadShowSpace(WireReader reader) {
@@ -37573,17 +37540,6 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(SetupSpaceMenuAction.All, value));
-    }
-
-    public static SetupStep ReadSetupStep(WireReader reader) {
-        ArgumentNullException.ThrowIfNull(reader);
-        return SetupStep.All[reader.ReadEnum(SetupStep.All.Count)];
-    }
-
-    public static void WriteSetupStep(WireWriter writer, SetupStep value) {
-        ArgumentNullException.ThrowIfNull(writer);
-        ArgumentNullException.ThrowIfNull(value);
-        writer.WriteEnum(TagOf(SetupStep.All, value));
     }
 
     public static SetupWalkStep ReadSetupWalkStep(WireReader reader) {

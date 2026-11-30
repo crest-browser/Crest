@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x00, 0x88, 0x36, 0xdc, 0x72, 0x9f, 0x0d, 0xa9, 0xa1, 0xd1, 0x4b, 0x69, 0x1d, 0x54, 0xc5, 0xe5, 0x41, 0xdf, 0x32, 0x7a, 0xde, 0x08, 0x8c, 0x03, 0x60, 0xcd, 0xb0, 0x50, 0xba, 0x65, 0x36, 0x82
+        0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -351,26 +351,25 @@ enum CoreCodec {
         case 331: return try ShowMostRecentTab(from: &reader)
         case 332: return try ShowSamplePeek(from: &reader)
         case 333: return try ShowSetupPlace(from: &reader)
-        case 334: return try ShowSetupStep(from: &reader)
-        case 335: return try ShowSpace(from: &reader)
-        case 336: return try ShowStartPage(from: &reader)
-        case 337: return try ShowTab(from: &reader)
-        case 338: return try SplitTabs(from: &reader)
-        case 339: return try StageLink(from: &reader)
-        case 340: return try StartCloudSync(from: &reader)
-        case 341: return try StartSetup(from: &reader)
-        case 342: return try StepHistory(from: &reader)
-        case 343: return try StepSplitMember(from: &reader)
-        case 344: return try StopAgentTab(from: &reader)
-        case 345: return try StopAllAgents(from: &reader)
-        case 346: return try SweepExpiredRecords(from: &reader)
-        case 347: return try TakeReleaseNotes(from: &reader)
-        case 348: return try TidyTabs(from: &reader)
-        case 349: return try TintSplit(from: &reader)
-        case 350: return try ToggleImportSource(from: &reader)
-        case 351: return try TogglePin(from: &reader)
-        case 352: return try UnassignShortcut(from: &reader)
-        case 353: return try UnblockElements(from: &reader)
+        case 334: return try ShowSpace(from: &reader)
+        case 335: return try ShowStartPage(from: &reader)
+        case 336: return try ShowTab(from: &reader)
+        case 337: return try SplitTabs(from: &reader)
+        case 338: return try StageLink(from: &reader)
+        case 339: return try StartCloudSync(from: &reader)
+        case 340: return try StartSetup(from: &reader)
+        case 341: return try StepHistory(from: &reader)
+        case 342: return try StepSplitMember(from: &reader)
+        case 343: return try StopAgentTab(from: &reader)
+        case 344: return try StopAllAgents(from: &reader)
+        case 345: return try SweepExpiredRecords(from: &reader)
+        case 346: return try TakeReleaseNotes(from: &reader)
+        case 347: return try TidyTabs(from: &reader)
+        case 348: return try TintSplit(from: &reader)
+        case 349: return try ToggleImportSource(from: &reader)
+        case 350: return try TogglePin(from: &reader)
+        case 351: return try UnassignShortcut(from: &reader)
+        case 352: return try UnblockElements(from: &reader)
         default: throw WireError.malformed("Unknown Intent tag \(tag)")
         }
     }
@@ -1159,13 +1158,13 @@ enum CoreCodec {
         case 322: return try SetSpaceSearch(from: &reader)
         case 323: return try SetSplitIcon(from: &reader)
         case 324: return try SetTranslationRule(from: &reader)
-        case 336: return try ShowStartPage(from: &reader)
-        case 338: return try SplitTabs(from: &reader)
-        case 343: return try StepSplitMember(from: &reader)
-        case 346: return try SweepExpiredRecords(from: &reader)
-        case 348: return try TidyTabs(from: &reader)
-        case 349: return try TintSplit(from: &reader)
-        case 351: return try TogglePin(from: &reader)
+        case 335: return try ShowStartPage(from: &reader)
+        case 337: return try SplitTabs(from: &reader)
+        case 342: return try StepSplitMember(from: &reader)
+        case 345: return try SweepExpiredRecords(from: &reader)
+        case 347: return try TidyTabs(from: &reader)
+        case 348: return try TintSplit(from: &reader)
+        case 350: return try TogglePin(from: &reader)
         default: throw WireError.malformed("Intent tag \(tag) is not a SessionIntent")
         }
     }
@@ -31498,21 +31497,6 @@ extension SetupFlowState {
     init(from reader: inout WireReader) throws(WireError) {
         let workspaceID = try reader.readUUID()
         let entry = try SetupEntry(from: &reader)
-        let step = try SetupStep(from: &reader)
-        let backStep: SetupStep?
-        if try reader.readPresence() {
-            let backStepValue = try SetupStep(from: &reader)
-            backStep = backStepValue
-        } else {
-            backStep = nil
-        }
-        let nextStep: SetupStep?
-        if try reader.readPresence() {
-            let nextStepValue = try SetupStep(from: &reader)
-            nextStep = nextStepValue
-        } else {
-            nextStep = nil
-        }
         let phase = try SetupPhase(from: &reader)
         let offeredCount = try reader.readCount()
         var offered: [ImportSource] = []
@@ -31569,25 +31553,12 @@ extension SetupFlowState {
         let place = try SetupPlace(from: &reader)
         let cameBack = try reader.readBool()
         let walk = try SetupWalk(from: &reader)
-        self.init(workspaceID: workspaceID, entry: entry, step: step, backStep: backStep, nextStep: nextStep, phase: phase, offered: offered, selected: selected, queue: queue, source: source, review: review, failure: failure, summary: summary, opensGuide: opensGuide, opensCrestFromWelcome: opensCrestFromWelcome, look: look, place: place, cameBack: cameBack, walk: walk)
+        self.init(workspaceID: workspaceID, entry: entry, phase: phase, offered: offered, selected: selected, queue: queue, source: source, review: review, failure: failure, summary: summary, opensGuide: opensGuide, opensCrestFromWelcome: opensCrestFromWelcome, look: look, place: place, cameBack: cameBack, walk: walk)
     }
 
     func encode(into writer: inout WireWriter) {
         writer.writeUUID(workspaceID)
         entry.encode(into: &writer)
-        step.encode(into: &writer)
-        if let present0 = backStep {
-            writer.writePresence(true)
-            present0.encode(into: &writer)
-        } else {
-            writer.writePresence(false)
-        }
-        if let present0 = nextStep {
-            writer.writePresence(true)
-            present0.encode(into: &writer)
-        } else {
-            writer.writePresence(false)
-        }
         phase.encode(into: &writer)
         writer.writeCount(offered.count)
         for element0 in offered {
@@ -32649,22 +32620,6 @@ extension ShowSetupPlace {
     }
 }
 
-extension ShowSetupStep {
-    init(from reader: inout WireReader) throws(WireError) {
-        let step = try SetupStep(from: &reader)
-        self.init(step: step)
-    }
-
-    func encode(into writer: inout WireWriter) {
-        step.encode(into: &writer)
-    }
-
-    func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(334)
-        encode(into: &writer)
-    }
-}
-
 extension ShowSpace {
     init(from reader: inout WireReader) throws(WireError) {
         let windowID = try reader.readUUID()
@@ -32678,7 +32633,7 @@ extension ShowSpace {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(335)
+        writer.writeTag(334)
         encode(into: &writer)
     }
 }
@@ -32704,7 +32659,7 @@ extension ShowStartPage {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(336)
+        writer.writeTag(335)
         encode(into: &writer)
     }
 }
@@ -32735,7 +32690,7 @@ extension ShowTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(337)
+        writer.writeTag(336)
         encode(into: &writer)
     }
 }
@@ -35597,7 +35552,7 @@ extension SplitTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(338)
+        writer.writeTag(337)
         encode(into: &writer)
     }
 }
@@ -35642,7 +35597,7 @@ extension StageLink {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(339)
+        writer.writeTag(338)
         encode(into: &writer)
     }
 }
@@ -35720,7 +35675,7 @@ extension StartCloudSync {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(340)
+        writer.writeTag(339)
         encode(into: &writer)
     }
 }
@@ -35760,7 +35715,7 @@ extension StartSetup {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(341)
+        writer.writeTag(340)
         encode(into: &writer)
     }
 }
@@ -35778,7 +35733,7 @@ extension StepHistory {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(342)
+        writer.writeTag(341)
         encode(into: &writer)
     }
 }
@@ -35800,7 +35755,7 @@ extension StepSplitMember {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(343)
+        writer.writeTag(342)
         encode(into: &writer)
     }
 }
@@ -35816,7 +35771,7 @@ extension StopAgentTab {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(344)
+        writer.writeTag(343)
         encode(into: &writer)
     }
 }
@@ -35830,7 +35785,7 @@ extension StopAllAgents {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(345)
+        writer.writeTag(344)
         encode(into: &writer)
     }
 }
@@ -36185,7 +36140,7 @@ extension SweepExpiredRecords {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(346)
+        writer.writeTag(345)
         encode(into: &writer)
     }
 }
@@ -37409,7 +37364,7 @@ extension TakeReleaseNotes {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(347)
+        writer.writeTag(346)
         encode(into: &writer)
     }
 }
@@ -37473,7 +37428,7 @@ extension TidyTabs {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(348)
+        writer.writeTag(347)
         encode(into: &writer)
     }
 }
@@ -37539,7 +37494,7 @@ extension TintSplit {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(349)
+        writer.writeTag(348)
         encode(into: &writer)
     }
 }
@@ -37577,7 +37532,7 @@ extension ToggleImportSource {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(350)
+        writer.writeTag(349)
         encode(into: &writer)
     }
 }
@@ -37608,7 +37563,7 @@ extension TogglePin {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(351)
+        writer.writeTag(350)
         encode(into: &writer)
     }
 }
@@ -37849,7 +37804,7 @@ extension UnassignShortcut {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(352)
+        writer.writeTag(351)
         encode(into: &writer)
     }
 }
@@ -37886,7 +37841,7 @@ extension UnblockElements {
     }
 
     func encodeIntent(into writer: inout WireWriter) {
-        writer.writeTag(353)
+        writer.writeTag(352)
         encode(into: &writer)
     }
 }
@@ -42397,20 +42352,6 @@ extension SetupSpaceMenuAction {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown SetupSpaceMenuAction \(tag)")
-        }
-        self = Self.all[tag]
-    }
-
-    func encode(into writer: inout WireWriter) {
-        writer.writeEnum(tag)
-    }
-}
-
-extension SetupStep {
-    init(from reader: inout WireReader) throws(WireError) {
-        let tag = try reader.readEnum()
-        guard Self.all.indices.contains(tag) else {
-            throw WireError.malformed("Unknown SetupStep \(tag)")
         }
         self = Self.all[tag]
     }

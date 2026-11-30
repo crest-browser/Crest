@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x00, 0x88, 0x36, 0xdc, 0x72, 0x9f, 0x0d, 0xa9, 0xa1, 0xd1, 0x4b, 0x69, 0x1d, 0x54, 0xc5, 0xe5, 0x41, 0xdf, 0x32, 0x7a, 0xde, 0x08, 0x8c, 0x03, 0x60, 0xcd, 0xb0, 0x50, 0xba, 0x65, 0x36, 0x82);
+export const fingerprint = Uint8Array.of(0xdf, 0xa8, 0xee, 0xef, 0x4d, 0xe0, 0x18, 0xad, 0x7a, 0xe7, 0xe4, 0x9c, 0x1e, 0xda, 0x6b, 0x24, 0x60, 0xb8, 0x89, 0xb5, 0x62, 0x2a, 0xc2, 0xbf, 0x4f, 0x4e, 0x25, 0x8b, 0x78, 0x68, 0xda, 0xfb);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -8204,65 +8204,17 @@ export const SetupButton = Object.freeze({
     },
 });
 
-export enum SetupStepKinds {
-    Welcome = "Welcome",
-    FeatureSpaces = "FeatureSpaces",
-    FeatureTabs = "FeatureTabs",
-    FeatureSync = "FeatureSync",
-    ImportBrowser = "ImportBrowser",
-    Review = "Review",
-    ManualSetup = "ManualSetup",
-    Complete = "Complete",
-    Look = "Look",
-}
-
-/** A member of the core's `SetupStep`. Its wire tag is its index in `all`. */
-export interface SetupStep {
-    readonly tag: number;
-    readonly kind: SetupStepKinds;
-    readonly name: string;
-    readonly progressPosition: number;
-}
-
-const SetupStep_Welcome: SetupStep = Object.freeze({ tag: 0, kind: SetupStepKinds.Welcome, name: "welcome", progressPosition: 0 });
-const SetupStep_FeatureSpaces: SetupStep = Object.freeze({ tag: 1, kind: SetupStepKinds.FeatureSpaces, name: "featureSpaces", progressPosition: 0 });
-const SetupStep_FeatureTabs: SetupStep = Object.freeze({ tag: 2, kind: SetupStepKinds.FeatureTabs, name: "featureTabs", progressPosition: 0 });
-const SetupStep_FeatureSync: SetupStep = Object.freeze({ tag: 3, kind: SetupStepKinds.FeatureSync, name: "featureSync", progressPosition: 0 });
-const SetupStep_ImportBrowser: SetupStep = Object.freeze({ tag: 4, kind: SetupStepKinds.ImportBrowser, name: "importBrowser", progressPosition: 2 });
-const SetupStep_Review: SetupStep = Object.freeze({ tag: 5, kind: SetupStepKinds.Review, name: "review", progressPosition: 3 });
-const SetupStep_ManualSetup: SetupStep = Object.freeze({ tag: 6, kind: SetupStepKinds.ManualSetup, name: "manualSetup", progressPosition: 4 });
-const SetupStep_Complete: SetupStep = Object.freeze({ tag: 7, kind: SetupStepKinds.Complete, name: "complete", progressPosition: 5 });
-const SetupStep_Look: SetupStep = Object.freeze({ tag: 8, kind: SetupStepKinds.Look, name: "look", progressPosition: 1 });
-export const SetupStep = Object.freeze({
-    progressCount: 6,
-    welcome: SetupStep_Welcome,
-    featureSpaces: SetupStep_FeatureSpaces,
-    featureTabs: SetupStep_FeatureTabs,
-    featureSync: SetupStep_FeatureSync,
-    importBrowser: SetupStep_ImportBrowser,
-    review: SetupStep_Review,
-    manualSetup: SetupStep_ManualSetup,
-    complete: SetupStep_Complete,
-    look: SetupStep_Look,
-    all: [SetupStep_Welcome, SetupStep_FeatureSpaces, SetupStep_FeatureTabs, SetupStep_FeatureSync, SetupStep_ImportBrowser, SetupStep_Review, SetupStep_ManualSetup, SetupStep_Complete, SetupStep_Look] as readonly SetupStep[],
-    named(name: string | null | undefined): SetupStep | undefined {
-        return SetupStep.all.find(member => member.name === name);
-    },
-});
-
 /** A member of the core's `SetupEntry`. Its wire tag is its index in `all`. */
 export interface SetupEntry {
     readonly tag: number;
     readonly name: string;
-    readonly firstStep: SetupStep;
-    readonly isGuided: boolean;
     readonly startsManualSetupOver: boolean;
 }
 
-const SetupEntry_FirstRun: SetupEntry = Object.freeze({ tag: 0, name: "firstRun", firstStep: SetupStep_Welcome, isGuided: true, startsManualSetupOver: false });
-const SetupEntry_ImportBrowser: SetupEntry = Object.freeze({ tag: 1, name: "importBrowser", firstStep: SetupStep_ImportBrowser, isGuided: false, startsManualSetupOver: false });
-const SetupEntry_ManualSetup: SetupEntry = Object.freeze({ tag: 2, name: "manualSetup", firstStep: SetupStep_ManualSetup, isGuided: false, startsManualSetupOver: false });
-const SetupEntry_Rerun: SetupEntry = Object.freeze({ tag: 3, name: "rerun", firstStep: SetupStep_Welcome, isGuided: true, startsManualSetupOver: true });
+const SetupEntry_FirstRun: SetupEntry = Object.freeze({ tag: 0, name: "firstRun", startsManualSetupOver: false });
+const SetupEntry_ImportBrowser: SetupEntry = Object.freeze({ tag: 1, name: "importBrowser", startsManualSetupOver: false });
+const SetupEntry_ManualSetup: SetupEntry = Object.freeze({ tag: 2, name: "manualSetup", startsManualSetupOver: false });
+const SetupEntry_Rerun: SetupEntry = Object.freeze({ tag: 3, name: "rerun", startsManualSetupOver: true });
 export const SetupEntry = Object.freeze({
     firstRun: SetupEntry_FirstRun,
     importBrowser: SetupEntry_ImportBrowser,
@@ -21967,9 +21919,6 @@ export function SetupFlowChanged(fields: Omit<SetupFlowChanged, "$kind">): Setup
 export interface SetupFlowState {
     readonly workspaceId: string;
     readonly entry: SetupEntry;
-    readonly step: SetupStep;
-    readonly backStep: SetupStep | null;
-    readonly nextStep: SetupStep | null;
     readonly phase: SetupPhase;
     readonly offered: readonly ImportSource[];
     readonly selected: readonly ImportSource[];
@@ -22385,14 +22334,6 @@ export interface ShowSetupPlace {
 }
 export function ShowSetupPlace(fields: Omit<ShowSetupPlace, "$kind">): ShowSetupPlace {
     return { $kind: "ShowSetupPlace", ...fields };
-}
-
-export interface ShowSetupStep {
-    readonly $kind: "ShowSetupStep";
-    readonly step: SetupStep;
-}
-export function ShowSetupStep(fields: Omit<ShowSetupStep, "$kind">): ShowSetupStep {
-    return { $kind: "ShowSetupStep", ...fields };
 }
 
 export interface ShowSpace {
@@ -25190,7 +25131,6 @@ export type Intent =
     | ShowMostRecentTab
     | ShowSamplePeek
     | ShowSetupPlace
-    | ShowSetupStep
     | ShowSpace
     | ShowStartPage
     | ShowTab
@@ -28617,7 +28557,6 @@ export type SetupFlowIntent =
     | SeparateImportSpace
     | ShowImportSpace
     | ShowSetupPlace
-    | ShowSetupStep
     | StartSetup
     | ToggleImportSource;
 
@@ -29080,26 +29019,25 @@ export function readIntent(reader: WireReader): Intent {
         case 331: return readShowMostRecentTab(reader);
         case 332: return readShowSamplePeek(reader);
         case 333: return readShowSetupPlace(reader);
-        case 334: return readShowSetupStep(reader);
-        case 335: return readShowSpace(reader);
-        case 336: return readShowStartPage(reader);
-        case 337: return readShowTab(reader);
-        case 338: return readSplitTabs(reader);
-        case 339: return readStageLink(reader);
-        case 340: return readStartCloudSync(reader);
-        case 341: return readStartSetup(reader);
-        case 342: return readStepHistory(reader);
-        case 343: return readStepSplitMember(reader);
-        case 344: return readStopAgentTab(reader);
-        case 345: return readStopAllAgents(reader);
-        case 346: return readSweepExpiredRecords(reader);
-        case 347: return readTakeReleaseNotes(reader);
-        case 348: return readTidyTabs(reader);
-        case 349: return readTintSplit(reader);
-        case 350: return readToggleImportSource(reader);
-        case 351: return readTogglePin(reader);
-        case 352: return readUnassignShortcut(reader);
-        case 353: return readUnblockElements(reader);
+        case 334: return readShowSpace(reader);
+        case 335: return readShowStartPage(reader);
+        case 336: return readShowTab(reader);
+        case 337: return readSplitTabs(reader);
+        case 338: return readStageLink(reader);
+        case 339: return readStartCloudSync(reader);
+        case 340: return readStartSetup(reader);
+        case 341: return readStepHistory(reader);
+        case 342: return readStepSplitMember(reader);
+        case 343: return readStopAgentTab(reader);
+        case 344: return readStopAllAgents(reader);
+        case 345: return readSweepExpiredRecords(reader);
+        case 346: return readTakeReleaseNotes(reader);
+        case 347: return readTidyTabs(reader);
+        case 348: return readTintSplit(reader);
+        case 349: return readToggleImportSource(reader);
+        case 350: return readTogglePin(reader);
+        case 351: return readUnassignShortcut(reader);
+        case 352: return readUnblockElements(reader);
         default: throw new Error(`Unknown Intent tag ${tag}.`);
     }
 }
@@ -29440,26 +29378,25 @@ export function writeIntent(writer: WireWriter, value: Intent): void {
         case "ShowMostRecentTab": writer.writeTag(331); writeShowMostRecentTab(writer, value); break;
         case "ShowSamplePeek": writer.writeTag(332); writeShowSamplePeek(writer, value); break;
         case "ShowSetupPlace": writer.writeTag(333); writeShowSetupPlace(writer, value); break;
-        case "ShowSetupStep": writer.writeTag(334); writeShowSetupStep(writer, value); break;
-        case "ShowSpace": writer.writeTag(335); writeShowSpace(writer, value); break;
-        case "ShowStartPage": writer.writeTag(336); writeShowStartPage(writer, value); break;
-        case "ShowTab": writer.writeTag(337); writeShowTab(writer, value); break;
-        case "SplitTabs": writer.writeTag(338); writeSplitTabs(writer, value); break;
-        case "StageLink": writer.writeTag(339); writeStageLink(writer, value); break;
-        case "StartCloudSync": writer.writeTag(340); writeStartCloudSync(writer, value); break;
-        case "StartSetup": writer.writeTag(341); writeStartSetup(writer, value); break;
-        case "StepHistory": writer.writeTag(342); writeStepHistory(writer, value); break;
-        case "StepSplitMember": writer.writeTag(343); writeStepSplitMember(writer, value); break;
-        case "StopAgentTab": writer.writeTag(344); writeStopAgentTab(writer, value); break;
-        case "StopAllAgents": writer.writeTag(345); writeStopAllAgents(writer, value); break;
-        case "SweepExpiredRecords": writer.writeTag(346); writeSweepExpiredRecords(writer, value); break;
-        case "TakeReleaseNotes": writer.writeTag(347); writeTakeReleaseNotes(writer, value); break;
-        case "TidyTabs": writer.writeTag(348); writeTidyTabs(writer, value); break;
-        case "TintSplit": writer.writeTag(349); writeTintSplit(writer, value); break;
-        case "ToggleImportSource": writer.writeTag(350); writeToggleImportSource(writer, value); break;
-        case "TogglePin": writer.writeTag(351); writeTogglePin(writer, value); break;
-        case "UnassignShortcut": writer.writeTag(352); writeUnassignShortcut(writer, value); break;
-        case "UnblockElements": writer.writeTag(353); writeUnblockElements(writer, value); break;
+        case "ShowSpace": writer.writeTag(334); writeShowSpace(writer, value); break;
+        case "ShowStartPage": writer.writeTag(335); writeShowStartPage(writer, value); break;
+        case "ShowTab": writer.writeTag(336); writeShowTab(writer, value); break;
+        case "SplitTabs": writer.writeTag(337); writeSplitTabs(writer, value); break;
+        case "StageLink": writer.writeTag(338); writeStageLink(writer, value); break;
+        case "StartCloudSync": writer.writeTag(339); writeStartCloudSync(writer, value); break;
+        case "StartSetup": writer.writeTag(340); writeStartSetup(writer, value); break;
+        case "StepHistory": writer.writeTag(341); writeStepHistory(writer, value); break;
+        case "StepSplitMember": writer.writeTag(342); writeStepSplitMember(writer, value); break;
+        case "StopAgentTab": writer.writeTag(343); writeStopAgentTab(writer, value); break;
+        case "StopAllAgents": writer.writeTag(344); writeStopAllAgents(writer, value); break;
+        case "SweepExpiredRecords": writer.writeTag(345); writeSweepExpiredRecords(writer, value); break;
+        case "TakeReleaseNotes": writer.writeTag(346); writeTakeReleaseNotes(writer, value); break;
+        case "TidyTabs": writer.writeTag(347); writeTidyTabs(writer, value); break;
+        case "TintSplit": writer.writeTag(348); writeTintSplit(writer, value); break;
+        case "ToggleImportSource": writer.writeTag(349); writeToggleImportSource(writer, value); break;
+        case "TogglePin": writer.writeTag(350); writeTogglePin(writer, value); break;
+        case "UnassignShortcut": writer.writeTag(351); writeUnassignShortcut(writer, value); break;
+        case "UnblockElements": writer.writeTag(352); writeUnblockElements(writer, value); break;
         default: throw new Error(`Not a contract Intent: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -33175,13 +33112,13 @@ export function readSessionIntent(reader: WireReader): SessionIntent {
         case 322: return readSetSpaceSearch(reader);
         case 323: return readSetSplitIcon(reader);
         case 324: return readSetTranslationRule(reader);
-        case 336: return readShowStartPage(reader);
-        case 338: return readSplitTabs(reader);
-        case 343: return readStepSplitMember(reader);
-        case 346: return readSweepExpiredRecords(reader);
-        case 348: return readTidyTabs(reader);
-        case 349: return readTintSplit(reader);
-        case 351: return readTogglePin(reader);
+        case 335: return readShowStartPage(reader);
+        case 337: return readSplitTabs(reader);
+        case 342: return readStepSplitMember(reader);
+        case 345: return readSweepExpiredRecords(reader);
+        case 347: return readTidyTabs(reader);
+        case 348: return readTintSplit(reader);
+        case 350: return readTogglePin(reader);
         default: throw new Error(`Intent tag ${tag} is not a SessionIntent.`);
     }
 }
@@ -49836,9 +49773,6 @@ export function writeSetupFlowChanged(writer: WireWriter, value: SetupFlowChange
 export function readSetupFlowState(reader: WireReader): SetupFlowState {
     const workspaceId = reader.readGuid();
     const entry = readSetupEntry(reader);
-    const step = readSetupStep(reader);
-    const backStep = (reader.readPresence() ? readSetupStep(reader) : null);
-    const nextStep = (reader.readPresence() ? readSetupStep(reader) : null);
     const phase = readSetupPhase(reader);
     const offered = reader.readList(() => readImportSource(reader));
     const selected = reader.readList(() => readImportSource(reader));
@@ -49853,24 +49787,11 @@ export function readSetupFlowState(reader: WireReader): SetupFlowState {
     const place = readSetupPlace(reader);
     const cameBack = reader.readBool();
     const walk = readSetupWalk(reader);
-    return { workspaceId, entry, step, backStep, nextStep, phase, offered, selected, queue, source, review, failure, summary, opensGuide, opensCrestFromWelcome, look, place, cameBack, walk };
+    return { workspaceId, entry, phase, offered, selected, queue, source, review, failure, summary, opensGuide, opensCrestFromWelcome, look, place, cameBack, walk };
 }
 export function writeSetupFlowState(writer: WireWriter, value: SetupFlowState): void {
     writer.writeGuid(value.workspaceId);
     writeSetupEntry(writer, value.entry);
-    writeSetupStep(writer, value.step);
-    if (value.backStep !== null && value.backStep !== undefined) {
-        writer.writePresence(true);
-        writeSetupStep(writer, value.backStep);
-    } else {
-        writer.writePresence(false);
-    }
-    if (value.nextStep !== null && value.nextStep !== undefined) {
-        writer.writePresence(true);
-        writeSetupStep(writer, value.nextStep);
-    } else {
-        writer.writePresence(false);
-    }
     writeSetupPhase(writer, value.phase);
     writer.writeCount(value.offered.length);
     for (const offeredItem of value.offered) {
@@ -50533,14 +50454,6 @@ export function readShowSetupPlace(reader: WireReader): ShowSetupPlace {
 }
 export function writeShowSetupPlace(writer: WireWriter, value: ShowSetupPlace): void {
     writeSetupPlace(writer, value.place);
-}
-
-export function readShowSetupStep(reader: WireReader): ShowSetupStep {
-    const step = readSetupStep(reader);
-    return { $kind: "ShowSetupStep", step };
-}
-export function writeShowSetupStep(writer: WireWriter, value: ShowSetupStep): void {
-    writeSetupStep(writer, value.step);
 }
 
 export function readShowSpace(reader: WireReader): ShowSpace {
@@ -56094,13 +56007,6 @@ export function readSetupSpaceMenuAction(reader: WireReader): SetupSpaceMenuActi
     return SetupSpaceMenuAction.all[reader.readEnum(SetupSpaceMenuAction.all.length)]!;
 }
 export function writeSetupSpaceMenuAction(writer: WireWriter, value: SetupSpaceMenuAction): void {
-    writer.writeEnum(value.tag);
-}
-
-export function readSetupStep(reader: WireReader): SetupStep {
-    return SetupStep.all[reader.readEnum(SetupStep.all.length)]!;
-}
-export function writeSetupStep(writer: WireWriter, value: SetupStep): void {
     writer.writeEnum(value.tag);
 }
 

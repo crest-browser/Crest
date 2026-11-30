@@ -11136,9 +11136,6 @@ struct SetupFlowChanged: CoreChange, Equatable, Sendable {
 struct SetupFlowState: Equatable, Sendable {
     let workspaceID: UUID
     let entry: SetupEntry
-    let step: SetupStep
-    let backStep: SetupStep?
-    let nextStep: SetupStep?
     let phase: SetupPhase
     let offered: [ImportSource]
     let selected: [ImportSource]
@@ -11420,10 +11417,6 @@ struct ShowSamplePeek: Intent, Equatable, Sendable {
 
 struct ShowSetupPlace: Intent, SetupFlowIntent, Equatable, Sendable {
     let place: SetupPlace
-}
-
-struct ShowSetupStep: Intent, SetupFlowIntent, Equatable, Sendable {
-    let step: SetupStep
 }
 
 struct ShowSpace: Intent, WindowIntent, Equatable, Sendable {
@@ -36270,49 +36263,18 @@ struct SetupButton: Hashable, Sendable {
 struct SetupEntry: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
-    var firstStep: SetupStep { facts.firstStep }
-    var isGuided: Bool { facts.isGuided }
     var startsManualSetupOver: Bool { facts.startsManualSetupOver }
     private let facts: Facts
 
-    private init(tag: Int, name: String, firstStep: SetupStep, isGuided: Bool, startsManualSetupOver: Bool) {
+    private init(tag: Int, name: String, startsManualSetupOver: Bool) {
         self.tag = tag
-        facts = Facts(
-            name: name,
-            firstStep: firstStep,
-            isGuided: isGuided,
-            startsManualSetupOver: startsManualSetupOver
-        )
+        facts = Facts(name: name, startsManualSetupOver: startsManualSetupOver)
     }
 
-    static let firstRun = SetupEntry(
-        tag: 0,
-        name: "firstRun",
-        firstStep: SetupStep.welcome,
-        isGuided: true,
-        startsManualSetupOver: false
-    )
-    static let importBrowser = SetupEntry(
-        tag: 1,
-        name: "importBrowser",
-        firstStep: SetupStep.importBrowser,
-        isGuided: false,
-        startsManualSetupOver: false
-    )
-    static let manualSetup = SetupEntry(
-        tag: 2,
-        name: "manualSetup",
-        firstStep: SetupStep.manualSetup,
-        isGuided: false,
-        startsManualSetupOver: false
-    )
-    static let rerun = SetupEntry(
-        tag: 3,
-        name: "rerun",
-        firstStep: SetupStep.welcome,
-        isGuided: true,
-        startsManualSetupOver: true
-    )
+    static let firstRun = SetupEntry(tag: 0, name: "firstRun", startsManualSetupOver: false)
+    static let importBrowser = SetupEntry(tag: 1, name: "importBrowser", startsManualSetupOver: false)
+    static let manualSetup = SetupEntry(tag: 2, name: "manualSetup", startsManualSetupOver: false)
+    static let rerun = SetupEntry(tag: 3, name: "rerun", startsManualSetupOver: true)
 
     static let all: [SetupEntry] = [firstRun, importBrowser, manualSetup, rerun]
 
@@ -36330,14 +36292,10 @@ struct SetupEntry: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
-        let firstStep: SetupStep
-        let isGuided: Bool
         let startsManualSetupOver: Bool
 
-        init(name: String, firstStep: SetupStep, isGuided: Bool, startsManualSetupOver: Bool) {
+        init(name: String, startsManualSetupOver: Bool) {
             self.name = name
-            self.firstStep = firstStep
-            self.isGuided = isGuided
             self.startsManualSetupOver = startsManualSetupOver
         }
     }
@@ -36659,81 +36617,6 @@ struct SetupSpaceMenuAction: Hashable, Sendable {
             self.label = label
             self.symbol = symbol
             self.isDestructive = isDestructive
-        }
-    }
-}
-
-/// The members of the core's `SetupStep`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `next`, `back`.
-struct SetupStep: Hashable, Sendable {
-    enum Kinds: Sendable {
-        case welcome
-        case featureSpaces
-        case featureTabs
-        case featureSync
-        case importBrowser
-        case review
-        case manualSetup
-        case complete
-        case look
-    }
-
-    static let progressCount = 6
-
-    let tag: Int
-    var kind: Kinds { facts.kind }
-    var name: String { facts.name }
-    var progressPosition: Int { facts.progressPosition }
-    private let facts: Facts
-
-    private init(tag: Int, kind: Kinds, name: String, progressPosition: Int) {
-        self.tag = tag
-        facts = Facts(kind: kind, name: name, progressPosition: progressPosition)
-    }
-
-    static let welcome = SetupStep(tag: 0, kind: .welcome, name: "welcome", progressPosition: 0)
-    static let featureSpaces = SetupStep(tag: 1, kind: .featureSpaces, name: "featureSpaces", progressPosition: 0)
-    static let featureTabs = SetupStep(tag: 2, kind: .featureTabs, name: "featureTabs", progressPosition: 0)
-    static let featureSync = SetupStep(tag: 3, kind: .featureSync, name: "featureSync", progressPosition: 0)
-    static let importBrowser = SetupStep(tag: 4, kind: .importBrowser, name: "importBrowser", progressPosition: 2)
-    static let review = SetupStep(tag: 5, kind: .review, name: "review", progressPosition: 3)
-    static let manualSetup = SetupStep(tag: 6, kind: .manualSetup, name: "manualSetup", progressPosition: 4)
-    static let complete = SetupStep(tag: 7, kind: .complete, name: "complete", progressPosition: 5)
-    static let look = SetupStep(tag: 8, kind: .look, name: "look", progressPosition: 1)
-
-    static let all: [SetupStep] = [
-        welcome,
-        featureSpaces,
-        featureTabs,
-        featureSync,
-        importBrowser,
-        review,
-        manualSetup,
-        complete,
-        look
-    ]
-
-    static func named(_ name: String?) -> SetupStep? {
-        all.first { $0.name == name }
-    }
-
-    static func == (lhs: SetupStep, rhs: SetupStep) -> Bool {
-        lhs.tag == rhs.tag
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(tag)
-    }
-
-    private final class Facts: Sendable {
-        let kind: Kinds
-        let name: String
-        let progressPosition: Int
-
-        init(kind: Kinds, name: String, progressPosition: Int) {
-            self.kind = kind
-            self.name = name
-            self.progressPosition = progressPosition
         }
     }
 }
