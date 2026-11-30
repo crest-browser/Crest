@@ -395,10 +395,6 @@ export class SidebarSlotModel {
         return this.slot?.parentElement?.querySelector<HTMLElement>(":scope > .space-content") ?? null;
     }
 
-    private direction(): number {
-        return this.props.appearance.current.sidebarOnRight ? -1 : 1;
-    }
-
     private leading(rect: DOMRect): number {
         return this.props.appearance.current.sidebarOnRight ? innerWidth - rect.right : rect.left;
     }
@@ -407,19 +403,19 @@ export class SidebarSlotModel {
         return this.leading(rect) + rect.width;
     }
 
-    private setOffsets(offsets: SidebarOffsets | null, shadowBase = { x: 0, y: 0 }): void {
-        const page = this.content();
-        if (this.slot)
-            this.slot.style.transform = offsets ? `translate(${this.direction() * offsets.x}px, ${offsets.y}px)` : "";
+    private setOffsets(offsets: SidebarOffsets | null, shadowBase = { x: 0, y: 0 }, page = this.content()): void {
+        const onRight = this.props.appearance.current.sidebarOnRight;
+        const x = (onRight ? -1 : 1) * (offsets?.x ?? 0);
+        if (this.slot) this.slot.style.transform = offsets ? `translate(${x}px, ${offsets.y}px)` : "";
         if (this.shadow) {
             this.shadow.style.transform = offsets
-                ? `translate(${shadowBase.x + this.direction() * offsets.x}px, ${shadowBase.y + offsets.y}px)`
+                ? `translate(${shadowBase.x + x}px, ${shadowBase.y + offsets.y}px)`
                 : "";
         }
         if (page) {
             const margin = offsets ? `calc(${offsets.page}px - var(--window-inset))` : "";
-            page.style.marginLeft = this.props.appearance.current.sidebarOnRight ? "" : margin;
-            page.style.marginRight = this.props.appearance.current.sidebarOnRight ? margin : "";
+            page.style.marginLeft = onRight ? "" : margin;
+            page.style.marginRight = onRight ? margin : "";
         }
     }
 
@@ -542,7 +538,7 @@ export class SidebarSlotModel {
                 page: docking ? to.page - Math.ceil(to.page - page) : this.devicePixels(page),
             };
         };
-        this.setOffsets(offsetsAt(0), shadowBase);
+        this.setOffsets(offsetsAt(0), shadowBase, page);
         const duration = spring.visualDuration * this.props.appearance.sidebarMotionFactor;
         if (duration === 0) {
             this.place(final);
@@ -560,7 +556,7 @@ export class SidebarSlotModel {
             const elapsed = Math.max(0, now - began);
             if (then && elapsed >= handOff) {
                 // This frame's place, from which the next step goes on.
-                this.setOffsets(offsetsAt(curve.position(elapsed / 1000)), shadowBase);
+                this.setOffsets(offsetsAt(curve.position(elapsed / 1000)), shadowBase, page);
                 this.begin(then, now);
                 return;
             }
@@ -568,7 +564,7 @@ export class SidebarSlotModel {
                 this.finish(revision, final);
                 return;
             }
-            this.setOffsets(offsetsAt(curve.position(elapsed / 1000)), shadowBase);
+            this.setOffsets(offsetsAt(curve.position(elapsed / 1000)), shadowBase, page);
             morph.frame = requestAnimationFrame(step);
         };
         morph.frame = requestAnimationFrame(step);

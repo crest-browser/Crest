@@ -118,6 +118,17 @@ export class RowMotion {
 
     // #region Actions - Layout
 
+    /** Stops the row's animations when its existing parts take their new geometry immediately. */
+    public snap(): void {
+        this.before.clear();
+        for (const [element, animation] of this.running) {
+            if (!element.isConnected) continue;
+            this.running.delete(element);
+            animation.cancel();
+            RowMotion.cardLayouts.get(element)?.finished();
+        }
+    }
+
     /** Measures the row as it stands, before Svelte draws a change to it. */
     public measure(row: HTMLElement | null | undefined): void {
         this.before.clear();

@@ -49,6 +49,7 @@ export class PageColumnsModel {
     private readonly motion: RowMotion;
     private drawnMembers: readonly string[];
     private drawnPlaceholder: number | null;
+    private snapsLayout = false;
     private measured = $state(0);
 
     /** The divider drag draft coordinating live column resizing. */
@@ -187,7 +188,10 @@ export class PageColumnsModel {
         const pointerHeld = this.held;
         const snapping = CardSnapHold.shared.isSnapping;
         const { settles } = this.identity;
-        void this.layout;
+        const snaps = dragging || pointerHeld || snapping;
+        // A geometry-only change during a drag or sidebar morph has no FLIP.
+        // Structural edits still measure departing parts for their exit.
+        if (!snaps) void this.layout;
         untrack(() => {
             const membersChanged =
                 this.drawnMembers !== members && !SplitColumnLayout.sameMembers(this.drawnMembers, members);
@@ -201,14 +205,18 @@ export class PageColumnsModel {
                 placeholderChanged,
                 pointerHeld || snapping,
             );
-            this.motion.measure(this.row);
+            this.snapsLayout = snaps && !membersChanged && !placeholderChanged;
+            if (!this.snapsLayout) this.motion.measure(this.row);
             this.measured += 1;
         });
     }
 
     private settleAfterDraw(): void {
         void this.measured;
-        untrack(() => this.motion.settle(this.transition));
+        untrack(() => {
+            if (this.snapsLayout) this.motion.snap();
+            else this.motion.settle(this.transition);
+        });
     }
 
     private chooseTransition(
