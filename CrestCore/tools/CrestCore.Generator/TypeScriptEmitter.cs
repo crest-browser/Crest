@@ -313,12 +313,14 @@ internal static class TypeScriptEmitter {
             code.Append("    return true;\n}\n");
             return;
         }
+        if (queries.Any(query => schema.RefreshedBy(query) is { Count: 0 }))
+            code.Append("\nconst noQueryRefreshChanges = Object.freeze({});\n");
         code.Append("\nconst queryRefreshedBy: Readonly<Record<Query[\"$kind\"], Readonly<Partial<Record<Change[\"$kind\"], true>>> | null>> = Object.freeze({\n");
         foreach (var query in queries) {
             if (schema.RefreshedBy(query) is { } changes) {
                 string entries = string.Join(", ", changes.Select(change => $"{change.Name}: true"));
                 code.Append(changes.Count == 0
-                    ? $"    {query.Name}: Object.freeze({{}}),\n"
+                    ? $"    {query.Name}: noQueryRefreshChanges,\n"
                     : $"    {query.Name}: Object.freeze({{ {entries} }}),\n");
             } else {
                 code.Append($"    {query.Name}: null,\n");

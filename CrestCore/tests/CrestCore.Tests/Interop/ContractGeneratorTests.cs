@@ -622,7 +622,8 @@ public sealed class ContractGeneratorTests {
         Assert.Contains("Object.freeze({", table, StringComparison.Ordinal);
         Assert.Contains("SampleDeclaredQuery: Object.freeze({ SampleRefreshChangeA: true, SampleRefreshChangeB: true }),",
             table, StringComparison.Ordinal);
-        Assert.Contains("SampleStandaloneQuery: Object.freeze({}),", table, StringComparison.Ordinal);
+        Assert.Contains("const noQueryRefreshChanges = Object.freeze({});", ts, StringComparison.Ordinal);
+        Assert.Contains("SampleStandaloneQuery: noQueryRefreshChanges,", table, StringComparison.Ordinal);
         Assert.Contains("SampleUndeclaredQuery: null,", table, StringComparison.Ordinal);
 
         string lookup = Slice(ts, "export function isQueryRefreshedBy(query: Query, change: Change): boolean", "\n}\n");
