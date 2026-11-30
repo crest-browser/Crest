@@ -156,21 +156,10 @@ enum BrowserSidebarReorderItemID: Hashable, Sendable {
         return id
     }
 
-    // MARK: - Actions - Dropping
-
-    /// The tab a drop anchored on this row lands in front of, in `space`. A
-    /// split row stands for its whole run, so anchoring on one lands before
-    /// its first member the lift does not hold, `lifted`, and a folder before
-    /// its first tab.
-    @MainActor
-    func anchorTabID(in space: SpaceModel, lifted: Set<UUID>) -> UUID? {
+    /// The identity the core's sidebar outline gives this row.
+    var rowID: UUID {
         switch self {
-        case .tab(let tabID):
-            tabID
-        case .splitGroup(let groupID):
-            space.splitMembers(of: groupID).first { !lifted.contains($0.id) }?.id
-        case .folder(let folderID):
-            space.tabIDs(inFolder: folderID).first { !lifted.contains($0) }
+        case .tab(let id), .folder(let id), .splitGroup(let id): id
         }
     }
 }

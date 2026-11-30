@@ -23,36 +23,36 @@ struct BrowserSidebarReorderContext {
     /// where the core would let it land, asked once as the lift begins: the
     /// window's selection when the item carries one, and otherwise the row
     /// alone — a tab, every member of a split, or a folder with all it holds.
-    func plan(for item: BrowserSidebarReorderItem) -> BrowserSidebarLiftPlan? {
+    func prepare(
+        _ item: BrowserSidebarReorderItem, carrying picks: [BrowserSelectionItemID]? = nil
+    ) -> PreparedSidebarLift? {
         let assignment = item.spaceAssignment
-        let selection: TabSelection
-        if let captured = item.selection {
-            selection = captured.selection
-        } else {
-            let picks = item.rowPicks
-            guard
-                let selected = try? browser.core.query(
-                    SelectionPreview(
-                        workspaceID: browser.family.workspaceID, spaceID: assignment.spaceID, tabIDs: picks.tabIDs,
-                        folderIDs: picks.folderIDs)),
-                let rowSelection = item.rowSelection(from: selected)
-            else { return nil }
-            selection = rowSelection
-        }
-        let targets = try? browser.core.query(
-            DropTargets(
+        let roots = picks.map { ($0.compactMap(\.tabID), $0.compactMap(\.folderID)) } ?? item.rowPicks
+        return try? browser.core.query(
+            PrepareSidebarLift(
                 workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: assignment.spaceID,
-                selection: selection))
+                pressedRowID: item.id.rowID, tabIDs: roots.0, folderIDs: roots.1))
+    }
+
+    func plan(for item: BrowserSidebarReorderItem) -> BrowserSidebarLiftPlan? {
+        guard let prepared = prepare(item) else { return nil }
+        return plan(for: item, prepared: prepared)
+    }
+
+    func plan(for item: BrowserSidebarReorderItem, prepared: PreparedSidebarLift) -> BrowserSidebarLiftPlan? {
+        let spaceID = item.spaceAssignment.spaceID
+        guard let selection = item.selection?.selection ?? item.rowSelection(from: prepared.picks) else { return nil }
         return BrowserSidebarLiftPlan(
-            selection: selection, targets: targets,
-            refusals: BrowserSidebarDropRefusals(browser: browser, spaceID: assignment.spaceID))
+            selection: selection, targets: prepared.targets,
+            refusals: BrowserSidebarDropRefusals(browser: browser, spaceID: spaceID),
+            selectionRevision: browser.tabMultiSelection.interactionRevision)
     }
 
     // MARK: - Actions - Dropping
 
     /// Commits a released lift as the core's drop intent for where it landed.
     func commit(_ drop: BrowserSidebarReorderDrop) {
-        guard let plan = drop.plan ?? plan(for: drop.item) else { return }
+        guard let plan = drop.plan else { return }
         BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
     }
 }

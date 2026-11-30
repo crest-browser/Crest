@@ -23,12 +23,15 @@ struct BrowserSidebarDropCommit {
         // is not the one it was lifted from.
         let assignment = item.spaceAssignment
         guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID,
-            let drop = target.kind.drop(lifting: plan.selection, in: space, from: browser)
+            let drop = target.kind.drop(lifting: plan, in: space, from: browser)
         else { return false }
+        let intent = PlaceSidebarLift(
+            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
+            selection: plan.selection, destination: drop.landing)
         let sources = BrowserTabCopySources(space)
         let changes: [Change]
         do {
-            changes = try browser.family.commit(drop.intent, from: browser)
+            changes = try browser.family.commit(intent, from: browser)
         } catch {
             browser.tabMultiSelection.message = error.placementExplanation
             return false
@@ -47,7 +50,9 @@ struct BrowserSidebarDropCommit {
                 browser.interactionObserver?.browserDidMoveTab(from: tab.runtimeAssignment, to: destinationAssignment)
             }
         }
-        reselect(after: drop, lifted: item, copies: copies)
+        if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
+            reselect(after: drop, lifted: item, copies: copies)
+        }
         return true
     }
 

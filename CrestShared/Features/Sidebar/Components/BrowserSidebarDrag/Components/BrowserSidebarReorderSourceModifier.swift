@@ -59,11 +59,11 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
             reorder.browser.selectedSpaceID == item.spaceAssignment.spaceID,
             !state.hasLiftInFlight
         else { return }
-        guard let (lifted, liftedSection) = liftedItem(in: reorder) else {
+        guard let (lifted, liftedSection, plan) = liftedItem(in: reorder) else {
             input.rejectedGesture = true
             return
         }
-        state.begin(item: lifted, section: liftedSection, at: startLocation, plan: reorder.plan(for: lifted))
+        state.begin(item: lifted, section: liftedSection, at: startLocation, plan: plan)
         input.liftSessionToken = state.sessionToken
         #if os(macOS)
             input.retainPointerContinuation(source: source, reorder: reorder, windowDrop: windowDrop)
@@ -98,19 +98,21 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
     /// others are let go first; nil when that leaves this row behind.
     private func liftedItem(
         in reorder: BrowserSidebarReorderContext
-    ) -> (BrowserSidebarReorderItem, BrowserSidebarReorderSection)? {
+    ) -> (BrowserSidebarReorderItem, BrowserSidebarReorderSection, BrowserSidebarLiftPlan)? {
         let browser = reorder.browser
-        guard let firstID = item.firstSelectionID,
-            var captured = BrowserSidebarSelection.capture(for: firstID, in: browser)
-        else {
-            return (item, section)
+        let firstID = item.firstSelectionID
+        let picks = firstID.flatMap { BrowserSidebarSelection.picks(for: $0, in: browser) }
+        guard let prepared = reorder.prepare(item, carrying: picks) else { return nil }
+        if !prepared.releasedPinIDs.isEmpty {
+            browser.tabMultiSelection.releasePinnedTabs(
+                prepared.releasedPinIDs, keeping: prepared.picks.members.map(\.id))
+            if prepared.releasedPinIDs.contains(item.id.rowID) { return nil }
         }
-        if let remaining = browser.tabMultiSelection.releasePinnedTabs(from: captured) {
-            guard let recaptured = BrowserSidebarSelection.capture(remaining, in: browser),
-                firstID.tabID.map(recaptured.ids.contains) ?? true
-            else { return nil }
-            captured = recaptured
+        guard picks != nil, let firstID else {
+            return reorder.plan(for: item, prepared: prepared).map { (item, section, $0) }
         }
+        guard !prepared.picks.roots.isEmpty else { return nil }
+        let captured = BrowserCapturedSelection(assignment: item.spaceAssignment, selected: prepared.picks)
         guard let space = browser.spaceModel(item.spaceAssignment.spaceID) else { return nil }
         var lifted = item.selecting(captured)
         var liftedSection = section
@@ -133,7 +135,7 @@ struct BrowserSidebarReorderSourceModifier: ViewModifier {
                     folderID: root, spaceID: space.id, profileID: space.profileID, selection: captured))
             liftedSection = folder.reorderSection
         }
-        return (lifted, liftedSection)
+        return reorder.plan(for: lifted, prepared: prepared).map { (lifted, liftedSection, $0) }
     }
 
 }

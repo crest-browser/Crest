@@ -152,20 +152,16 @@ final class BrowserTabMultiSelection {
         ownsKeyboardFocus = false
     }
 
-    /// Lets go of the pinned tabs a drag would carry with other tabs or
-    /// folders, which move apart, and shakes them; answers the items the drag
-    /// still carries, or the capture unchanged when it holds no such pins.
-    func releasePinnedTabs(from captured: BrowserCapturedSelection) -> [BrowserSelectionItemID]? {
-        let pins = Set(captured.members.filter { $0.placement == .pinned }.map(\.id))
-        guard !pins.isEmpty, pins.count < captured.ids.count || captured.hasFolders else { return nil }
+    /// Lets go of the pins the core left behind, and shakes them.
+    func releasePinnedTabs(_ ids: [UUID], keeping remaining: [UUID]) {
+        let pins = Set(ids)
+        interactionRevision &+= 1
         rejectedPinnedIDs = pins
         pinnedRejectionGeneration &+= 1
         select(members.members.subtracting(pins.map(BrowserSelectionItemID.tab)))
         rangeBase = nil
-        let remaining = captured.ids.filter { !pins.contains($0) }
         if let anchorID, pins.contains(anchorID) { anchorItem = remaining.first.map(BrowserSelectionItemID.tab) }
         if let focusedID, pins.contains(focusedID) { focusedItem = remaining.first.map(BrowserSelectionItemID.tab) }
-        return captured.rootItems.filter { $0.tabID.map(pins.contains) != true }
     }
 
     func click(_ id: UUID, units: [[BrowserSelectionItemID]], command: Bool = false, shift: Bool = false) {

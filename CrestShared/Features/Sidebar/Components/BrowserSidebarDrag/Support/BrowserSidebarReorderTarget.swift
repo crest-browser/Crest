@@ -7,7 +7,7 @@ import Foundation
 /// moves the lift to, if any, which the window follows when the core moves it
 /// there, and whether the lift leaves its Space.
 struct BrowserSidebarDrop {
-    let intent: any SidebarDrop
+    let landing: SidebarLandingPlace
     var destination: SpaceModel? = nil
     /// Whether the lift leaves the Space it was lifted in, so a selection it
     /// carried is let go rather than kept selected where it landed.
@@ -59,7 +59,8 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         let splitInsertion: SplitInsertion?
         private let resolveVerdict:
             @MainActor @Sendable (BrowserSidebarLiftPlan, DropTargetList) -> BrowserSidebarDropVerdict
-        private let resolveDrop: @MainActor @Sendable (TabSelection, SpaceModel, BrowserStore) -> BrowserSidebarDrop?
+        private let resolveDrop:
+            @MainActor @Sendable (BrowserSidebarLiftPlan, SpaceModel, BrowserStore) -> BrowserSidebarDrop?
         private let resolvePreviewShape: @Sendable (BrowserTabDragPreviewShape?) -> BrowserTabDragPreviewShape?
         private let resolveLandingFrame: LandingFrameResolver
 
@@ -80,14 +81,11 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: section.list(in: targets))
                 },
-                resolveDrop: { selection, space, browser in
+                resolveDrop: { _, space, _ in
                     let (placement, folderID) = section.list(in: space)
                     return BrowserSidebarDrop(
-                        intent: DropIntoList(
-                            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-                            selection: selection, section: placement, folderID: folderID,
-                            beforeTabID: beforeID?.anchorTabID(in: space, lifted: Set(selection.memberTabIDs)),
-                            beforeFolderID: beforeID?.folderID)
+                        landing: .sidebarListGap(
+                            SidebarListGap(section: placement, folderID: folderID, beforeRowID: beforeID?.rowID))
                     )
                 },
                 resolvePreviewShape: { _ in section.restingPreviewShape },
@@ -109,13 +107,11 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: targets.lists.first { $0.folderID == folderID })
                 },
-                resolveDrop: { selection, space, browser in
+                resolveDrop: { _, space, _ in
                     guard let folder = space.folders.model(folderID) else { return nil }
                     return BrowserSidebarDrop(
-                        intent: DropIntoList(
-                            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-                            selection: selection, section: folder.location, folderID: folderID,
-                            beforeTabID: nil, beforeFolderID: nil)
+                        landing: .sidebarListGap(
+                            SidebarListGap(section: folder.location, folderID: folderID, beforeRowID: nil))
                     )
                 },
                 resolvePreviewShape: { _ in .row },
@@ -134,11 +130,9 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolveVerdict: { _, targets in
                     targets.folderAroundTabIDs.contains(tabID) ? .allowed : .unavailable
                 },
-                resolveDrop: { selection, space, browser in
+                resolveDrop: { _, _, _ in
                     BrowserSidebarDrop(
-                        intent: DropAroundTab(
-                            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-                            selection: selection, tabID: tabID, title: BrowserStore.newFolderTitle)
+                        landing: .sidebarTabCentre(SidebarTabCentre(tabID: tabID))
                     )
                 },
                 resolvePreviewShape: { _ in .row },
@@ -158,14 +152,12 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                     guard targets.spaceIDs.contains(assignment.spaceID) else { return .unavailable }
                     return plan.verdict(onSpace: assignment.spaceID)
                 },
-                resolveDrop: { selection, space, browser in
+                resolveDrop: { _, _, browser in
                     guard let destinationSpace = browser.spaceModel(assignment.spaceID),
                         destinationSpace.profileID == assignment.profileID
                     else { return nil }
                     return BrowserSidebarDrop(
-                        intent: DropOnSpace(
-                            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-                            selection: selection, destinationSpaceID: assignment.spaceID),
+                        landing: .sidebarSpaceTile(SidebarSpaceTile(spaceID: assignment.spaceID)),
                         destination: destinationSpace,
                         leavesSpace: true
                     )
@@ -188,16 +180,14 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 resolveVerdict: { _, targets in
                     BrowserSidebarDropVerdict(targets.split.map { $0.refusal })
                 },
-                resolveDrop: { selection, space, browser in
+                resolveDrop: { plan, space, _ in
                     // The cards on show are the shown tab's split, so the shown tab is
                     // the one the lift joins, and a window showing one tab makes a split.
-                    guard assignment.spaceID == space.id, let shown = browser.selectedTabID(in: space.id) else {
+                    guard assignment.spaceID == space.id, let shown = plan.targets?.split?.tabID else {
                         return nil
                     }
                     return BrowserSidebarDrop(
-                        intent: DropIntoSplit(
-                            workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
-                            selection: selection, targetTabID: shown, index: index)
+                        landing: .sidebarSplitSlot(SidebarSplitSlot(targetTabID: shown, index: index))
                     )
                 },
                 resolvePreviewShape: { _ in .webpageCard },
@@ -223,9 +213,9 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         /// target no longer stands.
         @MainActor
         func drop(
-            lifting selection: TabSelection, in space: SpaceModel, from browser: BrowserStore
+            lifting plan: BrowserSidebarLiftPlan, in space: SpaceModel, from browser: BrowserStore
         ) -> BrowserSidebarDrop? {
-            resolveDrop(selection, space, browser)
+            resolveDrop(plan, space, browser)
         }
 
         // MARK: - Actions - Presentation
