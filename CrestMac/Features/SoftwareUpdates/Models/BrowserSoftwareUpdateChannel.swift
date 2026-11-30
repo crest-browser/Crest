@@ -9,18 +9,16 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
     // MARK: - Static Variables
 
     static let stable = BrowserSoftwareUpdateChannel(
-        name: "stable", title: "Stable", guidance: "Recommended for everyday use.", allowedSparkleChannels: [],
-        releaseChannel: .stable)
+        channel: .stable, releaseChannel: .stable)
     static let nightly = BrowserSoftwareUpdateChannel(
-        name: "nightly", title: "Nightly", guidance: "Daily builds. May be less reliable.",
-        allowedSparkleChannels: ["nightly"], releaseChannel: .nightly)
+        channel: .nightly,
+        releaseChannel: .nightly)
     static let development = BrowserSoftwareUpdateChannel(
-        name: "development", title: "Development", guidance: "Updates several times a day.",
-        allowedSparkleChannels: ["development"], releaseChannel: .development, appcastName: "appcast-development")
+        channel: .development,
+        releaseChannel: .development, appcastName: "appcast-development")
     static let experimental = BrowserSoftwareUpdateChannel(
-        name: "experimental", title: "Experimental", guidance: "Work in testing before it reaches Development.",
-        allowedSparkleChannels: ["experimental"], releaseChannel: .development, appcastName: "appcast-experimental",
-        isOfferedOnlyWhenBundled: true)
+        channel: .experimental,
+        releaseChannel: .development, appcastName: "appcast-experimental")
 
     /// Every channel, in the order the picker lists them.
     static let all: [BrowserSoftwareUpdateChannel] = [stable, nightly, development, experimental]
@@ -39,20 +37,22 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
 
     // MARK: - Variables
 
-    let name: String
-    let title: LocalizedStringResource
-    let guidance: LocalizedStringResource
+    let channel: UpdateChannel
+
+    var name: String { channel.name }
+    var title: LocalizedStringResource { channel.title }
+    var guidance: LocalizedStringResource { channel.guidance }
 
     /// The Sparkle channels whose items this channel accepts, beyond the
     /// default channel every item without one belongs to.
-    let allowedSparkleChannels: Set<String>
+    var allowedSparkleChannels: Set<String> { channel.acceptsOwnTag ? [channel.name] : [] }
 
     /// The feed this channel has of its own, before the engine's suffix, or
     /// `nil` where the product's main feed carries it.
     let appcastName: String?
 
     /// Whether only a build packaged for this channel offers it.
-    let isOfferedOnlyWhenBundled: Bool
+    var isOfferedOnlyWhenBundled: Bool { channel.offeredOnlyWhenPackaged }
 
     /// The release line whose pages on the site list this channel's
     /// releases. Experimental builds are Development's, until they reach it.
@@ -67,17 +67,11 @@ struct BrowserSoftwareUpdateChannel: Hashable, Identifiable, Sendable {
     // MARK: - Initializers
 
     private init(
-        name: String, title: LocalizedStringResource, guidance: LocalizedStringResource,
-        allowedSparkleChannels: Set<String>, releaseChannel: BrowserReleasePage.Channel, appcastName: String? = nil,
-        isOfferedOnlyWhenBundled: Bool = false
+        channel: UpdateChannel, releaseChannel: BrowserReleasePage.Channel, appcastName: String? = nil
     ) {
-        self.name = name
-        self.title = title
-        self.guidance = guidance
-        self.allowedSparkleChannels = allowedSparkleChannels
+        self.channel = channel
         self.releaseChannel = releaseChannel
         self.appcastName = appcastName
-        self.isOfferedOnlyWhenBundled = isOfferedOnlyWhenBundled
     }
 
     // MARK: - Actions - Lookup

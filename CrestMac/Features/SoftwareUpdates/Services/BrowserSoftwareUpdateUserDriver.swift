@@ -112,17 +112,21 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
     /// The running marketing version, kept so a cached update left behind by an
     /// older installed copy can be recognised and refused.
     private let runningVersion: String?
+    private let runningBuild: Int64?
 
     init(
         model: BrowserSoftwareUpdateModel,
         channel: BrowserSoftwareUpdateChannel,
         feedURLOverride: URL? = nil,
-        runningVersion: String? = BrowserSoftwareUpdateUserDriver.bundleVersion
+        runningVersion: String? = BrowserSoftwareUpdateUserDriver.bundleVersion,
+        runningBuild: Int64? = (Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String).flatMap(
+            Int64.init)
     ) {
         self.model = model
         self.channel = channel
         self.feedURLOverride = feedURLOverride
         self.runningVersion = runningVersion
+        self.runningBuild = runningBuild
         self.automaticUpdatePresenter = BrowserAutomaticSoftwareUpdatePresenter(
             model: model
         )
@@ -348,6 +352,13 @@ final class BrowserSoftwareUpdateUserDriver: NSObject, SPUUserDriver,
     /// Absent or unparseable versions are treated as newer: the guard exists to
     /// catch a stale cache, never to block a legitimate update it cannot read.
     private func isNewerThanRunning(_ item: SUAppcastItem) -> Bool {
+        if let runningBuild, let offeredBuild = Int64(item.versionString) {
+            let comparison = UpdateIsNewer(
+                platform: .desktop, runningBuild: runningBuild, runningVersion: runningVersion,
+                offeredBuild: offeredBuild, offeredVersion: item.displayVersionString)
+            guard (try? CrestCore.answer(comparison)) == true else { return false }
+        }
+        // Preserve the native veto for versions outside the numeric-build gate.
         let offered = item.displayVersionString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard
             !offered.isEmpty,
