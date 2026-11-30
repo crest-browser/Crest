@@ -42,11 +42,13 @@ internal sealed partial class Device {
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         if (origin.TabId is { } tab && !space.Tabs.Any(candidate => candidate.Id == tab))
             throw new Rejected(new UnknownTab(tab));
-        if (origin.Surface.RequiresStartPage && !space.Tabs.Any(candidate => candidate.Id == origin.TabId && candidate.IsStartPage))
+        if (origin.Surface.RequiresStartPage && (origin.TabId is { } embedded
+            ? !space.Tabs.Any(candidate => candidate.Id == embedded && candidate.IsStartPage)
+            : window.ShownSpaceId != space.Id || window.Tab(space.Id) is not null))
             throw new Rejected(new PaletteSourceChanged(origin.WindowId));
         if (origin.Surface.OpensNatively) {
-            if (origin.TabId is not null || origin.PageId is null) throw new Rejected(new PaletteSourceChanged(origin.WindowId));
-            workspace.RequirePendingTransient(origin.PageId);
+            if (origin.TabId is not null) throw new Rejected(new PaletteSourceChanged(origin.WindowId));
+            if (origin.PageId is { } transient) workspace.RequirePendingTransient(transient);
         }
         if (origin.PageId is { } pageId && (pages.Hosted(pageId) is not { Phase.HoldsEnginePage: true } page
             || page.WorkspaceId != workspace.WorkspaceId

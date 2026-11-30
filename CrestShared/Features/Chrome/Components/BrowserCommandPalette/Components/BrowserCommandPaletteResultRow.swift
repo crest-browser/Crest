@@ -10,7 +10,7 @@ struct BrowserCommandPaletteResultRow: View {
 
     var body: some View {
         Button {
-            model.activate(item.row)
+            model.activate(item)
         } label: {
             HStack(spacing: CrestSpacing.medium) {
                 BrowserCommandPaletteRowIcon(model: model, row: item.row)

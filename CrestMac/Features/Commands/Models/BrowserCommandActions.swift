@@ -42,25 +42,17 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// `BrowserSplitCardMoveDirection`.
     var layoutDirection: LayoutDirection = .leftToRight
 
-    /// The commands the launcher offers on macOS: every one the core offers
-    /// in the palette, in the core's order, since this shell performs each.
-    static let paletteCommands = ShortcutCommand.all.filter(\.offersInPalette)
-
     /// The palette's commands and actions in this window. Its settings
     /// pages open through `openSettings`, which the window's Settings
     /// presentation owns.
     func paletteRegistry(
         shortcuts: BrowserShortcutStore?,
-        openSettings: @escaping (BrowserSettingsDestination) -> Void = { _ in }
+        openSettings: @escaping (BrowserSettingsDestination) -> Bool = { _ in false }
     ) -> BrowserCommandPaletteCommandRegistry {
         BrowserCommandPaletteCommandRegistry(
-            commands: Self.paletteCommands.filter(isListedInPalette),
-            settingsPages: BrowserSettingsDestination.palettePages,
             shortcut: { shortcuts?.shortcut(for: $0) },
             perform: performFromPalette,
             openSettings: openSettings,
-            switchSpace: selectSpace,
-            reopenArchivedTab: reopenArchivedTab,
             copy: copy
         )
     }
@@ -101,9 +93,11 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     /// Runs `command` picked in the palette. The pick puts the palette away
     /// first, so the command acts on the window behind it, as Close Tab
     /// closes the tab rather than only the palette.
-    func performFromPalette(_ command: ShortcutCommand) {
+    func performFromPalette(_ command: ShortcutCommand) -> Bool {
+        guard canPerform(command) else { return false }
         chrome.dismissCommandPalette()
         perform(command)
+        return true
     }
 
     /// Availability belongs to the same command used by menus and keys: the
@@ -120,13 +114,6 @@ struct BrowserCommandActions: BrowserNumberedSelectionPerformer {
     private func windowAllows(_ command: ShortcutCommand) -> Bool {
         guard quickWindowPage != nil else { return browser.allows(command) }
         return BrowserMacCommand.of(command)?.actsOnPage == true
-    }
-
-    /// Whether the palette lists `command` now: the core offers it, and a
-    /// command that waits until it can run is able to.
-    private func isListedInPalette(_ command: ShortcutCommand) -> Bool {
-        guard command.isOffered(in: browser.core.state) else { return false }
-        return BrowserMacCommand.of(command)?.waitsInPaletteUntilAvailable != true || canPerform(command)
     }
 
     /// What the menu bar calls `command` now, when that follows what the

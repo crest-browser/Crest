@@ -8,11 +8,11 @@ struct BrowserCommandPaletteResultRows: View {
 
     var body: some View {
         ForEach(listsUpward ? group.items.reversed() : group.items) { item in
-            if item.row.kind.isPrimary || group.section == .topHit {
+            if item.ranked.isProminent {
                 BrowserCommandPaletteIntentRow(model: model, item: item)
                     .id(item.id)
             } else {
-                BrowserCommandPaletteResultRow(model: model, item: item, namesKind: group.section == .results)
+                BrowserCommandPaletteResultRow(model: model, item: item, namesKind: item.ranked.showsCategory)
                     .id(item.id)
             }
         }

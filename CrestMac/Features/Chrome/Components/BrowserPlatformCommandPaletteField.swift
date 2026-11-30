@@ -150,7 +150,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                     !event.modifierFlags.intersection([.command, .shift, .option]).isEmpty,
                     (editor as? NSTextView)?.hasMarkedText() != true
                 else { return event }
-                model.pressReturn()
+                model.pressReturn(modifiers: EventModifiers(event.modifierFlags))
                 return nil
             }
         }
@@ -195,11 +195,9 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func editingChanged() {
             guard let editor = field?.currentEditor() as? NSTextView else { return }
-            if editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true {
-                model.rejectURLCompletion()
-            }
             model.updateCompletionEditing(
-                text: editor.string, selection: editor.selectedRange(), isComposing: editor.hasMarkedText())
+                text: editor.string, selection: editor.selectedRange(), isComposing: editor.hasMarkedText(),
+                suppressesCompletion: editor.undoManager?.isUndoing == true || editor.undoManager?.isRedoing == true)
             refreshSuffix()
         }
 
@@ -237,7 +235,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
 
         func insert(_ text: String, replacementRange: NSRange) {
             guard let editor = field?.currentEditor() as? NSTextView, !editor.hasMarkedText(),
-                editor.string == model.query,
+                editor.string.utf16.elementsEqual(model.query.utf16),
                 editor.selectedRange() == NSRange(location: editor.string.utf16.count, length: 0)
             else { return }
             editor.breakUndoCoalescing()
@@ -289,7 +287,7 @@ struct BrowserPlatformCommandPaletteField: NSViewRepresentable {
                 }
                 return model.leaveScope()
             case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertNewlineIgnoringFieldEditor(_:)):
-                model.pressReturn()
+                model.pressReturn(modifiers: EventModifiers(modifiers))
                 return true
             case #selector(NSResponder.moveDown(_:)):
                 if presentation.listsUpward { model.moveSelection(by: -1) } else { model.pressDown() }

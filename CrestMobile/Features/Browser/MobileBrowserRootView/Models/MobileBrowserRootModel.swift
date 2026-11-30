@@ -438,47 +438,9 @@ extension MobileBrowserRootModel {
 // MARK: - Command Palette
 
 extension MobileBrowserRootModel {
-    @discardableResult
-    func selectPaletteTab(
-        from source: BrowserTabRuntimeAssignment,
-        to target: BrowserTabRuntimeAssignment
-    ) -> Bool {
-        guard
-            let destination = browser.paletteTarget(target, from: source, accessController: spaceAccess)
-        else { return false }
-        if settings.destination(for: destination.tab) == .settings {
-            browser.selectSpace(destination.space.id)
-            return presentSettings(matching: target)
-        }
-        browser.selectSpace(destination.space.id)
-        browser.selectTab(destination.tab.id)
+    func paletteDidCommit() {
         pages.select()
         address = browser.shownTab?.url ?? ""
-        return true
-    }
-
-    /// Opens `url` from the palette where `opening` says, from `source`, once
-    /// the source's Space may still act.
-    @discardableResult
-    func openPaletteURL(
-        _ url: URL,
-        mode: BrowserCommandPaletteMode,
-        from source: BrowserTabRuntimeAssignment,
-        opening: BrowserCommandPaletteOpening = .here
-    ) -> Bool {
-        guard isPaletteSourceAvailable(source) else { return false }
-        let opener = BrowserStandardPaletteOpener(
-            browser: browser,
-            mode: mode,
-            loadInShownPage: { [weak self] in self?.showLoading($0) }
-        )
-        return opening.open(url, from: source, with: opener)
-    }
-
-    /// Loads `url` in the page the window shows and shows it in the address field.
-    private func showLoading(_ url: URL) {
-        pages.selectAndNavigate(to: url.absoluteString)
-        address = url.absoluteString
     }
 }
 

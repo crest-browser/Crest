@@ -40,10 +40,8 @@ struct BrowserStartPageCommandPalette: View {
             space: page.space,
             selectedTabID: page.selectedTabID,
             commands: page.commands,
-            offersRestingCommands: false,
+            surface: .embedded,
             isSourceAvailable: page.isSourceAvailable,
-            selectTab: page.selectTab,
-            openURL: { source, url, _ in page.openURL(source, url) },
             dismiss: {},
             presentation: .embedded,
             destination: page.emptySelectionActions

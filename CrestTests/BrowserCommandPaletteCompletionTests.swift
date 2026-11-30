@@ -20,7 +20,7 @@ final class BrowserCommandPaletteCompletionTests: XCTestCase {
             isSourceAvailable: {
                 browser.isPaletteSourceAvailable($0, accessController: access)
             },
-            selectTab: { _, _ in false }, openURL: { _, _, _ in false }, dismiss: {})
+            dismiss: {})
         model.applyCompletion = { _, _ in XCTFail("Stale proposal was accepted") }
         model.updateCompletionEditing(text: "example.c", selection: NSRange(location: 9, length: 0), isComposing: false)
         await model.waitForPendingResults()

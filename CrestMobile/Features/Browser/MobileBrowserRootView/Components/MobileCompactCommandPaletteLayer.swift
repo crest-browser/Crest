@@ -19,10 +19,10 @@ struct MobileCompactCommandPaletteLayer: View {
 
     @Binding var mode: BrowserCommandPaletteMode?
     let browser: BrowserStore
+    let pageID: UUID?
+    let didCommit: () -> Void
     let commands: BrowserCommandPaletteCommandRegistry?
     let isSourceAvailable: (BrowserTabRuntimeAssignment) -> Bool
-    let selectTab: (BrowserTabRuntimeAssignment, BrowserTabRuntimeAssignment) -> Bool
-    let openURL: (BrowserTabRuntimeAssignment, URL) -> Bool
     let fieldFrame: CGRect?
     /// The namespace in which the palette grows out of the address bar.
     let morphNamespace: Namespace.ID
@@ -36,9 +36,10 @@ struct MobileCompactCommandPaletteLayer: View {
                 selectedTabID: source.tabID,
                 initialQuery: mode.initialQuery,
                 commands: commands,
+                surface: .compact,
+                pageID: pageID,
+                didCommit: didCommit,
                 isSourceAvailable: isSourceAvailable,
-                selectTab: selectTab,
-                openURL: { source, url, _ in openURL(source, url) },
                 dismiss: { self.mode = nil },
                 presentation: .rising,
                 morphNamespace: morphNamespace,

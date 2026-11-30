@@ -8,7 +8,7 @@ struct BrowserURLCompletionEditingState: Equatable {
     private var suppressed = true
 
     mutating func update(text: String, selection: NSRange, isComposing: Bool) {
-        if text != self.text {
+        if !text.utf16.elementsEqual(self.text.utf16) {
             suppressed = text.utf16.count < self.text.utf16.count
         }
         self.text = text
@@ -24,7 +24,7 @@ struct BrowserURLCompletionEditingState: Equatable {
     }
 
     func canPropose(for query: String) -> Bool {
-        !suppressed && !isComposing && text == query
+        !suppressed && !isComposing && text.utf16.elementsEqual(query.utf16)
             && selection == NSRange(location: query.utf16.count, length: 0)
     }
 }
