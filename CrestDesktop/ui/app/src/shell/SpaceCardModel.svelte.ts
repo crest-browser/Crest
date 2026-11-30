@@ -106,6 +106,15 @@ export class SpaceCardModel {
         () => !this.source.passive && this.presentation.current === PagePresentation.automaticRestore,
     );
 
+    /** Whether this card already has an engine page. */
+    private readonly hasPage = $derived(this.page !== null);
+
+    /** The live page that has yet to be asked to load an address. */
+    private readonly emptyLivePageId = $derived.by(() => {
+        const page = this.page;
+        return page?.phase === PagePhase.live && !page.live.url && !page.live.pendingUrl ? page.id : null;
+    });
+
     /** The address a newly opened page should navigate to on first load. */
     private readonly firstAddress = $derived.by(() => this.tab?.url ?? this.tab?.savedUrl ?? null);
 
@@ -228,7 +237,7 @@ export class SpaceCardModel {
             untrack(() => this.source.host.session.core),
             () => ({
                 surface: this.tab?.surface ?? null,
-                hasPage: this.page !== null,
+                hasPage: this.hasPage,
                 hasNavigationFailure: !!this.page?.live.failure,
                 hasProcessFailure: false,
                 restoresUnloaded: true,
@@ -247,7 +256,7 @@ export class SpaceCardModel {
 
     private restoreUnloadedPage(): void {
         const restores = this.restoresPage;
-        const shownPage = this.page;
+        const hasPage = this.hasPage;
         const spaceId = this.spaceId;
         const tabId = this.source.tabId;
         void this.source.host.entries;
@@ -255,7 +264,7 @@ export class SpaceCardModel {
             const { session, opening, entering, adopting } = this.source.host;
             if (
                 !restores ||
-                shownPage ||
+                hasPage ||
                 opening.has(tabId) ||
                 session.closing.current ||
                 entering.current === spaceId ||
@@ -281,27 +290,16 @@ export class SpaceCardModel {
     }
 
     private loadInitialAddress(): void {
-        const shownPage = this.page;
+        const pageId = this.emptyLivePageId;
         const address = this.firstAddress;
         const still = this.source.passive;
+        if (still || !pageId || !address) return;
         untrack(() => {
-            if (
-                still ||
-                !shownPage ||
-                shownPage.phase !== PagePhase.live ||
-                shownPage.live.url ||
-                shownPage.live.pendingUrl ||
-                !address
-            ) {
-                return;
-            }
             const host = this.source.host;
-            if (host.loading.has(shownPage.id)) return;
-            host.loading.add(shownPage.id);
-            // A refused first load may be asked again the next time this runs.
-            void host.session.core
-                .send(Navigate({ pageId: shownPage.id, input: address }))
-                .catch(() => host.loading.delete(shownPage.id));
+            if (host.loading.has(pageId)) return;
+            host.loading.add(pageId);
+            // A refused first load may be asked again if its inputs change.
+            void host.session.core.send(Navigate({ pageId, input: address })).catch(() => host.loading.delete(pageId));
         });
     }
 

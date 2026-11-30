@@ -50,6 +50,16 @@ export class UtilityListModel {
     private readonly opened: UtilitySurface;
     private debouncedSearch = $state("");
 
+    /** The first unread download while the list is visible, stable across progress reports. */
+    private readonly unacknowledged = $derived.by(() => {
+        if (this.presentation.surface !== UtilitySurface.downloads || !this.downloads) return null;
+        return (
+            this.session.state.downloads.find(
+                (download) => download.profileId === this.space.profileId && !download.isAcknowledged,
+            )?.id ?? null
+        );
+    });
+
     /** The list shown. */
     public get surface(): UtilitySurface {
         return this.presentation.surface ?? this.opened;
@@ -197,16 +207,8 @@ export class UtilityListModel {
     }
 
     private acknowledgeDownloads(): void {
-        this.session.coreVersion;
-        const surface = this.presentation.surface;
-        const downloads = this.downloads;
-        const profileId = this.space.profileId;
-        untrack(() => {
-            if (surface !== UtilitySurface.downloads || downloads === null) return;
-            if (downloads.of(profileId).some((download) => !download.isAcknowledged)) {
-                downloads.acknowledge(profileId);
-            }
-        });
+        if (!this.unacknowledged) return;
+        untrack(() => this.downloads?.acknowledge(this.space.profileId));
     }
 
     // #endregion

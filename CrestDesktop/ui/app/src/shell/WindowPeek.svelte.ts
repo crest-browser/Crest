@@ -72,6 +72,22 @@ export class WindowPeek implements PeekExit {
     private exitPickup = 0;
     private openings = 0;
 
+    /** The shown Peek's expired page identity, stable across unrelated reports. */
+    private readonly closedPageId = $derived.by(() => {
+        const peek = this.shown;
+        if (!peek) return null;
+        const state = this.session.state;
+        return state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId) ? peek.pageId : null;
+    });
+
+    /** The page to release when the Peek's source no longer belongs to this window. */
+    private readonly orphanPageId = $derived.by(() => {
+        const peek = this.shown;
+        if (!peek) return null;
+        void this.session.coreVersion;
+        return this.sourceAvailable(peek.spaceId, peek.sourceTabId) ? null : peek.pageId;
+    });
+
     /** Whether a Peek's page is being kept as a tab, so the new tab opens no page of its own until it has. */
     public readonly adopting = { current: false };
 
@@ -248,15 +264,9 @@ export class WindowPeek implements PeekExit {
 
     /** A Peek whose page closed itself, or whose link's tab left, goes at once. */
     private closeWhenGone(): void {
-        const peek = this.shown;
-        if (!peek) return;
-        const state = this.session.state;
-        const pageGone = state.closedTransientPages.has(peek.pageId) || !state.pages.has(peek.pageId);
-        const sourceGone = (this.session.coreVersion, !this.sourceAvailable(peek.spaceId, peek.sourceTabId));
-        untrack(() => {
-            if (pageGone) this.close(false, false);
-            if (!pageGone && sourceGone) this.close(false);
-        });
+        const closedPageId = this.closedPageId;
+        const orphanPageId = this.orphanPageId;
+        if (closedPageId || orphanPageId) untrack(() => this.close(false, closedPageId === null));
     }
 
     // #endregion
