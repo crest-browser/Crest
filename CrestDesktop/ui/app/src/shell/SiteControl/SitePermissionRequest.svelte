@@ -1,5 +1,4 @@
 <script lang="ts">
-    import { Button } from "../../settings/controls";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { WaitingPermission } from "../prompts/WaitingPermission";
 
@@ -14,7 +13,7 @@
     let { waiting }: { waiting: WaitingPermission } = $props();
 </script>
 
-<div class="site-permission-request" role="group" aria-label={waiting.title}>
+<div class="site-permission-request" role="group" aria-label={waiting.title} data-prompt-id={waiting.promptId}>
     <div class="site-permission-row">
         <SymbolIcon name={waiting.symbol} size={13} />
         <span class="site-permission-words">
@@ -24,13 +23,16 @@
             {/each}
         </span>
         {#each waiting.buttons as button, index (index)}
-            <Button
-                classes="setup-button site-permission-answer"
-                label={button.accessibilityTitle ?? undefined}
-                onClick={() => button.press()}
+            <button
+                type="button"
+                class={["setup-button", "site-permission-answer", button.isProminent && "primary"]}
+                aria-label={button.accessibilityTitle ?? undefined}
+                onpointerdown={(event) => waiting.beginPress(event)}
+                onpointerup={(event) => waiting.finishPress(event, button)}
+                onpointercancel={() => waiting.cancelPress()}
             >
                 {button.title}
-            </Button>
+            </button>
         {/each}
     </div>
     <label class="site-permission-remember">
@@ -79,7 +81,7 @@
         white-space: nowrap;
     }
 
-    .site-permission-row :global(.site-permission-answer) {
+    .site-permission-row .site-permission-answer {
         flex: none;
     }
 

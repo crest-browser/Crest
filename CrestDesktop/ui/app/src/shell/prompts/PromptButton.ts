@@ -18,6 +18,9 @@ export class PromptButton extends QuestionButton {
     private readonly move: PromptMove;
     private readonly form: PromptForm;
 
+    /** Whether the core accents this button independently of its keys. */
+    public readonly isProminent: boolean;
+
     // #endregion
 
     // #region Constructors
@@ -28,6 +31,7 @@ export class PromptButton extends QuestionButton {
         this.prompts = prompts;
         this.promptId = promptId;
         this.move = action.move;
+        this.isProminent = action.isProminent;
         this.form = form;
     }
 

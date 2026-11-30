@@ -93,7 +93,9 @@
                     {#if content.host}<span class="site-control-host">{content.host}</span>{/if}
                 </div>
                 {#if waiting}
-                    <SitePermissionRequest {waiting} />
+                    {#key waiting.promptId}
+                        <SitePermissionRequest {waiting} />
+                    {/key}
                 {/if}
                 {#if shownNotice}
                     {@const cue = shownNotice.presentation}

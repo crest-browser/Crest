@@ -4715,30 +4715,21 @@ class SceneCatalog {
                 permissionId = await raise(page, "camera", host, host);
             }),
             new Scene("prompt-permission-camera-keys", ColorScheme.light, async (page) => {
-                // The panel opened for the request leaves the keyboard where it was, and neither Return nor
-                // Escape pressed in Crest's own window answers it: Escape puts the panel away, and the
-                // request waits on behind the trigger's dot.
+                // Return does not answer; Escape puts the panel away and sends a single unremembered denial.
                 await page.waitForSelector(permission);
                 if (await page.evaluate(`document.activeElement?.closest(".site-control-panel") !== null`))
                     throw new Error("The panel took the keyboard for a request.");
                 await page.evaluate(`(document.activeElement?.blur(), true)`);
                 await page.press(KeySpec.enter, "\r");
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(permissionId)})`))) !== 0)
+                    throw new Error("Return answered the permission request.");
                 await page.press(KeySpec.escape);
                 await page.bringToFront();
                 await gone(page, ".site-control-panel");
-                await page.waitUntilIdle();
-                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(permissionId)})`))) !== 0)
-                    throw new Error("A key answered the permission request.");
-                await page.waitForSelector(".site-control-trigger.warning");
-                await page.clickSelector(".site-control-trigger");
-                await page.waitForSelector(permission);
-                await settled(page, ".site-control-panel");
+                await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(permissionId)}, false, false)`),
+                    5000, "Escape dismissed the request with one unremembered denial");
             }),
             ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
-                await withdrawPermission(page);
-                // The person reopened Site Controls for the request, so they stay open once it goes: put them away.
-                await page.clickSelector(".site-control-trigger");
-                await gone(page, ".site-control-panel");
                 confirmId = await raise(page, "confirm", url);
             }),
             new Scene("prompt-confirm-escape", ColorScheme.light, async (page) => {
@@ -4832,10 +4823,32 @@ class SceneCatalog {
                 await page.clickSelector(".site-control-trigger");
                 await gone(page, ".site-control-panel");
                 await page.waitUntilIdle();
-                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
-                    throw new Error("Putting Site Controls away answered its request.");
-                await page.waitForSelector(".site-control-trigger.warning");
-                await page.evaluate(fixtureCall(`withdrawPermission(${JSON.stringify(id)})`));
+                await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
+                    5000, "the trigger dismissed the request with one unremembered denial");
+            }),
+            new Scene("prompt-permission-fresh-pointer-only", ColorScheme.light, async (page) => {
+                const allow = `${permission} button[aria-label^="Allow"]`;
+                const first = await raise(page, "camera", host, host);
+                await settled(page, permission);
+                await page.evaluate(`(document.querySelector(${JSON.stringify(allow)}).focus(), true)`);
+                await page.press(KeySpec.enter, "\r");
+                await page.pressSpaceKey();
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(first)})`))) !== 0)
+                    throw new Error("The focused permission button answered to a key.");
+                const second = await raise(page, "camera", host, OfflineFixtures.pages[1].host);
+                const point = await page.centerOf(`document.querySelector(${JSON.stringify(allow)})`, "Allow");
+                await page.holdDragPoints(point.x, point.y, point.x, point.y);
+                await page.evaluate(fixtureCall(`withdrawPermission(${JSON.stringify(first)})`));
+                await page.waitForSelector(`[data-prompt-id="${second}"]`);
+                await page.releasePoint(point.x, point.y);
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(second)})`))) !== 0)
+                    throw new Error("The previous permission's press answered its replacement.");
+                await page.clickSelector(allow);
+                await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(second)}, true, true)`),
+                    5000, "a fresh press answered the replacement");
+                await gone(page, ".site-control-panel");
             }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
