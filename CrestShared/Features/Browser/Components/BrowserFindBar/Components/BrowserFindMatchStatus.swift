@@ -81,7 +81,7 @@ struct BrowserFindMatchStatus: View {
     }
 
     private func matchPosition(_ label: FindLabel, _ count: FindBarCount) -> String {
-        String(format: String(localized: label.text), locale: .current, Int64(count.ordinal), Int64(count.total))
+        (try? label.localizedText(first: count.ordinal, second: count.total)) ?? ""
     }
 
     @ViewBuilder
