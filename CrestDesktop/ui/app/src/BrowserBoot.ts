@@ -233,6 +233,9 @@ export class BrowserBoot {
                     kind: EngineKind.chromium,
                     capabilities: [
                         ...(engine?.capabilities ?? []),
+                        ...(engine && address.has("pageLifecycleSnapshotFixture")
+                            ? [EngineCapability.featureFlags, EngineCapability.internalPages]
+                            : []),
                         EngineCapability.pages,
                         EngineCapability.navigation,
                         EngineCapability.workspaceProfiles,
@@ -339,7 +342,9 @@ export class BrowserBoot {
         const address = new URLSearchParams(location.search);
         const snapshotShell =
             engine && address.has("windowSnapshotShell")
-                ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install()
+                ? (await import("./dev-engine/WindowSnapshotShell")).WindowSnapshotShell.install(
+                      address.has("pageLifecycleSnapshotFixture"),
+                  )
                 : null;
         const session = new Session({
             core,
@@ -366,6 +371,10 @@ export class BrowserBoot {
         if (engine && registeredEngine && address.has("enginePageSnapshotFixture")) {
             const { EnginePageSnapshotFixture } = await import("./dev-engine/EnginePageSnapshotFixture");
             EnginePageSnapshotFixture.install(registeredEngine, session);
+        }
+        if (engine && registeredEngine && address.has("pageLifecycleSnapshotFixture")) {
+            const { PageLifecycleSnapshotFixture } = await import("./dev-engine/PageLifecycleSnapshotFixture");
+            engine.pageLifecycleSnapshot = PageLifecycleSnapshotFixture.install(session, registeredEngine);
         }
         return session;
     }

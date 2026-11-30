@@ -18,6 +18,7 @@ import { DevPage } from "./DevPage.svelte";
 import { DevPageRequests } from "./DevPageRequests";
 import { DevTransport } from "./DevTransport";
 import { FindSnapshotFixture } from "./FindSnapshotFixture";
+import type { PageLifecycleSnapshotFixture } from "./PageLifecycleSnapshotFixture";
 import type { PeekSnapshotFixture } from "./PeekSnapshotFixture";
 import type { ShellStandIn } from "./ShellSnapshotFixture";
 import type { ShortcutSnapshotFixture } from "./ShortcutSnapshotFixture";
@@ -72,6 +73,9 @@ export class DevEngine implements EngineBindingHandler {
 
     /** Controlled searches, present only in an isolated snapshot run. */
     public readonly findFixture: FindSnapshotFixture | null;
+
+    /** Native navigation reports for the opt-in transient-page scenes. */
+    public pageLifecycleSnapshot?: PageLifecycleSnapshotFixture;
 
     /** Simulated link presentations, installed only for the Peek snapshot scene. */
     public peekSnapshot?: PeekSnapshotFixture;
@@ -180,30 +184,30 @@ export class DevEngine implements EngineBindingHandler {
         };
         const secure = url.startsWith("https:");
         const title = URL.canParse(url) ? new URL(url).hostname || url : url;
-        await report(NavigationStarted({ pageId, url, sameDocument: false }));
-        await report(NavigationCommitted({ pageId, url, sameDocument: false }));
-        await report(
-            PageStateChanged({
-                pageId,
-                snapshot: {
-                    url,
-                    pendingUrl: null,
-                    title,
-                    isLoading: false,
-                    security: {
-                        cryptographicScheme: secure,
-                        connectionJudged: secure,
-                        certificateError: false,
-                        engineWarns: false,
-                        mixedContent: PageMixedContent.None,
-                        maliciousContent: false,
-                        errorPage: false,
-                    },
-                    media: PageMediaActivity.None,
-                },
-            }),
-        );
-        await report(NavigationFinished({ pageId, url, title }));
+        const snapshot = {
+            url,
+            pendingUrl: null,
+            title,
+            isLoading: false,
+            security: {
+                cryptographicScheme: secure,
+                connectionJudged: secure,
+                certificateError: false,
+                engineWarns: false,
+                mixedContent: PageMixedContent.None,
+                maliciousContent: false,
+                errorPage: false,
+            },
+            media: PageMediaActivity.None,
+        };
+        if (this.pageLifecycleSnapshot) {
+            await this.pageLifecycleSnapshot.load(pageId, url, snapshot, report);
+        } else {
+            await report(NavigationStarted({ pageId, url, sameDocument: false }));
+            await report(NavigationCommitted({ pageId, url, sameDocument: false }));
+            await report(PageStateChanged({ pageId, snapshot }));
+            await report(NavigationFinished({ pageId, url, title }));
+        }
         const icon = await new SiteIcon(url).read();
         if (icon && page.keepIcon(load, icon)) await report(PageIconChanged({ pageId, url, accent: null }));
     }

@@ -78,6 +78,18 @@ export class SessionSnapshotFixture {
         };
     }
 
+    /** Lets a scene change the arguments of one intent while still asking the real core. */
+    public reviseNextIntent(revise: (intent: Intent) => Intent | undefined): void {
+        const { core } = this.session;
+        const send = core.send.bind(core);
+        core.send = (intent: Intent): Promise<readonly Change[]> => {
+            const revised = revise(intent);
+            if (!revised) return send(intent);
+            core.send = send;
+            return send(revised);
+        };
+    }
+
     /** Lets a scene change the arguments of one question while still asking the real core. */
     public reviseNextQuestion(revise: <Q extends Query>(question: Q) => Q | undefined): void {
         const { core } = this.session;

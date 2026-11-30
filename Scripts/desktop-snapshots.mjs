@@ -995,6 +995,7 @@ class DiagnosticsLog {
 
     inFlight;
     consoleErrors;
+    runtimeWarnings;
     exceptions;
     failedRequests;
     refreshMismatches;
@@ -1005,7 +1006,8 @@ class DiagnosticsLog {
     }
 
     get hasFatalErrors() {
-        return this.consoleErrors.length > 0 || this.exceptions.length > 0 || this.refreshMismatches.length > 0;
+        return this.consoleErrors.length > 0 || this.runtimeWarnings.length > 0 ||
+            this.exceptions.length > 0 || this.refreshMismatches.length > 0;
     }
 
     // #endregion
@@ -1015,6 +1017,7 @@ class DiagnosticsLog {
     constructor() {
         this.inFlight = new Set();
         this.consoleErrors = [];
+        this.runtimeWarnings = [];
         this.exceptions = [];
         this.failedRequests = [];
         this.refreshMismatches = [];
@@ -1043,6 +1046,11 @@ class DiagnosticsLog {
         this.consoleErrors.push({ scene: this.currentScene, text });
     }
 
+    /** Records a Svelte warning against the scene that triggered it. */
+    recordRuntimeWarning(text, stack) {
+        this.runtimeWarnings.push({ scene: this.currentScene, text, stack });
+    }
+
     recordException(text) {
         this.exceptions.push({ scene: this.currentScene, text });
     }
@@ -1054,6 +1062,7 @@ class DiagnosticsLog {
     toJson() {
         return {
             consoleErrors: this.consoleErrors,
+            runtimeWarnings: this.runtimeWarnings,
             exceptions: this.exceptions,
             failedRequests: this.failedRequests,
             refreshMismatches: this.refreshMismatches,
@@ -1159,12 +1168,15 @@ class Page {
             }
         });
         this.client.on("Runtime.consoleAPICalled", (params) => {
-            if (params.type !== "error") return;
+            if (params.type !== "error" && params.type !== "warning") return;
             const text = (params.args ?? [])
                 .map((arg) => arg.value ?? arg.description ?? "")
                 .join(" ")
                 .trim();
-            this.diagnostics.recordConsoleError(text || "console.error");
+            if (params.type === "error") this.diagnostics.recordConsoleError(text || "console.error");
+            if (params.type === "warning" && text.includes("https://svelte.dev/e/")) {
+                this.diagnostics.recordRuntimeWarning(text, params.stackTrace?.callFrames);
+            }
         });
         this.client.on("Runtime.exceptionThrown", (params) => {
             const details = params.exceptionDetails ?? {};
@@ -1653,6 +1665,9 @@ class Scene {
 
     // #endregion
 }
+
+/** Starts from its own session and can run without the preceding scenes. */
+class IsolatedScene extends Scene {}
 
 /** A palette editing scene, whose overlay and shell share raster tiles with the preceding scene. */
 class PaletteScene extends Scene {
@@ -2235,7 +2250,297 @@ class SceneCatalog {
         list.push(...this.settingsEditorControlScenes());
         list.push(...this.bootSettingsAndNoticeScenes());
         list.push(...this.browserWindowScenes());
+        list.push(...this.pageLifecycleScenes());
+        list.push(...this.rightSiteControlScenes());
+        list.push(this.paletteBlurScene());
+        list.push(...this.sidebarLiftEndingScenes());
         return list;
+    }
+
+    /** Exercises the settings page under a native sequence of engine reports. */
+    pageLifecycleScenes() {
+        const fixture = "globalThis.crestPageLifecycleSnapshotFixture";
+        const live = '.space-content-page.live [data-testid="settings"]';
+        const embedded = `${live} .settings-engine-page`;
+        const start = async (page) => {
+            await this.restartInterface(page, ["pageLifecycleSnapshotFixture", "windowSnapshotShell"]);
+            await page.evaluate(`${fixture}.openSettings()`);
+            await page.waitForSelector(live, 10_000);
+            await this.selectLiveSettingsNav(page, live, "Advanced");
+            await page.evaluate(`${fixture}.begin()`);
+            const entry = `[...document.querySelectorAll('${live} button')].find(button =>
+                button.textContent?.trim() === "Feature Flags")`;
+            await page.clickElement(entry, "Feature Flags");
+        };
+        return [
+            new IsolatedScene("settings-feature-flags-lifecycle", ColorScheme.light, async (page) => {
+                await start(page);
+                await delay(10_000);
+                const result = await page.evaluate(`${fixture}.read()`);
+                console.log(`Feature Flags during 10s: ${JSON.stringify(result)}`);
+                if (result.intents > 6 || result.peak !== 1 || result.pages !== 1) {
+                    throw new Error("Feature Flags sent repeated intents or did not keep a single page.");
+                }
+                await page.waitForSelector(embedded);
+                if (await page.evaluate(`${fixture}.exportHasTransient()`)) {
+                    throw new Error("Feature Flags leaked its transient page into the workspace export.");
+                }
+            }),
+            new Scene("settings-feature-flags-released", ColorScheme.light, async (page) => {
+                await page.evaluate(`${fixture}.begin(); ${fixture}.release()`);
+                await page.waitForCondition(
+                    `document.querySelector('${live}')?.textContent.includes("Feature Flags Unavailable")`,
+                    5000, "Feature Flags unavailable after release",
+                );
+                await page.waitUntilIdle();
+                const result = await page.evaluate(`${fixture}.read()`);
+                if (result.intents !== 1 || result.pages !== 0) {
+                    throw new Error(`Feature Flags reopened after release: ${JSON.stringify(result)}`);
+                }
+            }),
+            new IsolatedScene("native-page-restore-and-download-acknowledgement", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["pageLifecycleSnapshotFixture", "peekSnapshotFixture", "windowSnapshotShell"]);
+                await page.waitUntilIdle();
+                const { url } = OfflineFixtures.pages[0];
+                await page.evaluate(`${fixture}.begin()`);
+                const tabId = await page.evaluate(`${fixture}.showUnloadedTab(${JSON.stringify(url)})`);
+                await page.waitForCondition(
+                    `window.crestSessionSnapshotFixture.pages().some((candidate) =>
+                        candidate.tabId === ${JSON.stringify(tabId)} && candidate.live.url === ${JSON.stringify(url)} &&
+                        !candidate.live.isLoading)`, 5000, "the unloaded tab restored",
+                );
+                await page.waitUntilIdle();
+                const restored = await page.evaluate(`${fixture}.read()`);
+                if (restored.byIntent.OpenPage !== 1 || restored.byIntent.Navigate !== 1) {
+                    throw new Error(`Restoring one tab required ${JSON.stringify(restored.byIntent)}.`);
+                }
+
+                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                await page.clickSelector('button[aria-label="Downloads"][aria-pressed]');
+                await page.waitForSelector('section[aria-label="Downloads"]');
+                await page.evaluate(`${fixture}.begin(); ${fixture}.startDownload(${JSON.stringify(tabId)})`);
+                await page.waitForCondition(
+                    `${fixture}.read().byIntent.AcknowledgeDownloads === 1`, 5000, "download acknowledged",
+                );
+                await page.evaluate(`${fixture}.progressDownload(2048)`);
+                await page.waitUntilIdle();
+                const transfer = await page.evaluate(`${fixture}.read()`);
+                if (transfer.byIntent.AcknowledgeDownloads !== 1) {
+                    throw new Error(`Download progress retriggered acknowledgement: ${JSON.stringify(transfer.byIntent)}.`);
+                }
+
+                await page.clickSelector('button[title="Archive, History, and Downloads"]');
+                const next = OfflineFixtures.pages[1];
+                await page.evaluate(`window.crestPeekSnapshotFixture.openLink(${JSON.stringify(tabId)}, ${JSON.stringify(next.url)})`);
+                await page.waitForSelector(".peek-layer");
+                await page.waitUntilIdle();
+                await page.evaluate(`${fixture}.begin()`);
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "CloseTab", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId,
+                    spaceId: snapshot.window().shownSpaceId, tabId: ${JSON.stringify(tabId)}, returnTabId: null,
+                })`);
+                await page.waitForCondition(
+                    `${fixture}.read().pages === 0 && !document.querySelector(".peek-layer")`, 5000, "orphan Peek released",
+                );
+                const closed = await page.evaluate(`${fixture}.read()`);
+                if (closed.byIntent.ReleasePage !== 1) {
+                    throw new Error(`Closing the Peek's source sent ${JSON.stringify(closed.byIntent)}.`);
+                }
+            }),
+        ];
+    }
+
+    /** Shows Site Controls on the right in both appearances, with and without a waiting request. */
+    rightSiteControlScenes() {
+        const panel = ".site-control-panel";
+        const trigger = ".site-control-trigger";
+        const waiting = `${panel} .site-permission-request`;
+        const { url, host } = OfflineFixtures.pages[0];
+        const viewport = (page, height) => page.client.send("Emulation.setDeviceMetricsOverride", {
+            width: 1440, height, deviceScaleFactor: 1, mobile: false,
+        });
+        return [900, 560].flatMap((height) => ColorScheme.all.flatMap((scheme) =>
+            [false, true].map((request) => new IsolatedScene(
+                `site-controls-right-${height}-${request ? "waiting" : "manual"}-${scheme.value}`,
+                scheme,
+                async (page) => {
+                    await this.restartInterface(page, ["siteControlsSnapshotFixture", "promptSnapshotFixture"]);
+                    await viewport(page, height);
+                    await this.openFixtureTab(page, url, host);
+                    await this.openAppearanceSettings(page);
+                    await this.toggleSettingsSwitch(page, "Sidebar on right");
+                    await page.waitForSelector(".browser-window.sidebar-right");
+                    await this.closeSettingsToTab(page, host);
+                    if (request) {
+                        await page.callSnapshot(`(snapshot) => {
+                            const page = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
+                            return globalThis.crestPromptSnapshotFixture.camera(page.id, ${JSON.stringify(host)}, ${JSON.stringify(host)});
+                        }`);
+                        await page.waitForSelector(waiting);
+                    } else {
+                        await page.clickSelector(trigger);
+                    }
+                    await this.waitForPromptSurface(page, panel);
+                    const bounds = await page.evaluate(`(() => {
+                        const element = document.querySelector("${panel}");
+                        const rect = element.getBoundingClientRect();
+                        const arrow = element.querySelector(".site-control-arrow").getBoundingClientRect();
+                        const trigger = element.offsetParent.querySelector("${trigger}").getBoundingClientRect();
+                        return {
+                            left: rect.left, right: rect.right, bottom: rect.bottom,
+                            width: document.documentElement.clientWidth,
+                            arrowError: Math.abs(arrow.left + arrow.width / 2 - trigger.left - trigger.width / 2),
+                        };
+                    })()`);
+                    if (bounds.left < 0 || bounds.right > bounds.width || bounds.bottom > height || bounds.arrowError > 1) {
+                        throw new Error(`Site Controls missed its trigger or viewport: ${JSON.stringify(bounds)}`);
+                    }
+                },
+                (page) => viewport(page, 900),
+            )),
+        ));
+    }
+
+    /** Focuses the native search field and closes the overlay to exercise blur during its outro. */
+    paletteBlurScene() {
+        const palette = '[role="dialog"][aria-label="Command Palette"]';
+        return new IsolatedScene("palette-blur-on-close", ColorScheme.light, async (page) => {
+            await this.restartInterface(page, []);
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlT);
+            await page.clickSelector(`${palette} input[role="combobox"]`);
+            await page.type("history");
+            await page.press(KeySpec.escape);
+            await page.waitForCondition(
+                `!document.querySelector(${JSON.stringify(palette)})`, 5000, "command palette closed",
+            );
+        });
+    }
+
+    /** Cancels a lift over the page row and verifies that the next selection has no stale column. */
+    sidebarLiftEndingScenes() {
+        const row = ".space-content-page.live .page-columns";
+        const ids = {
+            source: "24d76198-51bb-44e7-997c-83f3cc176734",
+            shown: "24d76198-51bb-44e7-997c-83f3cc176735",
+            first: "24d76198-51bb-44e7-997c-83f3cc176736",
+            second: "24d76198-51bb-44e7-997c-83f3cc176737",
+            solo: "24d76198-51bb-44e7-997c-83f3cc176738",
+        };
+        const send = (page, intents) => page.callSnapshot(`async (snapshot) => {
+            const { workspaceId, windowId } = snapshot;
+            const { shownSpaceId: spaceId } = snapshot.window();
+            for (const intent of ${JSON.stringify(intents)}) {
+                await snapshot.send({workspaceId, windowId, spaceId, ...intent});
+            }
+        }`);
+        const shown = (tabId) => ({ $kind: "ShowTab", tabId });
+        const tab = (tabId, title) => ({
+            $kind: "OpenTab",
+            tabId,
+            content: { address: OfflineFixtures.pages[0].url, view: null, title },
+            placement: { tag: 2 },
+            afterTabId: null,
+            shows: false,
+            placesAsNewTab: false,
+            savesInSavedFolder: false,
+        });
+        const wrongWorkspace = "24d76198-51bb-44e7-997c-83f3cc176739";
+        const check = (page, tabIds) => page.waitForCondition(`(() => {
+            const row = document.querySelector(${JSON.stringify(row)});
+            if (!row || document.querySelector(".lift-preview, .sidebar-row.lifted, .page-placeholder")) return false;
+            if ([...document.querySelectorAll(".sidebar-row")].some((item) => item.style.translate)) return false;
+            const cards = [...row.querySelectorAll(":scope > .page-column")];
+            const ids = ${JSON.stringify(tabIds)};
+            return cards.length === ids.length && cards.every((card, index) => card.dataset.tabId === ids[index])
+                && (ids.length > 1 || Math.abs(cards[0].offsetWidth - row.clientWidth) <= 1);
+        })()`, 5000, "lift cleared and shown cards fill their row");
+        const scene = (name, finish, prepare = async () => {}) => new IsolatedScene(
+            `split-lift-end-${name}`, ColorScheme.light, async (page) => {
+                await this.restartInterface(page, [["answerDelay", "1"]]);
+                await this.openAppearanceSettings(page);
+                if (!(await page.evaluate('Boolean(document.querySelector(".browser-window.sidebar-right"))'))) {
+                    await this.toggleSettingsSwitch(page, "Sidebar on right");
+                    await page.waitForSelector(".browser-window.sidebar-right");
+                }
+                await send(page, [
+                    tab(ids.source, "Lift source"),
+                    tab(ids.shown, "Shown alone"),
+                    tab(ids.first, "Split first"),
+                    tab(ids.second, "Split second"),
+                    tab(ids.solo, "Outside split"),
+                    { $kind: "JoinSplit", tabId: ids.second, targetTabId: ids.first, index: null },
+                    shown(ids.shown),
+                ]);
+                await check(page, [ids.shown]);
+                await page.waitUntilIdle();
+                await prepare(page);
+                const source = await page.centerOf(
+                    `document.querySelector('.space-page:not([aria-hidden]) [data-row="${ids.source}"]')`,
+                    "lift source",
+                );
+                const point = await page.centerOf(`document.querySelector(${JSON.stringify(row)})`, "page row");
+                await page.holdDragPoints(source.x, source.y, point.x, point.y);
+                await page.waitForSelector(`${row} .page-placeholder`);
+                await finish(page, point);
+                await check(page, [ids.shown]);
+                await send(page, [shown(ids.first)]);
+                await check(page, [ids.first, ids.second]);
+                await send(page, [shown(ids.solo)]);
+                await check(page, [ids.solo]);
+            },
+        );
+        return [
+            scene("escape", async (page, point) => {
+                await page.press(KeySpec.escape);
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("outside-row", (page, point) => page.releasePoint(point.x, 1)),
+            scene("outside-window", (page, point) => page.releasePoint(-20, point.y)),
+            scene("blur", async (page, point) => {
+                await page.evaluate('window.dispatchEvent(new Event("blur"))');
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("hidden", async (page, point) => {
+                await page.evaluate(`Object.defineProperty(document, "hidden", { configurable: true, value: true });
+                    document.dispatchEvent(new Event("visibilitychange")); delete document.hidden;`);
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("source-closed", async (page, point) => {
+                await send(page, [{ $kind: "CloseTab", tabId: ids.source, returnTabId: null }]);
+                await page.waitForCondition('!document.querySelector(".lift-preview")', 5000, "source lift ended");
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("source-moved", async (page, point) => {
+                await send(page, [{
+                    $kind: "MoveTab", tabId: ids.source, placement: { tag: 2 },
+                    folderId: null, beforeTabId: ids.solo, leavesSplit: false,
+                }]);
+                await page.waitForCondition('!document.querySelector(".lift-preview")', 5000, "moved source lift ended");
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("placement-refused", async (page, point) => {
+                await page.callSnapshot(`snapshot => snapshot.reviseNextIntent(intent =>
+                    intent.$kind === "PlaceSidebarLift" ? { ...intent, workspaceId: "${wrongWorkspace}" } : undefined)`);
+                await page.releasePoint(point.x, point.y);
+            }),
+            scene("prepare-refused", async (page, point) => {
+                await page.evaluate("globalThis.crestAnswerDelay.release()");
+                await page.waitForCondition('!document.querySelector(".lift-preview")', 5000, "refused lift ended");
+                await page.releasePoint(point.x, point.y);
+            }, async (page) => {
+                await page.callSnapshot(`snapshot => snapshot.reviseNextQuestion(question =>
+                    question.$kind === "PrepareSidebarLift" ? { ...question, workspaceId: "${wrongWorkspace}" } : undefined)`);
+                await page.evaluate("globalThis.crestAnswerDelay.hold()");
+            }),
+            scene("prepare-never-answered", async (page, point) => {
+                await page.releasePoint(point.x, point.y);
+                await check(page, [ids.shown]);
+                // A late answer must not place the discarded gesture.
+                await page.evaluate("globalThis.crestAnswerDelay.release()");
+                await page.waitUntilIdle();
+            }, (page) => page.evaluate("globalThis.crestAnswerDelay.hold()")),
+        ];
     }
 
     /** Exercises Peek, the held tab switcher, sidebar pickers and hover previews in the window. */
@@ -4596,7 +4901,10 @@ class SceneCatalog {
         for (let index = 0; index < this.scenes.length; index++) {
             if (captureSet.has(this.scenes[index].name)) lastIndex = index;
         }
-        const startIndex = promptStart >= 0 && firstIndex >= promptStart ? promptStart : 0;
+        const isolatedStart = this.scenes.findLastIndex(
+            (scene, index) => index <= firstIndex && scene instanceof IsolatedScene,
+        );
+        const startIndex = Math.max(isolatedStart, firstIndex >= promptStart ? promptStart : 0, 0);
         return { scenes: this.scenes.slice(startIndex, lastIndex + 1), captureSet };
     }
 
@@ -11295,39 +11603,41 @@ class SnapshotRun {
 
             const captured = [];
             let seenRefreshMismatches = 0;
-            for (const scene of plan.scenes) {
-                diagnostics.setScene(scene.name);
-                await page.setColorScheme(scene.colorScheme);
-                try {
-                    await scene.arrange(page);
-                    await page.waitUntilIdle();
-                    await page.waitForCondition(
-                        `(window.crestRefreshCheck?.pending ?? 0) === 0`,
-                        5000,
-                        `refresh declaration checks for ${scene.name}`,
-                    );
-                    const refreshMismatches = await page.evaluate(`window.crestRefreshCheck?.mismatches ?? 0`);
-                    if (refreshMismatches > seenRefreshMismatches) {
-                        diagnostics.recordRefreshMismatch(scene.name, refreshMismatches - seenRefreshMismatches);
-                        seenRefreshMismatches = refreshMismatches;
+            try {
+                for (const scene of plan.scenes) {
+                    diagnostics.setScene(scene.name);
+                    await page.setColorScheme(scene.colorScheme);
+                    try {
+                        await scene.arrange(page);
+                        await page.waitUntilIdle();
+                        await page.waitForCondition(
+                            `(window.crestRefreshCheck?.pending ?? 0) === 0`,
+                            5000,
+                            `refresh declaration checks for ${scene.name}`,
+                        );
+                        const refreshMismatches = await page.evaluate(`window.crestRefreshCheck?.mismatches ?? 0`);
+                        if (refreshMismatches > seenRefreshMismatches) {
+                            diagnostics.recordRefreshMismatch(scene.name, refreshMismatches - seenRefreshMismatches);
+                            seenRefreshMismatches = refreshMismatches;
+                        }
+                        if (!plan.captureSet.has(scene.name)) continue;
+                        await scene.settleForCapture(page);
+                        const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
+                        await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
+                        await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
+                        captured.push(scene.name);
+                        console.log(`captured ${scene.name}`);
+                    } finally {
+                        await scene.restore(page);
                     }
-                    if (!plan.captureSet.has(scene.name)) continue;
-                    await scene.settleForCapture(page);
-                    const [png, html] = await Promise.all([page.screenshot(), page.serializedDom()]);
-                    await writeFile(join(this.outputDirectory, `${scene.name}.png`), png);
-                    await writeFile(join(this.outputDirectory, `${scene.name}.html`), html, "utf8");
-                    captured.push(scene.name);
-                    console.log(`captured ${scene.name}`);
-                } finally {
-                    await scene.restore(page);
                 }
+            } finally {
+                await writeFile(
+                    join(this.outputDirectory, "console.json"),
+                    `${JSON.stringify(diagnostics.toJson(), null, 2)}\n`,
+                    "utf8",
+                );
             }
-
-            await writeFile(
-                join(this.outputDirectory, "console.json"),
-                `${JSON.stringify(diagnostics.toJson(), null, 2)}\n`,
-                "utf8",
-            );
             const elapsedSeconds = ((Date.now() - startedAt) / 1000).toFixed(2);
             console.log(`Captured ${captured.length} scenes in ${elapsedSeconds}s -> ${this.outputDirectory}`);
 
@@ -11339,7 +11649,7 @@ class SnapshotRun {
                 }
             }
             if (diagnostics.hasFatalErrors) {
-                console.error("Console errors, uncaught exceptions, or refresh declaration mismatches recorded:");
+                console.error("Console errors, Svelte warnings, uncaught exceptions, or refresh declaration mismatches recorded:");
                 console.error(JSON.stringify(diagnostics.toJson(), null, 2));
                 return 1;
             }

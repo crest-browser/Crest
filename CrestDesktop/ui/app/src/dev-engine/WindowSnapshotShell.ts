@@ -37,6 +37,9 @@ export class WindowSnapshotShell extends ShellChannel {
     /** The window transport that accepts the stand-in's frame notifications. */
     public readonly transport: ShellTransport;
 
+    /** Whether the harness needs a simulated surface ID for an embedded page. */
+    private readonly embedsPages: boolean;
+
     /** The latest window action requested through the transport. */
     public windowAction: string | undefined;
 
@@ -45,8 +48,9 @@ export class WindowSnapshotShell extends ShellChannel {
     // #region Constructors
 
     /** Connects a shell transport that sends nothing to the browser's native bridge. */
-    private constructor() {
+    private constructor(embedsPages: boolean) {
         super();
+        this.embedsPages = embedsPages;
         this.transport = new ShellTransport(this);
     }
 
@@ -55,8 +59,8 @@ export class WindowSnapshotShell extends ShellChannel {
     // #region Actions - Channel
 
     /** Publishes the stand-in only in the window-frame snapshot session. */
-    public static install(): WindowSnapshotShell {
-        return ((globalThis as WindowSnapshotHost).crestWindowSnapshotShell = new WindowSnapshotShell());
+    public static install(embedsPages = false): WindowSnapshotShell {
+        return ((globalThis as WindowSnapshotHost).crestWindowSnapshotShell = new WindowSnapshotShell(embedsPages));
     }
 
     /** Leaves the real host's callbacks alone. */
@@ -70,6 +74,9 @@ export class WindowSnapshotShell extends ShellChannel {
 
     /** Supplies an empty embed and acknowledges window and shortcut actions. */
     public override callOne(request: ShellRequest, value: string): Promise<CoreReply> {
+        if (request === ShellRequest.embed && this.embedsPages) {
+            return Promise.resolve({ status: CoreStatus.ok, bytes: new TextEncoder().encode(value) });
+        }
         if (request === ShellRequest.window) this.windowAction = value;
         return Promise.resolve(WindowSnapshotShell.acknowledged);
     }
