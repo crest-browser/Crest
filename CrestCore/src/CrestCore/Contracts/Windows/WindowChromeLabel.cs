@@ -41,10 +41,13 @@ public sealed class WindowChromeLabel {
     public static readonly WindowChromeLabel WorkspaceNotOpened = new(name: "workspaceNotOpened",
         text: "The core opened no workspace.");
 
+    /// The label for the address toolbar of an individual split card.
+    public static readonly WindowChromeLabel SplitPageBar = new(name: "splitPageBar", text: "Page bar for %@");
+
     /// Every label, in the order their wire tags count.
     public static IReadOnlyList<WindowChromeLabel> All { get; } = [
         Minimize, Maximize, Restore, RestoreDown, Close, DownloadStarted, UnsupportedNativeTabTitle,
-        UnsupportedNativeTabDescription, WorkspaceNotOpened
+        UnsupportedNativeTabDescription, WorkspaceNotOpened, SplitPageBar
     ];
 
     #endregion
