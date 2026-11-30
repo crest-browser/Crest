@@ -173,7 +173,7 @@ private struct BrowserTabPreviewAccessibilityModifier: ViewModifier {
             content
                 .accessibilityCustomContent(
                     AccessibilityCustomContentKey("Site"),
-                    tab.address.map { Text(BrowserAddressPresentation($0.absoluteString).domain) }
+                    tab.displayAddress.map { Text($0.domain) }
                 )
                 .accessibilityCustomContent(
                     AccessibilityCustomContentKey("Last viewed"),

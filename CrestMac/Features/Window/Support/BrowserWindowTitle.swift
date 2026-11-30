@@ -9,27 +9,32 @@ enum BrowserWindowTitle {
         if tab.surface == .startPage { return String(localized: "Start Page") }
         if tab.nativeView != nil { return tab.shownTitle }
         if let title = BrowserShownTitle.resolve(tab.customTitle) { return title }
-        return resolve(page: page, storedTitle: tab.title, url: tab.address)
+        return resolve(page: page, storedTitle: tab.title, url: tab.address, displayAddress: tab.displayAddress)
     }
 
     static func resolve(
         page: BrowserPage?,
         storedTitle: String? = nil,
         url: URL?,
+        displayAddress: AddressLines? = nil,
         fallback: String = ProductIdentity.name
     ) -> String {
         guard let page else {
-            return resolve(title: storedTitle, url: url, fallback: fallback)
+            return resolve(title: storedTitle, url: url, displayAddress: displayAddress, fallback: fallback)
         }
         let title =
             page.live.pendingNavigationURL == nil && page.live.failure == nil
             ? page.live.title : nil
-        return resolve(title: title, url: page.live.displayURL ?? url, fallback: fallback)
+        return resolve(
+            title: title, url: page.live.displayURL ?? url, displayAddress: page.live.displayAddress ?? displayAddress,
+            fallback: fallback)
     }
 
-    private static func resolve(title: String?, url: URL?, fallback: String) -> String {
+    private static func resolve(
+        title: String?, url: URL?, displayAddress: AddressLines?, fallback: String
+    ) -> String {
         if let title = BrowserShownTitle.resolve(title) { return title }
         guard let url, let host = url.host(), !host.isEmpty else { return fallback }
-        return BrowserAddressPresentation(url.absoluteString).domain
+        return displayAddress?.domain ?? BrowserAddressPresentation(url.absoluteString).domain
     }
 }

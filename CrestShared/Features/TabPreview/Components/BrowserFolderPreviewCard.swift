@@ -189,7 +189,7 @@ struct BrowserFolderPreviewCard: View {
         guard !query.isEmpty else { return tabs }
         return tabs.filter { tab in
             tab.shownTitle.localizedStandardContains(query)
-                || tab.address.map { BrowserAddressPresentation($0.absoluteString).domain }?
+                || tab.displayAddress?.domain
                     .localizedStandardContains(query) == true
         }
     }

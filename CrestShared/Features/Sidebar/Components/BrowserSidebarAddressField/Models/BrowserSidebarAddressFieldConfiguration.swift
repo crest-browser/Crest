@@ -14,6 +14,7 @@ struct BrowserSidebarAddressFieldConfiguration {
 
     let text: Binding<String>
     let isEditing: Binding<Bool>
+    var displayAddress: AddressLines?
     var focusRequest = 0
     let isSecure: Bool
     let progress: Double

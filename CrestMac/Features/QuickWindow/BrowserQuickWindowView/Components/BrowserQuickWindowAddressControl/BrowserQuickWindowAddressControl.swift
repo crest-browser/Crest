@@ -34,6 +34,7 @@ struct BrowserQuickWindowAddressControl: View {
             BrowserAddressContent(
                 text: $addressText,
                 isEditing: $isAddressEditing,
+                displayAddress: model.page?.live.displayAddress,
                 focusRequest: addressFocusRequest,
                 activate: openPalette,
                 editorAccessibilityLabel: "Quick Window address",

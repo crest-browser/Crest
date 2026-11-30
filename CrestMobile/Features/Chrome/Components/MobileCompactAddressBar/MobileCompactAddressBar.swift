@@ -72,6 +72,7 @@ struct MobileCompactAddressBar: View {
             BrowserAddressContent(
                 text: $text,
                 isEditing: $isEditing,
+                displayAddress: pageActions?.activePage?.live.displayAddress ?? browser.shownTab?.displayAddress,
                 activate: openPalette,
                 longPressAction: beginNewTab,
                 display: BrowserDeviceAppearanceStore.shared.address.display,

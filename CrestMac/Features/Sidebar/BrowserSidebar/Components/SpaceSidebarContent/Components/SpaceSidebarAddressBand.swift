@@ -77,6 +77,7 @@ struct SpaceSidebarAddressBand: View {
         BrowserSidebarAddressFieldConfiguration(
             text: address,
             isEditing: isAddressEditing,
+            displayAddress: displayedPage?.live.displayAddress ?? selectedTab?.displayAddress,
             focusRequest: addressFocusRequest,
             isSecure: isSecure,
             progress: displayedPage?.estimatedProgress ?? 0,

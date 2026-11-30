@@ -4,6 +4,11 @@ struct BrowserAddressPresentation: Equatable {
     let domain: String
     let route: String?
 
+    init(_ lines: AddressLines) {
+        domain = lines.domain
+        route = lines.route
+    }
+
     init(_ text: String) {
         guard !text.isEmpty,
             let components = URLComponents(string: text),
