@@ -9,7 +9,7 @@ import UIKit
 enum BrowserPlatformDefaultBrowserSystem {
     // MARK: - Static Variables
 
-    static let requestStyle = BrowserDefaultBrowserRequestStyle.systemSettings
+    static let platform = DevicePlatform.mobile
 
     private static let lastAnswerKey = "crest.default-browser.last-answer"
 

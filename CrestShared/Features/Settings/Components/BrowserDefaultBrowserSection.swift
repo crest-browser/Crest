@@ -23,16 +23,18 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
             // The Mac keeps the status and its action on one line; a phone's
             // row is too narrow, so the action takes a row of its own there.
             #if os(macOS)
-                LabeledContent("Default browser") {
+                LabeledContent {
                     HStack(spacing: CrestSpacing.small) {
                         status
                         actions
                         checkAgainButton
                     }
+                } label: {
+                    Text(DefaultBrowserLabel.defaultBrowser.text)
                 }
             #else
                 HStack(spacing: CrestSpacing.small) {
-                    Text("Default browser")
+                    Text(DefaultBrowserLabel.defaultBrowser.text)
                     Spacer(minLength: CrestSpacing.small)
                     status
                     checkAgainButton
@@ -43,12 +45,12 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
         } header: {
             header
         } footer: {
-            if let message = defaultBrowser.status.message {
+            if let message = defaultBrowser.message {
                 Text(message).crestFormFootnote()
             }
         }
         .task {
-            guard defaultBrowser.status == .unknown else {
+            guard defaultBrowser.reading == .unchecked else {
                 isCheckingDefaultBrowser = false
                 return
             }
@@ -63,17 +65,17 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
                 ProgressView()
                     .controlSize(.small)
                     .accessibilityHidden(true)
-                Text("Checking…")
+                Text(DefaultBrowserLabel.checking.text)
             }
             .foregroundStyle(.secondary)
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("default-browser-status")
         } else {
             Label(
-                defaultBrowser.status.title,
-                systemImage: defaultBrowser.status.symbol
+                defaultBrowser.reading.title,
+                systemImage: defaultBrowser.reading.symbol
             )
-            .foregroundStyle(CrestStatusTone(defaultBrowser.status.tone)?.color ?? .secondary)
+            .foregroundStyle(CrestStatusTone(defaultBrowser.reading.tone)?.color ?? .secondary)
             .accessibilityIdentifier("default-browser-status")
         }
     }
@@ -86,21 +88,20 @@ struct BrowserDefaultBrowserSection<Header: View>: View {
                 .contentShape(.rect)
         }
         .buttonStyle(.borderless)
-        .help("Check Again")
-        .accessibilityLabel("Check Again")
+        .help(Text(DefaultBrowserLabel.checkAgain.text))
+        .accessibilityLabel(Text(DefaultBrowserLabel.checkAgain.text))
         .disabled(isCheckingDefaultBrowser || defaultBrowser.isWorking)
         .accessibilityIdentifier("check-default-browser-status")
     }
 
     @ViewBuilder
     private var actions: some View {
-        if defaultBrowser.status != .isDefault {
-            let style = defaultBrowser.requestStyle
-            Button(style.buttonTitle) {
-                style.request(defaultBrowser)
+        if let request = defaultBrowser.request {
+            Button(request.title) {
+                request.visit(with: defaultBrowser)
             }
-            .disabled(style.waitsForRequest && defaultBrowser.isWorking)
-            .accessibilityIdentifier(style.buttonIdentifier)
+            .disabled(request == .direct && defaultBrowser.isWorking)
+            .accessibilityIdentifier(request.accessibilityIdentifier)
         }
     }
 

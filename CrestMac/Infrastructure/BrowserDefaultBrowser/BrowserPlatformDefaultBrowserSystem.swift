@@ -3,7 +3,7 @@ import Foundation
 
 @MainActor
 enum BrowserPlatformDefaultBrowserSystem {
-    static let requestStyle = BrowserDefaultBrowserRequestStyle.direct
+    static let platform = DevicePlatform.desktop
 
     static func checkStatus() throws -> Bool {
         let workspace = NSWorkspace.shared
