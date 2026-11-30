@@ -1,96 +1,51 @@
 <script lang="ts">
-    import { FindLabel, formatFindLabelTextWithCounts } from "@crest/contracts";
+    import { FindLabel } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { focusShownPage } from "./PageCard.svelte";
+    import { FindBarModel } from "./FindBarModel.svelte";
     import type { PageFindSession } from "./PageFindSession.svelte";
 
     /**
      * Find in page, as the Mac's BrowserFindBar floats it over the page's top
      * trailing corner: the query, what the search found, the previous and next
-     * match, and close. Every ask for find is a request for the field, even
-     * while the bar shows; a bar finding again brings back leaves the keys with
-     * the page. Return finds the next match and Shift+Return the previous;
-     * Escape closes the bar and gives the page the keyboard back.
+     * match, and close.
      */
     let { session }: { session: PageFindSession } = $props();
 
-    const presented = $derived(session.presented);
-    const focusRequest = $derived(session.focusRequest);
-    const focusesQueryField = $derived(session.focusesQueryField);
-    let field = $state<HTMLInputElement>();
-    $effect(() => {
-        const input = field;
-        const asked = presented && focusesQueryField;
-        void focusRequest;
-        if (!asked) return;
-        input?.focus();
-        input?.select();
-    });
-
-    const close = (): void => {
-        session.dismiss();
-        requestAnimationFrame(focusShownPage);
-    };
-    // A key that composes text, as an input method's Enter does, is the field's.
-    const onKeyDown = (event: KeyboardEvent): void => {
-        if (event.isComposing) return;
-        if (event.keyCode === 0x1b) {
-            event.preventDefault();
-            close();
-            return;
-        }
-        if (event.keyCode === 0x0d && event.target === field && !event.ctrlKey && !event.altKey && !event.metaKey) {
-            event.preventDefault();
-            session.search(session.query, event.shiftKey);
-        }
-    };
-    const hasQuery = $derived(session.query.length > 0);
-    const status = $derived(session.reading.status);
-    const count = $derived(session.reading.count);
+    const model = new FindBarModel(() => session);
 </script>
 
 {#snippet matchStatus()}
-    {#if count}
-        {@const { ordinal, total } = count}
-        <span
-            class="find-status"
-            aria-label={formatFindLabelTextWithCounts(FindLabel.matchPositionSpoken, ordinal, total)}
-            data-testid="find-result"
-        >
-            {formatFindLabelTextWithCounts(FindLabel.matchPosition, ordinal, total)}
+    {#if model.matchPosition !== null}
+        <span class="find-status" aria-label={model.matchPositionSpoken} data-testid="find-result">
+            {model.matchPosition}
         </span>
     {:else}
-        <span
-            class="find-status"
-            class:failure={status.readsAsFailure}
-            data-testid={status.label === null ? undefined : "find-result"}
-        >
-            {status.label}
+        <span class="find-status" class:failure={model.readsAsFailure} data-testid={model.statusTestId}>
+            {model.statusLabel}
         </span>
     {/if}
 {/snippet}
 
-{#if presented}
+{#if model.presented}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
         class="find-bar"
         role="search"
         aria-label={FindLabel.findPrompt.text}
         data-testid="find-bar"
-        onkeydown={onKeyDown}
+        onkeydown={(event) => model.keyDown(event)}
     >
         <!-- Typing searches; the same text written back does not. -->
         <input
-            bind:this={field}
+            bind:this={model.field}
             class="find-field"
             placeholder={FindLabel.findPrompt.text}
             aria-label={FindLabel.findPrompt.text}
             spellcheck={false}
             autocomplete="off"
-            value={session.query}
-            oninput={(event) =>
-                event.currentTarget.value !== session.query && session.search(event.currentTarget.value)}
+            value={model.session.query}
+            oninput={(event) => model.onInput(event)}
         />
         {@render matchStatus()}
         <button
@@ -98,8 +53,8 @@
             class="find-control"
             title={FindLabel.previousMatch.text}
             aria-label={FindLabel.previousMatch.text}
-            disabled={!hasQuery}
-            onclick={() => session.search(session.query, true)}
+            disabled={!model.hasQuery}
+            onclick={() => model.previous()}
         >
             <SymbolIcon name="chevron.up" size={13} />
         </button>
@@ -108,8 +63,8 @@
             class="find-control"
             title={FindLabel.nextMatch.text}
             aria-label={FindLabel.nextMatch.text}
-            disabled={!hasQuery}
-            onclick={() => session.search(session.query)}
+            disabled={!model.hasQuery}
+            onclick={() => model.next()}
         >
             <SymbolIcon name="chevron.down" size={13} />
         </button>
@@ -118,7 +73,7 @@
             class="find-control"
             title={FindLabel.closeFind.text}
             aria-label={FindLabel.closeFind.text}
-            onclick={close}
+            onclick={() => model.close()}
         >
             <SymbolIcon name="xmark" size={12} />
         </button>
