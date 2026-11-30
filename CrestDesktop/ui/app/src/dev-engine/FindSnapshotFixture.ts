@@ -21,7 +21,7 @@ export class FindSnapshotFixture {
     // #region Constructors
 
     /** Starts a development fixture with no search or listener. */
-    public constructor() {
+    private constructor() {
         this.reports = new Set();
         this.pending = null;
     }
@@ -29,6 +29,13 @@ export class FindSnapshotFixture {
     // #endregion
 
     // #region Actions - Searching
+
+    /** Exposes controlled completion in the session that requested Find fixtures. */
+    public static install(): FindSnapshotFixture {
+        const fixture = new FindSnapshotFixture();
+        Object.assign(globalThis, { crestFindSnapshotFixture: fixture });
+        return fixture;
+    }
 
     /** Records the most recent simulated engine search for the harness. */
     public search(request: FindInPage): boolean {

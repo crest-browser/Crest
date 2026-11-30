@@ -3705,57 +3705,10 @@ class SceneCatalog {
         };
         const findResult = `document.querySelector('[data-testid="find-result"]')`;
         const completeFind = async (page, matches, activeMatch) => {
-            const provided = await page.callSnapshot(`({engine}) => Boolean(engine.findFixture)`);
-            if (provided) {
-                await page.type("notes");
-                await page.waitForCondition(`(${findResult})?.textContent.trim() === "Searching"`, 10_000, "search in flight");
-                await page.callSnapshot(`({engine}) => engine.findFixture.complete(${matches}, ${activeMatch})`);
-                return;
-            }
-            // The baseline engine exposes no completion path. Deliver its
-            // engine report at the same boundary the native shell uses.
-            const group = "snapshot-find-completion";
-            try {
-                const prototype = await page.client.send("Runtime.evaluate", { expression: "Object.prototype", objectGroup: group });
-                const { objects } = await page.client.send("Runtime.queryObjects", { prototypeObjectId: prototype.result.objectId, objectGroup: group });
-                const result = await page.client.send("Runtime.callFunctionOn", {
-                    objectId: objects.objectId,
-                    functionDeclaration: `function () {
-                        const cores = new Set(this.filter((value) => value?.paints && value.core && value.workspaceId)
-                            .map((value) => value.core));
-                        const finds = this.filter((value) => {
-                            const owner = value && Object.getPrototypeOf(value);
-                            return owner && Object.hasOwn(owner, "findAgain") && Object.hasOwn(owner, "finished") &&
-                                typeof value.find === "function";
-                        });
-                        if (!cores.size || !finds.length) throw Error("The baseline Find owner is missing.");
-                        const restore = new Map();
-                        for (const core of cores) {
-                            const request = core.request;
-                            restore.set(core, Object.getOwnPropertyDescriptor(core, "request"));
-                            core.request = function (ask) {
-                                if (ask.$kind !== "FindInPage" || !ask.query) return request.call(this, ask);
-                                for (const [owner, original] of restore) {
-                                    if (original) Object.defineProperty(owner, "request", original);
-                                    else delete owner.request;
-                                }
-                                queueMicrotask(() => {
-                                    for (const find of finds) find.finished({
-                                        $kind: "FindFinished", pageId: ask.pageId, matches: ${matches}, activeMatch: ${activeMatch}
-                                    });
-                                });
-                                return Promise.resolve(true);
-                            };
-                        }
-                        return true;
-                    }`,
-                    returnByValue: true,
-                });
-                if (!result.result.value) throw new Error("Could not install the baseline find completion.");
-                await page.type("notes");
-            } finally {
-                await page.client.send("Runtime.releaseObjectGroup", { objectGroup: group });
-            }
+            await page.type("notes");
+            await page.waitForCondition(`(${findResult})?.textContent.trim() === "Searching"`, 10_000, "search in flight");
+            const completed = await page.evaluate(`globalThis.crestFindSnapshotFixture.complete(${matches}, ${activeMatch})`);
+            if (!completed) throw new Error("The Find fixture had no search to complete.");
         };
         let heldPoint;
 

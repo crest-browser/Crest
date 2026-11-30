@@ -104,7 +104,7 @@ export class DevEngine implements EngineBindingHandler {
 
     public constructor() {
         this.findFixture = new URLSearchParams(location.search).has("findSnapshotFixture")
-            ? new FindSnapshotFixture()
+            ? FindSnapshotFixture.install()
             : null;
         this.commands = new DevEngineCommands(this);
         this.requests = new DevPageRequests(this);
