@@ -4,6 +4,7 @@ import {
     ChangeExtension,
     EngineKind,
     type EnginePresentation,
+    EnginePresentationResponder,
     ExtensionChange,
     type ExtensionDownloadProgressed,
     type Intent,
@@ -25,10 +26,6 @@ import { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
 import { failureNotice, notices } from "./notices";
 
 // #region Types
-
-type ExtensionPresentations = {
-    [K in EnginePresentation["$kind"]]?: (session: Session, value: Extract<EnginePresentation, { $kind: K }>) => void;
-};
 
 /**
  * An extension install this window reviews, as the Mac's
@@ -61,7 +58,7 @@ export interface ExtensionRemoval {
  * ChromiumExtensionStore keeps them: one review at a time, begun by a
  * Web Store listing or by Settings, answered in the window that began it.
  */
-export class ExtensionStore implements ExtensionPresentations {
+export class ExtensionStore extends EnginePresentationResponder<Session> {
     // #region Variables
 
     private readonly listeners: Listeners;
@@ -84,6 +81,7 @@ export class ExtensionStore implements ExtensionPresentations {
 
     /** Starts with no active install or removal. */
     public constructor() {
+        super();
         this.listeners = new Listeners();
         this.review = null;
         this.removal = null;
@@ -105,29 +103,27 @@ export class ExtensionStore implements ExtensionPresentations {
         this.listeners.notify();
     }
 
-    /** Receives a presentation using the engine contract's case name, as the development engine does for commands. */
+    /** Receives a presentation with the session that owns it. */
     public presented(session: Session, presentation: EnginePresentation): void {
-        const receive = (this as ExtensionPresentations)[presentation.$kind] as
-            ((session: Session, value: EnginePresentation) => void) | undefined;
-        receive?.call(this, session, presentation);
+        this.respond(presentation, session);
     }
 
     /** Begins the install a listing requested, in that listing's own Space. */
-    public StoreInstallRequested(session: Session, request: StoreInstallRequested): void {
+    public override storeInstallRequested(request: StoreInstallRequested, session: Session): void {
         const page = session.core.state.pages.get(request.pageId);
         if (page?.workspaceId !== session.workspaceId) return;
         void this.install(session, request.extensionId, page.spaceId, [], request.pageId);
     }
 
     /** Asks to remove the extension a listing describes, in that listing's own Space. */
-    public StoreRemovalRequested(session: Session, request: StoreRemovalRequested): void {
+    public override storeRemovalRequested(request: StoreRemovalRequested, session: Session): void {
         const page = session.core.state.pages.get(request.pageId);
         if (page?.workspaceId !== session.workspaceId) return;
         this.askRemoval(session, page.spaceId, request.extensionId, request.pageId);
     }
 
     /** Updates the active review with the amount of its package received. */
-    public ExtensionDownloadProgressed(_session: Session, progress: ExtensionDownloadProgressed): void {
+    public override extensionDownloadProgressed(progress: ExtensionDownloadProgressed, _session: Session): void {
         if (this.review?.installId !== progress.installId) return;
         this.review = { ...this.review, downloaded: progress.fraction };
         this.changed();
