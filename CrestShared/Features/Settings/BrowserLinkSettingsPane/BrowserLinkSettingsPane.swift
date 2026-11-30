@@ -10,25 +10,12 @@ struct BrowserLinkSettingsPane: View {
     var body: some View {
         BrowserSettingsCoreDestination(
             destination: .links, browser: browser,
-            nativeSections: [
-                .linkRoutes: {
-                    AnyView(
-                        BrowserLinkRoutingSettingsSection(
-                            browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences
-                        )
-                    )
-                }
-            ],
-            actionLabel: testPeekLabel
-        )
-    }
-
-    private func testPeekLabel(_ item: SettingsItem, title: String) -> AnyView? {
-        guard item == .testPeek else { return nil }
-        guard let testPeek else { return AnyView(EmptyView()) }
-        return AnyView(
-            Button(title, systemImage: "rectangle.on.rectangle", action: testPeek)
-                .buttonStyle(.bordered)
+            surfaces: BrowserSettingsSurfaceViews(
+                testPeek: testPeek,
+                linkRoutesView: BrowserLinkRoutingSettingsSection(
+                    browser: browser, spaceAccess: spaceAccess, links: browser.linkPreferences
+                )
+            )
         )
     }
 }

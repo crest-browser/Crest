@@ -15,34 +15,28 @@ struct BrowserAdvancedSettingsPane: View {
     var body: some View {
         BrowserSettingsCoreDestination(
             destination: .advanced, browser: browser,
-            nativeSections: [
-                .dataPortability: {
-                    AnyView(
-                        BrowserDataPortabilitySection(
-                            browser: browser, spaceAccess: spaceAccess,
-                            showsMacOSImportRequirement: showsMacOSImportRequirement
-                        )
-                    )
-                }
-            ],
-            openDestination: { _ in openFeatureFlags?() },
-            actionLabel: actionLabel
+            surfaces: BrowserSettingsSurfaceViews(
+                actionLabel: actionLabel,
+                dataPortabilityView: BrowserDataPortabilitySection(
+                    browser: browser, spaceAccess: spaceAccess,
+                    showsMacOSImportRequirement: showsMacOSImportRequirement
+                )
+            ),
+            openDestination: { _ in openFeatureFlags?() }
         )
     }
 
-    private func actionLabel(_ item: SettingsItem, title: String) -> AnyView? {
+    private func actionLabel(_ item: SettingsItem, title: String) -> BrowserAdvancedSetupActionButton? {
         let names: [SettingsItem: String] = [
             .rerunOnboarding: "rerun-onboarding",
             .reviewAndCustomizeSetup: "manual-setup",
             .importFromAnotherBrowser: "import-browser",
         ]
         guard let name = names[item], let action = setupActions.first(where: { $0.id == name }) else { return nil }
-        return AnyView(
-            BrowserAdvancedSetupActionButton(
-                setupAction: BrowserAdvancedSetupAction(
-                    id: action.id, title: LocalizedStringKey(title), symbol: action.symbol, help: action.help,
-                    identifier: action.identifier, action: action.action
-                )
+        return BrowserAdvancedSetupActionButton(
+            setupAction: BrowserAdvancedSetupAction(
+                id: action.id, title: LocalizedStringKey(title), symbol: action.symbol, help: action.help,
+                identifier: action.identifier, action: action.action
             )
         )
     }

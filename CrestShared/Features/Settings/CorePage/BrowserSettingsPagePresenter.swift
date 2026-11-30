@@ -1,24 +1,44 @@
-import Combine
+import Observation
 
 /// Holds one Settings answer and refreshes it after a relevant core batch lands.
-@MainActor
-final class BrowserSettingsPagePresenter: ObservableObject {
+@MainActor @Observable
+final class BrowserSettingsPagePresenter {
+    // MARK: - Types
+
+    @MainActor @Observable
+    fileprivate final class Answer {
+        // MARK: - Variables
+
+        var content: SettingsPageContentAnswer?
+
+        // MARK: - Initializers
+
+        init(_ content: SettingsPageContentAnswer?) {
+            self.content = content
+        }
+    }
+
     // MARK: - Variables
 
     private let core: CrestCore
-    private let read: @MainActor () -> SettingsPageContentAnswer?
-    @Published private(set) var content: SettingsPageContentAnswer?
-    @Published var confirmation: SettingsConfirmedCommit?
+    private let startReading: @MainActor () -> Answer
+
+    /// Read on first draw, once the view has installed this presenter in its state.
+    @ObservationIgnored private lazy var answer = startReading()
+    var content: SettingsPageContentAnswer? { answer.content }
+    var confirmation: SettingsConfirmedCommit?
 
     // MARK: - Initializers
 
     init<Question: Query>(core: CrestCore, question: Question) where Question.Answer == SettingsPageContentAnswer {
         self.core = core
-        read = { try? core.query(question) }
-        content = read()
-        core.follow(question, owner: self) { [weak self] in
-            guard let self else { return }
-            self.content = self.read()
+        startReading = { [core] in
+            let answer = Answer(try? core.query(question))
+            core.follow(question, owner: answer) { [weak core, weak answer] in
+                guard let core, let answer else { return }
+                answer.content = try? core.query(question)
+            }
+            return answer
         }
     }
 

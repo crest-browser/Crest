@@ -93,15 +93,15 @@ struct BrowserWebKitFeatureFlagSettingsPane: View {
 private struct BrowserWebKitPerformanceSettings: View {
     // MARK: - Variables
 
-    @StateObject private var presenter: BrowserSettingsPagePresenter
+    @State private var presenter: BrowserSettingsPagePresenter
     let store: BrowserWebKitFeatureFlagStore
 
     // MARK: - Initializers
 
     init(store: BrowserWebKitFeatureFlagStore, browser: BrowserStore) {
         self.store = store
-        _presenter = StateObject(
-            wrappedValue: BrowserSettingsPagePresenter(
+        _presenter = State(
+            initialValue: BrowserSettingsPagePresenter(
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .featureFlags, workspaceID: browser.family.workspaceID,

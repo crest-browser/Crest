@@ -12,7 +12,7 @@ struct BrowserSettingsCorePage: View {
     let hidesSpaceLock: Bool
     let hidesSpaceBrowsingLinks: Bool
 
-    @StateObject private var presenter: BrowserSettingsPagePresenter
+    @State private var presenter: BrowserSettingsPagePresenter
 
     // MARK: - Initializers
 
@@ -34,7 +34,7 @@ struct BrowserSettingsCorePage: View {
         self.wrapsForm = wrapsForm
         self.hidesSpaceLock = hidesSpaceLock
         self.hidesSpaceBrowsingLinks = hidesSpaceBrowsingLinks
-        _presenter = StateObject(wrappedValue: BrowserSettingsPagePresenter(core: core, question: question))
+        _presenter = State(initialValue: BrowserSettingsPagePresenter(core: core, question: question))
     }
 
     // MARK: - Actions - Drawing
@@ -79,8 +79,8 @@ struct BrowserSettingsCorePage: View {
 
     @ViewBuilder
     private func sectionView(_ section: SettingsPageSection) -> some View {
-        if let surface = surfaces.wholeSection(section.section) {
-            surface
+        if let surface = BrowserSettingsSurfaceViews.wholeSection(section.section) {
+            surface.drawn(by: surfaces)
         } else {
             Section {
                 ForEach(section.rows, id: \.item) { row in

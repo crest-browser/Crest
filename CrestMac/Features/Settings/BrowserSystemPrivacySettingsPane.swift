@@ -9,11 +9,10 @@ struct BrowserSystemPrivacySettingsPane: View {
     var body: some View {
         BrowserSettingsCoreDestination(
             destination: .privacy, browser: browser,
-            nativeSections: [
-                .systemPermissions: {
-                    AnyView(BrowserSystemPermissionSettingsSection(browser: browser, spaceAccess: spaceAccess))
-                }
-            ],
+            surfaces: BrowserSettingsSurfaceViews(
+                systemPermissionsView: BrowserSystemPermissionSettingsSection(
+                    browser: browser, spaceAccess: spaceAccess)
+            ),
             openSpace: openSpace.map { route in { spaceID, tab in route(spaceID, tab: tab) } }
         )
     }

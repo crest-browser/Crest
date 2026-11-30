@@ -29,7 +29,8 @@ struct BrowserGeneralSettingsRoute: View {
     private var form: some View {
         #if os(macOS)
             BrowserSettingsCoreDestination(
-                destination: .general, browser: browser, previewSpace: pictureInPicturePreviewSpace
+                destination: .general, browser: browser,
+                surfaces: BrowserSettingsSurfaceViews(previewSpace: pictureInPicturePreviewSpace)
             )
         #else
             BrowserSettingsCoreDestination(destination: .general, browser: browser)

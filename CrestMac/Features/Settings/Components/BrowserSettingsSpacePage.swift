@@ -172,13 +172,8 @@ struct BrowserSettingsSpacePage: View {
                     spaceID: space.id, systemFeatures: []
                 ),
                 surfaces: BrowserSettingsSurfaceViews(
-                    previewSpace: nil, widgetRuntime: nil,
-                    nativeSections: [
-                        .downloadLocation: {
-                            AnyView(BrowserSpaceDownloadsSection(settings: downloads.settings(for: space)).locationRows)
-                        }
-                    ],
-                    browser: browser, space: space
+                    browser: browser, space: space,
+                    downloadSettings: downloads.settings(for: space)
                 ),
                 openDestination: { tabState.navigation.selection = .destination($0) },
                 wrapsForm: false

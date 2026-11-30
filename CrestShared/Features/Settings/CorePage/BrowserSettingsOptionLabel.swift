@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BrowserSettingsOptionLabel: MenuIconVisitor {
+struct BrowserSettingsOptionLabel: MenuIconDrawing {
     // MARK: - Variables
 
     let title: String
@@ -9,32 +9,28 @@ struct BrowserSettingsOptionLabel: MenuIconVisitor {
 
     // MARK: - Actions - Drawing
 
-    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> AnyView {
+    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> some View {
         let choice = BrowserSettingsSpaceChoice()
         option.select.perform(on: choice)
         let identity =
             choice.spaceID.flatMap { browser?.spaceModel($0)?.identity }
             ?? BrowserSpaceIdentity(crest: value, name: title)
-        return AnyView(
-            BrowserSpaceIdentityLabel(
-                identity: identity, title: title,
-                iconSize: CrestSpaceChipMetrics.menuIconSize
-            )
+        return BrowserSpaceIdentityLabel(
+            identity: identity, title: title,
+            iconSize: CrestSpaceChipMetrics.menuIconSize
         )
     }
 
-    func symbolMenuIcon(_ value: SymbolMenuIcon) -> AnyView {
-        AnyView(Label(title, systemImage: value.symbol))
+    func symbolMenuIcon(_ value: SymbolMenuIcon) -> some View {
+        Label(title, systemImage: value.symbol)
     }
 
-    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> AnyView {
-        AnyView(
-            Label {
-                Text(title)
-            } icon: {
-                Image(systemName: value.symbol).foregroundStyle(value.tint.color)
-            }
-        )
+    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> some View {
+        Label {
+            Text(title)
+        } icon: {
+            Image(systemName: value.symbol).foregroundStyle(value.tint.color)
+        }
     }
 }
 
@@ -66,4 +62,25 @@ extension SetDefaultSpace: SettingsSpaceChoosing {
 
 extension ChooseExternalLinkDestination: SettingsSpaceChoosing {
     fileprivate var chosenSpaceID: UUID? { spaceID }
+}
+
+@MainActor
+protocol MenuIconDrawing {
+    associatedtype SpaceCrestMenuIconView: View
+    associatedtype SymbolMenuIconView: View
+    associatedtype TintedSymbolMenuIconView: View
+
+    func spaceCrestMenuIcon(_ value: SpaceCrestMenuIcon) -> SpaceCrestMenuIconView
+    func symbolMenuIcon(_ value: SymbolMenuIcon) -> SymbolMenuIconView
+    func tintedSymbolMenuIcon(_ value: TintedSymbolMenuIcon) -> TintedSymbolMenuIconView
+}
+
+extension MenuIcon {
+    @MainActor @ViewBuilder func drawn<Drawer: MenuIconDrawing>(by drawer: Drawer) -> some View {
+        switch self {
+        case .spaceCrestMenuIcon(let value): drawer.spaceCrestMenuIcon(value)
+        case .symbolMenuIcon(let value): drawer.symbolMenuIcon(value)
+        case .tintedSymbolMenuIcon(let value): drawer.tintedSymbolMenuIcon(value)
+        }
+    }
 }

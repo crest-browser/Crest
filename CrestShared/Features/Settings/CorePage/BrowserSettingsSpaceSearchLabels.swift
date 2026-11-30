@@ -10,7 +10,7 @@ struct BrowserSettingsSpaceSearchLabels {
 
     // MARK: - Actions - Drawing
 
-    func label(at index: Int, title: String) -> AnyView? {
+    func label(at index: Int, title: String) -> BrowserSearchProviderIdentityLabel? {
         let catalog = BrowserSearchCatalog(core: browser.core)
         var providers = catalog.defaultChoices
         if !space.settings.browsingPreferences.followsDefaultSearch,
@@ -25,7 +25,7 @@ struct BrowserSettingsSpaceSearchLabels {
             ? catalog.defaultProvider(isPrivate: browser.isPrivateBrowsing)
             : providers.indices.contains(index - 1) ? providers[index - 1] : nil
         return provider.map {
-            AnyView(BrowserSearchProviderIdentityLabel(provider: $0, profileID: space.profileID, title: title))
+            BrowserSearchProviderIdentityLabel(provider: $0, profileID: space.profileID, title: title)
         }
     }
 }

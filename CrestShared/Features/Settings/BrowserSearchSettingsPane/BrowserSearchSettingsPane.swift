@@ -18,20 +18,17 @@ struct BrowserSearchSettingsPane: View {
     var body: some View {
         BrowserSettingsCoreDestination(
             destination: .search, browser: browser,
-            searchProviders: {
-                AnyView(
-                    BrowserSearchProvidersSettingsSection(
-                        catalog: catalog, profileID: browser.shownSpace?.profileID, editing: $editing)
-                )
-            },
-            searchProviderLabel: { index in
-                guard catalog.defaultChoices.indices.contains(index) else { return nil }
-                return AnyView(
-                    BrowserSearchProviderIdentityLabel(
+            surfaces: BrowserSettingsSurfaceViews(
+                searchProvidersView: BrowserSearchProvidersSettingsSection(
+                    catalog: catalog, profileID: browser.shownSpace?.profileID, editing: $editing
+                ),
+                searchProviderLabel: { index in
+                    guard catalog.defaultChoices.indices.contains(index) else { return nil }
+                    return BrowserSearchProviderIdentityLabel(
                         provider: catalog.defaultChoices[index], profileID: browser.shownSpace?.profileID
                     )
-                )
-            }
+                }
+            )
         )
         .sheet(item: $editing) { draft in
             BrowserSearchProviderEditor(draft: draft, catalog: catalog, profileID: browser.shownSpace?.profileID)

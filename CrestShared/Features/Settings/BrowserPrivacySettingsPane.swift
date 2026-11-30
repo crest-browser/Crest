@@ -79,35 +79,19 @@ struct BrowserPrivacySettingsPane: View {
                 spaceID: space.id, systemFeatures: []
             ),
             surfaces: BrowserSettingsSurfaceViews(
-                previewSpace: nil, widgetRuntime: nil,
-                nativeSections: [
-                    .spaceLock: {
-                        AnyView(
-                            BrowserSpaceAccessPolicySection(browser: browser, space: space, spaceAccess: spaceAccess))
-                    },
-                    .savedSitePermissions: {
-                        AnyView(
-                            BrowserSavedSitePermissionSection(
-                                records: records, permissionCenter: permissionCenter, resetAll: { confirmsReset = true }
-                            )
-                        )
-                    },
-                    .websiteData: {
-                        AnyView(
-                            BrowserWebsiteDataSection(
-                                list: websiteData?.profileID == space.profileID ? websiteData : nil,
-                                spaceName: space.settings.name,
-                                isSharedByGroup: browser.groupMembers(of: space).count > 1)
-                        )
-                    },
-                    .clearBrowsingData: {
-                        AnyView(
-                            BrowserClearBrowsingDataSection(browser: browser, space: space) {
-                                Task { await websiteData?.read() }
-                            }
-                        )
-                    },
-                ]
+                spaceLockView: BrowserSpaceAccessPolicySection(
+                    browser: browser, space: space, spaceAccess: spaceAccess),
+                savedSitePermissionsView: BrowserSavedSitePermissionSection(
+                    records: records, permissionCenter: permissionCenter, resetAll: { confirmsReset = true }
+                ),
+                websiteDataView: BrowserWebsiteDataSection(
+                    list: websiteData?.profileID == space.profileID ? websiteData : nil,
+                    spaceName: space.settings.name,
+                    isSharedByGroup: browser.groupMembers(of: space).count > 1
+                ),
+                clearBrowsingDataView: BrowserClearBrowsingDataSection(browser: browser, space: space) {
+                    Task { await websiteData?.read() }
+                }
             ),
             wrapsForm: false,
             hidesSpaceLock: fixedSpaceID == nil

@@ -62,16 +62,12 @@ struct BrowserSettingsDestinationRouter: View {
                 shortcuts.map { shortcuts in
                     BrowserSettingsCoreDestination(
                         destination: .shortcuts, browser: browser,
-                        nativeSections: [
-                            .shortcuts: {
-                                AnyView(
-                                    BrowserShortcutSettingsView(
-                                        shortcuts: shortcuts, requestedSpaceID: requestedSpaceID,
-                                        requestRevision: requestRevision
-                                    )
-                                )
-                            }
-                        ],
+                        surfaces: BrowserSettingsSurfaceViews(
+                            shortcutsView: BrowserShortcutSettingsView(
+                                shortcuts: shortcuts, requestedSpaceID: requestedSpaceID,
+                                requestRevision: requestRevision
+                            )
+                        ),
                         wrapsForm: false
                     )
                 }

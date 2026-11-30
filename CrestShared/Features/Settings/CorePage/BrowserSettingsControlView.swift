@@ -17,7 +17,7 @@ struct BrowserSettingsControlView: View {
     // MARK: - Actions - Drawing
 
     var body: some View {
-        row.control.visit(with: self)
+        row.control.drawn(by: self)
             .crestAccessibilityIdentifier(
                 row.item == .contentBlockingLevel || isAppearanceRow ? nil : row.item.accessibilityIdentifier
             )
@@ -25,113 +25,112 @@ struct BrowserSettingsControlView: View {
     }
 }
 
-extension BrowserSettingsControlView: SettingsControlVisitor {
-    func settingsSwitchControl(_ value: SettingsSwitchControl) -> AnyView {
+extension BrowserSettingsControlView: SettingsControlDrawing {
+    @ViewBuilder
+    func settingsSwitchControl(_ value: SettingsSwitchControl) -> some View {
         let binding = Binding(get: { value.isOn }, set: { _ in presenter.commit(value.toggle) })
         if isAppearanceRow {
-            return AnyView(
-                CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
-                    Toggle(row.title, isOn: binding)
-                        .labelsHidden()
-                        .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
-                }
-            )
-        }
-        return AnyView(
+            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+                Toggle(row.title, isOn: binding)
+                    .labelsHidden()
+                    .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
+            }
+        } else {
             Toggle(isOn: binding) {
                 Text(row.title)
                 if let subtitle = row.subtitle { Text(subtitle) }
             }
-        )
+        }
     }
 
-    func settingsMenuControl(_ value: SettingsMenuControl) -> AnyView {
+    @ViewBuilder
+    func settingsMenuControl(_ value: SettingsMenuControl) -> some View {
         if let dismissKeyboard = surfaces.dismissKeyboard,
             [.spaceSearchSuggestions, .currentTabCleanup].contains(row.item),
             let selected = value.options.firstIndex(where: \.isSelected),
             let identifier = row.item.accessibilityIdentifier
         {
-            return AnyView(
-                BrowserSpaceBrowsingPreferencePicker(
-                    title: LocalizedStringKey(row.title),
-                    presentation: BrowserPlatformSearchEnginePresentation.pickerStyle,
-                    selection: Binding(
-                        get: { ChoiceIndex(id: selected) },
-                        set: { presenter.commit(value.options[$0.id].select) }
-                    ),
-                    choices: value.options.indices.map { ChoiceIndex(id: $0) },
-                    choiceTitle: { value.options[$0.id].title },
-                    accessibilityIdentifier: identifier,
-                    dismissKeyboard: dismissKeyboard,
-                    choiceLabel: { Text(value.options[$0.id].title) },
-                    selectedValue: { Text(value.options[selected].title).foregroundStyle(.secondary) }
-                )
+            BrowserSpaceBrowsingPreferencePicker(
+                title: LocalizedStringKey(row.title),
+                presentation: BrowserPlatformSearchEnginePresentation.pickerStyle,
+                selection: Binding(
+                    get: { ChoiceIndex(id: selected) },
+                    set: { presenter.commit(value.options[$0.id].select) }
+                ),
+                choices: value.options.indices.map { ChoiceIndex(id: $0) },
+                choiceTitle: { value.options[$0.id].title },
+                accessibilityIdentifier: identifier,
+                dismissKeyboard: dismissKeyboard,
+                choiceLabel: { Text(value.options[$0.id].title) },
+                selectedValue: { Text(value.options[selected].title).foregroundStyle(.secondary) }
             )
+        } else if isAppearanceRow {
+            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+                picker(value.options)
+                    .labelsHidden()
+                    .fixedSize()
+                    .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
+            }
+        } else {
+            picker(value.options)
         }
-        if isAppearanceRow {
-            return AnyView(
-                CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+    }
+
+    @ViewBuilder
+    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> some View {
+        if row.item == .contentBlockingLevel {
+            let title = LocalizedStringKey(row.title)
+            let selected = value.options.first(where: \.isSelected)?.title ?? ""
+            CrestSettingRow(title, setting: resettable) {
+                HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
+                    Text(SettingsLabel.customized.text)
+                        .font(CrestTypography.metadata)
+                        .foregroundStyle(CrestColor.textSecondary)
+                        .opacity(row.note == nil ? 0 : 1)
+                        .accessibilityHidden(true)
                     picker(value.options)
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
+                        .fixedSize()
+                        .accessibilityValue(row.note == nil ? Text(selected) : Text("\(selected), customized"))
+                        .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
+                }
+            }
+        } else if isAppearanceRow {
+            CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
+                HStack(spacing: CrestSpacing.small) {
+                    if let note = row.note { Text(note).foregroundStyle(.secondary) }
+                    picker(value.options)
+                        .pickerStyle(.segmented)
                         .labelsHidden()
                         .fixedSize()
                         .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
                 }
-            )
+            }
+        } else {
+            picker(value.options).pickerStyle(.segmented)
         }
-        return AnyView(picker(value.options))
     }
 
-    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> AnyView {
-        if row.item == .contentBlockingLevel {
-            let title = LocalizedStringKey(row.title)
-            let selected = value.options.first(where: \.isSelected)?.title ?? ""
-            return AnyView(
-                CrestSettingRow(title, setting: resettable) {
-                    HStack(spacing: CrestSettingRowMetrics.controlSpacing) {
-                        Text(SettingsLabel.customized.text)
-                            .font(CrestTypography.metadata)
-                            .foregroundStyle(CrestColor.textSecondary)
-                            .opacity(row.note == nil ? 0 : 1)
-                            .accessibilityHidden(true)
-                        picker(value.options)
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
-                            .accessibilityValue(row.note == nil ? Text(selected) : Text("\(selected), customized"))
-                            .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
-                    }
-                }
-            )
-        }
-        if isAppearanceRow {
-            return AnyView(
-                CrestSettingRow(LocalizedStringKey(row.title), setting: resettable) {
-                    HStack(spacing: CrestSpacing.small) {
-                        if let note = row.note { Text(note).foregroundStyle(.secondary) }
-                        picker(value.options)
-                            .pickerStyle(.segmented)
-                            .labelsHidden()
-                            .fixedSize()
-                            .crestAccessibilityIdentifier(row.item.accessibilityIdentifier)
-                    }
-                }
-            )
-        }
-        return AnyView(picker(value.options).pickerStyle(.segmented))
+    @ViewBuilder
+    func settingsNumberControl(_ value: SettingsNumberControl) -> some View {
+        BrowserSettingsNumberView(row: row, number: value, presenter: presenter)
     }
 
-    func settingsNumberControl(_ value: SettingsNumberControl) -> AnyView {
-        AnyView(BrowserSettingsNumberView(row: row, number: value, presenter: presenter))
-    }
-
-    func settingsActionControl(_ value: SettingsActionControl) -> AnyView {
-        if let label = surfaces.actionLabel?(row.item, value.title) { return label }
-        if row.item == .archiveCurrentTabsNow,
+    @ViewBuilder
+    func settingsActionControl(_ value: SettingsActionControl) -> some View {
+        if row.item == .testPeek {
+            if let testPeek = surfaces.testPeek {
+                Button(value.title, systemImage: "rectangle.on.rectangle", action: testPeek)
+                    .buttonStyle(.bordered)
+            }
+        } else if let label = surfaces.actionLabel?(row.item, value.title) {
+            label
+        } else if row.item == .archiveCurrentTabsNow,
             let browser = surfaces.browser, browser.isTemporaryWorkspace, let space = surfaces.space
         {
-            return AnyView(Button(value.title) { browser.cleanupCurrentTabs(in: space.id) })
-        }
-        return AnyView(
+            Button(value.title) { browser.cleanupCurrentTabs(in: space.id) }
+        } else {
             Button(role: value.isDestructive ? .destructive : nil) {
                 presenter.commit(value.action)
             } label: {
@@ -141,60 +140,64 @@ extension BrowserSettingsControlView: SettingsControlVisitor {
                     Text(value.title)
                 }
             }
-        )
+        }
     }
 
-    func settingsDestinationControl(_ value: SettingsDestinationControl) -> AnyView {
-        AnyView(
+    @ViewBuilder
+    func settingsDestinationControl(_ value: SettingsDestinationControl) -> some View {
+        Button {
+            openDestination(value.destination)
+        } label: {
+            LabeledContent {
+                CrestFormDisclosureChevron()
+            } label: {
+                if row.item == .spaceAutofill {
+                    Label(row.title, systemImage: value.destination.symbol)
+                } else {
+                    Text(row.title)
+                }
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    func settingsLinkControl(_ value: SettingsLinkControl) -> some View {
+        if let link = surfaces.linkLabel?(row.item, row.title) {
+            link
+        } else {
+            Button(row.title) { presenter.commit(value.open) }
+        }
+    }
+
+    @ViewBuilder
+    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> some View {
+        ForEach(value.links, id: \.spaceID) { link in
             Button {
-                openDestination(value.destination)
+                openSpace?(link.spaceID, link.tab)
             } label: {
                 LabeledContent {
                     CrestFormDisclosureChevron()
                 } label: {
-                    if row.item == .spaceAutofill {
-                        Label(row.title, systemImage: value.destination.symbol)
-                    } else {
-                        Text(row.title)
+                    Label {
+                        Text(link.name)
+                    } icon: {
+                        if let space = surfaces.browser?.spaceModel(link.spaceID) {
+                            BrowserSpaceIdentityIcon(space: space, size: 18)
+                        }
                     }
                 }
                 .contentShape(.rect)
             }
             .buttonStyle(.plain)
-        )
+            .accessibilityIdentifier(link.accessibilityIdentifier)
+        }
     }
 
-    func settingsLinkControl(_ value: SettingsLinkControl) -> AnyView {
-        surfaces.linkLabel?(row.item, row.title) ?? AnyView(Button(row.title) { presenter.commit(value.open) })
-    }
-
-    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> AnyView {
-        AnyView(
-            ForEach(value.links, id: \.spaceID) { link in
-                Button {
-                    openSpace?(link.spaceID, link.tab)
-                } label: {
-                    LabeledContent {
-                        CrestFormDisclosureChevron()
-                    } label: {
-                        Label {
-                            Text(link.name)
-                        } icon: {
-                            if let space = surfaces.browser?.spaceModel(link.spaceID) {
-                                BrowserSpaceIdentityIcon(space: space, size: 18)
-                            }
-                        }
-                    }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(link.accessibilityIdentifier)
-            }
-        )
-    }
-
-    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> AnyView {
-        value.surface.visit(with: surfaces)
+    @ViewBuilder
+    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> some View {
+        value.surface.drawn(by: surfaces)
     }
 
     private var resettable: CrestResettableSetting {
@@ -226,8 +229,8 @@ extension BrowserSettingsControlView: SettingsControlVisitor {
                 {
                     providerLabel.tag(Optional(index))
                 } else if let icon = option.icon {
-                    icon.visit(
-                        with: BrowserSettingsOptionLabel(title: option.title, browser: surfaces.browser, option: option)
+                    icon.drawn(
+                        by: BrowserSettingsOptionLabel(title: option.title, browser: surfaces.browser, option: option)
                     )
                     .tag(Optional(index))
                 } else {
@@ -237,6 +240,45 @@ extension BrowserSettingsControlView: SettingsControlVisitor {
         } label: {
             Text(row.title)
             if let subtitle = row.subtitle { Text(subtitle) }
+        }
+    }
+}
+
+@MainActor
+protocol SettingsControlDrawing {
+    associatedtype SettingsActionControlView: View
+    associatedtype SettingsDestinationControlView: View
+    associatedtype SettingsLinkControlView: View
+    associatedtype SettingsMenuControlView: View
+    associatedtype SettingsNumberControlView: View
+    associatedtype SettingsSegmentedControlView: View
+    associatedtype SettingsSpaceLinksControlView: View
+    associatedtype SettingsSurfaceControlView: View
+    associatedtype SettingsSwitchControlView: View
+
+    func settingsActionControl(_ value: SettingsActionControl) -> SettingsActionControlView
+    func settingsDestinationControl(_ value: SettingsDestinationControl) -> SettingsDestinationControlView
+    func settingsLinkControl(_ value: SettingsLinkControl) -> SettingsLinkControlView
+    func settingsMenuControl(_ value: SettingsMenuControl) -> SettingsMenuControlView
+    func settingsNumberControl(_ value: SettingsNumberControl) -> SettingsNumberControlView
+    func settingsSegmentedControl(_ value: SettingsSegmentedControl) -> SettingsSegmentedControlView
+    func settingsSpaceLinksControl(_ value: SettingsSpaceLinksControl) -> SettingsSpaceLinksControlView
+    func settingsSurfaceControl(_ value: SettingsSurfaceControl) -> SettingsSurfaceControlView
+    func settingsSwitchControl(_ value: SettingsSwitchControl) -> SettingsSwitchControlView
+}
+
+extension SettingsControl {
+    @MainActor @ViewBuilder func drawn<Drawer: SettingsControlDrawing>(by drawer: Drawer) -> some View {
+        switch self {
+        case .settingsActionControl(let value): drawer.settingsActionControl(value)
+        case .settingsDestinationControl(let value): drawer.settingsDestinationControl(value)
+        case .settingsLinkControl(let value): drawer.settingsLinkControl(value)
+        case .settingsMenuControl(let value): drawer.settingsMenuControl(value)
+        case .settingsNumberControl(let value): drawer.settingsNumberControl(value)
+        case .settingsSegmentedControl(let value): drawer.settingsSegmentedControl(value)
+        case .settingsSpaceLinksControl(let value): drawer.settingsSpaceLinksControl(value)
+        case .settingsSurfaceControl(let value): drawer.settingsSurfaceControl(value)
+        case .settingsSwitchControl(let value): drawer.settingsSwitchControl(value)
         }
     }
 }

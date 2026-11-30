@@ -9,8 +9,8 @@ struct BrowserSettingsAppearanceGroups: View {
     let showsInlinePreviews: Bool
     @Binding var showsMore: Bool
 
-    @StateObject private var primary: BrowserSettingsPagePresenter
-    @StateObject private var more: BrowserSettingsPagePresenter
+    @State private var primary: BrowserSettingsPagePresenter
+    @State private var more: BrowserSettingsPagePresenter
     @Environment(\.browserSettingsUsesLiveSidebar) private var usesLiveSidebar
     @Environment(\.browserTabPreviewHosting) private var previewHosting
 
@@ -21,16 +21,16 @@ struct BrowserSettingsAppearanceGroups: View {
         self.space = space
         self.showsInlinePreviews = showsInlinePreviews
         _showsMore = showsMore
-        _primary = StateObject(
-            wrappedValue: BrowserSettingsPagePresenter(
+        _primary = State(
+            initialValue: BrowserSettingsPagePresenter(
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .lookAndFeel, workspaceID: browser.family.workspaceID,
                     systemFeatures: [], windowID: browser.windowID
                 )
             ))
-        _more = StateObject(
-            wrappedValue: BrowserSettingsPagePresenter(
+        _more = State(
+            initialValue: BrowserSettingsPagePresenter(
                 core: browser.core,
                 question: SettingsPageContent(
                     destination: .moreCustomization, workspaceID: browser.family.workspaceID,
@@ -110,10 +110,7 @@ struct BrowserSettingsAppearanceGroups: View {
             ForEach(section.rows, id: \.item) { row in
                 BrowserSettingsControlView(
                     row: row, presenter: presenter,
-                    surfaces: BrowserSettingsSurfaceViews(
-                        previewSpace: nil, widgetRuntime: nil,
-                        nativeSections: [.appearanceAccent: { AnyView(accent) }]
-                    ),
+                    surfaces: BrowserSettingsSurfaceViews(appearanceAccentView: accent),
                     openDestination: { _ in }, openSpace: nil, isAppearanceRow: true
                 )
             }
@@ -127,7 +124,7 @@ struct BrowserSettingsAppearanceGroups: View {
         return previews[section]
     }
 
-    private var accent: some View {
+    private var accent: BrowserAppearanceAccentRow {
         let appearance = BrowserDeviceAppearanceStore.shared
         let color = Binding<BrandColor?>(
             get: { appearance.tabs.color ?? appearance.address.color },

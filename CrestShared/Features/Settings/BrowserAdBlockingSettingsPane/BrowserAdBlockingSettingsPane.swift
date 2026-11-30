@@ -12,30 +12,11 @@ struct BrowserAdBlockingSettingsPane: View {
         BrowserSettingsCoreDestination(
             destination: .adBlocking,
             browser: browser,
-            nativeSections: [
-                .adsAndTrackersFilterLists: { filterLists(.ads) },
-                .regionalFilterLists: { filterLists(.regional) },
-                .annoyancesFilterLists: { filterLists(.annoyances) },
-                .filterListUpdates: {
-                    AnyView(BrowserFilterListUpdateSettingsSection(core: browser.core).disabled(!blocks))
-                },
-                .customFilterLists: {
-                    AnyView(BrowserCustomFilterListsSettingsSection(core: browser.core).disabled(!blocks))
-                },
-                .customFilters: {
-                    AnyView(BrowserCustomFiltersSettingsSection(core: browser.core).disabled(!blocks))
-                },
-                .blockingSites: {
-                    AnyView(BrowserBlockingSitesSettingsSection(core: browser.core).disabled(!blocks))
-                },
-            ],
-            contentBlockingErrorDescription: blocks ? contentBlockingErrorDescription : nil
+            surfaces: BrowserSettingsSurfaceViews(
+                contentBlockingErrorDescription: blocks ? contentBlockingErrorDescription : nil
+            )
         )
     }
 
     private var blocks: Bool { browser.core.state.filterLists.level.blocksContent }
-
-    private func filterLists(_ group: FilterListGroup) -> AnyView {
-        AnyView(BrowserFilterListGroupSettingsSection(core: browser.core, group: group))
-    }
 }
