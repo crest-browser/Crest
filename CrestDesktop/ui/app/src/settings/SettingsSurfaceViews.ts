@@ -14,6 +14,7 @@ import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
 import AppearanceCardsSurface from "./AppearanceCardsSurface.svelte";
 import AppIdentitySurface from "./AppIdentitySurface.svelte";
 import BlockingSitesSurface from "./BlockingSitesSurface.svelte";
+import ClearBrowsingDataSurface from "./ClearBrowsingDataSurface.svelte";
 import CustomFilterListsSurface from "./CustomFilterListsSurface.svelte";
 import CustomFiltersSurface from "./CustomFiltersSurface.svelte";
 import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
@@ -28,6 +29,8 @@ import { LinkRoutes } from "./LinkRoutes";
 import LinkRoutesSurface from "./LinkRoutesSurface.svelte";
 import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
+import { SavedSitePermissions } from "./SavedSitePermissions.svelte";
+import SavedSitePermissionsSurface from "./SavedSitePermissionsSurface.svelte";
 import type { SettingsCommits } from "./SettingsCommits";
 import { SettingsControlView } from "./SettingsControlView";
 import type { SettingsPageModel } from "./SettingsPageModel.svelte";
@@ -37,6 +40,7 @@ import SoftwareUpdatesSurface from "./SoftwareUpdatesSurface.svelte";
 import { SpaceIconDisplayCards } from "./SpaceIconDisplayCards";
 import SpaceLockSurface from "./SpaceLockSurface.svelte";
 import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
+import WebsiteDataSurface from "./WebsiteDataSurface.svelte";
 
 /**
  * Chooses the component that draws each row the core leaves to the platform
@@ -45,7 +49,8 @@ import { SpaceLockSwitch } from "./SpaceLockSwitch.svelte";
  * clear failure, since arriving means a rule changed underneath the page. It
  * keeps what a surface reads while its page shows, such as the default
  * browser check, the link routes, the palette's sections, built-in filter
- * lists, Appearance's cards and accent, and a Space's lock.
+ * lists, Appearance's cards and accent, and a Space's lock and saved site
+ * choices.
  */
 export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsControlView> {
     // #region Variables
@@ -63,6 +68,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly spaceIconCards: SpaceIconDisplayCards;
     private readonly accent: AppearanceAccent;
     private readonly lock: SpaceLockSwitch;
+    private readonly permissions: SavedSitePermissions;
 
     // #endregion
 
@@ -89,6 +95,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.spaceIconCards = new SpaceIconDisplayCards(session);
         this.accent = new AppearanceAccent(session, spaceOf);
         this.lock = new SpaceLockSwitch(session, menus, spaceOf);
+        this.permissions = new SavedSitePermissions(session, menus, spaceOf);
     }
 
     // #endregion
@@ -240,6 +247,26 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     /** The live registry for the Space whose Extensions tab was prepared. */
     public spaceExtensions(): SettingsControlView {
         return SettingsControlView.unframed(ExtensionsTab, { session: this.session, space: this.spaceOf() });
+    }
+
+    public savedSitePermissions(): SettingsControlView {
+        return SettingsControlView.row(SavedSitePermissionsSurface, { permissions: this.permissions });
+    }
+
+    public websiteData(): SettingsControlView {
+        return SettingsControlView.row(WebsiteDataSurface, {
+            session: this.session,
+            menus: this.menus,
+            spaceOf: this.spaceOf,
+        });
+    }
+
+    public clearBrowsingData(): SettingsControlView {
+        return SettingsControlView.row(ClearBrowsingDataSurface, {
+            session: this.session,
+            layer: this.menus.layer,
+            spaceOf: this.spaceOf,
+        });
     }
 
     /** A surface the core never offers Windows, which arriving means a rule changed underneath the page. */

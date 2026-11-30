@@ -55,7 +55,6 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import { useCoreVersion } from "../use-core";
     import { Group, keptScroll, Segmented } from "./controls";
-    import SpacePrivacySections from "./privacy.svelte";
     import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";
     import SettingsPage from "./SettingsPage.svelte";
     import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
@@ -68,9 +67,7 @@
      * core's (`SpacePageMenu`), over its tabs: Appearance, its look (Edit
      * Space… opens it); Browsing, how it searches, archives and shares pinned
      * tabs, and Privacy, its lock and what it keeps, both as the core
-     * describes them (`SettingsSpaceTabContent`), Privacy followed by the
-     * site permissions, website data and clearing still drawn here; and
-     * Extensions. What the menu's rows ask first, the window asks
+     * describes them (`SettingsSpaceTabContent`); and Extensions. What the menu's rows ask first, the window asks
      * (`SpaceQuestions`).
      */
     let {
@@ -335,7 +332,6 @@
                         question={SettingsPageModel.spaceTabQuestion(session, SettingsSpaceTab.privacy, space.id)}
                         prepared={preparedTab}
                     />
-                    <SpacePrivacySections {session} {menus} {space} {spaces} />
                 {:else}
                     <SettingsPage
                         {session}

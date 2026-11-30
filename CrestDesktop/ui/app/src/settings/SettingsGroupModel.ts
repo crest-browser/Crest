@@ -80,6 +80,11 @@ export class SettingsGroupModel {
         return transitionStyle("opacity", motion.surface);
     }
 
+    /** Whether the group is only its note, as a group the core describes with no rows is, which draws no card. */
+    public get isNoteOnly(): boolean {
+        return this.rows.length === 0;
+    }
+
     /** Whether the group wraps its rows in a card, or lets an unframed surface draw its own layout. */
     public get isFramed(): boolean {
         return this.title !== undefined || this.footer !== undefined || this.rows.some((entry) => entry.view.isFramed);

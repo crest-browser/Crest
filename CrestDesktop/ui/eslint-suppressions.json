@@ -140,11 +140,6 @@
       "count": 5
     }
   },
-  "app/src/settings/WebsiteDataSection.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
   "app/src/settings/controls/Picker.svelte": {
     "crest/thin-component": {
       "count": 1
@@ -180,18 +175,7 @@
       "count": 1
     },
     "crest/thin-component": {
-      "count": 6
-    }
-  },
-  "app/src/settings/space-privacy.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 4
-    },
-    "crest/no-module-functions": {
-      "count": 4
-    },
-    "crest/no-string-comparison": {
-      "count": 1
+      "count": 2
     }
   },
   "app/src/shell/BrowserWindow.svelte": {

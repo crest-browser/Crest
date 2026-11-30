@@ -240,6 +240,7 @@ export const symbols: Readonly<Record<string, LucideIcon>> = {
     trash: Trash2,
     "square.and.arrow.up": Share,
     "xmark.circle.fill": CircleX,
+    "exclamationmark.triangle": TriangleAlert,
     "exclamationmark.triangle.fill": TriangleAlert,
     "exclamationmark.shield.fill": ShieldAlert,
     "arrow.down.circle.fill": CircleArrowDown,

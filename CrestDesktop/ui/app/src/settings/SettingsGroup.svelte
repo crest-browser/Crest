@@ -24,19 +24,23 @@
     </button>
 {/snippet}
 
-{#if group.isFramed}
-    <Group
-        title={group.title}
-        footer={group.footer}
-        disabled={group.isDisabled}
-        trailing={group.keepsResetPlace ? reset : undefined}
-    >
+{#if group.isNoteOnly}
+    <section class="settings-group"><p class="settings-footer">{group.footer}</p></section>
+{:else}
+    {#if group.isFramed}
+        <Group
+            title={group.title}
+            footer={group.footer}
+            disabled={group.isDisabled}
+            trailing={group.keepsResetPlace ? reset : undefined}
+        >
+            {#each group.rows as entry (entry.row.item.tag)}
+                <entry.view.component row={entry.row} {...entry.view.props} />
+            {/each}
+        </Group>
+    {:else}
         {#each group.rows as entry (entry.row.item.tag)}
             <entry.view.component row={entry.row} {...entry.view.props} />
         {/each}
-    </Group>
-{:else}
-    {#each group.rows as entry (entry.row.item.tag)}
-        <entry.view.component row={entry.row} {...entry.view.props} />
-    {/each}
+    {/if}
 {/if}

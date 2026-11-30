@@ -1,50 +1,63 @@
 import {
     BrowsingDataCategory,
+    BrowsingDataClearing as ClearingQuestion,
     BrowsingDataRange,
-    ClearHistory,
-    DeleteBrowsingData,
+    type Intent,
+    SettingsClearingOutcome,
+    SettingsLabel,
     type SpaceState,
 } from "@crest/contracts";
+import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
+import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { deletion } from "../shell/site-control.svelte";
-import { BrowsingDataClearQuestion } from "./BrowsingDataClearQuestion";
-import { ephemeral, listed, send, type WebsiteData } from "./space-privacy.svelte";
-
-// #region Types
-
-/** What one clearing was asked to clear, which it clears however the choices move meanwhile. */
-export interface BrowsingDataClearRequest {
-    readonly space: SpaceState;
-    readonly range: BrowsingDataRange;
-    readonly chosen: readonly BrowsingDataCategory[];
-}
-
-// #endregion
+import { ClearingRangeLine } from "./ClearingRangeLine";
+import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
 
 /**
- * Clearing what a Space browsed, as the Mac's BrowserClearBrowsingDataSection
- * does: the time range and the categories chosen, the question it asks
- * first on the window's sheet, and the clearing itself, where the core
- * clears the Space's history and every engine what it keeps for the Space's
- * profile; other Spaces, passwords, extensions, downloads and permissions
- * stay. It says afterwards whether everything was cleared.
+ * Clearing what a Space browsed (`SettingsSurface.clearBrowsingData`), as the
+ * Mac's BrowserClearBrowsingDataSection does: the time range, chosen from a
+ * menu on the window's menu layer, and the categories, chosen with switches;
+ * Clear, which asks the core for its question and what confirming does
+ * (`BrowsingDataClearing`) and asks it on the window's question sheet; and
+ * how the last clearing went, which the core words (`SettingsClearingOutcome`)
+ * and which goes once the choices change. Other Spaces, passwords,
+ * extensions, downloads and permissions stay.
  */
-export class BrowsingDataClearing {
+export class BrowsingDataClearing implements SettingsRequest {
+    // #region Static Variables
+
+    /** How far under the button the range's menu opens, as a Settings row's menu does. */
+    private static readonly gap = 4;
+
+    // #endregion
+
     // #region Variables
 
     private readonly session: Session;
-    private readonly sites: WebsiteData;
+    private readonly layer: MenuLayer;
+    private readonly spaceOf: () => SpaceState;
+    private categories = $state.raw<ReadonlySet<BrowsingDataCategory>>(new Set(BrowsingDataCategory.all));
+    private clearing = $state(false);
+    private menuShown = $state(false);
+    private outcomeShown = $state.raw<SettingsClearingOutcome | null>(null);
+
+    /** The request Clear asked the core about last, which confirming it sends. */
+    private asked = "";
 
     /** The time range to clear. */
     public range = $state.raw(BrowsingDataRange.lastHour);
 
-    private categories = $state.raw<ReadonlySet<BrowsingDataCategory>>(new Set(BrowsingDataCategory.all));
-    private clearing = $state(false);
+    public readonly rangeTitle = SettingsLabel.timeRange.text;
+    public readonly clearTitle = SettingsLabel.clearEllipsis.text;
 
-    /** Whether the last clearing cleared everything, or null before one, or once the choices change. */
-    private cleared = $state<boolean | null>(null);
+    /** Every range, in the order the menu offers them. */
+    public readonly ranges = BrowsingDataRange.all;
+
+    /** Every category, in the Mac's order. */
+    public readonly allCategories = BrowsingDataCategory.all;
 
     /** The categories chosen, in the Mac's order. */
     public readonly chosen = $derived(BrowsingDataCategory.all.filter((category) => this.categories.has(category)));
@@ -54,38 +67,54 @@ export class BrowsingDataClearing {
         return this.chosen.length > 0 && !this.clearing;
     }
 
-    /** Whether the line after the last clearing shows. */
+    /** Whether the range's menu shows. */
+    public get isMenuOpen(): boolean {
+        return this.menuShown;
+    }
+
+    /** Whether the line saying how the last clearing went shows: not before one, nor once the choices change. */
     public get showsOutcome(): boolean {
-        return this.cleared !== null;
+        return this.outcomeShown !== null;
     }
 
-    /** The symbol the line after the last clearing leads with. */
-    public get outcomeSymbol(): string {
-        return this.cleared === false ? "exclamationmark.triangle" : "checkmark";
-    }
-
-    /** What the line after the last clearing says. */
-    public get outcomeText(): string {
-        return this.cleared === false ? " Couldn’t clear everything" : " Cleared";
+    /** How the last clearing went; before one, the words the line keeps its place with while hidden, as the Mac's does. */
+    public get outcome(): SettingsClearingOutcome {
+        return this.outcomeShown ?? SettingsClearingOutcome.cleared;
     }
 
     // #endregion
 
     // #region Constructors
 
-    /** Clears for the window open over `session`, listing `sites` again once a clearing ends. */
-    public constructor(session: Session, sites: WebsiteData) {
+    /** Clearing for the Space `spaceOf` answers, whose range menu opens on the window's `layer`. */
+    public constructor(session: Session, layer: MenuLayer, spaceOf: () => SpaceState) {
         this.session = session;
-        this.sites = sites;
+        this.layer = layer;
+        this.spaceOf = spaceOf;
     }
 
     // #endregion
 
     // #region Actions - Choosing
 
+    /** Opens the menu of ranges below `button`, ending at its trailing edge, the chosen range checked. */
+    public async presentRanges(button: HTMLElement): Promise<void> {
+        const bounds = button.getBoundingClientRect();
+        this.menuShown = true;
+        try {
+            await this.layer.present(
+                { clientX: bounds.right, clientY: bounds.bottom + BrowsingDataClearing.gap, endsAtPoint: true },
+                this.ranges.map((range) => new ClearingRangeLine(this, range)),
+                this.ranges.indexOf(this.range),
+            );
+        } finally {
+            this.menuShown = false;
+        }
+    }
+
     public chooseRange(range: BrowsingDataRange): void {
         this.range = range;
-        this.cleared = null;
+        this.outcomeShown = null;
     }
 
     /** Whether `category` is chosen. */
@@ -99,51 +128,48 @@ export class BrowsingDataClearing {
         if (on) next.add(category);
         else next.delete(category);
         this.categories = next;
-        this.cleared = null;
+        this.outcomeShown = null;
     }
 
     // #endregion
 
     // #region Actions - Clearing
 
-    /** Asks the person, on the window's question sheet, before clearing what is chosen in `space`. */
-    public ask(space: SpaceState): void {
-        const request = { space, range: this.range, chosen: this.chosen };
-        WindowQuestions.of(this.session)?.ask(
-            new BrowsingDataClearQuestion(this, request, listed(request.chosen.map((category) => category.title))),
-        );
+    /** Asks the core what clearing the choices asks first, and asks it on the window's question sheet. */
+    public async ask(): Promise<void> {
+        const requestId = crypto.randomUUID();
+        const question = ClearingQuestion({
+            workspaceId: this.session.workspaceId,
+            spaceId: this.spaceOf().id,
+            requestId,
+            range: this.range,
+            categories: this.chosen,
+        });
+        const commit = await this.session.core.query(question).catch((error: unknown) => {
+            if (error instanceof CoreRejection) return null;
+            throw error;
+        });
+        if (!commit) return;
+        this.asked = requestId;
+        WindowQuestions.of(this.session)?.ask(new SettingsRequestQuestion(commit, this));
     }
 
-    /** Clears what `request` asked to clear. */
-    public async clear(request: BrowsingDataClearRequest): Promise<void> {
-        if (request.chosen.length === 0 || this.clearing) return;
-        const session = this.session;
+    /** Sends the clearing the question confirmed, and says how it went once every engine has answered. */
+    public send(intent: Intent): void {
+        if (this.clearing) return;
+        const requestId = this.asked;
         this.clearing = true;
-        let cleared = true;
-        if (request.chosen.some((category) => category.clearsHistory)) {
-            cleared = await send(
-                session,
-                ClearHistory({ workspaceId: session.workspaceId, spaceId: request.space.id, range: request.range }),
-            );
-        }
-        const requestId = crypto.randomUUID();
-        const erased = await session.core
-            .send(
-                DeleteBrowsingData({
-                    requestId,
-                    profileId: request.space.profileId,
-                    ephemeral: ephemeral(session),
-                    range: request.range,
-                    categories: request.chosen,
-                }),
-            )
+        void this.session.core
+            .send(intent)
             .then(
-                () => deletion(session.core, requestId),
+                () => deletion(this.session.core, requestId),
                 () => false,
-            );
-        this.cleared = cleared && erased;
-        this.clearing = false;
-        this.sites.read();
+            )
+            .then((cleared) => {
+                this.outcomeShown =
+                    SettingsClearingOutcome.all.find((outcome) => outcome.isComplete === cleared) ?? null;
+                this.clearing = false;
+            });
     }
 
     // #endregion
