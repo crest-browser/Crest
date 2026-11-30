@@ -67,6 +67,13 @@ final class BrowserPageZoomSession {
 
     // MARK: - Actions - Zoom
 
+    /// Steps from the factor this page is actually showing.
+    func step(_ step: PageZoomStep) -> Bool {
+        let question = DescribePageZoomStep(step: step, current: Double(factor), defaultZoom: Double(defaultZoom))
+        guard let next = (try? CrestCore.answer(question))?.factor else { return false }
+        return set(CGFloat(next))
+    }
+
     /// Shows the page at `zoom`, which its site keeps from now on in the
     /// page's profile. Says whether the page's zoom changed.
     @discardableResult

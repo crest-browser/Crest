@@ -40,14 +40,14 @@ extension BrowserPlatformPage {
     @discardableResult
     func zoomIn() -> Bool {
         guard allowsPageZoomChange else { return false }
-        return zoomSession.set(pageZoom.pageZoomIncreased)
+        return zoomSession.step(.in)
     }
 
     /// Zooms the page out a step, which its site keeps in the page's profile.
     @discardableResult
     func zoomOut() -> Bool {
         guard allowsPageZoomChange else { return false }
-        return zoomSession.set(pageZoom.pageZoomDecreased)
+        return zoomSession.step(.out)
     }
 
     /// Returns the page and its site to the default zoom and undoes a pinch.
