@@ -8,9 +8,3 @@ export const extensions = new ExtensionStore();
 
 /** The destinations the engine provides for extensions. */
 export const extensionPages = new ExtensionPages();
-
-/** Compatibility for the extension surfaces during migration. */
-export const change = extensions.change.bind(extensions);
-
-/** Compatibility for the extension surfaces during migration. */
-export const openExtensionPage = extensions.openPage.bind(extensions);

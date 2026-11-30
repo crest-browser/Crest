@@ -6,7 +6,7 @@
     import type { Session } from "../../boot";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
-    import { runExtensionAction, useExtensionActions } from "./extension-actions.svelte";
+    import { ExtensionActions } from "./extension-actions.svelte";
     import { ExtensionActionMenus } from "./ExtensionActionMenus";
 
     /**
@@ -34,14 +34,21 @@
         untrack(() => session),
         untrack(() => menus),
     );
-    // svelte-ignore state_referenced_locally
-    const actions = useExtensionActions(
-        session,
-        () => space.profileId,
-        () => pageId,
-        () => pageKey,
+    const actions = untrack(
+        () =>
+            new ExtensionActions(session, {
+                get profileId() {
+                    return space.profileId;
+                },
+                get pageId() {
+                    return pageId;
+                },
+                get pageKey() {
+                    return pageKey;
+                },
+            }),
     );
-    const pinned = $derived(actions.current.pinned);
+    const pinned = $derived(actions.pinnedHere);
 </script>
 
 {#if pinned.length > 0}
@@ -52,7 +59,7 @@
                 class={["extension-tile", !action.enabled && "unavailable"]}
                 aria-label={action.name}
                 title={action.name}
-                onclick={(event) => void runExtensionAction(session, action, pageId, event.currentTarget)}
+                onclick={(event) => void actions.run(action, pageId, event.currentTarget.getBoundingClientRect())}
                 oncontextmenu={(event) => actionMenus.open(event, space, action)}
             >
                 <ActionArtwork {action} size={16} />

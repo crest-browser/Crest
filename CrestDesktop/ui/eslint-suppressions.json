@@ -64,29 +64,6 @@
       "count": 2
     }
   },
-  "app/src/extensions.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 11
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 13
-    },
-    "crest/class-regions": {
-      "count": 15
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 6
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "no-restricted-syntax": {
-      "count": 2
-    }
-  },
   "app/src/external-opening.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 6
@@ -258,33 +235,6 @@
       "count": 3
     },
     "svelte/valid-each-key": {
-      "count": 1
-    }
-  },
-  "app/src/settings/ExtensionCopySheet.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
-  "app/src/settings/ExtensionRow.svelte": {
-    "svelte/require-each-key": {
-      "count": 1
-    }
-  },
-  "app/src/settings/ExtensionsTab.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 14
-    },
-    "svelte/prefer-svelte-reactivity": {
       "count": 1
     }
   },
@@ -498,19 +448,6 @@
     },
     "no-restricted-syntax": {
       "count": 1
-    }
-  },
-  "app/src/shell/ExtensionActions/SiteExtensionsSection.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/shell/ExtensionActions/extension-actions.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 3
     }
   },
   "app/src/shell/FindBar.svelte": {
