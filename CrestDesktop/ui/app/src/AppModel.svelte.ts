@@ -1,6 +1,6 @@
 import { MediaQuery } from "svelte/reactivity";
 
-import { boot, type Session } from "./boot";
+import { BrowserBoot, type Session } from "./BrowserBoot";
 import { SetupLauncher } from "./setup/SetupLauncher.svelte";
 import { MenuLayer } from "./shell/ContextMenu/MenuLayer.svelte";
 
@@ -59,7 +59,7 @@ export class AppModel {
         this.showsBrowserWindow = $derived(!(this.launcher.shown?.held && !this.launcher.shown.handingOver));
         $effect.pre(() => this.wearAppearance());
         const bridge = new URLSearchParams(location.search).get("bridge") ?? AppModel.defaultBridge;
-        boot(bridge).then(
+        new BrowserBoot(bridge).start().then(
             (started) => this.started(started),
             (error: unknown) => this.failed(error),
         );

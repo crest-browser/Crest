@@ -1,6 +1,6 @@
 import { FinishSetup, type SetupFinishMove, ShowSpace } from "@crest/contracts";
 
-import { openHeldLaunch, type Session } from "../boot";
+import { BrowserBoot, type Session } from "../BrowserBoot";
 import { GettingStartedGuide } from "../guide/GettingStartedGuide.svelte";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 
@@ -39,7 +39,7 @@ export class SetupHandOver {
         const guideSpaceId =
             finished !== previous && finished?.workspaceId === this.session.workspaceId ? finished.guideSpaceId : null;
         const held = this.launcher.shown?.held;
-        if (held) await openHeldLaunch(this.session, guideSpaceId);
+        if (held) await BrowserBoot.openHeldLaunch(this.session, guideSpaceId);
         if (!held && guideSpaceId)
             await core.send(ShowSpace({ windowId, spaceId: guideSpaceId })).catch(() => undefined);
         if (guideSpaceId) await GettingStartedGuide.open(this.session, guideSpaceId);
