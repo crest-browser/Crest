@@ -119,6 +119,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** Introduces this interface document to the shell and reads its window identity and state. */
     public async hello(): Promise<ShellHello> {
         const reply = await this.channel.call(ShellRequest.hello);
+        ReplyStatus.from(reply.status).verifyOk(reply, ShellRequest.hello.name);
         const hello = this.channel.decodeJson<ShellHello>(reply.bytes);
         if (hello.frame) this.setFrame(hello.frame);
         return hello;
@@ -221,6 +222,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             suggestedFilename,
             asks ? "1" : "0",
         ]);
+        if (!ReplyStatus.from(reply.status).isOk) return { path: null };
         return this.channel.decodeJson<{ readonly path: string | null } | { readonly taken: true }>(reply.bytes);
     }
 
@@ -244,6 +246,9 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             lastModified ?? "",
             purpose,
         ]);
+        if (!ReplyStatus.from(reply.status).isOk) {
+            return { status: 0, text: null, entityTag: null, lastModified: null, tooLarge: false };
+        }
         return this.channel.decodeJson<ShellFetched>(reply.bytes);
     }
 
@@ -265,6 +270,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             String(anchor.width),
             String(anchor.height),
         ]);
+        if (!ReplyStatus.from(reply.status).isOk) return { ran: false, popup: false, panel: false };
         return this.channel.decodeJson<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }>(
             reply.bytes,
         );
