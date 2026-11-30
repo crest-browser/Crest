@@ -15,19 +15,6 @@
       "count": 2
     }
   },
-  "app/src/settings/AdBlockingPane/LevelSection.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    }
-  },
-  "app/src/settings/AdBlockingPane/ad-blocking.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
-    }
-  },
   "app/src/settings/SettingsView.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -51,33 +38,6 @@
     },
     "crest/thin-component": {
       "count": 5
-    }
-  },
-  "app/src/settings/controls/Picker.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    },
-    "svelte/require-each-key": {
-      "count": 1
-    }
-  },
-  "app/src/settings/controls/index.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 4
-    }
-  },
-  "app/src/settings/preferences.svelte.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 2
     }
   },
   "app/src/shell/BrowserWindow.svelte": {
