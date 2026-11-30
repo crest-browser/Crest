@@ -67,7 +67,6 @@ public sealed class DevicePlatform {
         usesTouchGuide: false,
         dragsSplitCards: true,
         setup: new SetupRules(
-            choosesLook: true,
             holdsFirstWindow: true,
             showsOverWindow: false,
             showcaseOpensStartPage: false,
@@ -195,7 +194,6 @@ public sealed class DevicePlatform {
         usesTouchGuide: true,
         dragsSplitCards: false,
         setup: new SetupRules(
-            choosesLook: true,
             holdsFirstWindow: false,
             showsOverWindow: false,
             showcaseOpensStartPage: true,
@@ -321,7 +319,6 @@ public sealed class DevicePlatform {
         usesTouchGuide: false,
         dragsSplitCards: false,
         setup: new SetupRules(
-            choosesLook: true,
             holdsFirstWindow: true,
             showsOverWindow: true,
             showcaseOpensStartPage: false,

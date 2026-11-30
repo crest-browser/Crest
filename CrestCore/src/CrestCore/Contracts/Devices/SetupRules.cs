@@ -4,10 +4,6 @@ namespace CrestCore.Contracts;
 internal sealed class SetupRules {
     #region Variables
 
-    /// Whether setup asks which look the Spaces it makes wear, on its way
-    /// from the welcome. The core's own rule, which no platform reads.
-    internal bool ChoosesLook { get; }
-
     /// Whether first-run setup holds the launch's first browser window back
     /// until it finishes, as the Mac's does, so that window opens on the tab
     /// the person left rather than their startup choice. The core's own rule,
@@ -36,12 +32,10 @@ internal sealed class SetupRules {
 
     /// Sets the rules for one platform.
     internal SetupRules(
-        bool choosesLook,
         bool holdsFirstWindow,
         bool showsOverWindow,
         bool showcaseOpensStartPage,
         bool supportsManualEntry) {
-        ChoosesLook = choosesLook;
         HoldsFirstWindow = holdsFirstWindow;
         ShowsOverWindow = showsOverWindow;
         ShowcaseOpensStartPage = showcaseOpensStartPage;

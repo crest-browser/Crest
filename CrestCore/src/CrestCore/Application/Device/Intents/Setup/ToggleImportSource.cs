@@ -16,7 +16,6 @@ public sealed record ToggleImportSource(ImportSource Source) : SetupFlowIntent {
         var selected = flow.Selected.Contains(Source) ? flow.Selected.Where(chosen => chosen != Source) : flow.Selected.Append(Source);
         var chosen = selected.ToHashSet();
         return flow with {
-            Step = SetupStep.ImportBrowser,
             Phase = SetupPhase.Idle,
             Selected = [.. chosen.OrderBy(Position(flow))],
             Queue = new([.. flow.Offered.Where(chosen.Contains)], 0),

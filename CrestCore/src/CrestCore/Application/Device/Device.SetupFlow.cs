@@ -65,7 +65,7 @@ internal sealed partial class Device {
     internal SetupFlowState Opening(Guid workspaceId, SetupEntry entry) {
         var walk = new SetupWalkContext(platform, entry, SetupPhase.Idle, review: null, setupDraft);
         var place = entry.Opening(walk);
-        return new(workspaceId, entry, entry.FirstStep, BackStep: null, NextStep: null, SetupPhase.Idle,
+        return new(workspaceId, entry, SetupPhase.Idle,
             Offered: setupFlow?.Offered ?? [], Selected: [], Queue: null, Source: null, Review: null, Failure: null, Summary: null,
             OpensGuide: false, OpensCrestFromWelcome: false, SetupLook.Heraldic, place, CameBack: false, walk.Walk(place));
     }
@@ -120,7 +120,6 @@ internal sealed partial class Device {
             }
             if (setupFlow is { } flow)
                 Publish(flow with {
-                    Step = SetupStep.Complete,
                     Phase = SetupPhase.Idle,
                     Summary = finish.AppliesManualSetup
                         ? new SetupSummary(IsImport: false, 0, 0, finish.CreatedSpaces, flow.Summary?.UnsavedPasswordCount ?? 0)
@@ -134,18 +133,14 @@ internal sealed partial class Device {
 
     #region Actions - Publishing
 
-    /// Holds `flow` with where Back and Next lead from its step, where the
-    /// walk stands and what finishing opens, and publishes it. The flow setup
-    /// already holds, which an intent that changed nothing answers, is not
-    /// published again. The caller holds the device lock.
+    /// Holds and publishes `flow` with the resolved walk and what finishing
+    /// opens. The caller holds the device lock.
     internal void Publish(SetupFlowState flow, ChangeFeed changes) {
         if (ReferenceEquals(flow, setupFlow)) return;
         bool opensGuide = flow.Entry.OpensGuide(setupCompleted);
         var walk = Walking(flow);
         var place = flow.Place.Following(walk);
         setupFlow = flow with {
-            BackStep = flow.Step.Back(flow.Entry, platform),
-            NextStep = flow.Step.Next(platform),
             OpensGuide = opensGuide,
             OpensCrestFromWelcome = setupCompleted && !opensGuide,
             Place = place,

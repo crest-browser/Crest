@@ -2,9 +2,8 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// A step of Setup's walk, as the Mac's `BrowserSetupStep` names it: its
-/// title and symbol, what the welcome says when the walk starts on it, when
-/// a walk takes it, and the Space its page edits. A walk takes the steps its
+/// A step of Setup's walk: its title and symbol, what the welcome says when
+/// the walk starts on it, when a walk takes it, and the Space its page edits. A walk takes the steps its
 /// facts call for, in `All`'s order: Continue leads from each to the next one
 /// taken, and from the last into Crest. Each platform draws a step's page and
 /// chip through its visitor, so a step added here fails to compile until

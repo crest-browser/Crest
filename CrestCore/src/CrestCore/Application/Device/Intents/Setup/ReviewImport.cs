@@ -32,7 +32,6 @@ public sealed record ReviewImport(ImportSource Source, IReadOnlyList<SpaceState>
             SplitMember.RequireWellFormed([.. space.Tabs.Select(tab =>
                 new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId))]);
         return flow with {
-            Step = SetupStep.Review,
             Phase = SetupPhase.Reviewing,
             Review = SetupImportReview.Started(Source, Spaces, Source.PasswordCounts(Passwords, Spaces),
                 Source.PasswordCounts([.. Passwords.Where(password => !password.IsSecure)], Spaces),
