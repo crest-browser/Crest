@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x4f, 0x7b, 0x76, 0x6b, 0x00, 0xb5, 0xf1, 0xf3, 0x0e, 0x01, 0xad, 0xe5, 0x78, 0x2b, 0xb2, 0x28, 0x34, 0xe2, 0x4f, 0xc8, 0xad, 0xa0, 0x48, 0xa8, 0x4c, 0xf4, 0xf0, 0xc0, 0xe4, 0x28, 0xbd, 0x5c);
+export const fingerprint = Uint8Array.of(0x11, 0xdf, 0xbb, 0x63, 0x43, 0x9d, 0xf9, 0x0b, 0x77, 0x7f, 0x76, 0x20, 0x7e, 0xeb, 0x31, 0xd1, 0x5e, 0xbd, 0x8c, 0xd1, 0xe8, 0x26, 0x46, 0xbf, 0x68, 0x79, 0x2f, 0x59, 0xae, 0x78, 0xba, 0x90);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -7706,12 +7706,42 @@ const SetupLabel_WelcomeTitle: SetupLabel = Object.freeze({ tag: 0, name: "welco
 const SetupLabel_WindowTitle: SetupLabel = Object.freeze({ tag: 1, name: "windowTitle", text: "Crest Setup" });
 const SetupLabel_Steps: SetupLabel = Object.freeze({ tag: 2, name: "steps", text: "Setup steps" });
 const SetupLabel_Starting: SetupLabel = Object.freeze({ tag: 3, name: "starting", text: "Starting Crest" });
+const SetupLabel_Preview: SetupLabel = Object.freeze({ tag: 4, name: "preview", text: "Preview of Crest" });
+const SetupLabel_PreviewSpaceActions: SetupLabel = Object.freeze({ tag: 5, name: "previewSpaceActions", text: "Space Actions" });
+const SetupLabel_PreviewHideSidebar: SetupLabel = Object.freeze({ tag: 6, name: "previewHideSidebar", text: "Hide Sidebar" });
+const SetupLabel_NoSpaceToEdit: SetupLabel = Object.freeze({ tag: 7, name: "noSpaceToEdit", text: "No Space to Edit" });
+const SetupLabel_UntitledSpace: SetupLabel = Object.freeze({ tag: 8, name: "untitledSpace", text: "Untitled Space" });
+const SetupLabel_SpaceName: SetupLabel = Object.freeze({ tag: 9, name: "spaceName", text: "Name" });
+const SetupLabel_SpaceColors: SetupLabel = Object.freeze({ tag: 10, name: "spaceColors", text: "Colors" });
+const SetupLabel_SpaceIcon: SetupLabel = Object.freeze({ tag: 11, name: "spaceIcon", text: "Icon" });
+const SetupLabel_AddSubSpace: SetupLabel = Object.freeze({ tag: 12, name: "addSubSpace", text: "Add Sub-Space" });
+const SetupLabel_AddSubSpaceTo: SetupLabel = Object.freeze({ tag: 13, name: "addSubSpaceTo", text: "Add a Sub-Space to %@" });
+const SetupLabel_SubSpaceRow: SetupLabel = Object.freeze({ tag: 14, name: "subSpaceRow", text: "%@, Sub-Space" });
+const SetupLabel_SubSpacesExplained: SetupLabel = Object.freeze({ tag: 15, name: "subSpacesExplained", text: "A Sub-Space shares its Space’s sign-ins and history, with tabs and a look of its own." });
+const SetupLabel_NewSpace: SetupLabel = Object.freeze({ tag: 16, name: "newSpace", text: "New Space" });
+const SetupLabel_SearchWith: SetupLabel = Object.freeze({ tag: 17, name: "searchWith", text: "Search with" });
+const SetupLabel_Unexplained: SetupLabel = Object.freeze({ tag: 18, name: "unexplained", text: "Crest couldn’t complete that. Try again." });
 export const SetupLabel = Object.freeze({
     welcomeTitle: SetupLabel_WelcomeTitle,
     windowTitle: SetupLabel_WindowTitle,
     steps: SetupLabel_Steps,
     starting: SetupLabel_Starting,
-    all: [SetupLabel_WelcomeTitle, SetupLabel_WindowTitle, SetupLabel_Steps, SetupLabel_Starting] as readonly SetupLabel[],
+    preview: SetupLabel_Preview,
+    previewSpaceActions: SetupLabel_PreviewSpaceActions,
+    previewHideSidebar: SetupLabel_PreviewHideSidebar,
+    noSpaceToEdit: SetupLabel_NoSpaceToEdit,
+    untitledSpace: SetupLabel_UntitledSpace,
+    spaceName: SetupLabel_SpaceName,
+    spaceColors: SetupLabel_SpaceColors,
+    spaceIcon: SetupLabel_SpaceIcon,
+    addSubSpace: SetupLabel_AddSubSpace,
+    addSubSpaceTo: SetupLabel_AddSubSpaceTo,
+    subSpaceRow: SetupLabel_SubSpaceRow,
+    subSpacesExplained: SetupLabel_SubSpacesExplained,
+    newSpace: SetupLabel_NewSpace,
+    searchWith: SetupLabel_SearchWith,
+    unexplained: SetupLabel_Unexplained,
+    all: [SetupLabel_WelcomeTitle, SetupLabel_WindowTitle, SetupLabel_Steps, SetupLabel_Starting, SetupLabel_Preview, SetupLabel_PreviewSpaceActions, SetupLabel_PreviewHideSidebar, SetupLabel_NoSpaceToEdit, SetupLabel_UntitledSpace, SetupLabel_SpaceName, SetupLabel_SpaceColors, SetupLabel_SpaceIcon, SetupLabel_AddSubSpace, SetupLabel_AddSubSpaceTo, SetupLabel_SubSpaceRow, SetupLabel_SubSpacesExplained, SetupLabel_NewSpace, SetupLabel_SearchWith, SetupLabel_Unexplained] as readonly SetupLabel[],
     named(name: string | null | undefined): SetupLabel | undefined {
         return SetupLabel.all.find(member => member.name === name);
     },

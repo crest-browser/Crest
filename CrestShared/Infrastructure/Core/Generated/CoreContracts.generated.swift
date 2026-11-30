@@ -34795,8 +34795,71 @@ struct SetupLabel: Hashable, Sendable {
     static let windowTitle = SetupLabel(tag: 1, name: "windowTitle", text: LocalizedStringResource("Crest Setup"))
     static let steps = SetupLabel(tag: 2, name: "steps", text: LocalizedStringResource("Setup steps"))
     static let starting = SetupLabel(tag: 3, name: "starting", text: LocalizedStringResource("Starting Crest"))
+    static let preview = SetupLabel(tag: 4, name: "preview", text: LocalizedStringResource("Preview of Crest"))
+    static let previewSpaceActions = SetupLabel(
+        tag: 5,
+        name: "previewSpaceActions",
+        text: LocalizedStringResource("Space Actions")
+    )
+    static let previewHideSidebar = SetupLabel(
+        tag: 6,
+        name: "previewHideSidebar",
+        text: LocalizedStringResource("Hide Sidebar")
+    )
+    static let noSpaceToEdit = SetupLabel(
+        tag: 7,
+        name: "noSpaceToEdit",
+        text: LocalizedStringResource("No Space to Edit")
+    )
+    static let untitledSpace = SetupLabel(
+        tag: 8,
+        name: "untitledSpace",
+        text: LocalizedStringResource("Untitled Space")
+    )
+    static let spaceName = SetupLabel(tag: 9, name: "spaceName", text: LocalizedStringResource("Name"))
+    static let spaceColors = SetupLabel(tag: 10, name: "spaceColors", text: LocalizedStringResource("Colors"))
+    static let spaceIcon = SetupLabel(tag: 11, name: "spaceIcon", text: LocalizedStringResource("Icon"))
+    static let addSubSpace = SetupLabel(tag: 12, name: "addSubSpace", text: LocalizedStringResource("Add Sub-Space"))
+    static let addSubSpaceTo = SetupLabel(
+        tag: 13,
+        name: "addSubSpaceTo",
+        text: LocalizedStringResource("Add a Sub-Space to %@")
+    )
+    static let subSpaceRow = SetupLabel(tag: 14, name: "subSpaceRow", text: LocalizedStringResource("%@, Sub-Space"))
+    static let subSpacesExplained = SetupLabel(
+        tag: 15,
+        name: "subSpacesExplained",
+        text: LocalizedStringResource("A Sub-Space shares its Space’s sign-ins and history, with tabs and a look of its own.")
+    )
+    static let newSpace = SetupLabel(tag: 16, name: "newSpace", text: LocalizedStringResource("New Space"))
+    static let searchWith = SetupLabel(tag: 17, name: "searchWith", text: LocalizedStringResource("Search with"))
+    static let unexplained = SetupLabel(
+        tag: 18,
+        name: "unexplained",
+        text: LocalizedStringResource("Crest couldn’t complete that. Try again.")
+    )
 
-    static let all: [SetupLabel] = [welcomeTitle, windowTitle, steps, starting]
+    static let all: [SetupLabel] = [
+        welcomeTitle,
+        windowTitle,
+        steps,
+        starting,
+        preview,
+        previewSpaceActions,
+        previewHideSidebar,
+        noSpaceToEdit,
+        untitledSpace,
+        spaceName,
+        spaceColors,
+        spaceIcon,
+        addSubSpace,
+        addSubSpaceTo,
+        subSpaceRow,
+        subSpacesExplained,
+        newSpace,
+        searchWith,
+        unexplained
+    ]
 
     static func named(_ name: String?) -> SetupLabel? {
         all.first { $0.name == name }
