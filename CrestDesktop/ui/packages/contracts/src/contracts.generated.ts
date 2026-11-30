@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xce, 0x71, 0x8c, 0x6d, 0xae, 0x71, 0x17, 0x0c, 0xe3, 0x91, 0x7f, 0xe4, 0xa3, 0x6a, 0x2e, 0xdf, 0xe3, 0x42, 0xa6, 0x8b, 0x71, 0x9b, 0xa5, 0x58, 0x85, 0xfc, 0xd8, 0xe5, 0x54, 0xbd, 0x3a, 0x8b);
+export const fingerprint = Uint8Array.of(0xa8, 0x60, 0x4d, 0x43, 0x0f, 0xb0, 0xfe, 0x2f, 0xfd, 0xea, 0x85, 0x09, 0x81, 0x65, 0x86, 0x58, 0xfa, 0xbf, 0xc9, 0x0b, 0x0b, 0x1d, 0x85, 0x9f, 0x8f, 0xd1, 0x9c, 0x38, 0xd6, 0x87, 0xd7, 0xb6);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -21593,6 +21593,7 @@ export interface SettingsPageContent {
     readonly destination: SettingsDestination;
     readonly workspaceId: string;
     readonly systemFeatures: readonly OperatingSystemFeature[];
+    readonly windowId: string | null;
 }
 export function SettingsPageContent(fields: Omit<SettingsPageContent, "$kind">): SettingsPageContent {
     return { $kind: "SettingsPageContent", ...fields };
@@ -49215,7 +49216,8 @@ export function readSettingsPageContent(reader: WireReader): SettingsPageContent
     const destination = readSettingsDestination(reader);
     const workspaceId = reader.readGuid();
     const systemFeatures = reader.readList(() => readOperatingSystemFeature(reader));
-    return { $kind: "SettingsPageContent", destination, workspaceId, systemFeatures };
+    const windowId = (reader.readPresence() ? reader.readGuid() : null);
+    return { $kind: "SettingsPageContent", destination, workspaceId, systemFeatures, windowId };
 }
 export function writeSettingsPageContent(writer: WireWriter, value: SettingsPageContent): void {
     writeSettingsDestination(writer, value.destination);
@@ -49223,6 +49225,12 @@ export function writeSettingsPageContent(writer: WireWriter, value: SettingsPage
     writer.writeCount(value.systemFeatures.length);
     for (const systemFeaturesItem of value.systemFeatures) {
         writeOperatingSystemFeature(writer, systemFeaturesItem);
+    }
+    if (value.windowId !== null && value.windowId !== undefined) {
+        writer.writePresence(true);
+        writer.writeGuid(value.windowId);
+    } else {
+        writer.writePresence(false);
     }
 }
 

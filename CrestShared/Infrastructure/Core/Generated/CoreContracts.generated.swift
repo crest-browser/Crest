@@ -11406,6 +11406,7 @@ struct SettingsPageContent: Query, Equatable, Sendable {
     let destination: SettingsDestination
     let workspaceID: UUID
     let systemFeatures: [OperatingSystemFeature]
+    let windowID: UUID?
 }
 
 struct SettingsPageContentAnswer: Sendable {

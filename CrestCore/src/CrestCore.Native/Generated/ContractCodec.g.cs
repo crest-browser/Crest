@@ -12,7 +12,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// SHA-256 of the canonical contract schema.
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xce, 0x71, 0x8c, 0x6d, 0xae, 0x71, 0x17, 0x0c, 0xe3, 0x91, 0x7f, 0xe4, 0xa3, 0x6a, 0x2e, 0xdf, 0xe3, 0x42, 0xa6, 0x8b, 0x71, 0x9b, 0xa5, 0x58, 0x85, 0xfc, 0xd8, 0xe5, 0x54, 0xbd, 0x3a, 0x8b
+        0xa8, 0x60, 0x4d, 0x43, 0x0f, 0xb0, 0xfe, 0x2f, 0xfd, 0xea, 0x85, 0x09, 0x81, 0x65, 0x86, 0x58, 0xfa, 0xbf, 0xc9, 0x0b, 0x0b, 0x1d, 0x85, 0x9f, 0x8f, 0xd1, 0x9c, 0x38, 0xd6, 0x87, 0xd7, 0xb6
     ];
 
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
@@ -27970,7 +27970,8 @@ public static class ContractCodec {
         return new SettingsPageContent(
             ReadSettingsDestination(reader),
             reader.ReadGuid(),
-            reader.ReadList(() => ReadOperatingSystemFeature(reader)));
+            reader.ReadList(() => ReadOperatingSystemFeature(reader)),
+            reader.ReadPresence() ? (Guid?)reader.ReadGuid() : null);
     }
 
     public static void WriteSettingsPageContent(WireWriter writer, SettingsPageContent value) {
@@ -27981,6 +27982,12 @@ public static class ContractCodec {
         writer.WriteCount(value.SystemFeatures.Count);
         foreach (var itemSystemFeatures in value.SystemFeatures) {
             WriteOperatingSystemFeature(writer, itemSystemFeatures);
+        }
+        if (value.WindowId is { } presentWindowId) {
+            writer.WritePresence(true);
+            writer.WriteGuid(presentWindowId);
+        } else {
+            writer.WritePresence(false);
         }
     }
 

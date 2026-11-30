@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xce, 0x71, 0x8c, 0x6d, 0xae, 0x71, 0x17, 0x0c, 0xe3, 0x91, 0x7f, 0xe4, 0xa3, 0x6a, 0x2e, 0xdf, 0xe3, 0x42, 0xa6, 0x8b, 0x71, 0x9b, 0xa5, 0x58, 0x85, 0xfc, 0xd8, 0xe5, 0x54, 0xbd, 0x3a, 0x8b
+        0xa8, 0x60, 0x4d, 0x43, 0x0f, 0xb0, 0xfe, 0x2f, 0xfd, 0xea, 0x85, 0x09, 0x81, 0x65, 0x86, 0x58, 0xfa, 0xbf, 0xc9, 0x0b, 0x0b, 0x1d, 0x85, 0x9f, 0x8f, 0xd1, 0x9c, 0x38, 0xd6, 0x87, 0xd7, 0xb6
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -30574,7 +30574,14 @@ extension SettingsPageContent {
             let systemFeaturesElement = try OperatingSystemFeature(from: &reader)
             systemFeatures.append(systemFeaturesElement)
         }
-        self.init(destination: destination, workspaceID: workspaceID, systemFeatures: systemFeatures)
+        let windowID: UUID?
+        if try reader.readPresence() {
+            let windowIDValue = try reader.readUUID()
+            windowID = windowIDValue
+        } else {
+            windowID = nil
+        }
+        self.init(destination: destination, workspaceID: workspaceID, systemFeatures: systemFeatures, windowID: windowID)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -30583,6 +30590,12 @@ extension SettingsPageContent {
         writer.writeCount(systemFeatures.count)
         for element0 in systemFeatures {
             element0.encode(into: &writer)
+        }
+        if let present0 = windowID {
+            writer.writePresence(true)
+            writer.writeUUID(present0)
+        } else {
+            writer.writePresence(false)
         }
     }
 
