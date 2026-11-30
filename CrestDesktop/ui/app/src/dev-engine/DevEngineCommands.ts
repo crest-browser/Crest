@@ -12,6 +12,7 @@ import {
     type DropStagedLink,
     type EndExtensionInstall,
     type EngineCommand,
+    type EngineCommandPerformer,
     type EraseBrowsingData,
     type EraseProfileData,
     type EraseSiteData,
@@ -29,6 +30,7 @@ import {
     PageCreated,
     PageCreationFailed,
     type PauseEngineDownload,
+    performEngineCommand,
     type ReadSiteData,
     type RecoverPage,
     type RejectOfferedPage,
@@ -47,21 +49,6 @@ import type { RegisteredEngine } from "@crest/core-client";
 
 import type { DevEngine } from "./DevEngine";
 
-// #region Types
-
-type CommandOf<K extends EngineCommand["$kind"]> = Extract<EngineCommand, { $kind: K }>;
-
-/**
- * One method for each command the core issues an engine, named as the
- * command, so a command the core gains does not compile until the
- * development engine says what it does with it.
- */
-type EngineCommandAnswers = {
-    readonly [K in EngineCommand["$kind"]]: (command: CommandOf<K>, engine: RegisteredEngine) => void;
-};
-
-// #endregion
-
 /**
  * What the development engine does with each command the core issues it, and
  * what it reports back, as an engine binding must, so nothing the core waits
@@ -71,7 +58,7 @@ type EngineCommandAnswers = {
  * nothing left, a reading finds no sites, a page asked whether it may go
  * agrees, and the profile's extensions are none.
  */
-export class DevEngineCommands implements EngineCommandAnswers {
+export class DevEngineCommands implements EngineCommandPerformer<RegisteredEngine> {
     // #region Variables
 
     private readonly pages: DevEngine;
@@ -90,8 +77,7 @@ export class DevEngineCommands implements EngineCommandAnswers {
 
     /** Does what `command` asks, reporting to `engine`. */
     public perform(command: EngineCommand, engine: RegisteredEngine): void {
-        const answer = this[command.$kind] as (command: EngineCommand, engine: RegisteredEngine) => void;
-        answer.call(this, command, engine);
+        performEngineCommand(command, this, engine);
     }
 
     // #endregion
@@ -99,7 +85,7 @@ export class DevEngineCommands implements EngineCommandAnswers {
     // #region Actions - Pages
 
     /** The engine offers no pages: its frames may open none. */
-    public AdoptOfferedPage(command: AdoptOfferedPage, engine: RegisteredEngine): void {
+    public adoptOfferedPage(command: AdoptOfferedPage, engine: RegisteredEngine): void {
         void engine.report(PageCreationFailed({ pageId: command.pageId }));
     }
 
@@ -107,13 +93,13 @@ export class DevEngineCommands implements EngineCommandAnswers {
      * A page its owner let go. A frame keeps no history to hand back, so a
      * page the core unloaded comes back by loading its tab's address again.
      */
-    public ClosePage(command: ClosePage, engine: RegisteredEngine): void {
+    public closePage(command: ClosePage, engine: RegisteredEngine): void {
         this.pages.close(command.pageId);
         void engine.report(PageClosed({ pageId: command.pageId, restoreState: null }));
     }
 
     /** A frame for the page, which loads the address an earlier page of its tab kept, when it kept one. */
-    public CreatePage(command: CreatePage, engine: RegisteredEngine): void {
+    public createPage(command: CreatePage, engine: RegisteredEngine): void {
         const page = this.pages.open(command.pageId);
         void (async (): Promise<void> => {
             await engine.report(PageCreated({ pageId: command.pageId }));
@@ -122,41 +108,41 @@ export class DevEngineCommands implements EngineCommandAnswers {
     }
 
     /** A frame plays nothing in Picture in Picture. */
-    public ExitPictureInPicture(_command: ExitPictureInPicture, _engine: RegisteredEngine): void {}
+    public exitPictureInPicture(_command: ExitPictureInPicture, _engine: RegisteredEngine): void {}
 
     /** The engine keeps no history entries of a frame's, so going to one starts nothing. */
-    public GoToHistoryEntry(_command: GoToHistoryEntry, _engine: RegisteredEngine): void {}
+    public goToHistoryEntry(_command: GoToHistoryEntry, _engine: RegisteredEngine): void {}
 
-    public LoadPage(command: LoadPage, engine: RegisteredEngine): void {
+    public loadPage(command: LoadPage, engine: RegisteredEngine): void {
         const page = this.pages.pages.get(command.pageId);
         if (page) void this.pages.load(page, command.url, engine);
     }
 
     /** A frame's renderer never stops on its own, but a page asked to recover loads its address again. */
-    public RecoverPage(command: RecoverPage, engine: RegisteredEngine): void {
+    public recoverPage(command: RecoverPage, engine: RegisteredEngine): void {
         const page = this.pages.pages.get(command.pageId);
         if (page?.url) void this.pages.load(page, page.url, engine);
     }
 
     /** No page was offered, so there is nothing to close. */
-    public RejectOfferedPage(_command: RejectOfferedPage, _engine: RegisteredEngine): void {}
+    public rejectOfferedPage(_command: RejectOfferedPage, _engine: RegisteredEngine): void {}
 
     // #endregion
 
     // #region Actions - Tab Groups
 
     /** Frames keep no tab groups; the binding reports nothing of what it changes. */
-    public GroupPages(_command: GroupPages, _engine: RegisteredEngine): void {}
+    public groupPages(_command: GroupPages, _engine: RegisteredEngine): void {}
 
     // #endregion
 
     // #region Actions - Navigation
 
     /** The engine staged no link, so there is none to forget. */
-    public DropStagedLink(_command: DropStagedLink, _engine: RegisteredEngine): void {}
+    public dropStagedLink(_command: DropStagedLink, _engine: RegisteredEngine): void {}
 
     /** The engine staged no link, so the one named no longer applies. */
-    public StageNavigation(command: StageNavigation, engine: RegisteredEngine): void {
+    public stageNavigation(command: StageNavigation, engine: RegisteredEngine): void {
         void engine.report(StagedLinkUnavailable({ pageId: command.pageId }));
     }
 
@@ -165,33 +151,33 @@ export class DevEngineCommands implements EngineCommandAnswers {
     // #region Actions - Prompts
 
     /** A sandboxed frame may not ask the person to stay, so every page may go. */
-    public CheckBeforeUnload(command: CheckBeforeUnload, engine: RegisteredEngine): void {
+    public checkBeforeUnload(command: CheckBeforeUnload, engine: RegisteredEngine): void {
         void engine.report(BeforeUnloadAnswered({ pageId: command.pageId, proceeds: true }));
     }
 
     /** The engine raises no sign-in requests. */
-    public SettleAuthentication(_command: SettleAuthentication, _engine: RegisteredEngine): void {}
+    public settleAuthentication(_command: SettleAuthentication, _engine: RegisteredEngine): void {}
 
     /** The engine raises no extension installs. */
-    public SettleExtensionInstall(_command: SettleExtensionInstall, _engine: RegisteredEngine): void {}
+    public settleExtensionInstall(_command: SettleExtensionInstall, _engine: RegisteredEngine): void {}
 
     /** A sandboxed frame may ask for no permission. */
-    public SettlePermission(_command: SettlePermission, _engine: RegisteredEngine): void {}
+    public settlePermission(_command: SettlePermission, _engine: RegisteredEngine): void {}
 
     /** A sandboxed frame may open no dialog. */
-    public SettleScriptDialog(_command: SettleScriptDialog, _engine: RegisteredEngine): void {}
+    public settleScriptDialog(_command: SettleScriptDialog, _engine: RegisteredEngine): void {}
 
     // #endregion
 
     // #region Actions - Extensions
 
     /** The profile's extensions changed, which leaves them none. */
-    public ChangeEngineExtension(command: ChangeEngineExtension, engine: RegisteredEngine): void {
+    public changeEngineExtension(command: ChangeEngineExtension, engine: RegisteredEngine): void {
         void engine.report(ExtensionsListed({ profileId: command.profileId, extensions: [] }));
     }
 
     /** The engine downloads no extension package. */
-    public DownloadExtension(command: DownloadExtension, engine: RegisteredEngine): void {
+    public downloadExtension(command: DownloadExtension, engine: RegisteredEngine): void {
         void engine.report(
             ExtensionInstallFailed({
                 installId: command.installId,
@@ -202,10 +188,10 @@ export class DevEngineCommands implements EngineCommandAnswers {
     }
 
     /** No install runs, so there is nothing to end. */
-    public EndExtensionInstall(_command: EndExtensionInstall, _engine: RegisteredEngine): void {}
+    public endExtensionInstall(_command: EndExtensionInstall, _engine: RegisteredEngine): void {}
 
     /** The engine installs no extension package. */
-    public InstallExtensionPackage(command: InstallExtensionPackage, engine: RegisteredEngine): void {
+    public installExtensionPackage(command: InstallExtensionPackage, engine: RegisteredEngine): void {
         void engine.report(
             ExtensionInstallFailed({
                 installId: command.installId,
@@ -216,12 +202,12 @@ export class DevEngineCommands implements EngineCommandAnswers {
     }
 
     /** Every profile has no extensions installed. */
-    public ListEngineExtensions(command: ListEngineExtensions, engine: RegisteredEngine): void {
+    public listEngineExtensions(command: ListEngineExtensions, engine: RegisteredEngine): void {
         void engine.report(ExtensionsListed({ profileId: command.profileId, extensions: [] }));
     }
 
     /** The profile pins no extensions, which a move leaves as they were. */
-    public MoveEngineExtensionPin(command: MoveEngineExtensionPin, engine: RegisteredEngine): void {
+    public moveEngineExtensionPin(command: MoveEngineExtensionPin, engine: RegisteredEngine): void {
         void engine.report(ExtensionsListed({ profileId: command.profileId, extensions: [] }));
     }
 
@@ -230,40 +216,40 @@ export class DevEngineCommands implements EngineCommandAnswers {
     // #region Actions - Downloads
 
     /** A sandboxed frame downloads nothing, so no download is named. */
-    public ApproveEngineDownload(_command: ApproveEngineDownload, _engine: RegisteredEngine): void {}
+    public approveEngineDownload(_command: ApproveEngineDownload, _engine: RegisteredEngine): void {}
 
-    public CancelEngineDownload(_command: CancelEngineDownload, _engine: RegisteredEngine): void {}
+    public cancelEngineDownload(_command: CancelEngineDownload, _engine: RegisteredEngine): void {}
 
-    public PauseEngineDownload(_command: PauseEngineDownload, _engine: RegisteredEngine): void {}
+    public pauseEngineDownload(_command: PauseEngineDownload, _engine: RegisteredEngine): void {}
 
-    public RemoveEngineDownload(_command: RemoveEngineDownload, _engine: RegisteredEngine): void {}
+    public removeEngineDownload(_command: RemoveEngineDownload, _engine: RegisteredEngine): void {}
 
-    public ResumeEngineDownload(_command: ResumeEngineDownload, _engine: RegisteredEngine): void {}
+    public resumeEngineDownload(_command: ResumeEngineDownload, _engine: RegisteredEngine): void {}
 
-    public SettleDownloadDestination(_command: SettleDownloadDestination, _engine: RegisteredEngine): void {}
+    public settleDownloadDestination(_command: SettleDownloadDestination, _engine: RegisteredEngine): void {}
 
     // #endregion
 
     // #region Actions - Website Data
 
     /** The engine keeps nothing of a profile's own, so nothing is left. */
-    public EraseBrowsingData(command: EraseBrowsingData, engine: RegisteredEngine): void {
+    public eraseBrowsingData(command: EraseBrowsingData, engine: RegisteredEngine): void {
         if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.eraseBrowsing(command, engine);
         void engine.report(DataErased({ erasureId: command.erasureId, erased: true }));
     }
 
     /** The engine keeps nothing of a profile's own, so nothing is left; this is what finishes a Space's deletion. */
-    public EraseProfileData(command: EraseProfileData, engine: RegisteredEngine): void {
+    public eraseProfileData(command: EraseProfileData, engine: RegisteredEngine): void {
         void engine.report(DataErased({ erasureId: command.erasureId, erased: true }));
     }
 
-    public EraseSiteData(command: EraseSiteData, engine: RegisteredEngine): void {
+    public eraseSiteData(command: EraseSiteData, engine: RegisteredEngine): void {
         if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.eraseSites(command, engine);
         void engine.report(DataErased({ erasureId: command.erasureId, erased: true }));
     }
 
     /** No site keeps data the engine holds, unless a snapshot session asked it to keep some. */
-    public ReadSiteData(command: ReadSiteData, engine: RegisteredEngine): void {
+    public readSiteData(command: ReadSiteData, engine: RegisteredEngine): void {
         if (this.pages.websiteDataSnapshot) return this.pages.websiteDataSnapshot.read(command, engine);
         void engine.report(SiteDataRead({ readingId: command.readingId, sites: [], read: true }));
     }
