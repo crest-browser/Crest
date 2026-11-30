@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "settings-header-follows-app-icon",
+    "development": "windows-space-lock-verifies-first",
     "nightly": "windows-camera-microphone-allow"
   }
 }
