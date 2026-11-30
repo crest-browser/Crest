@@ -6846,12 +6846,6 @@ struct ForgetEngineRule: Intent, Equatable, Sendable {
     let origin: SiteOrigin
 }
 
-struct ForgetPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
-    let windowID: UUID
-    let row: PaletteRow.Seed
-    let spaceID: UUID?
-}
-
 struct ForgetPalettePick: Intent, Equatable, Sendable {
     let origin: PaletteOrigin
     let destination: PaletteDestination?
@@ -7773,6 +7767,13 @@ struct LocalDocumentPlacement: Equatable, Sendable {
     let windowID: UUID?
     let spaceID: UUID?
     let opensWindow: Bool
+}
+
+struct LocalizedPaletteMatches: Query, Equatable, Sendable {
+    typealias Answer = PaletteFrame
+
+    let match: PaletteMatches
+    let aliases: PaletteTextAliases
 }
 
 struct LockAllSpaces: Intent, SpaceAccessIntent, Equatable, Sendable {
@@ -8973,21 +8974,11 @@ struct PaletteAddressTarget: Equatable, Sendable {
     let httpFallback: String?
 }
 
-struct PaletteAnswer: Equatable, Sendable {
-    let groups: [PaletteGroup]
-    let completion: AddressCompletion?
-    let suggestionAddress: String?
-    let offeredSearch: SearchOffer?
-    let offeredScope: PaletteScope?
-    let matchingProviders: [SearchProvider]
-    let entry: PaletteEntry?
-}
-
 struct PaletteArchiveTarget: Equatable, Sendable {
     let tabID: UUID
 }
 
-struct PaletteCommand: Equatable, Sendable {
+struct PaletteCommandAlias: Equatable, Sendable {
     var command: ShortcutCommand
     var title: String
     var sectionTitle: String
@@ -9015,12 +9006,6 @@ struct PaletteEdit: Equatable, Sendable {
     let palette: SpacePalette
 }
 
-struct PaletteEntry: Equatable, Sendable {
-    let provider: SearchProvider?
-    let scope: PaletteScope?
-    let text: String
-}
-
 struct PaletteFieldText: Equatable, Sendable {
     let placeholder: String
     let leaveSearchTitle: String?
@@ -9039,11 +9024,6 @@ struct PaletteFrame: Equatable, Sendable {
 
 struct PaletteGradients: Equatable, Sendable {
     var slots: [BrandGradient]
-}
-
-struct PaletteGroup: Equatable, Sendable {
-    let section: PaletteSection
-    let rows: [PaletteRow]
 }
 
 struct PaletteHistoryUnavailable: Equatable, Sendable {
@@ -9207,45 +9187,6 @@ struct PaletteRow: Equatable, Sendable {
     let reason: PaletteReason?
     let iconTabIDs: [UUID]
     let httpFallback: String?
-
-    /// The fields of a `PaletteRow` alone, as a platform builds one to send. The
-    /// core resolves the rest when it reads it.
-    struct Seed: Equatable, Sendable {
-        var kind: PaletteRowKind
-        var title: String
-        var subtitle: String
-        var symbol: String
-        var subjectID: UUID?
-        var tabID: UUID?
-        var address: String?
-        var command: ShortcutCommand?
-        var provider: SearchProvider.Seed?
-        var settingsPage: String?
-        var scope: PaletteScope?
-        var reason: PaletteReason?
-        var iconTabIDs: [UUID]
-        var httpFallback: String?
-    }
-
-    /// The record's fields alone, as a platform sends it back.
-    var seed: Seed {
-        Seed(
-            kind: kind,
-            title: title,
-            subtitle: subtitle,
-            symbol: symbol,
-            subjectID: subjectID,
-            tabID: tabID,
-            address: address,
-            command: command,
-            provider: provider?.seed,
-            settingsPage: settingsPage,
-            scope: scope,
-            reason: reason,
-            iconTabIDs: iconTabIDs,
-            httpFallback: httpFallback
-        )
-    }
 }
 
 struct PaletteScopeFilter: Equatable, Sendable {
@@ -9273,15 +9214,15 @@ struct PaletteSectionOrder: Query, Equatable, Sendable {
     let preferences: PalettePreferences
 }
 
+struct PaletteSettingsAlias: Equatable, Sendable {
+    var destination: SettingsDestination
+    var title: String
+    var terms: String
+}
+
 struct PaletteSettingsMove: Equatable, Sendable {
     let destination: SettingsDestination
     let remember: RememberPalettePick?
-}
-
-struct PaletteSettingsPage: Equatable, Sendable {
-    var name: String
-    var title: String
-    var terms: String
 }
 
 struct PaletteSourceChanged: Equatable, Sendable {
@@ -9303,21 +9244,6 @@ struct PaletteSpaceTarget: Equatable, Sendable {
     let spaceID: UUID
 }
 
-struct PaletteSuggestions: Query, Equatable, Sendable {
-    typealias Answer = PaletteAnswer
-
-    let windowID: UUID
-    let text: String
-    let commands: [PaletteCommand]
-    let settingsPages: [PaletteSettingsPage]
-    let remote: [String]
-    let provider: SearchProvider.Seed?
-    let scope: PaletteScope?
-    let allowsCompletion: Bool
-    let pasteboard: String?
-    let spaceID: UUID?
-}
-
 struct PaletteTabChoices: Equatable, Sendable {
     let withCompletion: PaletteMove
     let withoutCompletion: PaletteMove
@@ -9326,6 +9252,11 @@ struct PaletteTabChoices: Equatable, Sendable {
 
 struct PaletteTabTarget: Equatable, Sendable {
     let tabID: UUID
+}
+
+struct PaletteTextAliases: Equatable, Sendable {
+    var commands: [PaletteCommandAlias]
+    var settings: [PaletteSettingsAlias]
 }
 
 struct PaletteTilePaint: Equatable, Sendable {
@@ -9920,13 +9851,6 @@ struct RecordDownloadTransfer: Intent, DownloadIntent, Equatable, Sendable {
     let progress: Double
 }
 
-struct RecordPaletteChoice: Intent, PaletteIntent, Equatable, Sendable {
-    let windowID: UUID
-    let text: String
-    let row: PaletteRow.Seed
-    let spaceID: UUID?
-}
-
 struct RecordsToUpload: Query, Equatable, Sendable {
     typealias Answer = UploadBatch
 
@@ -10430,11 +10354,6 @@ struct SearchLocaleCode: Equatable, Sendable {
     let code: String
     let locale: String
     let alsoServes: [String]
-}
-
-struct SearchOffer: Equatable, Sendable {
-    let provider: SearchProvider
-    let beatsCompletion: Bool
 }
 
 struct SearchOptionSetting: Equatable, Sendable {
@@ -29060,107 +28979,6 @@ struct PageZoomStep: Hashable, Sendable {
     }
 }
 
-/// The members of the core's `PaletteActivation`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `project`.
-struct PaletteActivation: Hashable, Sendable {
-    let tag: Int
-    var name: String { facts.name }
-    var closesPalette: Bool { facts.closesPalette }
-    var opensWhereKeysChoose: Bool { facts.opensWhereKeysChoose }
-    private let facts: Facts
-
-    private init(tag: Int, name: String, closesPalette: Bool, opensWhereKeysChoose: Bool) {
-        self.tag = tag
-        facts = Facts(name: name, closesPalette: closesPalette, opensWhereKeysChoose: opensWhereKeysChoose)
-    }
-
-    static let switchesToTab = PaletteActivation(
-        tag: 0,
-        name: "switchesToTab",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let opensAddress = PaletteActivation(
-        tag: 1,
-        name: "opensAddress",
-        closesPalette: true,
-        opensWhereKeysChoose: true
-    )
-    static let searches = PaletteActivation(tag: 2, name: "searches", closesPalette: true, opensWhereKeysChoose: true)
-    static let runsCommand = PaletteActivation(
-        tag: 3,
-        name: "runsCommand",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let opensSettingsPage = PaletteActivation(
-        tag: 4,
-        name: "opensSettingsPage",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let showsSpace = PaletteActivation(
-        tag: 5,
-        name: "showsSpace",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let reopensArchivedTab = PaletteActivation(
-        tag: 6,
-        name: "reopensArchivedTab",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let copiesAnswer = PaletteActivation(
-        tag: 7,
-        name: "copiesAnswer",
-        closesPalette: true,
-        opensWhereKeysChoose: false
-    )
-    static let entersScope = PaletteActivation(
-        tag: 8,
-        name: "entersScope",
-        closesPalette: false,
-        opensWhereKeysChoose: false
-    )
-
-    static let all: [PaletteActivation] = [
-        switchesToTab,
-        opensAddress,
-        searches,
-        runsCommand,
-        opensSettingsPage,
-        showsSpace,
-        reopensArchivedTab,
-        copiesAnswer,
-        entersScope
-    ]
-
-    static func named(_ name: String?) -> PaletteActivation? {
-        all.first { $0.name == name }
-    }
-
-    static func == (lhs: PaletteActivation, rhs: PaletteActivation) -> Bool {
-        lhs.tag == rhs.tag
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(tag)
-    }
-
-    private final class Facts: Sendable {
-        let name: String
-        let closesPalette: Bool
-        let opensWhereKeysChoose: Bool
-
-        init(name: String, closesPalette: Bool, opensWhereKeysChoose: Bool) {
-            self.name = name
-            self.closesPalette = closesPalette
-            self.opensWhereKeysChoose = opensWhereKeysChoose
-        }
-    }
-}
-
 /// The members of the core's `PaletteDestinationKind`. A member's wire tag is its index in `all`.
 struct PaletteDestinationKind: Hashable, Sendable {
     let tag: Int
@@ -29490,8 +29308,6 @@ struct PaletteRowKind: Hashable, Sendable {
     var action: LocalizedStringResource? { facts.action }
     var label: LocalizedStringResource { facts.label }
     var isPrimary: Bool { facts.isPrimary }
-    var activation: PaletteActivation { facts.activation }
-    var forgetsFromHistory: Bool { facts.forgetsFromHistory }
     private let facts: Facts
 
     private init(
@@ -29500,20 +29316,10 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: String,
         action: LocalizedStringResource?,
         label: LocalizedStringResource,
-        isPrimary: Bool,
-        activation: PaletteActivation,
-        forgetsFromHistory: Bool
+        isPrimary: Bool
     ) {
         self.tag = tag
-        facts = Facts(
-            name: name,
-            symbol: symbol,
-            action: action,
-            label: label,
-            isPrimary: isPrimary,
-            activation: activation,
-            forgetsFromHistory: forgetsFromHistory
-        )
+        facts = Facts(name: name, symbol: symbol, action: action, label: label, isPrimary: isPrimary)
     }
 
     static let openAddress = PaletteRowKind(
@@ -29522,9 +29328,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "globe",
         action: nil,
         label: LocalizedStringResource("Website"),
-        isPrimary: true,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let search = PaletteRowKind(
         tag: 1,
@@ -29532,9 +29336,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "magnifyingglass",
         action: nil,
         label: LocalizedStringResource("Search"),
-        isPrimary: true,
-        activation: PaletteActivation.searches,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let searchSuggestion = PaletteRowKind(
         tag: 2,
@@ -29542,9 +29344,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "magnifyingglass",
         action: LocalizedStringResource("Search"),
         label: LocalizedStringResource("Suggestion"),
-        isPrimary: false,
-        activation: PaletteActivation.searches,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let tab = PaletteRowKind(
         tag: 3,
@@ -29552,9 +29352,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "rectangle.stack.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Open Tab"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let pinnedTab = PaletteRowKind(
         tag: 4,
@@ -29562,9 +29360,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "pin.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Pinned"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let savedTab = PaletteRowKind(
         tag: 5,
@@ -29572,9 +29368,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "bookmark.fill",
         action: LocalizedStringResource("Switch to Tab"),
         label: LocalizedStringResource("Saved"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let folder = PaletteRowKind(
         tag: 6,
@@ -29582,9 +29376,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "folder",
         action: LocalizedStringResource("Open First Tab"),
         label: LocalizedStringResource("Folder"),
-        isPrimary: false,
-        activation: PaletteActivation.switchesToTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let command = PaletteRowKind(
         tag: 7,
@@ -29592,9 +29384,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "command",
         action: nil,
         label: LocalizedStringResource("Action"),
-        isPrimary: false,
-        activation: PaletteActivation.runsCommand,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let history = PaletteRowKind(
         tag: 8,
@@ -29602,9 +29392,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "clock",
         action: LocalizedStringResource("Open"),
         label: LocalizedStringResource("History"),
-        isPrimary: false,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: true
+        isPrimary: false
     )
     static let space = PaletteRowKind(
         tag: 9,
@@ -29612,9 +29400,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "square.stack",
         action: LocalizedStringResource("Switch to Space"),
         label: LocalizedStringResource("Space"),
-        isPrimary: false,
-        activation: PaletteActivation.showsSpace,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let archivedTab = PaletteRowKind(
         tag: 10,
@@ -29622,9 +29408,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "archivebox",
         action: LocalizedStringResource("Reopen"),
         label: LocalizedStringResource("Archived"),
-        isPrimary: false,
-        activation: PaletteActivation.reopensArchivedTab,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let settingsPage = PaletteRowKind(
         tag: 11,
@@ -29632,9 +29416,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "gearshape",
         action: LocalizedStringResource("Open Settings"),
         label: LocalizedStringResource("Settings"),
-        isPrimary: false,
-        activation: PaletteActivation.opensSettingsPage,
-        forgetsFromHistory: false
+        isPrimary: false
     )
     static let calculation = PaletteRowKind(
         tag: 12,
@@ -29642,9 +29424,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "equal",
         action: LocalizedStringResource("Copy"),
         label: LocalizedStringResource("Calculator"),
-        isPrimary: true,
-        activation: PaletteActivation.copiesAnswer,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let pasteAndGo = PaletteRowKind(
         tag: 13,
@@ -29652,9 +29432,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "doc.on.clipboard",
         action: nil,
         label: LocalizedStringResource("Clipboard"),
-        isPrimary: true,
-        activation: PaletteActivation.opensAddress,
-        forgetsFromHistory: false
+        isPrimary: true
     )
     static let scope = PaletteRowKind(
         tag: 14,
@@ -29662,9 +29440,7 @@ struct PaletteRowKind: Hashable, Sendable {
         symbol: "line.3.horizontal.decrease",
         action: LocalizedStringResource("Search"),
         label: LocalizedStringResource("Scope"),
-        isPrimary: false,
-        activation: PaletteActivation.entersScope,
-        forgetsFromHistory: false
+        isPrimary: false
     )
 
     static let all: [PaletteRowKind] = [
@@ -29703,25 +29479,19 @@ struct PaletteRowKind: Hashable, Sendable {
         let action: LocalizedStringResource?
         let label: LocalizedStringResource
         let isPrimary: Bool
-        let activation: PaletteActivation
-        let forgetsFromHistory: Bool
 
         init(
             name: String,
             symbol: String,
             action: LocalizedStringResource?,
             label: LocalizedStringResource,
-            isPrimary: Bool,
-            activation: PaletteActivation,
-            forgetsFromHistory: Bool
+            isPrimary: Bool
         ) {
             self.name = name
             self.symbol = symbol
             self.action = action
             self.label = label
             self.isPrimary = isPrimary
-            self.activation = activation
-            self.forgetsFromHistory = forgetsFromHistory
         }
     }
 }
