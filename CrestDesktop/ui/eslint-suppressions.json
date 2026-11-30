@@ -28,31 +28,6 @@
       "count": 1
     }
   },
-  "app/src/settings/AngleKnob.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 4
-    },
-    "crest/thin-component": {
-      "count": 7
-    }
-  },
-  "app/src/settings/ColorSlider.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 4
-    },
-    "crest/thin-component": {
-      "count": 8
-    }
-  },
   "app/src/settings/CrestStudio/CrestEmblem.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 3

@@ -9,10 +9,12 @@
     import { presence, reducesMotion } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
+    import { BrightnessSliderValue } from "./BrightnessSliderValue.svelte";
     import { ColorFillDraft } from "./ColorFillDraft.svelte";
     import ColorSlider from "./ColorSlider.svelte";
     import ColorWheel from "./ColorWheel.svelte";
     import type { EditedFill } from "./SpaceAppearance/EditedFill";
+    import { TextureSliderValue } from "./TextureSliderValue.svelte";
 
     /**
      * CrestColorPopover's content: the color wheel with a handle for each of
@@ -41,7 +43,11 @@
     );
     const reduced = $derived(reducesMotion());
     const selectionMotion = $derived(reduced ? { duration: 0 } : tokens.selection);
-    const firstColor = $derived(draft.fill.colors[0]);
+    const brightness = new BrightnessSliderValue(draft);
+    const texture = new TextureSliderValue(
+        draft,
+        untrack(() => well),
+    );
 </script>
 
 <div class="color-popover-content">
@@ -76,7 +82,7 @@
                     in:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
                     out:presence={{ pose: { opacity: 0, scale: entranceScale }, timing: selectionMotion }}
                 >
-                    <AngleKnob degrees={draft.fill.degrees} onChange={(degrees) => draft.turn(degrees)} />
+                    <AngleKnob {draft} />
                 </div>
             {/if}
             {#if draft.isGradient}
@@ -100,22 +106,9 @@
             {/if}
         </div>
     </div>
-    <ColorSlider
-        title="Brightness"
-        value={draft.chosen.lightness}
-        track={draft.brightnessTrack}
-        thumb={draft.chosenColor}
-        onChange={(lightness) => draft.brighten(lightness)}
-    />
+    <ColorSlider input={brightness} />
     {#if well.texture !== null}
-        <ColorSlider
-            title="Texture"
-            value={well.texture ?? 0}
-            track={[firstColor, firstColor]}
-            thumb={firstColor}
-            showsGrain
-            onChange={(textureStrength) => well.changeTexture(textureStrength)}
-        />
+        <ColorSlider input={texture} />
     {/if}
     <div class="color-spectrum" role="group" aria-label="Spectrum">
         {#each SpectrumHue.all as hue (hue.name)}

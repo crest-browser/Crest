@@ -1,105 +1,38 @@
 <script lang="ts">
-    import type { BrandColor } from "@crest/contracts";
+    import { untrack } from "svelte";
 
-    import { css } from "../branding";
     import { Grain } from "../shell/SpaceBanner";
-    import { metrics } from "./color-popover";
+    import { ColorSliderModel } from "./ColorSliderModel.svelte";
+    import type { ColorSliderValue } from "./ColorSliderValue";
 
-    /**
-     * CrestColorSlider: a track of the colors it runs through, set into the
-     * popover, under a thumb wearing the color it stands at. Pressing anywhere
-     * on the track moves the thumb there and drags it on.
-     */
-    let {
-        title,
-        value,
-        track,
-        thumb,
-        showsGrain = false,
-        onChange,
-    }: {
-        title: string;
-        value: number;
-        track: readonly BrandColor[];
-        thumb: BrandColor;
-        showsGrain?: boolean;
-        onChange: (value: number) => void;
-    } = $props();
+    let { input }: { input: ColorSliderValue } = $props();
 
-    let box: HTMLDivElement | undefined = $state();
-    let width = $state(296);
-    let dragging: number | null = null;
-    let lifted = $state(false);
-    $effect(() => {
-        const element = box;
-        if (!element) return;
-        const observer = new ResizeObserver(() => (width = element.offsetWidth));
-        observer.observe(element);
-        width = element.offsetWidth;
-        return () => observer.disconnect();
-    });
-    const inset = metrics.sliderThumb / 2;
-    const span = $derived(Math.max(width - 2 * inset, 1));
-    const valueAt = (event: PointerEvent) => {
-        const bounds = box!.getBoundingClientRect();
-        return Math.min(Math.max((event.clientX - bounds.left - inset) / span, 0), 1);
-    };
-    const key = (event: KeyboardEvent) => {
-        const by =
-            event.key === "ArrowRight" || event.key === "ArrowUp"
-                ? 0.05
-                : event.key === "ArrowLeft" || event.key === "ArrowDown"
-                  ? -0.05
-                  : 0;
-        if (by === 0) return;
-        event.preventDefault();
-        onChange(Math.min(Math.max(value + by, 0), 1));
-    };
-    const gradient = $derived(`linear-gradient(to right, ${track.map((color) => css(color)).join(", ")})`);
+    const slider = new ColorSliderModel(untrack(() => input));
 </script>
 
 <div
-    bind:this={box}
+    bind:this={slider.element}
     class="color-slider"
     role="slider"
     tabindex={0}
-    aria-label={title}
-    {title}
+    aria-label={input.title}
+    title={input.title}
     aria-valuemin={0}
     aria-valuemax={100}
-    aria-valuenow={Math.round(value * 100)}
-    aria-valuetext={`${Math.round(value * 100)}%`}
-    onkeydown={key}
-    onpointerdown={(event) => {
-        if (event.button !== 0) return;
-        event.currentTarget.setPointerCapture(event.pointerId);
-        dragging = event.pointerId;
-        lifted = true;
-        onChange(valueAt(event));
-    }}
-    onpointermove={(event) => {
-        if (dragging === event.pointerId) onChange(valueAt(event));
-    }}
-    onpointerup={(event) => {
-        if (dragging !== event.pointerId) return;
-        dragging = null;
-        lifted = false;
-    }}
-    onpointercancel={() => {
-        dragging = null;
-        lifted = false;
-    }}
+    aria-valuenow={slider.percent}
+    aria-valuetext={`${slider.percent}%`}
+    onkeydown={(event) => slider.key(event)}
+    onpointerdown={(event) => slider.press(event)}
+    onpointermove={(event) => slider.drag(event)}
+    onpointerup={(event) => slider.release(event)}
+    onpointercancel={() => slider.cancel()}
 >
-    <span class="color-slider-track color-inset slim" style:background={gradient}>
-        {#if showsGrain}
+    <span class="color-slider-track color-inset slim" style:background={slider.gradient}>
+        {#if input.showsGrain}
             <span class="color-slider-grain">
-                <Grain {width} height={14} opacity={0.38} />
+                <Grain width={slider.width} height={14} opacity={0.38} />
             </span>
         {/if}
     </span>
-    <span
-        class={`color-slider-thumb${lifted ? " held" : ""}`}
-        style:left="{inset + Math.min(Math.max(value, 0), 1) * span}px"
-        style:background={css(thumb)}
-    ></span>
+    <span class={slider.thumbClass} style:left="{slider.thumbLeft}px" style:background={slider.thumbColor}></span>
 </div>
