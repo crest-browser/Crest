@@ -56,6 +56,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     // #region Variables
 
     private readonly parts: WindowParts;
+    private readonly session: Session;
 
     // #endregion
 
@@ -63,6 +64,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
 
     public constructor(session: Session, parts: WindowParts) {
         this.parts = parts;
+        this.session = session;
         $effect(() => session.core.state.platformActions.attach(session.windowId, this, new DocumentFocus()));
     }
 
@@ -420,7 +422,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public confirmRemoveExtension(action: Actions.ConfirmRemoveExtension): void {
-        this.parts.extensions.askRemoval(action.spaceId, action.extensionId);
+        this.parts.extensions.askRemoval(this.session, action.spaceId, action.extensionId);
     }
 
     public refreshExtensionActions(_action: Actions.RefreshExtensionActions): void {

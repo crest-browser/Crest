@@ -148,7 +148,7 @@ export class ExtensionTabModel {
 
     /** Asks before removing the extension from the Space. */
     public remove(extensionId: string): void {
-        extensions.askRemoval(this.space.id, extensionId);
+        extensions.askRemoval(this.session, this.space.id, extensionId);
     }
 
     // #endregion

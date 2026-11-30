@@ -22,6 +22,7 @@ import {
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
 import type { Session } from "./boot";
+import { ExtensionRemovalRequest } from "./ExtensionRemovalRequest";
 import { failureNotice, notices } from "./notices";
 import { Listeners } from "./reactive";
 
@@ -124,8 +125,7 @@ export class ExtensionStore implements ExtensionPresentations {
     public StoreRemovalRequested(session: Session, request: StoreRemovalRequested): void {
         const page = session.core.state.pages.get(request.pageId);
         if (page?.workspaceId !== session.workspaceId) return;
-        this.removal = { spaceId: page.spaceId, extensionId: request.extensionId, pageId: request.pageId };
-        this.changed();
+        this.askRemoval(session, page.spaceId, request.extensionId, request.pageId);
     }
 
     /** Updates the active review with the amount of its package received. */
@@ -213,9 +213,8 @@ export class ExtensionStore implements ExtensionPresentations {
     // #region Actions - Registry
 
     /** Asks whether to remove an extension from a Space, as its menu's Remove does. */
-    public askRemoval(spaceId: string, extensionId: string) {
-        this.removal = { spaceId, extensionId, pageId: null };
-        this.changed();
+    public askRemoval(session: Session, spaceId: string, extensionId: string, pageId: string | null = null): void {
+        void new ExtensionRemovalRequest(session, { spaceId, extensionId, pageId }, this).ask();
     }
 
     /** Lists every extension again after a change this window made, such as a pin. */

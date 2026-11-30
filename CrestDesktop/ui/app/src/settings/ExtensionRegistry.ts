@@ -1,6 +1,8 @@
 import {
+    EngineKind,
     ExtensionIcons,
     type InstalledExtension,
+    ListExtensions,
     messageOfRejection,
     type SpaceState,
     ToastNotice,
@@ -8,7 +10,6 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../boot";
-import { extensions } from "../extensions";
 
 /** A profile's artwork and the refusal, if any, read before Extensions is presented. */
 interface PreparedRegistry {
@@ -97,7 +98,7 @@ export class ExtensionRegistry {
             accept();
         });
         try {
-            await extensions.list(this.session, space.id);
+            await this.session.core.send(ListExtensions({ spaceId: space.id, engine: EngineKind.chromium }));
             return await reported;
         } finally {
             stop?.();
