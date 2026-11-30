@@ -4009,6 +4009,16 @@ struct BrandGradient: Equatable, Sendable {
     var angle: Double
 }
 
+struct BrowsingDataClearing: Query, Equatable, Sendable {
+    typealias Answer = SettingsConfirmedCommit
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
+    let range: BrowsingDataRange
+    let categories: [BrowsingDataCategory]
+}
+
 struct BrowsingPreferences: Equatable, Sendable {
     var selectedBuiltInEngine: BuiltInSearchProvider?
     var selectedCustomEngineID: UUID?
@@ -4451,6 +4461,14 @@ struct ClearPaletteChoices: Intent, PaletteIntent, Equatable, Sendable {
 struct ClearSidebarSelection: Equatable, Sendable {
     let spaceID: UUID
     let expectedRevision: Int?
+}
+
+struct ClearSpaceBrowsingData: Intent, Equatable, Sendable {
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
+    let range: BrowsingDataRange
+    let categories: [BrowsingDataCategory]
 }
 
 struct ClearedTabs: Query, Equatable, Sendable {
@@ -13154,6 +13172,14 @@ struct WebsiteDataRead: CoreChange, Equatable, Sendable {
     let requestID: UUID
     let sites: [StoredSite]
     let complete: Bool
+}
+
+struct WebsiteDataRemoval: Query, Equatable, Sendable {
+    typealias Answer = SettingsConfirmedCommit
+
+    let workspaceID: UUID
+    let spaceID: UUID
+    let requestID: UUID
 }
 
 struct WellFillEdit: Equatable, Sendable {
@@ -31676,6 +31702,64 @@ struct SelectionMenuAction: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `SettingsClearingOutcome`. A member's wire tag is its index in `all`.
+struct SettingsClearingOutcome: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    var symbol: String { facts.symbol }
+    var isComplete: Bool { facts.isComplete }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource, symbol: String, isComplete: Bool) {
+        self.tag = tag
+        facts = Facts(name: name, text: text, symbol: symbol, isComplete: isComplete)
+    }
+
+    static let cleared = SettingsClearingOutcome(
+        tag: 0,
+        name: "cleared",
+        text: LocalizedStringResource("Cleared"),
+        symbol: "checkmark",
+        isComplete: true
+    )
+    static let incomplete = SettingsClearingOutcome(
+        tag: 1,
+        name: "incomplete",
+        text: LocalizedStringResource("Couldn’t clear everything"),
+        symbol: "exclamationmark.triangle",
+        isComplete: false
+    )
+
+    static let all: [SettingsClearingOutcome] = [cleared, incomplete]
+
+    static func named(_ name: String?) -> SettingsClearingOutcome? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: SettingsClearingOutcome, rhs: SettingsClearingOutcome) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+        let symbol: String
+        let isComplete: Bool
+
+        init(name: String, text: LocalizedStringResource, symbol: String, isComplete: Bool) {
+            self.name = name
+            self.text = text
+            self.symbol = symbol
+            self.isComplete = isComplete
+        }
+    }
+}
+
 /// The members of the core's `SettingsDestination`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `supportedOn`.
 struct SettingsDestination: Hashable, Sendable {
@@ -33403,6 +33487,34 @@ struct SettingsItem: Hashable, Sendable {
         subtitle: nil,
         accessibilityIdentifier: nil
     )
+    static let savedSitePermissions = SettingsItem(
+        tag: 160,
+        name: "savedSitePermissions",
+        title: LocalizedStringResource("Site permissions"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let resetSitePermissions = SettingsItem(
+        tag: 161,
+        name: "resetSitePermissions",
+        title: LocalizedStringResource("Reset All…"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let websiteData = SettingsItem(
+        tag: 162,
+        name: "websiteData",
+        title: LocalizedStringResource("Website data"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
+    static let clearBrowsingData = SettingsItem(
+        tag: 163,
+        name: "clearBrowsingData",
+        title: LocalizedStringResource("Clear browsing data"),
+        subtitle: nil,
+        accessibilityIdentifier: nil
+    )
 
     static let all: [SettingsItem] = [
         defaultBrowser,
@@ -33564,7 +33676,11 @@ struct SettingsItem: Hashable, Sendable {
         systemPermissions,
         spacePrivacyLinks,
         chosenSpacePrivacy,
-        spaceExtensions
+        spaceExtensions,
+        savedSitePermissions,
+        resetSitePermissions,
+        websiteData,
+        clearBrowsingData
     ]
 
     static func named(_ name: String?) -> SettingsItem? {
@@ -33882,6 +33998,97 @@ struct SettingsLabel: Hashable, Sendable {
         name: "updatingSpaceProtection",
         text: LocalizedStringResource("Updating Space protection…")
     )
+    static let noSavedPermissions = SettingsLabel(
+        tag: 79,
+        name: "noSavedPermissions",
+        text: LocalizedStringResource("No saved permissions")
+    )
+    static let permissionWithDetail = SettingsLabel(
+        tag: 80,
+        name: "permissionWithDetail",
+        text: LocalizedStringResource("%@ (%@)")
+    )
+    static let permissionForSite = SettingsLabel(
+        tag: 81,
+        name: "permissionForSite",
+        text: LocalizedStringResource("%@ for %@")
+    )
+    static let resetPermissionsMessage = SettingsLabel(
+        tag: 82,
+        name: "resetPermissionsMessage",
+        text: LocalizedStringResource("Makes every site ask again in this Space")
+    )
+    static let resetGroupPermissionsMessage = SettingsLabel(
+        tag: 83,
+        name: "resetGroupPermissionsMessage",
+        text: LocalizedStringResource("Makes every site ask again in this Space and the others of its group")
+    )
+    static let searchWebsites = SettingsLabel(
+        tag: 84,
+        name: "searchWebsites",
+        text: LocalizedStringResource("Search Websites")
+    )
+    static let noWebsiteData = SettingsLabel(
+        tag: 85,
+        name: "noWebsiteData",
+        text: LocalizedStringResource("No website data")
+    )
+    static let remove = SettingsLabel(tag: 86, name: "remove", text: LocalizedStringResource("Remove"))
+    static let removeDataForSite = SettingsLabel(
+        tag: 87,
+        name: "removeDataForSite",
+        text: LocalizedStringResource("Remove data for %@")
+    )
+    static let websiteDataNotAllRemoved = SettingsLabel(
+        tag: 88,
+        name: "websiteDataNotAllRemoved",
+        text: LocalizedStringResource("Some data couldn’t be removed")
+    )
+    static let removeAllEllipsis = SettingsLabel(
+        tag: 89,
+        name: "removeAllEllipsis",
+        text: LocalizedStringResource("Remove All…")
+    )
+    static let someSitesMissing = SettingsLabel(
+        tag: 90,
+        name: "someSitesMissing",
+        text: LocalizedStringResource("Some sites may be missing.")
+    )
+    static let loading = SettingsLabel(tag: 91, name: "loading", text: LocalizedStringResource("Loading"))
+    static let removeAllWebsiteDataQuestion = SettingsLabel(
+        tag: 92,
+        name: "removeAllWebsiteDataQuestion",
+        text: LocalizedStringResource("Remove all website data in “%@”?")
+    )
+    static let signedOutOfSpace = SettingsLabel(
+        tag: 93,
+        name: "signedOutOfSpace",
+        text: LocalizedStringResource("You’ll be signed out of every site in this Space.")
+    )
+    static let signedOutOfGroup = SettingsLabel(
+        tag: 94,
+        name: "signedOutOfGroup",
+        text: LocalizedStringResource("You’ll be signed out of every site in this Space and the others of its group.")
+    )
+    static let removeAll = SettingsLabel(tag: 95, name: "removeAll", text: LocalizedStringResource("Remove All"))
+    static let timeRange = SettingsLabel(tag: 96, name: "timeRange", text: LocalizedStringResource("Time range"))
+    static let clearEllipsis = SettingsLabel(tag: 97, name: "clearEllipsis", text: LocalizedStringResource("Clear…"))
+    static let clearBrowsingDataQuestion = SettingsLabel(
+        tag: 98,
+        name: "clearBrowsingDataQuestion",
+        text: LocalizedStringResource("Clear browsing data in “%@”?")
+    )
+    static let clearBrowsingDataMessage = SettingsLabel(
+        tag: 99,
+        name: "clearBrowsingDataMessage",
+        text: LocalizedStringResource("%@: %@. Other Spaces aren’t affected.")
+    )
+    static let clear = SettingsLabel(tag: 100, name: "clear", text: LocalizedStringResource("Clear"))
+    static let sharedBySubSpaces = SettingsLabel(
+        tag: 101,
+        name: "sharedBySubSpaces",
+        text: LocalizedStringResource("Shared by %@’s Sub-Spaces.")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -33962,7 +34169,30 @@ struct SettingsLabel: Hashable, Sendable {
         ownPinnedTabs,
         sharedPinnedTabs,
         requireWindowsHello,
-        updatingSpaceProtection
+        updatingSpaceProtection,
+        noSavedPermissions,
+        permissionWithDetail,
+        permissionForSite,
+        resetPermissionsMessage,
+        resetGroupPermissionsMessage,
+        searchWebsites,
+        noWebsiteData,
+        remove,
+        removeDataForSite,
+        websiteDataNotAllRemoved,
+        removeAllEllipsis,
+        someSitesMissing,
+        loading,
+        removeAllWebsiteDataQuestion,
+        signedOutOfSpace,
+        signedOutOfGroup,
+        removeAll,
+        timeRange,
+        clearEllipsis,
+        clearBrowsingDataQuestion,
+        clearBrowsingDataMessage,
+        clear,
+        sharedBySubSpaces
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {
@@ -34160,6 +34390,22 @@ struct SettingsSection: Hashable, Sendable {
     static let spacesPrivacy = SettingsSection(tag: 65, name: "spacesPrivacy", title: LocalizedStringResource("Spaces"))
     static let chosenSpacePrivacy = SettingsSection(tag: 66, name: "chosenSpacePrivacy", title: nil)
     static let spaceExtensions = SettingsSection(tag: 67, name: "spaceExtensions", title: nil)
+    static let sitePermissions = SettingsSection(
+        tag: 68,
+        name: "sitePermissions",
+        title: LocalizedStringResource("Site permissions")
+    )
+    static let websiteData = SettingsSection(
+        tag: 69,
+        name: "websiteData",
+        title: LocalizedStringResource("Website data")
+    )
+    static let clearBrowsingData = SettingsSection(
+        tag: 70,
+        name: "clearBrowsingData",
+        title: LocalizedStringResource("Clear browsing data")
+    )
+    static let spaceGroupSharing = SettingsSection(tag: 71, name: "spaceGroupSharing", title: nil)
 
     static let all: [SettingsSection] = [
         defaultBrowser,
@@ -34229,7 +34475,11 @@ struct SettingsSection: Hashable, Sendable {
         systemPermissions,
         spacesPrivacy,
         chosenSpacePrivacy,
-        spaceExtensions
+        spaceExtensions,
+        sitePermissions,
+        websiteData,
+        clearBrowsingData,
+        spaceGroupSharing
     ]
 
     static func named(_ name: String?) -> SettingsSection? {
@@ -34436,6 +34686,9 @@ struct SettingsSurface: Hashable, Sendable {
     static let systemPermissions = SettingsSurface(tag: 28, name: "systemPermissions")
     static let chosenSpacePrivacy = SettingsSurface(tag: 29, name: "chosenSpacePrivacy")
     static let spaceExtensions = SettingsSurface(tag: 30, name: "spaceExtensions")
+    static let savedSitePermissions = SettingsSurface(tag: 31, name: "savedSitePermissions")
+    static let websiteData = SettingsSurface(tag: 32, name: "websiteData")
+    static let clearBrowsingData = SettingsSurface(tag: 33, name: "clearBrowsingData")
 
     static let all: [SettingsSurface] = [
         defaultBrowser,
@@ -34468,7 +34721,10 @@ struct SettingsSurface: Hashable, Sendable {
         spaceLock,
         systemPermissions,
         chosenSpacePrivacy,
-        spaceExtensions
+        spaceExtensions,
+        savedSitePermissions,
+        websiteData,
+        clearBrowsingData
     ]
 
     static func named(_ name: String?) -> SettingsSurface? {
@@ -34528,6 +34784,9 @@ protocol SettingsSurfaceVisitor<Result> {
     func systemPermissions() -> Result
     func chosenSpacePrivacy() -> Result
     func spaceExtensions() -> Result
+    func savedSitePermissions() -> Result
+    func websiteData() -> Result
+    func clearBrowsingData() -> Result
 }
 
 extension SettingsSurface {
@@ -34565,6 +34824,9 @@ extension SettingsSurface {
         case Self.systemPermissions.tag: visitor.systemPermissions()
         case Self.chosenSpacePrivacy.tag: visitor.chosenSpacePrivacy()
         case Self.spaceExtensions.tag: visitor.spaceExtensions()
+        case Self.savedSitePermissions.tag: visitor.savedSitePermissions()
+        case Self.websiteData.tag: visitor.websiteData()
+        case Self.clearBrowsingData.tag: visitor.clearBrowsingData()
         default: preconditionFailure("Unknown SettingsSurface tag \(tag)")
         }
     }
