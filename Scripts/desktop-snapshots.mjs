@@ -11169,6 +11169,16 @@ class SceneCatalog {
                     await page.press(KeySpec.ctrlL);
                 }
                 await page.waitForSelector(paletteInput);
+                if (target === frame) {
+                    // Focus can clear the synthetic modifier as the palette takes the keyboard.
+                    await page.evaluate(`document.querySelector(${JSON.stringify(paletteInput)}).dispatchEvent(
+                        new KeyboardEvent("keydown", { key: "Control", code: "ControlLeft", ctrlKey: true, bubbles: true })
+                    )`);
+                    await page.waitForCondition(
+                        `document.querySelector(".palette-row-opening")?.textContent === "Open in Background"`,
+                        5000, "the address palette reflects the held Ctrl key",
+                    );
+                }
             }),
             new Scene(`window-location-closed-from-${name}`, light, async (page) => {
                 await this.dismissPalette(page);
