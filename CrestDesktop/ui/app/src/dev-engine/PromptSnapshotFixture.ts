@@ -2,6 +2,7 @@ import {
     type ApproveEngineDownload,
     AuthenticationChallenged,
     AuthenticationScheme,
+    BeginDeletingSpace,
     type CancelEngineDownload,
     type DownloadExtension,
     type EngineCommand,
@@ -37,6 +38,7 @@ import type { Session } from "../boot";
 import { extensions } from "../extensions";
 import { IntentQuestion } from "../shell/questions/IntentQuestion";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
+import { SpaceErasure } from "../spaces/SpaceErasure";
 import type { DevEngine } from "./DevEngine";
 
 // #region Types
@@ -497,6 +499,21 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         const questions = WindowQuestions.of(session);
         const question = questions?.current;
         if (question instanceof IntentQuestion) questions?.cancel(question);
+    }
+
+    /** Deletes a review's temporary Space and returns to the fixture page's Space. */
+    public async removeReviewSpace(session: Session, spaceId: string, originalSpaceId: string): Promise<void> {
+        const { core, windowId, workspaceId } = session;
+        await new SpaceErasure(session).finishAfter(
+            BeginDeletingSpace({
+                workspaceId,
+                windowId,
+                spaceId,
+                operationId: crypto.randomUUID(),
+                newPrimaryId: null,
+            }),
+        );
+        await core.send(ShowSpace({ windowId, spaceId: originalSpaceId }));
     }
 
     /** Withdraws a permission request the fixture no longer needs. */

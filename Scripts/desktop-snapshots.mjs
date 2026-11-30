@@ -5476,7 +5476,7 @@ class SceneCatalog {
             await page.waitForSelector(".browser-window.reads-light .extension-review");
         };
         let consentId = null;
-        let copyDestination = null;
+        let reviewSpaces = null;
         return [
             new Scene("prompt-extension-review-downloading", ColorScheme.light, async (page) => {
                 await inSession(page, `fixture.storeInstall(session, page.id, ${JSON.stringify(extensionId)})`);
@@ -5566,12 +5566,13 @@ class SceneCatalog {
                 await restoreSheetTone(page);
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the failed review acknowledged");
-                await inSession(page, `(async () => {
+                reviewSpaces = await inSession(page, `(async () => {
                     const { core, workspaceId, windowId } = session;
                     const spaceId = crypto.randomUUID();
                     await core.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId });
                     await core.send({ $kind: "ShowSpace", windowId, spaceId: space.id });
                     await fixture.settingsInstall(session, spaceId, "d".repeat(32));
+                    return { added: spaceId, original: space.id };
                 })()`);
                 await shown(page);
             }),
@@ -5580,13 +5581,12 @@ class SceneCatalog {
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the other Space's review canceled");
             }),
             new Scene("prompt-extension-review-copy-labels", ColorScheme.light, async (page) => {
-                copyDestination = await inSession(page, `(async () => {
+                await inSession(page, `(async () => {
                     const { core, workspaceId } = session;
-                    const other = [...core.state.workspaces.get(workspaceId).spaces.values()].find((candidate) => candidate.id !== space.id);
+                    const other = core.state.space(workspaceId, ${JSON.stringify(reviewSpaces.added)});
                     await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
                         name: "Re\\u202Esearch", symbol: other.settings.symbol, accent: other.settings.accent });
                     await fixture.settingsInstall(session, space.id, "e".repeat(32));
-                    return { id: other.id, name: other.settings.name };
                 })()`);
                 await shown(page);
                 await page.evaluate(fixture("extensionDownloaded()"));
@@ -5601,13 +5601,13 @@ class SceneCatalog {
                 await shown(page);
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the copy review canceled");
-                await inSession(page, `(async () => {
-                    const { core, workspaceId } = session;
-                    const destination = ${JSON.stringify(copyDestination)};
-                    const other = core.state.space(workspaceId, destination.id);
-                    await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
-                        name: destination.name, symbol: other.settings.symbol, accent: other.settings.accent });
-                })()`);
+                const { added, original } = reviewSpaces;
+                await inSession(page, `fixture.removeReviewSpace(session, ${JSON.stringify(added)}, ${JSON.stringify(original)})`);
+                await page.waitForCondition(
+                    `document.querySelector(".space-content-page.live")?.dataset.spaceContent === ${JSON.stringify(original)} &&
+                        !document.querySelector('[data-space-content="${added}"], [data-space-page="${added}"]')`,
+                    10_000, "the temporary review Space is gone and the original Space is shown",
+                );
             }),
         ];
     }
