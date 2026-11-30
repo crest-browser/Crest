@@ -72,9 +72,12 @@ internal sealed class PromptLiteral {
     /// One permission an extension asks for, as its engine words it.
     public static readonly PromptLiteral Permission = new(name: "permission", limit: 300, keepsLineBreaks: false, keepsEnd: false);
 
+    /// The name of a Space offered as a copy destination.
+    public static readonly PromptLiteral SpaceName = new(name: "spaceName", limit: 100, keepsLineBreaks: false, keepsEnd: false);
+
     /// Every kind of value a question shows.
     public static IReadOnlyList<PromptLiteral> All { get; } =
-        [Message, FieldText, Realm, Host, Origin, Filename, ExtensionName, ExtensionSummary, ExtensionVersion, Permission];
+        [Message, FieldText, Realm, Host, Origin, Filename, ExtensionName, ExtensionSummary, ExtensionVersion, Permission, SpaceName];
 
     #endregion
 

@@ -61,9 +61,30 @@ public sealed class ExtensionReviewLabel {
     /// String Catalog key.
     public static readonly ExtensionReviewLabel Preparing = new(name: "preparing", text: "Preparing extension…");
 
+    /// The completed review's heading (line 22).
+    public static readonly ExtensionReviewLabel Installed = new(name: "installed", text: "Extension Installed");
+
+    /// That the named extension is ready in the named Space (line 42).
+    public static readonly ExtensionReviewLabel ReadyIn = new(name: "readyIn", text: "%@ is ready in %@.");
+
+    /// How many additional Spaces received the extension (line 47).
+    public static readonly ExtensionReviewLabel AdditionalSpaces =
+        new(name: "additionalSpaces", text: "Installed in %lld additional Spaces.");
+
+    /// How many Spaces received the extension before a failure (line 91).
+    public static readonly ExtensionReviewLabel SpacesBeforeError =
+        new(name: "spacesBeforeError", text: "Installed in %lld Spaces before this error.");
+
+    /// The button that acknowledges the result (line 98).
+    public static readonly ExtensionReviewLabel Done = new(name: "done", text: "Done");
+
+    /// Identifies the verified package in the consent's heading.
+    public static readonly ExtensionReviewLabel VerifiedPackage =
+        new(name: "verifiedPackage", text: "Verified Chrome Web Store package");
+
     /// Every label, in wire order.
     public static IReadOnlyList<ExtensionReviewLabel> All { get; } = [AddExtension, InstallIn, NamedSpace, Version, ReviewAccess, ChooseCopies,
-        InstallExtension, Extension, Caution, AccessHeading, NoAccess, Withhold, Downloading, Preparing];
+        InstallExtension, Extension, Caution, AccessHeading, NoAccess, Withhold, Downloading, Preparing, Installed, ReadyIn, AdditionalSpaces, SpacesBeforeError, Done, VerifiedPackage];
 
     #endregion
 

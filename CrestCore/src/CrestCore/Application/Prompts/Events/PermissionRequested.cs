@@ -38,12 +38,15 @@ public sealed record PermissionRequested(Guid PromptId, Guid PageId, PermissionQ
         var permission = new PromptPermissionTitleText(Question.Permission);
         PromptText detail = Question.Origin == Question.TopLevelOrigin
             ? site : PromptLabel.PermissionFrame.Pairing(site, PromptLiteral.Origin.Text(Question.TopLevelOrigin.DisplayName));
+        var dismissal = context.Platform.DescribesPermissionDismissal
+            ? context.Answering(new AnswerPermission(PromptId, Grants: false, Remembers: false)) : null;
         return new AnchoredPermissionPrompt(PageId, new(new PromptPermissionQuestionText(Question.Permission), [detail], [
             new(PromptLabel.Deny.Plain(), PromptLabel.DenyPermission.Pairing(site, permission), IsDestructive: false, IsDefault: false,
                 AnswersEscape: false, new PromptSubmitPermissionMove(context.Owner.WindowId, PromptId, Grants: false)),
             new(PromptLabel.Allow.Plain(), PromptLabel.AllowPermission.Pairing(site, permission), IsDestructive: false, IsDefault: false,
-                AnswersEscape: false, new PromptSubmitPermissionMove(context.Owner.WindowId, PromptId, Grants: true))
-        ], Warns: false), Question.Permission.Symbol, PromptLabel.RememberPermission.Naming(context.Space), Remembers: true);
+                AnswersEscape: false, new PromptSubmitPermissionMove(context.Owner.WindowId, PromptId, Grants: true),
+                IsProminent: context.Platform.DescribesPermissionDismissal)
+        ], Warns: false), Question.Permission.Symbol, PromptLabel.RememberPermission.Naming(context.Space), Remembers: true, dismissal);
     }
 
     #endregion

@@ -25,6 +25,9 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// The installs under way, by install.
     private readonly Dictionary<Guid, ExtensionInstall> installs = [];
 
+    /// Ended installs still showing their result for the reviewing window.
+    private readonly Dictionary<Guid, ExtensionInstall> endedReviews = [];
+
     #endregion
 
     #region Actions - Intents
@@ -149,7 +152,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// package through the first Space's profile. A repeated install changes
     /// nothing.
     internal void Start(ExtensionInstall install, SpaceState source, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
-        if (!installs.TryAdd(install.Id, install)) return;
+        if (endedReviews.ContainsKey(install.Id) || !installs.TryAdd(install.Id, install)) return;
         foreach (var profileId in CopyTargets(source).Select(space => space.ProfileId).Prepend(source.ProfileId))
             issue(install.Engine, new ListEngineExtensions(profileId));
         issue(install.Engine, new DownloadExtension(install.Id, source.ProfileId, install.ExtensionId));
@@ -245,7 +248,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
         }
         var declining = new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false);
         if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, issue,
-                context => install.ConsentSurface(question, context, Offering(install)), owner: install.Owner)) return;
+                context => ConsentSurface(install, question, context), owner: install.Owner)) return;
         install.Ask(promptId, question, Copies(install).SpaceIds);
         changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
         changes.Publish(new ExtensionInstallChanged(install.State));
@@ -268,13 +271,16 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// on is declined, the engine discards its package, and the core
     /// publishes how it ended.
     internal void End(ExtensionInstall install, ExtensionInstallFailure? failure, ChangeFeed changes,
-        Action<Engine, EngineCommand> issue) {
+        Action<Engine, EngineCommand> issue, bool reviewDismissed = false) {
         if (!installs.Remove(install.Id)) return;
         if (install.AskingPromptId is { } promptId) {
             prompts.Settle(promptId, changes);
             issue(install.Engine, new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false));
         }
         install.End(failure);
+        if (!reviewDismissed && device.Platform.KeepsEndedExtensionReviews && install.Owner is { } owner
+            && device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
+            endedReviews.Add(install.Id, install);
         issue(install.Engine, new EndExtensionInstall(install.Id));
         changes.Publish(new ExtensionInstallChanged(install.State));
     }
@@ -283,7 +289,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// that already ended changes nothing.
     internal void Cancel(Guid installId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         if (installs.GetValueOrDefault(installId) is { } install)
-            End(install, ExtensionInstallFailure.Canceled, changes, issue);
+            End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
     }
 
     /// Ends each install whose first Space went out of reach before it was
@@ -314,7 +320,10 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     public void PruneReviews(ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         foreach (var install in installs.Values.ToArray())
             if (install.Consent is null && install.Owner is { } owner && !Reviewable(owner, install.Engine))
-                End(install, ExtensionInstallFailure.Canceled, changes, issue);
+                End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
+        foreach (var (id, install) in endedReviews.ToArray())
+            if (install.Owner is { } owner && device.OpenWindow(owner.WindowId)?.WorkspaceId != owner.WorkspaceId)
+                endedReviews.Remove(id);
     }
 
     /// Whether a review `owner` holds may still be answered: its window is
@@ -322,6 +331,7 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// lives on `engine` in that window and Space.
     private bool Reviewable(PromptOwner owner, Engine engine) =>
         device.OpenWindow(owner.WindowId) is not null
+        && (!device.Platform.ListsExtensionReviewsAcrossSpaces || device.OpenWindow(owner.WindowId)?.WorkspaceId == owner.WorkspaceId)
         && (owner.PageId is not { } pageId || prompts.Asking(pageId) is { } page && ReferenceEquals(page.Engine, engine) && owner.StillHolds(page));
 
     #endregion
@@ -345,9 +355,33 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     /// prompts begun.
     internal IEnumerable<(long Arrival, RoutedExtensionReview Review)> Reviews(PromptWindow window) =>
         installs.Values.Where(install => install.Owner is { } owner && window.Lists(owner))
+            .Concat(endedReviews.Values.Where(install => install.Owner is { } owner && window.IsReviewWindow(owner)))
             .Select(install => (install.Arrival, new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId,
                 install.Owner.PageId, install.State,
                 install.Stage.Review(install, window.Context(install.AskingPromptId ?? install.Id, install.Owner, address: null)))));
+
+    /// Puts away a finished review only from the window that lists it.
+    internal bool Acknowledge(Guid installId, PromptWindow window, ChangeFeed changes) {
+        if (!endedReviews.TryGetValue(installId, out var install)) return false;
+        if (install.Owner is not { } owner || !window.IsReviewWindow(owner))
+            throw new Rejected(new ExtensionReviewNotInWindow(installId, window.Id));
+        endedReviews.Remove(installId);
+        changes.Publish(new PromptSettled(installId));
+        return true;
+    }
+
+    /// Describes the consent and names only the copy destinations it offers.
+    private PromptSurface ConsentSurface(ExtensionInstall install, ExtensionInstallQuestion question, PromptContext context) {
+        var copies = Offering(install);
+        var spaces = device.Persistent()?.Authority.Current;
+        IReadOnlyList<ExtensionConsentDestination> destinations = [];
+        if (device.Platform.ListsExtensionReviewsAcrossSpaces && spaces is not null)
+            destinations = [.. copies.SpaceIds
+                .Select(id => spaces.ViewedSpace(id))
+                .OfType<SpaceState>()
+                .Select(space => new ExtensionConsentDestination(space.Id, PromptLiteral.SpaceName.Text(space.Settings.Name)))];
+        return install.ConsentSurface(question, context, copies, destinations);
+    }
 
     /// The Spaces a copy of `install`'s extension may go to now, or none
     /// while its first Space is out of reach.

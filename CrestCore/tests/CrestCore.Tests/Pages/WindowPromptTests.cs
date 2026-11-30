@@ -433,8 +433,8 @@ public sealed partial class BrowserContractsTests {
     /// An extension host with a window over its workspace showing a store
     /// listing's page on Chromium in the first Space.
     private static (CrestApp App, Engine Chromium, RecordingEngine Binding, Guid Workspace, Guid Window, Guid First, Guid Second,
-        Guid FirstProfile, Guid SecondProfile, Guid Listing) ReviewHost() {
-        var (app, chromium, binding, workspace, first, second, firstProfile, secondProfile) = ExtensionHost();
+        Guid FirstProfile, Guid SecondProfile, Guid Listing) ReviewHost(DevicePlatform? platform = null, string? copyName = null) {
+        var (app, chromium, binding, workspace, first, second, firstProfile, secondProfile) = ExtensionHost(platform, copyName);
         var window = Guid.NewGuid();
         app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
         var listing = Guid.NewGuid();
@@ -1115,6 +1115,112 @@ public sealed partial class BrowserContractsTests {
         }
         Assert.Equal(new SettleExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false), binding.Commands[^1]);
         Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
+    }
+
+    /// Only Windows offers the window an explicit denial when Site Controls are dismissed.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void DismissingSiteControlsSettlesOneDenialWithoutRemembering(string platform, bool offersDismissal) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var id = Guid.NewGuid();
+        var origin = new SiteOrigin("https", "example.com", 443);
+        desk.App.Report(desk.Engine, new PermissionRequested(id, desk.Shown, new PermissionQuestion(SitePermission.Camera, origin, origin)));
+        var surface = Assert.IsType<AnchoredPermissionPrompt>(Assert.Single(desk.Queue(desk.Window).Waiting).Surface);
+        Assert.All(surface.Display.Actions, action => Assert.False(action.IsDefault || action.AnswersEscape));
+        if (!offersDismissal) {
+            Assert.Null(surface.Dismissal);
+            desk.App.Send(new AnswerPermission(id, Grants: true, Remembers: false));
+            Assert.Equal(new SettlePermission(id, Grants: true, Remembers: false), desk.Binding.Commands[^1]);
+            return;
+        }
+        var dismissal = Assert.IsType<AnswerWindowPrompt>(Assert.IsType<PromptCommitMove>(surface.Dismissal).Intent);
+        Assert.Equal(new PromptNotInWindow(id, desk.Other), Refusal(desk.App, dismissal with { WindowId = desk.Other }));
+        desk.App.Send(dismissal);
+        Assert.Equal(new UnknownPrompt(id), Refusal(desk.App, dismissal));
+        Assert.Equal(new SettlePermission(id, Grants: false, Remembers: false),
+            Assert.Single(desk.Binding.Commands.OfType<SettlePermission>()));
+    }
+
+    /// A Settings review belongs to its Windows window through consent and acknowledgement across Spaces.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void ASettingsReviewStaysWithItsWindowAcrossSpacesAndAfterItsInstallEnds(string platform, bool keepsReview) {
+        var (app, engine, binding, workspace, window, first, second, firstProfile, secondProfile, _) =
+            ReviewHost(DevicePlatform.Named(platform));
+        using var disposal = app;
+        var other = Guid.NewGuid();
+        app.Send(new OpenWindow(other, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        app.Send(new ShowSpace(window, second));
+        var install = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(install, window, first, null, EngineKind.Chromium, "reader", []));
+        Assert.Empty(app.Query(new WindowPromptQueue(other)).Reviews);
+        if (!keepsReview) {
+            Assert.Empty(app.Query(new WindowPromptQueue(window)).Reviews);
+            app.Send(new ShowSpace(window, first));
+        }
+        Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews);
+        app.Report(engine, new ExtensionDownloaded(install));
+        var prompt = Guid.NewGuid();
+        app.Report(engine, new ExtensionInstallRequested(prompt, install,
+            new ExtensionInstallQuestion("reader", "Reader", "1", "", [], Icon: null, CanWithholdSiteAccess: false, WithholdsSiteAccess: false)));
+        Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting);
+        var answer = new AnswerExtensionInstall(prompt, Accepted: true, WithholdsSiteAccess: false, [second]);
+        if (keepsReview) app.Send(new AnswerWindowPrompt(window, answer));
+        else app.Send(answer);
+        app.Report(engine, new ExtensionInstalled(install, firstProfile));
+        app.Report(engine, new ExtensionInstalled(install, secondProfile));
+        Assert.Equal(new EndExtensionInstall(install), binding.Commands[^1]);
+        if (!keepsReview) {
+            Assert.Empty(app.Query(new WindowPromptQueue(window)).Reviews);
+            return;
+        }
+        var ended = Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews);
+        Assert.Equal(2, ended.Install.InstalledCount);
+        var button = Assert.Single(ended.Display.Actions);
+        Assert.True(button.IsDefault && button.AnswersEscape);
+        var acknowledge = Assert.IsType<CancelExtensionReview>(Assert.IsType<PromptCommitMove>(button.Move).Intent);
+        var commands = binding.Commands.Count;
+        Assert.Equal(new ExtensionReviewNotInWindow(install, other), Refusal(app, acknowledge with { WindowId = other }));
+        Assert.Single(app.Send(acknowledge).OfType<PromptSettled>());
+        Assert.Empty(app.Send(acknowledge));
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Reviews);
+        Assert.Equal(commands, binding.Commands.Count);
+    }
+
+    /// Closing the owner discards both its finished review and its still-unconsented install.
+    [Fact]
+    public void ClosingTheReviewWindowDiscardsItsResultAndStopsAnUnconsentedInstall() {
+        var (app, engine, binding, workspace, window, first, second, firstProfile, _, _) = ReviewHost(DevicePlatform.Windows);
+        using var disposal = app;
+        app.Send(new ShowSpace(window, second));
+        var ended = Guid.NewGuid();
+        var waiting = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(ended, window, first, null, EngineKind.Chromium, "reader", []));
+        app.Report(engine, new ExtensionInstallFailed(ended, firstProfile, ExtensionInstallFailure.DownloadFailed));
+        Assert.True(Assert.Single(app.Query(new WindowPromptQueue(window)).Reviews).Display.Warns);
+        app.Send(new BeginExtensionReview(waiting, window, first, null, EngineKind.Chromium, "notes", []));
+        app.Send(new CloseWindow(window));
+        Assert.Single(binding.Commands.OfType<EndExtensionInstall>(), command => command.InstallId == waiting);
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Reviews);
+    }
+
+    /// A consent's copy destinations keep their identity and clean their labels before crossing the wire.
+    [Fact]
+    public void ConsentDescribesCopyDestinationsWithoutDirectionControls() {
+        var (app, engine, _, _, window, first, second, _, _, _) = ReviewHost(DevicePlatform.Windows, "Re\u202Esearch");
+        using var disposal = app;
+        var install = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(install, window, first, null, EngineKind.Chromium, "reader", []));
+        app.Report(engine, new ExtensionDownloaded(install));
+        app.Report(engine, new ExtensionInstallRequested(Guid.NewGuid(), install,
+            new ExtensionInstallQuestion("reader", "Reader", "1", "", [], Icon: null, CanWithholdSiteAccess: false, WithholdsSiteAccess: false)));
+        var surface = Assert.IsType<ExtensionConsentPrompt>(Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).Surface);
+        Assert.Equal(new ExtensionConsentDestination(second, new PromptLiteralText("Research")), Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<ExtensionConsentDestination>>(surface.Destinations)));
     }
 
     #endregion

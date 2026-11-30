@@ -178,7 +178,8 @@ internal sealed class ExtensionInstall {
     /// the engine words each permission, or that it asks for none; the choice
     /// to withhold its site access where the package allows it; and the
     /// copies `copies` offers.
-    public PromptSurface ConsentSurface(ExtensionInstallQuestion question, PromptContext context, ExtensionCopyDestinationList copies) =>
+    public PromptSurface ConsentSurface(ExtensionInstallQuestion question, PromptContext context,
+        ExtensionCopyDestinationList copies, IReadOnlyList<ExtensionConsentDestination> destinations) =>
         new ExtensionConsentPrompt(Id, Consenting(question, context), question.Icon, ExtensionReviewLabel.InstallIn.Plain(),
             ExtensionReviewLabel.NamedSpace.Naming(context.Space), ExtensionReviewLabel.Version.Plain(),
             PromptLiteral.ExtensionVersion.Text(question.Version), ExtensionReviewLabel.Caution.Plain(),
@@ -187,7 +188,7 @@ internal sealed class ExtensionInstall {
                 ? [.. question.Permissions.Select(PromptLiteral.Permission.Text)]
                 : [ExtensionReviewLabel.NoAccess.Plain()],
             question.CanWithholdSiteAccess ? ExtensionReviewLabel.Withhold.Plain() : null, question.WithholdsSiteAccess,
-            ExtensionReviewLabel.ChooseCopies.Plain(), copies);
+            ExtensionReviewLabel.ChooseCopies.Plain(), copies, destinations, ExtensionReviewLabel.VerifiedPackage.Plain());
 
     /// What the review shows while the package is on its way, as the Mac
     /// shows it while it prepares (lines 22, 31-39): headed Install
@@ -208,6 +209,35 @@ internal sealed class ExtensionInstall {
     /// package's name and summary, with nothing to press while it installs.
     public PromptDisplay Adding(PromptContext context) =>
         Consent is { Question: var question } ? new(Named(question), Summary(question), [], Warns: false) : Preparing(context);
+
+    /// The completed review, as the Mac states where the extension is ready
+    /// and how many copies went in (lines 22, 40–48, 97–99).
+    public PromptDisplay Completed(PromptContext context) {
+        List<PromptText> paragraphs = [];
+        if (context.SpaceName.Length > 0)
+            paragraphs.Add(new PromptWordsWithPairText(ExtensionReviewLabel.ReadyIn,
+                Consent is { Question: var question } && question.Name.Length > 0
+                    ? PromptLiteral.ExtensionName.Text(question.Name) : ExtensionReviewLabel.Extension.Plain(),
+                context.Space));
+        if (InstalledCount > 1)
+            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.AdditionalSpaces, InstalledCount - 1));
+        return new(ExtensionReviewLabel.Installed.Plain(), paragraphs, [Acknowledging(context)], Warns: false);
+    }
+
+    /// The failed review, with the reason as the Mac presents it (lines
+    /// 87–92) and an acknowledgement for the reviewing window.
+    public PromptDisplay Failed(PromptContext context) {
+        List<PromptText> paragraphs = Failure is { } failure ? [PromptLiteral.Message.Text(failure.Message)] : [];
+        if (InstalledCount > 0)
+            paragraphs.Add(new PromptWordsWithCountText(ExtensionReviewLabel.SpacesBeforeError, InstalledCount));
+        var title = context.SpaceName.Length > 0 && Consent is { Question: var question }
+            ? Named(question) : ExtensionReviewLabel.InstallExtension.Plain();
+        return new(title, paragraphs, [Acknowledging(context)], Warns: true);
+    }
+
+    /// Done puts the ended result away from either Return or Escape.
+    private PromptAction Acknowledging(PromptContext context) => new(ExtensionReviewLabel.Done.Plain(), AccessibilityTitle: null,
+        IsDestructive: false, IsDefault: true, AnswersEscape: true, new PromptCommitMove(new CancelExtensionReview(context.Owner.WindowId, Id)));
 
     /// The review while `question` waits: headed by the package's name, or
     /// Install Extension for one that has none, with its summary where it has

@@ -45,4 +45,10 @@ public sealed record PromptPermissionQuestionText(SitePermission Permission) : P
 [LocalizedSource(nameof(SitePermission.Title))]
 public sealed record PromptPermissionTitleText(SitePermission Permission) : PromptText;
 
+/// Words from `ExtensionReviewLabel` with two text arguments.
+public sealed record PromptWordsWithPairText(ExtensionReviewLabel Label, PromptText First, PromptText Second) : PromptText;
+
+/// Words from `ExtensionReviewLabel` with a count.
+public sealed record PromptWordsWithCountText(ExtensionReviewLabel Label, int Count) : PromptText;
+
 #endregion

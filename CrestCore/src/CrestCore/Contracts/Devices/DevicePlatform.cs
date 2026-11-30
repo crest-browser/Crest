@@ -102,6 +102,9 @@ public sealed class DevicePlatform {
         requiresDownloadDestinationFilename: false,
         answersDownloadDestinationsAcrossSpaces: false,
         requiresOwningWindowToCancelPromptedDownloads: false,
+        keepsEndedExtensionReviews: false,
+        listsExtensionReviewsAcrossSpaces: false,
+        describesPermissionDismissal: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
@@ -208,6 +211,9 @@ public sealed class DevicePlatform {
         requiresDownloadDestinationFilename: false,
         answersDownloadDestinationsAcrossSpaces: false,
         requiresOwningWindowToCancelPromptedDownloads: false,
+        keepsEndedExtensionReviews: false,
+        listsExtensionReviewsAcrossSpaces: false,
+        describesPermissionDismissal: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
@@ -312,6 +318,9 @@ public sealed class DevicePlatform {
         requiresDownloadDestinationFilename: true,
         answersDownloadDestinationsAcrossSpaces: true,
         requiresOwningWindowToCancelPromptedDownloads: true,
+        keepsEndedExtensionReviews: true,
+        listsExtensionReviewsAcrossSpaces: true,
+        describesPermissionDismissal: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
@@ -874,6 +883,21 @@ public sealed class DevicePlatform {
     /// bare intent. The core's own rule, which no platform reads.
     internal bool RequiresOwningWindowToCancelPromptedDownloads { get; }
 
+    /// Keeps an ended install available for the reviewing window to acknowledge.
+    /// True on Windows, which reads the core's prompt queue. False on the Apple
+    /// platforms, whose own presenters handle this. The core's own rule.
+    internal bool KeepsEndedExtensionReviews { get; }
+
+    /// Lists installs for the reviewing window across its Spaces, including their consent.
+    /// True on Windows, which reads the core's prompt queue. False on the Apple
+    /// platforms, whose own presenters handle this. The core's own rule.
+    internal bool ListsExtensionReviewsAcrossSpaces { get; }
+
+    /// Describes the denial that closes a waiting permission and marks Allow as prominent.
+    /// True on Windows, which reads the core's prompt queue. False on the Apple
+    /// platforms, whose own presenters handle this. The core's own rule.
+    internal bool DescribesPermissionDismissal { get; }
+
     #endregion
 
     #region Constructors
@@ -907,6 +931,7 @@ public sealed class DevicePlatform {
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
         bool answersPromptsOnlyThroughWindows, bool requiresDownloadDestinationFilename,
         bool answersDownloadDestinationsAcrossSpaces, bool requiresOwningWindowToCancelPromptedDownloads,
+        bool keepsEndedExtensionReviews, bool listsExtensionReviewsAcrossSpaces, bool describesPermissionDismissal,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -1009,6 +1034,9 @@ public sealed class DevicePlatform {
         RequiresDownloadDestinationFilename = requiresDownloadDestinationFilename;
         AnswersDownloadDestinationsAcrossSpaces = answersDownloadDestinationsAcrossSpaces;
         RequiresOwningWindowToCancelPromptedDownloads = requiresOwningWindowToCancelPromptedDownloads;
+        KeepsEndedExtensionReviews = keepsEndedExtensionReviews;
+        ListsExtensionReviewsAcrossSpaces = listsExtensionReviewsAcrossSpaces;
+        DescribesPermissionDismissal = describesPermissionDismissal;
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;

@@ -22,11 +22,12 @@ public sealed class ExtensionInstallStage {
 
     /// The install is done.
     public static readonly ExtensionInstallStage Installed = new(name: "installed", hasEnded: true, hasInstalled: true,
-        review: (install, context) => install.Adding(context));
+        review: (install, context) => install.Completed(context));
 
     /// The install ended without installing in its first Space: its failure
     /// says why.
-    public static readonly ExtensionInstallStage Failed = new(name: "failed", hasEnded: true, review: (install, context) => install.Adding(context));
+    public static readonly ExtensionInstallStage Failed = new(name: "failed", hasEnded: true,
+        review: (install, context) => install.Failed(context));
 
     public static IReadOnlyList<ExtensionInstallStage> All { get; } = [Downloading, Asking, Installing, Installed, Failed];
 
@@ -49,8 +50,7 @@ public sealed class ExtensionInstallStage {
     /// The install ended having done what it set out to.
     public bool HasInstalled { get; }
 
-    /// What an install's review shows in this stage. An install that ended
-    /// is no longer listed, so its display is the last it showed.
+    /// What an install's review shows in this stage.
     private readonly Func<ExtensionInstall, PromptContext, PromptDisplay> review;
 
     #endregion

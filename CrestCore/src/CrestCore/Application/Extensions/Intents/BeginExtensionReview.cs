@@ -22,7 +22,7 @@ public sealed record BeginExtensionReview(Guid InstallId, Guid WindowId, Guid Sp
     /// that does not live there.
     internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
-        var owner = new PromptOwner(extensions.PersonalWorkspaceId, WindowId, space.Id, PageId);
+        var owner = new PromptOwner(extensions.PersonalWorkspaceId, WindowId, space.Id, PageId, IsExtensionReview: true);
         extensions.Review(new ExtensionInstall(InstallId, engine, space.Id, ExtensionId, CopySpaceIds, preApproved: false, owner), space,
             changes, issue);
     }

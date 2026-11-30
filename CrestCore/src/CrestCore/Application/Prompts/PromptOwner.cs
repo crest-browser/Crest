@@ -7,7 +7,8 @@ namespace CrestCore.Application;
 /// page a download began on, or the window over its Space; or of the window
 /// and Space an extension's review began in, with the store listing's page
 /// when it began on one. Only that window shows and answers the question.
-internal sealed record PromptOwner(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid? PageId) {
+/// `IsExtensionReview` includes the consent owned by the review.
+internal sealed record PromptOwner(Guid WorkspaceId, Guid WindowId, Guid SpaceId, Guid? PageId, bool IsExtensionReview = false) {
     #region Actions - Pages
 
     /// The owner of what `page` asks now.

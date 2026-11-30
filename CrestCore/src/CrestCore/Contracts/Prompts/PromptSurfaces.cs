@@ -14,9 +14,9 @@ public sealed record PromptDisplay(PromptText Title, IReadOnlyList<PromptText> P
 /// technologies read where it has one, whether it is drawn as destructive,
 /// whether Return presses it, whether Escape presses it, and what pressing it
 /// does. At most one button of a question is the default and at most one
-/// answers Escape.
+/// answers Escape. `IsProminent` accents a button independently of its keys.
 public sealed record PromptAction(PromptText Title, PromptText? AccessibilityTitle, bool IsDestructive, bool IsDefault,
-    bool AnswersEscape, PromptMove Move);
+    bool AnswersEscape, PromptMove Move, bool IsProminent = false);
 
 #endregion
 
@@ -99,8 +99,9 @@ public sealed record SignInPrompt(PromptDisplay Display, PromptText UsernameLabe
 /// (`CrestShared/Features/SiteControls/Models/SiteControlsModel.swift:86,334`),
 /// and the Mac is the specification here. Neither button is the default and
 /// neither answers Escape, so no key pressed in the page grants a permission.
+/// `Dismissal` is the move taken when the person puts Site Controls away.
 public sealed record AnchoredPermissionPrompt(Guid PageId, PromptDisplay Display, string Symbol, PromptText RememberLabel,
-    bool Remembers) : PromptSurface;
+    bool Remembers, PromptMove? Dismissal = null) : PromptSurface;
 
 /// Where the file of the download `DownloadId` goes, which the platform's
 /// own chooser asks when `AsksWhereToSave`, because the engine or the Space
@@ -121,11 +122,15 @@ public sealed record FileDestinationPrompt(Guid DownloadId, string SuggestedFile
 /// that it asks for none. `WithholdLabel` names the choice to keep its site
 /// access back where the package allows it, which starts chosen when
 /// `Withholds`. Every word a package or its engine supplied is cleaned and
-/// bounded as `PromptLiteral` says.
+/// bounded as `PromptLiteral` says. `VerifiedPackage` identifies the package the engine verified.
 public sealed record ExtensionConsentPrompt(Guid InstallId, PromptDisplay Display, byte[]? Icon, PromptText InstallInLabel,
     PromptText Destination, PromptText VersionLabel, PromptText Version, PromptText Caution, PromptText AccessDisclosure,
     PromptText AccessHeading, IReadOnlyList<PromptText> Access, PromptText? WithholdLabel, bool Withholds, PromptText CopiesLabel,
-    ExtensionCopyDestinationList Copies) : PromptSurface;
+    ExtensionCopyDestinationList Copies, IReadOnlyList<ExtensionConsentDestination>? Destinations = null,
+    PromptText? VerifiedPackage = null) : PromptSurface;
+
+/// A Space the consent offers, with the cleaned label the person sees.
+public sealed record ExtensionConsentDestination(Guid SpaceId, PromptText Label);
 
 #endregion
 
