@@ -5876,6 +5876,15 @@ class SceneCatalog {
             5000,
             `typed ${url}`,
         );
+        // A Return pressed while the palette's answer is on its way is kept for 300 ms only, which a
+        // delayed bridge on a busy machine outlasts: press it once the rows are the typed text's own.
+        await page
+            .waitForCondition(
+                `document.querySelector(${JSON.stringify(inputSelector)})?.hasAttribute("aria-activedescendant")`,
+                2000,
+                "the palette's current rows",
+            )
+            .catch(() => {});
         await page.press(KeySpec.enter);
         await page.waitForCondition(
             `[...document.querySelectorAll('.tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(expectedHost)}))`,
