@@ -99,6 +99,9 @@ public sealed class DevicePlatform {
         downloadMarking: PromptLabel.MacQuarantine,
         refusesStrandedPagePrompts: false,
         answersPromptsOnlyThroughWindows: false,
+        requiresDownloadDestinationFilename: false,
+        answersDownloadDestinationsAcrossSpaces: false,
+        requiresOwningWindowToCancelPromptedDownloads: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
@@ -202,6 +205,9 @@ public sealed class DevicePlatform {
         downloadMarking: null,
         refusesStrandedPagePrompts: false,
         answersPromptsOnlyThroughWindows: false,
+        requiresDownloadDestinationFilename: false,
+        answersDownloadDestinationsAcrossSpaces: false,
+        requiresOwningWindowToCancelPromptedDownloads: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
@@ -303,6 +309,9 @@ public sealed class DevicePlatform {
         downloadMarking: PromptLabel.WindowsMarking,
         refusesStrandedPagePrompts: true,
         answersPromptsOnlyThroughWindows: true,
+        requiresDownloadDestinationFilename: true,
+        answersDownloadDestinationsAcrossSpaces: true,
+        requiresOwningWindowToCancelPromptedDownloads: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
@@ -847,6 +856,24 @@ public sealed class DevicePlatform {
     /// The core's own rule, which no platform reads.
     internal bool AnswersPromptsOnlyThroughWindows { get; }
 
+    /// Whether a non-null download destination must end in a filename.
+    /// True on Windows, where the shell answers with a path from its Save
+    /// chooser or a free path in Downloads. The Apple apps keep their
+    /// existing path handling. The core's own rule, which no platform reads.
+    internal bool RequiresDownloadDestinationFilename { get; }
+
+    /// Whether the window that owns a download destination question may
+    /// answer it after showing another Space, while the download's Space
+    /// remains accessible. True on Windows, where the shell's chooser can
+    /// return after a Space change. The core's own rule, which no platform reads.
+    internal bool AnswersDownloadDestinationsAcrossSpaces { get; }
+
+    /// Whether cancelling a download with a waiting question requires its
+    /// owning window. True on Windows, where download rows send choices in
+    /// their window's command context. The Apple apps also cancel with a
+    /// bare intent. The core's own rule, which no platform reads.
+    internal bool RequiresOwningWindowToCancelPromptedDownloads { get; }
+
     #endregion
 
     #region Constructors
@@ -878,7 +905,8 @@ public sealed class DevicePlatform {
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
-        bool answersPromptsOnlyThroughWindows,
+        bool answersPromptsOnlyThroughWindows, bool requiresDownloadDestinationFilename,
+        bool answersDownloadDestinationsAcrossSpaces, bool requiresOwningWindowToCancelPromptedDownloads,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -978,6 +1006,9 @@ public sealed class DevicePlatform {
         DownloadMarking = downloadMarking;
         RefusesStrandedPagePrompts = refusesStrandedPagePrompts;
         AnswersPromptsOnlyThroughWindows = answersPromptsOnlyThroughWindows;
+        RequiresDownloadDestinationFilename = requiresDownloadDestinationFilename;
+        AnswersDownloadDestinationsAcrossSpaces = answersDownloadDestinationsAcrossSpaces;
+        RequiresOwningWindowToCancelPromptedDownloads = requiresOwningWindowToCancelPromptedDownloads;
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;

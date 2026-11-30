@@ -115,7 +115,8 @@ public sealed class DownloadRowAction {
     /// Carries this action out on `download` in a turn already under way, as
     /// its row's button and its menu ask: nothing when the row no longer
     /// offers it or the platform carries it out itself.
-    internal void Run(DownloadState download, CrestApp app, ChangeFeed changes) => IntentFor(download)?.Run(app, changes);
+    internal void Run(DownloadState download, MenuTurn turn) =>
+        IntentFor(download)?.Run(turn.App, turn.Changes, turn.WindowId);
 
     #endregion
 

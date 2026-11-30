@@ -6,6 +6,11 @@ namespace CrestCore.Contracts;
 public sealed record CancelDownload(Guid DownloadId, string Message) : DownloadIntent {
     #region Actions - Downloads
 
+    /// A waiting download question can be canceled only from its window on
+    /// platforms that require an owning window.
+    internal override void Guard(EngineDownloads engineDownloads, Guid? windowId) =>
+        engineDownloads.RequireCancellationOwner(DownloadId, windowId);
+
     internal override void Apply(Downloads downloads, ChangeFeed changes) =>
         downloads.Updated(downloads.Ledger.Cancel(DownloadId, Message), changes);
 

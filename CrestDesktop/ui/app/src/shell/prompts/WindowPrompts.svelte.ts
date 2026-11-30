@@ -195,12 +195,11 @@ export class WindowPrompts implements PromptedQuestions {
     /**
      * The shell's chooser answered where the file of the download the
      * destination question `promptId` names goes, `path`, or that the person
-     * cancelled, null. It goes to the core only while this window still lists
-     * the question; a late reply is dropped.
+     * cancelled, null. The core checks that the question still waits in
+     * this window, including while the window shows another Space.
      */
     public destinationChosen(promptId: string, path: string | null): void {
-        this.choosing.delete(promptId);
-        if (!this.places.listed.has(promptId) || this.answering.has(promptId)) return;
+        if (!this.choosing.delete(promptId) || this.answering.has(promptId)) return;
         this.answering.add(promptId);
         const answer = AnswerDownloadDestination({ promptId, path });
         this.send(promptId, AnswerWindowPrompt({ windowId: this.session.windowId, answer }));

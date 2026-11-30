@@ -15,6 +15,9 @@ public abstract record DownloadIntent : Intent {
 
     #region Actions - Downloads
 
+    /// Checks whether the intent may run in the initiating window, if any.
+    internal virtual void Guard(EngineDownloads engineDownloads, Guid? windowId) { }
+
     /// What the engines do before the ledger runs the intent, for an intent
     /// about a download an engine runs; nothing for any other.
     internal virtual void Before(EngineDownloads engineDownloads, ChangeFeed changes, Action<Engine, EngineCommand> issue) { }
@@ -29,7 +32,8 @@ public abstract record DownloadIntent : Intent {
 
     /// Runs the intent in a turn already under way, on the engines and then
     /// on the ledger, for an intent that chose it there.
-    internal void Run(CrestApp app, ChangeFeed changes) {
+    internal void Run(CrestApp app, ChangeFeed changes, Guid? windowId = null) {
+        Guard(app.EngineDownloads, windowId);
         app.EngineDownloads.Before(this, changes, app.Issue);
         app.Downloads.Handle(this, changes);
     }

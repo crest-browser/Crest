@@ -4,30 +4,31 @@ namespace CrestCore.Contracts;
 
 /// The person answered, in the window `WindowId`, the question `Answer`
 /// answers, as a question that window's `WindowPromptQueue` lists says to.
-/// The core runs `Answer` only while that window lists the question, by the
-/// one rule `PromptWindow.Lists` keeps for both: a question waiting in
-/// another window, one the window does not show now, or one that belongs to
-/// no window, is refused with `PromptNotInWindow`, and one that no longer
-/// waits with `UnknownPrompt`, changing nothing and keeping it waiting. A window that is not open is refused with
-/// `WindowNotOpen`. A refusal names the prompt and the window only, never
-/// what `Answer` carries.
+/// The core runs `Answer` while that window lists the question, or for a
+/// destination question it owns on a platform that accepts chooser replies
+/// across Spaces. The core refuses other waiting questions with
+/// `PromptNotInWindow`, questions that no longer wait with `UnknownPrompt`,
+/// and closed windows with `WindowNotOpen`. A refusal names only the prompt
+/// and the window.
 public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : Intent {
     #region Actions - Routing
 
     internal override IReadOnlyList<Change> Route(CrestApp app) => app.Turn(changes => {
         var window = PromptWindow.Of(app, WindowId);
-        if (Owner(app, Answer.PromptId) is not { } owner || !window.Lists(owner))
+        if (!CanAnswer(app, window))
             throw new Rejected(new PromptNotInWindow(Answer.PromptId, WindowId));
         Answer.Apply(app, changes);
     });
 
-    /// Who the prompt `promptId` names belongs to, or null for one that
-    /// belongs to no window. Refused with `UnknownPrompt` when no such prompt
-    /// waits.
-    private static PromptOwner? Owner(CrestApp app, Guid promptId) {
-        if (app.Prompts.WaitingPrompts.TryGetValue(promptId, out var asked)) return asked.Owner;
-        if (app.EngineDownloads.WaitingPrompts.TryGetValue(promptId, out var downloading)) return downloading.Download.Owner;
-        throw new Rejected(new UnknownPrompt(promptId));
+    /// Whether `window` may answer the waiting question. A destination's
+    /// chooser can finish after the owning window shows another Space.
+    private bool CanAnswer(CrestApp app, PromptWindow window) {
+        if (app.Prompts.WaitingPrompts.TryGetValue(Answer.PromptId, out var asked))
+            return asked.Owner is { } listedOwner && window.Lists(listedOwner);
+        var prompt = app.EngineDownloads.Prompt(Answer.PromptId);
+        if (prompt.Download.Owner is not { } owner) return false;
+        return prompt.Question.AsksForDestination && app.Device.Platform.AnswersDownloadDestinationsAcrossSpaces
+            ? window.Owns(owner) : window.Lists(owner);
     }
 
     #endregion

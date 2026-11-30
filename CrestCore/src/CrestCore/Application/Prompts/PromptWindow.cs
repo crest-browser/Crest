@@ -4,17 +4,15 @@ namespace CrestCore.Application;
 
 /// One open window as its waiting questions see it: the workspace it is over,
 /// the Space it shows and the tabs it shows of it on screen. A question
-/// belongs to one window, the one its owner names, and that window lists it,
-/// and may answer it, exactly while it shows it: while its Space is one the
-/// person may see, neither locked nor being deleted, and the window shows the
-/// question's page or Space. A tab's page is shown while the window shows its
+/// belongs to one window, the one its owner names. That window lists the
+/// question while its Space is accessible and the window shows the question's
+/// page or Space. A tab's page is shown while the window shows its
 /// Space and its content shows the tab, alone or as one card of a split. A
 /// Quick Window's or Peek's page, which has no tab, is shown while the window
 /// hosts it, as `Pages.IsShown` reads it. A question that belongs to the
-/// window rather than a page, a download's or one of a review begun from
-/// Settings, is shown while the window shows its Space. A question that is
-/// not shown keeps waiting and is listed again, and may be answered again,
-/// once it is.
+/// window, such as a download's or a review begun from Settings, is shown
+/// while the window shows its Space. A hidden question keeps waiting and is
+/// listed again when the window shows it.
 internal sealed class PromptWindow {
     #region Variables
 
@@ -60,13 +58,16 @@ internal sealed class PromptWindow {
 
     #region Actions - Listing
 
-    /// Whether this window lists a question `owner` holds now, and so may
-    /// answer it: the owner names this window over its workspace, in a Space
-    /// the person may see, and the window shows the owner's page, or, for a
-    /// question no page owns, the owner's Space.
+    /// Whether this window lists a question `owner` holds now: it owns the
+    /// question and shows the owner's page or, for a question no page owns,
+    /// the owner's Space.
     public bool Lists(PromptOwner owner) =>
-        owner.WindowId == Id && owner.WorkspaceId == workspaceId && Space(owner.SpaceId) is not null
-        && (owner.PageId is { } pageId ? Shows(pageId) : owner.SpaceId == shownSpaceId);
+        Owns(owner) && (owner.PageId is { } pageId ? Shows(pageId) : owner.SpaceId == shownSpaceId);
+
+    /// Whether the question belongs to this window in an accessible Space
+    /// of its workspace.
+    internal bool Owns(PromptOwner owner) =>
+        owner.WindowId == Id && owner.WorkspaceId == workspaceId && Space(owner.SpaceId) is not null;
 
     /// Whether the window shows the page `pageId` names now.
     private bool Shows(Guid pageId) =>

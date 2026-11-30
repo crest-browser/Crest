@@ -9,7 +9,7 @@ public sealed record DownloadMenuChoice(Guid WorkspaceId, Guid SpaceId, Guid Dow
 
     internal override void Perform(MenuTurn turn) {
         if (DownloadMenuSubject.Of(turn.App, WorkspaceId, turn.WindowId, SpaceId, DownloadId) is { } subject)
-            Action.Run(subject.Download, turn.App, turn.Changes);
+            Action.Run(subject.Download, turn);
     }
 
     #endregion

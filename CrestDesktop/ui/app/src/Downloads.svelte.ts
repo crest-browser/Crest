@@ -75,8 +75,8 @@ export class Downloads {
      * folder (`DownloadPrompts.swift:55-68`): the shell claims the question
      * for this window, then shows its Save dialog when the question asks
      * where to save, or names a free file in the Downloads folder. Its reply
-     * goes back to the window's `prompts`, which answer only while they still
-     * list the question. Without a shell nothing can answer it, and it waits.
+     * goes back to the window's `prompts` for the core to check, even if the
+     * window has changed Spaces. Without a shell the question keeps waiting.
      */
     public chooseDestination(prompts: WindowPrompts, question: DestinationQuestion): void {
         const shell = this.session.shell;

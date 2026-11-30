@@ -202,6 +202,18 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
 
     #region Actions - Rules
 
+    /// Requires the owner of a waiting download question to cancel it on
+    /// platforms that scope cancellation to that window.
+    internal void RequireCancellationOwner(Guid downloadId, Guid? windowId) {
+        if (!device.Platform.RequiresOwningWindowToCancelPromptedDownloads || Tracking(downloadId) is not { } download) return;
+        foreach (var (promptId, prompt) in waiting) {
+            if (prompt.Download != download) continue;
+            if (windowId is not { } window) throw new Rejected(new PromptAnswerNeedsWindow(promptId));
+            if (download.Owner?.WindowId != window) throw new Rejected(new PromptNotInWindow(promptId, window));
+            return;
+        }
+    }
+
     /// The engine download the ledger records as `downloadId`, or null.
     internal Tracked? Tracking(Guid downloadId) => byDownload.GetValueOrDefault(downloadId);
 
@@ -300,9 +312,12 @@ internal sealed class EngineDownloads(Downloads downloads, Device device, Pages 
     /// iPad send a file URL's POSIX path (`BrowserDownloadDestinationChosen`),
     /// and the Windows shell a full Windows path (`DesktopBridge::
     /// AnswerDownloadDestination`). Null for anything else: a relative path,
-    /// or an address such as `https:` or `file:` itself.
-    internal static string? LocalFileAddress(string path) =>
-        System.IO.Path.IsPathFullyQualified(path) && Uri.TryCreate(path, UriKind.Absolute, out var address) && address.IsFile
+    /// or an address such as `https:` or `file:` itself. When
+    /// `requiresFilename`, the path must have a filename and may end in neither separator.
+    internal static string? LocalFileAddress(string path, bool requiresFilename) =>
+        System.IO.Path.IsPathFullyQualified(path)
+            && (!requiresFilename || path[^1] is not ('/' or '\\') && !System.IO.Path.GetFileName(path.AsSpan()).IsEmpty)
+            && Uri.TryCreate(path, UriKind.Absolute, out var address) && address.IsFile
             ? address.AbsoluteUri : null;
 
     /// A monotonic clock in seconds, which transfer rates are measured by.

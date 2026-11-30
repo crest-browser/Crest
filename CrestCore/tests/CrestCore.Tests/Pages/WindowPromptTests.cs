@@ -904,6 +904,92 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new Uri(path).AbsoluteUri, changes.OfType<DownloadUpdated>().Last().Download.Destination);
     }
 
+    /// A Windows chooser must name a file or explicitly cancel. A refused
+    /// destination leaves the question and its engine waiting.
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("/tmp/")]
+    [InlineData(@"/tmp\")]
+    [InlineData(@"C:\")]
+    [InlineData("C:/")]
+    [InlineData(@"C:\Downloads\")]
+    [InlineData("C:/Downloads/")]
+    [InlineData(@"C:\Downloads/")]
+    [InlineData(@"C:/Downloads\")]
+    public void AWindowsDownloadDestinationMustHaveAFilename(string path) {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var prompt = Guid.NewGuid();
+        desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
+        desk.App.Drain();
+        var commands = desk.Binding.Commands.Count;
+
+        Assert.Equal(new InvalidDownloadDestination(prompt), Refusal(desk.App,
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, path))));
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        Assert.Equal(commands, desk.Binding.Commands.Count);
+    }
+
+    /// A Windows chooser can answer after its window changes Spaces. Its
+    /// question is hidden there and still belongs to that window.
+    [Fact]
+    public void AWindowsDownloadChooserCanAnswerAcrossSpacesOnlyInItsWindow() {
+        using var desk = Desk(DevicePlatform.Windows);
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var prompt = Guid.NewGuid();
+        desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
+        desk.App.Drain();
+        Assert.Equal([prompt], desk.Waiting(desk.Window));
+        desk.App.Send(new ShowSpace(desk.Window, desk.Second));
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Empty(desk.Waiting(desk.Other));
+
+        var path = Path.Combine(Path.GetTempPath(), "notes.txt");
+        var answer = new AnswerDownloadDestination(prompt, path);
+        var commands = desk.Binding.Commands.Count;
+        Assert.Equal(new PromptNotInWindow(prompt, desk.Other),
+            Refusal(desk.App, new AnswerWindowPrompt(desk.Other, answer)));
+        Assert.Equal(commands, desk.Binding.Commands.Count);
+        Assert.Contains(new PromptSettled(prompt), desk.App.Send(new AnswerWindowPrompt(desk.Window, answer)));
+        Assert.Equal(new SettleDownloadDestination(prompt, path), desk.Binding.Commands[^1]);
+        desk.App.Send(new ShowSpace(desk.Window, desk.First));
+        Assert.Empty(desk.Waiting(desk.Window));
+        Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerWindowPrompt(desk.Window, answer)));
+    }
+
+    /// A Windows download with a waiting question can be canceled only from
+    /// its window. On Apple platforms the other window may still cancel it.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void OnlyTheOwningWindowMayCancelAPromptedWindowsDownload(string platform, bool requiresOwner) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var prompt = Guid.NewGuid();
+        desk.App.Report(desk.Engine, Destination(prompt, Transfer(profile, desk.Shown), "notes.txt"));
+        var download = desk.App.Drain().OfType<DownloadDestinationAsked>().Single().DownloadId;
+        var choice = new DownloadMenuChoice(desk.Workspace, desk.First, download, DownloadRowAction.Cancel);
+        var otherCancel = new ChooseMenuEntry(choice, new CommandContext(desk.Other, null, InterfaceLayoutDirection.LeftToRight));
+        var cancel = otherCancel;
+        if (requiresOwner) {
+            var commands = desk.Binding.Commands.Count;
+            Assert.Equal(new PromptNotInWindow(prompt, desk.Other), Refusal(desk.App, otherCancel));
+            Assert.Equal(new PromptAnswerNeedsWindow(prompt), Refusal(desk.App, new CancelDownload(download, "Canceled.")));
+            Assert.Equal(commands, desk.Binding.Commands.Count);
+            Assert.Equal([prompt], desk.Waiting(desk.Window));
+            cancel = new ChooseMenuEntry(choice, new CommandContext(desk.Window, null, InterfaceLayoutDirection.LeftToRight));
+        }
+
+        var changes = desk.App.Send(cancel);
+        Assert.Contains(new PromptSettled(prompt), changes);
+        Assert.Equal(DownloadPhase.Canceled, changes.OfType<DownloadUpdated>().Single().Download.Phase);
+        Assert.Equal(new CancelEngineDownload(profile, "7"), desk.Binding.Commands[^1]);
+        Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
+            new AnswerWindowPrompt(desk.Window, new AnswerDownloadDestination(prompt, Path: null))));
+    }
+
     [Fact]
     public void AConsentsVersionIsCleanedAndBoundedLikeItsOtherWords() {
         var (app, chromium, _, _, window, first, _, _, _, listing) = ReviewHost();
