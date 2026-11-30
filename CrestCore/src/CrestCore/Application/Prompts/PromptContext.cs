@@ -13,6 +13,16 @@ internal sealed record PromptContext(Guid PromptId, PromptOwner Owner, string Sp
 
     #endregion
 
+    #region Actions - Access
+
+    /// The Space the prompt can describe, even when its page outlives the window.
+    internal static SpaceState? AccessibleSpace(Device device, Guid workspaceId, Guid spaceId) =>
+        device.Attached(workspaceId) is { } workspace && !workspace.IsDeleting(spaceId)
+            && workspace.Current.ViewedSpace(spaceId) is { } space && !workspace.IsLocked(space)
+            ? space : null;
+
+    #endregion
+
     #region Actions - Moves
 
     /// Sends `answer` from the question's window, which the core refuses from

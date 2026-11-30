@@ -92,9 +92,7 @@ internal sealed class PromptWindow {
     /// The Space `spaceId` names while the person may see it in this window's
     /// workspace, or null.
     internal SpaceState? Space(Guid spaceId) =>
-        device.Attached(workspaceId) is { } workspace && !workspace.IsDeleting(spaceId)
-            && workspace.Current.ViewedSpace(spaceId) is { } space && !workspace.IsLocked(space)
-            ? space : null;
+        PromptContext.AccessibleSpace(device, workspaceId, spaceId);
 
     #endregion
 }
