@@ -1,59 +1,18 @@
 <script lang="ts" module>
-    import type { Session } from "../boot";
-    import { pageStills } from "../spaces/PageStills";
-    import { PageResizeHold } from "./PageResizeHold";
     import { ShownPage } from "./ShownPage";
 
-    /**
-     * Gives what the window shows the keyboard, as the Mac's page becomes first
-     * responder once the palette goes: the page, which has the keyboard exactly
-     * while its embed is the interface's focused element, or the Start Page's
-     * palette.
-     */
-    export function focusShownPage() {
-        ShownPage.focus();
-    }
-
-    /**
-     * The surface each page embeds as, which stays the page's own for as long as
-     * it lives: a card the Space pager brings in embeds a page it has shown
-     * before at once, laying it out in place before it slides.
-     */
-    const contentIds = new Map<string, string>();
-
-    /** The surface `pageId` embeds as, where the shell has already said, for a card that embeds it at once. */
-    export function knownContentId(pageId: string): string | undefined {
-        return contentIds.get(pageId);
-    }
-
-    /** The surface `pageId` embeds as, asked of the shell once and remembered, or null when it has none. */
-    export async function pageContentId(session: Session, pageId: string): Promise<string | null> {
-        if (session.guests) return session.guests.surfaces.get(pageId) ?? null;
-        const known = contentIds.get(pageId);
-        if (known) return known;
-        const content = await session.shell?.embed(pageId);
-        if (content) contentIds.set(pageId, content);
-        return content ?? null;
-    }
-
-    /** Marks the window's page surfaces as resizing until the returned release. */
-    export const holdLiveResize = PageResizeHold.take;
+    /** Compatibility re-export for callers not yet moved to `ShownPage`. */
+    export const focusShownPage = ShownPage.focus;
 </script>
 
 <script lang="ts">
-    import { getContext, type Snippet, untrack } from "svelte";
+    import { type Snippet, untrack } from "svelte";
 
-    import { motion as tokens } from "@crest/design";
-
+    import type { Session } from "../boot";
     import type { Timing } from "../motion";
     import type { PageStill } from "../spaces/PageStills";
-    import { spacePager } from "../spaces/space-pager";
-    import { StripPlace } from "../spaces/SpaceContentStrip";
-    import { coreState, useEngineVersion } from "../use-core";
-    import { CardSnapHold } from "./CardSnapHold";
     import EmbeddedPage from "./EmbeddedPage.svelte";
-    import { PointerHold } from "./PointerHold";
-    import { RowMotion } from "./RowMotion";
+    import { PageCardModel } from "./PageCardModel.svelte";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds
@@ -86,128 +45,26 @@
         children?: Snippet;
     } = $props();
 
-    // While a drag holds the pointer, the page is covered so the drag keeps its
-    // events, and the card follows the sidebar's width at once, as the Mac's
-    // resize does without animation.
-    const held = $derived(PointerHold.shared.isHeld);
-    // A card the Space pager moves keeps its place in the layout: the strip moves it.
-    const moving = $derived(!spacePager.read().phase.isAtRest);
-    const originId = $derived(spacePager.read().originId);
-    // On a Start Page, and while the tab has no page, the card lets the Space's
-    // backdrop through, keeping its edge and shadow, as the Mac's does.
-    const clear = $derived(startPage !== null || !pageId);
-    let card = $state<HTMLElement>();
-    // A slide brings the card on screen; at rest, and through a swipe that may
-    // take it away, the window shows its page. A card waiting, drawn unseen,
-    // beside the shown Space shows its still and embeds nothing until a slide
-    // takes it up: its page may be the one the shown card holds, as a pinned
-    // tab two Spaces of a group share.
-    const strip = getContext<StripPlace | undefined>(StripPlace);
-    const place = $derived(strip?.id ?? null);
-    const waiting = $derived(strip?.waits ?? false);
-    const arriving = $derived(place !== null && place !== originId && (moving || waiting));
-    const shown = $derived(!passive && (!moving || place === originId));
-
-    // The card moves into a new place as Motion's `layout` had it, which the row
-    // it stands in plays as it lays the card out (`row-motion.ts`): never while
-    // it is another Space's or the pager moves it, and at once while a drag
-    // holds the pointer. The sidebar taking its seat or leaving it changes the
-    // card's size each frame, without a layout animation: even one of no length
-    // draws a frame of the card scaled from its old box. While it moves
-    // to a new place, as a split's columns resize, the card gets a compositor
-    // layer of its own: moved from script each frame, it would otherwise paint
-    // again, its shadow and all, every frame.
-    $effect(() => {
-        const element = card;
-        if (!element) return;
-        return RowMotion.registerCard(element, {
-            timing: () =>
-                !passive && spacePager.read().phase.isAtRest && !CardSnapHold.shared.isSnapping
-                    ? PointerHold.shared.isHeld
-                        ? { duration: 0 }
-                        : (transition ?? tokens.chrome)
-                    : null,
-            started: () => element.style.setProperty("will-change", "transform"),
-            finished: () => element.style.removeProperty("will-change"),
-        });
-    });
-
-    // The still a card shows while a slide brings it on screen, over its page
-    // left asleep, and the still that covers the page once the strip has landed
-    // until the page, woken, has drawn. A card the window shows at rest is
-    // followed, so its page is pictured as the window is about to leave.
-    const stillPageId = $derived(session.shell && !clear ? pageId : null);
-    $effect(() => {
-        const element = card;
-        if (!shown || !stillPageId || !element) return;
-        return pageStills.showing(element, stillPageId);
-    });
-    // A still fits a card of its size; one taken at another size, before the
-    // window or the sidebar changed, leaves the card to show its page. One that
-    // comes while the card waits beside the shown Space is drawn then, rather
-    // than as a slide takes the card up.
-    const candidate = $derived(arriving && stillPageId ? (pageStills.version, pageStills.still(stillPageId)) : null);
-    let unfit = $state<string | null>(null);
-    const still = $derived(candidate && unfit !== candidate.url ? candidate : null);
-    $effect(() => {
-        const shownCandidate = candidate;
-        const box = card?.getBoundingClientRect();
-        if (!shownCandidate || !box) return;
-        if (Math.abs(box.width - shownCandidate.width) > 1.5 || Math.abs(box.height - shownCandidate.height) > 1.5) {
-            unfit = shownCandidate.url;
-        }
-    });
-    // The still stays over the page as the card lands, until the page has drawn.
-    let cover = $state.raw<{ readonly still: PageStill; readonly going: boolean } | null>(null);
-    let shownStill: PageStill | null = null;
-    $effect(() => {
-        const current = still;
-        const landing = !arriving;
-        untrack(() => {
-            if (current) {
-                shownStill = current;
-                return;
-            }
-            const landed = shownStill;
-            shownStill = null;
-            if (landed && landing) cover = { still: landed, going: false };
-        });
-    });
-    $effect(() => {
-        const shownCover = cover;
-        const id = stillPageId;
-        if (!shownCover || shownCover.going || !id) return;
-        let current = true;
-        void pageStills.drawn(session.core, id).then(() => {
-            if (current && cover && !cover.going) cover = { ...cover, going: true };
-        });
-        return () => {
-            current = false;
-        };
-    });
-    // A card that goes, or turns to another page, takes its cover with it.
-    $effect(() => {
-        void stillPageId;
-        cover = null;
-    });
-    const coverGone = () => {
-        cover = null;
-    };
-    // A still that fades out goes once it has, or soon after should its fade not run.
-    $effect(() => {
-        if (!cover?.going) return;
-        const timer = setTimeout(coverGone, 400);
-        return () => clearTimeout(timer);
-    });
-
-    /** The development browser's frames for the pages the card keeps: every live page, or its own alone. */
-    const framed = (all: boolean) => {
-        const pages = coreState(session).pages;
-        useEngineVersion(session);
-        return [...(session.engine?.pages.values() ?? [])].filter(
-            (page) => page.url && (page.id === pageId || (all && !!pages.get(page.id)?.tabId)),
-        );
-    };
+    const model = new PageCardModel(
+        untrack(() => session),
+        {
+            get pageId() {
+                return pageId;
+            },
+            get hasStartPage() {
+                return startPage !== null;
+            },
+            get passive() {
+                return passive;
+            },
+            get focused() {
+                return focused;
+            },
+            get transition() {
+                return transition;
+            },
+        },
+    );
 </script>
 
 <!-- A page's still, at its card's size in CSS pixels, so each of its pixels lands on one of the screen's. -->
@@ -228,8 +85,8 @@
   focused card keeps for every live page so moving between tabs keeps each
   page's state, and a split's other cards for their own page alone.
 -->
-{#snippet framedPages(all: boolean)}
-    {#each framed(all) as page (page.id)}
+{#snippet framedPages()}
+    {#each model.framedPages as page (page.id)}
         <iframe
             class="page-frame"
             sandbox="allow-forms allow-scripts"
@@ -242,23 +99,28 @@
     {/each}
 {/snippet}
 
-<main bind:this={card} class={`page-card${clear ? " clear" : ""}${passive ? " passive" : ""}${still ? " still" : ""}`}>
-    {#if session.shell || session.guests}
-        {#if !waiting}
-            <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!still} />
+<main
+    bind:this={model.card}
+    class={`page-card${model.clear ? " clear" : ""}${passive ? " passive" : ""}${model.still ? " still" : ""}`}
+>
+    {#if model.usesEmbeddedSurface}
+        {#if !model.waiting}
+            <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
         {/if}
-    {:else if !passive}
-        {@render framedPages(focused)}
+    {:else}
+        {#if !passive}
+            {@render framedPages()}
+        {/if}
     {/if}
-    {#if still}
-        {@render stillImage(still, false)}
+    {#if model.still}
+        {@render stillImage(model.still, false)}
     {/if}
-    {#if cover}
-        {@render stillImage(cover.still, cover.going, coverGone)}
+    {#if model.cover}
+        {@render stillImage(model.cover.still, model.cover.going, () => model.coverGone())}
     {/if}
     {@render startPage?.()}
     {@render children?.()}
-    {#if held}
+    {#if model.held}
         <div class="page-cover"></div>
     {/if}
 </main>

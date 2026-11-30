@@ -1,23 +1,5 @@
 <script lang="ts" module>
-    import type { Timing } from "../motion";
-
-    /** What the row hands each card it draws. */
-    export interface ColumnCard {
-        /** Whether the card is the one the window's chrome speaks for. */
-        readonly focused: boolean;
-        /** How the card moves into the place the row gives it. */
-        readonly transition: Timing;
-    }
-
-    type Member = {
-        readonly key: string;
-        readonly tabId: string;
-        readonly fraction: number;
-        readonly width: number | undefined;
-    };
-    type Placeholder = { readonly key: string; readonly fraction: number; readonly width: number | undefined };
-    type Gap = { readonly key: string; readonly divider: number | null };
-    type Entry = Member | Placeholder | Gap;
+    export type { ColumnCard } from "./PageColumnsModel.svelte";
 </script>
 
 <script lang="ts">
@@ -29,28 +11,17 @@
     import { css } from "../branding";
     import { presence } from "../motion";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import { CardIdentities } from "./CardIdentities";
-    import { CardSnapHold } from "./CardSnapHold";
-    import { PointerHold } from "./PointerHold";
+    import type { ColumnGapSlot, ColumnMemberSlot, ColumnPlaceholderSlot } from "./ColumnEntry";
+    import { type ColumnCard, PageColumnsModel } from "./PageColumnsModel.svelte";
     import { RowMotion } from "./RowMotion";
     import type { SpaceCards } from "./SpaceCards";
-    import { SplitColumnLayout } from "./SplitColumnLayout";
     import SplitDivider from "./SplitDivider.svelte";
-    import { SplitDividerDraft } from "./SplitDividerDraft.svelte";
-    import { SplitDropZone } from "./SplitDropZone";
     import type { WindowSplitColumns } from "./WindowSplitColumns";
 
     /**
      * The Mac's BrowserSplitColumnsView: the cards a window shows for a Space in
      * a row, a Split View's members side by side or a tab alone, with the page
-     * frame's gap between them and a divider in each gap. Widths are the
-     * columns' shares of the row once the gaps are paid for, none narrower than
-     * the minimum, as flexible boxes lay them out, and a row too narrow for every
-     * card clips. A card joining, leaving or moving settles with the row's
-     * motion; another tab shown alone lands at once, as a tab switch does; a
-     * resize tracks the pointer and keeps its shares once, on release. The card
-     * the window's chrome speaks for wears the Space's colour while there is
-     * more than one.
+     * frame's gap between them and a divider in each gap.
      */
     let {
         splitColumns,
@@ -75,104 +46,23 @@
         children?: Snippet;
     } = $props();
 
-    const identities = new CardIdentities();
-    const identity = $derived.by(() => {
-        const keys = identities.cards(cards.tabIds);
-        return { keys, settles: identities.settles };
-    });
-    const held = $derived(PointerHold.shared.isHeld);
-    const snaps = $derived(CardSnapHold.shared.isSnapping);
-    let row = $state<HTMLDivElement>();
-
-    let rowWidth = $state(0);
-    const draft = untrack(() => new SplitDividerDraft(splitColumns));
-    $effect.pre(() => draft.update(cards, rowWidth, interactive));
-    const dragged = $derived(draft.sharesFor(cards));
-    const shares = $derived(dragged ?? cards.shares);
-
-    // Where a lift from the sidebar would join the cards: a column of the
-    // width the card will have, drawn before it lands.
-    const placeholder = $derived.by(() => {
-        const aimed = SplitDropZone.shared.indexFor(splitColumns.windowId);
-        return interactive && aimed !== null && aimed <= cards.tabIds.length ? aimed : null;
-    });
-    const slotShares = $derived(placeholder === null ? shares : SplitColumnLayout.inserting(placeholder, shares));
-    const widths = $derived(rowWidth > 0 ? SplitColumnLayout.widths(rowWidth, slotShares) : []);
-    const several = $derived(cards.tabIds.length > 1);
-
-    // The row's slots: each member's card, and the drop column where a lift
-    // aims; and between each two, the gap a divider stands in, which belongs
-    // to the slot before it.
-    const entries = $derived.by(() => {
-        const slots = cards.tabIds.map((id, member) => ({ id, member }));
-        if (placeholder !== null) slots.splice(placeholder, 0, { id: "", member: -1 });
-        const drawn: Entry[] = [];
-        for (let index = 0; index < slots.length; index++) {
-            const { id, member } = slots[index];
-            const last = drawn.at(-1);
-            if (last)
-                drawn.push({
-                    key: `divider-${last.key}`,
-                    divider: placeholder === null ? member - 1 : null,
-                });
-            const fraction = slotShares[index] ?? 1;
-            const width = widths[index];
-            if (id) drawn.push({ key: identity.keys.get(id) ?? id, tabId: id, fraction, width });
-            else drawn.push({ key: "placeholder", fraction, width });
-        }
-        return drawn;
-    });
-    const layout = $derived(
-        entries.map((entry) => `${entry.key} ${"width" in entry ? (entry.width ?? entry.fraction) : ""}`).join(),
+    const model = new PageColumnsModel(
+        untrack(() => splitColumns),
+        {
+            get cards() {
+                return cards;
+            },
+            get interactive() {
+                return interactive;
+            },
+            focus(tabId, byPointer) {
+                onFocus(tabId, byPointer);
+            },
+        },
     );
-
-    // A change of members settles with the row's motion, or lands at once for a
-    // tab switch, and so does the drop column opening, moving and closing;
-    // anything else that moves the cards moves them with the window's chrome.
-    // A drag holding the pointer moves them at once, and so does the sidebar
-    // taking its seat or leaving it, the page's edge following the sidebar's (`cards-snap.ts`).
-    // The row settles its motion for each change before Svelte draws it, and
-    // measures what the change moves, which it moves once drawn (`row-motion.ts`).
-    let drawn: { members: readonly string[]; placeholder: number | null } = { members: [], placeholder: null };
-    const instant: Timing = { duration: 0 };
-    let transition = $state.raw<Timing>(tokens.chrome);
-    let measured = $state(0);
-    const motion = new RowMotion();
-    $effect.pre(() => {
-        const members = cards.tabIds;
-        const aimed = placeholder;
-        const dragging = dragged !== null;
-        const pointerHeld = held;
-        const snapping = snaps;
-        const { settles } = identity;
-        void layout;
-        untrack(() => {
-            const membersChanged = !SplitColumnLayout.sameMembers(drawn.members, members);
-            const placeholderChanged = drawn.placeholder !== aimed;
-            drawn = { members, placeholder: aimed };
-            transition = dragging
-                ? instant
-                : membersChanged
-                  ? settles
-                      ? tokens.collection
-                      : instant
-                  : placeholderChanged
-                    ? tokens.collection
-                    : pointerHeld || snapping
-                      ? instant
-                      : tokens.chrome;
-            motion.measure(row);
-            measured += 1;
-        });
-    });
-    $effect(() => {
-        void measured;
-        untrack(() => motion.settle(transition));
-    });
 </script>
 
-{#snippet member(entry: Entry)}
-    {@const slot = entry as Member}
+{#snippet member(slot: ColumnMemberSlot)}
     {@const focused = slot.tabId === focusedTabId}
     <!-- A press in a card, or its page taking the keys, focuses it, and the event goes on to the page. -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -183,55 +73,61 @@
         style:flex-grow={slot.fraction}
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
-        onpointerdowncapture={() => interactive && onFocus(slot.tabId, false)}
-        onfocusincapture={() => interactive && onFocus(slot.tabId, false)}
-        onpointerenter={() => interactive && onFocus(slot.tabId, true)}
+        onpointerdowncapture={() => model.focusCard(slot.tabId, false)}
+        onfocusincapture={() => model.focusCard(slot.tabId, false)}
+        onpointerenter={() => model.focusCard(slot.tabId, true)}
     >
-        {@render renderCard(slot.tabId, { focused, transition })}
+        {@render renderCard(slot.tabId, { focused, transition: model.transition })}
     </div>
 {/snippet}
 
-{#snippet dropColumn(entry: Entry)}
-    {@const slot = entry as Placeholder}
+{#snippet dropColumn(slot: ColumnPlaceholderSlot)}
     <!-- The drag that summoned it owns every event, so the column takes none. -->
     <div
         class="page-column page-placeholder"
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
         style:flex-grow={slot.fraction}
-        aria-label="Add to Split View"
+        aria-label={model.addToSplitViewLabel}
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
         out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
     >
         <div class="page-placeholder-card">
             <SymbolIcon name="rectangle.split.2x1" size={22} strokeWidth={1.5} />
-            <span>Add to Split View</span>
+            <span>{model.addToSplitViewLabel}</span>
         </div>
     </div>
 {/snippet}
 
-{#snippet gap(entry: Entry)}
-    {@const divider = (entry as Gap).divider}
+{#snippet gap(slot: ColumnGapSlot)}
     <SplitDivider
-        index={divider ?? 0}
-        interactive={interactive && !held && divider !== null}
-        shows={divider !== null}
-        {draft}
-        {transition}
+        index={slot.divider ?? 0}
+        interactive={interactive && !model.held && slot.divider !== null}
+        shows={slot.divider !== null}
+        draft={model.draft}
+        transition={model.transition}
     />
 {/snippet}
 
 <!-- The focused card's ring, in the Space's colour, is its outline (styles.css). -->
 <div
-    bind:this={row}
-    bind:clientWidth={rowWidth}
-    class={`page-columns${several || placeholder !== null ? " split" : ""}${several ? " several" : ""}`}
+    bind:this={model.row}
+    bind:clientWidth={model.rowWidth}
+    class={`page-columns${model.several || model.placeholder !== null ? " split" : ""}${model.several ? " several" : ""}`}
     style:--split-accent={css(accent, 0.9)}
-    role={several ? "group" : undefined}
-    aria-label={several ? "Split View Columns" : undefined}
+    role={model.several ? "group" : undefined}
+    aria-label={model.columnsLabel}
 >
     <!-- Each slot and gap is the row's own child, so what comes and goes with it plays as it does. -->
-    {#each entries as entry (entry.key)}
-        {@render ("divider" in entry ? gap : "tabId" in entry ? member : dropColumn)(entry)}
+    {#each model.entries as entry (entry.key)}
+        {#if entry.member}
+            {@render member(entry.member)}
+        {/if}
+        {#if entry.placeholder}
+            {@render dropColumn(entry.placeholder)}
+        {/if}
+        {#if entry.gap}
+            {@render gap(entry.gap)}
+        {/if}
     {/each}
     {@render children?.()}
 </div>

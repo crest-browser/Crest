@@ -10,13 +10,13 @@
     import { presence } from "../motion";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import SymbolIcon from "../SymbolIcon.svelte";
-    import * as surfaces from "./PageCard.svelte";
+    import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
     import { PeekLayerModel, type PeekLayerProps } from "./PeekLayerModel.svelte";
 
     const props: PeekLayerProps = $props();
     const model = new PeekLayerModel(
         untrack(() => props),
-        surfaces,
+        EmbeddedPageSurfaces.shared,
     );
     const space = $derived(model.space);
     const stackEntrance = model.motion.enter;

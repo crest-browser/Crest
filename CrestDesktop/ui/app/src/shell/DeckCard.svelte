@@ -1,9 +1,7 @@
 <script lang="ts">
-    import { type Snippet, untrack } from "svelte";
+    import type { Snippet } from "svelte";
 
-    import { motion as tokens } from "@crest/design";
-
-    import { reducesMotion, timed, transitionStyle } from "../motion";
+    import { DeckCardModel } from "./DeckCardModel.svelte";
 
     /**
      * One member's icon in a split's deck (SplitGroupHeader.svelte), standing
@@ -25,28 +23,16 @@
         children?: Snippet;
     } = $props();
 
-    let face: HTMLSpanElement | null = null;
-    let first = true;
-    // The focused icon hops as focus reaches it: up a fifth of its size and back.
-    $effect(() => {
-        void focusedId;
-        void focused;
-        untrack(() => {
-            if (first) {
-                first = false;
-                return;
-            }
-            if (!focused || reducesMotion() || !face) return;
-            const { duration, css } = timed({ duration: 0.22, ease: "easeInOut" });
-            face.animate(
-                [
-                    { transform: "translateY(0px)", easing: css },
-                    { transform: `translateY(${-size * 0.18}px)`, easing: css },
-                    { transform: "translateY(0px)" },
-                ],
-                { duration },
-            );
-        });
+    const model = new DeckCardModel({
+        get focused() {
+            return focused;
+        },
+        get focusedId() {
+            return focusedId;
+        },
+        get size() {
+            return size;
+        },
     });
 </script>
 
@@ -55,7 +41,7 @@
     style:z-index={style.zIndex}
     style:transform-origin="50% 100%"
     style:transform="translateX({style.x}px) translateY({style.y}px) scale({style.scale}) rotate({style.rotate}deg)"
-    style:transition={transitionStyle("transform", tokens.collection)}
+    style:transition={model.transition}
 >
-    <span bind:this={face} class="split-deck-face">{@render children?.()}</span>
+    <span bind:this={model.face} class="split-deck-face">{@render children?.()}</span>
 </span>
