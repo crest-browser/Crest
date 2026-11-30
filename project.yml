@@ -329,6 +329,10 @@ targets:
     sources:
       - path: CrestDockTilePlugin
       - path: CrestMac/Features/AppIcon/BrowserMacAppIconAssets.swift
+      - path: CrestShared/Features/Settings/Models/BrowserAppearanceMode.swift
+      - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIcon.swift
+      - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIcon+Drawing.swift
+      - path: CrestMac/Features/AppIcon/BrowserMacCustomAppIconTile.swift
       - path: CrestMac/Features/AppIcon/BrowserMacDockTileView.swift
     settings:
       base:
