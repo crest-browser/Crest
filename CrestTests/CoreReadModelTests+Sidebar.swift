@@ -288,10 +288,7 @@ extension SidebarBodies {
         Child(
             key: key, input: AnyEquatable([AnyEquatable(ObjectIdentifier(list)), AnyEquatable(keptTabIDs)]),
             node: Node(kind: .section) {
-                BrowserSidebarListItem.items(of: list, in: context.space).filter { item in
-                    keptTabIDs.map { kept in kept.contains { item.content.contains(tabID: $0, in: context.space) } }
-                        ?? true
-                }.map {
+                BrowserSidebarListItem.items(of: list, in: context.space, keeping: keptTabIDs).map {
                     Child(
                         key: "\(key)-\($0.id)", input: AnyEquatable([AnyEquatable($0), AnyEquatable(keptTabIDs)]),
                         node: node(for: $0, context: context, interaction: interaction, keptTabIDs: keptTabIDs))
