@@ -2,7 +2,7 @@ import { UnavailableFeatureNotice } from "@crest/contracts";
 import { type CrestCore, ShellEngineNoticeKind, type ShellTransport } from "@crest/core-client";
 
 import { presence, type Timing } from "../motion";
-import { type NoticeEvent, type WindowNotice, WindowNotices } from "../WindowNotices";
+import { type WindowNotice, WindowNotices, type WindowNoticeSink } from "../WindowNotices";
 
 // #region Types
 
@@ -21,7 +21,7 @@ type PresentedNotice = WindowNotice & { readonly id: number };
  * The window's BrowserNoticeLayer. A new notice replaces the last one, which
  * leaves through its own dismissal transition.
  */
-export class NoticesModel {
+export class NoticesModel implements WindowNoticeSink {
     // #region Variables
 
     /** The window's core and engine notice connection. */
@@ -64,7 +64,7 @@ export class NoticesModel {
 
     /** Listens to the notice source and, where present, the native shell. */
     private listen(): () => void {
-        const stop = this.posted.subscribe((event) => this.receive(event));
+        const stop = this.posted.subscribe(this);
         const transport = this.source.shell;
         if (!transport) return stop;
         transport.onNotice = (message, kind) =>
@@ -83,17 +83,13 @@ export class NoticesModel {
         this.show({ message: notice.text, symbol: notice.symbol });
     }
 
-    /** Shows a posted notice or puts away the notice addressed by a dismissal. */
-    private receive(event: NoticeEvent): void {
-        if ("shows" in event) {
-            this.show(event.shows);
-            return;
-        }
-        if (this.shown?.key === event.dismisses) this.shown = null;
+    /** Puts away the notice when its key still matches. */
+    public dismiss(key: string): void {
+        if (this.shown?.key === key) this.shown = null;
     }
 
     /** Shows the notice with a new identity, allowing the previous one to leave. */
-    private show(notice: WindowNotice): void {
+    public show(notice: WindowNotice): void {
         this.shown = { ...notice, id: ++this.next };
     }
 

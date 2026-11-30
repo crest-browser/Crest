@@ -14,7 +14,14 @@ export interface WindowNotice {
     readonly accessibilityLabel?: string;
 }
 
-export type NoticeEvent = { readonly shows: WindowNotice } | { readonly dismisses: string };
+/** A layer that shows and dismisses posted notices. */
+export interface WindowNoticeSink {
+    /** Shows a replacement notice. */
+    show(notice: WindowNotice): void;
+
+    /** Puts away the notice with this key. */
+    dismiss(key: string): void;
+}
 
 // #endregion
 
@@ -30,7 +37,7 @@ export class WindowNotices {
     // #region Variables
 
     /** The notice layers listening in this document. */
-    private readonly listeners = new Set<(event: NoticeEvent) => void>();
+    private readonly listeners = new Set<WindowNoticeSink>();
 
     // #endregion
 
@@ -45,16 +52,16 @@ export class WindowNotices {
 
     /** Shows `notice`, replacing any notice still showing. */
     public post(notice: WindowNotice): void {
-        for (const listener of this.listeners) listener({ shows: notice });
+        for (const listener of this.listeners) listener.show(notice);
     }
 
     /** Puts away the notice posted with `key`, if it is the one showing. */
     public dismiss(key: string): void {
-        for (const listener of this.listeners) listener({ dismisses: key });
+        for (const listener of this.listeners) listener.dismiss(key);
     }
 
     /** Tells the window's notice layer when an action posts or dismisses a notice. */
-    public subscribe(listener: (event: NoticeEvent) => void): () => void {
+    public subscribe(listener: WindowNoticeSink): () => void {
         this.listeners.add(listener);
         return () => {
             this.listeners.delete(listener);
