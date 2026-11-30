@@ -2,36 +2,67 @@
 export class PointerPress {
     // #region Variables
 
-    private target: Element | null = null;
-    private pointerId: number | null = null;
+    /** The document listeners that live only until this gesture ends. */
+    private tracking: AbortController | null = null;
+    /** The original control, available only to the release event that ended the gesture. */
+    private readonly releases = new WeakMap<PointerEvent, Element>();
 
     // #endregion
 
     // #region Actions - Pressing
 
-    /** Records the element that received the primary press. */
+    /** Records a primary press and follows its end even when it leaves the control. */
     public begin(event: PointerEvent): void {
-        if (!event.isPrimary || event.button !== 0) return;
-        this.target = event.currentTarget instanceof Element ? event.currentTarget : null;
-        this.pointerId = event.pointerId;
+        if (!event.isPrimary || event.button !== 0 || !(event.currentTarget instanceof Element)) return;
+        this.cancel();
+        const target = event.currentTarget;
+        const document = target.ownerDocument;
+        const tracking = new AbortController();
+        this.tracking = tracking;
+        const options = { capture: true, signal: tracking.signal };
+        document.addEventListener(
+            "pointerdown",
+            (press) => {
+                if (press.isPrimary && press.button === 0) this.cancel();
+            },
+            options,
+        );
+        document.addEventListener(
+            "pointerup",
+            (release) => {
+                if (release.pointerId === event.pointerId) this.release(release, target);
+            },
+            options,
+        );
+        document.addEventListener(
+            "pointercancel",
+            (cancellation) => {
+                if (cancellation.pointerId === event.pointerId) this.cancel();
+            },
+            options,
+        );
+        document.defaultView?.addEventListener("blur", () => this.cancel(), { signal: tracking.signal });
     }
 
-    /** Takes the gesture once, provided the release still hits the original control. */
-    public end(event: PointerEvent): boolean {
-        if (event.pointerId !== this.pointerId || event.button !== 0) return false;
-        const target = this.target;
+    /** Ends tracking and leaves an eligible release available during its dispatch. */
+    private release(event: PointerEvent, target: Element): void {
         this.cancel();
-        return (
-            target !== null &&
-            target === event.currentTarget &&
-            target.contains(document.elementFromPoint(event.clientX, event.clientY))
-        );
+        if (event.button !== 0 || !target.contains(target.ownerDocument.elementFromPoint(event.clientX, event.clientY)))
+            return;
+        this.releases.set(event, target);
+    }
+
+    /** Takes the gesture once, provided the release belongs to the original control. */
+    public end(event: PointerEvent): boolean {
+        const target = this.releases.get(event);
+        this.releases.delete(event);
+        return target === event.currentTarget;
     }
 
     /** Drops a gesture that was canceled. */
     public cancel(): void {
-        this.target = null;
-        this.pointerId = null;
+        this.tracking?.abort();
+        this.tracking = null;
     }
 
     // #endregion

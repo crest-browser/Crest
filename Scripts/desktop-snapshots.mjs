@@ -4980,6 +4980,26 @@ class SceneCatalog {
                 await gone(page, ".site-control-panel");
                 await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
             }),
+            new Scene("prompt-permission-release-off-button", ColorScheme.light, async (page) => {
+                const allow = `${permission} button[aria-label^="Allow"]`;
+                const id = await raise(page, "camera", host, host);
+                await settled(page, permission);
+                await page.clickSelector(`${permission} input[type="checkbox"]`);
+                const button = await page.centerOf(`document.querySelector(${JSON.stringify(allow)})`, "Allow");
+                const away = await page.centerOf('document.querySelector(".site-permission-title")', "permission heading");
+                await page.holdDragPoints(button.x, button.y, away.x, away.y);
+                await page.releasePoint(away.x, away.y);
+                await page.holdDragPoints(away.x, away.y, button.x, button.y);
+                await page.releasePoint(button.x, button.y);
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
+                    throw new Error("A gesture that began away from Allow answered the permission.");
+                await page.waitForSelector(`[data-prompt-id="${id}"]`);
+                await page.clickSelector(allow);
+                await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, true, false)`),
+                    5000, "one grant from a press that began and ended on Allow");
+                await gone(page, permission);
+            }),
             ...this.promptScenePair("prompt-permission-long-origin", ".site-control-panel", async (page) => {
                 const child = `${"long-camera-frame.".repeat(18)}capture.example`;
                 permissionId = await raise(page, "cameraAndMicrophone", host, child);
