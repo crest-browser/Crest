@@ -98,7 +98,7 @@ class UpdateSession {
     /** The feed offered by the shell on the next check. */
     feed = "<rss/>";
     /** The reply read by the next updater query. */
-    answer = { followed: UpdateChannel.development, offered: [UpdateChannel.development], forgetsSaved: false };
+    answer = this.selection(UpdateChannel.development);
     /** The error thrown by the next updater query, if any. */
     queryError = null;
     /** The number of install requests received by the shell. */
@@ -115,6 +115,11 @@ class UpdateSession {
         this.answer = { index: 0 };
         assert.equal(await this.updates.check(), true);
         assert.equal(this.updates.phase.step, UpdateStep.available);
+    }
+
+    /** The channels offered by the core, following the chosen one. */
+    selection(followed) {
+        return { followed, offered: [UpdateChannel.development, UpdateChannel.stable], forgetsSaved: false };
     }
 
     /** Reports an installed build. */
@@ -160,6 +165,72 @@ test("withdraws an offer only after a successful scheduled check finds no candid
     session.feed = null;
     assert.equal(await session.updates.check(true), true);
     assert.equal(session.updates.phase.step, UpdateStep.upToDate);
+});
+
+test("discards a candidate returned after changing channels", async (context) => {
+    const session = new UpdateSession();
+    stubParser(context, () => new ParsedFeed("2.1", "Crest"));
+    await session.updates.start(session, session, false);
+    const candidate = Promise.withResolvers();
+    const asking = Promise.withResolvers();
+    session.answer = candidate.promise;
+    const query = session.query.bind(session);
+    context.mock.method(session, "query", () => {
+        asking.resolve();
+        return query();
+    });
+
+    const check = session.updates.check();
+    await asking.promise;
+    session.answer = session.selection(UpdateChannel.stable);
+    await session.updates.setChannel(UpdateChannel.stable);
+    candidate.resolve({ index: 0 });
+    assert.equal(await check, true);
+    assert.equal(session.updates.phase.step, UpdateStep.idle);
+});
+
+test("drops checks until the core resolves the channel choice", async (context) => {
+    const session = new UpdateSession();
+    stubParser(context, () => new ParsedFeed("2.1", "Crest"));
+    await session.updates.start(session, session, false);
+    const feed = context.mock.method(session, "updateFeed");
+    const selection = Promise.withResolvers();
+    session.answer = selection.promise;
+    const choosing = session.updates.setChannel(UpdateChannel.stable);
+
+    assert.equal(await session.updates.check(), false);
+    assert.equal(await session.updates.check(true), false);
+    assert.equal(feed.mock.callCount(), 0);
+    selection.resolve(session.selection(UpdateChannel.stable));
+    await choosing;
+
+    session.answer = { index: 0 };
+    assert.equal(await session.updates.check(), true);
+    assert.equal(session.updates.phase.offerChannel, UpdateChannel.stable);
+});
+
+test("withdraws an offered release as soon as the followed channel changes", async (context) => {
+    const session = new UpdateSession();
+    await session.offer(context);
+    assert.equal(session.updates.phase.offerChannel, UpdateChannel.development);
+    const version = Promise.withResolvers();
+    const asking = Promise.withResolvers();
+    const query = session.query.bind(session);
+    context.mock.method(session, "query", () => {
+        asking.resolve();
+        return query();
+    });
+    session.answer = version.promise;
+    const install = session.updates.install();
+    await asking.promise;
+
+    session.answer = session.selection(UpdateChannel.stable);
+    await session.updates.setChannel(UpdateChannel.stable);
+    version.resolve(true);
+    await install;
+    await session.updates.install();
+    assert.equal(session.updates.phase.step, UpdateStep.idle);
+    assert.equal(session.installs, 0);
 });
 
 test("refuses declaration markers inside comment text before calling the XML parser", (context) => {

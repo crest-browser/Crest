@@ -97,7 +97,7 @@ export class SoftwareUpdates {
     private readonly turns: UpdateTurns;
 
     /** The current choice of channel, so an older choice's answer never replaces a newer one's. */
-    private readonly choices: UpdateTurns;
+    private channelChoice: object | null = null;
 
     /** Whether this Crest is installed, so it can update. */
     public get isEnabled(): boolean {
@@ -149,7 +149,6 @@ export class SoftwareUpdates {
         this.announced = new Set();
         this.timer = null;
         this.turns = new UpdateTurns();
-        this.choices = new UpdateTurns();
         this.automatic = this.preferences.checksAutomatically;
     }
 
@@ -200,25 +199,28 @@ export class SoftwareUpdates {
     public async setChannel(channel: UpdateChannel | null): Promise<void> {
         const installed = this.installed;
         if (!installed || !channel || !installed.channels.offered.includes(channel)) return;
-        this.preferences.setChannel(channel);
-        // An update found on another channel is no longer this one's, nor is what a check still asking that
-        // channel finds, nor an install Crest has not yet asked the shell for.
         this.turns.begin();
-        const choice = this.choices.begin();
+        const choice = {};
+        this.channelChoice = choice;
         if (!this.current.isInstalling) this.current = UpdatePhase.idle;
         const packaged = UpdateChannel.named(installed.settings.channel) ?? null;
-        const channels = await installed.core.query(
-            UpdateChannels({
-                platform: SoftwareUpdates.platform,
-                published: UpdateFeed.published,
-                packaged,
-                previouslyPackaged: packaged,
-                saved: channel,
-                fallback: UpdateChannel.development,
-            }),
-        );
-        if (!this.choices.holds(choice)) return;
-        this.installed = { ...installed, channels };
+        try {
+            const channels = await installed.core.query(
+                UpdateChannels({
+                    platform: SoftwareUpdates.platform,
+                    published: UpdateFeed.published,
+                    packaged,
+                    previouslyPackaged: packaged,
+                    saved: channel,
+                    fallback: UpdateChannel.development,
+                }),
+            );
+            if (this.channelChoice !== choice) return;
+            this.preferences.setChannel(channel);
+            this.installed = { ...installed, channels };
+        } finally {
+            if (this.channelChoice === choice) this.channelChoice = null;
+        }
     }
 
     // #endregion
@@ -237,27 +239,27 @@ export class SoftwareUpdates {
     public async check(automatic = false): Promise<boolean> {
         const installed = this.installed;
         const channel = installed?.channels.followed;
-        if (!installed || !channel || this.current.step.isWorking) return false;
+        if (!installed || !channel || this.channelChoice || this.current.step.isWorking) return false;
         // Each check is its own turn: a newer check, another channel or an install makes this one's answers stale.
         const turn = this.turns.begin();
         if (!automatic) this.current = UpdatePhase.checking;
         this.preferences.setLastCheck(Date.now());
         const feed = await installed.shell.updateFeed(UpdateFeed.of(channel).name).catch(() => null);
-        if (!this.turns.holds(turn)) return true;
+        if (!this.follows(turn, channel)) return true;
         const releases = feed === null ? null : Appcast.releasesIn(feed);
         if (releases === null) {
             if (!automatic) this.current = UpdatePhase.failed(UpdateFailure.unreachable);
             return true;
         }
         const release = await this.newest(installed, channel, releases);
-        if (!this.turns.holds(turn)) return true;
+        if (!this.follows(turn, channel)) return true;
         if (!release) {
             if (!automatic || this.current.step.offers.includes(UpdateCommand.install)) {
                 this.current = UpdatePhase.upToDate;
             }
             return true;
         }
-        this.current = UpdatePhase.available(release);
+        this.current = UpdatePhase.available(release, channel);
         if (automatic && !this.announced.has(release.build)) {
             this.announced.add(release.build);
             notices.post({
@@ -281,12 +283,13 @@ export class SoftwareUpdates {
     public async install(): Promise<void> {
         const installed = this.installed;
         const release = this.current.release;
-        if (!installed || !release || !this.current.step.offers.includes(UpdateCommand.install)) return;
+        const channel = this.current.offerChannel;
+        if (!installed || !release || !channel || !this.followsChannel(channel)) return;
         // Downloading offers no Install, so a second press asks nothing; a check still out applies nothing.
         const turn = this.turns.begin();
         this.current = UpdatePhase.downloading(release);
         const settings = await installed.shell.updateSettings().catch(() => null);
-        if (!this.holdsInstall(turn, release)) return;
+        if (!this.holdsInstall(turn, release, channel)) return;
         if (!settings) {
             this.current = UpdatePhase.failed(UpdateFailure.unavailable);
             return;
@@ -304,11 +307,11 @@ export class SoftwareUpdates {
             );
         } catch (error) {
             if (!(error instanceof CoreRejection)) throw error;
-            if (this.holdsInstall(turn, release)) this.current = UpdatePhase.failed(UpdateFailure.unavailable);
+            if (this.holdsInstall(turn, release, channel)) this.current = UpdatePhase.failed(UpdateFailure.unavailable);
             return;
         }
         // Immediately before the request: the install still holds and the settings still show this release.
-        if (!this.holdsInstall(turn, release)) return;
+        if (!this.holdsInstall(turn, release, channel)) return;
         if (!newer) {
             this.current = UpdatePhase.upToDate;
             return;
@@ -329,10 +332,20 @@ export class SoftwareUpdates {
      * settings still show it. One a change of channel overtook before the
      * shell was asked downloaded nothing, so the settings go back to idle.
      */
-    private holdsInstall(turn: number, release: UpdateRelease): boolean {
-        if (this.turns.holds(turn) && this.current.release === release) return true;
+    private holdsInstall(turn: number, release: UpdateRelease, channel: UpdateChannel): boolean {
+        if (this.follows(turn, channel) && this.current.release === release) return true;
         if (this.current.release === release) this.current = UpdatePhase.idle;
         return false;
+    }
+
+    /** Whether the core has settled a choice and this is still the followed channel. */
+    private followsChannel(channel: UpdateChannel): boolean {
+        return this.channelChoice === null && this.channel === channel;
+    }
+
+    /** Whether a check or install may still act on behalf of this channel. */
+    private follows(turn: number, channel: UpdateChannel): boolean {
+        return this.turns.holds(turn) && this.followsChannel(channel);
     }
 
     /** The release the core offers of `releases`, or null when none is newer. */

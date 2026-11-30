@@ -1,4 +1,4 @@
-import { TextFormat, type UpdateFailure, UpdateLabel, UpdateStep } from "@crest/contracts";
+import { TextFormat, type UpdateChannel, type UpdateFailure, UpdateLabel, UpdateStep } from "@crest/contracts";
 
 import type { UpdateRelease } from "./Appcast";
 
@@ -29,6 +29,9 @@ export class UpdatePhase {
 
     /** The release the update is about, while it has one. */
     public readonly release: UpdateRelease | null;
+
+    /** The channel that offered the release while the Install button is available. */
+    public readonly offerChannel: UpdateChannel | null;
 
     /** The line under the step's title: the release's version, or why the update failed. */
     public readonly detail: string | null;
@@ -61,12 +64,14 @@ export class UpdatePhase {
         detail: string | null,
         received: number,
         total: number,
+        offerChannel: UpdateChannel | null = null,
     ) {
         this.step = step;
         this.release = release;
         this.detail = detail;
         this.received = received;
         this.total = total;
+        this.offerChannel = offerChannel;
     }
 
     // #endregion
@@ -74,8 +79,8 @@ export class UpdatePhase {
     // #region Actions - Phases
 
     /** The feed offers `release`. */
-    public static available(release: UpdateRelease): UpdatePhase {
-        return UpdatePhase.with(UpdateStep.available, release, 0, release.length);
+    public static available(release: UpdateRelease, channel: UpdateChannel): UpdatePhase {
+        return UpdatePhase.with(UpdateStep.available, release, 0, release.length, channel);
     }
 
     /** `release` is downloading, none of it arrived yet. */
@@ -98,9 +103,15 @@ export class UpdatePhase {
         return this.step.isTransferring ? new UpdatePhase(this.step, this.release, this.detail, received, total) : this;
     }
 
-    private static with(step: UpdateStep, release: UpdateRelease, received: number, total: number): UpdatePhase {
+    private static with(
+        step: UpdateStep,
+        release: UpdateRelease,
+        received: number,
+        total: number,
+        offerChannel: UpdateChannel | null = null,
+    ): UpdatePhase {
         const detail = UpdatePhase.textFormat.format(UpdateLabel.version.text, [release.version]);
-        return new UpdatePhase(step, release, detail, received, total);
+        return new UpdatePhase(step, release, detail, received, total, offerChannel);
     }
 
     // #endregion
