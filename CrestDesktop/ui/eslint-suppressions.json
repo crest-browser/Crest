@@ -181,67 +181,6 @@
       "count": 1
     }
   },
-  "app/src/shell/ChromeButton.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
-  "app/src/shell/CrestMark.svelte": {
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
-  "app/src/shell/DeckCard.svelte": {
-    "crest/thin-component": {
-      "count": 3
-    }
-  },
-  "app/src/shell/DownloadFlights.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 10
-    }
-  },
-  "app/src/shell/EmbeddedPage.svelte": {
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 6
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/src/shell/FindBar.svelte": {
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
-  "app/src/shell/FlyingFile.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
-  "app/src/shell/FolderArtwork.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 15
-    }
-  },
   "app/src/shell/Notices.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 2
@@ -257,106 +196,8 @@
     }
   },
   "app/src/shell/PageCard.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 24
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/shell/PageColumns.svelte": {
-    "crest/thin-component": {
-      "count": 9
-    }
-  },
-  "app/src/shell/RenamePinnedTab.svelte": {
     "crest/thin-component": {
       "count": 1
-    }
-  },
-  "app/src/shell/Sidebar/FolderRow.svelte": {
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/shell/Sidebar/RenameField.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/src/shell/Sidebar/Sidebar.svelte": {
-    "@typescript-eslint/consistent-type-imports": {
-      "count": 1
-    },
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 11
-    },
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 21
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    },
-    "svelte/prefer-writable-derived": {
-      "count": 1
-    }
-  },
-  "app/src/shell/Sidebar/TabIconFace.svelte": {
-    "crest/no-string-comparison": {
-      "count": 1
-    }
-  },
-  "app/src/shell/Sidebar/TabRow.svelte": {
-    "crest/no-string-comparison": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 2
-    }
-  },
-  "app/src/shell/SidebarDialogs.svelte": {
-    "crest/thin-component": {
-      "count": 1
-    },
-    "svelte/valid-each-key": {
-      "count": 1
-    }
-  },
-  "app/src/shell/SidebarResizeHandle.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 10
-    }
-  },
-  "app/src/shell/SidebarScrollAffordance.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 7
-    },
-    "crest/thin-component": {
-      "count": 11
     }
   },
   "app/src/shell/SiteControl/SiteControlPanel.svelte": {
@@ -370,50 +211,9 @@
       "count": 6
     }
   },
-  "app/src/shell/SpaceCard.svelte": {
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 11
-    }
-  },
-  "app/src/shell/SplitDivider.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 1
-    }
-  },
-  "app/src/shell/SplitGroupHeader.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 5
-    },
-    "crest/thin-component": {
-      "count": 4
-    },
-    "svelte/valid-each-key": {
-      "count": 1
-    }
-  },
-  "app/src/shell/SplitNameField.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "crest/thin-component": {
-      "count": 4
-    }
-  },
   "app/src/shell/WindowControls.svelte": {
     "crest/thin-component": {
-      "count": 6
+      "count": 1
     }
   },
   "app/src/shell/blocked-popups.ts": {
@@ -427,75 +227,12 @@
       "count": 1
     }
   },
-  "app/src/shell/cards-snap.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 6
-    }
-  },
-  "app/src/shell/motion-defaults.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "@typescript-eslint/no-non-null-assertion": {
-      "count": 2
-    },
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
-  "app/src/shell/pointer-hold.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 4
-    }
-  },
-  "app/src/shell/row-motion.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "@typescript-eslint/explicit-member-accessibility": {
-      "count": 2
-    },
-    "crest/class-regions": {
-      "count": 5
-    },
-    "crest/file-names": {
-      "count": 1
-    },
-    "crest/no-module-functions": {
-      "count": 1
-    },
-    "crest/no-string-comparison": {
-      "count": 2
-    },
-    "no-restricted-syntax": {
-      "count": 1
-    }
-  },
-  "app/src/shell/sidebar-layout.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-module-functions": {
-      "count": 8
-    }
-  },
   "app/src/shell/site-control.svelte.ts": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
     },
     "crest/no-module-functions": {
       "count": 3
-    }
-  },
-  "app/src/shell/split-drop.ts": {
-    "crest/no-module-functions": {
-      "count": 4
     }
   }
 }

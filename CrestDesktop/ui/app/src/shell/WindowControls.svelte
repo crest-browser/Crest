@@ -2,9 +2,6 @@
     import { WindowFrameState } from "./WindowFrameState";
 
     /** Compatibility re-export for callers not yet moved to `WindowFrameState`. */
-    export const useShellFrame = WindowFrameState.frameOf;
-
-    /** Compatibility re-export for callers not yet moved to `WindowFrameState`. */
     export const useWindowIsCornerless = WindowFrameState.isCornerless;
 </script>
 
