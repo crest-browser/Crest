@@ -2311,9 +2311,18 @@ class SceneCatalog {
                     objectId: objects.objectId,
                     functionDeclaration: `function () {
                         const sourceTabId = ${JSON.stringify(tabs[0])};
-                        const session = this.find((value) => value?.paints && value.core && value.workspaceId &&
+                        // Every object is asked, prototypes among them, whose accessors refuse a receiver
+                        // that is not an instance: such an object is not the one looked for.
+                        const matching = (test) => this.find((value) => {
+                            try {
+                                return test(value);
+                            } catch {
+                                return false;
+                            }
+                        });
+                        const session = matching((value) => value?.paints && value.core && value.workspaceId &&
                             [...value.core.state.pages.values()].some((page) => page.tabId === sourceTabId));
-                        const owner = this.find((value) => value?.session === session &&
+                        const owner = matching((value) => value?.session === session &&
                             typeof value?.requested === "function" && typeof value?.closeFromPointer === "function");
                         const source = session && [...session.core.state.pages.values()].find((page) => page.tabId === sourceTabId);
                         if (!owner || !source) throw Error("The Peek link fixture has no source or owner.");
