@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x96, 0x4f, 0xfc, 0x7c, 0xe4, 0xc9, 0x13, 0x5e, 0x8d, 0xa0, 0xda, 0x99, 0x40, 0xbe, 0x19, 0x64, 0x81, 0xf1, 0x04, 0x38, 0x39, 0x2a, 0x42, 0xc7, 0x47, 0xe4, 0x7a, 0xb4, 0x4e, 0x77, 0x45, 0xbc);
+export const fingerprint = Uint8Array.of(0xb6, 0x75, 0xa0, 0x8c, 0x72, 0x11, 0xb1, 0x9c, 0xd1, 0x20, 0x05, 0xe2, 0x17, 0xbd, 0xa5, 0xca, 0x62, 0xf5, 0x29, 0x65, 0xcd, 0x60, 0x9a, 0x1e, 0x9c, 0x94, 0xfc, 0x04, 0x31, 0x5d, 0x2e, 0xf9);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -914,12 +914,14 @@ export const ArchiveFilterGroup = Object.freeze({
 export interface StatusTone {
     readonly tag: number;
     readonly name: string;
+    readonly light: DesignRgb;
+    readonly dark: DesignRgb;
 }
 
-const StatusTone_Success: StatusTone = Object.freeze({ tag: 0, name: "success" });
-const StatusTone_Warning: StatusTone = Object.freeze({ tag: 1, name: "warning" });
-const StatusTone_Danger: StatusTone = Object.freeze({ tag: 2, name: "danger" });
-const StatusTone_Info: StatusTone = Object.freeze({ tag: 3, name: "info" });
+const StatusTone_Success: StatusTone = Object.freeze({ tag: 0, name: "success", light: Object.freeze({ red: 47, green: 112, blue: 66 }), dark: Object.freeze({ red: 134, green: 196, blue: 142 }) });
+const StatusTone_Warning: StatusTone = Object.freeze({ tag: 1, name: "warning", light: Object.freeze({ red: 138, green: 90, blue: 8 }), dark: Object.freeze({ red: 236, green: 190, blue: 92 }) });
+const StatusTone_Danger: StatusTone = Object.freeze({ tag: 2, name: "danger", light: Object.freeze({ red: 178, green: 50, blue: 37 }), dark: Object.freeze({ red: 238, green: 106, blue: 92 }) });
+const StatusTone_Info: StatusTone = Object.freeze({ tag: 3, name: "info", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 79, green: 142, blue: 224 }) });
 export const StatusTone = Object.freeze({
     success: StatusTone_Success,
     warning: StatusTone_Warning,
@@ -3352,6 +3354,361 @@ export function visitDefaultBrowserRequest<T>(value: DefaultBrowserRequest, visi
         throw new Error(`Unknown DefaultBrowserRequest tag: ${value.tag}.`);
     return handler(visitor);
 }
+
+/** A member of the core's `DesignBrandPalette`. Its wire tag is its index in `all`. */
+export interface DesignBrandPalette {
+    readonly tag: number;
+    readonly name: string;
+    readonly color: DesignRgb;
+}
+
+const DesignBrandPalette_Ink: DesignBrandPalette = Object.freeze({ tag: 0, name: "ink", color: Object.freeze({ red: 23, green: 34, blue: 56 }) });
+const DesignBrandPalette_Slate: DesignBrandPalette = Object.freeze({ tag: 1, name: "slate", color: Object.freeze({ red: 43, green: 58, blue: 92 }) });
+const DesignBrandPalette_Cinder: DesignBrandPalette = Object.freeze({ tag: 2, name: "cinder", color: Object.freeze({ red: 24, green: 22, blue: 18 }) });
+const DesignBrandPalette_Charcoal: DesignBrandPalette = Object.freeze({ tag: 3, name: "charcoal", color: Object.freeze({ red: 40, green: 37, blue: 31 }) });
+const DesignBrandPalette_Cream: DesignBrandPalette = Object.freeze({ tag: 4, name: "cream", color: Object.freeze({ red: 251, green: 245, blue: 230 }) });
+const DesignBrandPalette_Paper: DesignBrandPalette = Object.freeze({ tag: 5, name: "paper", color: Object.freeze({ red: 255, green: 253, blue: 247 }) });
+const DesignBrandPalette_Parchment: DesignBrandPalette = Object.freeze({ tag: 6, name: "parchment", color: Object.freeze({ red: 246, green: 238, blue: 219 }) });
+const DesignBrandPalette_Hairline: DesignBrandPalette = Object.freeze({ tag: 7, name: "hairline", color: Object.freeze({ red: 234, green: 223, blue: 198 }) });
+const DesignBrandPalette_CrestBlue: DesignBrandPalette = Object.freeze({ tag: 8, name: "crestBlue", color: Object.freeze({ red: 43, green: 108, blue: 196 }) });
+const DesignBrandPalette_Butter: DesignBrandPalette = Object.freeze({ tag: 9, name: "butter", color: Object.freeze({ red: 242, green: 193, blue: 78 }) });
+const DesignBrandPalette_Coral: DesignBrandPalette = Object.freeze({ tag: 10, name: "coral", color: Object.freeze({ red: 233, green: 96, blue: 75 }) });
+const DesignBrandPalette_Sky: DesignBrandPalette = Object.freeze({ tag: 11, name: "sky", color: Object.freeze({ red: 98, green: 169, blue: 216 }) });
+const DesignBrandPalette_Sage: DesignBrandPalette = Object.freeze({ tag: 12, name: "sage", color: Object.freeze({ red: 141, green: 191, blue: 154 }) });
+const DesignBrandPalette_Gold: DesignBrandPalette = Object.freeze({ tag: 13, name: "gold", color: Object.freeze({ red: 138, green: 106, blue: 34 }) });
+const DesignBrandPalette_MarkShadow: DesignBrandPalette = Object.freeze({ tag: 14, name: "markShadow", color: Object.freeze({ red: 6, green: 10, blue: 20 }) });
+export const DesignBrandPalette = Object.freeze({
+    ink: DesignBrandPalette_Ink,
+    slate: DesignBrandPalette_Slate,
+    cinder: DesignBrandPalette_Cinder,
+    charcoal: DesignBrandPalette_Charcoal,
+    cream: DesignBrandPalette_Cream,
+    paper: DesignBrandPalette_Paper,
+    parchment: DesignBrandPalette_Parchment,
+    hairline: DesignBrandPalette_Hairline,
+    crestBlue: DesignBrandPalette_CrestBlue,
+    butter: DesignBrandPalette_Butter,
+    coral: DesignBrandPalette_Coral,
+    sky: DesignBrandPalette_Sky,
+    sage: DesignBrandPalette_Sage,
+    gold: DesignBrandPalette_Gold,
+    markShadow: DesignBrandPalette_MarkShadow,
+    all: [DesignBrandPalette_Ink, DesignBrandPalette_Slate, DesignBrandPalette_Cinder, DesignBrandPalette_Charcoal, DesignBrandPalette_Cream, DesignBrandPalette_Paper, DesignBrandPalette_Parchment, DesignBrandPalette_Hairline, DesignBrandPalette_CrestBlue, DesignBrandPalette_Butter, DesignBrandPalette_Coral, DesignBrandPalette_Sky, DesignBrandPalette_Sage, DesignBrandPalette_Gold, DesignBrandPalette_MarkShadow] as readonly DesignBrandPalette[],
+    named(name: string | null | undefined): DesignBrandPalette | undefined {
+        return DesignBrandPalette.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignBrandTheme`. Its wire tag is its index in `all`. */
+export interface DesignBrandTheme {
+    readonly tag: number;
+    readonly name: string;
+    readonly light: DesignRgb;
+    readonly dark: DesignRgb;
+}
+
+const DesignBrandTheme_Accent: DesignBrandTheme = Object.freeze({ tag: 0, name: "accent", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 79, green: 142, blue: 224 }) });
+const DesignBrandTheme_AccentText: DesignBrandTheme = Object.freeze({ tag: 1, name: "accentText", light: Object.freeze({ red: 34, green: 92, blue: 172 }), dark: Object.freeze({ red: 122, green: 170, blue: 235 }) });
+const DesignBrandTheme_Action: DesignBrandTheme = Object.freeze({ tag: 2, name: "action", light: Object.freeze({ red: 43, green: 108, blue: 196 }), dark: Object.freeze({ red: 43, green: 108, blue: 196 }) });
+const DesignBrandTheme_Canvas: DesignBrandTheme = Object.freeze({ tag: 3, name: "canvas", light: Object.freeze({ red: 251, green: 245, blue: 230 }), dark: Object.freeze({ red: 24, green: 22, blue: 18 }) });
+const DesignBrandTheme_Surface: DesignBrandTheme = Object.freeze({ tag: 4, name: "surface", light: Object.freeze({ red: 255, green: 253, blue: 247 }), dark: Object.freeze({ red: 40, green: 37, blue: 31 }) });
+const DesignBrandTheme_Label: DesignBrandTheme = Object.freeze({ tag: 5, name: "label", light: Object.freeze({ red: 138, green: 106, blue: 34 }), dark: Object.freeze({ red: 242, green: 193, blue: 78 }) });
+export const DesignBrandTheme = Object.freeze({
+    accent: DesignBrandTheme_Accent,
+    accentText: DesignBrandTheme_AccentText,
+    action: DesignBrandTheme_Action,
+    canvas: DesignBrandTheme_Canvas,
+    surface: DesignBrandTheme_Surface,
+    label: DesignBrandTheme_Label,
+    all: [DesignBrandTheme_Accent, DesignBrandTheme_AccentText, DesignBrandTheme_Action, DesignBrandTheme_Canvas, DesignBrandTheme_Surface, DesignBrandTheme_Label] as readonly DesignBrandTheme[],
+    named(name: string | null | undefined): DesignBrandTheme | undefined {
+        return DesignBrandTheme.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignLayout`. Its wire tag is its index in `all`. */
+export interface DesignLayout {
+    readonly tag: number;
+    readonly name: string;
+    readonly points: number;
+}
+
+const DesignLayout_Hairline: DesignLayout = Object.freeze({ tag: 0, name: "hairline", points: 1 });
+const DesignLayout_FocusRing: DesignLayout = Object.freeze({ tag: 1, name: "focusRing", points: 3 });
+const DesignLayout_PinnedAccentBorderWidth: DesignLayout = Object.freeze({ tag: 2, name: "pinnedAccentBorderWidth", points: 2 });
+const DesignLayout_SidebarRowHeight: DesignLayout = Object.freeze({ tag: 3, name: "sidebarRowHeight", points: 40 });
+export const DesignLayout = Object.freeze({
+    hairline: DesignLayout_Hairline,
+    focusRing: DesignLayout_FocusRing,
+    pinnedAccentBorderWidth: DesignLayout_PinnedAccentBorderWidth,
+    sidebarRowHeight: DesignLayout_SidebarRowHeight,
+    all: [DesignLayout_Hairline, DesignLayout_FocusRing, DesignLayout_PinnedAccentBorderWidth, DesignLayout_SidebarRowHeight] as readonly DesignLayout[],
+    named(name: string | null | undefined): DesignLayout | undefined {
+        return DesignLayout.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignMotionEase`. Its wire tag is its index in `all`. */
+export interface DesignMotionEase {
+    readonly tag: number;
+    readonly name: string;
+}
+
+const DesignMotionEase_EaseIn: DesignMotionEase = Object.freeze({ tag: 0, name: "easeIn" });
+const DesignMotionEase_EaseOut: DesignMotionEase = Object.freeze({ tag: 1, name: "easeOut" });
+const DesignMotionEase_EaseInOut: DesignMotionEase = Object.freeze({ tag: 2, name: "easeInOut" });
+export const DesignMotionEase = Object.freeze({
+    easeIn: DesignMotionEase_EaseIn,
+    easeOut: DesignMotionEase_EaseOut,
+    easeInOut: DesignMotionEase_EaseInOut,
+    all: [DesignMotionEase_EaseIn, DesignMotionEase_EaseOut, DesignMotionEase_EaseInOut] as readonly DesignMotionEase[],
+    named(name: string | null | undefined): DesignMotionEase | undefined {
+        return DesignMotionEase.all.find(member => member.name === name);
+    },
+});
+
+/** Visits each member of `DesignMotionEase` and returns a value, one method per member. */
+export interface DesignMotionEaseVisitor<T> {
+    easeIn(): T;
+    easeOut(): T;
+    easeInOut(): T;
+}
+const designMotionEaseVisitors: readonly (<T>(visitor: DesignMotionEaseVisitor<T>) => T)[] = Object.freeze([
+    <T>(visitor: DesignMotionEaseVisitor<T>): T => visitor.easeIn(),
+    <T>(visitor: DesignMotionEaseVisitor<T>): T => visitor.easeOut(),
+    <T>(visitor: DesignMotionEaseVisitor<T>): T => visitor.easeInOut(),
+]);
+/** Forwards `value` to the matching method on `visitor`. */
+export function visitDesignMotionEase<T>(value: DesignMotionEase, visitor: DesignMotionEaseVisitor<T>): T {
+    const handler = designMotionEaseVisitors[value.tag];
+    if (handler === undefined)
+        throw new Error(`Unknown DesignMotionEase tag: ${value.tag}.`);
+    return handler(visitor);
+}
+
+/** A member of the core's `DesignMotion`. Its wire tag is its index in `all`. */
+export interface DesignMotion {
+    readonly tag: number;
+    readonly name: string;
+    readonly durationMilliseconds: number;
+    readonly bounce: number | null;
+    readonly ease: DesignMotionEase | null;
+    readonly delayMilliseconds: number | null;
+    readonly scalesWithSidebarSlide: boolean;
+}
+
+const DesignMotion_Press: DesignMotion = Object.freeze({ tag: 0, name: "press", durationMilliseconds: 100, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Surface: DesignMotion = Object.freeze({ tag: 1, name: "surface", durationMilliseconds: 100, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Hover: DesignMotion = Object.freeze({ tag: 2, name: "hover", durationMilliseconds: 100, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Selection: DesignMotion = Object.freeze({ tag: 3, name: "selection", durationMilliseconds: 150, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ColorPop: DesignMotion = Object.freeze({ tag: 4, name: "colorPop", durationMilliseconds: 300, bounce: 0.3, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Step: DesignMotion = Object.freeze({ tag: 5, name: "step", durationMilliseconds: 220, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Collection: DesignMotion = Object.freeze({ tag: 6, name: "collection", durationMilliseconds: 170, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_DragPreview: DesignMotion = Object.freeze({ tag: 7, name: "dragPreview", durationMilliseconds: 140, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_DragSource: DesignMotion = Object.freeze({ tag: 8, name: "dragSource", durationMilliseconds: 150, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Navigation: DesignMotion = Object.freeze({ tag: 9, name: "navigation", durationMilliseconds: 200, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Chrome: DesignMotion = Object.freeze({ tag: 10, name: "chrome", durationMilliseconds: 200, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SidebarMorph: DesignMotion = Object.freeze({ tag: 11, name: "sidebarMorph", durationMilliseconds: 210, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_FloatingPane: DesignMotion = Object.freeze({ tag: 12, name: "floatingPane", durationMilliseconds: 180, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SidebarDrawer: DesignMotion = Object.freeze({ tag: 13, name: "sidebarDrawer", durationMilliseconds: 210, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: true });
+const DesignMotion_SidebarDockApproach: DesignMotion = Object.freeze({ tag: 14, name: "sidebarDockApproach", durationMilliseconds: 160, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: true });
+const DesignMotion_SidebarDockAttachment: DesignMotion = Object.freeze({ tag: 15, name: "sidebarDockAttachment", durationMilliseconds: 120, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: true });
+const DesignMotion_SidebarReveal: DesignMotion = Object.freeze({ tag: 16, name: "sidebarReveal", durationMilliseconds: 180, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: true });
+const DesignMotion_SidebarRetreat: DesignMotion = Object.freeze({ tag: 17, name: "sidebarRetreat", durationMilliseconds: 220, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: true });
+const DesignMotion_TabPreview: DesignMotion = Object.freeze({ tag: 18, name: "tabPreview", durationMilliseconds: 220, bounce: 0.12, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Toolbar: DesignMotion = Object.freeze({ tag: 19, name: "toolbar", durationMilliseconds: 180, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_FeedbackPresentation: DesignMotion = Object.freeze({ tag: 20, name: "feedbackPresentation", durationMilliseconds: 160, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Dismissal: DesignMotion = Object.freeze({ tag: 21, name: "dismissal", durationMilliseconds: 140, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Disclosure: DesignMotion = Object.freeze({ tag: 22, name: "disclosure", durationMilliseconds: 160, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SpaceSwipe: DesignMotion = Object.freeze({ tag: 23, name: "spaceSwipe", durationMilliseconds: 280, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ScrollAlignment: DesignMotion = Object.freeze({ tag: 24, name: "scrollAlignment", durationMilliseconds: 200, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_StyleChange: DesignMotion = Object.freeze({ tag: 25, name: "styleChange", durationMilliseconds: 250, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_PeekEntrance: DesignMotion = Object.freeze({ tag: 26, name: "peekEntrance", durationMilliseconds: 200, bounce: 0.2, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_DesktopPeekEntrance: DesignMotion = Object.freeze({ tag: 27, name: "desktopPeekEntrance", durationMilliseconds: 240, bounce: 0.2, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_PeekDismissal: DesignMotion = Object.freeze({ tag: 28, name: "peekDismissal", durationMilliseconds: 160, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_Palette: DesignMotion = Object.freeze({ tag: 29, name: "palette", durationMilliseconds: 140, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_ContentReveal: DesignMotion = Object.freeze({ tag: 30, name: "contentReveal", durationMilliseconds: 120, bounce: null, ease: DesignMotionEase_EaseOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_AddressSwapOut: DesignMotion = Object.freeze({ tag: 31, name: "addressSwapOut", durationMilliseconds: 100, bounce: null, ease: DesignMotionEase_EaseIn, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_AddressSwapIn: DesignMotion = Object.freeze({ tag: 32, name: "addressSwapIn", durationMilliseconds: 280, bounce: 0.25, ease: null, delayMilliseconds: 70, scalesWithSidebarSlide: false });
+const DesignMotion_ContentNavigation: DesignMotion = Object.freeze({ tag: 33, name: "contentNavigation", durationMilliseconds: 300, bounce: 0.19, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_UtilityFanReveal: DesignMotion = Object.freeze({ tag: 34, name: "utilityFanReveal", durationMilliseconds: 300, bounce: 0.05, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_OnboardingStep: DesignMotion = Object.freeze({ tag: 35, name: "onboardingStep", durationMilliseconds: 260, bounce: 0.15, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_OnboardingSheet: DesignMotion = Object.freeze({ tag: 36, name: "onboardingSheet", durationMilliseconds: 400, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_OnboardingBackdropChange: DesignMotion = Object.freeze({ tag: 37, name: "onboardingBackdropChange", durationMilliseconds: 250, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_OnboardingHandOver: DesignMotion = Object.freeze({ tag: 38, name: "onboardingHandOver", durationMilliseconds: 320, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_SetupChips: DesignMotion = Object.freeze({ tag: 39, name: "setupChips", durationMilliseconds: 450, bounce: 0, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_GuideChapter: DesignMotion = Object.freeze({ tag: 40, name: "guideChapter", durationMilliseconds: 200, bounce: null, ease: DesignMotionEase_EaseInOut, delayMilliseconds: null, scalesWithSidebarSlide: false });
+const DesignMotion_GuideStage: DesignMotion = Object.freeze({ tag: 41, name: "guideStage", durationMilliseconds: 550, bounce: 0.1, ease: null, delayMilliseconds: null, scalesWithSidebarSlide: false });
+export const DesignMotion = Object.freeze({
+    entranceScale: 0.8,
+    sidebarSlideStandardMilliseconds: 180,
+    snappyBounce: 0.15,
+    smoothBounce: 0,
+    press: DesignMotion_Press,
+    surface: DesignMotion_Surface,
+    hover: DesignMotion_Hover,
+    selection: DesignMotion_Selection,
+    colorPop: DesignMotion_ColorPop,
+    step: DesignMotion_Step,
+    collection: DesignMotion_Collection,
+    dragPreview: DesignMotion_DragPreview,
+    dragSource: DesignMotion_DragSource,
+    navigation: DesignMotion_Navigation,
+    chrome: DesignMotion_Chrome,
+    sidebarMorph: DesignMotion_SidebarMorph,
+    floatingPane: DesignMotion_FloatingPane,
+    sidebarDrawer: DesignMotion_SidebarDrawer,
+    sidebarDockApproach: DesignMotion_SidebarDockApproach,
+    sidebarDockAttachment: DesignMotion_SidebarDockAttachment,
+    sidebarReveal: DesignMotion_SidebarReveal,
+    sidebarRetreat: DesignMotion_SidebarRetreat,
+    tabPreview: DesignMotion_TabPreview,
+    toolbar: DesignMotion_Toolbar,
+    feedbackPresentation: DesignMotion_FeedbackPresentation,
+    dismissal: DesignMotion_Dismissal,
+    disclosure: DesignMotion_Disclosure,
+    spaceSwipe: DesignMotion_SpaceSwipe,
+    scrollAlignment: DesignMotion_ScrollAlignment,
+    styleChange: DesignMotion_StyleChange,
+    peekEntrance: DesignMotion_PeekEntrance,
+    desktopPeekEntrance: DesignMotion_DesktopPeekEntrance,
+    peekDismissal: DesignMotion_PeekDismissal,
+    palette: DesignMotion_Palette,
+    contentReveal: DesignMotion_ContentReveal,
+    addressSwapOut: DesignMotion_AddressSwapOut,
+    addressSwapIn: DesignMotion_AddressSwapIn,
+    contentNavigation: DesignMotion_ContentNavigation,
+    utilityFanReveal: DesignMotion_UtilityFanReveal,
+    onboardingStep: DesignMotion_OnboardingStep,
+    onboardingSheet: DesignMotion_OnboardingSheet,
+    onboardingBackdropChange: DesignMotion_OnboardingBackdropChange,
+    onboardingHandOver: DesignMotion_OnboardingHandOver,
+    setupChips: DesignMotion_SetupChips,
+    guideChapter: DesignMotion_GuideChapter,
+    guideStage: DesignMotion_GuideStage,
+    all: [DesignMotion_Press, DesignMotion_Surface, DesignMotion_Hover, DesignMotion_Selection, DesignMotion_ColorPop, DesignMotion_Step, DesignMotion_Collection, DesignMotion_DragPreview, DesignMotion_DragSource, DesignMotion_Navigation, DesignMotion_Chrome, DesignMotion_SidebarMorph, DesignMotion_FloatingPane, DesignMotion_SidebarDrawer, DesignMotion_SidebarDockApproach, DesignMotion_SidebarDockAttachment, DesignMotion_SidebarReveal, DesignMotion_SidebarRetreat, DesignMotion_TabPreview, DesignMotion_Toolbar, DesignMotion_FeedbackPresentation, DesignMotion_Dismissal, DesignMotion_Disclosure, DesignMotion_SpaceSwipe, DesignMotion_ScrollAlignment, DesignMotion_StyleChange, DesignMotion_PeekEntrance, DesignMotion_DesktopPeekEntrance, DesignMotion_PeekDismissal, DesignMotion_Palette, DesignMotion_ContentReveal, DesignMotion_AddressSwapOut, DesignMotion_AddressSwapIn, DesignMotion_ContentNavigation, DesignMotion_UtilityFanReveal, DesignMotion_OnboardingStep, DesignMotion_OnboardingSheet, DesignMotion_OnboardingBackdropChange, DesignMotion_OnboardingHandOver, DesignMotion_SetupChips, DesignMotion_GuideChapter, DesignMotion_GuideStage] as readonly DesignMotion[],
+    named(name: string | null | undefined): DesignMotion | undefined {
+        return DesignMotion.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignOpacity`. Its wire tag is its index in `all`. */
+export interface DesignOpacity {
+    readonly tag: number;
+    readonly name: string;
+    readonly alpha: number;
+}
+
+const DesignOpacity_BrandHairline: DesignOpacity = Object.freeze({ tag: 0, name: "brandHairline", alpha: 0.18 });
+const DesignOpacity_DropIndicator: DesignOpacity = Object.freeze({ tag: 1, name: "dropIndicator", alpha: 0.72 });
+const DesignOpacity_Hover: DesignOpacity = Object.freeze({ tag: 2, name: "hover", alpha: 0.08 });
+const DesignOpacity_Selection: DesignOpacity = Object.freeze({ tag: 3, name: "selection", alpha: 0.13 });
+const DesignOpacity_SelectionBorder: DesignOpacity = Object.freeze({ tag: 4, name: "selectionBorder", alpha: 0.1 });
+const DesignOpacity_SelectionShadow: DesignOpacity = Object.freeze({ tag: 5, name: "selectionShadow", alpha: 0.08 });
+const DesignOpacity_ChromeSurface: DesignOpacity = Object.freeze({ tag: 6, name: "chromeSurface", alpha: 0.055 });
+const DesignOpacity_Border: DesignOpacity = Object.freeze({ tag: 7, name: "border", alpha: 0.12 });
+const DesignOpacity_DarkSelectionLift: DesignOpacity = Object.freeze({ tag: 8, name: "darkSelectionLift", alpha: 0.1 });
+const DesignOpacity_DarkSelectionBorder: DesignOpacity = Object.freeze({ tag: 9, name: "darkSelectionBorder", alpha: 0.18 });
+const DesignOpacity_Disabled: DesignOpacity = Object.freeze({ tag: 10, name: "disabled", alpha: 0.5 });
+const DesignOpacity_UnfocusedChrome: DesignOpacity = Object.freeze({ tag: 11, name: "unfocusedChrome", alpha: 0.5 });
+const DesignOpacity_ControlShadow: DesignOpacity = Object.freeze({ tag: 12, name: "controlShadow", alpha: 0.16 });
+const DesignOpacity_StatusFill: DesignOpacity = Object.freeze({ tag: 13, name: "statusFill", alpha: 0.18 });
+export const DesignOpacity = Object.freeze({
+    brandHairline: DesignOpacity_BrandHairline,
+    dropIndicator: DesignOpacity_DropIndicator,
+    hover: DesignOpacity_Hover,
+    selection: DesignOpacity_Selection,
+    selectionBorder: DesignOpacity_SelectionBorder,
+    selectionShadow: DesignOpacity_SelectionShadow,
+    chromeSurface: DesignOpacity_ChromeSurface,
+    border: DesignOpacity_Border,
+    darkSelectionLift: DesignOpacity_DarkSelectionLift,
+    darkSelectionBorder: DesignOpacity_DarkSelectionBorder,
+    disabled: DesignOpacity_Disabled,
+    unfocusedChrome: DesignOpacity_UnfocusedChrome,
+    controlShadow: DesignOpacity_ControlShadow,
+    statusFill: DesignOpacity_StatusFill,
+    all: [DesignOpacity_BrandHairline, DesignOpacity_DropIndicator, DesignOpacity_Hover, DesignOpacity_Selection, DesignOpacity_SelectionBorder, DesignOpacity_SelectionShadow, DesignOpacity_ChromeSurface, DesignOpacity_Border, DesignOpacity_DarkSelectionLift, DesignOpacity_DarkSelectionBorder, DesignOpacity_Disabled, DesignOpacity_UnfocusedChrome, DesignOpacity_ControlShadow, DesignOpacity_StatusFill] as readonly DesignOpacity[],
+    named(name: string | null | undefined): DesignOpacity | undefined {
+        return DesignOpacity.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignRadius`. Its wire tag is its index in `all`. */
+export interface DesignRadius {
+    readonly tag: number;
+    readonly name: string;
+    readonly points: number;
+}
+
+const DesignRadius_Compact: DesignRadius = Object.freeze({ tag: 0, name: "compact", points: 8 });
+const DesignRadius_Control: DesignRadius = Object.freeze({ tag: 1, name: "control", points: 12 });
+const DesignRadius_Card: DesignRadius = Object.freeze({ tag: 2, name: "card", points: 16 });
+const DesignRadius_Panel: DesignRadius = Object.freeze({ tag: 3, name: "panel", points: 24 });
+const DesignRadius_Band: DesignRadius = Object.freeze({ tag: 4, name: "band", points: 48 });
+export const DesignRadius = Object.freeze({
+    compact: DesignRadius_Compact,
+    control: DesignRadius_Control,
+    card: DesignRadius_Card,
+    panel: DesignRadius_Panel,
+    band: DesignRadius_Band,
+    all: [DesignRadius_Compact, DesignRadius_Control, DesignRadius_Card, DesignRadius_Panel, DesignRadius_Band] as readonly DesignRadius[],
+    named(name: string | null | undefined): DesignRadius | undefined {
+        return DesignRadius.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignSpacing`. Its wire tag is its index in `all`. */
+export interface DesignSpacing {
+    readonly tag: number;
+    readonly name: string;
+    readonly points: number;
+}
+
+const DesignSpacing_ExtraExtraSmall: DesignSpacing = Object.freeze({ tag: 0, name: "extraExtraSmall", points: 2 });
+const DesignSpacing_ExtraSmall: DesignSpacing = Object.freeze({ tag: 1, name: "extraSmall", points: 4 });
+const DesignSpacing_Small: DesignSpacing = Object.freeze({ tag: 2, name: "small", points: 8 });
+const DesignSpacing_Medium: DesignSpacing = Object.freeze({ tag: 3, name: "medium", points: 12 });
+const DesignSpacing_Large: DesignSpacing = Object.freeze({ tag: 4, name: "large", points: 16 });
+const DesignSpacing_ExtraLarge: DesignSpacing = Object.freeze({ tag: 5, name: "extraLarge", points: 20 });
+const DesignSpacing_ExtraExtraLarge: DesignSpacing = Object.freeze({ tag: 6, name: "extraExtraLarge", points: 24 });
+const DesignSpacing_Section: DesignSpacing = Object.freeze({ tag: 7, name: "section", points: 32 });
+const DesignSpacing_Screen: DesignSpacing = Object.freeze({ tag: 8, name: "screen", points: 40 });
+export const DesignSpacing = Object.freeze({
+    extraExtraSmall: DesignSpacing_ExtraExtraSmall,
+    extraSmall: DesignSpacing_ExtraSmall,
+    small: DesignSpacing_Small,
+    medium: DesignSpacing_Medium,
+    large: DesignSpacing_Large,
+    extraLarge: DesignSpacing_ExtraLarge,
+    extraExtraLarge: DesignSpacing_ExtraExtraLarge,
+    section: DesignSpacing_Section,
+    screen: DesignSpacing_Screen,
+    all: [DesignSpacing_ExtraExtraSmall, DesignSpacing_ExtraSmall, DesignSpacing_Small, DesignSpacing_Medium, DesignSpacing_Large, DesignSpacing_ExtraLarge, DesignSpacing_ExtraExtraLarge, DesignSpacing_Section, DesignSpacing_Screen] as readonly DesignSpacing[],
+    named(name: string | null | undefined): DesignSpacing | undefined {
+        return DesignSpacing.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `DesignTypography`. Its wire tag is its index in `all`. */
+export interface DesignTypography {
+    readonly tag: number;
+    readonly name: string;
+    readonly size: number;
+    readonly weight: number;
+}
+
+const DesignTypography_DisplayPage: DesignTypography = Object.freeze({ tag: 0, name: "displayPage", size: 24, weight: 800 });
+const DesignTypography_DisplaySection: DesignTypography = Object.freeze({ tag: 1, name: "displaySection", size: 17, weight: 800 });
+export const DesignTypography = Object.freeze({
+    displayWeight: 800,
+    displayPage: DesignTypography_DisplayPage,
+    displaySection: DesignTypography_DisplaySection,
+    all: [DesignTypography_DisplayPage, DesignTypography_DisplaySection] as readonly DesignTypography[],
+    named(name: string | null | undefined): DesignTypography | undefined {
+        return DesignTypography.all.find(member => member.name === name);
+    },
+});
 
 /** A member of the core's `DownloadDestination`. Its wire tag is its index in `all`. */
 export interface DownloadDestination {
@@ -13324,6 +13681,12 @@ export interface DescribeFindCompletion {
 }
 export function DescribeFindCompletion(fields: Omit<DescribeFindCompletion, "$kind">): DescribeFindCompletion {
     return { $kind: "DescribeFindCompletion", ...fields };
+}
+
+export interface DesignRgb {
+    readonly red: number;
+    readonly green: number;
+    readonly blue: number;
 }
 
 export interface DetachedSession {
@@ -36161,6 +36524,18 @@ export function writeDescribeFindCompletion(writer: WireWriter, value: DescribeF
     writer.writeInt32(value.activeMatch);
 }
 
+export function readDesignRgb(reader: WireReader): DesignRgb {
+    const red = reader.readInt32();
+    const green = reader.readInt32();
+    const blue = reader.readInt32();
+    return { red, green, blue };
+}
+export function writeDesignRgb(writer: WireWriter, value: DesignRgb): void {
+    writer.writeInt32(value.red);
+    writer.writeInt32(value.green);
+    writer.writeInt32(value.blue);
+}
+
 export function readDetachedSession(reader: WireReader): DetachedSession {
     const seed = readSessionStateSeed(reader);
     return { $kind: "DetachedSession", seed };
@@ -53407,6 +53782,69 @@ export function readDefaultBrowserRequest(reader: WireReader): DefaultBrowserReq
     return DefaultBrowserRequest.all[reader.readEnum(DefaultBrowserRequest.all.length)]!;
 }
 export function writeDefaultBrowserRequest(writer: WireWriter, value: DefaultBrowserRequest): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignBrandPalette(reader: WireReader): DesignBrandPalette {
+    return DesignBrandPalette.all[reader.readEnum(DesignBrandPalette.all.length)]!;
+}
+export function writeDesignBrandPalette(writer: WireWriter, value: DesignBrandPalette): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignBrandTheme(reader: WireReader): DesignBrandTheme {
+    return DesignBrandTheme.all[reader.readEnum(DesignBrandTheme.all.length)]!;
+}
+export function writeDesignBrandTheme(writer: WireWriter, value: DesignBrandTheme): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignLayout(reader: WireReader): DesignLayout {
+    return DesignLayout.all[reader.readEnum(DesignLayout.all.length)]!;
+}
+export function writeDesignLayout(writer: WireWriter, value: DesignLayout): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignMotion(reader: WireReader): DesignMotion {
+    return DesignMotion.all[reader.readEnum(DesignMotion.all.length)]!;
+}
+export function writeDesignMotion(writer: WireWriter, value: DesignMotion): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignMotionEase(reader: WireReader): DesignMotionEase {
+    return DesignMotionEase.all[reader.readEnum(DesignMotionEase.all.length)]!;
+}
+export function writeDesignMotionEase(writer: WireWriter, value: DesignMotionEase): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignOpacity(reader: WireReader): DesignOpacity {
+    return DesignOpacity.all[reader.readEnum(DesignOpacity.all.length)]!;
+}
+export function writeDesignOpacity(writer: WireWriter, value: DesignOpacity): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignRadius(reader: WireReader): DesignRadius {
+    return DesignRadius.all[reader.readEnum(DesignRadius.all.length)]!;
+}
+export function writeDesignRadius(writer: WireWriter, value: DesignRadius): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignSpacing(reader: WireReader): DesignSpacing {
+    return DesignSpacing.all[reader.readEnum(DesignSpacing.all.length)]!;
+}
+export function writeDesignSpacing(writer: WireWriter, value: DesignSpacing): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readDesignTypography(reader: WireReader): DesignTypography {
+    return DesignTypography.all[reader.readEnum(DesignTypography.all.length)]!;
+}
+export function writeDesignTypography(writer: WireWriter, value: DesignTypography): void {
     writer.writeEnum(value.tag);
 }
 

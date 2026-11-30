@@ -5392,6 +5392,12 @@ struct DescribeFindCompletion: Query, Equatable, Sendable {
     let activeMatch: Int
 }
 
+struct DesignRgb: Equatable, Sendable {
+    let red: Int
+    let green: Int
+    let blue: Int
+}
+
 struct DetachedSession: Query, Equatable, Sendable {
     typealias Answer = SessionState
 
@@ -21409,6 +21415,980 @@ extension DefaultBrowserRequest {
         case Self.direct.tag: visitor.direct()
         case Self.systemSettings.tag: visitor.systemSettings()
         default: preconditionFailure("Unknown DefaultBrowserRequest tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `DesignBrandPalette`. A member's wire tag is its index in `all`.
+struct DesignBrandPalette: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var color: DesignRgb { facts.color }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, color: DesignRgb) {
+        self.tag = tag
+        facts = Facts(name: name, color: color)
+    }
+
+    static let ink = DesignBrandPalette(tag: 0, name: "ink", color: DesignRgb(red: 23, green: 34, blue: 56))
+    static let slate = DesignBrandPalette(tag: 1, name: "slate", color: DesignRgb(red: 43, green: 58, blue: 92))
+    static let cinder = DesignBrandPalette(tag: 2, name: "cinder", color: DesignRgb(red: 24, green: 22, blue: 18))
+    static let charcoal = DesignBrandPalette(tag: 3, name: "charcoal", color: DesignRgb(red: 40, green: 37, blue: 31))
+    static let cream = DesignBrandPalette(tag: 4, name: "cream", color: DesignRgb(red: 251, green: 245, blue: 230))
+    static let paper = DesignBrandPalette(tag: 5, name: "paper", color: DesignRgb(red: 255, green: 253, blue: 247))
+    static let parchment = DesignBrandPalette(
+        tag: 6,
+        name: "parchment",
+        color: DesignRgb(red: 246, green: 238, blue: 219)
+    )
+    static let hairline = DesignBrandPalette(
+        tag: 7,
+        name: "hairline",
+        color: DesignRgb(red: 234, green: 223, blue: 198)
+    )
+    static let crestBlue = DesignBrandPalette(
+        tag: 8,
+        name: "crestBlue",
+        color: DesignRgb(red: 43, green: 108, blue: 196)
+    )
+    static let butter = DesignBrandPalette(tag: 9, name: "butter", color: DesignRgb(red: 242, green: 193, blue: 78))
+    static let coral = DesignBrandPalette(tag: 10, name: "coral", color: DesignRgb(red: 233, green: 96, blue: 75))
+    static let sky = DesignBrandPalette(tag: 11, name: "sky", color: DesignRgb(red: 98, green: 169, blue: 216))
+    static let sage = DesignBrandPalette(tag: 12, name: "sage", color: DesignRgb(red: 141, green: 191, blue: 154))
+    static let gold = DesignBrandPalette(tag: 13, name: "gold", color: DesignRgb(red: 138, green: 106, blue: 34))
+    static let markShadow = DesignBrandPalette(
+        tag: 14,
+        name: "markShadow",
+        color: DesignRgb(red: 6, green: 10, blue: 20)
+    )
+
+    static let all: [DesignBrandPalette] = [
+        ink,
+        slate,
+        cinder,
+        charcoal,
+        cream,
+        paper,
+        parchment,
+        hairline,
+        crestBlue,
+        butter,
+        coral,
+        sky,
+        sage,
+        gold,
+        markShadow
+    ]
+
+    static func named(_ name: String?) -> DesignBrandPalette? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignBrandPalette, rhs: DesignBrandPalette) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let color: DesignRgb
+
+        init(name: String, color: DesignRgb) {
+            self.name = name
+            self.color = color
+        }
+    }
+}
+
+/// The members of the core's `DesignBrandTheme`. A member's wire tag is its index in `all`.
+struct DesignBrandTheme: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var light: DesignRgb { facts.light }
+    var dark: DesignRgb { facts.dark }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb) {
+        self.tag = tag
+        facts = Facts(name: name, light: light, dark: dark)
+    }
+
+    static let accent = DesignBrandTheme(
+        tag: 0,
+        name: "accent",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 79, green: 142, blue: 224)
+    )
+    static let accentText = DesignBrandTheme(
+        tag: 1,
+        name: "accentText",
+        light: DesignRgb(red: 34, green: 92, blue: 172),
+        dark: DesignRgb(red: 122, green: 170, blue: 235)
+    )
+    static let action = DesignBrandTheme(
+        tag: 2,
+        name: "action",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 43, green: 108, blue: 196)
+    )
+    static let canvas = DesignBrandTheme(
+        tag: 3,
+        name: "canvas",
+        light: DesignRgb(red: 251, green: 245, blue: 230),
+        dark: DesignRgb(red: 24, green: 22, blue: 18)
+    )
+    static let surface = DesignBrandTheme(
+        tag: 4,
+        name: "surface",
+        light: DesignRgb(red: 255, green: 253, blue: 247),
+        dark: DesignRgb(red: 40, green: 37, blue: 31)
+    )
+    static let label = DesignBrandTheme(
+        tag: 5,
+        name: "label",
+        light: DesignRgb(red: 138, green: 106, blue: 34),
+        dark: DesignRgb(red: 242, green: 193, blue: 78)
+    )
+
+    static let all: [DesignBrandTheme] = [accent, accentText, action, canvas, surface, label]
+
+    static func named(_ name: String?) -> DesignBrandTheme? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignBrandTheme, rhs: DesignBrandTheme) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let light: DesignRgb
+        let dark: DesignRgb
+
+        init(name: String, light: DesignRgb, dark: DesignRgb) {
+            self.name = name
+            self.light = light
+            self.dark = dark
+        }
+    }
+}
+
+/// The members of the core's `DesignLayout`. A member's wire tag is its index in `all`.
+struct DesignLayout: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let hairline = DesignLayout(tag: 0, name: "hairline", points: 1)
+    static let focusRing = DesignLayout(tag: 1, name: "focusRing", points: 3)
+    static let pinnedAccentBorderWidth = DesignLayout(tag: 2, name: "pinnedAccentBorderWidth", points: 2)
+    static let sidebarRowHeight = DesignLayout(tag: 3, name: "sidebarRowHeight", points: 40)
+
+    static let all: [DesignLayout] = [hairline, focusRing, pinnedAccentBorderWidth, sidebarRowHeight]
+
+    static func named(_ name: String?) -> DesignLayout? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignLayout, rhs: DesignLayout) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignMotion`. A member's wire tag is its index in `all`.
+struct DesignMotion: Hashable, Sendable {
+    static let entranceScale = 0.8
+    static let sidebarSlideStandardMilliseconds = 180
+    static let snappyBounce = 0.15
+    static let smoothBounce = 0
+
+    let tag: Int
+    var name: String { facts.name }
+    var durationMilliseconds: Int { facts.durationMilliseconds }
+    var bounce: Double? { facts.bounce }
+    var ease: DesignMotionEase? { facts.ease }
+    var delayMilliseconds: Int? { facts.delayMilliseconds }
+    var scalesWithSidebarSlide: Bool { facts.scalesWithSidebarSlide }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        durationMilliseconds: Int,
+        bounce: Double?,
+        ease: DesignMotionEase?,
+        delayMilliseconds: Int?,
+        scalesWithSidebarSlide: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            durationMilliseconds: durationMilliseconds,
+            bounce: bounce,
+            ease: ease,
+            delayMilliseconds: delayMilliseconds,
+            scalesWithSidebarSlide: scalesWithSidebarSlide
+        )
+    }
+
+    static let press = DesignMotion(
+        tag: 0,
+        name: "press",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let surface = DesignMotion(
+        tag: 1,
+        name: "surface",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let hover = DesignMotion(
+        tag: 2,
+        name: "hover",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let selection = DesignMotion(
+        tag: 3,
+        name: "selection",
+        durationMilliseconds: 150,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let colorPop = DesignMotion(
+        tag: 4,
+        name: "colorPop",
+        durationMilliseconds: 300,
+        bounce: 0.3,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let step = DesignMotion(
+        tag: 5,
+        name: "step",
+        durationMilliseconds: 220,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let collection = DesignMotion(
+        tag: 6,
+        name: "collection",
+        durationMilliseconds: 170,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dragPreview = DesignMotion(
+        tag: 7,
+        name: "dragPreview",
+        durationMilliseconds: 140,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dragSource = DesignMotion(
+        tag: 8,
+        name: "dragSource",
+        durationMilliseconds: 150,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let navigation = DesignMotion(
+        tag: 9,
+        name: "navigation",
+        durationMilliseconds: 200,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let chrome = DesignMotion(
+        tag: 10,
+        name: "chrome",
+        durationMilliseconds: 200,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarMorph = DesignMotion(
+        tag: 11,
+        name: "sidebarMorph",
+        durationMilliseconds: 210,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let floatingPane = DesignMotion(
+        tag: 12,
+        name: "floatingPane",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let sidebarDrawer = DesignMotion(
+        tag: 13,
+        name: "sidebarDrawer",
+        durationMilliseconds: 210,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarDockApproach = DesignMotion(
+        tag: 14,
+        name: "sidebarDockApproach",
+        durationMilliseconds: 160,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarDockAttachment = DesignMotion(
+        tag: 15,
+        name: "sidebarDockAttachment",
+        durationMilliseconds: 120,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarReveal = DesignMotion(
+        tag: 16,
+        name: "sidebarReveal",
+        durationMilliseconds: 180,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let sidebarRetreat = DesignMotion(
+        tag: 17,
+        name: "sidebarRetreat",
+        durationMilliseconds: 220,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: true
+    )
+    static let tabPreview = DesignMotion(
+        tag: 18,
+        name: "tabPreview",
+        durationMilliseconds: 220,
+        bounce: 0.12,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let toolbar = DesignMotion(
+        tag: 19,
+        name: "toolbar",
+        durationMilliseconds: 180,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let feedbackPresentation = DesignMotion(
+        tag: 20,
+        name: "feedbackPresentation",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let dismissal = DesignMotion(
+        tag: 21,
+        name: "dismissal",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let disclosure = DesignMotion(
+        tag: 22,
+        name: "disclosure",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let spaceSwipe = DesignMotion(
+        tag: 23,
+        name: "spaceSwipe",
+        durationMilliseconds: 280,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let scrollAlignment = DesignMotion(
+        tag: 24,
+        name: "scrollAlignment",
+        durationMilliseconds: 200,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let styleChange = DesignMotion(
+        tag: 25,
+        name: "styleChange",
+        durationMilliseconds: 250,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekEntrance = DesignMotion(
+        tag: 26,
+        name: "peekEntrance",
+        durationMilliseconds: 200,
+        bounce: 0.2,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let desktopPeekEntrance = DesignMotion(
+        tag: 27,
+        name: "desktopPeekEntrance",
+        durationMilliseconds: 240,
+        bounce: 0.2,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let peekDismissal = DesignMotion(
+        tag: 28,
+        name: "peekDismissal",
+        durationMilliseconds: 160,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let palette = DesignMotion(
+        tag: 29,
+        name: "palette",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let contentReveal = DesignMotion(
+        tag: 30,
+        name: "contentReveal",
+        durationMilliseconds: 120,
+        bounce: nil,
+        ease: DesignMotionEase.easeOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let addressSwapOut = DesignMotion(
+        tag: 31,
+        name: "addressSwapOut",
+        durationMilliseconds: 100,
+        bounce: nil,
+        ease: DesignMotionEase.easeIn,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let addressSwapIn = DesignMotion(
+        tag: 32,
+        name: "addressSwapIn",
+        durationMilliseconds: 280,
+        bounce: 0.25,
+        ease: nil,
+        delayMilliseconds: 70,
+        scalesWithSidebarSlide: false
+    )
+    static let contentNavigation = DesignMotion(
+        tag: 33,
+        name: "contentNavigation",
+        durationMilliseconds: 300,
+        bounce: 0.19,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let utilityFanReveal = DesignMotion(
+        tag: 34,
+        name: "utilityFanReveal",
+        durationMilliseconds: 300,
+        bounce: 0.05,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingStep = DesignMotion(
+        tag: 35,
+        name: "onboardingStep",
+        durationMilliseconds: 260,
+        bounce: 0.15,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingSheet = DesignMotion(
+        tag: 36,
+        name: "onboardingSheet",
+        durationMilliseconds: 400,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingBackdropChange = DesignMotion(
+        tag: 37,
+        name: "onboardingBackdropChange",
+        durationMilliseconds: 250,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let onboardingHandOver = DesignMotion(
+        tag: 38,
+        name: "onboardingHandOver",
+        durationMilliseconds: 320,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let setupChips = DesignMotion(
+        tag: 39,
+        name: "setupChips",
+        durationMilliseconds: 450,
+        bounce: 0,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let guideChapter = DesignMotion(
+        tag: 40,
+        name: "guideChapter",
+        durationMilliseconds: 200,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+    static let guideStage = DesignMotion(
+        tag: 41,
+        name: "guideStage",
+        durationMilliseconds: 550,
+        bounce: 0.1,
+        ease: nil,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
+
+    static let all: [DesignMotion] = [
+        press,
+        surface,
+        hover,
+        selection,
+        colorPop,
+        step,
+        collection,
+        dragPreview,
+        dragSource,
+        navigation,
+        chrome,
+        sidebarMorph,
+        floatingPane,
+        sidebarDrawer,
+        sidebarDockApproach,
+        sidebarDockAttachment,
+        sidebarReveal,
+        sidebarRetreat,
+        tabPreview,
+        toolbar,
+        feedbackPresentation,
+        dismissal,
+        disclosure,
+        spaceSwipe,
+        scrollAlignment,
+        styleChange,
+        peekEntrance,
+        desktopPeekEntrance,
+        peekDismissal,
+        palette,
+        contentReveal,
+        addressSwapOut,
+        addressSwapIn,
+        contentNavigation,
+        utilityFanReveal,
+        onboardingStep,
+        onboardingSheet,
+        onboardingBackdropChange,
+        onboardingHandOver,
+        setupChips,
+        guideChapter,
+        guideStage
+    ]
+
+    static func named(_ name: String?) -> DesignMotion? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignMotion, rhs: DesignMotion) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let durationMilliseconds: Int
+        let bounce: Double?
+        let ease: DesignMotionEase?
+        let delayMilliseconds: Int?
+        let scalesWithSidebarSlide: Bool
+
+        init(
+            name: String,
+            durationMilliseconds: Int,
+            bounce: Double?,
+            ease: DesignMotionEase?,
+            delayMilliseconds: Int?,
+            scalesWithSidebarSlide: Bool
+        ) {
+            self.name = name
+            self.durationMilliseconds = durationMilliseconds
+            self.bounce = bounce
+            self.ease = ease
+            self.delayMilliseconds = delayMilliseconds
+            self.scalesWithSidebarSlide = scalesWithSidebarSlide
+        }
+    }
+}
+
+/// The members of the core's `DesignMotionEase`. A member's wire tag is its index in `all`.
+struct DesignMotionEase: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    private let facts: Facts
+
+    private init(tag: Int, name: String) {
+        self.tag = tag
+        facts = Facts(name: name)
+    }
+
+    static let easeIn = DesignMotionEase(tag: 0, name: "easeIn")
+    static let easeOut = DesignMotionEase(tag: 1, name: "easeOut")
+    static let easeInOut = DesignMotionEase(tag: 2, name: "easeInOut")
+
+    static let all: [DesignMotionEase] = [easeIn, easeOut, easeInOut]
+
+    static func named(_ name: String?) -> DesignMotionEase? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignMotionEase, rhs: DesignMotionEase) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+
+        init(name: String) {
+            self.name = name
+        }
+    }
+}
+
+/// Visits each member of `DesignMotionEase` and returns a value, one method per member so
+/// a member added in the core fails to compile until every platform handles it.
+@MainActor
+protocol DesignMotionEaseVisitor<Result> {
+    associatedtype Result
+    func easeIn() -> Result
+    func easeOut() -> Result
+    func easeInOut() -> Result
+}
+
+extension DesignMotionEase {
+    /// Forwards this member to the matching method on `visitor`.
+    @MainActor func visit<V: DesignMotionEaseVisitor>(with visitor: V) -> V.Result {
+        switch tag {
+        case Self.easeIn.tag: visitor.easeIn()
+        case Self.easeOut.tag: visitor.easeOut()
+        case Self.easeInOut.tag: visitor.easeInOut()
+        default: preconditionFailure("Unknown DesignMotionEase tag \(tag)")
+        }
+    }
+}
+
+/// The members of the core's `DesignOpacity`. A member's wire tag is its index in `all`.
+struct DesignOpacity: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var alpha: Double { facts.alpha }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, alpha: Double) {
+        self.tag = tag
+        facts = Facts(name: name, alpha: alpha)
+    }
+
+    static let brandHairline = DesignOpacity(tag: 0, name: "brandHairline", alpha: 0.18)
+    static let dropIndicator = DesignOpacity(tag: 1, name: "dropIndicator", alpha: 0.72)
+    static let hover = DesignOpacity(tag: 2, name: "hover", alpha: 0.08)
+    static let selection = DesignOpacity(tag: 3, name: "selection", alpha: 0.13)
+    static let selectionBorder = DesignOpacity(tag: 4, name: "selectionBorder", alpha: 0.1)
+    static let selectionShadow = DesignOpacity(tag: 5, name: "selectionShadow", alpha: 0.08)
+    static let chromeSurface = DesignOpacity(tag: 6, name: "chromeSurface", alpha: 0.055)
+    static let border = DesignOpacity(tag: 7, name: "border", alpha: 0.12)
+    static let darkSelectionLift = DesignOpacity(tag: 8, name: "darkSelectionLift", alpha: 0.1)
+    static let darkSelectionBorder = DesignOpacity(tag: 9, name: "darkSelectionBorder", alpha: 0.18)
+    static let disabled = DesignOpacity(tag: 10, name: "disabled", alpha: 0.5)
+    static let unfocusedChrome = DesignOpacity(tag: 11, name: "unfocusedChrome", alpha: 0.5)
+    static let controlShadow = DesignOpacity(tag: 12, name: "controlShadow", alpha: 0.16)
+    static let statusFill = DesignOpacity(tag: 13, name: "statusFill", alpha: 0.18)
+
+    static let all: [DesignOpacity] = [
+        brandHairline,
+        dropIndicator,
+        hover,
+        selection,
+        selectionBorder,
+        selectionShadow,
+        chromeSurface,
+        border,
+        darkSelectionLift,
+        darkSelectionBorder,
+        disabled,
+        unfocusedChrome,
+        controlShadow,
+        statusFill
+    ]
+
+    static func named(_ name: String?) -> DesignOpacity? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignOpacity, rhs: DesignOpacity) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let alpha: Double
+
+        init(name: String, alpha: Double) {
+            self.name = name
+            self.alpha = alpha
+        }
+    }
+}
+
+/// The members of the core's `DesignRadius`. A member's wire tag is its index in `all`.
+struct DesignRadius: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let compact = DesignRadius(tag: 0, name: "compact", points: 8)
+    static let control = DesignRadius(tag: 1, name: "control", points: 12)
+    static let card = DesignRadius(tag: 2, name: "card", points: 16)
+    static let panel = DesignRadius(tag: 3, name: "panel", points: 24)
+    static let band = DesignRadius(tag: 4, name: "band", points: 48)
+
+    static let all: [DesignRadius] = [compact, control, card, panel, band]
+
+    static func named(_ name: String?) -> DesignRadius? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignRadius, rhs: DesignRadius) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignSpacing`. A member's wire tag is its index in `all`.
+struct DesignSpacing: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var points: Double { facts.points }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, points: Double) {
+        self.tag = tag
+        facts = Facts(name: name, points: points)
+    }
+
+    static let extraExtraSmall = DesignSpacing(tag: 0, name: "extraExtraSmall", points: 2)
+    static let extraSmall = DesignSpacing(tag: 1, name: "extraSmall", points: 4)
+    static let small = DesignSpacing(tag: 2, name: "small", points: 8)
+    static let medium = DesignSpacing(tag: 3, name: "medium", points: 12)
+    static let large = DesignSpacing(tag: 4, name: "large", points: 16)
+    static let extraLarge = DesignSpacing(tag: 5, name: "extraLarge", points: 20)
+    static let extraExtraLarge = DesignSpacing(tag: 6, name: "extraExtraLarge", points: 24)
+    static let section = DesignSpacing(tag: 7, name: "section", points: 32)
+    static let screen = DesignSpacing(tag: 8, name: "screen", points: 40)
+
+    static let all: [DesignSpacing] = [
+        extraExtraSmall,
+        extraSmall,
+        small,
+        medium,
+        large,
+        extraLarge,
+        extraExtraLarge,
+        section,
+        screen
+    ]
+
+    static func named(_ name: String?) -> DesignSpacing? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignSpacing, rhs: DesignSpacing) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let points: Double
+
+        init(name: String, points: Double) {
+            self.name = name
+            self.points = points
+        }
+    }
+}
+
+/// The members of the core's `DesignTypography`. A member's wire tag is its index in `all`.
+struct DesignTypography: Hashable, Sendable {
+    static let displayWeight = 800
+
+    let tag: Int
+    var name: String { facts.name }
+    var size: Double { facts.size }
+    var weight: Int { facts.weight }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, size: Double, weight: Int) {
+        self.tag = tag
+        facts = Facts(name: name, size: size, weight: weight)
+    }
+
+    static let displayPage = DesignTypography(tag: 0, name: "displayPage", size: 24, weight: 800)
+    static let displaySection = DesignTypography(tag: 1, name: "displaySection", size: 17, weight: 800)
+
+    static let all: [DesignTypography] = [displayPage, displaySection]
+
+    static func named(_ name: String?) -> DesignTypography? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DesignTypography, rhs: DesignTypography) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let size: Double
+        let weight: Int
+
+        init(name: String, size: Double, weight: Int) {
+            self.name = name
+            self.size = size
+            self.weight = weight
         }
     }
 }
@@ -44619,17 +45599,39 @@ struct StartupBehavior: Hashable, Sendable {
 struct StatusTone: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
+    var light: DesignRgb { facts.light }
+    var dark: DesignRgb { facts.dark }
     private let facts: Facts
 
-    private init(tag: Int, name: String) {
+    private init(tag: Int, name: String, light: DesignRgb, dark: DesignRgb) {
         self.tag = tag
-        facts = Facts(name: name)
+        facts = Facts(name: name, light: light, dark: dark)
     }
 
-    static let success = StatusTone(tag: 0, name: "success")
-    static let warning = StatusTone(tag: 1, name: "warning")
-    static let danger = StatusTone(tag: 2, name: "danger")
-    static let info = StatusTone(tag: 3, name: "info")
+    static let success = StatusTone(
+        tag: 0,
+        name: "success",
+        light: DesignRgb(red: 47, green: 112, blue: 66),
+        dark: DesignRgb(red: 134, green: 196, blue: 142)
+    )
+    static let warning = StatusTone(
+        tag: 1,
+        name: "warning",
+        light: DesignRgb(red: 138, green: 90, blue: 8),
+        dark: DesignRgb(red: 236, green: 190, blue: 92)
+    )
+    static let danger = StatusTone(
+        tag: 2,
+        name: "danger",
+        light: DesignRgb(red: 178, green: 50, blue: 37),
+        dark: DesignRgb(red: 238, green: 106, blue: 92)
+    )
+    static let info = StatusTone(
+        tag: 3,
+        name: "info",
+        light: DesignRgb(red: 43, green: 108, blue: 196),
+        dark: DesignRgb(red: 79, green: 142, blue: 224)
+    )
 
     static let all: [StatusTone] = [success, warning, danger, info]
 
@@ -44647,9 +45649,13 @@ struct StatusTone: Hashable, Sendable {
 
     private final class Facts: Sendable {
         let name: String
+        let light: DesignRgb
+        let dark: DesignRgb
 
-        init(name: String) {
+        init(name: String, light: DesignRgb, dark: DesignRgb) {
             self.name = name
+            self.light = light
+            self.dark = dark
         }
     }
 }

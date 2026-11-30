@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x96, 0x4f, 0xfc, 0x7c, 0xe4, 0xc9, 0x13, 0x5e, 0x8d, 0xa0, 0xda, 0x99, 0x40, 0xbe, 0x19, 0x64, 0x81, 0xf1, 0x04, 0x38, 0x39, 0x2a, 0x42, 0xc7, 0x47, 0xe4, 0x7a, 0xb4, 0x4e, 0x77, 0x45, 0xbc
+        0xb6, 0x75, 0xa0, 0x8c, 0x72, 0x11, 0xb1, 0x9c, 0xd1, 0x20, 0x05, 0xe2, 0x17, 0xbd, 0xa5, 0xca, 0x62, 0xf5, 0x29, 0x65, 0xcd, 0x60, 0x9a, 0x1e, 0x9c, 0x94, 0xfc, 0x04, 0x31, 0x5d, 0x2e, 0xf9
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -11177,6 +11177,21 @@ extension DescribeFindCompletion {
     static func decodeAnswer(from reader: inout WireReader) throws(WireError) -> FindBarReading {
         let answer = try FindBarReading(from: &reader)
         return answer
+    }
+}
+
+extension DesignRgb {
+    init(from reader: inout WireReader) throws(WireError) {
+        let red = try reader.readInt()
+        let green = try reader.readInt()
+        let blue = try reader.readInt()
+        self.init(red: red, green: green, blue: blue)
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeInt(red)
+        writer.writeInt(green)
+        writer.writeInt(blue)
     }
 }
 
@@ -40599,6 +40614,132 @@ extension DefaultBrowserRequest {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown DefaultBrowserRequest \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignBrandPalette {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignBrandPalette \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignBrandTheme {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignBrandTheme \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignLayout {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignLayout \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignMotion {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignMotion \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignMotionEase {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignMotionEase \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignOpacity {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignOpacity \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignRadius {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignRadius \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignSpacing {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignSpacing \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension DesignTypography {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown DesignTypography \(tag)")
         }
         self = Self.all[tag]
     }

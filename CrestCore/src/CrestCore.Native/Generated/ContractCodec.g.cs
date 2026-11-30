@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0x96, 0x4f, 0xfc, 0x7c, 0xe4, 0xc9, 0x13, 0x5e, 0x8d, 0xa0, 0xda, 0x99, 0x40, 0xbe, 0x19, 0x64, 0x81, 0xf1, 0x04, 0x38, 0x39, 0x2a, 0x42, 0xc7, 0x47, 0xe4, 0x7a, 0xb4, 0x4e, 0x77, 0x45, 0xbc
+        0xb6, 0x75, 0xa0, 0x8c, 0x72, 0x11, 0xb1, 0x9c, 0xd1, 0x20, 0x05, 0xe2, 0x17, 0xbd, 0xa5, 0xca, 0x62, 0xf5, 0x29, 0x65, 0xcd, 0x60, 0x9a, 0x1e, 0x9c, 0x94, 0xfc, 0x04, 0x31, 0x5d, 0x2e, 0xf9
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -13457,6 +13457,22 @@ public static class ContractCodec {
             writer.WritePresence(false);
         }
         writer.WriteInt32(value.ActiveMatch);
+    }
+
+    public static DesignRgb ReadDesignRgb(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return new DesignRgb(
+            reader.ReadInt32(),
+            reader.ReadInt32(),
+            reader.ReadInt32());
+    }
+
+    public static void WriteDesignRgb(WireWriter writer, DesignRgb value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteInt32(value.Red);
+        writer.WriteInt32(value.Green);
+        writer.WriteInt32(value.Blue);
     }
 
     public static DetachedSession ReadDetachedSession(WireReader reader) {
@@ -36114,6 +36130,105 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(DefaultBrowserRequest.All, value));
+    }
+
+    public static DesignBrandPalette ReadDesignBrandPalette(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignBrandPalette.All[reader.ReadEnum(DesignBrandPalette.All.Count)];
+    }
+
+    public static void WriteDesignBrandPalette(WireWriter writer, DesignBrandPalette value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignBrandPalette.All, value));
+    }
+
+    public static DesignBrandTheme ReadDesignBrandTheme(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignBrandTheme.All[reader.ReadEnum(DesignBrandTheme.All.Count)];
+    }
+
+    public static void WriteDesignBrandTheme(WireWriter writer, DesignBrandTheme value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignBrandTheme.All, value));
+    }
+
+    public static DesignLayout ReadDesignLayout(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignLayout.All[reader.ReadEnum(DesignLayout.All.Count)];
+    }
+
+    public static void WriteDesignLayout(WireWriter writer, DesignLayout value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignLayout.All, value));
+    }
+
+    public static DesignMotion ReadDesignMotion(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignMotion.All[reader.ReadEnum(DesignMotion.All.Count)];
+    }
+
+    public static void WriteDesignMotion(WireWriter writer, DesignMotion value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignMotion.All, value));
+    }
+
+    public static DesignMotionEase ReadDesignMotionEase(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignMotionEase.All[reader.ReadEnum(DesignMotionEase.All.Count)];
+    }
+
+    public static void WriteDesignMotionEase(WireWriter writer, DesignMotionEase value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignMotionEase.All, value));
+    }
+
+    public static DesignOpacity ReadDesignOpacity(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignOpacity.All[reader.ReadEnum(DesignOpacity.All.Count)];
+    }
+
+    public static void WriteDesignOpacity(WireWriter writer, DesignOpacity value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignOpacity.All, value));
+    }
+
+    public static DesignRadius ReadDesignRadius(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignRadius.All[reader.ReadEnum(DesignRadius.All.Count)];
+    }
+
+    public static void WriteDesignRadius(WireWriter writer, DesignRadius value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignRadius.All, value));
+    }
+
+    public static DesignSpacing ReadDesignSpacing(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignSpacing.All[reader.ReadEnum(DesignSpacing.All.Count)];
+    }
+
+    public static void WriteDesignSpacing(WireWriter writer, DesignSpacing value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignSpacing.All, value));
+    }
+
+    public static DesignTypography ReadDesignTypography(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return DesignTypography.All[reader.ReadEnum(DesignTypography.All.Count)];
+    }
+
+    public static void WriteDesignTypography(WireWriter writer, DesignTypography value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(DesignTypography.All, value));
     }
 
     public static DevicePlatform ReadDevicePlatform(WireReader reader) {
