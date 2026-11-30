@@ -130,6 +130,14 @@ export class SessionSnapshotFixture {
 
     // #region Actions - Prompts
 
+    /** Identifies the tab whose page owns the prompt in this workspace. */
+    public promptTab(promptId: string): { pageId: string; tabId: string; spaceId: string } {
+        const prompt = this.session.core.state.prompts.get(promptId);
+        const page = prompt && this.page(prompt.pageId);
+        if (!page?.tabId) throw new Error("The requesting tab is missing.");
+        return { pageId: page.id, tabId: page.tabId, spaceId: page.spaceId };
+    }
+
     /** Interrupts the current engine question with the fixture's local sheet. */
     public interruptSheet(): void {
         this.prompts().interruptSheet(this.session);
@@ -189,6 +197,16 @@ export class SessionSnapshotFixture {
     /** Delivers a blocked popup presentation for a page. */
     public blockPopup(pageId: string): Promise<void> {
         return this.siteControls().blockPopup(this.session, pageId);
+    }
+
+    /** Makes the next pop-up allowance present a stale document to the core. */
+    public refuseNextPopupSave(pageId: string): void {
+        this.siteControls().refuseNextPopupSave(this.session, pageId);
+    }
+
+    /** Reads whether the rejected allowance left the engine's pop-up requests unchanged. */
+    public refusedPopupSaveStayedLocal(pageId: string): boolean | undefined {
+        return this.siteControls().refusedPopupSaveStayedLocal(pageId);
     }
 
     /** Sends a navigation directly through the simulated engine. */

@@ -1,4 +1,10 @@
-import { type CertificateChain, NavigationCommitted, PopupBlocked } from "@crest/contracts";
+import {
+    AllowPagePopups,
+    type CertificateChain,
+    type Intent,
+    NavigationCommitted,
+    PopupBlocked,
+} from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
 import type { Session } from "../boot";
@@ -6,6 +12,17 @@ import { extensions } from "../extensions";
 import { BlockedPopups } from "../shell/BlockedPopups";
 import { AcceptedSiteAction } from "../shell/SiteControl/AcceptedSiteAction";
 import type { DevEngine } from "./DevEngine";
+
+// #region Types
+
+/** The request counters and outcome of a save addressed to a stale document. */
+interface RefusedPopupSave {
+    readonly accepted: boolean;
+    readonly permissionWrites: number;
+    readonly opens: number;
+}
+
+// #endregion
 
 /** Supplies page readings and reports that a sandboxed frame cannot produce. */
 export class SiteControlsSnapshotFixture {
@@ -17,6 +34,9 @@ export class SiteControlsSnapshotFixture {
     private readonly reloadCounts: Map<string, number>;
     private readonly popupPermissionCounts: Map<string, number>;
     private readonly popupOpenCounts: Map<string, number>;
+
+    /** The stale document save observed by the current scene. */
+    private refusedPopupSave?: RefusedPopupSave;
 
     // #endregion
 
@@ -95,6 +115,30 @@ export class SiteControlsSnapshotFixture {
         const pageUrl = this.development.pages.get(pageId)?.url;
         if (!pageUrl) return;
         await BlockedPopups.shared.presented(session.core, PopupBlocked({ pageId, pageUrl }), session.workspaceId);
+    }
+
+    /** Sends the scene's next allowance with a stale document number. */
+    public refuseNextPopupSave(session: Session, pageId: string): void {
+        const { core } = session;
+        const target = BlockedPopups.shared.notice(core, pageId)?.target;
+        if (!target) throw new Error("The fixture has no current pop-up notice.");
+        this.refusedPopupSave = undefined;
+        const send = core.sendQuietly;
+        core.sendQuietly = async (_intent: Intent): Promise<boolean> => {
+            Reflect.deleteProperty(core, "sendQuietly");
+            const { permissions, opens } = this.popupRequests(pageId);
+            const accepted = await send.call(core, AllowPagePopups({ target: { ...target, documents: 0n } }));
+            this.refusedPopupSave = { accepted, permissionWrites: permissions, opens };
+            return accepted;
+        };
+    }
+
+    /** Reports whether the completed refusal left the engine untouched. */
+    public refusedPopupSaveStayedLocal(pageId: string): boolean | undefined {
+        const save = this.refusedPopupSave;
+        if (!save) return undefined;
+        const { permissions, opens } = this.popupRequests(pageId);
+        return !save.accepted && save.permissionWrites === permissions && save.opens === opens;
     }
 
     /** Captures a listing, moves within its document, and invokes the same guard as a tile click. */

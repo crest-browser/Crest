@@ -4885,9 +4885,9 @@ class SceneCatalog {
                 await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
             }),
             ...[
-                ["close-tab", async (page, owner) => page.callInSession(`({core, workspaceId, windowId}) =>
-                    core.send({ $kind: "CloseTab", workspaceId, windowId, spaceId: ${JSON.stringify(owner.spaceId)},
-                        tabId: ${JSON.stringify(owner.tabId)}, returnTabId: null })`)],
+                ["close-tab", async (page, owner) => page.callSnapshot(`(snapshot) =>
+                    snapshot.send({ $kind: "CloseTab", workspaceId: snapshot.workspaceId, windowId: snapshot.windowId,
+                        spaceId: ${JSON.stringify(owner.spaceId)}, tabId: ${JSON.stringify(owner.tabId)}, returnTabId: null })`)],
                 ["clear-tabs", async (page) => {
                     const alt = { key: "Alt", code: "AltLeft", windowsVirtualKeyCode: 0x12 };
                     const selector = '.current-tabs-clear[aria-label="Clear All Tabs"]';
@@ -4909,38 +4909,21 @@ class SceneCatalog {
             ].map(([name, close]) => new Scene(`prompt-permission-${name}-withdraws`, ColorScheme.light, async (page) => {
                 const id = await raise(page, "camera", host, host);
                 await settled(page, permission);
-                const owner = await page.callInSession(`({core}) => {
-                    const prompt = core.state.prompts.get(${JSON.stringify(id)});
-                    const page = core.state.pages.get(prompt?.pageId);
-                    if (!page?.tabId) throw new Error("The requesting tab is missing.");
-                    return { pageId: page.id, tabId: page.tabId, spaceId: page.spaceId };
-                }`);
+                const owner = await page.callSnapshot(`(snapshot) => snapshot.promptTab(${JSON.stringify(id)})`);
                 await close(page, owner);
                 await gone(page, permission);
-                await page.callInSession(`({core, workspaceId}) => {
-                    const owner = ${JSON.stringify(owner)};
-                    const holdsTab = () => core.state.space(workspaceId, owner.spaceId)?.tabs.some((tab) => tab.id === owner.tabId);
-                    if (!holdsTab()) return;
-                    return new Promise((resolve, reject) => {
-                        const stop = core.state.subscribe(() => {
-                            if (holdsTab()) return;
-                            clearTimeout(timeout);
-                            stop();
-                            resolve();
-                        });
-                        const timeout = setTimeout(() => {
-                            stop();
-                            reject(new Error("The requesting tab did not close."));
-                        }, 5000);
-                    });
-                }`);
+                await page.waitForCondition(
+                    `!globalThis.crestSessionSnapshotFixture.space(${JSON.stringify(owner.spaceId)})?.tabs.some(
+                        (tab) => tab.id === ${JSON.stringify(owner.tabId)})`,
+                    5000, "the requesting tab closed",
+                );
                 await page.waitUntilIdle();
                 if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
                     throw new Error("Closing the requesting tab sent a permission reply.");
                 // Once the tab is gone, release any development page still held by the fixture.
-                await page.callInSession(`({core}) => {
+                await page.callSnapshot(`(snapshot) => {
                     const pageId = ${JSON.stringify(owner.pageId)};
-                    if (core.state.pages.has(pageId)) return core.send({ $kind: "ReleasePage", pageId, keepsState: false });
+                    if (snapshot.page(pageId)) return snapshot.send({ $kind: "ReleasePage", pageId, keepsState: false });
                 }`);
                 await this.openFixtureTab(page, url, host);
             })),
@@ -5868,8 +5851,8 @@ class SceneCatalog {
             await page.clickSelector(trigger);
             await this.waitForPromptSurface(page, panel);
         };
-        const start = async (page) => {
-            await this.restartInterface(page, ["siteControlsSnapshotFixture", ["answerDelay", "1"]]);
+        const start = async (page, flags = []) => {
+            await this.restartInterface(page, ["siteControlsSnapshotFixture", ["answerDelay", "1"], ...flags]);
             await this.openFixtureTab(page, url, host);
             await page.waitUntilIdle();
         };
@@ -5877,11 +5860,10 @@ class SceneCatalog {
             await viewport(page, 900);
             await this.restartInterface(page, []);
         };
-        const active = (page, action) => page.callInSession(`async (session) => {
-            const current = [...session.core.state.pages.values()].find((candidate) =>
-                candidate.workspaceId === session.workspaceId && candidate.live.url === ${JSON.stringify(url)});
+        const active = (page, action) => page.callSnapshot(`(snapshot) => {
+            const current = snapshot.pages().find((candidate) => candidate.live.url === ${JSON.stringify(url)});
             if (!current) throw new Error("Expected the fixture page.");
-            return (${action})(session, current.id, current.spaceId);
+            return (${action})(snapshot, current.id, current.spaceId, current.tabId);
         }`);
         const scrollTo = (page, selector) => page.evaluate(
             `document.querySelector(${JSON.stringify(selector)}).scrollIntoView({ block: "nearest" })`,
@@ -5899,10 +5881,10 @@ class SceneCatalog {
         const preparePopup = async (page) => {
             await start(page);
             await open(page);
-            await active(page, "(session, id) => session.engine.siteControlsSnapshot.blockPopup(session, id)");
+            await active(page, "(snapshot, id) => snapshot.blockPopup(id)");
             await page.waitForSelector(popup);
         };
-        const askForCamera = (page) => active(page, `(_session, pageId) =>
+        const askForCamera = (page) => active(page, `(_snapshot, pageId) =>
             globalThis.crestPromptSnapshotFixture.camera(pageId, ${JSON.stringify(host)}, ${JSON.stringify(host)})`);
         const startAtHeight = async (page, height) => {
             await this.restartInterface(page, ["siteControlsSnapshotFixture", "promptSnapshotFixture"]);
@@ -5983,28 +5965,19 @@ class SceneCatalog {
             ]),
             new Scene("site-controls-popup-refused", ColorScheme.light, async (page) => {
                 await preparePopup(page);
-                await active(page, `({ core, engine }, id) => {
-                    const send = core.sendQuietly;
-                    core.sendQuietly = async (intent) => {
-                        delete core.sendQuietly;
-                        // The core refuses an allowance for a document that no longer exists.
-                        const before = engine.siteControlsSnapshot.popupRequests(id);
-                        const accepted = await send.call(core, { ...intent, target: { ...intent.target, documents: 0n } });
-                        window.snapshotRefusedPopup = { accepted, before };
-                        return accepted;
-                    };
+                const pageId = await active(page, `(snapshot, id) => {
+                    snapshot.refuseNextPopupSave(id);
+                    return id;
                 }`);
+                const outcome = `globalThis.crestSessionSnapshotFixture.refusedPopupSaveStayedLocal(${JSON.stringify(pageId)})`;
                 await page.clickSelector(popup);
-                await page.waitForCondition("window.snapshotRefusedPopup?.accepted === false", 5000, "Allow was refused");
-                const unchanged = await active(page, `({ engine }, id) =>
-                    JSON.stringify(engine.siteControlsSnapshot.popupRequests(id)) ===
-                        JSON.stringify(window.snapshotRefusedPopup.before)`);
-                if (!unchanged) throw new Error("A refused save reached the engine.");
+                await page.waitForCondition(`${outcome} !== undefined`, 5000, "the stale allowance answered");
+                if (!(await page.evaluate(outcome))) throw new Error("The save was accepted or reached the engine.");
                 await page.waitForSelector(popup);
             }, restore),
             new Scene("site-controls-popup-cleared-on-navigation", ColorScheme.light, async (page) => {
                 await preparePopup(page);
-                await active(page, `({ engine }, id) => engine.siteControlsSnapshot.navigate(id, ${JSON.stringify(next.url)})`);
+                await active(page, `(snapshot, id) => snapshot.navigate(id, ${JSON.stringify(next.url)})`);
                 await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
                 await page.waitForCondition(
                     `!document.querySelector(".site-popup-notice")`, 5000, "the old popup notice cleared",
@@ -6016,7 +5989,7 @@ class SceneCatalog {
                 try {
                     await page.clickSelector(trigger);
                     await page.waitForCondition("window.crestAnswerDelay.heldAnswers > 0", 5000, "Site Controls answer held");
-                    await active(page, `({ engine }, id) => engine.siteControlsSnapshot.navigate(id, ${JSON.stringify(next.url)})`);
+                    await active(page, `(snapshot, id) => snapshot.navigate(id, ${JSON.stringify(next.url)})`);
                     await page.waitForSelector(`iframe.page-frame[src="${next.url}"]`);
                 } finally {
                     await page.evaluate("window.crestAnswerDelay.release()");
@@ -6026,13 +5999,9 @@ class SceneCatalog {
                 if (heading !== null && heading !== next.host) throw new Error("The replaced document still had a panel.");
             }, restore),
             new Scene("site-controls-error-document", ColorScheme.light, async (page) => {
-                await start(page);
-                await active(page, `({ engine }, pageId) => engine.siteControlsSnapshot.registered.report({
-                    $kind: "NavigationFailed", pageId, failure: {
-                        error: { tag: 1 }, url: ${JSON.stringify(url)}, replacedDocument: true,
-                        domain: "CrestSnapshot", code: -1009n,
-                    },
-                })`);
+                await start(page, ["enginePageSnapshotFixture"]);
+                await active(page, `(_snapshot, _id, _spaceId, tabId) =>
+                    globalThis.crestEnginePageSnapshotFixture.timedOut(tabId, ${JSON.stringify(url)})`);
                 await page.waitUntilIdle();
                 await open(page);
                 await page.waitForSelector(`${panel} .site-security-label`);
@@ -6040,9 +6009,9 @@ class SceneCatalog {
             new Scene("site-controls-locked-space", ColorScheme.light, async (page) => {
                 await start(page);
                 await open(page);
-                await active(page, `async ({ core, workspaceId }, id, spaceId) => {
-                    await core.send({ $kind: "SetSpaceAccess", workspaceId, spaceId, policy: 1 });
-                    await core.send({ $kind: "LockSpace", spaceId });
+                await active(page, `async (snapshot, _id, spaceId) => {
+                    await snapshot.send({ $kind: "SetSpaceAccess", workspaceId: snapshot.workspaceId, spaceId, policy: 1 });
+                    await snapshot.send({ $kind: "LockSpace", spaceId });
                 }`);
                 await page.waitForSelector(".space-content-page.live .space-access");
                 await page.waitForCondition(
