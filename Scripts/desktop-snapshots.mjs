@@ -3132,12 +3132,6 @@ class SceneCatalog {
                 5000,
                 `completion suffix "${text}"`,
             );
-        const settledHint = (page, title) =>
-            page.waitForCondition(`(() => {
-                const hint = document.querySelector('${selected} .palette-row-opening');
-                return hint?.textContent.trim() === ${JSON.stringify(title)}
-                    && getComputedStyle(hint).filter === "none" && hint.getAnimations().length === 0;
-            })()`, 5000, `the ${title} hint at rest`);
         const narrowedAnswer = (page) => page.waitForCondition(
             `document.querySelector('${input}')?.placeholder === "Search YouTube…"
                 && document.querySelectorAll('${palette} [role="option"]').length === 0`,
@@ -3336,11 +3330,11 @@ class SceneCatalog {
                     "address row selected",
                 );
                 await modifiers(page, true, false);
-                await settledHint(page, "Open in Background");
+                await this.waitForPaletteOpeningHint(page, "Open in Background");
             }),
             new PaletteScene("palette-hold-shift-opening", ColorScheme.light, async (page) => {
                 await modifiers(page, false, true);
-                await settledHint(page, "Open in Split View");
+                await this.waitForPaletteOpeningHint(page, "Open in Split View");
             }),
             new PaletteScene("palette-return-while-answer-held", ColorScheme.light, async (page) => {
                 await modifiers(page, false, false);
@@ -6664,6 +6658,16 @@ class SceneCatalog {
             );
             await this.waitForPromptSurface(page, selector);
         }));
+    }
+
+    /** Waits until the selected palette row's opening hint is legible at rest. */
+    async waitForPaletteOpeningHint(page, title) {
+        const selector = '[role="dialog"][aria-label="Command Palette"] [role="option"][aria-selected="true"] .palette-row-opening';
+        await page.waitForCondition(`(() => {
+            const hint = document.querySelector(${JSON.stringify(selector)});
+            return hint?.textContent.trim() === ${JSON.stringify(title)}
+                && getComputedStyle(hint).filter === "none" && hint.getAnimations().length === 0;
+        })()`, 5000, `the ${title} hint at rest`);
     }
 
     /** Waits for a surface to finish appearing before writing its pixels or DOM. */
@@ -11174,10 +11178,7 @@ class SceneCatalog {
                     await page.evaluate(`document.querySelector(${JSON.stringify(paletteInput)}).dispatchEvent(
                         new KeyboardEvent("keydown", { key: "Control", code: "ControlLeft", ctrlKey: true, bubbles: true })
                     )`);
-                    await page.waitForCondition(
-                        `document.querySelector(".palette-row-opening")?.textContent === "Open in Background"`,
-                        5000, "the address palette reflects the held Ctrl key",
-                    );
+                    await this.waitForPaletteOpeningHint(page, "Open in Background");
                 }
             }),
             new Scene(`window-location-closed-from-${name}`, light, async (page) => {
