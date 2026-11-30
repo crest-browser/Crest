@@ -124,18 +124,22 @@
         {/if}
     </div>
     {#if review.buttons.length > 0}
-        <div class="sheet-actions">
-            {#each review.buttons as button, index (index)}
-                <button
-                    type="button"
-                    class={["sheet-button", button.isDefault && "primary"]}
-                    aria-label={button.accessibilityTitle}
-                    disabled={!model.accepts(review, button)}
-                    onclick={(event) => model.press(review, button, event.currentTarget)}
-                >
-                    {button.title}
-                </button>
-            {/each}
-        </div>
+        {#key review.stageKey}
+            <div class="sheet-actions">
+                {#each review.buttons as button, index (index)}
+                    <button
+                        type="button"
+                        class={["sheet-button", button.isDefault && "primary"]}
+                        aria-label={button.accessibilityTitle}
+                        disabled={!model.accepts(review)}
+                        onpointerdown={(event) => model.beginPress(event, review)}
+                        onpointerup={(event) => model.finishPress(event, review, button)}
+                        onkeydown={(event) => model.pressSpace(event, review, button)}
+                    >
+                        {button.title}
+                    </button>
+                {/each}
+            </div>
+        {/key}
     {/if}
 </div>

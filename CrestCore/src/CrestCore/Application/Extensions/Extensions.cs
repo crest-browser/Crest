@@ -322,9 +322,15 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
             if (install.Consent is null && install.Owner is { } owner && !Reviewable(owner, install.Engine))
                 End(install, ExtensionInstallFailure.Canceled, changes, issue, reviewDismissed: true);
         foreach (var (id, install) in endedReviews.ToArray())
-            if (install.Owner is { } owner && device.OpenWindow(owner.WindowId)?.WorkspaceId != owner.WorkspaceId)
+            if (install.Owner is { } owner && (device.OpenWindow(owner.WindowId)?.WorkspaceId != owner.WorkspaceId
+                || device.Platform.ProtectsEndedExtensionReviewSpaces && ReviewSpaceIsGone(owner)))
                 endedReviews.Remove(id);
     }
+
+    /// Whether the review's Space has gone or is leaving its workspace.
+    private bool ReviewSpaceIsGone(PromptOwner owner) =>
+        device.Attached(owner.WorkspaceId) is not { } workspace || workspace.Current.ViewedSpace(owner.SpaceId) is null
+        || workspace.IsDeleting(owner.SpaceId);
 
     /// Whether a review `owner` holds may still be answered: its window is
     /// open, and its store listing's page, where it began on one, still
@@ -351,19 +357,26 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
         Start(install, source, changes, issue);
     }
 
-    /// The reviews `window` lists, each with its place among the reviews and
-    /// prompts begun.
-    internal IEnumerable<(long Arrival, RoutedExtensionReview Review)> Reviews(PromptWindow window) =>
+    /// The reviews `window` lists. Windows puts a waiting consent first,
+    /// with other reviews listed oldest first.
+    internal IEnumerable<RoutedExtensionReview> Reviews(PromptWindow window) =>
         installs.Values.Where(install => install.Owner is { } owner && window.Lists(owner))
-            .Concat(endedReviews.Values.Where(install => install.Owner is { } owner && window.IsReviewWindow(owner)))
-            .Select(install => (install.Arrival, new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId,
+            .Concat(endedReviews.Values.Where(install => install.Owner is { } owner && ListsEndedReview(window, owner)))
+            .OrderByDescending(install => device.Platform.PrioritizesWaitingExtensionReviews
+                && install.AskingPromptId is { } promptId && prompts.WaitingPrompts.ContainsKey(promptId))
+            .ThenBy(install => install.Arrival)
+            .Select(install => new RoutedExtensionReview(install.Owner!.WindowId, install.Owner.SpaceId,
                 install.Owner.PageId, install.State,
-                install.Stage.Review(install, window.Context(install.AskingPromptId ?? install.Id, install.Owner, address: null)))));
+                install.Stage.Review(install, window.Context(install.AskingPromptId ?? install.Id, install.Owner, address: null))));
+
+    /// Finished reviews belong to the window and honor the Space's access on Windows.
+    private bool ListsEndedReview(PromptWindow window, PromptOwner owner) =>
+        device.Platform.ProtectsEndedExtensionReviewSpaces ? window.Lists(owner) : window.IsReviewWindow(owner);
 
     /// Puts away a finished review only from the window that lists it.
     internal bool Acknowledge(Guid installId, PromptWindow window, ChangeFeed changes) {
         if (!endedReviews.TryGetValue(installId, out var install)) return false;
-        if (install.Owner is not { } owner || !window.IsReviewWindow(owner))
+        if (install.Owner is not { } owner || !ListsEndedReview(window, owner))
             throw new Rejected(new ExtensionReviewNotInWindow(installId, window.Id));
         endedReviews.Remove(installId);
         changes.Publish(new PromptSettled(installId));

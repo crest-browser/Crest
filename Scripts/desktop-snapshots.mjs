@@ -5452,6 +5452,10 @@ class SceneCatalog {
         const shown = async (page) => {
             await page.waitForSelector(review);
             await this.waitForPromptSurface(page, review);
+            await page.waitForCondition(
+                `!document.querySelector("${review} .sheet-actions") || Boolean(document.querySelector("${review} .sheet-actions button:not(:disabled)"))`,
+                5000, "the review's stage is armed",
+            );
         };
         let originalBranding = null;
         const showOtherSheet = async (page) => {
@@ -5543,10 +5547,19 @@ class SceneCatalog {
             new Scene("prompt-extension-review-failed", ColorScheme.light, async (page) => {
                 await inSession(page, `fixture.storeInstall(session, page.id, "c".repeat(32))`);
                 await shown(page);
+                const cancel = await page.centerOf(`document.querySelector("${review} .sheet-actions button")`, "Cancel");
+                await page.holdDragPoints(cancel.x, cancel.y, cancel.x, cancel.y);
                 await page.evaluate(fixture("extensionFailed()"));
                 await page.waitForCondition(`document.querySelector(${JSON.stringify(review)})?.textContent.includes("Couldn’t download")`,
                     5000, "the failed install's reason");
                 await shown(page);
+                const done = await page.centerOf(`document.querySelector("${review} .sheet-actions button.primary")`, "Done");
+                await page.releasePoint(done.x, done.y);
+                await page.waitUntilIdle();
+                await page.waitForCondition(
+                    `Boolean(document.querySelector("${review} .sheet-actions button.primary:not(:disabled)"))`,
+                    5000, "the stale Cancel press did not acknowledge the failed review",
+                );
             }),
             new Scene("prompt-extension-review-failed-dark", ColorScheme.dark, showOtherSheet),
             new Scene("prompt-extension-review-other-space", ColorScheme.light, async (page) => {
@@ -5585,6 +5598,7 @@ class SceneCatalog {
                 );
             }),
             new Scene("prompt-extension-review-copy-labels-canceled", ColorScheme.light, async (page) => {
+                await shown(page);
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the copy review canceled");
                 await inSession(page, `(async () => {

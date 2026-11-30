@@ -5,7 +5,8 @@ namespace CrestCore.Contracts;
 /// The questions waiting on the person in the window `WindowId`, oldest
 /// first, each with the window, Space and page it belongs to and how it is
 /// shown, and the extension installs the window reviews, in the order they
-/// began. A page's question belongs to the window and Space its page lived
+/// began with waiting consent first on Windows. A page's question belongs to
+/// the window and Space its page lived
 /// in when it asked, and is listed while the window shows that page; a
 /// download's to the window and Space it began in, even after its page goes;
 /// an extension review's, and its consent's, to the window and Space it began
@@ -38,7 +39,7 @@ public sealed record WindowPromptQueue(Guid WindowId) : Query<WindowPromptAnswer
         var window = PromptWindow.Of(app, WindowId);
         return new([.. app.Prompts.Routed(window).Concat(app.EngineDownloads.Routed(window))
                 .OrderBy(routed => routed.Arrival).Select(routed => routed.Prompt)],
-            [.. app.Extensions.Reviews(window).OrderBy(review => review.Arrival).Select(review => review.Review)]);
+            [.. app.Extensions.Reviews(window)]);
     }
 
     #endregion

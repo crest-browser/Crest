@@ -1208,6 +1208,53 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(commands, binding.Commands.Count);
     }
 
+    [Fact]
+    public void WaitingExtensionConsentPrecedesOlderResultsInTheWindowQueue() {
+        var (app, engine, _, _, window, first, _, profile, _, _) = ReviewHost(DevicePlatform.Windows);
+        using var disposal = app;
+        var older = Guid.NewGuid();
+        var newer = Guid.NewGuid();
+        var waiting = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(older, window, first, null, EngineKind.Chromium, "reader", []));
+        app.Report(engine, new ExtensionInstallFailed(older, profile, ExtensionInstallFailure.DownloadFailed));
+        app.Send(new BeginExtensionReview(newer, window, first, null, EngineKind.Chromium, "notes", []));
+        app.Report(engine, new ExtensionInstallFailed(newer, profile, ExtensionInstallFailure.DownloadFailed));
+        app.Send(new BeginExtensionReview(waiting, window, first, null, EngineKind.Chromium, "tools", []));
+        app.Report(engine, new ExtensionDownloaded(waiting));
+        var prompt = Guid.NewGuid();
+        app.Report(engine, new ExtensionInstallRequested(prompt, waiting,
+            new ExtensionInstallQuestion("tools", "Tools", "1", "", [], Icon: null, CanWithholdSiteAccess: false, WithholdsSiteAccess: false)));
+
+        Assert.Equal([waiting, older, newer], app.Query(new WindowPromptQueue(window)).Reviews.Select(review => review.Install.InstallId));
+        app.Send(new AnswerWindowPrompt(window, new AnswerExtensionInstall(prompt, Accepted: false, WithholdsSiteAccess: false, [])));
+        Assert.Equal([older, newer], app.Query(new WindowPromptQueue(window)).Reviews.Take(2).Select(review => review.Install.InstallId));
+    }
+
+    [Fact]
+    public void AnEndedReviewHidesWhileItsSpaceIsLockedAndIsReleasedWhenItIsDeleted() {
+        var (app, engine, _, workspace, window, first, second, _, profile, _) = ReviewHost(DevicePlatform.Windows);
+        using var disposal = app;
+        var install = Guid.NewGuid();
+        var acknowledge = new CancelExtensionReview(window, install);
+        var queue = new WindowPromptQueue(window);
+        app.Send(new ShowSpace(window, first));
+        app.Send(new BeginExtensionReview(install, window, second, null, EngineKind.Chromium, "reader", []));
+        app.Report(engine, new ExtensionInstallFailed(install, profile, ExtensionInstallFailure.DownloadFailed));
+        Assert.Equal(install, Assert.Single(app.Query(queue).Reviews).Install.InstallId);
+
+        app.Send(new SetSpaceAccess(workspace, second, SpaceAccessPolicy.DeviceOwnerAuthentication));
+        Assert.Empty(app.Query(queue).Reviews);
+        Assert.Equal(new ExtensionReviewNotInWindow(install, window), Refusal(app, acknowledge));
+        var unlock = Guid.NewGuid();
+        app.Send(new BeginUnlockingSpace(workspace, second, unlock));
+        app.Send(new FinishUnlockingSpace(second, unlock, Authenticated: true));
+        Assert.Equal(install, Assert.Single(app.Query(queue).Reviews).Install.InstallId);
+
+        app.Send(new BeginDeletingSpace(workspace, window, second, Guid.NewGuid()));
+        Assert.Empty(app.Query(queue).Reviews);
+        Assert.Empty(app.Send(acknowledge));
+    }
+
     /// Closing the owner discards both its finished review and its still-unconsented install.
     [Fact]
     public void ClosingTheReviewWindowDiscardsItsResultAndStopsAnUnconsentedInstall() {

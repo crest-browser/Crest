@@ -19,6 +19,8 @@ export class ExtensionInstallReview {
 
     /** The install. */
     public readonly key: string;
+    /** The stage and question these controls belong to. */
+    public readonly stageKey: string;
     /** Whether the core is still preparing the package. */
     public readonly isPreparing: boolean;
     public readonly title: string;
@@ -61,6 +63,7 @@ export class ExtensionInstallReview {
         this.paragraphs = routed.display.paragraphs;
         this.consent = consent;
         this.choice = choice;
+        this.stageKey = `${this.actionId}:${routed.install.stage.tag}`;
         this.buttons = routed.display.actions.map((action) => new PromptButton(prompts, this.actionId, action, choice));
     }
 

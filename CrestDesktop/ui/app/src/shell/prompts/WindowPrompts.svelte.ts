@@ -67,7 +67,7 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly places: PromptPlaces;
     private readonly removal: ExtensionRemoval;
 
-    /** The install review the window shows now, the first begun, or null. */
+    /** The install review the window shows now, the first in the core's queue, or null. */
     public get review(): ExtensionInstallReview | null {
         return this.places.reviews[0] ?? null;
     }

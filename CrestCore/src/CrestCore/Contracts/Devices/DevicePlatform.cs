@@ -115,7 +115,9 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: false,
         dragsSplitCards: true,
-        honorsOneTimePermissionDenials: false);
+        honorsOneTimePermissionDenials: false,
+        prioritizesWaitingExtensionReviews: false,
+        protectsEndedExtensionReviewSpaces: false);
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -226,7 +228,9 @@ public sealed class DevicePlatform {
         usesOptionKey: true,
         usesTouchGuide: true,
         dragsSplitCards: false,
-        honorsOneTimePermissionDenials: false);
+        honorsOneTimePermissionDenials: false,
+        prioritizesWaitingExtensionReviews: false,
+        protectsEndedExtensionReviewSpaces: false);
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -335,7 +339,9 @@ public sealed class DevicePlatform {
         usesOptionKey: false,
         usesTouchGuide: false,
         dragsSplitCards: false,
-        honorsOneTimePermissionDenials: true);
+        honorsOneTimePermissionDenials: true,
+        prioritizesWaitingExtensionReviews: true,
+        protectsEndedExtensionReviewSpaces: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -914,6 +920,14 @@ public sealed class DevicePlatform {
     /// denial to dismiss its request. The core's own rule.
     internal bool HonorsOneTimePermissionDenials { get; }
 
+    /// Lists a review waiting on consent ahead of older reviews. True on
+    /// Windows, whose presenter shows the first review the queue lists.
+    internal bool PrioritizesWaitingExtensionReviews { get; }
+
+    /// Hides ended reviews while their Space is locked and releases them as
+    /// it goes away. True on Windows, which keeps ended reviews in the core.
+    internal bool ProtectsEndedExtensionReviewSpaces { get; }
+
     #endregion
 
     #region Constructors
@@ -952,7 +966,8 @@ public sealed class DevicePlatform {
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
-        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards, bool honorsOneTimePermissionDenials) {
+        bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards, bool honorsOneTimePermissionDenials,
+        bool prioritizesWaitingExtensionReviews, bool protectsEndedExtensionReviewSpaces) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -1065,6 +1080,8 @@ public sealed class DevicePlatform {
         UsesTouchGuide = usesTouchGuide;
         DragsSplitCards = dragsSplitCards;
         HonorsOneTimePermissionDenials = honorsOneTimePermissionDenials;
+        PrioritizesWaitingExtensionReviews = prioritizesWaitingExtensionReviews;
+        ProtectsEndedExtensionReviewSpaces = protectsEndedExtensionReviewSpaces;
     }
 
     #endregion

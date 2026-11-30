@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
 import type { Session } from "../../boot";
+import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
 import { extensions } from "../../extensions";
 import type { QuestionButton } from "../questions/QuestionButton";
@@ -11,9 +12,9 @@ import { WindowPrompts } from "./WindowPrompts.svelte";
 /**
  * The window's install review as it shows, as the Mac's
  * `BrowserChromeWebStoreInstallView` presents one: the review the core lists
- * first, drawn whole once the core has described it; Add Extension, which
- * takes no press until the consent has shown for the arming delay, so a
- * click meant for something else doesn't land on it; the access shown, and
+ * first, drawn whole once the core has described it; the actions arm after
+ * each stage has shown, so a gesture meant for another stage does not
+ * answer it; the access shown, and
  * the Spaces for copies hidden, until the person turns them; the download's
  * progress as the engine reports it; Escape pressing the button that answers
  * it; and, once the review leaves the window's queue however it ends, the
@@ -22,7 +23,7 @@ import { WindowPrompts } from "./WindowPrompts.svelte";
 export class ExtensionReviewModel {
     // #region Static Variables
 
-    /** How long, in milliseconds, a consent shows before Add Extension takes a press, as Windows' review always had. */
+    /** The delay Windows uses to arm a review after a stage appears. */
     private static readonly armingDelay = 500;
 
     // #endregion
@@ -32,7 +33,10 @@ export class ExtensionReviewModel {
     private readonly session: Session;
     /** The install whose review the window showed last, which the store is let go of once it leaves. */
     private shownInstall: string | null;
-    private armedFor = $state<string | null>(null);
+    /** The armed stage and the earliest timestamp of a gesture it accepts. */
+    private armed = $state.raw<{ key: string; since: number } | null>(null);
+    /** The press held on a button of the current stage. */
+    private readonly gesture = new PointerPress();
     private downloaded = $state<number | null>(null);
     private artwork = $state.raw<string | null>(null);
 
@@ -66,7 +70,7 @@ export class ExtensionReviewModel {
     public constructor(session: Session) {
         this.session = session;
         this.shownInstall = null;
-        $effect(() => this.arm(this.review?.consent?.promptId ?? null));
+        $effect(() => this.arm(this.review?.stageKey ?? null));
         $effect(() => this.draw(this.review?.consent?.promptId ?? null));
         $effect(() => this.follow(this.review?.key ?? null));
         $effect(() => extensions.subscribe(() => this.readProgress()));
@@ -76,29 +80,67 @@ export class ExtensionReviewModel {
 
     // #region Actions - Answering
 
-    /** Whether `button` of `review` takes a press now. */
-    public accepts(review: ExtensionInstallReview, button: QuestionButton): boolean {
-        if (WindowPrompts.of(this.session)?.isAnswering(review.actionId)) return false;
-        return !button.isDefault || !review.consent || this.armedFor === review.consent.promptId;
+    /** Whether the review's current stage takes an answer now. */
+    public accepts(review: ExtensionInstallReview): boolean {
+        return (
+            this.armed?.key === review.stageKey &&
+            this.review?.stageKey === review.stageKey &&
+            !WindowPrompts.of(this.session)?.isAnswering(review.actionId)
+        );
     }
 
-    /** Keeps the keyboard on the review when the selected button disappears in the next stage. */
-    public press(review: ExtensionInstallReview, button: QuestionButton, source: EventTarget | null): void {
-        if (!this.accepts(review, button)) return;
-        if (source instanceof HTMLElement)
-            source.closest<HTMLElement>(".extension-review")?.focus({ preventScroll: true });
-        button.press();
+    /** Starts a press only if it began on the armed stage. */
+    public beginPress(event: PointerEvent, review: ExtensionInstallReview): void {
+        if (!this.armedFor(event, review)) return;
+        this.gesture.begin(event);
+        this.focusReview(event.currentTarget);
+        event.preventDefault();
+    }
+
+    /** Answers after the same press releases over its original button. */
+    public finishPress(event: PointerEvent, review: ExtensionInstallReview, button: QuestionButton): void {
+        if (this.gesture.end(event)) this.press(review, button, event.currentTarget);
+    }
+
+    /** Space answers with the focused button once the stage is armed. */
+    public pressSpace(event: KeyboardEvent, review: ExtensionInstallReview, button: QuestionButton): void {
+        if (SpecialKey.space.matches(event) && this.freshKey(event, review))
+            this.press(review, button, event.currentTarget);
     }
 
     /** Return and Escape press the buttons marked for them on this review. */
     public keyDown(event: KeyboardEvent, review: ExtensionInstallReview): void {
         const escapes = SpecialKey.escape.matches(event);
         if (!escapes && !SpecialKey.returnKey.matches(event)) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.repeat || event.isComposing) return;
+        if (!this.freshKey(event, review)) return;
         const button = review.buttons.find((candidate) => (escapes ? candidate.answersEscape : candidate.isDefault));
         if (button) this.press(review, button, event.currentTarget);
+    }
+
+    /** Consumes the key and checks that it began once the stage was armed. */
+    private freshKey(event: KeyboardEvent, review: ExtensionInstallReview): boolean {
+        if (event.isComposing) return false;
+        event.preventDefault();
+        event.stopPropagation();
+        return !event.repeat && this.armedFor(event, review);
+    }
+
+    /** Uses the event's timestamp in case a busy frame delayed its delivery. */
+    private armedFor(event: Event, review: ExtensionInstallReview): boolean {
+        return this.accepts(review) && event.timeStamp >= (this.armed?.since ?? Number.POSITIVE_INFINITY);
+    }
+
+    /** Keeps the keyboard on the review when the selected button disappears. */
+    private press(review: ExtensionInstallReview, button: QuestionButton, source: EventTarget | null): void {
+        if (!this.accepts(review)) return;
+        this.focusReview(source);
+        button.press();
+    }
+
+    /** The dialog keeps focus across changes to its actions. */
+    private focusReview(source: EventTarget | null): void {
+        if (source instanceof HTMLElement)
+            source.closest<HTMLElement>(".extension-review")?.focus({ preventScroll: true });
     }
 
     // #endregion
@@ -126,12 +168,18 @@ export class ExtensionReviewModel {
 
     // #region Actions - Following
 
-    /** Arms Add Extension for the consent `promptId` names once it has shown for the arming delay. */
-    private arm(promptId: string | null): (() => void) | undefined {
-        this.armedFor = null;
-        if (!promptId) return undefined;
-        const timer = setTimeout(() => (this.armedFor = promptId), ExtensionReviewModel.armingDelay);
-        return () => clearTimeout(timer);
+    /** Arms this presentation once its stage has had time to show. */
+    private arm(key: string | null): (() => void) | undefined {
+        this.armed = null;
+        if (!key) return undefined;
+        const timer = setTimeout(
+            () => (this.armed = { key, since: performance.now() }),
+            ExtensionReviewModel.armingDelay,
+        );
+        return () => {
+            clearTimeout(timer);
+            this.gesture.cancel();
+        };
     }
 
     /** Holds the artwork of the consent `promptId` names as an address for as long as that consent shows. */
