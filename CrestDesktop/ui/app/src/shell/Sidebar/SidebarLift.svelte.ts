@@ -24,6 +24,7 @@ import { PointerHold } from "../PointerHold";
 import { SplitDropZone } from "../SplitDropZone";
 import { SidebarElements } from "./SidebarElements";
 import type { SidebarLiftAim } from "./SidebarLiftAim";
+import { SidebarLiftCopies } from "./SidebarLiftCopies";
 import { SidebarLiftGeometry, type SidebarLiftScope } from "./SidebarLiftGeometry";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
 
@@ -418,11 +419,7 @@ export class SidebarLift {
             );
             if (this.gesture !== gesture) return;
             if (current.item.carried) {
-                const copies = new Map<string, string>();
-                for (const change of changes) {
-                    if ("copyTabId" in change && change.workspaceId === workspaceId)
-                        copies.set(change.sourceTabId, change.copyTabId);
-                }
+                const copies = new SidebarLiftCopies(workspaceId).collect(changes);
                 this.selection.landed({ leftSpace: aim.spaceId !== null, selected: plan.picks, copies });
             }
             await tick();
