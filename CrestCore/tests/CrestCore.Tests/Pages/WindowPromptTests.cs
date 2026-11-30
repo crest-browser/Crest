@@ -828,13 +828,11 @@ public sealed partial class BrowserContractsTests {
         var asked = Guid.NewGuid();
         var host = new string('a', 900) + ".bank.example";
         desk.App.Report(desk.Engine, new PermissionRequested(asked, desk.Shown, new PermissionQuestion(SitePermission.Camera,
-            new SiteOrigin("https", host, 443), new SiteOrigin("https", "top.example", 443))));
+            new SiteOrigin("https", host + "\u202E", 8443), new SiteOrigin("https", "top.example", 443))));
         var request = Assert.IsType<AnchoredPermissionPrompt>(Surface(asked));
         var frame = Assert.IsType<PromptPairText>(Assert.Single(request.Display.Paragraphs));
         var site = Assert.IsType<PromptLiteralText>(frame.First).Text;
-        Assert.Equal(PromptLiteral.Origin.Limit, site.Length);
-        Assert.StartsWith("…", site, StringComparison.Ordinal);
-        Assert.EndsWith(".bank.example", site, StringComparison.Ordinal);
+        Assert.Equal($"https://{host}:8443", site);
         Assert.All(request.Display.Actions, action =>
             Assert.Equal(site, Assert.IsType<PromptLiteralText>(Assert.IsType<PromptPairText>(action.AccessibilityTitle).First).Text));
     }
