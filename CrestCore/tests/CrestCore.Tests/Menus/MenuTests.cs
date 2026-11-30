@@ -191,6 +191,25 @@ public sealed partial class BrowserContractsTests {
     /// was answered for without a refusal, and every row it dims changes
     /// nothing when chosen anyway, or only says why the core refuses it.
     [Fact]
+    public void WindowsLockChoiceAsksToVerifyBeforeProtectingTheSpace() {
+        using var windows = MenuFixture.Build(DevicePlatform.Windows);
+        var choice = new SpaceMenuChoice(windows.Workspace, windows.Space, SpaceMenuAction.TurnLockOn);
+        var requested = Assert.IsType<PlatformActionRequested>(Assert.Single(windows.Choose(choice)));
+        var verify = Assert.IsType<VerifySpaceProtection>(requested.Action);
+
+        Assert.Equal(windows.Window, requested.WindowId);
+        Assert.Equal(windows.Space, verify.SpaceId);
+        Assert.Equal(windows.Profile, verify.ProfileId);
+        Assert.False(windows.Device.Authority.Current.Space(windows.Space)!.Settings.RequiresAuthentication);
+        Assert.Equal(new SetSpaceAccess(windows.Workspace, windows.Space, SpaceAccessPolicy.DeviceOwnerAuthentication),
+            verify.Intent);
+
+        using var mac = MenuFixture.Build();
+        mac.Choose(new SpaceMenuChoice(mac.Workspace, mac.Space, SpaceMenuAction.TurnLockOn));
+        Assert.True(mac.Device.Authority.Current.Space(mac.Space)!.Settings.RequiresAuthentication);
+    }
+
+    [Fact]
     public void EveryEnabledMenuRowRunsWithoutARefusalAndEveryDimmedRowChangesNothing() {
         foreach (var (name, question) in MenuQuestions) {
             var fixture = MenuFixture.Build();

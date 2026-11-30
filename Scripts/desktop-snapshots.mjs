@@ -2240,6 +2240,7 @@ class SceneCatalog {
         list.push(...this.siteControlsBoundaryScenes());
         list.push(...this.peekSwitcherAndPreviewScenes());
         list.push(...this.spacePrivacySettingsScenes());
+        list.push(...this.spaceVerificationScenes());
         list.push(...this.shellReadingScenes());
         list.push(...this.spacePagerScenes());
         list.push(...this.guideScenes());
@@ -3377,11 +3378,12 @@ class SceneCatalog {
                     "peek closed",
                 );
                 await page.waitUntilIdle();
-                await this.selectSettingsNav(page, "Practice");
-                await page.waitUntilIdle();
-                await page.clickElement(spaceMenuButton, "Space actions");
-                await page.waitForMenu(1);
-                await page.clickMenuItem("Lock Space");
+                await page.callSnapshot(`(snapshot) => snapshot.send({
+                    $kind: "SetSpaceAccess",
+                    workspaceId: snapshot.workspaceId,
+                    spaceId: snapshot.spaceOrder()[0],
+                    policy: 1,
+                })`);
                 await page.waitForSelector('[data-testid="switch-private-space"]', 10_000);
                 await page.waitUntilIdle();
                 await page.clickSelector('[data-testid="switch-private-space"]');
@@ -10722,6 +10724,129 @@ class SceneCatalog {
 
     // #region Actions - Space Privacy Scenes
 
+    /** Exercises both directions of the Windows owner prompt against the real core. */
+    spaceVerificationScenes() {
+        const shell = "globalThis.crestShellSnapshotFixture";
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const lockRow = `${settings} [data-testid="private-space-toggle"]`;
+        const lockSwitch = `${lockRow} [role="switch"]`;
+        const locked = ".space-content-page.live .space-access";
+        const unlock = `${locked} [data-testid="unlock-private-space"]`;
+        const setupText = "Sign-in options.";
+        const active = `(snapshot) => snapshot.spaceOrder()[0]`;
+        const checked = `document.querySelector('${lockSwitch}')?.getAttribute("aria-checked")`;
+        const enabled = (selector) => `Boolean(document.querySelector('${selector}:enabled'))`;
+        const answer = (page, result) => page.evaluate(`${shell}.answerVerification(${JSON.stringify(result)})`);
+        const checkProtected = async (page, id, expected) => {
+            const actual = await page.callSnapshot(`(snapshot) =>
+                snapshot.space(${JSON.stringify(id)}).settings.requiresAuthentication`);
+            if (actual !== expected) throw new Error("The Space’s protection changed without verification.");
+        };
+        const start = async (page, withShell = true) => {
+            await this.restartInterface(page, withShell ? ["shellSnapshotFixture"] : []);
+            await page.waitUntilIdle();
+            return page.callSnapshot(active);
+        };
+        const openPrivacy = async (page) => {
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlComma);
+            await page.waitForSelector(settings);
+            await this.selectSettingsNav(page, "Practice");
+            const tab = `[...document.querySelectorAll('${settings} [role="radio"]')]
+                .find((button) => button.textContent.trim() === "Privacy")`;
+            await page.clickElement(tab, "Space Privacy");
+            await page.waitForSelector(lockSwitch);
+            await page.waitUntilIdle();
+        };
+        const setupLock = async (page, withShell) => {
+            const id = await start(page, withShell);
+            await page.callSnapshot(`(snapshot) => snapshot.send({
+                $kind: "SetSpaceAccess", workspaceId: snapshot.workspaceId, spaceId: ${JSON.stringify(id)}, policy: 1,
+            })`);
+            await page.waitForCondition(enabled(unlock), 5000, "locked Space offered Unlock");
+            return id;
+        };
+        const waitForPrompt = async (page, trigger, cancel) => {
+            await page.evaluate(`${shell}.holdVerification()`);
+            await page.clickSelector(trigger);
+            await page.waitForCondition(`${shell}.isVerificationHeld && ${enabled(cancel)}`, 5000, "Cancel is offered while waiting");
+        };
+        const settingsCancel = `${lockRow} button.settings-button`;
+        const unlockCancel = `${locked} [data-testid="cancel-space-verification"]`;
+        const cancel = async (page, byKey, button) => {
+            if (byKey) await page.press(KeySpec.escape);
+            else await page.clickSelector(button);
+        };
+
+        return [
+            new IsolatedScene("settings-space-lock-no-shell", ColorScheme.light, async (page) => {
+                const id = await start(page, false);
+                await openPrivacy(page);
+                await page.waitForSelector(`${lockSwitch}:disabled`);
+                await page.waitForCondition(`document.querySelector('${lockRow}').textContent.includes("${setupText}")`);
+                await checkProtected(page, id, false);
+            }),
+            new IsolatedScene("locked-space-no-shell", ColorScheme.light, async (page) => {
+                await setupLock(page, false);
+                await page.waitForCondition(`document.querySelector('${locked} .space-access-failure').textContent.includes("${setupText}")`);
+            }),
+            ...["verified", "canceled", "unavailable"].flatMap((result) => [
+                new IsolatedScene(`settings-space-lock-${result}`, ColorScheme.light, async (page) => {
+                    const id = await start(page);
+                    await openPrivacy(page);
+                    await waitForPrompt(page, lockSwitch, settingsCancel);
+                    await checkProtected(page, id, false);
+                    await answer(page, result);
+                    if (result === "verified") {
+                        await page.waitForSelector(locked);
+                    } else {
+                        const message = result === "unavailable"
+                            ? "Authentication didn’t complete. Try again."
+                            : "Authentication failed. Try again.";
+                        await page.waitForCondition(`document.querySelector(".notices")?.textContent.includes(${JSON.stringify(message)})`);
+                        await page.waitForSelector(`${lockSwitch}:${result === "unavailable" ? "disabled" : "enabled"}`);
+                        if (await page.evaluate(checked) !== "false") throw new Error("The lock switch turned on.");
+                    }
+                    await checkProtected(page, id, result === "verified");
+                }),
+                new IsolatedScene(`locked-space-unlock-${result}`, ColorScheme.light, async (page) => {
+                    const id = await setupLock(page);
+                    await waitForPrompt(page, unlock, unlockCancel);
+                    await answer(page, result);
+                    if (result === "verified") {
+                        await page.waitForCondition(`!document.querySelector('${locked}')`, 5000, "Space unlocked");
+                    } else {
+                        const message = result === "unavailable" ? setupText : "Authentication failed. Try again.";
+                        await page.waitForCondition(`${enabled(unlock)} &&
+                            document.querySelector('${locked} .space-access-failure').textContent.includes(${JSON.stringify(message)})`);
+                    }
+                    await checkProtected(page, id, true);
+                }),
+            ]),
+            ...[false, true].flatMap((byKey) => [
+                new IsolatedScene(`settings-space-lock-${byKey ? "escape" : "cancel"}`, ColorScheme.light, async (page) => {
+                    const id = await start(page);
+                    await openPrivacy(page);
+                    await waitForPrompt(page, lockSwitch, settingsCancel);
+                    await cancel(page, byKey, settingsCancel);
+                    await page.waitForCondition(`${enabled(lockSwitch)} && ${checked} === "false"`);
+                    await answer(page, "verified");
+                    await page.waitUntilIdle();
+                    await checkProtected(page, id, false);
+                }),
+                new IsolatedScene(`locked-space-unlock-${byKey ? "escape" : "cancel"}`, ColorScheme.light, async (page) => {
+                    await setupLock(page);
+                    await waitForPrompt(page, unlock, unlockCancel);
+                    await cancel(page, byKey, unlockCancel);
+                    await page.waitForCondition(enabled(unlock), 5000, "Unlock returned before the shell replied");
+                    await answer(page, "verified");
+                    await page.waitUntilIdle();
+                    if (!(await page.evaluate(enabled(unlock)))) throw new Error("A late answer opened the locked Space.");
+                }),
+            ]),
+        ];
+    }
+
     /**
      * A Space's Browsing and Privacy tabs and the Privacy page, on a fresh interface whose workspace
      * holds a second Space beside the Practice Space: the Privacy page in light and dark and with the
@@ -10896,8 +11021,8 @@ class SceneCatalog {
         };
 
         return [
-            scene("settings-privacy-spaces", ColorScheme.light, async (page) => {
-                await this.restartInterface(page, ["websiteDataSnapshotFixture"]);
+            new IsolatedScene("settings-privacy-spaces", ColorScheme.light, async (page) => {
+                await this.restartInterface(page, ["websiteDataSnapshotFixture", "shellSnapshotFixture"]);
                 await page.waitForSelector('button[aria-label="Space Actions"]', 10_000);
                 await page.waitUntilIdle();
                 // A second Space, made as Add Space makes one, after which the window goes back to the Practice Space.
@@ -10924,6 +11049,7 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 await privacy.showNav(page, "Privacy");
                 await privacy.scrollTo(page, 0);
+                await rest(page);
             }),
 
             scene("settings-privacy-spaces-dark", ColorScheme.dark, async (page) => {
@@ -11254,6 +11380,7 @@ class SceneCatalog {
 
             scene("settings-space-locked", ColorScheme.light, async (page) => {
                 await privacy.showNav(page, spaces.second.name);
+                await page.evaluate('globalThis.crestShellSnapshotFixture.answerVerification("verified")');
                 await page.clickElement(spaceMenuButton, "Space actions");
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Lock Space");

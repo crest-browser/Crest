@@ -5,6 +5,7 @@
 
     import { CommandPalette } from "../palette/CommandPalette";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
+    import { SpaceAccess } from "../spaces/SpaceAccess";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
@@ -45,6 +46,8 @@
         layers,
     } = model;
 </script>
+
+<svelte:window onkeydowncapture={(event) => SpaceAccess.shared.verificationKey(model.session, event)} />
 
 {#snippet pageBar(
     barSpace: SpaceState,

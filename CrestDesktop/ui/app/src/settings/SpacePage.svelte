@@ -91,6 +91,11 @@
                         <SymbolIcon name="lock.open.fill" size={12} />
                         {model.labels.unlockSpace.text}
                     </button>
+                    {#if model.authenticating}
+                        <button type="button" class="settings-unlock" onclick={() => model.cancelVerification()}>
+                            {model.cancelText}
+                        </button>
+                    {/if}
                 </div>
             </Group>
         </div>

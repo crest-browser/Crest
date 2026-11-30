@@ -1,7 +1,14 @@
 <script lang="ts">
     import type { Snippet } from "svelte";
 
-    import { LockedSpaceMenu, type SpaceState } from "@crest/contracts";
+    import {
+        LockedSpaceMenu,
+        PromptLabel,
+        SettingsLabel,
+        SpaceAccessLabel,
+        type SpaceState,
+        TextFormat,
+    } from "@crest/contracts";
 
     import { BrandColorStyle } from "../appearance/BrandColorStyle";
     import type { Session } from "../Session";
@@ -36,9 +43,14 @@
         children?: Snippet;
     } = $props();
 
-    const failure = $derived(SpaceAccess.shared.useAccessFailure(space.id));
-    const authenticating = $derived((session.coreVersion, SpaceAccess.shared.isAuthenticating(session.core, space.id)));
+    const failure = $derived(SpaceAccess.shared.useAccessFailure(session, space.id));
+    const authenticating = $derived(SpaceAccess.shared.useIsVerifying(session, space.id));
     const anyAuthenticating = $derived((session.coreVersion, SpaceAccess.shared.isAuthenticating(session.core)));
+    const unlockLabel = $derived(
+        authenticating
+            ? SettingsLabel.authenticating.text
+            : TextFormat.shared.format(SettingsLabel.unlockSpaceNamed.text, [space.settings.name]),
+    );
     const others = $derived(spaces.filter((candidate) => candidate.id !== space.id));
 </script>
 
@@ -60,26 +72,39 @@
             </span>
             <div class="space-access-heading">
                 <h1>{space.settings.name}</h1>
-                <span class="space-access-status"><SymbolIcon name="lock.fill" size={11} />Space Locked</span>
+                <span class="space-access-status">
+                    <SymbolIcon name="lock.fill" size={11} />{SpaceAccessLabel.locked.text}
+                </span>
             </div>
-            <p>Unlock to view your tabs.</p>
+            <p>{SpaceAccessLabel.unlockToViewTabs.text}</p>
             <button
                 type="button"
                 class="space-access-unlock"
                 data-testid="unlock-private-space"
-                disabled={passive || anyAuthenticating}
-                aria-label={authenticating ? "Authenticating…" : `Unlock ${space.settings.name}`}
+                disabled={passive || authenticating || anyAuthenticating}
+                aria-label={unlockLabel}
                 onclick={() => void SpaceAccess.shared.unlockSpace(session, space)}
             >
                 {#if authenticating}
                     <span class="space-access-spinner" aria-hidden="true"></span>
                 {:else}
-                    <SymbolIcon name="lock.open.fill" size={13} />Unlock
+                    <SymbolIcon name="lock.open.fill" size={13} />{SettingsLabel.unlockSpace.text}
                 {/if}
             </button>
+            {#if authenticating}
+                <button
+                    type="button"
+                    class="space-access-switch"
+                    data-testid="cancel-space-verification"
+                    disabled={passive}
+                    onclick={() => SpaceAccess.shared.cancelVerification(session)}
+                >
+                    {PromptLabel.cancel.text}
+                </button>
+            {/if}
             <!-- The message keeps its room, so a failure never moves the button. -->
             <p class={["space-access-failure", !failure && "reserved"]} aria-live="polite">
-                {SpaceAccess.shared.failureMessages[failure ?? "unavailable"]}
+                {failure ?? SpaceAccessLabel.authenticationUnavailable.text}
             </p>
             {#if others.length > 0}
                 <button
@@ -98,7 +123,7 @@
                             4,
                         )}
                 >
-                    <SymbolIcon name="square.grid.2x2" size={13} />Switch Space
+                    <SymbolIcon name="square.grid.2x2" size={13} />{SpaceAccessLabel.switchSpace.text}
                 </button>
             {/if}
         </div>

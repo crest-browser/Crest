@@ -282,9 +282,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * verified; canceled, when the person dismissed it or ran out of tries;
      * busy, while another verification is up; or unavailable, where Windows
      * Hello is missing, not set up or not allowed, or the engine can't ask.
+     * Aborting drops Crest’s wait and any eventual reply.
      */
-    public async verifyOwner(reason: string): Promise<OwnerVerification> {
-        const reply = await this.channel.callOne(ShellRequest.verifyOwner, reason);
+    public async verifyOwner(reason: string, signal?: AbortSignal): Promise<OwnerVerification> {
+        const reply = await this.channel.callOne(ShellRequest.verifyOwner, reason, signal);
         return OwnerVerificationOutcome.fromReply(reply, this.channel);
     }
 

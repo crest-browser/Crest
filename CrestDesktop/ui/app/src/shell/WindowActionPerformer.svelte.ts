@@ -7,6 +7,7 @@ import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { WindowClipboard } from "../WindowClipboard";
@@ -365,9 +366,9 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.parts.spaces.confirmGroupDeletion(action);
     }
 
-    /** Receives a protection request once the core offers it on this platform. */
+    /** Verifies the device owner before the Space receives its protection. */
     public verifySpaceProtection(action: Actions.VerifySpaceProtection): void {
-        this.neverOffered(action);
+        void SpaceAccess.shared.protectSpace(this.session, action);
     }
 
     public beginSpaceLockRemoval(action: Actions.BeginSpaceLockRemoval): void {

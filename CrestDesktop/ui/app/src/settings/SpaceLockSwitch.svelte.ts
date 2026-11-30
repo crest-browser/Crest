@@ -1,4 +1,4 @@
-import { SettingsLabel, SpaceMenuAction, SpaceMenuChoice, type SpaceState } from "@crest/contracts";
+import { PromptLabel, SettingsLabel, SpaceMenuAction, SpaceMenuChoice, type SpaceState } from "@crest/contracts";
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
@@ -7,10 +7,8 @@ import { SpaceAccess } from "../spaces/SpaceAccess";
 /**
  * The lock on a Space, as the Mac's BrowserSpaceAccessPolicySection draws it
  * (`SettingsSurface.spaceLock`): one switch, named for the way this device
- * asks its owner, Windows Hello here, which turns the lock on as the Space's
- * menu's Lock Space does, locking the Space at once, or off once Windows
- * Hello lets the owner through, and a line under it while that waits. The
- * core decides both, through the Space's menu actions.
+ * asks its owner. The core sends the Windows verification request before
+ * protection is applied, and the switch reflects only the core’s policy.
  */
 export class SpaceLockSwitch {
     // #region Variables
@@ -25,15 +23,27 @@ export class SpaceLockSwitch {
     /** What the line under the switch says while the lock changes. */
     public readonly updatingText = SettingsLabel.updatingSpaceProtection.text;
 
+    /** What cancels Crest’s wait for verification. */
+    public readonly cancelText = PromptLabel.cancel.text;
+
+    /** Why this device cannot protect a Space, when verification is unavailable. */
+    public get unavailableText(): string | null {
+        return this.isOn ? null : SpaceAccess.shared.useProtectionUnavailable(this.session);
+    }
+
     /** Whether the Space asks its owner before it shows. */
     public get isOn(): boolean {
         return this.space.settings.requiresAuthentication;
     }
 
-    /** Whether the lock is changing: Windows Hello is asking before the lock comes off. */
+    /** Whether this Space is waiting for verification. */
     public get isUpdating(): boolean {
-        this.session.state;
-        return SpaceAccess.shared.isAuthenticating(this.session.core, this.space.id);
+        return SpaceAccess.shared.useIsVerifying(this.session, this.space.id);
+    }
+
+    /** Whether the window can start another change to the lock. */
+    public get isDisabled(): boolean {
+        return this.unavailableText !== null || SpaceAccess.shared.useIsVerifying(this.session);
     }
 
     /** The Space as the core holds it now. */
@@ -59,8 +69,14 @@ export class SpaceLockSwitch {
 
     /** Turns the lock the other way, as the Space's menu does. */
     public toggle(): void {
+        if (this.isDisabled) return;
         const action = this.isOn ? SpaceMenuAction.turnLockOff : SpaceMenuAction.turnLockOn;
         this.menus.choose(SpaceMenuChoice({ workspaceId: this.session.workspaceId, spaceId: this.space.id, action }));
+    }
+
+    /** Cancels Crest’s wait and keeps the Space’s current policy. */
+    public cancel(): void {
+        SpaceAccess.shared.cancelVerification(this.session);
     }
 
     // #endregion

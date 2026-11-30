@@ -56,9 +56,9 @@ export class SpaceVerification {
 
     // #region Actions - Decoding
 
-    /** Resolves the shell reply, with the denied outcome for an unrecognized reply. */
+    /** Resolves the shell reply, with the unavailable outcome for an unrecognized reply. */
     public static named(name: OwnerVerification): SpaceVerification {
-        return SpaceVerification.all.find((result) => result.name === name) ?? SpaceVerification.canceled;
+        return SpaceVerification.all.find((result) => result.name === name) ?? SpaceVerification.unavailable;
     }
 
     // #endregion

@@ -383,7 +383,8 @@ public sealed class DevicePlatform {
             supportsSpellChecking: false,
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
-            startsAtDefaultZoom: false));
+            startsAtDefaultZoom: false),
+        verifiesSpaceProtection: true);
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -637,6 +638,9 @@ public sealed class DevicePlatform {
     /// Which page settings and behaviors the platform supports.
     internal PageRules Pages { get; }
 
+    /// Whether the host verifies the owner before it can protect a Space.
+    internal bool VerifiesSpaceProtection { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -687,8 +691,9 @@ public sealed class DevicePlatform {
         TabRules tabs,
         PeekRules peek,
         PaletteRules palette,
-        PageRules pages) {
+        PageRules pages, bool verifiesSpaceProtection = false) {
         Name = name;
+        VerifiesSpaceProtection = verifiesSpaceProtection;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
         ImportsBrowsers = importsBrowsers;

@@ -105,9 +105,9 @@ export class ShellChannel {
     }
 
     /** Sends a shell `request` with one string argument and awaits its reply. */
-    public callOne(request: ShellRequest, first: string): Promise<CoreReply> {
+    public callOne(request: ShellRequest, first: string, signal?: AbortSignal): Promise<CoreReply> {
         const id = this.nextId++;
-        return this.dispatchMessage(id, [id, request.name, first], request);
+        return this.dispatchMessage(id, [id, request.name, first], request, signal);
     }
 
     /** Sends a shell `request` with two string arguments and awaits its reply. */
@@ -122,15 +122,35 @@ export class ShellChannel {
         return this.dispatchMessage(id, [id, request.name, ...args], request);
     }
 
-    private dispatchMessage(id: number, message: unknown[], request: ShellRequest): Promise<CoreReply> {
+    private dispatchMessage(
+        id: number,
+        message: unknown[],
+        request: ShellRequest,
+        signal?: AbortSignal,
+    ): Promise<CoreReply> {
         const chrome = this.host.chrome;
         const send = chrome?.send;
         if (!chrome || typeof send !== "function") {
             return Promise.reject(new Error(`Crest's Chromium shell bridge is unavailable for ${request.name}.`));
         }
-        return new Promise<CoreReply>((resolve) => {
-            this.pending.set(id, resolve);
-            send.call(chrome, ShellChannel.messageName, message);
+        return new Promise<CoreReply>((resolve, reject) => {
+            signal?.throwIfAborted();
+            const abort = (): void => {
+                this.pending.delete(id);
+                reject(signal?.reason);
+            };
+            signal?.addEventListener("abort", abort, { once: true });
+            this.pending.set(id, (reply) => {
+                signal?.removeEventListener("abort", abort);
+                resolve(reply);
+            });
+            try {
+                send.call(chrome, ShellChannel.messageName, message);
+            } catch (error) {
+                this.pending.delete(id);
+                signal?.removeEventListener("abort", abort);
+                reject(error);
+            }
         });
     }
 

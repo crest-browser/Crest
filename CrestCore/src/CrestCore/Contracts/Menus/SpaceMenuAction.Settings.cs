@@ -51,12 +51,12 @@ public sealed partial class SpaceMenuAction {
         title: scope =>
             MenuLabel.SeparateFromSpace.WithName(scope.Session.Space(scope.Space.PrimaryId!.Value)?.Settings.Name ?? ""));
 
-    /// Has the Space ask the device owner before it shows, and locks it and
-    /// its group at once. A refusal is announced.
-    public static readonly SpaceMenuAction TurnLockOn = Committing(name: "turnLockOn", MenuLabel.LockSpace, symbol: "lock",
-        (scope, _) => new SetSpaceAccess(scope.WorkspaceId, scope.Space.Id, SpaceAccessPolicy.DeviceOwnerAuthentication),
+    /// Protects the Space and its group. Hosts that verify before protecting
+    /// it receive the change to send once the device owner authenticates.
+    public static readonly SpaceMenuAction TurnLockOn = new(name: "turnLockOn", MenuLabel.LockSpace, symbol: "lock",
         offers: scope => scope.Workspace.Kind.LocksSpaces && !scope.Space.Settings.RequiresAuthentication,
-        then: (scope, turn, _) => turn.Commit(new LockSpace(scope.Space.Id)), announces: true);
+        allows: scope => scope.Allows(ProtectionIntent(scope)),
+        perform: Protect, announces: true);
 
     /// Lets the Space open freely again, once the device owner authenticates:
     /// the platform runs the unlock exchange (`BeginUnlockingSpace`,
@@ -97,6 +97,29 @@ public sealed partial class SpaceMenuAction {
 
     public static readonly SpaceMenuAction ArtworkCredits = Requesting(name: "artworkCredits", MenuLabel.ArtworkCredits,
         symbol: "info.circle", _ => new ShowArtworkCredits(), offers: _ => true);
+
+    #endregion
+
+    #region Actions - Protection
+
+    private static SetSpaceAccess ProtectionIntent(MenuSpace scope) =>
+        new(scope.WorkspaceId, scope.Space.Id, SpaceAccessPolicy.DeviceOwnerAuthentication);
+
+    private static void Protect(MenuSpace scope, MenuTurn turn) {
+        var intent = ProtectionIntent(scope);
+        if (scope.Platform.VerifiesSpaceProtection) {
+            if (scope.Refusal(intent) is { } refusal) {
+                turn.Announce(refusal);
+                return;
+            }
+            var space = scope.Space;
+            turn.Request(new VerifySpaceProtection(space.Id, space.ProfileId,
+                SpaceQuestionLabel.ProtectReason.WithName(space.Settings.Name),
+                SpaceQuestionLabel.LockChangeFailed.WithName(space.Settings.Name), intent));
+            return;
+        }
+        if (turn.TryCommit(intent, announces: true)) turn.Commit(new LockSpace(scope.Space.Id));
+    }
 
     #endregion
 

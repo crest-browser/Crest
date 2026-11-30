@@ -2,6 +2,7 @@ import type { Attachment } from "svelte/attachments";
 
 import {
     MenuLabel,
+    PromptLabel,
     SetSpaceIdentity,
     SettingsLabel,
     SettingsSpaceTab,
@@ -44,6 +45,9 @@ export class SpacePageModel {
 
     /** The core's titles for the Space page. */
     public readonly labels = SettingsLabel;
+
+    /** Cancels the active verification from the locked Settings page. */
+    public readonly cancelText = PromptLabel.cancel.text;
 
     /** The text of the action that adds a member to the group. */
     public readonly newSubSpace = MenuLabel.newSubSpace.text;
@@ -95,13 +99,14 @@ export class SpacePageModel {
 
     /** Whether anyone's unlock attempt has the device's attention. */
     public readonly anyAuthenticating = $derived.by(
-        () => (this.session.coreVersion, SpaceAccess.shared.isAuthenticating(this.session.core)),
+        () => (
+            this.session.coreVersion,
+            SpaceAccess.shared.useIsVerifying(this.session) || SpaceAccess.shared.isAuthenticating(this.session.core)
+        ),
     );
 
     /** Whether this Space's unlock attempt is awaiting the owner's response. */
-    private readonly authenticating = $derived.by(
-        () => (this.session.coreVersion, SpaceAccess.shared.isAuthenticating(this.session.core, this.space.id)),
-    );
+    public readonly authenticating = $derived(SpaceAccess.shared.useIsVerifying(this.session, this.space.id));
 
     /** The accessible name of the unlock action. */
     public readonly unlockLabel = $derived(
@@ -112,8 +117,9 @@ export class SpacePageModel {
 
     /** The message under the lock section after a failed unlock, or the usual directions. */
     public readonly lockedFooter = $derived.by(() => {
-        const failure = SpaceAccess.shared.useAccessFailure(this.space.id);
-        return failure ? SpaceAccess.shared.failureMessages[failure] : SettingsLabel.unlockSpaceSettings.text;
+        return (
+            SpaceAccess.shared.useAccessFailure(this.session, this.space.id) ?? SettingsLabel.unlockSpaceSettings.text
+        );
     });
 
     /** The group of Spaces whose crests are shown together. */
@@ -233,6 +239,11 @@ export class SpacePageModel {
     /** Prompts to unlock the Space showing on this page. */
     public unlock(): void {
         void SpaceAccess.shared.unlockSpace(this.session, this.space);
+    }
+
+    /** Cancels the locked Settings page’s verification. */
+    public cancelVerification(): void {
+        SpaceAccess.shared.cancelVerification(this.session);
     }
 
     /** Shows the core's actions for the Space's page. */

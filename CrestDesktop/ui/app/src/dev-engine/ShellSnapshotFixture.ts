@@ -2,6 +2,8 @@ import { type AnswerOfQuery, type Query, SetupBusy } from "@crest/contracts";
 import {
     CoreRejection,
     type DefaultBrowserState,
+    type OwnerVerification,
+    OwnerVerificationOutcome,
     type ShellNoticeKind,
     type ShellTransport,
     type ShellUpdateInstall,
@@ -33,6 +35,7 @@ export type ShellStandIn = Pick<
     | "openDefaultApps"
     | "onUnavailable"
     | "onNotice"
+    | "verifyOwner"
 > &
     Pick<ShellSnapshotFixture, "coreForUpdates">;
 
@@ -82,6 +85,17 @@ export class ShellSnapshotFixture implements ShellStandIn {
     private outcome: ShellUpdateInstall | null;
     private defaultBrowserAnswer: DefaultBrowserState | null;
     private requests: number;
+
+    /** The system’s answer, or null while its prompt is held by the harness. */
+    private verification: OwnerVerification | null = OwnerVerificationOutcome.unavailable.name;
+
+    /** Answers the held prompt even after Crest stops waiting. */
+    private heldVerification: ((answer: OwnerVerification) => void) | null = null;
+
+    /** Whether Crest has sent a verification request that the harness is holding. */
+    public get isVerificationHeld(): boolean {
+        return this.heldVerification !== null;
+    }
 
     /** Whether to refuse the next query from the updater. */
     private refusesNextUpdateQuery = false;
@@ -245,6 +259,36 @@ export class ShellSnapshotFixture implements ShellStandIn {
 
     public openDefaultApps(): Promise<boolean> {
         return Promise.resolve(true);
+    }
+
+    // #endregion
+
+    // #region Actions - Verification
+
+    /** Answers any outstanding prompt and sets what the next verification will find. */
+    public answerVerification(answer: OwnerVerification): void {
+        this.verification = answer;
+        this.heldVerification?.(answer);
+        this.heldVerification = null;
+    }
+
+    /** Holds the next prompt so the harness can cancel Crest’s wait before Windows answers. */
+    public holdVerification(): void {
+        this.verification = null;
+    }
+
+    /** Answers or holds the verification, letting Crest abandon the prompt as the real channel does. */
+    public verifyOwner(_reason: string, signal?: AbortSignal): Promise<OwnerVerification> {
+        if (this.verification !== null) return Promise.resolve(this.verification);
+        return new Promise((resolve, reject) => {
+            signal?.throwIfAborted();
+            const abort = (): void => reject(signal?.reason);
+            signal?.addEventListener("abort", abort, { once: true });
+            this.heldVerification = (answer) => {
+                signal?.removeEventListener("abort", abort);
+                resolve(answer);
+            };
+        });
     }
 
     // #endregion
