@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xc5, 0xab, 0xfc, 0xff, 0x38, 0x5d, 0x3a, 0x91, 0xba, 0xff, 0x94, 0x1e, 0xb7, 0x31, 0x00, 0x51, 0x47, 0x82, 0x13, 0x2d, 0xe9, 0xde, 0x40, 0x37, 0x32, 0x31, 0xdc, 0x00, 0xb3, 0xfa, 0x3b, 0xa1
+        0x3a, 0x65, 0xce, 0xd8, 0x68, 0xff, 0x59, 0xcb, 0x2e, 0x85, 0xf6, 0xa0, 0xe7, 0xfa, 0xc7, 0x13, 0xc7, 0xd1, 0xc7, 0x83, 0x99, 0x57, 0x96, 0xbc, 0x8b, 0xbc, 0x0e, 0xe3, 0xda, 0x8d, 0xd3, 0x38
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -15322,7 +15322,8 @@ public static class ContractCodec {
         return new ExtensionConsentPrompt(
             reader.ReadGuid(),
             ReadPromptDisplay(reader),
-            ReadExtensionInstallQuestion(reader),
+            reader.ReadPresence() ? (byte[]?)reader.ReadBytes() : null,
+            ReadPromptText(reader),
             ReadPromptText(reader),
             ReadPromptText(reader),
             ReadPromptText(reader),
@@ -15331,6 +15332,7 @@ public static class ContractCodec {
             ReadPromptText(reader),
             reader.ReadList(() => ReadPromptText(reader)),
             reader.ReadPresence() ? (PromptText?)ReadPromptText(reader) : null,
+            reader.ReadBool(),
             ReadPromptText(reader),
             ReadExtensionCopyDestinationList(reader));
     }
@@ -15340,10 +15342,16 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteGuid(value.InstallId);
         WritePromptDisplay(writer, value.Display);
-        WriteExtensionInstallQuestion(writer, value.Review);
+        if (value.Icon is { } presentIcon) {
+            writer.WritePresence(true);
+            writer.WriteBytes(presentIcon);
+        } else {
+            writer.WritePresence(false);
+        }
         WritePromptText(writer, value.InstallInLabel);
         WritePromptText(writer, value.Destination);
         WritePromptText(writer, value.VersionLabel);
+        WritePromptText(writer, value.Version);
         WritePromptText(writer, value.Caution);
         WritePromptText(writer, value.AccessDisclosure);
         WritePromptText(writer, value.AccessHeading);
@@ -15357,6 +15365,7 @@ public static class ContractCodec {
         } else {
             writer.WritePresence(false);
         }
+        writer.WriteBool(value.Withholds);
         WritePromptText(writer, value.CopiesLabel);
         WriteExtensionCopyDestinationList(writer, value.Copies);
     }

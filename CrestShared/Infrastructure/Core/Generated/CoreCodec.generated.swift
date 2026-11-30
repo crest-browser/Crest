@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xc5, 0xab, 0xfc, 0xff, 0x38, 0x5d, 0x3a, 0x91, 0xba, 0xff, 0x94, 0x1e, 0xb7, 0x31, 0x00, 0x51, 0x47, 0x82, 0x13, 0x2d, 0xe9, 0xde, 0x40, 0x37, 0x32, 0x31, 0xdc, 0x00, 0xb3, 0xfa, 0x3b, 0xa1
+        0x3a, 0x65, 0xce, 0xd8, 0x68, 0xff, 0x59, 0xcb, 0x2e, 0x85, 0xf6, 0xa0, 0xe7, 0xfa, 0xc7, 0x13, 0xc7, 0xd1, 0xc7, 0x83, 0x99, 0x57, 0x96, 0xbc, 0x8b, 0xbc, 0x0e, 0xe3, 0xda, 0x8d, 0xd3, 0x38
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -13734,10 +13734,17 @@ extension ExtensionConsentPrompt {
     init(from reader: inout WireReader) throws(WireError) {
         let installID = try reader.readUUID()
         let display = try PromptDisplay(from: &reader)
-        let review = try ExtensionInstallQuestion(from: &reader)
+        let icon: Data?
+        if try reader.readPresence() {
+            let iconValue = try reader.readData()
+            icon = iconValue
+        } else {
+            icon = nil
+        }
         let installInLabel = try CoreCodec.decodePromptText(from: &reader)
         let destination = try CoreCodec.decodePromptText(from: &reader)
         let versionLabel = try CoreCodec.decodePromptText(from: &reader)
+        let version = try CoreCodec.decodePromptText(from: &reader)
         let caution = try CoreCodec.decodePromptText(from: &reader)
         let accessDisclosure = try CoreCodec.decodePromptText(from: &reader)
         let accessHeading = try CoreCodec.decodePromptText(from: &reader)
@@ -13755,9 +13762,10 @@ extension ExtensionConsentPrompt {
         } else {
             withholdLabel = nil
         }
+        let withholds = try reader.readBool()
         let copiesLabel = try CoreCodec.decodePromptText(from: &reader)
         let copies = try ExtensionCopyDestinationList(from: &reader)
-        self.init(installID: installID, display: display, review: review, installInLabel: installInLabel, destination: destination, versionLabel: versionLabel, caution: caution, accessDisclosure: accessDisclosure, accessHeading: accessHeading, access: access, withholdLabel: withholdLabel, copiesLabel: copiesLabel, copies: copies)
+        self.init(installID: installID, display: display, icon: icon, installInLabel: installInLabel, destination: destination, versionLabel: versionLabel, version: version, caution: caution, accessDisclosure: accessDisclosure, accessHeading: accessHeading, access: access, withholdLabel: withholdLabel, withholds: withholds, copiesLabel: copiesLabel, copies: copies)
     }
 }
 

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xc5, 0xab, 0xfc, 0xff, 0x38, 0x5d, 0x3a, 0x91, 0xba, 0xff, 0x94, 0x1e, 0xb7, 0x31, 0x00, 0x51, 0x47, 0x82, 0x13, 0x2d, 0xe9, 0xde, 0x40, 0x37, 0x32, 0x31, 0xdc, 0x00, 0xb3, 0xfa, 0x3b, 0xa1);
+export const fingerprint = Uint8Array.of(0x3a, 0x65, 0xce, 0xd8, 0x68, 0xff, 0x59, 0xcb, 0x2e, 0x85, 0xf6, 0xa0, 0xe7, 0xfa, 0xc7, 0x13, 0xc7, 0xd1, 0xc7, 0x83, 0x99, 0x57, 0x96, 0xbc, 0x8b, 0xbc, 0x0e, 0xe3, 0xda, 0x8d, 0xd3, 0x38);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -7119,7 +7119,7 @@ export interface SettingsSpaceTab {
 const SettingsSpaceTab_Appearance: SettingsSpaceTab = Object.freeze({ tag: 0, name: "appearance", title: "Appearance", searchTerms: "crest studio name icon emblem colors theme banner background sidebar pattern gradient accent", destination: SettingsDestination_Spaces, requiredCapability: null });
 const SettingsSpaceTab_Browsing: SettingsSpaceTab = Object.freeze({ tag: 1, name: "browsing", title: "Browsing", searchTerms: "search engine suggestions archive tabs cleanup downloads folder save location delete Space", destination: null, requiredCapability: null });
 const SettingsSpaceTab_Privacy: SettingsSpaceTab = Object.freeze({ tag: 2, name: "privacy", title: "Privacy", searchTerms: "privacy lock Touch ID password private history retention archive downloads records content blocking ads trackers site permissions camera microphone location notifications", destination: null, requiredCapability: null });
-const SettingsSpaceTab_Extensions: SettingsSpaceTab = Object.freeze({ tag: 3, name: "extensions", title: "Extensions", searchTerms: "extensions add-ons Chrome Web Store install remove", destination: null, requiredCapability: EngineCapability_Extensions });
+const SettingsSpaceTab_Extensions: SettingsSpaceTab = Object.freeze({ tag: 3, name: "extensions", title: "Extensions", searchTerms: "extensions add-ons Chrome Web Store install remove", destination: SettingsDestination_Extensions, requiredCapability: EngineCapability_Extensions });
 export const SettingsSpaceTab = Object.freeze({
     appearance: SettingsSpaceTab_Appearance,
     browsing: SettingsSpaceTab_Browsing,
@@ -13855,15 +13855,17 @@ export interface ExtensionConsentPrompt {
     readonly $kind: "ExtensionConsentPrompt";
     readonly installId: string;
     readonly display: PromptDisplay;
-    readonly review: ExtensionInstallQuestion;
+    readonly icon: Uint8Array | null;
     readonly installInLabel: string;
     readonly destination: string;
     readonly versionLabel: string;
+    readonly version: string;
     readonly caution: string;
     readonly accessDisclosure: string;
     readonly accessHeading: string;
     readonly access: readonly string[];
     readonly withholdLabel: string | null;
+    readonly withholds: boolean;
     readonly copiesLabel: string;
     readonly copies: ExtensionCopyDestinationList;
 }
@@ -37207,18 +37209,20 @@ export function writeExtensionActionMenu(writer: WireWriter, value: ExtensionAct
 export function readExtensionConsentPrompt(reader: WireReader): ExtensionConsentPrompt {
     const installId = reader.readGuid();
     const display = readPromptDisplay(reader);
-    const review = readExtensionInstallQuestion(reader);
+    const icon = (reader.readPresence() ? reader.readBytes() : null);
     const installInLabel = readPromptText(reader);
     const destination = readPromptText(reader);
     const versionLabel = readPromptText(reader);
+    const version = readPromptText(reader);
     const caution = readPromptText(reader);
     const accessDisclosure = readPromptText(reader);
     const accessHeading = readPromptText(reader);
     const access = reader.readList(() => readPromptText(reader));
     const withholdLabel = (reader.readPresence() ? readPromptText(reader) : null);
+    const withholds = reader.readBool();
     const copiesLabel = readPromptText(reader);
     const copies = readExtensionCopyDestinationList(reader);
-    const decoded: ExtensionConsentPrompt = { $kind: "ExtensionConsentPrompt", installId, display, review, installInLabel, destination, versionLabel, caution, accessDisclosure, accessHeading, access, withholdLabel, copiesLabel, copies };
+    const decoded: ExtensionConsentPrompt = { $kind: "ExtensionConsentPrompt", installId, display, icon, installInLabel, destination, versionLabel, version, caution, accessDisclosure, accessHeading, access, withholdLabel, withholds, copiesLabel, copies };
     return protectExtensionConsentPrompt(decoded, decoded);
 }
 

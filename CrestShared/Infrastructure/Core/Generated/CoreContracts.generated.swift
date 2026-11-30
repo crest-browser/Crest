@@ -6257,15 +6257,17 @@ struct ExtensionActionMenu: Query, Equatable, Sendable {
 struct ExtensionConsentPrompt: Sendable {
     let installID: UUID
     let display: PromptDisplay
-    let review: ExtensionInstallQuestion
+    let icon: Data?
     let installInLabel: String
     let destination: String
     let versionLabel: String
+    let version: String
     let caution: String
     let accessDisclosure: String
     let accessHeading: String
     let access: [String]
     let withholdLabel: String?
+    let withholds: Bool
     let copiesLabel: String
     let copies: ExtensionCopyDestinationList
 }
@@ -33330,7 +33332,7 @@ struct SettingsSpaceTab: Hashable, Sendable {
         name: "extensions",
         title: LocalizedStringResource("Extensions"),
         searchTerms: LocalizedStringResource("extensions add-ons Chrome Web Store install remove"),
-        destination: nil,
+        destination: SettingsDestination.extensions,
         requiredCapability: EngineCapability.extensions
     )
 
