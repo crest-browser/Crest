@@ -838,6 +838,37 @@ public sealed partial class BrowserContractsTests {
             Assert.Equal(site, Assert.IsType<PromptLiteralText>(Assert.IsType<PromptPairText>(action.AccessibilityTitle).First).Text));
     }
 
+    /// A Space that could take a copy only after the consent was offered is
+    /// neither shown with it nor copied to, even when the answer names it.
+    [Fact]
+    public void AConsentCopiesOnlyToTheSpacesItOfferedWhenItWasAsked() {
+        var (app, chromium, binding, workspace, window, first, second, firstProfile, secondProfile, listing) = ReviewHost();
+        using var disposal = app;
+        var install = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(install, window, first, listing, EngineKind.Chromium, "reader", []));
+        app.Report(chromium, new ExtensionDownloaded(install));
+        var asked = Guid.NewGuid();
+        app.Report(chromium, new ExtensionInstallRequested(asked, install, new ExtensionInstallQuestion("reader", "Reader", "2.1", "", [],
+            Icon: null, CanWithholdSiteAccess: false, WithholdsSiteAccess: false)));
+        app.Drain();
+
+        // A third Space becomes able to take a copy after the offer was drawn.
+        var third = Guid.NewGuid();
+        app.Send(new CreateSpace(workspace, Guid.NewGuid(), third));
+        var thirdProfile = app.Workspace(workspace).Current.KnownSpace(third).ProfileId;
+        app.Report(chromium, new ExtensionsListed(thirdProfile, []));
+        Assert.Contains(third, app.Query(new ExtensionCopyDestinations(first, EngineKind.Chromium, "reader")).SpaceIds);
+        var consent = Assert.IsType<ExtensionConsentPrompt>(Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting).Surface);
+        Assert.Equal([second], consent.Copies.SpaceIds);
+
+        app.Send(new AnswerWindowPrompt(window, new AnswerExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false, [third, second])));
+        app.Report(chromium, new ExtensionInstalled(install, firstProfile));
+        Assert.Equal(new InstallExtensionPackage(install, secondProfile), binding.Commands[^1]);
+        app.Report(chromium, new ExtensionInstalled(install, secondProfile));
+        Assert.Equal(new EndExtensionInstall(install), binding.Commands[^1]);
+        Assert.DoesNotContain(binding.Commands, command => command is InstallExtensionPackage package && package.ProfileId == thirdProfile);
+    }
+
     [Fact]
     public void AConsentsVersionIsCleanedAndBoundedLikeItsOtherWords() {
         var (app, chromium, _, _, window, first, _, _, _, listing) = ReviewHost();

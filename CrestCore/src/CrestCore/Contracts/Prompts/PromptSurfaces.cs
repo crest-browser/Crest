@@ -111,7 +111,9 @@ public sealed record FileDestinationPrompt(Guid DownloadId, string SuggestedFile
 /// The consent of the extension install `InstallId`, on its install review:
 /// the package the engine verified, drawn with its `Icon` as PNG bytes where
 /// it has one, which the person installs in the Space `Destination` names
-/// and, where they choose, copies to the Spaces of `Copies`.
+/// and, where they choose, copies to the Spaces of `Copies`: those its
+/// consent offered when it was asked that may still take a copy, and no
+/// other, since an answer that names another makes no copy there.
 /// `InstallInLabel`, `VersionLabel` and `CopiesLabel` name the review's
 /// rows, and `Version` is the package's own; `Caution` warns above the
 /// access, which opens under `AccessDisclosure` and lists, under

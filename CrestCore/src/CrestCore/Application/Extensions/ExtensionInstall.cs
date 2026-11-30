@@ -48,6 +48,10 @@ internal sealed class ExtensionInstall {
     public Guid? AskingPromptId { get; private set; }
     private ExtensionInstallQuestion? asked;
 
+    /// The Spaces the question waiting on the person offered to copy the
+    /// extension to when it was asked; none while nothing waits.
+    public IReadOnlySet<Guid> Offered { get; private set; } = new HashSet<Guid>();
+
     /// The question the consent was given to, and whether it withholds site
     /// access, once the person or the import gave it.
     public (ExtensionInstallQuestion Question, bool WithholdsSiteAccess)? Consent { get; private set; }
@@ -125,10 +129,12 @@ internal sealed class ExtensionInstall {
 
     #region Actions - Consent
 
-    /// The engine's question waits on the person.
-    public void Ask(Guid promptId, ExtensionInstallQuestion question) {
+    /// The engine's question waits on the person, whose consent may copy the
+    /// extension only to `offered`, the Spaces it offered when it asked.
+    public void Ask(Guid promptId, ExtensionInstallQuestion question, IReadOnlyList<Guid> offered) {
         AskingPromptId = promptId;
         asked = question;
+        Offered = offered.ToHashSet();
         Stage = ExtensionInstallStage.Asking;
     }
 
@@ -137,6 +143,7 @@ internal sealed class ExtensionInstall {
     public void Withdrawn() {
         AskingPromptId = null;
         asked = null;
+        Offered = new HashSet<Guid>();
         Stage = ExtensionInstallStage.Downloading;
     }
 

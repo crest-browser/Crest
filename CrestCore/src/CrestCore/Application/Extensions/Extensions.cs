@@ -179,13 +179,19 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
     }
 
     /// The copies `chosen` names that `install` may make: for a review a
-    /// window shows, only the Spaces its consent offered, each once; for an
+    /// window shows, only the Spaces its consent offered when it was asked,
+    /// each once, whatever may take a copy since; for an
     /// install `InstallExtension` began, every one, as each is checked when
     /// its turn comes.
-    private IReadOnlyList<Guid> Chosen(ExtensionInstall install, IReadOnlyList<Guid> chosen) {
-        if (install.Owner is null) return chosen;
-        var offered = Copies(install).SpaceIds;
-        return [.. chosen.Where(offered.Contains).Distinct()];
+    private IReadOnlyList<Guid> Chosen(ExtensionInstall install, IReadOnlyList<Guid> chosen) =>
+        install.Owner is null ? chosen : [.. chosen.Where(install.Offered.Contains).Distinct()];
+
+    /// The copies a review's consent shows now: those it offered when it was
+    /// asked that may still take a copy. A Space that could take one only
+    /// since is not shown, and an answer naming it makes no copy there.
+    private ExtensionCopyDestinationList Offering(ExtensionInstall install) {
+        var now = Copies(install);
+        return now with { SpaceIds = [.. now.SpaceIds.Where(install.Offered.Contains)] };
     }
 
     /// Whether a review a window shows may still copy its extension to
@@ -230,8 +236,8 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
         }
         var declining = new SettleExtensionInstall(promptId, Accepted: false, WithholdsSiteAccess: false);
         if (!prompts.Raised(install.Engine, promptId, pageId: null, question, declining, issue,
-                context => install.ConsentSurface(question, context, Copies(install)), owner: install.Owner)) return;
-        install.Ask(promptId, question);
+                context => install.ConsentSurface(question, context, Offering(install)), owner: install.Owner)) return;
+        install.Ask(promptId, question, Copies(install).SpaceIds);
         changes.Publish(new ExtensionInstallAsked(promptId, install.Id, question));
         changes.Publish(new ExtensionInstallChanged(install.State));
     }
