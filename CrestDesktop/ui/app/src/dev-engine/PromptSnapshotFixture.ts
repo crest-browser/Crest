@@ -12,6 +12,8 @@ import {
     EngineDownloadWarning,
     ExtensionDownloaded,
     ExtensionInstalled,
+    ExtensionInstallFailed,
+    ExtensionInstallFailure,
     ExtensionInstallRequested,
     ExtensionsListed,
     type InstallExtensionPackage,
@@ -436,6 +438,19 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
         return this.registered.report(
             ExtensionInstalled({ installId: install.installId, profileId: install.profileId }),
         );
+    }
+
+    /** Reports that the engine could not download the held package. */
+    public extensionFailed(): Promise<void> {
+        const { installId, profileId } = this.held();
+        return this.registered.report(
+            ExtensionInstallFailed({ installId, profileId, reason: ExtensionInstallFailure.downloadFailed }),
+        );
+    }
+
+    /** Begins the same review Settings starts, for the Space its row names. */
+    public settingsInstall(session: Session, spaceId: string, extensionId: string): Promise<void> {
+        return extensions.install(session, extensionId, spaceId, []);
     }
 
     /** Withdraws a permission request the fixture no longer needs. */

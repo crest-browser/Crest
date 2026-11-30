@@ -4826,6 +4826,17 @@ class SceneCatalog {
                 await page.waitUntilIdle();
                 if (!(await page.evaluate(permitted))) throw new Error("The engine received more than one permission reply.");
             }),
+            new Scene("prompt-permission-trigger-dismissed", ColorScheme.light, async (page) => {
+                const id = await raise(page, "camera", host, host);
+                await settled(page, ".site-control-panel");
+                await page.clickSelector(".site-control-trigger");
+                await gone(page, ".site-control-panel");
+                await page.waitUntilIdle();
+                if ((await page.evaluate(fixtureCall(`permissionReplies(${JSON.stringify(id)})`))) !== 0)
+                    throw new Error("Putting Site Controls away answered its request.");
+                await page.waitForSelector(".site-control-trigger.warning");
+                await page.evaluate(fixtureCall(`withdrawPermission(${JSON.stringify(id)})`));
+            }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
             ...this.promptExtensionScenes(url),
@@ -4938,6 +4949,33 @@ class SceneCatalog {
                 await page.waitForMenu(1);
                 await page.clickMenuItem("Close Tab");
                 await gone(page, sheet);
+                await page.waitUntilIdle();
+            }),
+            new Scene("prompt-permission-unfocused-split", ColorScheme.light, async (page) => {
+                const first = "a5100000-0000-4000-8000-000000000001";
+                const second = "a5100000-0000-4000-8000-000000000002";
+                await page.callInSession(`async ({ core, workspaceId, windowId }) => {
+                    const { shownSpaceId: spaceId } = core.state.windows.get(windowId);
+                    const first = ${JSON.stringify(first)}, second = ${JSON.stringify(second)};
+                    for (const [tabId, address] of [[first, ${JSON.stringify(url)}], [second, ${JSON.stringify(beta.url)}]]) {
+                        await core.send({ $kind: "OpenTab", workspaceId, windowId, spaceId, tabId,
+                            content: { address, view: null, title: null }, placement: { tag: 2 }, afterTabId: null,
+                            shows: true, placesAsNewTab: true, savesInSavedFolder: false });
+                    }
+                    await core.send({ $kind: "JoinSplit", workspaceId, windowId, spaceId, tabId: first, targetTabId: second, index: null });
+                    await core.send({ $kind: "ShowTab", windowId, spaceId, tabId: second });
+                }`);
+                await page.waitForSelector(`.page-column.focused[data-tab-id="${second}"]`);
+                const id = await page.callInSession(`({ core, windowId }) => {
+                    const page = [...core.state.pages.values()].find((page) =>
+                        page.tabId === ${JSON.stringify(first)});
+                    if (!page) throw new Error("The split card's page is missing.");
+                    return globalThis.crestPromptSnapshotFixture.camera(page.id, ${JSON.stringify(host)}, ${JSON.stringify(host)});
+                }`);
+                await page.waitUntilIdle();
+                if (await page.evaluate(`Boolean(document.querySelector(".site-permission-request"))`))
+                    throw new Error("The baseline focused the request's card.");
+                await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(id)})`));
                 await page.waitUntilIdle();
             }),
         ];
@@ -5158,6 +5196,28 @@ class SceneCatalog {
                 await page.bringToFront();
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(sheet)})`, 5000, "the removal put away");
                 await page.waitUntilIdle();
+            }),
+            new Scene("prompt-extension-removal-refused", ColorScheme.light, async (page) => {
+                await inSession(page, `fixture.storeRemoval(session, page.id, "b".repeat(32))`);
+                await page.waitUntilIdle();
+            }),
+            new Scene("prompt-extension-review-failed", ColorScheme.light, async (page) => {
+                await inSession(page, `fixture.storeInstall(session, page.id, "c".repeat(32))`);
+                await shown(page);
+                await page.evaluate(fixture("extensionFailed()"));
+                await page.waitUntilIdle();
+            }),
+            new Scene("prompt-extension-review-other-space", ColorScheme.light, async (page) => {
+                await inSession(page, `(async () => {
+                    const { core, workspaceId, windowId } = session;
+                    const spaceId = crypto.randomUUID();
+                    await core.send({ $kind: "CreateSpace", workspaceId, windowId, spaceId });
+                    await core.send({ $kind: "ShowSpace", windowId, spaceId: space.id });
+                    await fixture.settingsInstall(session, spaceId, "d".repeat(32));
+                })()`);
+                await page.waitUntilIdle();
+                if (await page.evaluate(`Boolean(document.querySelector(${JSON.stringify(review)}))`))
+                    throw new Error("Settings opened a review for a Space the window does not show.");
             }),
         ];
     }
