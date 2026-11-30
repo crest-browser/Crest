@@ -13,7 +13,7 @@ import type { Session } from "../../boot";
 import { notices } from "../../notices";
 import { WindowSettings } from "../../settings/WindowSettings";
 import { blockedPopups, type PagePopupNotice } from "../blocked-popups";
-import { deletion } from "../site-control.svelte";
+import { SiteDataAnswers } from "../SiteDataAnswers";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
 import { SiteControlQuickAction } from "./SiteControlQuickAction";
@@ -62,7 +62,7 @@ export class SiteControlPanelActions {
         const { target, category } = row.request;
         const requestId = crypto.randomUUID();
         if (!(await core.sendQuietly(ClearPageSiteData({ target, category, requestId })))) return;
-        const cleared = await deletion(core, requestId);
+        const cleared = await new SiteDataAnswers(core).deletion(requestId);
         const action = new AcceptedSiteAction(core, target);
         await action.request(ReloadPage({ pageId: target.pageId, bypassesCache: true }));
         notices.post({

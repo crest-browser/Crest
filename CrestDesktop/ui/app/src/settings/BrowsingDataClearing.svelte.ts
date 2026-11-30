@@ -12,7 +12,7 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../boot";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
-import { deletion } from "../shell/site-control.svelte";
+import { SiteDataAnswers } from "../shell/SiteDataAnswers";
 import { ClearingRangeLine } from "./ClearingRangeLine";
 import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
 
@@ -162,7 +162,7 @@ export class BrowsingDataClearing implements SettingsRequest {
         void this.session.core
             .send(intent)
             .then(
-                () => deletion(this.session.core, requestId),
+                () => new SiteDataAnswers(this.session.core).deletion(requestId),
                 () => false,
             )
             .then((cleared) => {

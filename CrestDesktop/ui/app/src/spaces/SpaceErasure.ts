@@ -7,7 +7,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
-import { deletion as erasure } from "../shell/site-control.svelte";
+import { SiteDataAnswers } from "../shell/SiteDataAnswers";
 import { TabIconStore } from "../TabIconStore";
 
 /**
@@ -86,7 +86,8 @@ export class SpaceErasure {
         for (const profileId of entry.erasing) {
             const requestId = crypto.randomUUID();
             await core.send(DeleteProfileData({ requestId, profileId, ephemeral }));
-            if (!(await erasure(core, requestId))) throw new Error("Crest couldn’t erase this Space’s browser data.");
+            if (!(await new SiteDataAnswers(core).deletion(requestId)))
+                throw new Error("Crest couldn’t erase this Space’s browser data.");
         }
         await core.send(FinishDeletingSpace({ workspaceId, windowId, spaceId: entry.spaceId, operationId: entry.id }));
     }

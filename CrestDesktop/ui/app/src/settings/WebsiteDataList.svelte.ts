@@ -17,7 +17,7 @@ import { CoreRejection } from "@crest/core-client";
 import type { Session } from "../boot";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
-import { deletion, websiteData } from "../shell/site-control.svelte";
+import { SiteDataAnswers } from "../shell/SiteDataAnswers";
 import { coreState } from "../use-core";
 import { type SettingsRequest, SettingsRequestQuestion } from "./SettingsRequestQuestion";
 
@@ -165,7 +165,7 @@ export class WebsiteDataList implements SettingsRequest {
         this.latest = requestId;
         this.session.core
             .send(ReadWebsiteData({ requestId, profileId, ephemeral: this.ephemeral, host: null }))
-            .then(() => websiteData(this.session.core, requestId))
+            .then(() => new SiteDataAnswers(this.session.core).websiteData(requestId))
             .then(
                 (found) => {
                     if (this.latest !== requestId) return;
@@ -249,7 +249,7 @@ export class WebsiteDataList implements SettingsRequest {
         void this.session.core
             .send(intent)
             .then(
-                () => deletion(this.session.core, requestId),
+                () => new SiteDataAnswers(this.session.core).deletion(requestId),
                 () => false,
             )
             .then((deleted) => {
