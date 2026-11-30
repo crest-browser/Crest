@@ -6,7 +6,7 @@
 <script lang="ts">
     import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
     import { holdLiveResize } from "./PageCard.svelte";
-    import { holdPointer } from "./pointer-hold";
+    import { PointerHold } from "./PointerHold";
     import { clampedSidebarWidth, sidebarWidths } from "./sidebar-layout";
 
     /**
@@ -91,7 +91,7 @@
         // The handle moves as the width changes, so the drag is measured from where it began.
         event.preventDefault();
         event.currentTarget.setPointerCapture(event.pointerId);
-        const pointer = holdPointer();
+        const pointer = PointerHold.shared.take();
         const pages = holdLiveResize();
         drag = {
             pointerId: event.pointerId,

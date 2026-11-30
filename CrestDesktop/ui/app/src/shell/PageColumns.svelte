@@ -31,8 +31,8 @@
     import SymbolIcon from "../SymbolIcon.svelte";
     import { CardIdentities } from "./CardIdentities";
     import { useCardsSnap } from "./cards-snap";
-    import { usePointerHeld } from "./pointer-hold";
-    import { liftOut, RowMotion } from "./row-motion";
+    import { PointerHold } from "./PointerHold";
+    import { RowMotion } from "./RowMotion";
     import type { SpaceCards } from "./SpaceCards";
     import { useSplitDropIndex } from "./split-drop";
     import { SplitColumnLayout } from "./SplitColumnLayout";
@@ -80,7 +80,7 @@
         const keys = identities.cards(cards.tabIds);
         return { keys, settles: identities.settles };
     });
-    const held = $derived(usePointerHeld());
+    const held = $derived(PointerHold.shared.isHeld);
     const snaps = $derived(useCardsSnap());
     let row = $state<HTMLDivElement>();
 
@@ -182,7 +182,7 @@
         style:flex-basis={slot.width === undefined ? undefined : `${slot.width}px`}
         style:flex-grow={slot.fraction}
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
-        out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
+        out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
         onpointerdowncapture={() => interactive && onFocus(slot.tabId, false)}
         onfocusincapture={() => interactive && onFocus(slot.tabId, false)}
         onpointerenter={() => interactive && onFocus(slot.tabId, true)}
@@ -200,7 +200,7 @@
         style:flex-grow={slot.fraction}
         aria-label="Add to Split View"
         in:presence={{ pose: { opacity: 0 }, timing: tokens.collection }}
-        out:liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
+        out:RowMotion.liftOut={{ pose: { opacity: 0 }, timing: tokens.collection }}
     >
         <div class="page-placeholder-card">
             <SymbolIcon name="rectangle.split.2x1" size={22} strokeWidth={1.5} />

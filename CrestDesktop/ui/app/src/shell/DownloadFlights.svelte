@@ -35,8 +35,8 @@
     import type { DownloadState } from "@crest/contracts";
 
     import SymbolIcon from "../SymbolIcon.svelte";
+    import { DefaultMotion } from "./DefaultMotion";
     import FlyingFile from "./FlyingFile.svelte";
-    import { motionDefaults } from "./motion-defaults";
 
     /**
      * The Mac's download feedback: a download that starts in the window in use
@@ -114,7 +114,7 @@
             class="download-started"
             role="status"
             style:bottom="{bottom}px"
-            in:motionDefaults={{ pose: { opacity: 0, y: 8 } }}
+            in:DefaultMotion.transition={{ pose: { opacity: 0, y: 8 } }}
         >
             <SymbolIcon name="arrow.down.circle" size={17} />
             Download started

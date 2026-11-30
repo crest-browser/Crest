@@ -20,7 +20,7 @@ import type { Session } from "../../boot";
 import { failureNotice, notices } from "../../notices";
 import { isLocked } from "../../spaces/space-access";
 import { useCoreVersion } from "../../use-core";
-import { holdPointer } from "../pointer-hold";
+import { PointerHold } from "../PointerHold";
 import { splitDrop } from "../split-drop";
 import { SidebarElements } from "./SidebarElements";
 import type { SidebarLiftAim } from "./SidebarLiftAim";
@@ -217,7 +217,7 @@ export class SidebarLift {
 
             const before = SidebarLiftGeometry.drawnOf(this.shownPage);
             const bounds = element.getBoundingClientRect();
-            letGo = holdPointer();
+            letGo = PointerHold.shared.take();
             element.setPointerCapture(pointerId);
             this.update({
                 item,

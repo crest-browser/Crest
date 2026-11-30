@@ -1,7 +1,7 @@
 import { tick } from "svelte";
 
 import { PageResizeHold } from "./PageResizeHold";
-import { holdPointer } from "./pointer-hold";
+import { PointerHold } from "./PointerHold";
 import type { SpaceCards } from "./SpaceCards";
 import { SplitColumnLayout } from "./SplitColumnLayout";
 import type { WindowSplitColumns } from "./WindowSplitColumns";
@@ -113,7 +113,7 @@ export class SplitDividerDraft {
             rowWidth,
             widths: SplitColumnLayout.widths(rowWidth, this.sharesFor(cards) ?? cards.shares),
             direction: row.matches(":dir(rtl)") ? -1 : 1,
-            releasePointer: holdPointer(),
+            releasePointer: PointerHold.shared.take(),
             releasePages: PageResizeHold.take(),
         };
         this.active = index;

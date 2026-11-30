@@ -52,8 +52,8 @@
     import { coreState, useEngineVersion } from "../use-core";
     import { useCardsSnap } from "./cards-snap";
     import EmbeddedPage from "./EmbeddedPage.svelte";
-    import { usePointerHeld } from "./pointer-hold";
-    import { cardLayouts } from "./row-motion";
+    import { PointerHold } from "./PointerHold";
+    import { RowMotion } from "./RowMotion";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds
@@ -89,7 +89,7 @@
     // While a drag holds the pointer, the page is covered so the drag keeps its
     // events, and the card follows the sidebar's width at once, as the Mac's
     // resize does without animation.
-    const held = $derived(usePointerHeld());
+    const held = $derived(PointerHold.shared.isHeld);
     // A card the Space pager moves keeps its place in the layout: the strip moves it.
     const moving = $derived(!spacePager.read().phase.isAtRest);
     const originId = $derived(spacePager.read().originId);
@@ -120,17 +120,16 @@
     $effect(() => {
         const element = card;
         if (!element) return;
-        cardLayouts.set(element, {
+        return RowMotion.registerCard(element, {
             timing: () =>
                 !passive && spacePager.read().phase.isAtRest && !useCardsSnap()
-                    ? usePointerHeld()
+                    ? PointerHold.shared.isHeld
                         ? { duration: 0 }
                         : (transition ?? tokens.chrome)
                     : null,
             started: () => element.style.setProperty("will-change", "transform"),
             finished: () => element.style.removeProperty("will-change"),
         });
-        return () => cardLayouts.delete(element);
     });
 
     // The still a card shows while a slide brings it on screen, over its page

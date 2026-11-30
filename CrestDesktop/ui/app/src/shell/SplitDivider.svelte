@@ -4,7 +4,7 @@
     import { SidebarLabel, TextFormat } from "@crest/contracts";
 
     import { presence, type Timing } from "../motion";
-    import { liftOut } from "./row-motion";
+    import { RowMotion } from "./RowMotion";
     import { SplitColumnLayout } from "./SplitColumnLayout";
     import type { SplitDividerDraft } from "./SplitDividerDraft.svelte";
 
@@ -41,7 +41,7 @@
     const leaving = () => ({ pose: { opacity: 0 }, timing: shownTransition });
 </script>
 
-<div class="split-divider" in:presence={{ pose: { opacity: 0 }, timing: transition }} out:liftOut={leaving()}>
+<div class="split-divider" in:presence={{ pose: { opacity: 0 }, timing: transition }} out:RowMotion.liftOut={leaving()}>
     {#if shows}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
