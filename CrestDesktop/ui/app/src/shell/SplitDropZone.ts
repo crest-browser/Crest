@@ -1,4 +1,4 @@
-import { reader } from "../reactive";
+import { FollowedStore } from "../core/FollowedStore";
 
 interface SplitDropAim {
     readonly windowId: string | null;
@@ -24,7 +24,7 @@ export class SplitDropZone {
 
     private aimed: SplitDropAim;
     private readonly listeners: Set<() => void>;
-    private readonly readAimed: () => SplitDropAim;
+    private readonly readAimed: FollowedStore<SplitDropAim>;
 
     // #endregion
 
@@ -34,7 +34,7 @@ export class SplitDropZone {
     public constructor() {
         this.aimed = { windowId: null, index: null };
         this.listeners = new Set();
-        this.readAimed = reader(
+        this.readAimed = new FollowedStore(
             (listener) => {
                 this.listeners.add(listener);
                 return () => this.listeners.delete(listener);
@@ -56,7 +56,7 @@ export class SplitDropZone {
 
     /** The slot a lift in `windowId` would join its cards at, or null. */
     public indexFor(windowId: string): number | null {
-        const current = this.readAimed();
+        const current = this.readAimed.current;
         return current.windowId === windowId ? current.index : null;
     }
 

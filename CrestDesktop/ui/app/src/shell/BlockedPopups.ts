@@ -21,7 +21,7 @@ import {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import { reader } from "../reactive";
+import { FollowedStore } from "../core/FollowedStore";
 import type { Session } from "../Session";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 
@@ -76,7 +76,7 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
     /** The window readers following notice changes. */
     private readonly listeners: Set<() => void>;
     /** The reactive reader for the notice revision. */
-    private readonly readVersion: () => number;
+    private readonly readVersion: FollowedStore<number>;
     /** The revision observed by notice readers. */
     private version: number;
 
@@ -93,7 +93,7 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
         this.queues = new Map();
         this.listeners = new Set();
         this.version = 0;
-        this.readVersion = reader(
+        this.readVersion = new FollowedStore(
             (listener) => this.subscribe(listener),
             () => this.version,
         );
@@ -111,7 +111,7 @@ export class BlockedPopups extends EnginePresentationResponder<Pick<Session, "co
 
     /** The prepared notice, if it still belongs to the published document. */
     public notice(core: CrestCore, pageId: string): PagePopupNotice | null {
-        void this.readVersion();
+        void this.readVersion.current;
         const notice = this.states.get(pageId)?.notice;
         return notice && new AcceptedSiteAction(core, notice.target).isCurrent ? notice : null;
     }

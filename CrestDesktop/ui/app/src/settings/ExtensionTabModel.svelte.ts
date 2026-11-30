@@ -3,8 +3,8 @@ import { untrack } from "svelte";
 import { ExtensionSettingsLabel, type InstalledExtension, type SpaceState, TextFormat } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
+import { FollowedStore } from "../core/FollowedStore";
 import { extensionPages, extensions } from "../extensions";
-import { reader } from "../reactive";
 import type { Session } from "../Session";
 import { ExtensionRegistry } from "./ExtensionRegistry";
 
@@ -13,7 +13,7 @@ export class ExtensionTabModel {
     // #region Variables
 
     private readonly registry: ExtensionRegistry;
-    private readonly readRevision: () => number;
+    private readonly readRevision: FollowedStore<number>;
     private icons: ReadonlyMap<string, Uint8Array>;
     private lastList: readonly InstalledExtension[] | undefined;
     private readonly order: Intl.Collator;
@@ -70,13 +70,13 @@ export class ExtensionTabModel {
         this.copying = $state.raw(null);
         this.order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
         this.text = new TextFormat();
-        this.readRevision = reader(
+        this.readRevision = new FollowedStore(
             (changed) => extensions.subscribe(changed),
             () => extensions.revision,
         );
         if (this.refusal) return;
         $effect(() => {
-            this.readRevision();
+            this.readRevision.current;
             untrack(() => this.refresh());
         });
         $effect(() => this.followArtwork());

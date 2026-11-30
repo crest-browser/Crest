@@ -1,4 +1,4 @@
-import { reader } from "../reactive";
+import { FollowedStore } from "../core/FollowedStore";
 
 /**
  * Tracks active drags that hold the pointer (resizing the sidebar, splitting
@@ -18,11 +18,11 @@ export class PointerHold {
 
     private holds: number;
     private readonly listeners: Set<() => void>;
-    private readonly read: () => boolean;
+    private readonly read: FollowedStore<boolean>;
 
     /** Whether any drag holds the pointer now. */
     public get isHeld(): boolean {
-        return this.read();
+        return this.read.current;
     }
 
     // #endregion
@@ -33,7 +33,7 @@ export class PointerHold {
     public constructor() {
         this.holds = 0;
         this.listeners = new Set();
-        this.read = reader(
+        this.read = new FollowedStore(
             (listener) => {
                 this.listeners.add(listener);
                 return () => this.listeners.delete(listener);

@@ -2,8 +2,8 @@ import { untrack } from "svelte";
 
 import { type ExtensionAction, ExtensionActionLabel, PageExtensions, PinnedExtensions } from "@crest/contracts";
 
+import { FollowedStore } from "../../core/FollowedStore";
 import { extensions } from "../../extensions";
-import { reader } from "../../reactive";
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
 
@@ -29,7 +29,7 @@ export class ExtensionActions {
 
     private readonly session: Session;
     private readonly context: ExtensionActionContext;
-    private readonly revision: () => number;
+    private readonly revision: FollowedStore<number>;
     private askedProfile: string | null;
     private askedPage: string | null;
     private pinned: readonly ExtensionAction[];
@@ -55,14 +55,14 @@ export class ExtensionActions {
         this.page = $state.raw(prepared ?? []);
         this.onPage = $derived(this.artwork(this.page));
         this.pinnedHere = $derived(this.artwork(this.withPageState()));
-        this.revision = reader(
+        this.revision = new FollowedStore(
             (changed) => extensions.subscribe(changed),
             () => extensions.revision,
         );
         $effect(() => {
             const { profileId, pageId, pageKey } = this.context;
             void pageKey;
-            this.revision();
+            this.revision.current;
             return untrack(() => this.refresh(profileId, pageId));
         });
         $effect(() => this.release(this.onPage));

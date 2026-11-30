@@ -1,4 +1,4 @@
-import { reader } from "../reactive";
+import { FollowedStore } from "../core/FollowedStore";
 
 /**
  * Coordinates when page cards take changes of size at once rather than
@@ -20,11 +20,11 @@ export class CardSnapHold {
     private settling: boolean;
     private releases: number;
     private readonly listeners: Set<() => void>;
-    private readonly readActive: () => boolean;
+    private readonly readActive: FollowedStore<boolean>;
 
     /** Whether the cards take a change of size at once now. */
     public get isSnapping(): boolean {
-        return this.readActive();
+        return this.readActive.current;
     }
 
     // #endregion
@@ -37,7 +37,7 @@ export class CardSnapHold {
         this.settling = false;
         this.releases = 0;
         this.listeners = new Set();
-        this.readActive = reader(
+        this.readActive = new FollowedStore(
             (listener) => {
                 this.listeners.add(listener);
                 return () => this.listeners.delete(listener);
