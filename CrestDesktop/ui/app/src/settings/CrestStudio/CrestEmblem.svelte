@@ -1,245 +1,128 @@
-<script lang="ts" module>
-    import type { CrestCharge } from "@crest/contracts";
-
-    const chargeKey = (charge: CrestCharge) =>
-        `${charge.kind.name}|${charge.symbol?.name ?? ""}|${charge.text ?? ""}|${charge.style?.name ?? ""}`;
-</script>
-
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import {
-        CrestChargeKind,
-        type CrestMonogramStyle,
-        CrestMonogramStyle as MonogramStyles,
-        CrestSymbol,
-        type SpaceBranding,
-        type SpaceCrest,
-    } from "@crest/contracts";
+    import { ArtworkEditorLabel, CrestChargeKind, CrestStudioStep } from "@crest/contracts";
 
     import { EmojiPicker, Popover } from "../../shell/pickers";
     import { SpaceCrestIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { Row, Segmented } from "../controls";
+    import type { SpaceAppearanceModel } from "../SpaceAppearance/SpaceAppearanceModel.svelte";
     import ChoiceTile from "./ChoiceTile.svelte";
+    import { CrestEmblemModel } from "./CrestEmblemModel.svelte";
     import type { CrestStudioModel } from "./CrestStudioModel.svelte";
     import MenuRow from "./MenuRow.svelte";
     import SymbolPicker from "./SymbolPicker.svelte";
 
-    /**
-     * BrowserCrestStudioEmblem: the figure on the crest, from heraldry, a
-     * symbol, an emoji or a monogram, or none, and how many of it. Each
-     * source keeps what was last picked in it while the person tries others.
-     * The figure the crest bears, the one Source resets to and the
-     * arrangements offered are the core's (`studio`).
-     */
-    let {
-        branding,
-        studio,
-        defaults,
-        write,
-    }: {
-        branding: SpaceBranding;
-        studio: CrestStudioModel;
-        defaults: SpaceBranding;
-        write: (next: SpaceBranding) => void;
-    } = $props();
+    let { editor, studio }: { editor: SpaceAppearanceModel; studio: CrestStudioModel } = $props();
 
-    /** The Emblem grid's crests, and how many emblems show before Browse all. */
-    const emblemCrest = 52;
-    const firstEmblems = 12;
-    /** The heraldic emblems the core offers. */
-    const selectableSymbols = CrestSymbol.all.filter((symbol) => symbol.isOffered);
-    const crest = $derived(branding.crest);
-    const charge = $derived(studio.charge);
-    let source = $state.raw<CrestChargeKind>(untrack(() => studio.charge.kind));
-    let systemName = $state("sparkles");
-    let emoji = $state("🦁");
-    let letters = $state("C");
-    let letterStyle = $state.raw<CrestMonogramStyle>(MonogramStyles.serif);
-    let search = $state("");
-    let showsAll = $state(false);
-    let picksEmoji = $state.raw<DOMRect | null>(null);
-    let emojiButton: HTMLButtonElement | undefined = $state();
-    const searchId = $props.id();
-
-    // The source and its field follow the crest's figure, unless it has none.
-    const key = $derived(chargeKey(charge));
-    $effect(() => {
-        key;
-        untrack(() => {
-            if (charge.kind.name === CrestChargeKind.none.name) return;
-            source = charge.kind;
-            if (charge.kind.name === CrestChargeKind.system.name) systemName = charge.text ?? "sparkles";
-            else if (charge.kind.name === CrestChargeKind.emoji.name) emoji = charge.text ?? "🦁";
-            else if (charge.kind.name === CrestChargeKind.monogram.name) {
-                letters = charge.text ?? "C";
-                letterStyle = charge.style ?? MonogramStyles.serif;
-            }
-        });
-    });
-
-    const writeCrest = (next: SpaceCrest) => write({ ...branding, crest: next, hasCustomAppearance: true });
-    /** The figure `kind` makes from what was last picked in it. */
-    const chargeOf = (
-        kind: CrestChargeKind,
-        fields: { system?: string; emoji?: string; letters?: string; style?: CrestMonogramStyle } = {},
-    ): CrestCharge => {
-        switch (kind.name) {
-            case CrestChargeKind.heraldic.name:
-                return { kind, symbol: crest.symbol, text: null, style: null };
-            case CrestChargeKind.system.name:
-                return { kind, symbol: null, text: fields.system ?? systemName, style: null };
-            case CrestChargeKind.emoji.name:
-                return { kind, symbol: null, text: fields.emoji ?? emoji, style: null };
-            case CrestChargeKind.monogram.name:
-                return { kind, symbol: null, text: fields.letters ?? letters, style: fields.style ?? letterStyle };
-            default:
-                return { kind: CrestChargeKind.none, symbol: null, text: null, style: null };
-        }
-    };
-    const choose = (kind: CrestChargeKind) => {
-        source = kind;
-        writeCrest({ ...crest, charge: chargeOf(kind) });
-    };
-
-    const words = $derived(search.trim().toLowerCase());
-    const matching = $derived(
-        words ? selectableSymbols.filter((symbol) => symbol.title.toLowerCase().includes(words)) : selectableSymbols,
+    const model = new CrestEmblemModel(
+        untrack(() => editor),
+        untrack(() => studio),
     );
-    const shown = $derived(words || showsAll ? matching : matching.slice(0, firstEmblems));
-    const defaultCharge = $derived(studio.defaultCharge);
+    const searchId = $props.id();
 </script>
 
 <div class="crest-emblem">
     <MenuRow
-        title="Source"
-        value={source.name}
-        choices={CrestChargeKind.all.map((kind) => ({ value: kind.name, label: kind.title }))}
-        onChange={(name) => choose(CrestChargeKind.named(name) ?? CrestChargeKind.none)}
-        onReset={chargeKey(charge) !== chargeKey(defaultCharge)
-            ? () => writeCrest({ ...crest, symbol: defaults.crest.symbol, charge: defaults.crest.charge })
-            : null}
+        title={ArtworkEditorLabel.source.text}
+        value={model.sourceName}
+        choices={CrestEmblemModel.sources}
+        onChange={(name) => model.chooseSource(name)}
+        onReset={model.canResetSource ? () => model.resetSource() : null}
     />
-    {#if source.name === CrestChargeKind.heraldic.name}
+    {#if model.showsHeraldry}
         <div class="crest-emblem-body">
-            <label class="crest-emblem-search-title" for={searchId}>Find an emblem</label>
+            <label class="crest-emblem-search-title" for={searchId}>{ArtworkEditorLabel.findEmblem.text}</label>
             <span class="settings-text-field">
                 <SymbolIcon name="magnifyingglass" size={13} class="crest-emblem-search-glyph" />
-                <input id={searchId} placeholder="Find an emblem" bind:value={search} />
+                <input id={searchId} placeholder={ArtworkEditorLabel.findEmblem.text} bind:value={model.search} />
             </span>
-            {#if shown.length > 0}
+            {#if model.hasEmblems}
                 <div class="forge-gallery crest-emblem-grid">
-                    {#each shown as symbol (symbol.name)}
-                        {@const tile = studio.emblemTile(symbol)}
+                    {#each model.shown as symbol (symbol.name)}
+                        {@const tile = model.studio.emblemTile(symbol)}
                         <ChoiceTile
                             title={symbol.title}
-                            selected={charge.kind.name === CrestChargeKind.heraldic.name &&
-                                charge.symbol?.name === symbol.name}
-                            onChoose={() => writeCrest({ ...crest, symbol, charge: null })}
+                            selected={model.wears(symbol)}
+                            onChoose={() => model.pickHeraldic(symbol)}
                         >
-                            <SpaceCrestIcon branding={tile.look} paint={tile.paint} size={emblemCrest} />
+                            <SpaceCrestIcon branding={tile.look} paint={tile.paint} size={CrestEmblemModel.crestSize} />
                         </ChoiceTile>
                     {/each}
                 </div>
             {:else}
-                <p class="crest-emblem-caption">No matching emblems. Try an SF Symbol or a monogram.</p>
+                <p class="crest-emblem-caption">{ArtworkEditorLabel.noMatchingEmblems.text}</p>
             {/if}
-            {#if !words && matching.length > firstEmblems}
-                <button type="button" class="crest-emblem-more" onclick={() => (showsAll = !showsAll)}>
-                    {showsAll ? "Show fewer emblems" : `Browse all emblems (${matching.length})`}
+            {#if model.canExpand}
+                <button type="button" class="crest-emblem-more" onclick={() => model.toggleGallery()}>
+                    {model.expansionTitle}
                 </button>
             {/if}
         </div>
     {/if}
-    {#if source.name === CrestChargeKind.system.name}
+    {#if model.showsSymbols}
         <div class="crest-emblem-body">
-            <SymbolPicker
-                inline
-                current={charge.kind.name === CrestChargeKind.system.name ? (charge.text ?? "") : ""}
-                onChoose={(name) => {
-                    systemName = name;
-                    writeCrest({ ...crest, charge: chargeOf(CrestChargeKind.system, { system: name }) });
-                }}
-            />
+            <SymbolPicker inline current={model.systemSymbol} onChoose={(name) => model.pickSymbol(name)} />
         </div>
     {/if}
-    {#if source.name === CrestChargeKind.emoji.name}
+    {#if model.showsEmoji}
         <div class="crest-emblem-body">
             <button
-                bind:this={emojiButton}
                 type="button"
                 class="forge-artwork-button"
-                aria-label="Choose Emoji"
-                {...{ "aria-description": emoji }}
-                onclick={() => (picksEmoji = emojiButton?.getBoundingClientRect() ?? null)}
+                aria-label={ArtworkEditorLabel.chooseEmoji.text}
+                {...{ "aria-description": model.emojiText }}
+                onclick={(event) => model.openEmoji(event)}
             >
-                <span class="forge-artwork"><span class="forge-artwork-emoji">{emoji}</span></span>
+                <span class="forge-artwork"><span class="forge-artwork-emoji">{model.emojiText}</span></span>
                 <span class="forge-artwork-text">
-                    <span class="forge-artwork-title">Emoji</span>
-                    <span class="forge-artwork-detail">Change emoji</span>
+                    <span class="forge-artwork-title">{CrestChargeKind.emoji.title}</span>
+                    <span class="forge-artwork-detail">{ArtworkEditorLabel.changeEmoji.text}</span>
                 </span>
                 <SymbolIcon name="chevron.right" size={11} strokeWidth={2.5} />
             </button>
-            {#each picksEmoji ? [picksEmoji] : [] as anchor ("emblem")}
-                <Popover {anchor} label="Emblem" onClose={() => (picksEmoji = null)}>
+            {#each model.emojiPopovers as shown (shown.step)}
+                <Popover anchor={shown.anchor} label={CrestStudioStep.emblem.title} onClose={() => model.closeEmoji()}>
                     <EmojiPicker
-                        title="Emblem"
-                        current={emoji}
+                        title={CrestStudioStep.emblem.title}
+                        current={model.emojiText}
                         resetTitle={null}
-                        onChoose={(chosen) => {
-                            emoji = chosen;
-                            writeCrest({ ...crest, charge: chargeOf(CrestChargeKind.emoji, { emoji: chosen }) });
-                            picksEmoji = null;
-                        }}
-                        onReset={() => (picksEmoji = null)}
+                        onChoose={(chosen) => model.pickEmoji(chosen)}
+                        onReset={() => model.closeEmoji()}
                     />
                 </Popover>
             {/each}
         </div>
     {/if}
-    {#if source.name === CrestChargeKind.monogram.name}
-        <Row title="Letters">
+    {#if model.showsMonogram}
+        <Row title={ArtworkEditorLabel.letters.text}>
             <span class="settings-text-field crest-monogram-field">
                 <input
-                    aria-label="Letters"
-                    placeholder="One or two letters"
-                    value={letters}
+                    aria-label={ArtworkEditorLabel.letters.text}
+                    placeholder={ArtworkEditorLabel.monogramPrompt.text}
+                    value={model.letters}
                     maxlength={2}
-                    oninput={(event) => {
-                        const typed = event.currentTarget.value;
-                        letters = typed;
-                        if (typed.trim())
-                            writeCrest({ ...crest, charge: chargeOf(CrestChargeKind.monogram, { letters: typed }) });
-                    }}
+                    oninput={(event) => model.typeLetters(event)}
                 />
             </span>
         </Row>
-        <Row title="Letter style">
+        <Row title={ArtworkEditorLabel.letterStyle.text}>
             <Segmented
-                label="Letter style"
-                value={letterStyle.name}
-                choices={MonogramStyles.all.map((style) => ({ value: style.name, label: style.title }))}
-                onChange={(name) => {
-                    const style = MonogramStyles.all.find((each) => each.name === name) ?? MonogramStyles.serif;
-                    letterStyle = style;
-                    writeCrest({ ...crest, charge: chargeOf(CrestChargeKind.monogram, { style }) });
-                }}
+                label={ArtworkEditorLabel.letterStyle.text}
+                value={model.letterStyle}
+                choices={CrestEmblemModel.letterStyles}
+                onChange={(style) => model.chooseStyle(style)}
             />
         </Row>
     {/if}
-    {#if source.name !== CrestChargeKind.none.name}
+    {#if model.showsArrangement}
         <MenuRow
-            title="Arrangement"
-            value={crest.chargeLayout.name}
-            choices={studio.arrangements.map((layout) => ({ value: layout.name, label: layout.title }))}
-            onChange={(name) => {
-                const layout = studio.arrangements.find((each) => each.name === name);
-                if (layout) writeCrest({ ...crest, chargeLayout: layout });
-            }}
-            onReset={crest.chargeLayout.name !== defaults.crest.chargeLayout.name
-                ? () => writeCrest({ ...crest, chargeLayout: defaults.crest.chargeLayout })
-                : null}
+            title={ArtworkEditorLabel.arrangement.text}
+            value={model.arrangement}
+            choices={model.arrangements}
+            onChange={(name) => model.chooseArrangement(name)}
+            onReset={model.canResetArrangement ? () => model.resetArrangement() : null}
         />
     {/if}
 </div>

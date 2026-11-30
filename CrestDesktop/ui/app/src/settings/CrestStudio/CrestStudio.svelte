@@ -44,12 +44,7 @@
                 {/each}
             </div>
         {:else}
-            <CrestEmblem
-                branding={editor.look}
-                {studio}
-                defaults={editor.defaults}
-                write={(look) => editor.write(look)}
-            />
+            <CrestEmblem {editor} {studio} />
         {/if}
     </div>
 </section>

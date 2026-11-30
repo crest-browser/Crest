@@ -28,20 +28,6 @@
       "count": 1
     }
   },
-  "app/src/settings/CrestStudio/CrestEmblem.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 3
-    },
-    "crest/thin-component": {
-      "count": 10
-    },
-    "no-restricted-syntax": {
-      "count": 3
-    },
-    "svelte/valid-each-key": {
-      "count": 1
-    }
-  },
   "app/src/settings/LinkRoutingSection.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
