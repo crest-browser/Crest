@@ -4835,7 +4835,7 @@ class SceneCatalog {
             new Scene("prompt-permission-outside-dismissed", ColorScheme.light, async (page) => {
                 const id = await raise(page, "camera", host, host);
                 await settled(page, ".site-control-panel");
-                await page.clickSelector(".tab-row.selected");
+                await page.clickElementFraction(`document.querySelector(".tab-list-scroll")`, 0.5, 0.92, "empty tab-list area");
                 await gone(page, ".site-control-panel");
                 await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(id)}, false, false)`),
                     5000, "an outside click dismissed the request with one unremembered denial");
@@ -5307,6 +5307,27 @@ class SceneCatalog {
             new Scene("prompt-extension-review-other-space-canceled", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the other Space's review canceled");
+            }),
+            new Scene("prompt-extension-review-copy-labels", ColorScheme.light, async (page) => {
+                await inSession(page, `(async () => {
+                    const { core, workspaceId } = session;
+                    const other = [...core.state.workspaces.get(workspaceId).spaces.values()].find((candidate) => candidate.id !== space.id);
+                    await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
+                        name: "Re\\u202Esearch", symbol: other.settings.symbol, accent: other.settings.accent });
+                    await fixture.settingsInstall(session, space.id, "e".repeat(32));
+                })()`);
+                await shown(page);
+                await page.evaluate(fixture("extensionDownloaded()"));
+                await page.evaluate(fixture("extensionAsks()"));
+                await page.clickSelector(`${review} .extension-other-spaces button`);
+                await page.waitForCondition(
+                    `[...document.querySelectorAll(".extension-space")].some((label) => label.textContent.trim() === "Research")`,
+                    5000, "the core's cleaned copy destination label",
+                );
+            }),
+            new Scene("prompt-extension-review-copy-labels-canceled", ColorScheme.light, async (page) => {
+                await page.press(KeySpec.escape);
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the copy review canceled");
             }),
         ];
     }

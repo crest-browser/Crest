@@ -29,6 +29,11 @@ export class ExtensionInstallReview {
     /** What the person chose, which the consent's Add Extension sends. */
     public readonly choice: ConsentChoice;
 
+    /** The identity of the question these buttons answer in this stage. */
+    public get actionId(): string {
+        return this.consent?.promptId ?? this.key;
+    }
+
     /** The copy destinations the core says are still offered, with their display names. */
     public get destinations(): readonly ExtensionConsentDestination[] {
         return this.consent?.surface.destinations ?? [];
@@ -56,7 +61,7 @@ export class ExtensionInstallReview {
         this.paragraphs = routed.display.paragraphs;
         this.consent = consent;
         this.choice = choice;
-        this.buttons = routed.display.actions.map((action) => new PromptButton(prompts, this.key, action, choice));
+        this.buttons = routed.display.actions.map((action) => new PromptButton(prompts, this.actionId, action, choice));
     }
 
     // #endregion

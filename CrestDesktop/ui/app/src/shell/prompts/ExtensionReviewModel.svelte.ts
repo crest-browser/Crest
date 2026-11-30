@@ -86,7 +86,7 @@ export class ExtensionReviewModel {
 
     /** Whether `button` of `review` takes a press now. */
     public accepts(review: ExtensionInstallReview, button: QuestionButton): boolean {
-        if (WindowPrompts.of(this.session)?.isAnswering(review.key)) return false;
+        if (WindowPrompts.of(this.session)?.isAnswering(review.actionId)) return false;
         return !button.isDefault || !review.consent || this.armedFor === review.consent.promptId;
     }
 

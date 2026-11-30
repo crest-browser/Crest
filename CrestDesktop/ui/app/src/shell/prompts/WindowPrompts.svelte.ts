@@ -121,9 +121,9 @@ export class WindowPrompts implements PromptedQuestions {
         return waiting && !this.answering.has(waiting.promptId) ? waiting : null;
     }
 
-    /** Whether the review `installId` names was answered here and waits for the core to move it on. */
-    public isAnswering(installId: string): boolean {
-        return this.answering.has(installId);
+    /** Whether the prompt was answered here and waits for the core to move it on. */
+    public isAnswering(promptId: string): boolean {
+        return this.answering.has(promptId);
     }
 
     /** The fields of the sheet prompt `promptId` names, the same ones for as long as it is listed. */
