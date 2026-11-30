@@ -13,9 +13,9 @@ internal sealed class AboutSettingsPage() : SettingsPageDescription(Sections) {
         new(SettingsSection.AppIdentity, [new SurfaceRowDescription(SettingsItem.AppIdentity, SettingsSurface.AppIdentity)]),
         new(SettingsSection.SoftwareUpdates,
             [new SurfaceRowDescription(SettingsItem.SoftwareUpdates, SettingsSurface.SoftwareUpdates)],
-            offered: context => context.Platform.SupportsSoftwareUpdates),
+            offered: context => context.Platform.Updates.SupportsSoftwareUpdates),
         new(SettingsSection.ReleaseNotes, [new SurfaceRowDescription(SettingsItem.ReleaseNotes, SettingsSurface.ReleaseNotes)],
-            offered: context => context.Platform.SupportsReleaseNotes),
+            offered: context => context.Platform.Updates.SupportsReleaseNotes),
         new(SettingsSection.CommunityAndSupport, [
             new LinkRowDescription(SettingsItem.ShareFeedback,
                 _ => new SettingsImmediateCommit(new OpenSupportLink(SupportLink.Feedback))),

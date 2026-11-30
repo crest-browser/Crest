@@ -12,7 +12,7 @@ namespace CrestCore.Contracts;
 /// person's offered choice, else its packaged channel where offered, else the
 /// fallback where offered, else none, and then has no updates to follow.
 /// Where `Platform` resets the choice when a build packaged for another
-/// channel replaces the last (`DevicePlatform.ResetsUpdateChannelWhenRepackaged`),
+/// channel replaces the last (`DevicePlatform.Updates.ResetsChannelWhenRepackaged`),
 /// as the Mac does, that build forgets the person's choice.
 public sealed record UpdateChannels(DevicePlatform Platform, IReadOnlyList<UpdateChannel> Published,
     UpdateChannel? Packaged, UpdateChannel? PreviouslyPackaged, UpdateChannel? Saved, UpdateChannel? Fallback)
@@ -22,7 +22,7 @@ public sealed record UpdateChannels(DevicePlatform Platform, IReadOnlyList<Updat
     internal override UpdateChannelSelection Answer(StandaloneContext context) {
         IReadOnlyList<UpdateChannel> offered = [.. UpdateChannel.All.Where(channel =>
             Published.Contains(channel) && channel.IsOfferedBy(Packaged))];
-        bool repackaged = Platform.ResetsUpdateChannelWhenRepackaged && PreviouslyPackaged is not null &&
+        bool repackaged = Platform.Updates.ResetsChannelWhenRepackaged && PreviouslyPackaged is not null &&
             PreviouslyPackaged != Packaged;
         var saved = repackaged ? null : Saved;
         var followed = new[] { saved, Packaged, Fallback }.FirstOrDefault(channel => channel is not null && offered.Contains(channel));

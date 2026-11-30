@@ -70,8 +70,6 @@ public sealed class DevicePlatform {
         supportsSizingPeek: true,
         supportsSamplePeek: true,
         hasCommandKey: true,
-        supportsSoftwareUpdates: true,
-        supportsReleaseNotes: true,
         supportsDataPortability: true,
         supportsPasteAndGo: true,
         supportsEditingSearchProviders: true,
@@ -95,8 +93,6 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: true,
-        resetsUpdateChannelWhenRepackaged: true,
-        refusesOlderDisplayedUpdate: true,
         defaultBrowserRequest: DefaultBrowserRequest.Direct,
         usesOptionKey: true,
         usesTouchGuide: false,
@@ -125,7 +121,12 @@ public sealed class DevicePlatform {
             keepsEnded: false,
             listsAcrossSpaces: false,
             prioritizesWaiting: false,
-            protectsEndedReviewSpaces: false));
+            protectsEndedReviewSpaces: false),
+        updates: new UpdateRules(
+            supportsSoftwareUpdates: true,
+            supportsReleaseNotes: true,
+            resetsChannelWhenRepackaged: true,
+            refusesOlderDisplayedVersion: true));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
     /// under critical pressure. Beyond that the system reclaims WebKit's page
@@ -191,8 +192,6 @@ public sealed class DevicePlatform {
         supportsSizingPeek: false,
         supportsSamplePeek: false,
         hasCommandKey: true,
-        supportsSoftwareUpdates: false,
-        supportsReleaseNotes: true,
         supportsDataPortability: true,
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: true,
@@ -216,8 +215,6 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: false,
         signInScope: KeptSignInScope,
         listsSystemPermissions: false,
-        resetsUpdateChannelWhenRepackaged: false,
-        refusesOlderDisplayedUpdate: false,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         usesOptionKey: true,
         usesTouchGuide: true,
@@ -246,7 +243,12 @@ public sealed class DevicePlatform {
             keepsEnded: false,
             listsAcrossSpaces: false,
             prioritizesWaiting: false,
-            protectsEndedReviewSpaces: false));
+            protectsEndedReviewSpaces: false),
+        updates: new UpdateRules(
+            supportsSoftwareUpdates: false,
+            supportsReleaseNotes: true,
+            resetsChannelWhenRepackaged: false,
+            refusesOlderDisplayedVersion: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
     /// pages under pressure as the Mac does and its windows share one set of
@@ -310,8 +312,6 @@ public sealed class DevicePlatform {
         supportsSizingPeek: true,
         supportsSamplePeek: true,
         hasCommandKey: false,
-        supportsSoftwareUpdates: true,
-        supportsReleaseNotes: false,
         supportsDataPortability: false,
         supportsPasteAndGo: false,
         supportsEditingSearchProviders: false,
@@ -335,8 +335,6 @@ public sealed class DevicePlatform {
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
         listsSystemPermissions: false,
-        resetsUpdateChannelWhenRepackaged: true,
-        refusesOlderDisplayedUpdate: true,
         defaultBrowserRequest: DefaultBrowserRequest.SystemSettings,
         usesOptionKey: false,
         usesTouchGuide: false,
@@ -365,7 +363,12 @@ public sealed class DevicePlatform {
             keepsEnded: true,
             listsAcrossSpaces: true,
             prioritizesWaiting: true,
-            protectsEndedReviewSpaces: true));
+            protectsEndedReviewSpaces: true),
+        updates: new UpdateRules(
+            supportsSoftwareUpdates: true,
+            supportsReleaseNotes: false,
+            resetsChannelWhenRepackaged: true,
+            refusesOlderDisplayedVersion: true));
 
     public static IReadOnlyList<DevicePlatform> All { get; } = [Desktop, Mobile, Windows];
 
@@ -588,16 +591,6 @@ public sealed class DevicePlatform {
     /// rule, which no platform reads.
     internal bool HasCommandKey { get; }
 
-    /// Whether Crest checks for and installs its own updates on this platform,
-    /// as the Mac and Windows do; on iPhone and iPad, the App Store and
-    /// TestFlight deliver updates. The core's own rule, which no platform reads.
-    internal bool SupportsSoftwareUpdates { get; }
-
-    /// Whether About links to this build's release notes on Crest's site,
-    /// where the platform ships a release-notes channel. The core's own rule,
-    /// which no platform reads.
-    internal bool SupportsReleaseNotes { get; }
-
     /// Whether Advanced Settings offers importing and exporting browser data
     /// and bookmarks files. The core's own rule, which no platform reads.
     internal bool SupportsDataPortability { get; }
@@ -740,24 +733,6 @@ public sealed class DevicePlatform {
     /// platform reads.
     internal bool ListsSystemPermissions { get; }
 
-    /// Whether the updater forgets the channel the person chose when a build
-    /// packaged for another channel replaces the one they chose it in, and
-    /// follows the new build's channel, as the Mac's
-    /// `BrowserSoftwareUpdateService.launchChannel` does
-    /// (BrowserSoftwareUpdateService.swift:155-178). Windows follows the Mac;
-    /// iPhone and iPad have no updater (`SupportsSoftwareUpdates`). The core's
-    /// own rule, which no platform reads.
-    internal bool ResetsUpdateChannelWhenRepackaged { get; }
-
-    /// Whether the updater refuses a release whose shown version is not
-    /// newer than the running one's, where both spell comparable versions,
-    /// even when its build number is greater, as the Mac's
-    /// `BrowserSoftwareUpdateUserDriver.isNewerThanRunning` refuses a stale
-    /// offer (BrowserSoftwareUpdateUserDriver.swift:350-358). Windows follows
-    /// the Mac; iPhone and iPad have no updater. The core's own rule, which no
-    /// platform reads.
-    internal bool RefusesOlderDisplayedUpdate { get; }
-
     /// How Crest asks to become the default browser here: the Mac asks the
     /// system directly (CrestMac's BrowserPlatformDefaultBrowserSystem.swift:6),
     /// iPhone and iPad open the system's Settings (CrestMobile's
@@ -810,6 +785,9 @@ public sealed class DevicePlatform {
     /// How windows list, order and retain extension reviews.
     internal ExtensionReviewRules ExtensionReviews { get; }
 
+    /// Whether a platform offers updates and release notes, and which releases it accepts.
+    internal UpdateRules Updates { get; }
+
     /// The most pages pressure at each level may take back, from the number of
     /// eligible pages.
     private readonly IReadOnlyDictionary<MemoryPressureLevel, Func<int, int>> releaseLimits;
@@ -846,7 +824,7 @@ public sealed class DevicePlatform {
         bool supportsQuitConfirmation, bool supportsSeparatePinnedTabClose, bool supportsFaviconReturnToSavedUrl,
         bool supportsSplitFocusFollowingPointer, bool supportsRecentTabSwitcher, bool supportsSidebarWidgets,
         bool supportsDraggingLinksToPeek, bool supportsDimmingBehindPeek, bool supportsSizingPeek, bool supportsSamplePeek,
-        bool hasCommandKey, bool supportsSoftwareUpdates, bool supportsReleaseNotes,
+        bool hasCommandKey,
         bool supportsDataPortability, bool supportsPasteAndGo, bool supportsEditingSearchProviders,
         bool offersQuickWindowPaletteOpening, bool offersSplitPaletteOpening, bool supportsPagePerformanceSettings,
         bool drawsLookAndFeelPreview, bool offersDesktopWindowChoices, bool revealsSidebarOnSpaceShortcut,
@@ -855,13 +833,13 @@ public sealed class DevicePlatform {
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope,
         bool listsSystemPermissions,
-        bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
         bool usesOptionKey, bool usesTouchGuide, bool dragsSplitCards,
         SetupRules setup,
         PromptRules prompts,
         DownloadRules downloads,
-        ExtensionReviewRules extensionReviews) {
+        ExtensionReviewRules extensionReviews,
+        UpdateRules updates) {
         Name = name;
         PublishesSiteControlDocuments = publishesSiteControlDocuments;
         KeepsSetupDraft = keepsSetupDraft;
@@ -920,8 +898,6 @@ public sealed class DevicePlatform {
         SupportsSizingPeek = supportsSizingPeek;
         SupportsSamplePeek = supportsSamplePeek;
         HasCommandKey = hasCommandKey;
-        SupportsSoftwareUpdates = supportsSoftwareUpdates;
-        SupportsReleaseNotes = supportsReleaseNotes;
         SupportsDataPortability = supportsDataPortability;
         SupportsPasteAndGo = supportsPasteAndGo;
         SupportsEditingSearchProviders = supportsEditingSearchProviders;
@@ -949,8 +925,6 @@ public sealed class DevicePlatform {
         KeepsSplitProportions = keepsSplitProportions;
         this.signInScope = signInScope;
         ListsSystemPermissions = listsSystemPermissions;
-        ResetsUpdateChannelWhenRepackaged = resetsUpdateChannelWhenRepackaged;
-        RefusesOlderDisplayedUpdate = refusesOlderDisplayedUpdate;
         DefaultBrowserRequest = defaultBrowserRequest;
         UsesOptionKey = usesOptionKey;
         UsesTouchGuide = usesTouchGuide;
@@ -959,6 +933,7 @@ public sealed class DevicePlatform {
         Prompts = prompts;
         Downloads = downloads;
         ExtensionReviews = extensionReviews;
+        Updates = updates;
     }
 
     #endregion
