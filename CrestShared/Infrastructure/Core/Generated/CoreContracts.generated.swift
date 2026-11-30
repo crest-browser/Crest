@@ -9391,6 +9391,12 @@ struct PerformMediaAction: PageRequest, Equatable, Sendable {
     let action: MediaSessionAction
 }
 
+struct PerformPracticeAction: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let action: PracticeAction
+}
+
 struct PerformSiteControlAction: Intent, Equatable, Sendable {
     let action: SiteControlAction
     let context: CommandContext
@@ -9517,6 +9523,16 @@ struct PopupPresentation: Query, Equatable, Sendable {
 
     let status: BlockedPopupStatus
     let origin: SiteOrigin
+}
+
+struct PracticeLessonProgress: Equatable, Sendable {
+    let completed: [GuideLesson]
+}
+
+struct PracticeLessons: Query, Equatable, Sendable {
+    typealias Answer = PracticeLessonProgress
+
+    let workspaceID: UUID
 }
 
 struct PrepareSidebarLift: Query, Equatable, Sendable {
@@ -21412,6 +21428,9 @@ struct DevicePlatform: Hashable, Sendable {
     var supportsAutofill: Bool { facts.supportsAutofill }
     var supportsFeatureFlags: Bool { facts.supportsFeatureFlags }
     var listsSpacesInSettings: Bool { facts.listsSpacesInSettings }
+    var usesOptionKey: Bool { facts.usesOptionKey }
+    var usesTouchGuide: Bool { facts.usesTouchGuide }
+    var dragsSplitCards: Bool { facts.dragsSplitCards }
     private let facts: Facts
 
     private init(
@@ -21452,7 +21471,10 @@ struct DevicePlatform: Hashable, Sendable {
         supportsCloudSync: Bool,
         supportsAutofill: Bool,
         supportsFeatureFlags: Bool,
-        listsSpacesInSettings: Bool
+        listsSpacesInSettings: Bool,
+        usesOptionKey: Bool,
+        usesTouchGuide: Bool,
+        dragsSplitCards: Bool
     ) {
         self.tag = tag
         facts = Facts(
@@ -21492,7 +21514,10 @@ struct DevicePlatform: Hashable, Sendable {
             supportsCloudSync: supportsCloudSync,
             supportsAutofill: supportsAutofill,
             supportsFeatureFlags: supportsFeatureFlags,
-            listsSpacesInSettings: listsSpacesInSettings
+            listsSpacesInSettings: listsSpacesInSettings,
+            usesOptionKey: usesOptionKey,
+            usesTouchGuide: usesTouchGuide,
+            dragsSplitCards: dragsSplitCards
         )
     }
 
@@ -21534,7 +21559,10 @@ struct DevicePlatform: Hashable, Sendable {
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: true,
-        listsSpacesInSettings: true
+        listsSpacesInSettings: true,
+        usesOptionKey: true,
+        usesTouchGuide: false,
+        dragsSplitCards: true
     )
     static let mobile = DevicePlatform(
         tag: 1,
@@ -21574,7 +21602,10 @@ struct DevicePlatform: Hashable, Sendable {
         supportsCloudSync: true,
         supportsAutofill: true,
         supportsFeatureFlags: false,
-        listsSpacesInSettings: false
+        listsSpacesInSettings: false,
+        usesOptionKey: true,
+        usesTouchGuide: true,
+        dragsSplitCards: false
     )
     static let windows = DevicePlatform(
         tag: 2,
@@ -21614,7 +21645,10 @@ struct DevicePlatform: Hashable, Sendable {
         supportsCloudSync: false,
         supportsAutofill: false,
         supportsFeatureFlags: true,
-        listsSpacesInSettings: true
+        listsSpacesInSettings: true,
+        usesOptionKey: false,
+        usesTouchGuide: false,
+        dragsSplitCards: false
     )
 
     static let all: [DevicePlatform] = [desktop, mobile, windows]
@@ -21669,6 +21703,9 @@ struct DevicePlatform: Hashable, Sendable {
         let supportsAutofill: Bool
         let supportsFeatureFlags: Bool
         let listsSpacesInSettings: Bool
+        let usesOptionKey: Bool
+        let usesTouchGuide: Bool
+        let dragsSplitCards: Bool
 
         init(
             name: String,
@@ -21707,7 +21744,10 @@ struct DevicePlatform: Hashable, Sendable {
             supportsCloudSync: Bool,
             supportsAutofill: Bool,
             supportsFeatureFlags: Bool,
-            listsSpacesInSettings: Bool
+            listsSpacesInSettings: Bool,
+            usesOptionKey: Bool,
+            usesTouchGuide: Bool,
+            dragsSplitCards: Bool
         ) {
             self.name = name
             self.keepsSetupDraft = keepsSetupDraft
@@ -21746,6 +21786,9 @@ struct DevicePlatform: Hashable, Sendable {
             self.supportsAutofill = supportsAutofill
             self.supportsFeatureFlags = supportsFeatureFlags
             self.listsSpacesInSettings = listsSpacesInSettings
+            self.usesOptionKey = usesOptionKey
+            self.usesTouchGuide = usesTouchGuide
+            self.dragsSplitCards = dragsSplitCards
         }
     }
 }
@@ -24363,6 +24406,506 @@ struct FormPurpose: Hashable, Sendable {
 
         init(name: String) {
             self.name = name
+        }
+    }
+}
+
+/// The members of the core's `GuideChapter`. A member's wire tag is its index in `all`.
+struct GuideChapter: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var number: Int { facts.number }
+    var pickerTitle: LocalizedStringResource { facts.pickerTitle }
+    var title: LocalizedStringResource { facts.title }
+    var introduction: LocalizedStringResource { facts.introduction }
+    var showsLessons: Bool { facts.showsLessons }
+    var showsSplit: Bool { facts.showsSplit }
+    var nextName: String? { facts.nextName }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        number: Int,
+        pickerTitle: LocalizedStringResource,
+        title: LocalizedStringResource,
+        introduction: LocalizedStringResource,
+        showsLessons: Bool,
+        showsSplit: Bool,
+        nextName: String?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            number: number,
+            pickerTitle: pickerTitle,
+            title: title,
+            introduction: introduction,
+            showsLessons: showsLessons,
+            showsSplit: showsSplit,
+            nextName: nextName
+        )
+    }
+
+    static let tabs = GuideChapter(
+        tag: 0,
+        name: "tabs",
+        number: 1,
+        pickerTitle: LocalizedStringResource("Tabs & folders"),
+        title: LocalizedStringResource("Tabs and folders"),
+        introduction: LocalizedStringResource("Pinned apps stay at the top, saved tabs above the line, and open tabs below it."),
+        showsLessons: true,
+        showsSplit: false,
+        nextName: "splitView"
+    )
+    static let splitView = GuideChapter(
+        tag: 1,
+        name: "splitView",
+        number: 2,
+        pickerTitle: LocalizedStringResource("Split View"),
+        title: LocalizedStringResource("Split View"),
+        introduction: LocalizedStringResource("View pages side by side, change focus, and rearrange cards."),
+        showsLessons: false,
+        showsSplit: true,
+        nextName: nil
+    )
+
+    static let all: [GuideChapter] = [tabs, splitView]
+
+    static func named(_ name: String?) -> GuideChapter? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideChapter, rhs: GuideChapter) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let number: Int
+        let pickerTitle: LocalizedStringResource
+        let title: LocalizedStringResource
+        let introduction: LocalizedStringResource
+        let showsLessons: Bool
+        let showsSplit: Bool
+        let nextName: String?
+
+        init(
+            name: String,
+            number: Int,
+            pickerTitle: LocalizedStringResource,
+            title: LocalizedStringResource,
+            introduction: LocalizedStringResource,
+            showsLessons: Bool,
+            showsSplit: Bool,
+            nextName: String?
+        ) {
+            self.name = name
+            self.number = number
+            self.pickerTitle = pickerTitle
+            self.title = title
+            self.introduction = introduction
+            self.showsLessons = showsLessons
+            self.showsSplit = showsSplit
+            self.nextName = nextName
+        }
+    }
+}
+
+/// The members of the core's `GuideLabel`. A member's wire tag is its index in `all`.
+struct GuideLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let title = GuideLabel(tag: 0, name: "title", text: LocalizedStringResource("Getting Started"))
+    static let resetPractice = GuideLabel(
+        tag: 1,
+        name: "resetPractice",
+        text: LocalizedStringResource("Reset practice")
+    )
+    static let chapters = GuideLabel(tag: 2, name: "chapters", text: LocalizedStringResource("Chapters"))
+    static let tryIt = GuideLabel(tag: 3, name: "tryIt", text: LocalizedStringResource("Try it"))
+    static let next = GuideLabel(tag: 4, name: "next", text: LocalizedStringResource("Next"))
+    static let trySplitView = GuideLabel(tag: 5, name: "trySplitView", text: LocalizedStringResource("Try Split View"))
+    static let previous = GuideLabel(tag: 6, name: "previous", text: LocalizedStringResource("Previous"))
+    static let practiceAgain = GuideLabel(
+        tag: 7,
+        name: "practiceAgain",
+        text: LocalizedStringResource("Practice again")
+    )
+    static let nextChapter = GuideLabel(tag: 8, name: "nextChapter", text: LocalizedStringResource("Next chapter"))
+    static let practiceIsolationNote = GuideLabel(
+        tag: 9,
+        name: "practiceIsolationNote",
+        text: LocalizedStringResource("Practice changes affect only this example Space.")
+    )
+    static let touchPracticeIsolationNote = GuideLabel(
+        tag: 10,
+        name: "touchPracticeIsolationNote",
+        text: LocalizedStringResource("Practice uses an example Space. Your tabs are unchanged.")
+    )
+    static let staysInSavedTabs = GuideLabel(
+        tag: 11,
+        name: "staysInSavedTabs",
+        text: LocalizedStringResource("This guide stays in your Saved tabs.")
+    )
+    static let practiceWindowTitle = GuideLabel(
+        tag: 12,
+        name: "practiceWindowTitle",
+        text: LocalizedStringResource("Practice window")
+    )
+    static let brandName = GuideLabel(tag: 13, name: "brandName", text: LocalizedStringResource("Crest"))
+    static let practiceSpaceTitle = GuideLabel(
+        tag: 14,
+        name: "practiceSpaceTitle",
+        text: LocalizedStringResource("Practice")
+    )
+    static let practiceSpaceSubtitle = GuideLabel(
+        tag: 15,
+        name: "practiceSpaceSubtitle",
+        text: LocalizedStringResource("Your example Space")
+    )
+    static let practiceSpaceActions = GuideLabel(
+        tag: 16,
+        name: "practiceSpaceActions",
+        text: LocalizedStringResource("Practice Space actions")
+    )
+    static let openTabsClearedTitle = GuideLabel(
+        tag: 17,
+        name: "openTabsClearedTitle",
+        text: LocalizedStringResource("Open tabs cleared")
+    )
+    static let openTabsClearedDetail = GuideLabel(
+        tag: 18,
+        name: "openTabsClearedDetail",
+        text: LocalizedStringResource("Your pinned and saved tabs are still in the sidebar.")
+    )
+    static let examplePageLabel = GuideLabel(
+        tag: 19,
+        name: "examplePageLabel",
+        text: LocalizedStringResource("Example page")
+    )
+    static let splitViewPracticeLabel = GuideLabel(
+        tag: 20,
+        name: "splitViewPracticeLabel",
+        text: LocalizedStringResource("Split View practice")
+    )
+    static let walkingShoes = GuideLabel(tag: 21, name: "walkingShoes", text: LocalizedStringResource("Walking shoes"))
+    static let waterBottle = GuideLabel(tag: 22, name: "waterBottle", text: LocalizedStringResource("Water bottle"))
+    static let trailMap = GuideLabel(tag: 23, name: "trailMap", text: LocalizedStringResource("Trail map"))
+    static let splitPromptTitle = GuideLabel(
+        tag: 24,
+        name: "splitPromptTitle",
+        text: LocalizedStringResource("Drag another tab here")
+    )
+    static let splitPromptDetail = GuideLabel(
+        tag: 25,
+        name: "splitPromptDetail",
+        text: LocalizedStringResource("Drag Packing list from the sidebar onto this page. Or right-click it and choose Split with Current Tab.")
+    )
+    static let splitRearrangeTitle = GuideLabel(
+        tag: 26,
+        name: "splitRearrangeTitle",
+        text: LocalizedStringResource("Rearrange cards")
+    )
+    static let splitRearrangeDetailWithDrag = GuideLabel(
+        tag: 27,
+        name: "splitRearrangeDetailWithDrag",
+        text: LocalizedStringResource("Move this card to either side. Hold ⇧⌘, then click and drag a card to move it in the browser.")
+    )
+    static let splitRearrangeDetail = GuideLabel(
+        tag: 28,
+        name: "splitRearrangeDetail",
+        text: LocalizedStringResource("Move this card to either side.")
+    )
+    static let moveLeft = GuideLabel(tag: 29, name: "moveLeft", text: LocalizedStringResource("Move left"))
+    static let moveRight = GuideLabel(tag: 30, name: "moveRight", text: LocalizedStringResource("Move right"))
+    static let splitMoveShortcut = GuideLabel(
+        tag: 31,
+        name: "splitMoveShortcut",
+        text: LocalizedStringResource("%@ / %@ moves the focused card.")
+    )
+    static let splitFocusTitle = GuideLabel(
+        tag: 32,
+        name: "splitFocusTitle",
+        text: LocalizedStringResource("Choose the focused card")
+    )
+    static let splitFocusDetail = GuideLabel(
+        tag: 33,
+        name: "splitFocusDetail",
+        text: LocalizedStringResource("Click either card. Its border shows which page receives your keyboard commands.")
+    )
+    static let focusThisCard = GuideLabel(
+        tag: 34,
+        name: "focusThisCard",
+        text: LocalizedStringResource("Focus this card")
+    )
+    static let splitFocusShortcut = GuideLabel(
+        tag: 35,
+        name: "splitFocusShortcut",
+        text: LocalizedStringResource("%@ / %@ focuses the previous or next card.")
+    )
+    static let splitHoverNote = GuideLabel(
+        tag: 36,
+        name: "splitHoverNote",
+        text: LocalizedStringResource("To focus by hovering, turn on Focus follows pointer under Split View in Settings → Tabs. Shortcuts can also be changed in Settings.")
+    )
+    static let unexplainedFailure = GuideLabel(
+        tag: 37,
+        name: "unexplainedFailure",
+        text: LocalizedStringResource("Crest couldn’t complete that. Try again.")
+    )
+
+    static let all: [GuideLabel] = [
+        title,
+        resetPractice,
+        chapters,
+        tryIt,
+        next,
+        trySplitView,
+        previous,
+        practiceAgain,
+        nextChapter,
+        practiceIsolationNote,
+        touchPracticeIsolationNote,
+        staysInSavedTabs,
+        practiceWindowTitle,
+        brandName,
+        practiceSpaceTitle,
+        practiceSpaceSubtitle,
+        practiceSpaceActions,
+        openTabsClearedTitle,
+        openTabsClearedDetail,
+        examplePageLabel,
+        splitViewPracticeLabel,
+        walkingShoes,
+        waterBottle,
+        trailMap,
+        splitPromptTitle,
+        splitPromptDetail,
+        splitRearrangeTitle,
+        splitRearrangeDetailWithDrag,
+        splitRearrangeDetail,
+        moveLeft,
+        moveRight,
+        splitMoveShortcut,
+        splitFocusTitle,
+        splitFocusDetail,
+        focusThisCard,
+        splitFocusShortcut,
+        splitHoverNote,
+        unexplainedFailure
+    ]
+
+    static func named(_ name: String?) -> GuideLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideLabel, rhs: GuideLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
+/// The members of the core's `GuideLesson`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `isDone`.
+struct GuideLesson: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var number: Int { facts.number }
+    var title: LocalizedStringResource { facts.title }
+    var touchTitle: LocalizedStringResource { facts.touchTitle }
+    var detail: LocalizedStringResource { facts.detail }
+    var altKeyDetail: LocalizedStringResource? { facts.altKeyDetail }
+    var touchDetail: LocalizedStringResource { facts.touchDetail }
+    var actions: [PracticeAction] { facts.actions }
+    var touchActions: [PracticeAction] { facts.touchActions }
+    var pointerHint: LocalizedStringResource? { facts.pointerHint }
+    var nextName: String? { facts.nextName }
+    var previousName: String? { facts.previousName }
+    var nextChapter: GuideChapter? { facts.nextChapter }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        number: Int,
+        title: LocalizedStringResource,
+        touchTitle: LocalizedStringResource,
+        detail: LocalizedStringResource,
+        altKeyDetail: LocalizedStringResource?,
+        touchDetail: LocalizedStringResource,
+        actions: [PracticeAction],
+        touchActions: [PracticeAction],
+        pointerHint: LocalizedStringResource?,
+        nextName: String?,
+        previousName: String?,
+        nextChapter: GuideChapter?
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            number: number,
+            title: title,
+            touchTitle: touchTitle,
+            detail: detail,
+            altKeyDetail: altKeyDetail,
+            touchDetail: touchDetail,
+            actions: actions,
+            touchActions: touchActions,
+            pointerHint: pointerHint,
+            nextName: nextName,
+            previousName: previousName,
+            nextChapter: nextChapter
+        )
+    }
+
+    static let pin = GuideLesson(
+        tag: 0,
+        name: "pin",
+        number: 1,
+        title: LocalizedStringResource("Pin everyday apps"),
+        touchTitle: LocalizedStringResource("Pin everyday apps"),
+        detail: LocalizedStringResource("Pinned tabs live at the top and are for your everyday apps. Right-click Gmail and choose Pin Tab, or use the button below."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Touch and hold Gmail, then choose Pin Tab. Pinned tabs stay at the top for your everyday apps."),
+        actions: [PracticeAction.pinMail],
+        touchActions: [PracticeAction.pinMail],
+        pointerHint: nil,
+        nextName: "save",
+        previousName: nil,
+        nextChapter: nil
+    )
+    static let save = GuideLesson(
+        tag: 1,
+        name: "save",
+        number: 2,
+        title: LocalizedStringResource("Save a tab"),
+        touchTitle: LocalizedStringResource("Save a tab"),
+        detail: LocalizedStringResource("Saved tabs stay below your pins until you delete them. Save A weekend away and watch it move above the line."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Saved tabs stay above the line until you delete them. The minus button unloads a saved tab while keeping it in your sidebar."),
+        actions: [PracticeAction.saveTrail],
+        touchActions: [PracticeAction.saveTrail],
+        pointerHint: nil,
+        nextName: "folders",
+        previousName: "pin",
+        nextChapter: nil
+    )
+    static let folders = GuideLesson(
+        tag: 2,
+        name: "folders",
+        number: 3,
+        title: LocalizedStringResource("Create folders and nested folders"),
+        touchTitle: LocalizedStringResource("Organize with folders"),
+        detail: LocalizedStringResource("Folders can hold tabs and other folders. Add Weekends, then put Ideas inside it. You can also use folders below the line for open tabs."),
+        altKeyDetail: nil,
+        touchDetail: LocalizedStringResource("Folders hold tabs and other folders. Add Weekends, then nest Ideas inside it. Folders also work below the line with open tabs."),
+        actions: [PracticeAction.addFolder, PracticeAction.nestFolder],
+        touchActions: [PracticeAction.addFolder, PracticeAction.nestFolder],
+        pointerHint: nil,
+        nextName: "clear",
+        previousName: "save",
+        nextChapter: nil
+    )
+    static let clear = GuideLesson(
+        tag: 3,
+        name: "clear",
+        number: 4,
+        title: LocalizedStringResource("Clear open tabs"),
+        touchTitle: LocalizedStringResource("Clear open tabs"),
+        detail: LocalizedStringResource("Below the line are open tabs. They close automatically on your Space's cleanup schedule. Clear sends all but the tab you're on to Archive; hold Option to clear them all. Your pinned and saved tabs stay put."),
+        altKeyDetail: LocalizedStringResource("Below the line are open tabs. They close automatically on your Space's cleanup schedule. Clear sends all but the tab you're on to Archive; hold Alt to clear them all. Your pinned and saved tabs stay put."),
+        touchDetail: LocalizedStringResource("Tabs below the line close automatically on your Space’s cleanup schedule. Clear archives all but the tab you’re on, and Clear All Tabs in the Space’s ••• menu archives every one. Pinned and saved tabs stay."),
+        actions: [],
+        touchActions: [PracticeAction.clearOtherTabs],
+        pointerHint: LocalizedStringResource("Use Clear on the line in the practice sidebar."),
+        nextName: nil,
+        previousName: "folders",
+        nextChapter: GuideChapter.splitView
+    )
+
+    static let all: [GuideLesson] = [pin, save, folders, clear]
+
+    static func named(_ name: String?) -> GuideLesson? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: GuideLesson, rhs: GuideLesson) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let number: Int
+        let title: LocalizedStringResource
+        let touchTitle: LocalizedStringResource
+        let detail: LocalizedStringResource
+        let altKeyDetail: LocalizedStringResource?
+        let touchDetail: LocalizedStringResource
+        let actions: [PracticeAction]
+        let touchActions: [PracticeAction]
+        let pointerHint: LocalizedStringResource?
+        let nextName: String?
+        let previousName: String?
+        let nextChapter: GuideChapter?
+
+        init(
+            name: String,
+            number: Int,
+            title: LocalizedStringResource,
+            touchTitle: LocalizedStringResource,
+            detail: LocalizedStringResource,
+            altKeyDetail: LocalizedStringResource?,
+            touchDetail: LocalizedStringResource,
+            actions: [PracticeAction],
+            touchActions: [PracticeAction],
+            pointerHint: LocalizedStringResource?,
+            nextName: String?,
+            previousName: String?,
+            nextChapter: GuideChapter?
+        ) {
+            self.name = name
+            self.number = number
+            self.title = title
+            self.touchTitle = touchTitle
+            self.detail = detail
+            self.altKeyDetail = altKeyDetail
+            self.touchDetail = touchDetail
+            self.actions = actions
+            self.touchActions = touchActions
+            self.pointerHint = pointerHint
+            self.nextName = nextName
+            self.previousName = previousName
+            self.nextChapter = nextChapter
         }
     }
 }
@@ -28816,6 +29359,231 @@ struct PinLayout: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `PracticeAction`. A member's wire tag is its index in `all`.
+/// Core-only behavior, not emitted: `perform`.
+struct PracticeAction: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var touchTitle: LocalizedStringResource { facts.touchTitle }
+    var symbol: String { facts.symbol }
+    var touchSymbol: String { facts.touchSymbol }
+    var isPrimary: Bool { facts.isPrimary }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        touchTitle: LocalizedStringResource,
+        symbol: String,
+        touchSymbol: String,
+        isPrimary: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            title: title,
+            touchTitle: touchTitle,
+            symbol: symbol,
+            touchSymbol: touchSymbol,
+            isPrimary: isPrimary
+        )
+    }
+
+    static let pinMail = PracticeAction(
+        tag: 0,
+        name: "pinMail",
+        title: LocalizedStringResource("Pin Gmail"),
+        touchTitle: LocalizedStringResource("Pin Gmail"),
+        symbol: "pin.fill",
+        touchSymbol: "pin.fill",
+        isPrimary: true
+    )
+    static let saveTrail = PracticeAction(
+        tag: 1,
+        name: "saveTrail",
+        title: LocalizedStringResource("Save this tab"),
+        touchTitle: LocalizedStringResource("Save A weekend away"),
+        symbol: "bookmark.fill",
+        touchSymbol: "bookmark",
+        isPrimary: true
+    )
+    static let addFolder = PracticeAction(
+        tag: 2,
+        name: "addFolder",
+        title: LocalizedStringResource("Add folder"),
+        touchTitle: LocalizedStringResource("Add folder"),
+        symbol: "folder.badge.plus",
+        touchSymbol: "folder.badge.plus",
+        isPrimary: false
+    )
+    static let nestFolder = PracticeAction(
+        tag: 3,
+        name: "nestFolder",
+        title: LocalizedStringResource("Nest a folder"),
+        touchTitle: LocalizedStringResource("Nest a folder"),
+        symbol: "folder",
+        touchSymbol: "folder",
+        isPrimary: false
+    )
+    static let clearOtherTabs = PracticeAction(
+        tag: 4,
+        name: "clearOtherTabs",
+        title: LocalizedStringResource("Clear Other Tabs"),
+        touchTitle: LocalizedStringResource("Clear Other Tabs"),
+        symbol: "archivebox",
+        touchSymbol: "archivebox",
+        isPrimary: true
+    )
+    static let splitExampleTabs = PracticeAction(
+        tag: 5,
+        name: "splitExampleTabs",
+        title: LocalizedStringResource("Add Packing list"),
+        touchTitle: LocalizedStringResource("Add Packing list"),
+        symbol: "plus.rectangle.on.rectangle",
+        touchSymbol: "plus.rectangle.on.rectangle",
+        isPrimary: true
+    )
+
+    static let all: [PracticeAction] = [pinMail, saveTrail, addFolder, nestFolder, clearOtherTabs, splitExampleTabs]
+
+    static func named(_ name: String?) -> PracticeAction? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PracticeAction, rhs: PracticeAction) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let touchTitle: LocalizedStringResource
+        let symbol: String
+        let touchSymbol: String
+        let isPrimary: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            touchTitle: LocalizedStringResource,
+            symbol: String,
+            touchSymbol: String,
+            isPrimary: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.touchTitle = touchTitle
+            self.symbol = symbol
+            self.touchSymbol = touchSymbol
+            self.isPrimary = isPrimary
+        }
+    }
+}
+
+/// The members of the core's `PracticeDocument`. A member's wire tag is its index in `all`.
+struct PracticeDocument: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var symbol: String? { facts.symbol }
+    var heading: LocalizedStringResource { facts.heading }
+    var detail: LocalizedStringResource? { facts.detail }
+    var itemSymbol: String? { facts.itemSymbol }
+    var items: [GuideLabel] { facts.items }
+    var showsSplitRearrange: Bool { facts.showsSplitRearrange }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        symbol: String?,
+        heading: LocalizedStringResource,
+        detail: LocalizedStringResource?,
+        itemSymbol: String?,
+        items: [GuideLabel],
+        showsSplitRearrange: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            symbol: symbol,
+            heading: heading,
+            detail: detail,
+            itemSymbol: itemSymbol,
+            items: items,
+            showsSplitRearrange: showsSplitRearrange
+        )
+    }
+
+    static let trail = PracticeDocument(
+        tag: 0,
+        name: "trail",
+        symbol: "mountain.2",
+        heading: LocalizedStringResource("Weekend trail guide"),
+        detail: LocalizedStringResource("Distance: 4.2 miles\nDuration: 2 hours\nRoute: lakeside loop"),
+        itemSymbol: nil,
+        items: [],
+        showsSplitRearrange: false
+    )
+    static let packing = PracticeDocument(
+        tag: 1,
+        name: "packing",
+        symbol: nil,
+        heading: LocalizedStringResource("Packing list"),
+        detail: nil,
+        itemSymbol: "checkmark.circle",
+        items: [GuideLabel.walkingShoes, GuideLabel.waterBottle, GuideLabel.trailMap],
+        showsSplitRearrange: true
+    )
+
+    static let all: [PracticeDocument] = [trail, packing]
+
+    static func named(_ name: String?) -> PracticeDocument? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: PracticeDocument, rhs: PracticeDocument) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let symbol: String?
+        let heading: LocalizedStringResource
+        let detail: LocalizedStringResource?
+        let itemSymbol: String?
+        let items: [GuideLabel]
+        let showsSplitRearrange: Bool
+
+        init(
+            name: String,
+            symbol: String?,
+            heading: LocalizedStringResource,
+            detail: LocalizedStringResource?,
+            itemSymbol: String?,
+            items: [GuideLabel],
+            showsSplitRearrange: Bool
+        ) {
+            self.name = name
+            self.symbol = symbol
+            self.heading = heading
+            self.detail = detail
+            self.itemSymbol = itemSymbol
+            self.items = items
+            self.showsSplitRearrange = showsSplitRearrange
+        }
+    }
+}
+
 /// The members of the core's `PracticeTab`. A member's wire tag is its index in `all`.
 struct PracticeTab: Hashable, Sendable {
     let tag: Int
@@ -28824,11 +29592,20 @@ struct PracticeTab: Hashable, Sendable {
     var url: String { facts.url }
     var placement: TabPlacement { facts.placement }
     var artwork: String { facts.artwork }
+    var document: PracticeDocument { facts.document }
     private let facts: Facts
 
-    private init(tag: Int, name: String, title: String, url: String, placement: TabPlacement, artwork: String) {
+    private init(
+        tag: Int,
+        name: String,
+        title: String,
+        url: String,
+        placement: TabPlacement,
+        artwork: String,
+        document: PracticeDocument
+    ) {
         self.tag = tag
-        facts = Facts(name: name, title: title, url: url, placement: placement, artwork: artwork)
+        facts = Facts(name: name, title: title, url: url, placement: placement, artwork: artwork, document: document)
     }
 
     static let calendar = PracticeTab(
@@ -28837,7 +29614,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Calendar",
         url: "https://calendar.google.com",
         placement: TabPlacement.pinned,
-        artwork: "GuideCalendar"
+        artwork: "GuideCalendar",
+        document: PracticeDocument.trail
     )
     static let reading = PracticeTab(
         tag: 1,
@@ -28845,7 +29623,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Wikipedia",
         url: "https://wikipedia.org",
         placement: TabPlacement.saved,
-        artwork: "GuideWikipedia"
+        artwork: "GuideWikipedia",
+        document: PracticeDocument.trail
     )
     static let mail = PracticeTab(
         tag: 2,
@@ -28853,7 +29632,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Gmail",
         url: "https://mail.google.com",
         placement: TabPlacement.current,
-        artwork: "GuideGmail"
+        artwork: "GuideGmail",
+        document: PracticeDocument.trail
     )
     static let trail = PracticeTab(
         tag: 3,
@@ -28861,7 +29641,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "A weekend away",
         url: "https://www.alltrails.com",
         placement: TabPlacement.current,
-        artwork: "GuideAllTrails"
+        artwork: "GuideAllTrails",
+        document: PracticeDocument.trail
     )
     static let packing = PracticeTab(
         tag: 4,
@@ -28869,7 +29650,8 @@ struct PracticeTab: Hashable, Sendable {
         title: "Packing list",
         url: "https://todoist.com",
         placement: TabPlacement.current,
-        artwork: "GuideTodoist"
+        artwork: "GuideTodoist",
+        document: PracticeDocument.packing
     )
 
     static let all: [PracticeTab] = [calendar, reading, mail, trail, packing]
@@ -28892,13 +29674,22 @@ struct PracticeTab: Hashable, Sendable {
         let url: String
         let placement: TabPlacement
         let artwork: String
+        let document: PracticeDocument
 
-        init(name: String, title: String, url: String, placement: TabPlacement, artwork: String) {
+        init(
+            name: String,
+            title: String,
+            url: String,
+            placement: TabPlacement,
+            artwork: String,
+            document: PracticeDocument
+        ) {
             self.name = name
             self.title = title
             self.url = url
             self.placement = placement
             self.artwork = artwork
+            self.document = document
         }
     }
 }
