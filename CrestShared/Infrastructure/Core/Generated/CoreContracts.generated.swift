@@ -15021,6 +15021,131 @@ struct ArchiveReason: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ArtworkEditorLabel`. A member's wire tag is its index in `all`.
+struct ArtworkEditorLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let symbol = ArtworkEditorLabel(tag: 0, name: "symbol", text: LocalizedStringResource("Symbol"))
+    static let chooseSystemSymbol = ArtworkEditorLabel(
+        tag: 1,
+        name: "chooseSystemSymbol",
+        text: LocalizedStringResource("Choose SF Symbol")
+    )
+    static let chooseEmoji = ArtworkEditorLabel(
+        tag: 2,
+        name: "chooseEmoji",
+        text: LocalizedStringResource("Choose Emoji")
+    )
+    static let browseSymbols = ArtworkEditorLabel(
+        tag: 3,
+        name: "browseSymbols",
+        text: LocalizedStringResource("Browse symbols")
+    )
+    static let systemSymbols = ArtworkEditorLabel(
+        tag: 4,
+        name: "systemSymbols",
+        text: LocalizedStringResource("SF Symbols")
+    )
+    static let chooseFirstEmoji = ArtworkEditorLabel(
+        tag: 5,
+        name: "chooseFirstEmoji",
+        text: LocalizedStringResource("Choose an emoji")
+    )
+    static let changeEmoji = ArtworkEditorLabel(
+        tag: 6,
+        name: "changeEmoji",
+        text: LocalizedStringResource("Change emoji")
+    )
+    static let spaceIcon = ArtworkEditorLabel(tag: 7, name: "spaceIcon", text: LocalizedStringResource("Space Icon"))
+    static let source = ArtworkEditorLabel(tag: 8, name: "source", text: LocalizedStringResource("Source"))
+    static let findEmblem = ArtworkEditorLabel(
+        tag: 9,
+        name: "findEmblem",
+        text: LocalizedStringResource("Find an emblem")
+    )
+    static let noMatchingEmblems = ArtworkEditorLabel(
+        tag: 10,
+        name: "noMatchingEmblems",
+        text: LocalizedStringResource("No matching emblems. Try an SF Symbol or a monogram.")
+    )
+    static let showFewerEmblems = ArtworkEditorLabel(
+        tag: 11,
+        name: "showFewerEmblems",
+        text: LocalizedStringResource("Show fewer emblems")
+    )
+    static let browseAllEmblems = ArtworkEditorLabel(
+        tag: 12,
+        name: "browseAllEmblems",
+        text: LocalizedStringResource("Browse all emblems (%lld)")
+    )
+    static let letters = ArtworkEditorLabel(tag: 13, name: "letters", text: LocalizedStringResource("Letters"))
+    static let monogramPrompt = ArtworkEditorLabel(
+        tag: 14,
+        name: "monogramPrompt",
+        text: LocalizedStringResource("One or two letters")
+    )
+    static let letterStyle = ArtworkEditorLabel(
+        tag: 15,
+        name: "letterStyle",
+        text: LocalizedStringResource("Letter style")
+    )
+    static let arrangement = ArtworkEditorLabel(
+        tag: 16,
+        name: "arrangement",
+        text: LocalizedStringResource("Arrangement")
+    )
+
+    static let all: [ArtworkEditorLabel] = [
+        symbol,
+        chooseSystemSymbol,
+        chooseEmoji,
+        browseSymbols,
+        systemSymbols,
+        chooseFirstEmoji,
+        changeEmoji,
+        spaceIcon,
+        source,
+        findEmblem,
+        noMatchingEmblems,
+        showFewerEmblems,
+        browseAllEmblems,
+        letters,
+        monogramPrompt,
+        letterStyle,
+        arrangement
+    ]
+
+    static func named(_ name: String?) -> ArtworkEditorLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ArtworkEditorLabel, rhs: ArtworkEditorLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
+        }
+    }
+}
+
 /// The members of the core's `AuthenticationMethod`. A member's wire tag is its index in `all`.
 struct AuthenticationMethod: Hashable, Sendable {
     let tag: Int
@@ -17019,6 +17144,49 @@ struct CodeSetupRefusal: Hashable, Sendable {
         init(name: String, message: LocalizedStringResource) {
             self.name = name
             self.message = message
+        }
+    }
+}
+
+/// The members of the core's `ColorEditorLabel`. A member's wire tag is its index in `all`.
+struct ColorEditorLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let colorNumber = ColorEditorLabel(tag: 0, name: "colorNumber", text: LocalizedStringResource("Color %lld"))
+    static let direction = ColorEditorLabel(tag: 1, name: "direction", text: LocalizedStringResource("Direction"))
+    static let degrees = ColorEditorLabel(tag: 2, name: "degrees", text: LocalizedStringResource("%lld degrees"))
+    static let brightness = ColorEditorLabel(tag: 3, name: "brightness", text: LocalizedStringResource("Brightness"))
+    static let texture = ColorEditorLabel(tag: 4, name: "texture", text: LocalizedStringResource("Texture"))
+
+    static let all: [ColorEditorLabel] = [colorNumber, direction, degrees, brightness, texture]
+
+    static func named(_ name: String?) -> ColorEditorLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ColorEditorLabel, rhs: ColorEditorLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }
@@ -27143,6 +27311,71 @@ struct LinkPeekModifier: Hashable, Sendable {
             self.peekKey = peekKey
             self.newTabKey = newTabKey
             self.yieldsToNewTabKey = yieldsToNewTabKey
+        }
+    }
+}
+
+/// The members of the core's `LinkRouteLabel`. A member's wire tag is its index in `all`.
+struct LinkRouteLabel: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var text: LocalizedStringResource { facts.text }
+    private let facts: Facts
+
+    private init(tag: Int, name: String, text: LocalizedStringResource) {
+        self.tag = tag
+        facts = Facts(name: name, text: text)
+    }
+
+    static let enableRoute = LinkRouteLabel(tag: 0, name: "enableRoute", text: LocalizedStringResource("Enable route"))
+    static let url = LinkRouteLabel(tag: 1, name: "url", text: LocalizedStringResource("URL"))
+    static let openInSpace = LinkRouteLabel(tag: 2, name: "openInSpace", text: LocalizedStringResource("Open in Space"))
+    static let routeActions = LinkRouteLabel(
+        tag: 3,
+        name: "routeActions",
+        text: LocalizedStringResource("Route actions")
+    )
+    static let moveRouteUp = LinkRouteLabel(tag: 4, name: "moveRouteUp", text: LocalizedStringResource("Move route up"))
+    static let moveRouteDown = LinkRouteLabel(
+        tag: 5,
+        name: "moveRouteDown",
+        text: LocalizedStringResource("Move route down")
+    )
+    static let deleteRoute = LinkRouteLabel(tag: 6, name: "deleteRoute", text: LocalizedStringResource("Delete route"))
+    static let noRoutes = LinkRouteLabel(tag: 7, name: "noRoutes", text: LocalizedStringResource("No routes yet."))
+    static let newRoute = LinkRouteLabel(tag: 8, name: "newRoute", text: LocalizedStringResource("New Route"))
+
+    static let all: [LinkRouteLabel] = [
+        enableRoute,
+        url,
+        openInSpace,
+        routeActions,
+        moveRouteUp,
+        moveRouteDown,
+        deleteRoute,
+        noRoutes,
+        newRoute
+    ]
+
+    static func named(_ name: String?) -> LinkRouteLabel? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: LinkRouteLabel, rhs: LinkRouteLabel) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let text: LocalizedStringResource
+
+        init(name: String, text: LocalizedStringResource) {
+            self.name = name
+            self.text = text
         }
     }
 }

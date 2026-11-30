@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a);
+export const fingerprint = Uint8Array.of(0x12, 0x1a, 0xac, 0x05, 0x71, 0x0f, 0xa4, 0x5a, 0x9f, 0x2a, 0xf9, 0x04, 0x38, 0x05, 0x18, 0x50, 0xa7, 0xc7, 0x5b, 0x30, 0xac, 0xd2, 0xa2, 0xa6, 0xcf, 0xca, 0xf4, 0x6a, 0x1a, 0xcc, 0xf1, 0xe7);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -967,6 +967,54 @@ export const ArchiveReason = Object.freeze({
     },
 });
 
+/** A member of the core's `ArtworkEditorLabel`. Its wire tag is its index in `all`. */
+export interface ArtworkEditorLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const ArtworkEditorLabel_Symbol: ArtworkEditorLabel = Object.freeze({ tag: 0, name: "symbol", text: "Symbol" });
+const ArtworkEditorLabel_ChooseSystemSymbol: ArtworkEditorLabel = Object.freeze({ tag: 1, name: "chooseSystemSymbol", text: "Choose SF Symbol" });
+const ArtworkEditorLabel_ChooseEmoji: ArtworkEditorLabel = Object.freeze({ tag: 2, name: "chooseEmoji", text: "Choose Emoji" });
+const ArtworkEditorLabel_BrowseSymbols: ArtworkEditorLabel = Object.freeze({ tag: 3, name: "browseSymbols", text: "Browse symbols" });
+const ArtworkEditorLabel_SystemSymbols: ArtworkEditorLabel = Object.freeze({ tag: 4, name: "systemSymbols", text: "SF Symbols" });
+const ArtworkEditorLabel_ChooseFirstEmoji: ArtworkEditorLabel = Object.freeze({ tag: 5, name: "chooseFirstEmoji", text: "Choose an emoji" });
+const ArtworkEditorLabel_ChangeEmoji: ArtworkEditorLabel = Object.freeze({ tag: 6, name: "changeEmoji", text: "Change emoji" });
+const ArtworkEditorLabel_SpaceIcon: ArtworkEditorLabel = Object.freeze({ tag: 7, name: "spaceIcon", text: "Space Icon" });
+const ArtworkEditorLabel_Source: ArtworkEditorLabel = Object.freeze({ tag: 8, name: "source", text: "Source" });
+const ArtworkEditorLabel_FindEmblem: ArtworkEditorLabel = Object.freeze({ tag: 9, name: "findEmblem", text: "Find an emblem" });
+const ArtworkEditorLabel_NoMatchingEmblems: ArtworkEditorLabel = Object.freeze({ tag: 10, name: "noMatchingEmblems", text: "No matching emblems. Try an SF Symbol or a monogram." });
+const ArtworkEditorLabel_ShowFewerEmblems: ArtworkEditorLabel = Object.freeze({ tag: 11, name: "showFewerEmblems", text: "Show fewer emblems" });
+const ArtworkEditorLabel_BrowseAllEmblems: ArtworkEditorLabel = Object.freeze({ tag: 12, name: "browseAllEmblems", text: "Browse all emblems (%lld)" });
+const ArtworkEditorLabel_Letters: ArtworkEditorLabel = Object.freeze({ tag: 13, name: "letters", text: "Letters" });
+const ArtworkEditorLabel_MonogramPrompt: ArtworkEditorLabel = Object.freeze({ tag: 14, name: "monogramPrompt", text: "One or two letters" });
+const ArtworkEditorLabel_LetterStyle: ArtworkEditorLabel = Object.freeze({ tag: 15, name: "letterStyle", text: "Letter style" });
+const ArtworkEditorLabel_Arrangement: ArtworkEditorLabel = Object.freeze({ tag: 16, name: "arrangement", text: "Arrangement" });
+export const ArtworkEditorLabel = Object.freeze({
+    symbol: ArtworkEditorLabel_Symbol,
+    chooseSystemSymbol: ArtworkEditorLabel_ChooseSystemSymbol,
+    chooseEmoji: ArtworkEditorLabel_ChooseEmoji,
+    browseSymbols: ArtworkEditorLabel_BrowseSymbols,
+    systemSymbols: ArtworkEditorLabel_SystemSymbols,
+    chooseFirstEmoji: ArtworkEditorLabel_ChooseFirstEmoji,
+    changeEmoji: ArtworkEditorLabel_ChangeEmoji,
+    spaceIcon: ArtworkEditorLabel_SpaceIcon,
+    source: ArtworkEditorLabel_Source,
+    findEmblem: ArtworkEditorLabel_FindEmblem,
+    noMatchingEmblems: ArtworkEditorLabel_NoMatchingEmblems,
+    showFewerEmblems: ArtworkEditorLabel_ShowFewerEmblems,
+    browseAllEmblems: ArtworkEditorLabel_BrowseAllEmblems,
+    letters: ArtworkEditorLabel_Letters,
+    monogramPrompt: ArtworkEditorLabel_MonogramPrompt,
+    letterStyle: ArtworkEditorLabel_LetterStyle,
+    arrangement: ArtworkEditorLabel_Arrangement,
+    all: [ArtworkEditorLabel_Symbol, ArtworkEditorLabel_ChooseSystemSymbol, ArtworkEditorLabel_ChooseEmoji, ArtworkEditorLabel_BrowseSymbols, ArtworkEditorLabel_SystemSymbols, ArtworkEditorLabel_ChooseFirstEmoji, ArtworkEditorLabel_ChangeEmoji, ArtworkEditorLabel_SpaceIcon, ArtworkEditorLabel_Source, ArtworkEditorLabel_FindEmblem, ArtworkEditorLabel_NoMatchingEmblems, ArtworkEditorLabel_ShowFewerEmblems, ArtworkEditorLabel_BrowseAllEmblems, ArtworkEditorLabel_Letters, ArtworkEditorLabel_MonogramPrompt, ArtworkEditorLabel_LetterStyle, ArtworkEditorLabel_Arrangement] as readonly ArtworkEditorLabel[],
+    named(name: string | null | undefined): ArtworkEditorLabel | undefined {
+        return ArtworkEditorLabel.all.find(member => member.name === name);
+    },
+});
+
 /** A member of the core's `AuthenticationMethod`. Its wire tag is its index in `all`. */
 export interface AuthenticationMethod {
     readonly tag: number;
@@ -1813,6 +1861,30 @@ export const CodeSetupRefusal = Object.freeze({
     all: [CodeSetupRefusal_NotASetup, CodeSetupRefusal_CounterBased, CodeSetupRefusal_UnsupportedAlgorithm, CodeSetupRefusal_SecretTooShort, CodeSetupRefusal_InvalidSecret, CodeSetupRefusal_InvalidDigits, CodeSetupRefusal_InvalidPeriod] as readonly CodeSetupRefusal[],
     named(name: string | null | undefined): CodeSetupRefusal | undefined {
         return CodeSetupRefusal.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `ColorEditorLabel`. Its wire tag is its index in `all`. */
+export interface ColorEditorLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const ColorEditorLabel_ColorNumber: ColorEditorLabel = Object.freeze({ tag: 0, name: "colorNumber", text: "Color %lld" });
+const ColorEditorLabel_Direction: ColorEditorLabel = Object.freeze({ tag: 1, name: "direction", text: "Direction" });
+const ColorEditorLabel_Degrees: ColorEditorLabel = Object.freeze({ tag: 2, name: "degrees", text: "%lld degrees" });
+const ColorEditorLabel_Brightness: ColorEditorLabel = Object.freeze({ tag: 3, name: "brightness", text: "Brightness" });
+const ColorEditorLabel_Texture: ColorEditorLabel = Object.freeze({ tag: 4, name: "texture", text: "Texture" });
+export const ColorEditorLabel = Object.freeze({
+    colorNumber: ColorEditorLabel_ColorNumber,
+    direction: ColorEditorLabel_Direction,
+    degrees: ColorEditorLabel_Degrees,
+    brightness: ColorEditorLabel_Brightness,
+    texture: ColorEditorLabel_Texture,
+    all: [ColorEditorLabel_ColorNumber, ColorEditorLabel_Direction, ColorEditorLabel_Degrees, ColorEditorLabel_Brightness, ColorEditorLabel_Texture] as readonly ColorEditorLabel[],
+    named(name: string | null | undefined): ColorEditorLabel | undefined {
+        return ColorEditorLabel.all.find(member => member.name === name);
     },
 });
 
@@ -5637,6 +5709,38 @@ export const LinkPeekModifier = Object.freeze({
     all: [LinkPeekModifier_Option, LinkPeekModifier_Command, LinkPeekModifier_Shift] as readonly LinkPeekModifier[],
     named(name: string | null | undefined): LinkPeekModifier | undefined {
         return LinkPeekModifier.all.find(member => member.name === name);
+    },
+});
+
+/** A member of the core's `LinkRouteLabel`. Its wire tag is its index in `all`. */
+export interface LinkRouteLabel {
+    readonly tag: number;
+    readonly name: string;
+    readonly text: string;
+}
+
+const LinkRouteLabel_EnableRoute: LinkRouteLabel = Object.freeze({ tag: 0, name: "enableRoute", text: "Enable route" });
+const LinkRouteLabel_Url: LinkRouteLabel = Object.freeze({ tag: 1, name: "url", text: "URL" });
+const LinkRouteLabel_OpenInSpace: LinkRouteLabel = Object.freeze({ tag: 2, name: "openInSpace", text: "Open in Space" });
+const LinkRouteLabel_RouteActions: LinkRouteLabel = Object.freeze({ tag: 3, name: "routeActions", text: "Route actions" });
+const LinkRouteLabel_MoveRouteUp: LinkRouteLabel = Object.freeze({ tag: 4, name: "moveRouteUp", text: "Move route up" });
+const LinkRouteLabel_MoveRouteDown: LinkRouteLabel = Object.freeze({ tag: 5, name: "moveRouteDown", text: "Move route down" });
+const LinkRouteLabel_DeleteRoute: LinkRouteLabel = Object.freeze({ tag: 6, name: "deleteRoute", text: "Delete route" });
+const LinkRouteLabel_NoRoutes: LinkRouteLabel = Object.freeze({ tag: 7, name: "noRoutes", text: "No routes yet." });
+const LinkRouteLabel_NewRoute: LinkRouteLabel = Object.freeze({ tag: 8, name: "newRoute", text: "New Route" });
+export const LinkRouteLabel = Object.freeze({
+    enableRoute: LinkRouteLabel_EnableRoute,
+    url: LinkRouteLabel_Url,
+    openInSpace: LinkRouteLabel_OpenInSpace,
+    routeActions: LinkRouteLabel_RouteActions,
+    moveRouteUp: LinkRouteLabel_MoveRouteUp,
+    moveRouteDown: LinkRouteLabel_MoveRouteDown,
+    deleteRoute: LinkRouteLabel_DeleteRoute,
+    noRoutes: LinkRouteLabel_NoRoutes,
+    newRoute: LinkRouteLabel_NewRoute,
+    all: [LinkRouteLabel_EnableRoute, LinkRouteLabel_Url, LinkRouteLabel_OpenInSpace, LinkRouteLabel_RouteActions, LinkRouteLabel_MoveRouteUp, LinkRouteLabel_MoveRouteDown, LinkRouteLabel_DeleteRoute, LinkRouteLabel_NoRoutes, LinkRouteLabel_NewRoute] as readonly LinkRouteLabel[],
+    named(name: string | null | undefined): LinkRouteLabel | undefined {
+        return LinkRouteLabel.all.find(member => member.name === name);
     },
 });
 
@@ -53523,6 +53627,13 @@ export function writeArchiveReason(writer: WireWriter, value: ArchiveReason): vo
     writer.writeEnum(value.tag);
 }
 
+export function readArtworkEditorLabel(reader: WireReader): ArtworkEditorLabel {
+    return ArtworkEditorLabel.all[reader.readEnum(ArtworkEditorLabel.all.length)]!;
+}
+export function writeArtworkEditorLabel(writer: WireWriter, value: ArtworkEditorLabel): void {
+    writer.writeEnum(value.tag);
+}
+
 export function readAuthenticationMethod(reader: WireReader): AuthenticationMethod {
     return AuthenticationMethod.all[reader.readEnum(AuthenticationMethod.all.length)]!;
 }
@@ -53660,6 +53771,13 @@ export function readCodeSetupRefusal(reader: WireReader): CodeSetupRefusal {
     return CodeSetupRefusal.all[reader.readEnum(CodeSetupRefusal.all.length)]!;
 }
 export function writeCodeSetupRefusal(writer: WireWriter, value: CodeSetupRefusal): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readColorEditorLabel(reader: WireReader): ColorEditorLabel {
+    return ColorEditorLabel.all[reader.readEnum(ColorEditorLabel.all.length)]!;
+}
+export function writeColorEditorLabel(writer: WireWriter, value: ColorEditorLabel): void {
     writer.writeEnum(value.tag);
 }
 
@@ -54283,6 +54401,13 @@ export function readLinkPeekModifier(reader: WireReader): LinkPeekModifier {
     return LinkPeekModifier.all[reader.readEnum(LinkPeekModifier.all.length)]!;
 }
 export function writeLinkPeekModifier(writer: WireWriter, value: LinkPeekModifier): void {
+    writer.writeEnum(value.tag);
+}
+
+export function readLinkRouteLabel(reader: WireReader): LinkRouteLabel {
+    return LinkRouteLabel.all[reader.readEnum(LinkRouteLabel.all.length)]!;
+}
+export function writeLinkRouteLabel(writer: WireWriter, value: LinkRouteLabel): void {
     writer.writeEnum(value.tag);
 }
 

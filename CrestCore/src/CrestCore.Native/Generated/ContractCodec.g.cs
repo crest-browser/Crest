@@ -14,7 +14,7 @@ namespace CrestCore.Native;
 public static class ContractCodec {
     /// <summary>SHA-256 of the canonical contract schema.</summary>
     public static ReadOnlySpan<byte> Fingerprint => [
-        0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a
+        0x12, 0x1a, 0xac, 0x05, 0x71, 0x0f, 0xa4, 0x5a, 0x9f, 0x2a, 0xf9, 0x04, 0x38, 0x05, 0x18, 0x50, 0xa7, 0xc7, 0x5b, 0x30, 0xac, 0xd2, 0xa2, 0xa6, 0xcf, 0xca, 0xf4, 0x6a, 0x1a, 0xcc, 0xf1, 0xe7
     ];
 
     /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>
@@ -35528,6 +35528,17 @@ public static class ContractCodec {
         writer.WriteEnum(TagOf(ArchiveReason.All, value));
     }
 
+    public static ArtworkEditorLabel ReadArtworkEditorLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ArtworkEditorLabel.All[reader.ReadEnum(ArtworkEditorLabel.All.Count)];
+    }
+
+    public static void WriteArtworkEditorLabel(WireWriter writer, ArtworkEditorLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(ArtworkEditorLabel.All, value));
+    }
+
     public static AuthenticationMethod ReadAuthenticationMethod(WireReader reader) {
         ArgumentNullException.ThrowIfNull(reader);
         return AuthenticationMethod.All[reader.ReadEnum(AuthenticationMethod.All.Count)];
@@ -35746,6 +35757,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(CodeSetupRefusal.All, value));
+    }
+
+    public static ColorEditorLabel ReadColorEditorLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return ColorEditorLabel.All[reader.ReadEnum(ColorEditorLabel.All.Count)];
+    }
+
+    public static void WriteColorEditorLabel(WireWriter writer, ColorEditorLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(ColorEditorLabel.All, value));
     }
 
     public static ContentBlockKind ReadContentBlockKind(WireReader reader) {
@@ -36725,6 +36747,17 @@ public static class ContractCodec {
         ArgumentNullException.ThrowIfNull(writer);
         ArgumentNullException.ThrowIfNull(value);
         writer.WriteEnum(TagOf(LinkPeekModifier.All, value));
+    }
+
+    public static LinkRouteLabel ReadLinkRouteLabel(WireReader reader) {
+        ArgumentNullException.ThrowIfNull(reader);
+        return LinkRouteLabel.All[reader.ReadEnum(LinkRouteLabel.All.Count)];
+    }
+
+    public static void WriteLinkRouteLabel(WireWriter writer, LinkRouteLabel value) {
+        ArgumentNullException.ThrowIfNull(writer);
+        ArgumentNullException.ThrowIfNull(value);
+        writer.WriteEnum(TagOf(LinkRouteLabel.All, value));
     }
 
     public static LinkRouteMatch ReadLinkRouteMatch(WireReader reader) {

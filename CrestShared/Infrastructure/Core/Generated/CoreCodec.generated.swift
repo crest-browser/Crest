@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0xeb, 0x9f, 0x62, 0x81, 0x00, 0x0d, 0x5d, 0xc3, 0x2f, 0x68, 0x3d, 0xcc, 0x35, 0x44, 0x70, 0xa6, 0x08, 0x79, 0x49, 0x82, 0xc4, 0x42, 0x48, 0xa3, 0x42, 0xb4, 0xea, 0xbd, 0x93, 0x8c, 0x90, 0x6a
+        0x12, 0x1a, 0xac, 0x05, 0x71, 0x0f, 0xa4, 0x5a, 0x9f, 0x2a, 0xf9, 0x04, 0x38, 0x05, 0x18, 0x50, 0xa7, 0xc7, 0x5b, 0x30, 0xac, 0xd2, 0xa2, 0xa6, 0xcf, 0xca, 0xf4, 0x6a, 0x1a, 0xcc, 0xf1, 0xe7
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -39841,6 +39841,20 @@ extension ArchiveReason {
     }
 }
 
+extension ArtworkEditorLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ArtworkEditorLabel \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
 extension AuthenticationMethod {
     init(from reader: inout WireReader) throws(WireError) {
         let tag = try reader.readEnum()
@@ -40112,6 +40126,20 @@ extension CodeSetupRefusal {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown CodeSetupRefusal \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension ColorEditorLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown ColorEditorLabel \(tag)")
         }
         self = Self.all[tag]
     }
@@ -41358,6 +41386,20 @@ extension LinkPeekModifier {
         let tag = try reader.readEnum()
         guard Self.all.indices.contains(tag) else {
             throw WireError.malformed("Unknown LinkPeekModifier \(tag)")
+        }
+        self = Self.all[tag]
+    }
+
+    func encode(into writer: inout WireWriter) {
+        writer.writeEnum(tag)
+    }
+}
+
+extension LinkRouteLabel {
+    init(from reader: inout WireReader) throws(WireError) {
+        let tag = try reader.readEnum()
+        guard Self.all.indices.contains(tag) else {
+            throw WireError.malformed("Unknown LinkRouteLabel \(tag)")
         }
         self = Self.all[tag]
     }
