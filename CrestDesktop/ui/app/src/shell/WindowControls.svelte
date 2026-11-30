@@ -1,12 +1,7 @@
-<script lang="ts" module>
-    import { WindowFrameState } from "./WindowFrameState";
-
-    /** Compatibility re-export for callers not yet moved to `WindowFrameState`. */
-    export const useWindowIsCornerless = WindowFrameState.isCornerless;
-</script>
-
 <script lang="ts">
     import type { ShellTransport } from "@crest/core-client";
+
+    import { WindowFrameState } from "./WindowFrameState";
 
     /**
      * The window's minimize, maximize and close buttons, which the interface

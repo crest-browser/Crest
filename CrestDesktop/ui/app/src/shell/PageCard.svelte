@@ -1,10 +1,3 @@
-<script lang="ts" module>
-    import { ShownPage } from "./ShownPage";
-
-    /** Compatibility re-export for callers not yet moved to `ShownPage`. */
-    export const focusShownPage = ShownPage.focus;
-</script>
-
 <script lang="ts">
     import { type Snippet, untrack } from "svelte";
 
