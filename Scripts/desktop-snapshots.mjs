@@ -5233,6 +5233,7 @@ class SceneCatalog {
             await this.waitForPromptSurface(page, review);
         };
         let consentId = null;
+        let copyDestination = null;
         return [
             new Scene("prompt-extension-review-downloading", ColorScheme.light, async (page) => {
                 await inSession(page, `fixture.storeInstall(session, page.id, ${JSON.stringify(extensionId)})`);
@@ -5318,12 +5319,13 @@ class SceneCatalog {
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the other Space's review canceled");
             }),
             new Scene("prompt-extension-review-copy-labels", ColorScheme.light, async (page) => {
-                await inSession(page, `(async () => {
+                copyDestination = await inSession(page, `(async () => {
                     const { core, workspaceId } = session;
                     const other = [...core.state.workspaces.get(workspaceId).spaces.values()].find((candidate) => candidate.id !== space.id);
                     await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
                         name: "Re\\u202Esearch", symbol: other.settings.symbol, accent: other.settings.accent });
                     await fixture.settingsInstall(session, space.id, "e".repeat(32));
+                    return { id: other.id, name: other.settings.name };
                 })()`);
                 await shown(page);
                 await page.evaluate(fixture("extensionDownloaded()"));
@@ -5337,6 +5339,13 @@ class SceneCatalog {
             new Scene("prompt-extension-review-copy-labels-canceled", ColorScheme.light, async (page) => {
                 await page.press(KeySpec.escape);
                 await page.waitForCondition(`!document.querySelector(${JSON.stringify(review)})`, 5000, "the copy review canceled");
+                await inSession(page, `(async () => {
+                    const { core, workspaceId } = session;
+                    const destination = ${JSON.stringify(copyDestination)};
+                    const other = core.state.space(workspaceId, destination.id);
+                    await core.send({ $kind: "SetSpaceIdentity", workspaceId, spaceId: other.id,
+                        name: destination.name, symbol: other.settings.symbol, accent: other.settings.accent });
+                })()`);
             }),
         ];
     }
