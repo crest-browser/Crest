@@ -1,5 +1,4 @@
 import {
-    type AnswerOfPageRequest,
     type EngineCommand,
     type ExtensionActionList,
     type ExtensionIconList,
@@ -7,7 +6,7 @@ import {
     ExtensionsListed,
     type InstalledExtension,
     type ListEngineExtensions,
-    type PageRequest,
+    PageRequestResponder,
     readPageRequest,
     WireReader,
     WireWriter,
@@ -22,29 +21,16 @@ import {
 } from "@crest/core-client";
 
 import type { DevEngine } from "./DevEngine";
-
-// #region Types
-
-type RegistryCommands = {
-    readonly [K in EngineCommand["$kind"]]?: (
-        command: Extract<EngineCommand, { $kind: K }>,
-        engine: RegisteredEngine,
-    ) => void;
-};
-
-type RegistryRequests = {
-    readonly [K in PageRequest["$kind"]]?: (
-        request: Extract<PageRequest, { $kind: K }>,
-    ) => AnswerOfPageRequest<Extract<PageRequest, { $kind: K }>>;
-};
-
-// #endregion
+import { ExtensionSnapshotCommands } from "./ExtensionSnapshotCommands";
 
 /** Supplies an offline extension registry to the development engine in snapshot sessions. */
-export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryCommands, RegistryRequests {
+export class ExtensionSnapshotFixture extends PageRequestResponder implements EngineBindingHandler {
     // #region Variables
 
     private readonly development: DevEngine;
+
+    /** Commands answered by this fixture's registry. */
+    private readonly commands: ExtensionSnapshotCommands;
     private readonly profiles: Map<string, readonly InstalledExtension[]>;
     private readonly installed: readonly InstalledExtension[];
     private readonly artwork: Uint8Array;
@@ -56,7 +42,9 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
 
     /** Exposes the fixture only when boot loads it for the snapshot harness. */
     public constructor(engine: DevEngine, address: URLSearchParams) {
+        super();
         this.development = engine;
+        this.commands = new ExtensionSnapshotCommands(this);
         this.profiles = new Map();
         this.populated = address.has("extensionSnapshotPopulated");
         this.artwork = Uint8Array.from(
@@ -95,10 +83,7 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
 
     /** Runs the fixture's command or forwards it to the development engine. */
     public run(command: EngineCommand, engine: RegisteredEngine): void {
-        const run = (this as RegistryCommands)[command.$kind] as
-            ((command: EngineCommand, engine: RegisteredEngine) => void) | undefined;
-        if (run) run.call(this, command, engine);
-        else this.development.run(command, engine);
+        if (!this.commands.respond(command, engine)) this.development.run(command, engine);
     }
 
     /** Replies to the fixture's direct page requests over the same page transport. */
@@ -112,13 +97,13 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
         return transport;
     }
 
+    /** Encodes the registry's response when it handles this page request. */
     private answer(bytes: Uint8Array): CoreReply | undefined {
         const request = readPageRequest(new WireReader(bytes));
-        const reply = (this as RegistryRequests)[request.$kind] as
-            ((request: PageRequest) => AnswerOfPageRequest<PageRequest>) | undefined;
-        if (!reply) return undefined;
+        const reply = this.respond(request);
+        if (reply === undefined) return undefined;
         const writer = new WireWriter();
-        writePageRequestAnswer(request, writer, reply.call(this, request));
+        writePageRequestAnswer(request, writer, reply);
         return { status: CoreStatus.ok, bytes: writer.toBytes() };
     }
 
@@ -132,7 +117,7 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
     }
 
     /** The registry answer for a profile, which the engine reports to the core. */
-    public ListEngineExtensions(command: ListEngineExtensions, engine: RegisteredEngine): void {
+    public listEngineExtensions(command: ListEngineExtensions, engine: RegisteredEngine): void {
         void engine.report(
             ExtensionsListed({ profileId: command.profileId, extensions: this.list(command.profileId) }),
         );
@@ -143,7 +128,7 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
     }
 
     /** Icons for the first two extensions of a profile. */
-    public ExtensionIcons(request: ExtensionIcons): ExtensionIconList {
+    public override extensionIcons(request: ExtensionIcons): ExtensionIconList {
         return {
             icons: this.list(request.profileId)
                 .slice(0, 2)
@@ -152,7 +137,7 @@ export class ExtensionSnapshotFixture implements EngineBindingHandler, RegistryC
     }
 
     /** The fixture page's extension actions. */
-    public PageExtensions(): ExtensionActionList {
+    public override pageExtensions(): ExtensionActionList {
         return {
             actions: this.populated
                 ? this.installed.slice(0, 2).map((item) => ({

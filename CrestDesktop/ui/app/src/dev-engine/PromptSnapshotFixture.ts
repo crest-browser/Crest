@@ -6,6 +6,7 @@ import {
     type CancelEngineDownload,
     type DownloadExtension,
     type EngineCommand,
+    EngineCommandResponder,
     type EngineDownload,
     EngineDownloadChanged,
     EngineDownloadDestinationRequested,
@@ -86,7 +87,10 @@ interface FixtureDownload {
 // #endregion
 
 /** Emits offline engine events and observes settlements for the desktop snapshot harness. */
-export class PromptSnapshotFixture implements EngineBindingHandler {
+export class PromptSnapshotFixture
+    extends EngineCommandResponder<void, boolean | void>
+    implements EngineBindingHandler
+{
     // #region Variables
 
     private readonly development: DevEngine;
@@ -111,6 +115,7 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     // #region Constructors
 
     private constructor(development: DevEngine) {
+        super();
         this.development = development;
         this.engine = undefined;
         this.authentication = new Map();
@@ -135,73 +140,59 @@ export class PromptSnapshotFixture implements EngineBindingHandler {
     /** Runs the usual development command and observes the prompt settlements. */
     public run(command: EngineCommand, engine: RegisteredEngine): void {
         this.engine = engine;
-        const observer = this[
-            command.$kind as keyof Pick<
-                this,
-                | "SettleAuthentication"
-                | "SettleScriptDialog"
-                | "SettlePermission"
-                | "SettleDownloadDestination"
-                | "ApproveEngineDownload"
-                | "CancelEngineDownload"
-                | "DownloadExtension"
-                | "InstallExtensionPackage"
-                | "SettleExtensionInstall"
-            >
-        ] as ((answer: EngineCommand) => boolean | undefined) | undefined;
         // An install's download and package go to the fixture, which moves them on as a scene asks.
-        if (observer?.call(this, command) === true) return;
+        if (this.respond(command) === true) return;
         this.development.run(command, engine);
     }
 
     /** Counts the engine's sign-in replies without retaining either credential field. */
-    public SettleAuthentication(command: SettleAuthentication): void {
+    public override settleAuthentication(command: SettleAuthentication): void {
         const count = (this.authentication.get(command.promptId)?.count ?? 0) + 1;
         this.authentication.set(command.promptId, { count, submitted: command.credential !== null });
     }
 
     /** Counts the engine's script replies and records whether the dialog was accepted. */
-    public SettleScriptDialog(command: SettleScriptDialog): void {
+    public override settleScriptDialog(command: SettleScriptDialog): void {
         const count = (this.scripts.get(command.promptId)?.count ?? 0) + 1;
         this.scripts.set(command.promptId, { count, accepted: command.accepted });
     }
 
     /** Counts the engine's permission replies and records what each granted and remembered. */
-    public SettlePermission(command: SettlePermission): void {
+    public override settlePermission(command: SettlePermission): void {
         const count = (this.permissions.get(command.promptId)?.count ?? 0) + 1;
         this.permissions.set(command.promptId, { count, grants: command.grants, remembers: command.remembers });
     }
 
     /** Counts the engine's destination replies without retaining the path. */
-    public SettleDownloadDestination(command: SettleDownloadDestination): void {
+    public override settleDownloadDestination(command: SettleDownloadDestination): void {
         this.destinations.set(command.promptId, (this.destinations.get(command.promptId) ?? 0) + 1);
     }
 
     /** Counts the core's approvals of a download the engine warned about. */
-    public ApproveEngineDownload(command: ApproveEngineDownload): void {
+    public override approveEngineDownload(command: ApproveEngineDownload): void {
         const download = this.downloads.get(command.downloadId);
         if (download) download.approvals += 1;
     }
 
     /** Counts the core's cancellations of a fixture download. */
-    public CancelEngineDownload(command: CancelEngineDownload): void {
+    public override cancelEngineDownload(command: CancelEngineDownload): void {
         const download = this.downloads.get(command.downloadId);
         if (download) download.cancellations += 1;
     }
 
     /** Holds the install's download, which the fixture reports arriving when a scene asks. */
-    public DownloadExtension(command: DownloadExtension): boolean {
+    public override downloadExtension(command: DownloadExtension): boolean {
         this.install = { installId: command.installId, profileId: command.profileId, extensionId: command.extensionId };
         return true;
     }
 
     /** Holds the install's package going in, which the fixture reports done when a scene asks. */
-    public InstallExtensionPackage(command: InstallExtensionPackage): boolean {
+    public override installExtensionPackage(command: InstallExtensionPackage): boolean {
         return command.installId === this.install?.installId;
     }
 
     /** Counts the engine's consent replies and records what each chose. */
-    public SettleExtensionInstall(command: SettleExtensionInstall): void {
+    public override settleExtensionInstall(command: SettleExtensionInstall): void {
         const count = (this.consents.get(command.promptId)?.count ?? 0) + 1;
         this.consents.set(command.promptId, {
             count,
