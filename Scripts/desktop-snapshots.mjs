@@ -5211,6 +5211,19 @@ class SceneCatalog {
                     throw new Error("The overtaken scheduled check replaced the person's newer answer.");
                 await noInstall(page);
             }),
+            new Scene("update-feed-unreadable-version", ColorScheme.light, async (page) => {
+                // A release showing a version the gate cannot read is never offered, however great its build.
+                await check(page, feed([item({ version: "0.11.99-beta", build: "1099" })]), "Crest Is Up to Date");
+                await noInstall(page);
+            }),
+            new Scene("update-recheck-refused", ColorScheme.light, async (page) => {
+                // When the build read just before the install is no longer older, the shell is asked for nothing.
+                await check(page, feed([item({ version: "0.11.95", build: "1095" })]), "Update Available");
+                await tell(page, `reinstalled("0.11.95", 1095)`);
+                await press(page, "Download and Install");
+                await step(page, "Crest Is Up to Date");
+                await noInstall(page);
+            }),
         ];
     }
 
