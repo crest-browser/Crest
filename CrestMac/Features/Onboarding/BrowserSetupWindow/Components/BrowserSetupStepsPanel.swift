@@ -77,7 +77,7 @@ struct BrowserSetupStepsPanel: View {
         return VStack(spacing: 0) {
             header
             BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in
-                place?.visit(with: pages)
+                place?.drawn(by: pages)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             footer

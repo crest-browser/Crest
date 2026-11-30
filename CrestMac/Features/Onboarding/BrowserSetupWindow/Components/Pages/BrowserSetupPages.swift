@@ -1,54 +1,59 @@
 import SwiftUI
 
 /// Draws the Mac page for each place and step the core publishes.
-struct BrowserSetupPages: SetupPlaceVisitor, SetupWalkStepVisitor {
+@MainActor
+struct BrowserSetupPages {
     // MARK: - Variables
 
     let flow: BrowserOnboardingFlow
     @Binding var shownSpaceID: UUID?
     let openSpace: (UUID) -> Void
+}
 
+extension BrowserSetupPages: SetupPlaceDrawing {
     // MARK: - Actions - Drawing places
 
-    func setupWelcomePlace(_ value: SetupWelcomePlace) -> AnyView {
-        AnyView(EmptyView())
+    func welcome(_ place: SetupWelcomePlace) -> EmptyView {
+        EmptyView()
     }
 
-    func setupStepPlace(_ value: SetupStepPlace) -> AnyView {
-        value.step.visit(with: self)
+    func step(_ place: SetupStepPlace) -> some View {
+        place.step.visit(
+            with: BrowserSetupStepPage.Drawing(bring: bring, yourSpace: yourSpace, spaces: spaces, home: home))
     }
 
-    func setupSpacePlace(_ value: SetupSpacePlace) -> AnyView {
-        AnyView(spacePage(value.spaceID))
+    func space(_ place: SetupSpacePlace) -> some View {
+        spacePage(place.spaceID)
     }
 
-    func setupSourcePlace(_ value: SetupSourcePlace) -> AnyView {
-        AnyView(BrowserSetupSourcePage(flow: flow, shownSpaceID: $shownSpaceID))
+    func source(_ place: SetupSourcePlace) -> some View {
+        BrowserSetupSourcePage(flow: flow, shownSpaceID: $shownSpaceID)
     }
 
     // MARK: - Actions - Drawing steps
 
-    func bring() -> AnyView {
-        AnyView(BrowserSetupBringPage(flow: flow))
+    private func bring() -> BrowserSetupBringPage {
+        BrowserSetupBringPage(flow: flow)
     }
 
-    func yourSpace() -> AnyView {
-        guard let spaceID = flow.manualSetup.spaces.first?.spaceID else { return AnyView(EmptyView()) }
-        return AnyView(spacePage(spaceID, title: SetupWalkStep.yourSpace.title))
+    @ViewBuilder
+    private func yourSpace() -> some View {
+        if let spaceID = flow.manualSetup.spaces.first?.spaceID {
+            spacePage(spaceID, title: SetupWalkStep.yourSpace.title)
+        }
     }
 
-    func spaces() -> AnyView {
-        AnyView(
-            BrowserSetupSpacesPage(
-                preview: flow.setupPreview, setup: flow.manualSetup, incomingSpaceIDs: flow.incomingSpaceIDs,
-                open: openSpace))
+    private func spaces() -> BrowserSetupSpacesPage {
+        BrowserSetupSpacesPage(
+            preview: flow.setupPreview, setup: flow.manualSetup, incomingSpaceIDs: flow.incomingSpaceIDs,
+            open: openSpace)
     }
 
-    func home() -> AnyView {
-        AnyView(BrowserSetupHomePage(core: flow.manualSetup.core))
+    private func home() -> BrowserSetupHomePage {
+        BrowserSetupHomePage(core: flow.manualSetup.core)
     }
 
-    private func spacePage(_ spaceID: UUID, title: LocalizedStringResource? = nil) -> some View {
+    private func spacePage(_ spaceID: UUID, title: LocalizedStringResource? = nil) -> BrowserSetupSpacePage {
         BrowserSetupSpacePage(
             editor: BrowserSetupSpaceEditor(flow: flow, spaceID: spaceID), spaceID: spaceID,
             title: title)

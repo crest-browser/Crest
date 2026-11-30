@@ -207,7 +207,7 @@ struct MobileSetupSteps: View {
             openSpace: openSpacePage, previewSpace: previewSpace, prepareCrest: prepareCrest)
         return ZStack {
             BrowserSetupPageStack(place: state.place, cameBack: state.cameBack) { place in
-                place?.visit(with: pages)
+                place?.drawn(by: pages)
             }
             .contentMargins(.top, MobileSetupStepsMetrics.headerBand, for: .scrollContent)
             .contentMargins(.bottom, MobileSetupStepsMetrics.footerBand + bottomInset, for: .scrollContent)
