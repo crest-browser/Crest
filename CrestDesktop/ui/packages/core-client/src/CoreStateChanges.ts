@@ -5,6 +5,7 @@ import {
     type ArchivedTabState,
     type AuthenticationAsked,
     type Change,
+    type ChangePerformer,
     type DataDeleted,
     type DeviceAppearanceChanged,
     type DownloadApprovalAsked,
@@ -24,6 +25,7 @@ import {
     type PageChanged,
     type PageOpened,
     type PageRemoved,
+    performChange,
     type PermissionAsked,
     type PlatformActionRequested,
     type PromptSettled,
@@ -57,25 +59,12 @@ import {
 
 import type { CoreState } from "./CoreState";
 
-// #region Types
-
-type ChangeOf<K extends Change["$kind"]> = Extract<Change, { $kind: K }>;
-
-/**
- * One method for every change the core publishes, named as the change, so a
- * change the core gains does not compile until `CoreStateChanges` says what it
- * does with it, as Swift's generated `Change.apply(to:)` requires of its cases.
- */
-type ChangeAnswers = { readonly [K in Change["$kind"]]: (change: ChangeOf<K>) => void };
-
-// #endregion
-
 /**
  * Applies each core `Change` to its owning `CoreState` read model. Every
  * member of `Change` is implemented as a method so new contract changes are
- * enforced at compile time with zero runtime switch or closure table.
+ * enforced at compile time.
  */
-export class CoreStateChanges implements ChangeAnswers {
+export class CoreStateChanges implements ChangePerformer {
     // #region Variables
 
     private readonly state: CoreState;
@@ -95,16 +84,15 @@ export class CoreStateChanges implements ChangeAnswers {
 
     /** Applies every published change in `changes` to the read model in order. */
     public applyBatch(changes: readonly Change[]): void {
-        const table = this as unknown as Record<Change["$kind"], (change: Change) => void>;
         for (let index = 0; index < changes.length; index++) {
             const change = changes[index];
-            if (change !== undefined) table[change.$kind](change);
+            if (change !== undefined) performChange(change, this, undefined);
         }
     }
 
     /** Applies a single published `change` to the read model. */
     public apply(change: Change): void {
-        (this as unknown as Record<Change["$kind"], (change: Change) => void>)[change.$kind](change);
+        performChange(change, this, undefined);
     }
 
     /**
@@ -143,17 +131,17 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Workspaces and Spaces
 
     /** Records an opened workspace session. */
-    public WorkspaceOpened(change: WorkspaceOpened): void {
+    public workspaceOpened(change: WorkspaceOpened): void {
         this.state.openSession(change.workspaceId, change.kind, change.session);
     }
 
     /** Removes a closed workspace from the read model. */
-    public WorkspaceClosed(change: WorkspaceClosed): void {
+    public workspaceClosed(change: WorkspaceClosed): void {
         this.state.workspaces.delete(change.workspaceId);
     }
 
     /** Updates a workspace's default Space and in-flight Space deletions. */
-    public WorkspaceChanged(change: WorkspaceChanged): void {
+    public workspaceChanged(change: WorkspaceChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) {
             this.state.workspaces.set(change.workspaceId, {
@@ -165,7 +153,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Applies added, removed, and reordered Spaces within a workspace. */
-    public SpacesChanged(change: SpacesChanged): void {
+    public spacesChanged(change: SpacesChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (!workspace) return;
         const spaces = new Map(workspace.spaces);
@@ -178,7 +166,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Replaces a Space's settings snapshot. */
-    public SpaceSettingsChanged(change: SpaceSettingsChanged): void {
+    public spaceSettingsChanged(change: SpaceSettingsChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             settings: change.settings,
@@ -186,7 +174,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Reconciles a Space's tabs against updated, removed, and reordered entries. */
-    public TabsChanged(change: TabsChanged): void {
+    public tabsChanged(change: TabsChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             tabs: this.reconcile<TabState>(space.tabs, change.updated, change.removed, change.order),
@@ -194,7 +182,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Reconciles a Space's folders against updated, removed, and reordered entries. */
-    public FoldersChanged(change: FoldersChanged): void {
+    public foldersChanged(change: FoldersChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             folders: this.reconcile<FolderState>(space.folders, change.updated, change.removed, change.order),
@@ -205,7 +193,7 @@ export class CoreStateChanges implements ChangeAnswers {
      * Replaces each updated sidebar list (section top level or folder inside),
      * drops lists belonging to removed folders, and leaves every other list untouched.
      */
-    public SidebarChanged(change: SidebarChanged): void {
+    public sidebarChanged(change: SidebarChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => {
             const key = (list: SidebarList): string => `${list.section.name}|${list.folderId ?? ""}`;
             const removed = new Set(change.removedFolderIds);
@@ -220,7 +208,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Replaces a Space's split groups. */
-    public SplitGroupsChanged(change: SplitGroupsChanged): void {
+    public splitGroupsChanged(change: SplitGroupsChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             splitGroups: change.groups as readonly SplitGroupState[],
@@ -228,7 +216,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Reconciles a Space's archived tabs, replacing entries in place or appending new ones. */
-    public ArchiveChanged(change: ArchiveChanged): void {
+    public archiveChanged(change: ArchiveChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             archivedTabs: this.reconcile<ArchivedTabState>(
@@ -242,7 +230,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Reconciles a Space's history, placing newly recorded entries first. */
-    public HistoryChanged(change: HistoryChanged): void {
+    public historyChanged(change: HistoryChanged): void {
         this.state.replaceSpace(change.workspaceId, change.spaceId, (space) => ({
             ...space,
             history: this.reconcile<HistoryEntryState>(
@@ -257,7 +245,7 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Records a Space's latest lock and authentication status. */
-    public SpaceLockChanged(change: SpaceLockChanged): void {
+    public spaceLockChanged(change: SpaceLockChanged): void {
         this.state.spaceAccess.set(change.spaceId, change);
     }
 
@@ -266,42 +254,42 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Windows and Pages
 
     /** Replaces a window's state snapshot. */
-    public WindowChanged(change: WindowChanged): void {
+    public windowChanged(change: WindowChanged): void {
         this.state.windows.set(change.window.id, change.window);
     }
 
     /** Removes a closed window from the read model. */
-    public WindowClosed(change: WindowClosed): void {
+    public windowClosed(change: WindowClosed): void {
         this.state.windows.delete(change.windowId);
     }
 
     /** Records a newly opened page. */
-    public PageOpened(change: PageOpened): void {
+    public pageOpened(change: PageOpened): void {
         this.state.pages.set(change.page.id, change.page);
     }
 
     /** Replaces a page's state snapshot. */
-    public PageChanged(change: PageChanged): void {
+    public pageChanged(change: PageChanged): void {
         this.state.pages.set(change.page.id, change.page);
     }
 
     /** Removes a closed page from the read model. */
-    public PageRemoved(change: PageRemoved): void {
+    public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
     }
 
     /** Records a transient page closed by its page or engine. */
-    public TransientPageClosed(change: TransientPageClosed): void {
+    public transientPageClosed(change: TransientPageClosed): void {
         this.state.closedTransientPages.add(change.pageId);
     }
 
     /** Records a transient page promoted to a tab. */
-    public TransientPagePromoted(change: TransientPagePromoted): void {
+    public transientPagePromoted(change: TransientPagePromoted): void {
         this.state.promotedTransientPages.set(change.pageId, change);
     }
 
     /** Queues a window platform action to run once the current batch finishes applying. */
-    public PlatformActionRequested(change: PlatformActionRequested): void {
+    public platformActionRequested(change: PlatformActionRequested): void {
         this.state.platformActions.request(change);
     }
 
@@ -310,29 +298,29 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Prompts and Downloads
 
     /** Records a pending JavaScript dialog prompt. */
-    public ScriptDialogAsked(change: ScriptDialogAsked): void {
+    public scriptDialogAsked(change: ScriptDialogAsked): void {
         this.state.prompts.set(change.promptId, change);
     }
 
     /** Records a pending HTTP authentication prompt. */
-    public AuthenticationAsked(change: AuthenticationAsked): void {
+    public authenticationAsked(change: AuthenticationAsked): void {
         this.state.prompts.set(change.promptId, change);
     }
 
     /** Records a pending site permission prompt. */
-    public PermissionAsked(change: PermissionAsked): void {
+    public permissionAsked(change: PermissionAsked): void {
         this.state.prompts.set(change.promptId, change);
     }
 
     /** Clears a settled page or download prompt. */
-    public PromptSettled(change: PromptSettled): void {
+    public promptSettled(change: PromptSettled): void {
         this.state.prompts.delete(change.promptId);
         this.state.downloadApprovalPrompts.delete(change.promptId);
         this.state.downloadDestinationPrompts.delete(change.promptId);
     }
 
     /** Inserts or replaces a download in the core's ordered list. */
-    public DownloadUpdated(change: DownloadUpdated): void {
+    public downloadUpdated(change: DownloadUpdated): void {
         const index = this.state.downloads.findIndex((download) => download.id === change.download.id);
         const downloads = [...this.state.downloads];
         if (index >= 0) downloads[index] = change.download;
@@ -341,18 +329,18 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Removes finished or cleared downloads by identifier. */
-    public DownloadsRemoved(change: DownloadsRemoved): void {
+    public downloadsRemoved(change: DownloadsRemoved): void {
         const removed = new Set(change.downloadIds);
         this.state.downloads = this.state.downloads.filter((download) => !removed.has(download.id));
     }
 
     /** Records a pending risky-download approval prompt. */
-    public DownloadApprovalAsked(change: DownloadApprovalAsked): void {
+    public downloadApprovalAsked(change: DownloadApprovalAsked): void {
         this.state.downloadApprovalPrompts.set(change.promptId, change);
     }
 
     /** Records a pending download destination prompt. */
-    public DownloadDestinationAsked(change: DownloadDestinationAsked): void {
+    public downloadDestinationAsked(change: DownloadDestinationAsked): void {
         this.state.downloadDestinationPrompts.set(change.promptId, change);
     }
 
@@ -361,38 +349,38 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Preferences, Privacy and Extensions
 
     /** Replaces the registered engine roster. */
-    public EnginesChanged(change: EnginesChanged): void {
+    public enginesChanged(change: EnginesChanged): void {
         this.state.engines = change.roster;
     }
 
     /** Replaces the device's keyboard shortcuts snapshot. */
-    public ShortcutsChanged(change: ShortcutsChanged): void {
+    public shortcutsChanged(change: ShortcutsChanged): void {
         this.state.shortcuts = change;
     }
 
     /** Replaces the search catalog and Space defaults snapshot. */
-    public SearchCatalogChanged(change: SearchCatalogChanged): void {
+    public searchCatalogChanged(change: SearchCatalogChanged): void {
         this.state.search = change;
     }
 
     /** Replaces a Space's saved site permissions and advances the permission revision. */
-    public SitePermissionsChanged(change: SitePermissionsChanged): void {
+    public sitePermissionsChanged(change: SitePermissionsChanged): void {
         this.state.sitePermissionRevision++;
         this.state.sitePermissions.set(change.spaceId, change.records);
     }
 
     /** Records the completion of a website-data deletion request. */
-    public DataDeleted(change: DataDeleted): void {
+    public dataDeleted(change: DataDeleted): void {
         this.state.endDeletion(change.requestId, change.deleted);
     }
 
     /** Stores the sites found by a website-data read request. */
-    public WebsiteDataRead(change: WebsiteDataRead): void {
+    public websiteDataRead(change: WebsiteDataRead): void {
         this.state.websiteDataReads.set(change.requestId, change);
     }
 
     /** Updates a workspace's app preferences, falling back to defaults when unset. */
-    public AppPreferencesChanged(change: AppPreferencesChanged): void {
+    public appPreferencesChanged(change: AppPreferencesChanged): void {
         const workspace = this.state.workspaces.get(change.workspaceId);
         if (workspace) {
             this.state.workspaces.set(change.workspaceId, {
@@ -403,12 +391,12 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Records a pending extension install prompt. */
-    public ExtensionInstallAsked(change: ExtensionInstallAsked): void {
+    public extensionInstallAsked(change: ExtensionInstallAsked): void {
         this.state.extensionPrompts.set(change.promptId, change);
     }
 
     /** Records an extension install's stage and clears its prompts once ended. */
-    public ExtensionInstallChanged(change: ExtensionInstallChanged): void {
+    public extensionInstallChanged(change: ExtensionInstallChanged): void {
         this.state.extensionInstalls.set(change.install.installId, change.install);
         // An install that ended asks nothing more.
         if (change.install.stage.hasEnded) {
@@ -419,27 +407,27 @@ export class CoreStateChanges implements ChangeAnswers {
     }
 
     /** Replaces the ad-blocking filter lists snapshot. */
-    public FilterListsChanged(change: FilterListsChanged): void {
+    public filterListsChanged(change: FilterListsChanged): void {
         this.state.filterLists = change.lists;
     }
 
     /** Replaces the installed extensions list for a profile. */
-    public InstalledExtensionsChanged(change: InstalledExtensionsChanged): void {
+    public installedExtensionsChanged(change: InstalledExtensionsChanged): void {
         this.state.installedExtensions.set(change.profileId, change.extensions);
     }
 
     /** Replaces the device's link opening preferences. */
-    public LinkPreferencesChanged(change: LinkPreferencesChanged): void {
+    public linkPreferencesChanged(change: LinkPreferencesChanged): void {
         this.state.links = change.preferences;
     }
 
     /** Replaces the device's appearance preferences. */
-    public DeviceAppearanceChanged(change: DeviceAppearanceChanged): void {
+    public deviceAppearanceChanged(change: DeviceAppearanceChanged): void {
         this.state.appearance = change.appearance;
     }
 
     /** Replaces the list of sites with ad blocking turned off. */
-    public SiteContentBlockingChanged(change: SiteContentBlockingChanged): void {
+    public siteContentBlockingChanged(change: SiteContentBlockingChanged): void {
         this.state.blockingSites = change.sites;
     }
 
@@ -448,22 +436,22 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Setup
 
     /** Records whether this device has completed first-run setup. */
-    public SetupCompletedChanged(change: SetupCompletedChanged): void {
+    public setupCompletedChanged(change: SetupCompletedChanged): void {
         this.state.setupCompleted = change.completed;
     }
 
     /** Replaces the in-progress setup draft. */
-    public SetupDraftChanged(change: SetupDraftChanged): void {
+    public setupDraftChanged(change: SetupDraftChanged): void {
         this.state.setupDraft = change.draft;
     }
 
     /** Records the finished setup event and its Getting Started Space. */
-    public SetupFinished(change: SetupFinished): void {
+    public setupFinished(change: SetupFinished): void {
         this.state.setupFinished = change;
     }
 
     /** Replaces the active setup flow state. */
-    public SetupFlowChanged(change: SetupFlowChanged): void {
+    public setupFlowChanged(change: SetupFlowChanged): void {
         this.state.setupFlow = change.flow;
     }
 
@@ -472,46 +460,46 @@ export class CoreStateChanges implements ChangeAnswers {
     // #region Actions - Unread
 
     /** Changes read only by prompts, unbuilt desktop features, or platform services. */
-    public AgentPreferencesChanged(): void {}
-    public AgentSessionsChanged(): void {}
-    public CloseReady(): void {}
-    public CloudMergeBegan(): void {}
-    public CloudSyncAdvanced(): void {}
-    public CloudTransportChanged(): void {}
-    public ContentRuleListsChanged(): void {}
+    public agentPreferencesChanged(): void {}
+    public agentSessionsChanged(): void {}
+    public closeReady(): void {}
+    public cloudMergeBegan(): void {}
+    public cloudSyncAdvanced(): void {}
+    public cloudTransportChanged(): void {}
+    public contentRuleListsChanged(): void {}
     /** The device's download preferences, not yet offered in the desktop window. */
-    public DownloadPreferencesChanged(): void {}
-    public DownloadStarted(): void {}
-    public EnginePreferencesChanged(): void {}
-    public NavigationRecorded(): void {}
-    public OfferedPageAdopted(): void {}
-    public OfferedWindowAdopted(): void {}
+    public downloadPreferencesChanged(): void {}
+    public downloadStarted(): void {}
+    public enginePreferencesChanged(): void {}
+    public navigationRecorded(): void {}
+    public offeredPageAdopted(): void {}
+    public offeredWindowAdopted(): void {}
     /** The device's page zoom preferences, not yet offered in the desktop window. */
-    public PagePreferencesChanged(): void {}
-    public PageRehosted(): void {}
-    public PageUnloaded(): void {}
-    public QuitWithDownloadsAsked(): void {}
+    public pagePreferencesChanged(): void {}
+    public pageRehosted(): void {}
+    public pageUnloaded(): void {}
+    public quitWithDownloadsAsked(): void {}
     /** The Mac opens What's New on crestbrowser.com; Windows has no release page yet. */
-    public ReleaseNotesDue(): void {}
-    public Saved(): void {}
-    public SessionAdopted(): void {}
+    public releaseNotesDue(): void {}
+    public saved(): void {}
+    public sessionAdopted(): void {}
     /** The Windows interface does not offer Site Control top actions yet. */
-    public SiteControlTopActionsChanged(): void {}
+    public siteControlTopActionsChanged(): void {}
     /** Per-site zoom changes hold no read-model state on Windows yet. */
-    public SiteZoomChanged(): void {}
-    public StorageFailed(): void {}
-    public SyncJournalChanged(): void {}
-    public SyncRecordsSkipped(): void {}
-    public SyncStagingFailed(): void {}
-    public TabCopied(): void {}
-    public TabFaviconAssigned(): void {}
-    public TabPagePutAway(): void {}
-    public TabSavedImageChanged(): void {}
-    public TabsImported(): void {}
+    public siteZoomChanged(): void {}
+    public storageFailed(): void {}
+    public syncJournalChanged(): void {}
+    public syncRecordsSkipped(): void {}
+    public syncStagingFailed(): void {}
+    public tabCopied(): void {}
+    public tabFaviconAssigned(): void {}
+    public tabPagePutAway(): void {}
+    public tabSavedImageChanged(): void {}
+    public tabsImported(): void {}
     /** Tab reveal events hold no read-model state on Windows yet. */
-    public TabsOpened(): void {}
-    public WindowBroughtForward(): void {}
-    public WindowRecordsAdopted(): void {}
+    public tabsOpened(): void {}
+    public windowBroughtForward(): void {}
+    public windowRecordsAdopted(): void {}
 
     // #endregion
 }
