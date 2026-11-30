@@ -472,8 +472,8 @@ enum SidebarReads {
         if isSavedTabsExpanded, !context.capabilities.reservesReorderSectionZones {
             _ = sidebar.section(.saved).holdsTabRows
         }
-        if context.isCurrentAndUnlocked, sidebar.section(.current).tabCount > 0 {
-            _ = context.window.cards(in: context.space.id)?.canClearOthers
+        if context.isCurrentAndUnlocked, sidebar.section(.current).hasTabs {
+            _ = context.window.canClearOthers(in: context.space.id)
         }
     }
 }

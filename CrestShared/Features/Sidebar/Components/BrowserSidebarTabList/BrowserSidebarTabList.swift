@@ -42,13 +42,13 @@ private struct BrowserCurrentTabsSeam: View {
 
     var body: some View {
         let sidebar = context.space.sidebar
-        let canClearAll = context.isCurrentAndUnlocked && sidebar.section(.current).tabCount > 0
+        let canClearAll = context.isCurrentAndUnlocked && sidebar.section(.current).hasTabs
         BrowserCurrentTabsDivider(
             capabilities: context.capabilities,
             hasSavedTabsEndBand: isSavedTabsExpanded
                 && (context.capabilities.reservesReorderSectionZones || !sidebar.section(.saved).holdsTabRows),
             showsClearAction: showsClearAction,
-            canClearOthers: canClearAll && (context.window.cards(in: context.space.id)?.canClearOthers ?? true),
+            canClearOthers: canClearAll && context.window.canClearOthers(in: context.space.id),
             canClearAll: canClearAll,
             clearOthers: { _ = context.tabActions.clearCurrentTabs(keepingShownTab: true) },
             clearAll: { _ = context.tabActions.clearCurrentTabs(keepingShownTab: false) },
