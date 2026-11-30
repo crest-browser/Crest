@@ -93,6 +93,10 @@ public sealed record RefreshPageIcon(Guid PageId) : PageRequest<bool>;
 /// `BypassesCache`.
 public sealed record ReloadPage(Guid PageId, bool BypassesCache) : PageRequest<bool>;
 
+/// Undoes a pinch zoom on the page's view, which `ZoomPage` leaves alone.
+/// True when the page was pinched and now shows at its zoom again.
+public sealed record ResetPageScale(Guid PageId) : PageRequest<bool>;
+
 /// Allows or blocks `Permission` for the site the page shows, as Crest's record
 /// decided, or clears the site's own setting so the engine's default applies.
 public sealed record SetSitePermission(Guid PageId, SitePermission Permission, bool? Allowed) : PageRequest<bool>;
@@ -176,10 +180,11 @@ public sealed record RefreshStoreListing(Guid PageId) : PageRequest<bool>;
 /// identity Crest issued for the document the page shows now.
 public sealed record ActivateMediaSession(Guid PageId, string Document) : PageRequest<bool>;
 
-/// Moves the video the page is playing, or last played before it left the
-/// screen, into Picture in Picture. False when it has none to move or one is
-/// already there.
-public sealed record EnterPictureInPicture(Guid PageId) : PageRequest<bool>;
+/// Moves the video the page is playing into Picture in Picture, never a paused
+/// one or one the page does not allow there: the video playing with sound, or,
+/// when `IncludesMuted`, a playing video without sound if none plays with it.
+/// False when it has none to move or one is already there.
+public sealed record EnterPictureInPicture(Guid PageId, bool IncludesMuted) : PageRequest<bool>;
 
 /// Mutes or unmutes the page while its media session is still `Document`'s.
 public sealed record MuteMediaSession(Guid PageId, string Document, bool Muted) : PageRequest<bool>;

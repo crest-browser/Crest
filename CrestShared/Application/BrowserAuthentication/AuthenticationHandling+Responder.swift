@@ -7,6 +7,7 @@ extension AuthenticationHandling {
         case .performDefaultHandling: responder.performDefaultHandling()
         case .cancel: responder.cancelChallenge()
         case .promptForCredentials: responder.promptForCredentials()
+        case .tryNextScheme: responder.tryNextScheme()
         }
     }
 }

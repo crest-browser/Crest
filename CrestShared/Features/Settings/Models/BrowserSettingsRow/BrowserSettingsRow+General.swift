@@ -13,6 +13,8 @@ extension BrowserSettingsRow {
         name: "pictureInPictureOnAppSwitch", title: "When switching apps")
     static let pictureInPictureOnDesktopSwitch = BrowserSettingsRow(
         name: "pictureInPictureOnDesktopSwitch", title: "When leaving Crest’s desktop")
+    static let pictureInPictureMutedVideo = BrowserSettingsRow(
+        name: "pictureInPictureMutedVideo", title: "Float muted videos")
     static let pictureInPictureRedock = BrowserSettingsRow(
         name: "pictureInPictureRedock", title: "Return video when its tab regains focus")
 }

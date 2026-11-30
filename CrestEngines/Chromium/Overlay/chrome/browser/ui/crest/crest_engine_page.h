@@ -160,6 +160,8 @@ class EnginePage final : public content::WebContentsObserver,
   bool Answer(const engine::ReloadPage& request);
   bool Answer(const engine::StopLoading& request);
   bool Answer(const engine::ZoomPage& request);
+  // Undoes a pinch zoom; false when the page was not pinched.
+  bool Answer(const engine::ResetPageScale& request);
   bool Answer(const engine::FindInPage& request);
   bool Answer(const engine::CapturePage& request);
   bool Answer(const engine::ExportPage& request);
@@ -265,6 +267,9 @@ class EnginePage final : public content::WebContentsObserver,
   void DidFinishNavigation(content::NavigationHandle* navigation) override;
   void DidStartLoading() override;
   void DidStopLoading() override;
+  void LoadProgressChanged(double progress) override;
+  void DidFirstVisuallyNonEmptyPaint() override;
+  void OnFirstContentfulPaintInPrimaryMainFrame(base::TimeTicks presentation_time) override;
   void TitleWasSet(content::NavigationEntry* entry) override;
   void NavigationEntriesDeleted() override;
   void DidChangeVisibleSecurityState() override;
@@ -282,6 +287,7 @@ class EnginePage final : public content::WebContentsObserver,
                            const content::MediaPlayerId& id,
                            content::WebContentsObserver::MediaStoppedReason reason) override;
   void MediaMetadataChanged(const MediaPlayerInfo& info, const content::MediaPlayerId& id) override;
+  void MediaMutedStatusChanged(const content::MediaPlayerId& id, bool muted) override;
   void MediaDestroyed(const content::MediaPlayerId& id) override;
   void MediaPictureInPictureChanged(bool is_picture_in_picture) override;
   void WebContentsDestroyed() override;
@@ -298,6 +304,7 @@ class EnginePage final : public content::WebContentsObserver,
   void OnFindTabHelperDestroyed(find_in_page::FindTabHelper* helper) override;
 
   void ApplyZoom();
+  void NoteContentPainted();
   void Present(engine::EnginePresentation presentation);
   // Presents the page's part in tab sharing.
   void PresentSharing();
@@ -364,6 +371,9 @@ class EnginePage final : public content::WebContentsObserver,
   std::optional<int64_t> loading_navigation_;
   // A new document committed and has not finished loading.
   bool awaits_finish_ = false;
+  // The page painted visually non-empty content, which the platform waits on
+  // before revealing a fresh surface.
+  bool painted_content_ = false;
   // The page was adopted with a committed document the platform has not
   // heard of, which it hears when it first shows the page.
   bool presents_adopted_commit_ = false;

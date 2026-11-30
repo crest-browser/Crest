@@ -16,10 +16,24 @@ struct BrowserShareSourcePicker: View {
     let tabPlacement: (UUID) -> BrowserShareSourceOffer.TabPlacement?
     /// The name of the page that asks, as its tab is called.
     let requestingTabName: String
+    /// Whether the picker shows over the tab that asks. Over another tab, as
+    /// for a call asking from its floating window, it names the site that
+    /// asks instead, and no row is this tab.
+    var isOverRequestingTab = true
     let answer: (BrowserShareSourceOffer.Choice) -> Void
 
     @State private var selection: UUID?
     @State private var sharesAudio = true
+    /// The picker takes the keyboard as it appears, so Escape and Return
+    /// answer it rather than reaching the page under it.
+    @FocusState private var holdsKeyboard: Bool
+
+    /// The chosen tab while the list still offers it. The list follows the
+    /// Space the window shows, so a tab chosen before the person switched
+    /// Spaces, or before its Space locked, is no longer an answer.
+    private var listedSelection: UUID? {
+        offer.tabs.contains { $0.id == selection } ? selection : nil
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: BrowserWebPageSurfaceMetrics.sharePickerSpacing) {
@@ -48,9 +62,14 @@ struct BrowserShareSourcePicker: View {
             Text("Choose what to share", comment: "Accessibility label for the screen sharing picker.")
         )
         .accessibilityAddTraits(.isModal)
+        .focusable()
+        .focusEffectDisabled()
+        .focused($holdsKeyboard)
+        .onAppear { holdsKeyboard = true }
+        .background { BrowserShareSourceKeyboardRelease() }
+        .onExitCommand { answer(.cancel) }
         .padding(BrowserWebPageSurfaceMetrics.overlayPadding)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .onExitCommand { answer(.cancel) }
     }
 
     // MARK: - Actions - Layout
@@ -72,7 +91,7 @@ struct BrowserShareSourcePicker: View {
                 )
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: BrowserWebPageSurfaceMetrics.sharePickerHeaderTextSpacing) {
-                Text(requestingTabName.isEmpty ? offer.site : requestingTabName)
+                Text(isOverRequestingTab && !requestingTabName.isEmpty ? requestingTabName : offer.site)
                     .font(.callout.weight(.semibold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -106,7 +125,8 @@ struct BrowserShareSourcePicker: View {
             VStack(alignment: .leading, spacing: BrowserWebPageSurfaceMetrics.sharePickerListRowSpacing) {
                 ForEach(offer.tabsInSidebarOrder(placement: tabPlacement)) { tab in
                     BrowserShareSourceTabRow(
-                        tab: tab, isRequestingTab: tab.id == requestingPageID, isSelected: selection == tab.id
+                        tab: tab, isRequestingTab: isOverRequestingTab && tab.id == requestingPageID,
+                        isSelected: selection == tab.id
                     ) {
                         selection = tab.id
                     }
@@ -133,17 +153,58 @@ struct BrowserShareSourcePicker: View {
             }
             .buttonStyle(.bordered)
             Button {
-                if let selection { answer(.tab(pageID: selection, audio: offer.asksAudio && sharesAudio)) }
+                if let selection = listedSelection {
+                    answer(.tab(pageID: selection, audio: offer.asksAudio && sharesAudio))
+                }
             } label: {
                 Text("Share Tab", comment: "Screen sharing picker button that shares the selected tab.")
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
             .keyboardShortcut(.defaultAction)
-            .disabled(selection == nil)
+            .disabled(listedSelection == nil)
         }
         .controlSize(.large)
     }
+}
+
+/// Gives the keyboard back as the picker goes. SwiftUI leaves the hosting view
+/// that held the picker's focus as the window's first responder, and the page
+/// under the picker takes only a keyboard nothing holds.
+private struct BrowserShareSourceKeyboardRelease: NSViewRepresentable {
+    // MARK: - Types
+
+    final class Anchor: NSView {
+        private weak var holderWindow: NSWindow?
+        private let holders = NSHashTable<NSView>.weakObjects()
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            holderWindow = window
+            holders.removeAllObjects()
+            var view = superview
+            while let holder = view {
+                holders.add(holder)
+                view = holder.superview
+            }
+        }
+
+        /// Lets go of the keyboard when one of the views holding the picker
+        /// still has it, never when the person put it elsewhere.
+        func releaseKeyboard() {
+            guard let window = holderWindow, let responder = window.firstResponder as? NSView,
+                holders.contains(responder)
+            else { return }
+            window.makeFirstResponder(nil)
+        }
+    }
+
+    // MARK: - Actions - Hosting
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ anchor: Anchor, context: Context) {}
+    static func dismantleNSView(_ anchor: Anchor, coordinator: ()) { anchor.releaseKeyboard() }
 }
 
 /// One tab the page can share: its icon, its title, and the site it shows,

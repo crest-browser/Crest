@@ -2,6 +2,8 @@ import SwiftUI
 
 /// A stable-height scroll lane with explicit controls for mouse-only scrolling.
 struct BrowserSpaceSwitcherCompactPicker: View {
+    // MARK: - Variables
+
     let spaces: [BrowserSpaceIdentity]
     let selectedSpaceID: UUID
     var reorderState: BrowserSidebarReorderState? = nil
@@ -13,6 +15,7 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     var style: CrestSpaceIconPickerStyle = .compact
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.self) private var environment
     @Environment(\.spacePagerPresentation) private var spacePagerPresentation
     private let appearance = BrowserDeviceAppearanceStore.shared
     @State private var overflow = BrowserSpacePickerOverflow()
@@ -22,6 +25,8 @@ struct BrowserSpaceSwitcherCompactPicker: View {
     private var shapedStyle: CrestSpaceIconPickerStyle {
         style.rounded(CGFloat(appearance.sidebarCornerRadius))
     }
+
+    // MARK: - Actions - Drawing
 
     var body: some View {
         ScrollViewReader { reader in
@@ -61,6 +66,8 @@ struct BrowserSpaceSwitcherCompactPicker: View {
             ? BrowserSpaceDot.Field(
                 profiles: Dictionary(spaces.map { ($0.id, $0.profileID) }, uniquingKeysWith: { first, _ in first }),
                 selectedSpaceID: selectedSpaceID) : nil
+        let tracksSelection = moveSpace == nil && spacePagerPresentation != nil
+        let overrides = showsDots ? [:] : symbolColors(tracksSelection: tracksSelection)
         return ScrollView(.horizontal) {
             CrestSpaceIconPicker(
                 spaces: spaces,
@@ -77,10 +84,11 @@ struct BrowserSpaceSwitcherCompactPicker: View {
                 if let reorderState {
                     BrowserSpacePickerSegment(
                         space: space, reorderState: reorderState, metrics: metrics,
-                        visibleRegion: viewport.isEmpty ? nil : viewport, dots: dots
+                        visibleRegion: viewport.isEmpty ? nil : viewport, dots: dots,
+                        symbolColor: overrides[space.id]
                     )
                 } else {
-                    BrowserSpacePickerIcon(space: space, metrics: metrics, dots: dots)
+                    BrowserSpacePickerIcon(space: space, metrics: metrics, dots: dots, symbolColor: overrides[space.id])
                 }
             }
             .frame(minWidth: allocation.scrollViewportWidth, alignment: .center)
@@ -105,6 +113,42 @@ struct BrowserSpaceSwitcherCompactPicker: View {
         } action: { _, value in
             overflow = value
         }
+    }
+
+    private func symbolColors(tracksSelection: Bool) -> [UUID: BrandColor] {
+        guard let selectedIndex = spaces.firstIndex(where: { $0.id == selectedSpaceID }) else { return [:] }
+        let branding = spaces[selectedIndex].branding
+        var windowEnvironment = environment
+        windowEnvironment.colorScheme = environment.deviceColorScheme ?? environment.colorScheme
+        #if os(macOS)
+            let sidebarBranding = branding.shown
+        #else
+            let sidebarBranding = branding
+        #endif
+        let sidebar = BrowserSpaceBannerBackground.colorSamples(
+            branding: sidebarBranding, environment: windowEnvironment)
+        let wellTone = CrestSpaceIconPickerTone.over(environment.colorScheme)
+        let selectorTone =
+            tracksSelection
+            ? CrestSpaceIconPickerTone.over(branding.colorScheme(over: windowEnvironment.colorScheme)) : wellTone
+        let outline = SpacePickerGroupOutline(profileIDs: spaces.map(\.profileID))
+        let primary = outline.primary(of: selectedIndex)
+        let groupTone: CrestSpaceIconPickerTone? =
+            tracksSelection && outline.outlinesGroups && outline.isGrouped(selectedIndex)
+            ? .over(spaces[primary].branding.colorScheme(over: windowEnvironment.colorScheme)) : nil
+
+        let foreground = sidebarBranding.foregroundTone(over: windowEnvironment.colorScheme)
+        return Dictionary(
+            uniqueKeysWithValues: spaces.enumerated().compactMap { index, space in
+                let group = outline.primary(of: index) == primary ? groupTone : nil
+                guard
+                    let color = wellTone.symbolOverride(
+                        for: space, over: sidebar, groupTone: group,
+                        selectorTone: index == selectedIndex ? selectorTone : nil,
+                        foreground: foreground, environment: environment)
+                else { return nil }
+                return (space.id, color)
+            })
     }
 
     private func overflowButton(forward: Bool, reader: ScrollViewProxy) -> some View {

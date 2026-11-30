@@ -326,14 +326,18 @@ extension BrowserMacAgents {
             if let located = try? await self.locate(fill.uid, on: page) {
                 page.pointAgent(at: PagePoint(x: located.x, y: located.y), presses: true)
             }
-            let prepared = try await self.run(BrowserAgentPageScript.prepareFill(fill.uid, value: fill.value), on: page)
-            if let refusal = BrowserAgentFillRefusal.named(prepared["error"]?.string) {
-                throw refusal.failure(uid: fill.uid, value: fill.value)
+            // Focusing the field is the agent's input too.
+            return try await page.whileAgentActs { () async throws(BrowserAgentFailure) -> AgentToolResult in
+                let prepared = try await self.run(
+                    BrowserAgentPageScript.prepareFill(fill.uid, value: fill.value), on: page)
+                if let refusal = BrowserAgentFillRefusal.named(prepared["error"]?.string) {
+                    throw refusal.failure(uid: fill.uid, value: fill.value)
+                }
+                if let chosen = prepared["chosen"]?.string { return .message("Chose \(chosen).") }
+                guard !fill.value.isEmpty else { return .message("Cleared \(fill.uid).") }
+                let delivered = try await self.deliver(.type(fill.value), to: page, tab: fill.tab, call)
+                return .message(Self.done("Filled \(fill.uid).", delivered))
             }
-            if let chosen = prepared["chosen"]?.string { return .message("Chose \(chosen).") }
-            guard !fill.value.isEmpty else { return .message("Cleared \(fill.uid).") }
-            let delivered = try await self.deliver(.type(fill.value), to: page, tab: fill.tab, call)
-            return .message(Self.done("Filled \(fill.uid).", delivered))
         }
     }
 
@@ -560,14 +564,20 @@ extension BrowserMacAgents {
     }
 
     /// Delivers `input` to `page` of tab `tabID`, which the agent's next call
-    /// on the tab gives a moment to start a load.
+    /// on the tab gives a moment to start a load. Crest's credential
+    /// suggestions take none of it.
     private func deliver(_ input: EnginePageInput, to page: BrowserPage, tab tabID: UUID, _ call: BrowserAgentCall)
         async throws(BrowserAgentFailure) -> PageInputDelivered
     {
-        guard let delivered = await page.enginePage.deliver(input, timeout: Self.inputTimeout), delivered.delivered
-        else {
-            // Input that opens a dialog waits on its answer.
-            throw page.scriptDialog.map(BrowserAgentFailure.dialog) ?? .refused("The page did not take the input.")
+        let delivered = try await page.whileAgentActs { () async throws(BrowserAgentFailure) -> PageInputDelivered in
+            guard let delivered = await page.enginePage.deliver(input, timeout: Self.inputTimeout),
+                delivered.delivered
+            else {
+                // Input that opens a dialog waits on its answer.
+                throw page.scriptDialog.map(BrowserAgentFailure.dialog)
+                    ?? .refused("The page did not take the input.")
+            }
+            return delivered
         }
         call.link.lastInput[tabID] = .now
         return delivered

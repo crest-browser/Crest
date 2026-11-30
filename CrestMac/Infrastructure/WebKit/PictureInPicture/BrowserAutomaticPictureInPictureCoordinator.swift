@@ -2,9 +2,11 @@ import Foundation
 
 @MainActor
 protocol BrowserAutomaticPictureInPictureClient: AnyObject {
-    var canAutomaticallyEnterPictureInPicture: Bool { get }
     var isPictureInPictureActive: Bool { get }
-    func beginAutomaticPictureInPicture(completion: @escaping @MainActor (Bool) -> Void)
+    /// Whether the page plays a video that floats: one playing with sound,
+    /// or, when `includesMuted`, a playing video without sound.
+    func canAutomaticallyEnterPictureInPicture(includesMuted: Bool) -> Bool
+    func beginAutomaticPictureInPicture(includesMuted: Bool, completion: @escaping @MainActor (Bool) -> Void)
     func cancelAutomaticPictureInPicture()
 }
 
@@ -23,6 +25,7 @@ final class BrowserAutomaticPictureInPictureCoordinator {
     static let shared = BrowserAutomaticPictureInPictureCoordinator()
 
     private let isEnabled: @MainActor (Trigger) -> Bool
+    private let floatsMutedVideo: @MainActor () -> Bool
     private let isSystemOccupied: @MainActor () -> Bool
     private let clients = NSHashTable<AnyObject>.weakObjects()
     private weak var pendingClient: (any BrowserAutomaticPictureInPictureClient)?
@@ -32,9 +35,11 @@ final class BrowserAutomaticPictureInPictureCoordinator {
         isEnabled: @escaping @MainActor (Trigger) -> Bool = {
             BrowserAppPreferenceStore.shared.preferences[keyPath: $0.preference]
         },
+        floatsMutedVideo: @escaping @MainActor () -> Bool = { BrowserAppPreferenceStore.shared.floatsMutedVideo },
         isSystemOccupied: @escaping @MainActor () -> Bool = { BrowserDesktopPictureInPictureAccess.isSystemOccupied() }
     ) {
         self.isEnabled = isEnabled
+        self.floatsMutedVideo = floatsMutedVideo
         self.isSystemOccupied = isSystemOccupied
     }
 
@@ -43,7 +48,8 @@ final class BrowserAutomaticPictureInPictureCoordinator {
     }
 
     func request(from client: any BrowserAutomaticPictureInPictureClient, for trigger: Trigger) {
-        guard isEnabled(trigger), client.canAutomaticallyEnterPictureInPicture,
+        let includesMuted = floatsMutedVideo()
+        guard isEnabled(trigger), client.canAutomaticallyEnterPictureInPicture(includesMuted: includesMuted),
             pendingClient == nil,
             !clients.allObjects.contains(where: {
                 ($0 as? any BrowserAutomaticPictureInPictureClient)?.isPictureInPictureActive == true
@@ -53,7 +59,7 @@ final class BrowserAutomaticPictureInPictureCoordinator {
         let token = UUID()
         pendingClient = client
         reservation = token
-        client.beginAutomaticPictureInPicture { [weak self] _ in
+        client.beginAutomaticPictureInPicture(includesMuted: includesMuted) { [weak self] _ in
             guard self?.reservation == token else { return }
             self?.pendingClient = nil
             self?.reservation = nil

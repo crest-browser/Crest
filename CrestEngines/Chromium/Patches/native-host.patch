@@ -604,24 +604,38 @@
    // contents. See crbug.com/40059470.
 --- a/chrome/browser/extensions/api/messaging/launch_context_posix.cc
 +++ b/chrome/browser/extensions/api/messaging/launch_context_posix.cc
-@@ -48,6 +48,28 @@
-   if (result.empty()) {
+@@ -6,6 +6,7 @@
+ 
+ #include <memory>
+ #include <utility>
++#include <vector>
+ 
+ #include "base/command_line.h"
+ #include "base/files/file_util.h"
+@@ -49,6 +50,35 @@
      result = FindManifestInDir(chrome::DIR_NATIVE_MESSAGING, host_name);
    }
-+
+ 
 +#if BUILDFLAG(IS_MAC)
 +  // Companion apps — Apple's Passwords helper, ChatGPT, 1Password, Claude —
-+  // register their hosts for Chrome and do not know Crest's directories. Fall
-+  // back to Chrome's per-user registrations, then its global ones. Chromium
-+  // still validates the manifest and the extension origins it allows, so a
-+  // host answers only the extensions its app registered.
++  // register their hosts for Chrome or Chromium and do not know Crest's
++  // directories. Fall back to their per-user registrations, for every Chrome
++  // channel since a Mac may have only a beta or none at all, then to Chrome's
++  // global ones. The folders are fixed, the host name was validated, and
++  // Chromium still validates the manifest and the extension origins it
++  // allows, so a host answers only the extensions its app registered.
 +  if (result.empty() &&
 +      base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
 +    const std::string file = host_name + ".json";
-+    const base::FilePath candidates[] = {
-+        base::GetHomeDir().Append("Library/Application Support/Google/Chrome/NativeMessagingHosts").Append(file),
-+        base::FilePath("/Library/Google/Chrome/NativeMessagingHosts").Append(file),
-+    };
++    std::vector<base::FilePath> candidates;
++    if (allow_user_level_hosts) {
++      const base::FilePath support = base::GetHomeDir().Append("Library/Application Support");
++      for (const char* folder : {"Google/Chrome", "Google/Chrome Beta", "Google/Chrome Dev",
++                                 "Google/Chrome Canary", "Chromium"}) {
++        candidates.push_back(support.Append(folder).Append("NativeMessagingHosts").Append(file));
++      }
++    }
++    candidates.push_back(base::FilePath("/Library/Google/Chrome/NativeMessagingHosts").Append(file));
 +    for (const auto& candidate : candidates) {
 +      if (base::PathExists(candidate)) {
 +        result = candidate;
@@ -630,9 +644,10 @@
 +    }
 +  }
 +#endif
- 
++
    if (result.empty()) {
      error_message = "Can't find native messaging host " + host_name;
+   }
 --- a/chrome/browser/ui/unload_controller.cc
 +++ b/chrome/browser/ui/unload_controller.cc
 @@ -3,6 +3,10 @@
@@ -757,7 +772,7 @@
  #import "components/remote_cocoa/app_shim/menu_controller_cocoa_delegate_impl.h"
  #include "content/public/browser/web_contents.h"
  #include "ui/base/cocoa/menu_utils.h"
-@@ -78,16 +80,53 @@
+@@ -78,16 +80,56 @@
    views::Widget* widget = views::Widget::GetTopLevelWidgetForNativeView(
        source_web_contents_->GetNativeView());
  
@@ -776,6 +791,9 @@
 +        case IDC_CONTENT_CONTEXT_OPENLINKNEWWINDOW:
 +        case IDC_CONTENT_CONTEXT_OPENLINKOFFTHERECORD:
 +        case IDC_CONTENT_CONTEXT_OPENLINKINPROFILE:
++        // With one other profile, Chromium offers it as a row of its own
++        // instead of the submenu above.
++        case IDC_OPEN_LINK_IN_PROFILE_FIRST:
 +        case IDC_CONTENT_CONTEXT_OPENLINKBOOKMARKAPP:
 +        case IDC_CONTENT_CONTEXT_OPENLINKSPLITVIEW:
 +        // These open Views surfaces this build never creates, or depend on a
@@ -814,7 +832,7 @@
  
    NSPoint position =
        NSMakePoint(params_.x, NSHeight(parent_view_.bounds) - params_.y);
-@@ -97,7 +136,8 @@
+@@ -97,7 +139,8 @@
  
    ui::ShowContextMenu(menu_controller_.menu, clickEvent, parent_view_,
                        /*allow_nested_tasks=*/true,
@@ -1244,6 +1262,105 @@
      // We distinguish single/double click with some modifiers.
      // See the comment of `EventHandler.delayed_navigation_task_handle_`.
      auto task_handle = PostDelayedCancellableTask(
+--- a/third_party/blink/renderer/core/svg/svg_a_element.cc
++++ b/third_party/blink/renderer/core/svg/svg_a_element.cc
+@@ -22,6 +22,8 @@
+ 
+ #include "third_party/blink/renderer/core/svg/svg_a_element.h"
+ 
++#include "base/command_line.h"
++#include "build/build_config.h"
+ #include "third_party/blink/public/mojom/input/focus_type.mojom-blink.h"
+ #include "third_party/blink/renderer/bindings/core/v8/v8_union_string_trustedscripturl.h"
+ #include "third_party/blink/renderer/core/dom/attr.h"
+@@ -206,6 +208,21 @@
+           event.isTrusted()
+               ? mojom::blink::TriggeringEventInfo::kFromTrustedEvent
+               : mojom::blink::TriggeringEventInfo::kFromUntrustedEvent);
++#if BUILDFLAG(IS_MAC)
++      // Crest carries the trusted click's keys and button, as an HTML link
++      // does, so the browser decides a modified click on an SVG link the same
++      // way.
++      const auto* mouse_event = DynamicTo<MouseEvent>(event);
++      if (mouse_event && event.isTrusted() &&
++          resolved_url.ProtocolIsInHttpFamily() &&
++          base::CommandLine::ForCurrentProcess()->HasSwitch(
++              "crest-control-plane")) {
++        frame_request.SetCrestLinkModifiers(
++            (mouse_event->metaKey() ? 1 : 0) | (mouse_event->altKey() ? 2 : 0) |
++            (mouse_event->shiftKey() ? 4 : 0) |
++            (mouse_event->button() == 1 ? 8 : 0));
++      }
++#endif
+ 
+       Frame* target_frame =
+           frame->Tree()
+--- a/third_party/blink/renderer/core/frame/local_dom_window.cc
++++ b/third_party/blink/renderer/core/frame/local_dom_window.cc
+@@ -41,6 +41,7 @@
+ #include "net/storage_access_api/status.h"
+ #include "third_party/blink/public/common/dom/dom_node_id.h"
+ #include "third_party/blink/public/common/features.h"
++#include "third_party/blink/public/common/input/web_mouse_event.h"
+ #include "third_party/blink/public/common/switches.h"
+ #include "third_party/blink/public/mojom/devtools/inspector_issue.mojom-blink.h"
+ #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
+@@ -80,6 +81,7 @@
+ #include "third_party/blink/renderer/core/editing/ime/input_method_controller.h"
+ #include "third_party/blink/renderer/core/editing/spellcheck/spell_checker.h"
+ #include "third_party/blink/renderer/core/editing/suggestion/text_suggestion_controller.h"
++#include "third_party/blink/renderer/core/events/current_input_event.h"
+ #include "third_party/blink/renderer/core/events/hash_change_event.h"
+ #include "third_party/blink/renderer/core/events/message_event.h"
+ #include "third_party/blink/renderer/core/events/page_transition_event.h"
+@@ -122,6 +124,7 @@
+ #include "third_party/blink/renderer/core/layout/layout_view.h"
+ #include "third_party/blink/renderer/core/loader/document_loader.h"
+ #include "third_party/blink/renderer/core/loader/frame_load_request.h"
++#include "third_party/blink/renderer/core/loader/navigation_policy.h"
+ #include "third_party/blink/renderer/core/navigation_api/navigation_api.h"
+ #include "third_party/blink/renderer/core/origin_trials/origin_trial_context.h"
+ #include "third_party/blink/renderer/core/page/chrome_client.h"
+@@ -2566,6 +2569,39 @@
+     has_user_gesture = true;
+   }
+   frame_request.GetResourceRequest().SetHasUserGesture(has_user_gesture);
++
++#if BUILDFLAG(IS_MAC)
++  // A noopener window that a person's modified click opens, as a page that
++  // turns a Command-click into window.open does, goes to the browser as a
++  // modified link does: the current frame hands it over with the click's keys
++  // and button, so Crest decides where it opens.
++  if (window_features.noopener && !window_features.is_popup &&
++      has_user_gesture && completed_url.ProtocolIsInHttpFamily() &&
++      (target.empty() || EqualIgnoringAsciiCase(target, "_blank")) &&
++      base::CommandLine::ForCurrentProcess()->HasSwitch(
++          "crest-control-plane")) {
++    const WebInputEvent* input = CurrentInputEvent::Get();
++    if (input && input->GetType() == WebInputEvent::Type::kMouseUp) {
++      const int keys = input->GetModifiers();
++      const int crest_link_modifiers =
++          ((keys & WebInputEvent::kMetaKey) ? 1 : 0) |
++          ((keys & WebInputEvent::kAltKey) ? 2 : 0) |
++          ((keys & WebInputEvent::kShiftKey) ? 4 : 0) |
++          (static_cast<const WebMouseEvent*>(input)->button ==
++                   WebMouseEvent::Button::kMiddle
++               ? 8
++               : 0);
++      const NavigationPolicy policy =
++          NavigationPolicyForCreateWindow(window_features);
++      if (crest_link_modifiers && policy != kNavigationPolicyNewPopup) {
++        frame_request.SetNavigationPolicy(policy);
++        frame_request.SetTriggeringEventInfo(
++            mojom::blink::TriggeringEventInfo::kFromTrustedEvent);
++        frame_request.SetCrestLinkModifiers(crest_link_modifiers);
++      }
++    }
++  }
++#endif
+ 
+   FrameTree::FindResult result =
+       GetFrame()->Tree().FindOrCreateFrameForNavigation(
 --- a/third_party/blink/renderer/core/loader/empty_clients.cc
 +++ b/third_party/blink/renderer/core/loader/empty_clients.cc
 @@ -131,7 +131,8 @@
@@ -2444,7 +2561,7 @@
  
 --- a/chrome/browser/chrome_browser_field_trials.cc
 +++ b/chrome/browser/chrome_browser_field_trials.cc
-@@ -55,6 +55,14 @@
+@@ -55,6 +55,13 @@
  #include "ui/gl/gl_switches.h"
  #endif
  
@@ -2452,14 +2569,13 @@
 +#include "chrome/common/chrome_features.h"
 +#include "components/lens/lens_features.h"
 +#include "components/security_interstitials/core/features.h"
-+#include "content/public/common/content_features.h"
 +#include "media/base/media_switches.h"
 +#endif
 +
  #if BUILDFLAG(IS_CHROMEOS)
  #include "chrome/common/channel_info.h"
  #include "chromeos/ash/services/multidevice_setup/public/cpp/first_run_field_trial.h"
-@@ -127,6 +135,33 @@
+@@ -127,6 +134,28 @@
      base::FeatureList* feature_list) {
    variations::FeatureOverrides feature_overrides(*feature_list);
  
@@ -2471,11 +2587,6 @@
 +  // command line can still turn the picker off.
 +  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
 +    feature_overrides.EnableFeature(media::kUseSCContentSharingPicker);
-+    // Crest keeps federated sign-in (FedCM) off.
-+    // Disabling it explicitly also hides the API from pages, which otherwise
-+    // keep it, so sites sign in through their own pop-up or redirect, as in
-+    // Safari. Crest has no account chooser to show for such a request.
-+    feature_overrides.DisableFeature(features::kFedCm);
 +    // An http:// address that can't be upgraded to HTTPS loads over HTTP
 +    // without a warning, as in Safari. HTTPS-First's warning is a tab-scoped
 +    // dialog, which needs a Views host that Crest's pages don't have.
@@ -3156,8 +3267,8 @@
    FederatedApiPermissionStatus permission_status = GetApiPermissionStatus();
  
 -  if (!CanBypassPermissionStatusCheck(req_->rp_mode(),
-+  // A click lifts embargo and site settings, but not a build that has FedCM
-+  // turned off: such a browser may have no account chooser to show.
++  // A click lifts embargo and site settings, but not FedCM being unavailable,
++  // as it is in Crest, which has no account chooser to show.
 +  if (permission_status == FederatedApiPermissionStatus::BLOCKED_VARIATIONS ||
 +      !CanBypassPermissionStatusCheck(req_->rp_mode(),
                                        req_->mediation_requirement())) {
@@ -3663,11 +3774,12 @@
            password_manager::features::kPasswordBlockOpaqueOrigins)) {
 --- a/content/public/browser/video_picture_in_picture_window_controller.h
 +++ b/content/public/browser/video_picture_in_picture_window_controller.h
-@@ -15,11 +15,17 @@
+@@ -15,11 +15,27 @@
  #include "ui/gfx/geometry/rect.h"
  
  namespace content {
 +class RenderFrameHost;
++struct MediaPlayerId;
  class VideoOverlayWindow;
 +class WebContents;
  
@@ -3677,6 +3789,15 @@
 +  // Returns the frame containing the active Video Picture-in-Picture session.
 +  static CONTENT_EXPORT RenderFrameHost* GetSourceFrame(
 +      WebContents* web_contents);
++
++  // Asks the player `player_id` to enter Video Picture-in-Picture, as the
++  // media session asks its own player, when its page allows that player
++  // Picture-in-Picture. A player paused because its page is hidden resumes as
++  // it enters. Returns false when the page does not allow it, or the player is
++  // gone.
++  static CONTENT_EXPORT bool RequestPlayerPictureInPicture(
++      WebContents* web_contents,
++      const MediaPlayerId& player_id);
 +
    virtual VideoOverlayWindow* GetWindowForTesting() = 0;
    virtual void UpdateLayerBounds() = 0;
@@ -3693,46 +3814,233 @@
    void MediaSessionInfoChanged(
 --- a/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
 +++ b/content/browser/picture_in_picture/video_picture_in_picture_window_controller_impl.cc
-@@ -32,6 +32,14 @@
-     WebContents* web_contents) {
-   return VideoPictureInPictureWindowControllerImpl::GetOrCreateForWebContents(
+@@ -34,6 +34,29 @@
        web_contents);
-+}
-+
+ }
+ 
 +// static
 +RenderFrameHost* VideoPictureInPictureWindowController::GetSourceFrame(
 +    WebContents* web_contents) {
 +  auto* controller =
 +      VideoPictureInPictureWindowControllerImpl::FromWebContents(web_contents);
 +  return controller ? controller->GetSourceFrame() : nullptr;
- }
- 
++}
++
++// static
++bool VideoPictureInPictureWindowController::RequestPlayerPictureInPicture(
++    WebContents* web_contents,
++    const MediaPlayerId& player_id) {
++  MediaWebContentsObserver* observer =
++      static_cast<WebContentsImpl*>(web_contents)->media_web_contents_observer();
++  if (!observer->IsMediaPlayerRemoteAvailable(player_id) ||
++      !observer->IsPictureInPictureAvailable(player_id)) {
++    return false;
++  }
++  observer->GetMediaPlayerRemote(player_id)->RequestEnterPictureInPicture(
++      std::nullopt);
++  return true;
++}
++
  VideoPictureInPictureWindowControllerImpl::
-@@ -184,15 +192,19 @@
+     ~VideoPictureInPictureWindowControllerImpl() = default;
+ 
+@@ -184,15 +207,19 @@
  
  std::optional<url::Origin>
  VideoPictureInPictureWindowControllerImpl::GetOrigin() {
+-  if (!active_session_ || !active_session_->player_id().has_value()) {
 +  auto* frame = GetSourceFrame();
 +  if (!frame) {
-+    return std::nullopt;
-+  }
-+  return frame->GetLastCommittedOrigin();
-+}
-+
-+RenderFrameHost* VideoPictureInPictureWindowControllerImpl::GetSourceFrame() {
-   if (!active_session_ || !active_session_->player_id().has_value()) {
--    return std::nullopt;
--  }
+     return std::nullopt;
+   }
 -  RenderFrameHost* rfh =
 -      RenderFrameHost::FromID(active_session_->player_id()->frame_routing_id);
 -  if (!rfh) {
 -    return std::nullopt;
--  }
--  return rfh->GetLastCommittedOrigin();
++  return frame->GetLastCommittedOrigin();
++}
++
++RenderFrameHost* VideoPictureInPictureWindowControllerImpl::GetSourceFrame() {
++  if (!active_session_ || !active_session_->player_id().has_value()) {
 +    return nullptr;
-+  }
+   }
+-  return rfh->GetLastCommittedOrigin();
 +  return RenderFrameHost::FromID(
 +      active_session_->player_id()->frame_routing_id);
  }
  
  void VideoPictureInPictureWindowControllerImpl::UpdatePlaybackState() {
+--- a/chrome/browser/webid/federated_identity_api_permission_context.cc
++++ b/chrome/browser/webid/federated_identity_api_permission_context.cc
+@@ -4,6 +4,7 @@
+ 
+ #include "chrome/browser/webid/federated_identity_api_permission_context.h"
+ 
++#include "base/command_line.h"
+ #include "chrome/browser/browser_features.h"
+ #include "chrome/browser/content_settings/cookie_settings_factory.h"
+ #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+@@ -38,6 +39,14 @@
+     const url::Origin& relying_party_embedder) {
+   if (!base::FeatureList::IsEnabled(features::kFedCm))
+     return PermissionStatus::BLOCKED_VARIATIONS;
++  // Crest has no account chooser to show, so it refuses every FedCM request,
++  // a click included, as a build with the feature off does. Pages keep the
++  // API, as every Chromium build ships it: fingerprinting scripts read a
++  // browser without it as tampered, and fraud checks then turn away the
++  // person's sign-ins and payments.
++  if (base::CommandLine::ForCurrentProcess()->HasSwitch("crest-control-plane")) {
++    return PermissionStatus::BLOCKED_VARIATIONS;
++  }
+ 
+   const GURL rp_embedder_url = relying_party_embedder.GetURL();
+ 
+--- a/content/browser/media/session/media_session_controllers_manager.h
++++ b/content/browser/media/session/media_session_controllers_manager.h
+@@ -83,6 +83,10 @@
+   void OnPictureInPictureAvailabilityChanged(const MediaPlayerId& id,
+                                              bool available);
+ 
++  // Whether the page allows the player `id` Picture-in-Picture, as it last
++  // reported.
++  bool IsPictureInPictureAvailable(const MediaPlayerId& id) const;
++
+   // Called when the audio output device for the player |id| has changed.
+   void OnAudioOutputSinkChanged(const MediaPlayerId& id,
+                                 const std::string& raw_device_id);
+--- a/content/browser/media/session/media_session_controllers_manager.cc
++++ b/content/browser/media/session/media_session_controllers_manager.cc
+@@ -135,6 +135,13 @@
+   controller->OnPictureInPictureAvailabilityChanged(available);
+ }
+ 
++bool MediaSessionControllersManager::IsPictureInPictureAvailable(
++    const MediaPlayerId& id) const {
++  auto it = controllers_map_.find(id);
++  return it != controllers_map_.end() &&
++         it->second->picture_in_picture_available();
++}
++
+ void MediaSessionControllersManager::OnAudioOutputSinkChanged(
+     const MediaPlayerId& id,
+     const std::string& raw_device_id) {
+--- a/content/browser/media/session/media_session_controller.h
++++ b/content/browser/media/session/media_session_controller.h
+@@ -96,6 +96,12 @@
+   // Test helpers.
+   int get_player_id_for_testing() const { return player_id_; }
+ 
++  // Whether the page allows this player Picture-in-Picture, as it last
++  // reported.
++  bool picture_in_picture_available() const {
++    return is_picture_in_picture_available_;
++  }
++
+   // Called when entering/leaving Picture-in-Picture for the given media
+   // player.
+   void PictureInPictureStateChanged(bool is_picture_in_picture);
+--- a/content/browser/media/media_web_contents_observer.h
++++ b/content/browser/media/media_web_contents_observer.h
+@@ -158,6 +158,13 @@
+   // Returns whether or not the given player id is active.
+   bool IsPlayerActive(const MediaPlayerId& player_id) const;
+ 
++  // Returns whether the page allows the given player Picture-in-Picture, as
++  // it last reported.
++  bool IsPictureInPictureAvailable(const MediaPlayerId& player_id) {
++    return session_controllers_manager()->IsPictureInPictureAvailable(
++        player_id);
++  }
++
+   bool has_audio_wake_lock_for_testing() const {
+     return has_audio_wake_lock_for_testing_;
+   }
+--- a/third_party/blink/renderer/core/html/media/html_video_element.cc
++++ b/third_party/blink/renderer/core/html/media/html_video_element.cc
+@@ -48,6 +48,7 @@
+ #include "third_party/blink/renderer/core/dom/attribute.h"
+ #include "third_party/blink/renderer/core/dom/document.h"
+ #include "third_party/blink/renderer/core/dom/dom_exception.h"
++#include "third_party/blink/renderer/core/dom/dom_token_list.h"
+ #include "third_party/blink/renderer/core/dom/shadow_root.h"
+ #include "third_party/blink/renderer/core/execution_context/agent.h"
+ #include "third_party/blink/renderer/core/fileapi/blob.h"
+@@ -423,8 +424,14 @@
+     return;
+   }
+ 
++  // Crest: the browser enters Picture-in-Picture on its own only for a video
++  // whose controls list does not ask for no Picture-in-Picture. The page's own
++  // request is unchanged.
++  const bool available =
++      SupportsPictureInPicture() &&
++      !controlsList()->contains(AtomicString("nopictureinpicture"));
+   for (auto& observer : GetMediaPlayerObserverRemoteSet()) {
+-    observer->OnPictureInPictureAvailabilityChanged(SupportsPictureInPicture());
++    observer->OnPictureInPictureAvailabilityChanged(available);
+   }
+ }
+ 
+@@ -736,6 +743,14 @@
+ 
+ void HTMLVideoElement::RequestEnterPictureInPicture(
+     const std::optional<gfx::Size>& min_size) {
++  // Crest: the browser floats a video only while it plays. One paused only
++  // because its page or frame is hidden resumes as it enters; one the page
++  // paused stays.
++  if (paused() && !(GetWebMediaPlayer() &&
++                    GetWebMediaPlayer()->IsPausedBecauseHidden())) {
++    return;
++  }
++
+   bool meets_constraint =
+       MeetsRequestEnterPictureInPictureSizeConstraint(min_size);
+ 
+@@ -1289,6 +1304,11 @@
+     const AttributeModificationParams& params) {
+   HTMLElement::AttributeChanged(params);
+ 
++  if (params.name == html_names::kControlslistAttr) {
++    UpdatePictureInPictureAvailability();
++    return;
++  }
++
+   if (params.name != html_names::kDisablepictureinpictureAttr) {
+     return;
+   }
+--- a/third_party/blink/public/platform/web_media_player.h
++++ b/third_party/blink/public/platform/web_media_player.h
+@@ -283,6 +283,9 @@
+ 
+   // Getters of playback state.
+   virtual bool Paused() const = 0;
++  // Crest: whether the player is paused only because its page or frame is
++  // hidden, a pause it undoes as it enters Picture-in-Picture.
++  virtual bool IsPausedBecauseHidden() const { return false; }
+   virtual bool Seeking() const = 0;
+   // MSE allows authors to assign double values for duration.
+   // Here, we return double rather than TimeDelta to ensure
+--- a/third_party/blink/renderer/platform/media/web_media_player_impl.h
++++ b/third_party/blink/renderer/platform/media/web_media_player_impl.h
+@@ -237,6 +237,7 @@
+ 
+   // Getters of playback state.
+   bool Paused() const override;
++  bool IsPausedBecauseHidden() const override;
+   bool Seeking() const override;
+   double Duration() const override;
+   virtual double timelineOffset() const;
+--- a/third_party/blink/renderer/platform/media/web_media_player_impl.cc
++++ b/third_party/blink/renderer/platform/media/web_media_player_impl.cc
+@@ -1397,6 +1397,11 @@
+   return paused_;
+ }
+ 
++bool WebMediaPlayerImpl::IsPausedBecauseHidden() const {
++  DCHECK(main_task_runner_->BelongsToCurrentThread());
++  return IsPausedBecausePageHidden() || IsPausedBecauseFrameHidden();
++}
++
+ bool WebMediaPlayerImpl::Seeking() const {
+   DCHECK(main_task_runner_->BelongsToCurrentThread());
+ 

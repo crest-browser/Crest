@@ -88,6 +88,13 @@ final class EnginePage: BrowserFindExecuting {
         pages.request(ZoomPage(pageID: id, factor: Double(requestedZoom)))
     }
 
+    /// Undoes a pinch zoom, which the engine's view holds apart from the
+    /// page's zoom. False when the page was not pinched.
+    func resetPageScale() -> Bool {
+        guard !closed else { return false }
+        return pages.request(ResetPageScale(pageID: id))
+    }
+
     // MARK: - Actions - History
 
     /// The page's history as the engine keeps it, to restore later on the same
@@ -281,10 +288,11 @@ final class EnginePage: BrowserFindExecuting {
         return pages.request(PageMedia(pageID: id)).activity
     }
 
-    /// Moves the video the page plays into Picture in Picture; false when it
-    /// has none to move.
-    func enterPictureInPicture() -> Bool {
-        pages.request(EnterPictureInPicture(pageID: id))
+    /// Moves the video the page plays into Picture in Picture: the one playing
+    /// with sound, or, when `includesMuted`, a playing video without sound if
+    /// none plays with it. False when it has none to move.
+    func enterPictureInPicture(includesMuted: Bool) -> Bool {
+        pages.request(EnterPictureInPicture(pageID: id, includesMuted: includesMuted))
     }
 
     /// Moves the page into window `windowID`, keeping its history and

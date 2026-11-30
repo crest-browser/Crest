@@ -7,7 +7,8 @@ extension BrowserAuthenticationChallenge {
     /// rather than prompting or handing over stored credentials.
     var handling: AuthenticationHandling {
         ChallengeHandling(
-            method: authenticationMethod, isProxy: isProxy, previousFailureCount: previousFailureCount
+            method: authenticationMethod, isProxy: isProxy, previousFailureCount: previousFailureCount,
+            hasSystemCredential: hasSystemCredential
         ).handling
     }
 }

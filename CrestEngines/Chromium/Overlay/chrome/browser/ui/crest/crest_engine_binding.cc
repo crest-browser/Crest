@@ -1627,14 +1627,14 @@ content::JavaScriptDialogManager* JavaScriptDialogManagerFor(content::WebContent
   return EngineBinding::Get().PageFor(contents) ? &EngineBinding::Get().Prompts() : nullptr;
 }
 
-// Basic and Digest challenges go through Crest's per-Space credentials. False
-// leaves a WebContents Crest does not show, a proxy's challenge or another
-// scheme to the engine.
+// Basic, Digest and NTLM challenges go through Crest's per-Space credentials.
+// False leaves a WebContents Crest does not show, a proxy's challenge or
+// another scheme to the engine.
 bool PresentHTTPAuthentication(content::WebContents* contents,
                                const net::AuthChallengeInfo& challenge,
                                std::function<void(bool, const std::u16string&, const std::u16string&)> reply) {
   EnginePage* page = EngineBinding::Get().PageFor(contents);
-  if (!page || challenge.is_proxy || (challenge.scheme != "basic" && challenge.scheme != "digest")) {
+  if (!page || challenge.is_proxy || !EnginePrompts::SchemeOf(challenge)) {
     return false;
   }
   const int previous_failures = page->AuthenticationAttempt(challenge.challenger.GetURL().spec() + "\n" +

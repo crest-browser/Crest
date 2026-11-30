@@ -192,6 +192,8 @@ struct BrowserTabOrganizationMenuContent: View {
 
         Menu("Save in Folder", systemImage: "folder") {
             Group {
+                newSavedFolderButton
+
                 Button("Saved Tabs", systemImage: "bookmark") {
                     performIfCurrent {
                         browser.moveTab(
@@ -443,6 +445,28 @@ struct BrowserTabOrganizationMenuContent: View {
         browser.fileTabs(
             [tab.id], matching: sourceAssignment, into: nil, location: .current, before: place.beforeTab,
             beforeFolderID: place.beforeFolder)
+    }
+
+    /// Saves the tab in a new folder in the Space's saved section, whose name
+    /// then starts editing, as Add to Current Tabs Folder's New Folder does.
+    /// The core makes and names the folder, so a save it refuses leaves the
+    /// saved section as the person had it, and the core's own answer dims the
+    /// item, so every rule it has reaches the menu. The batch leaves the
+    /// window's selection alone, because this menu acts on one tab rather than
+    /// on a selection.
+    private var newSavedFolderButton: some View {
+        let actions = BrowserTabBatchActions(browser: browser, spaceAccess: spaceAccess)
+        let request = BrowserSidebarSelection.capture([.tab(tab.id)], in: browser)
+        let batch = request.map { browser.filingInNewFolder($0, in: .saved, reselection: .unchanged) }
+        return Button("New Folder", systemImage: "folder.badge.plus") {
+            performIfCurrent {
+                guard let request, let batch,
+                    let made = actions.makeFolder(with: batch, in: .saved, for: request)
+                else { return }
+                sidebarInteraction?.beginRenaming(folder: made, in: context.space)
+            }
+        }
+        .disabled(batch.map { !actions.isAvailable($0) } ?? true)
     }
 
     private func performIfCurrent(_ action: () -> Void) {

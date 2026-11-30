@@ -29,13 +29,18 @@ enum BrowserPictureInPictureScript {
           const idFor = video => {
             if (!ids.has(video)) {
               ids.set(video, String(++nextID));
-              for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize',
+              for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize', 'volumechange',
                                   'enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']) {
                 video.addEventListener(type, schedule);
               }
               video.addEventListener('leavepictureinpicture', () => {
                 if (automatic?.video === video) automatic = null;
               });
+              // Enabling or adding an audio track gives the video sound
+              // without a volume change.
+              for (const type of ['change', 'addtrack', 'removetrack']) {
+                video.audioTracks?.addEventListener(type, schedule);
+              }
             }
             return ids.get(video);
           };
@@ -46,6 +51,11 @@ enum BrowserPictureInPictureScript {
           };
           const videos = () => connected(knownVideos);
           \#(BrowserMediaPlayerPolicyScript.source)
+          // A video floats only while it plays, and plays with sound unless the
+          // person lets muted video float too. A muted video, or one without an
+          // enabled audio track, is otherwise a preview or decoration.
+          const hasSound = video => !video.muted && video.volume > 0
+            && (video.audioTracks ? Array.from(video.audioTracks).some(track => track.enabled) : true);
           const potentiallyPlayable = video => !video.paused && !video.ended && video.readyState >= 2
             && video.videoWidth > 0 && video.videoHeight > 0
             && !video.disablePictureInPicture && !video.controlsList?.contains('nopictureinpicture');
@@ -61,14 +71,14 @@ enum BrowserPictureInPictureScript {
             const videoID = idFor(video);
             // Layout reads can synchronously flush an otherwise unrelated page
             // mutation. A paused, unloaded or disallowed player needs none.
-            if (!parentAllows || !potentiallyPlayable(video)) return { videoID, eligible: false, score: 0 };
+            if (!parentAllows || !potentiallyPlayable(video)) return { videoID, eligible: false, sounded: false, score: 0 };
             const bounds = video.getBoundingClientRect();
             const inViewport = bounds.bottom > 0 && bounds.right > 0
               && bounds.top < innerHeight && bounds.left < innerWidth;
             const eligible = bounds.width >= 160 && bounds.height >= 90 && inViewport
               && video.webkitSupportsPresentationMode?.('picture-in-picture') === true
-              && !isDecorative(video) && hasPlayerControls(video, interacted.has(video));
-            return { videoID, eligible,
+              && !isDecorative(video, true);
+            return { videoID, eligible, sounded: hasSound(video),
               score: bounds.width * bounds.height + (interacted.has(video) ? 100000000 : 0) };
           };
           const isActive = video => document.pictureInPictureElement === video
@@ -76,8 +86,9 @@ enum BrowserPictureInPictureScript {
           const snapshot = () => {
             flushDiscovery();
             const found = videos();
+            // A video playing with sound comes before any muted one.
             const candidates = found.map(candidate).filter(item => item.eligible)
-              .sort((a, b) => b.score - a.score);
+              .sort((a, b) => (b.sounded - a.sounded) || (b.score - a.score));
             return { kind: 'state', ...candidates[0], eligible: candidates.length > 0,
               active: found.some(isActive) };
           };
@@ -106,7 +117,7 @@ enum BrowserPictureInPictureScript {
           const publishFrameEligibility = (refresh = false) => {
             for (const frame of connected(interestedFrames)) {
               const bounds = frame.getBoundingClientRect();
-              const allowed = parentAllows && !isDecorative(frame)
+              const allowed = parentAllows && !isDecorative(frame, true)
                 && bounds.width >= 160 && bounds.height >= 90
                 && bounds.bottom > 0 && bounds.right > 0
                 && bounds.top < innerHeight && bounds.left < innerWidth;
@@ -139,10 +150,11 @@ enum BrowserPictureInPictureScript {
             automatic.cancelled = true;
             if (isActive(automatic.video)) automatic.video.webkitSetPresentationMode('inline');
           };
-          const enter = (expectedDocumentID, videoID, requestID) => {
+          const enter = (expectedDocumentID, videoID, requestID, includesMuted) => {
             if (expectedDocumentID !== documentID || document.pictureInPictureElement) return false;
             const video = videos().find(video => idFor(video) === videoID);
-            if (!video || !candidate(video).eligible) return false;
+            const current = video && candidate(video);
+            if (!current?.eligible || !(current.sounded || includesMuted === true)) return false;
             const request = { requestID, video, cancelled: false };
             automatic = request;
             try {
@@ -175,7 +187,7 @@ enum BrowserPictureInPictureScript {
             updateObservation();
             schedule();
           };
-          for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize',
+          for (const type of ['playing', 'pause', 'ended', 'emptied', 'loadedmetadata', 'resize', 'volumechange',
                               'enterpictureinpicture', 'leavepictureinpicture', 'webkitpresentationmodechanged']) {
             document.addEventListener(type, observeMedia, true);
           }

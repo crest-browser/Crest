@@ -21,6 +21,10 @@ extension BrowserAuthenticationChallenge {
             method = .httpDigest
             scope = .httpDigest(realm: realm)
             schemeName = "digest"
+        case .ntlm:
+            method = .httpNtlm
+            scope = .httpNTLM
+            schemeName = "ntlm"
         }
         let previousFailures = question.previousFailures
         self.init(
@@ -35,6 +39,7 @@ extension BrowserAuthenticationChallenge {
                 authenticationMethod: schemeName,
                 isSecureTransport: origin.isSecure,
                 previousFailureCount: previousFailures),
-            proposedUsername: nil)
+            proposedUsername: nil,
+            hasSystemCredential: false)
     }
 }

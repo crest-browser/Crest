@@ -5,7 +5,7 @@ namespace CrestCore.Contracts;
 /// <summary>
 /// The app-wide behavior preferences of one installation: what a window opens with,
 /// page translation and its per-language rules, spelling, automatic Picture in
-/// Picture, what closing a pinned tab and closing a saved tab each do, whether
+/// Picture and whether it floats a video playing without sound, what closing a pinned tab and closing a saved tab each do, whether
 /// an unloaded saved tab stays as it is or offers to be deleted, whether Split
 /// View focus follows the pointer, whether local pages open with the developer
 /// toolbar, whether holding a Most Recent Tab shortcut shows the recent tabs,
@@ -23,7 +23,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
     bool UnloadedSavedTabsStay, bool SplitFocusFollowsMouse, bool AutomaticallyShowsDeveloperToolbar, bool ShowsRecentTabs,
     NewTabPosition NewTabPosition, bool NewTabsJoinFolder, bool ConfirmsQuit,
     PalettePreferences Palette, bool FloatsVideoOnAppSwitch, bool FloatsVideoOnDesktopSwitch,
-    bool RedocksVideoOnFocus, bool OffersTabTidying = false) {
+    bool RedocksVideoOnFocus, bool OffersTabTidying = false, bool FloatsMutedVideo = false) {
     #region Static Variables
 
     /// The documented defaults for a person who never chose, which a platform
@@ -35,7 +35,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         SplitFocusFollowsMouse: false,
         AutomaticallyShowsDeveloperToolbar: true, ShowsRecentTabs: true, NewTabPosition.Top, NewTabsJoinFolder: false,
         ConfirmsQuit: false, PalettePreferences.Default, FloatsVideoOnAppSwitch: false, FloatsVideoOnDesktopSwitch: false,
-        RedocksVideoOnFocus: true, OffersTabTidying: false);
+        RedocksVideoOnFocus: true, OffersTabTidying: false, FloatsMutedVideo: false);
 
     #endregion
 
@@ -81,7 +81,8 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         && FloatsVideoOnAppSwitch == other.FloatsVideoOnAppSwitch
         && FloatsVideoOnDesktopSwitch == other.FloatsVideoOnDesktopSwitch
         && RedocksVideoOnFocus == other.RedocksVideoOnFocus
-        && OffersTabTidying == other.OffersTabTidying;
+        && OffersTabTidying == other.OffersTabTidying
+        && FloatsMutedVideo == other.FloatsMutedVideo;
 
     public override int GetHashCode() => HashCode.Combine(Startup, OffersTranslation, AutomaticallyTranslates,
         TranslationRules.Count, ChecksSpelling, AutomaticallyEntersPictureInPicture,
@@ -89,7 +90,7 @@ public sealed record AppPreferences(StartupBehavior Startup, bool OffersTranslat
         HashCode.Combine(SavedTabFaviconReturnsToSavedUrl, UnloadedSavedTabsStay, SplitFocusFollowsMouse,
             AutomaticallyShowsDeveloperToolbar, ShowsRecentTabs, NewTabPosition, NewTabsJoinFolder,
             HashCode.Combine(ConfirmsQuit, Palette, FloatsVideoOnAppSwitch, FloatsVideoOnDesktopSwitch,
-                RedocksVideoOnFocus)));
+                RedocksVideoOnFocus, FloatsMutedVideo)));
 
     #endregion
 }

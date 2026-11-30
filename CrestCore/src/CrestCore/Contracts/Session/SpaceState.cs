@@ -123,6 +123,10 @@ public sealed record SpaceState(
     /// or null; see <see cref="SidebarOutline.Step"/>.</summary>
     public Guid? Step(Guid shownTabId, AdjacentDirection direction) => Sidebar.Step(shownTabId, direction, Folders, Shows);
 
+    /// <summary>The tab beside <paramref name="tabId"/> that <paramref name="available"/> holds,
+    /// or null; see <see cref="SidebarOutline.Neighbor"/>.</summary>
+    public Guid? Neighbor(Guid tabId, IReadOnlySet<Guid> available) => Sidebar.Neighbor(tabId, available, Folders, Shows);
+
     /// <summary>The tab a swipe in <paramref name="direction"/> from the shown tab reaches,
     /// or null at either end; see <see cref="SidebarOutline.Swipe"/>.</summary>
     public Guid? Swipe(Guid shownTabId, AdjacentDirection direction) => Sidebar.Swipe(shownTabId, direction, Folders, Shows);
@@ -142,6 +146,17 @@ public sealed record SpaceState(
         }
         return null;
     }
+
+    #endregion
+
+    #region Actions - Loading
+
+    /// <summary>The tabs a window shows without loading a page: those among
+    /// <paramref name="loaded"/>, whose page is loaded, and those with no page to load, a
+    /// Start Page or a native view. With no <paramref name="loaded"/> tabs known, only
+    /// those with no page to load.</summary>
+    internal IReadOnlySet<Guid> ShownWithoutLoading(IReadOnlySet<Guid>? loaded) =>
+        Tabs.Where(tab => !tab.Surface.ShowsPage || loaded?.Contains(tab.Id) == true).Select(tab => tab.Id).ToHashSet();
 
     #endregion
 

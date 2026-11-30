@@ -620,6 +620,7 @@ enum Rejection: Equatable, Error, Sendable {
     case cannotDeleteLastSpace(CannotDeleteLastSpace)
     case cannotMoveSplitAcrossSpaces(CannotMoveSplitAcrossSpaces)
     case cannotPinSplit(CannotPinSplit)
+    case clearedTabsGone(ClearedTabsGone)
     case closePreparationUnderway(ClosePreparationUnderway)
     case contentRuleListUnavailable(ContentRuleListUnavailable)
     case credentialRecordLimitReached(CredentialRecordLimitReached)
@@ -899,6 +900,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `CannotPinSplit` this rejection carries, or nil for another member.
     var cannotPinSplit: CannotPinSplit? {
         if case .cannotPinSplit(let value) = self { value } else { nil }
+    }
+
+    /// The `ClearedTabsGone` this rejection carries, or nil for another member.
+    var clearedTabsGone: ClearedTabsGone? {
+        if case .clearedTabsGone(let value) = self { value } else { nil }
     }
 
     /// The `ClosePreparationUnderway` this rejection carries, or nil for another member.
@@ -1745,6 +1751,7 @@ enum Rejection: Equatable, Error, Sendable {
         case .cannotDeleteLastSpace(let value): value.message
         case .cannotMoveSplitAcrossSpaces(let value): value.message
         case .cannotPinSplit(let value): value.message
+        case .clearedTabsGone(let value): value.message
         case .currentTabsOnly(let value): value.message
         case .duplicateSearchEngineName(let value): value.message
         case .duplicateSearchShortcut(let value): value.message
@@ -1855,9 +1862,11 @@ enum EnginePresentation: Equatable, Sendable {
     case linkHovered(LinkHovered)
     case mediaSessionChanged(MediaSessionChanged)
     case pageCaptured(PageCaptured)
+    case pageContentPainted(PageContentPainted)
     case pageExported(PageExported)
     case pageInputDelivered(PageInputDelivered)
     case pageInteracted(PageInteracted)
+    case pageLoadProgressed(PageLoadProgressed)
     case pageLoadingChanged(PageLoadingChanged)
     case pageNavigationCommitted(PageNavigationCommitted)
     case pageNavigationFailed(PageNavigationFailed)
@@ -1900,9 +1909,11 @@ enum EnginePresentation: Equatable, Sendable {
         case .linkHovered(let value): value.pageID
         case .mediaSessionChanged(let value): value.pageID
         case .pageCaptured(let value): value.pageID
+        case .pageContentPainted(let value): value.pageID
         case .pageExported(let value): value.pageID
         case .pageInputDelivered(let value): value.pageID
         case .pageInteracted(let value): value.pageID
+        case .pageLoadProgressed(let value): value.pageID
         case .pageLoadingChanged(let value): value.pageID
         case .pageNavigationCommitted(let value): value.pageID
         case .pageNavigationFailed(let value): value.pageID
@@ -2581,7 +2592,8 @@ struct AppPreferences: Equatable, Sendable {
         floatsVideoOnAppSwitch: false,
         floatsVideoOnDesktopSwitch: false,
         redocksVideoOnFocus: true,
-        offersTabTidying: false
+        offersTabTidying: false,
+        floatsMutedVideo: false
     )
 
     var startup: StartupBehavior
@@ -2605,6 +2617,7 @@ struct AppPreferences: Equatable, Sendable {
     var floatsVideoOnDesktopSwitch: Bool
     var redocksVideoOnFocus: Bool
     var offersTabTidying: Bool
+    var floatsMutedVideo: Bool
 }
 
 struct AppPreferencesChanged: CoreChange, Equatable, Sendable {
@@ -3078,6 +3091,15 @@ struct CardSummary: Equatable, Sendable {
     let isValid: Bool
 }
 
+struct CatchUp: Query, Equatable, Sendable {
+    typealias Answer = CaughtUp
+
+}
+
+struct CaughtUp: Equatable, Sendable {
+    let changes: [Change]
+}
+
 struct CertificateChain: Equatable, Sendable {
     let certificates: [Data]
 }
@@ -3092,6 +3114,7 @@ struct ChallengeHandling: Query, Equatable, Sendable {
     let method: AuthenticationMethod
     let isProxy: Bool
     let previousFailureCount: Int
+    let hasSystemCredential: Bool
 }
 
 struct ChangeEngineExtension: Equatable, Sendable {
@@ -3184,6 +3207,7 @@ struct ClearCurrentTabs: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
     let spaceID: UUID
+    let clearID: UUID
     let keepsShownTab: Bool
 }
 
@@ -3203,6 +3227,14 @@ struct ClearedTabs: Query, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let keepsShownTab: Bool
+}
+
+struct ClearedTabsGone: Equatable, Sendable {
+    let clearID: UUID
+
+    var message: LocalizedStringResource {
+        LocalizedStringResource("The cleared tabs are no longer in the Archive.")
+    }
 }
 
 struct ClickPage: PageRequest, Equatable, Sendable {
@@ -4366,6 +4398,7 @@ struct EnterPictureInPicture: PageRequest, Equatable, Sendable {
     typealias Answer = Bool
 
     let pageID: UUID
+    let includesMuted: Bool
 }
 
 struct EraseBrowsingData: Equatable, Sendable {
@@ -6357,6 +6390,10 @@ struct PageConsoleMessage: Equatable, Sendable {
     let at: Date
 }
 
+struct PageContentPainted: Equatable, Sendable {
+    let pageID: UUID
+}
+
 struct PageCrashed: EngineEvent, PageEvent, Equatable, Sendable {
     let pageID: UUID
     let domain: String
@@ -6504,6 +6541,11 @@ struct PageLiveState: Equatable, Sendable {
     let failure: PageFailure?
     let media: PageMediaActivity
     let address: String?
+}
+
+struct PageLoadProgressed: Equatable, Sendable {
+    let pageID: UUID
+    let progress: Double
 }
 
 struct PageLoadingChanged: Equatable, Sendable {
@@ -7480,6 +7522,12 @@ struct ResetCloudTransport: Intent, CloudTransportIntent, Equatable, Sendable {
     let overwritesCloud: Bool
 }
 
+struct ResetPageScale: PageRequest, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let pageID: UUID
+}
+
 struct ResetPrivateBrowsing: Intent, SessionIntent, Equatable, Sendable {
     let workspaceID: UUID
     let windowID: UUID
@@ -7537,6 +7585,13 @@ struct RestoreArchivedTab: Intent, SessionIntent, Equatable, Sendable {
     let windowID: UUID
     let spaceID: UUID
     let tabID: UUID
+}
+
+struct RestoreClearedTabs: Intent, SessionIntent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let clearID: UUID
 }
 
 struct RestoreInteractionState: PageRequest, Equatable, Sendable {
@@ -10101,11 +10156,13 @@ enum AuthenticationHandling: Int, CaseIterable, Sendable {
     case promptForCredentials = 0
     case performDefaultHandling = 1
     case cancel = 2
+    case tryNextScheme = 3
 }
 
 enum AuthenticationScheme: Int, CaseIterable, Sendable {
     case basic = 0
     case digest = 1
+    case ntlm = 2
 }
 
 enum CredentialCaptureAction: Int, CaseIterable, Sendable {
@@ -10742,18 +10799,50 @@ struct AuthenticationMethod: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var promptsForCredentials: Bool { facts.promptsForCredentials }
+    var usesSystemCredential: Bool { facts.usesSystemCredential }
     private let facts: Facts
 
-    private init(tag: Int, name: String, promptsForCredentials: Bool) {
+    private init(tag: Int, name: String, promptsForCredentials: Bool, usesSystemCredential: Bool) {
         self.tag = tag
-        facts = Facts(name: name, promptsForCredentials: promptsForCredentials)
+        facts = Facts(
+            name: name,
+            promptsForCredentials: promptsForCredentials,
+            usesSystemCredential: usesSystemCredential
+        )
     }
 
-    static let httpBasic = AuthenticationMethod(tag: 0, name: "httpBasic", promptsForCredentials: true)
-    static let httpDigest = AuthenticationMethod(tag: 1, name: "httpDigest", promptsForCredentials: true)
-    static let other = AuthenticationMethod(tag: 2, name: "other", promptsForCredentials: false)
+    static let httpBasic = AuthenticationMethod(
+        tag: 0,
+        name: "httpBasic",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let httpDigest = AuthenticationMethod(
+        tag: 1,
+        name: "httpDigest",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let other = AuthenticationMethod(
+        tag: 2,
+        name: "other",
+        promptsForCredentials: false,
+        usesSystemCredential: false
+    )
+    static let httpNtlm = AuthenticationMethod(
+        tag: 3,
+        name: "httpNtlm",
+        promptsForCredentials: true,
+        usesSystemCredential: false
+    )
+    static let httpNegotiate = AuthenticationMethod(
+        tag: 4,
+        name: "httpNegotiate",
+        promptsForCredentials: false,
+        usesSystemCredential: true
+    )
 
-    static let all: [AuthenticationMethod] = [httpBasic, httpDigest, other]
+    static let all: [AuthenticationMethod] = [httpBasic, httpDigest, other, httpNtlm, httpNegotiate]
 
     static func named(_ name: String?) -> AuthenticationMethod? {
         all.first { $0.name == name }
@@ -10770,10 +10859,12 @@ struct AuthenticationMethod: Hashable, Sendable {
     private final class Facts: Sendable {
         let name: String
         let promptsForCredentials: Bool
+        let usesSystemCredential: Bool
 
-        init(name: String, promptsForCredentials: Bool) {
+        init(name: String, promptsForCredentials: Bool, usesSystemCredential: Bool) {
             self.name = name
             self.promptsForCredentials = promptsForCredentials
+            self.usesSystemCredential = usesSystemCredential
         }
     }
 }
@@ -15721,8 +15812,9 @@ struct DevicePlatform: Hashable, Sendable {
 
     static let desktop = DevicePlatform(tag: 0, name: "desktop", keepsSetupDraft: false, importsBrowsers: true)
     static let mobile = DevicePlatform(tag: 1, name: "mobile", keepsSetupDraft: true, importsBrowsers: false)
+    static let windows = DevicePlatform(tag: 2, name: "windows", keepsSetupDraft: false, importsBrowsers: false)
 
-    static let all: [DevicePlatform] = [desktop, mobile]
+    static let all: [DevicePlatform] = [desktop, mobile, windows]
 
     static func named(_ name: String?) -> DevicePlatform? {
         all.first { $0.name == name }
@@ -22422,6 +22514,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "n", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "n", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: 1,
@@ -22475,6 +22572,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "t", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "t", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -22537,6 +22639,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "n", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "n", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22565,6 +22672,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "w", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "w", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -22597,6 +22709,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "w", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "w", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22625,6 +22742,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "l", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "l", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -22657,6 +22779,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "[", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "leftArrow", isSpecialKey: true, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22687,6 +22814,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "]", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "rightArrow", isSpecialKey: true, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22715,6 +22847,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "r", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "r", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -22747,6 +22884,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: ".", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: ".", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22777,6 +22919,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "r", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "r", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22805,6 +22952,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "d", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "d", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -22856,6 +23008,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "t", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "t", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: 2,
@@ -22884,6 +23041,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "k", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "k", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
             )
@@ -22916,6 +23078,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "e", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "e", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -22945,6 +23112,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "upArrow", isSpecialKey: true, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "pageUp", isSpecialKey: true, modifiers: [.command]),
                 yieldsToOverrides: false
             )
         ],
@@ -22976,6 +23148,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "downArrow", isSpecialKey: true, modifiers: [.command, .option]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "pageDown", isSpecialKey: true, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23006,6 +23183,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "tab", isSpecialKey: true, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "tab", isSpecialKey: true, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23034,6 +23216,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "1", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "1", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23066,6 +23253,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "2", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "2", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23094,6 +23286,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "3", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "3", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23126,6 +23323,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "4", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "4", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23154,6 +23356,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "5", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "5", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23186,6 +23393,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "6", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "6", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23214,6 +23426,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "7", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "7", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23246,6 +23463,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "8", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "8", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23274,6 +23496,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "9", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "9", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23306,6 +23533,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "leftArrow", isSpecialKey: true, modifiers: [.command, .option]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "leftArrow", isSpecialKey: true, modifiers: [.command, .option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23334,6 +23566,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "rightArrow", isSpecialKey: true, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "rightArrow", isSpecialKey: true, modifiers: [.command, .option]),
                 yieldsToOverrides: false
             )
@@ -23366,6 +23603,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "1", isSpecialKey: false, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "1", isSpecialKey: false, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23395,6 +23637,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "2", isSpecialKey: false, modifiers: [.control]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "2", isSpecialKey: false, modifiers: [.option]),
                 yieldsToOverrides: false
             )
         ],
@@ -23426,6 +23673,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "3", isSpecialKey: false, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "3", isSpecialKey: false, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23455,6 +23707,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "4", isSpecialKey: false, modifiers: [.control]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "4", isSpecialKey: false, modifiers: [.option]),
                 yieldsToOverrides: false
             )
         ],
@@ -23486,6 +23743,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "5", isSpecialKey: false, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "5", isSpecialKey: false, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23515,6 +23777,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "6", isSpecialKey: false, modifiers: [.control]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "6", isSpecialKey: false, modifiers: [.option]),
                 yieldsToOverrides: false
             )
         ],
@@ -23546,6 +23813,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "7", isSpecialKey: false, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "7", isSpecialKey: false, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23576,6 +23848,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "8", isSpecialKey: false, modifiers: [.control]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "8", isSpecialKey: false, modifiers: [.option]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23605,6 +23882,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "9", isSpecialKey: false, modifiers: [.control]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "9", isSpecialKey: false, modifiers: [.option]),
                 yieldsToOverrides: false
             )
         ],
@@ -23712,6 +23994,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "f", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "f", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23742,6 +24029,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "+", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "=", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23770,6 +24062,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "-", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "-", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -23802,6 +24099,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "0", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "0", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23830,6 +24132,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "c", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "c", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
             )
@@ -23949,6 +24256,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "p", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "p", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -23977,6 +24289,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
@@ -24008,6 +24325,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "y", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "h", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: false
             )
         ],
@@ -24058,6 +24380,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "j", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "j", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: 4,
@@ -24087,6 +24414,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "i", isSpecialKey: false, modifiers: [.command, .option]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "f12", isSpecialKey: true, modifiers: []),
                 yieldsToOverrides: false
             )
         ],
@@ -24246,6 +24578,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "leftArrow", isSpecialKey: true, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "leftArrow", isSpecialKey: true, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24274,6 +24611,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "rightArrow", isSpecialKey: true, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "rightArrow", isSpecialKey: true, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
             )
@@ -24306,6 +24648,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "i", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "m", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24334,6 +24681,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "l", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "l", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: false
             )
@@ -24380,6 +24732,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.desktop,
                 keys: KeyCombination(key: "g", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "f3", isSpecialKey: true, modifiers: []),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24405,6 +24762,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.desktop,
                 keys: KeyCombination(key: "g", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "f3", isSpecialKey: true, modifiers: [.shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24430,6 +24792,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.desktop,
                 keys: KeyCombination(key: "2", isSpecialKey: false, modifiers: [.command, .shift]),
                 yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "s", isSpecialKey: false, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24460,6 +24827,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.mobile,
                 keys: KeyCombination(key: "tab", isSpecialKey: true, modifiers: [.control, .shift]),
                 yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "tab", isSpecialKey: true, modifiers: [.command, .shift]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24542,6 +24914,11 @@ struct ShortcutCommand: Hashable, Sendable {
                 platform: DevicePlatform.desktop,
                 keys: KeyCombination(key: "e", isSpecialKey: false, modifiers: [.command]),
                 yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
+                keys: KeyCombination(key: "e", isSpecialKey: false, modifiers: [.command]),
+                yieldsToOverrides: false
             )
         ],
         paletteRest: nil,
@@ -24570,6 +24947,11 @@ struct ShortcutCommand: Hashable, Sendable {
             ),
             ShortcutDefault(
                 platform: DevicePlatform.mobile,
+                keys: KeyCombination(key: "k", isSpecialKey: false, modifiers: [.command, .option, .shift]),
+                yieldsToOverrides: true
+            ),
+            ShortcutDefault(
+                platform: DevicePlatform.windows,
                 keys: KeyCombination(key: "k", isSpecialKey: false, modifiers: [.command, .option, .shift]),
                 yieldsToOverrides: true
             )
@@ -25665,7 +26047,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.copyPageLink,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25682,7 +26064,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.copyPageLinkAsMarkdown,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25699,7 +26081,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.copyPageTitle,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25716,7 +26098,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showPageQRCode,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25733,7 +26115,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.sharePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25767,7 +26149,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.printPage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25784,7 +26166,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.exportPDF,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25801,7 +26183,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.saveWebArchive,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25818,7 +26200,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: TabPlacement.pinned,
         command: ShortcutCommand.toggleSelectedTabPinned,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25835,7 +26217,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: TabPlacement.saved,
         command: ShortcutCommand.toggleSelectedTabSaved,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25852,7 +26234,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.duplicateTab,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25886,7 +26268,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.openPageInPrivateWindow,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25903,7 +26285,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.archiveTab,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25920,7 +26302,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.findInPage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -25937,7 +26319,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.reloadPage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -25988,7 +26370,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.toggleTranslationToolbar,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26005,7 +26387,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showDownloads,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26022,7 +26404,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showHistory,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26039,7 +26421,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.blockElement,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -26056,7 +26438,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.showBlockedElements,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26073,7 +26455,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.clearSiteCookies,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26090,7 +26472,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.clearSiteCache,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile],
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )
@@ -26427,7 +26809,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: true,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let microphone = SitePermission(
         tag: 1,
@@ -26442,7 +26824,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: true,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let cameraAndMicrophone = SitePermission(
         tag: 2,
@@ -26457,7 +26839,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: false,
         isAskedBySystem: false,
         components: [SitePermission.camera, SitePermission.microphone],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let location = SitePermission(
         tag: 3,
@@ -26472,7 +26854,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: true,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let notifications = SitePermission(
         tag: 4,
@@ -26487,7 +26869,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: true,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let popups = SitePermission(
         tag: 5,
@@ -26502,7 +26884,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: false,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let automaticDownloads = SitePermission(
         tag: 6,
@@ -26517,7 +26899,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: false,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let externalApplications = SitePermission(
         tag: 7,
@@ -26532,7 +26914,7 @@ struct SitePermission: Hashable, Sendable {
         isEngineEnforced: false,
         isAskedBySystem: false,
         components: [],
-        platforms: [DevicePlatform.desktop, DevicePlatform.mobile]
+        platforms: [DevicePlatform.desktop, DevicePlatform.mobile, DevicePlatform.windows]
     )
     static let screenSharing = SitePermission(
         tag: 8,

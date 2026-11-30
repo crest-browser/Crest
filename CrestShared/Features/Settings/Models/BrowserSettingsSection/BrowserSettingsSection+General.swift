@@ -27,7 +27,8 @@ extension BrowserSettingsSection {
         searchTerms: "video floating PiP",
         rows: [
             .pictureInPictureBorder, .pictureInPictureSquareCorners, .pictureInPictureOnTabSwitch,
-            .pictureInPictureOnAppSwitch, .pictureInPictureOnDesktopSwitch, .pictureInPictureRedock,
+            .pictureInPictureOnAppSwitch, .pictureInPictureOnDesktopSwitch, .pictureInPictureMutedVideo,
+            .pictureInPictureRedock,
         ])
     static let developerToolbar = BrowserSettingsSection(
         name: "developerToolbar", title: "Developer",

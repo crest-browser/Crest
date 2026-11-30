@@ -1,7 +1,11 @@
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_MAC)
 #include <os/log.h>
 #include <os/signpost.h>
+#endif
 
 #include <algorithm>
 #include <cmath>
@@ -14,6 +18,7 @@
 #include "base/pickle.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/thread_pool.h"
 #include "base/uuid.h"
 #include "chrome/browser/ui/crest/crest_engine_agent.h"
 #include "chrome/browser/ui/crest/crest_engine_scriptlets.h"
@@ -108,11 +113,13 @@ constexpr double kMaximumZoom = 5;
 constexpr double kMaximumCaptureWidth = 16384;
 constexpr base::TimeDelta kCaptureTimeout = base::Seconds(2);
 
+#if BUILDFLAG(IS_MAC)
 // Where reading and reporting a page's history shows in Instruments.
 os_log_t HistoryLog() {
   static os_log_t log = os_log_create("com.pauldavis.crest", "PageHistory");
   return log;
 }
+#endif
 
 engine::Guid NewEntryId() {
   return *ParseGuid(base::Uuid::GenerateRandomV4().AsLowercaseString());
@@ -521,7 +528,15 @@ bool EnginePage::RestoreNow(const std::vector<uint8_t>& state, const std::string
   for (int index = 0; index < controller.GetEntryCount(); ++index) {
     entry_ids_[controller.GetEntryAtIndex(index)->GetUniqueID()] = ids[static_cast<size_t>(index)];
   }
-  controller.LoadIfNecessary();
+  // Reawakening a restored page reloads fresh content while keeping the
+  // restored back/forward history intact. A POST entry stays on LoadIfNecessary
+  // so reawakening never silently re-submits a form.
+  content::NavigationEntry* selected_entry = controller.GetEntryAtIndex(selected);
+  if (selected_entry && selected_entry->GetHasPostData()) {
+    controller.LoadIfNecessary();
+  } else {
+    controller.Reload(content::ReloadType::NORMAL, /*check_for_repost=*/false);
+  }
   StateChanged();
   return true;
 }
@@ -663,6 +678,9 @@ void EnginePage::AdoptCommittedDocument() {
     return;
   }
   presents_adopted_commit_ = true;
+  if (web_contents()->CompletedFirstVisuallyNonEmptyPaint()) {
+    painted_content_ = true;
+  }
   if (entry->IsInitialEntry()) {
     return;
   }
@@ -692,6 +710,26 @@ void EnginePage::DidStopLoading() {
       PublishIcon(entry->GetFavicon().image, entry->GetFavicon().url);
     }
   }
+}
+
+void EnginePage::LoadProgressChanged(double progress) {
+  Present(engine::PageLoadProgressed{.page_id = id_, .progress = progress});
+}
+
+void EnginePage::DidFirstVisuallyNonEmptyPaint() {
+  NoteContentPainted();
+}
+
+void EnginePage::OnFirstContentfulPaintInPrimaryMainFrame(base::TimeTicks) {
+  NoteContentPainted();
+}
+
+void EnginePage::NoteContentPainted() {
+  if (painted_content_) {
+    return;
+  }
+  painted_content_ = true;
+  Present(engine::PageContentPainted{.page_id = id_});
 }
 
 void EnginePage::TitleWasSet(content::NavigationEntry* entry) {
@@ -823,6 +861,12 @@ void EnginePage::MediaStoppedPlaying(const MediaPlayerInfo& info,
 void EnginePage::MediaMetadataChanged(const MediaPlayerInfo& info, const content::MediaPlayerId& id) {
   if (media_) {
     media_->PlayerChanged(id, info.has_video, info.has_audio);
+  }
+}
+
+void EnginePage::MediaMutedStatusChanged(const content::MediaPlayerId& id, bool muted) {
+  if (media_) {
+    media_->PlayerMuted(id, muted);
   }
 }
 
@@ -1100,14 +1144,18 @@ void EnginePage::ReportState() {
 }
 
 void EnginePage::ReportHistory() {
+#if BUILDFLAG(IS_MAC)
   const os_signpost_id_t signpost = os_signpost_id_generate(HistoryLog());
   os_signpost_interval_begin(HistoryLog(), signpost, "Report Page History");
+#endif
   engine::PageHistoryReported history = History();
   if (history != reported_history_) {
     reported_history_ = history;
     Report(std::move(history));
   }
+#if BUILDFLAG(IS_MAC)
   os_signpost_interval_end(HistoryLog(), signpost, "Report Page History");
+#endif
 }
 
 engine::PageHistoryReported EnginePage::History() {
@@ -1149,7 +1197,9 @@ void EnginePage::ExpectEntry(const std::optional<engine::Guid>& entry_id) {
 }
 
 void EnginePage::GoToEntry(const engine::Guid& entry_id) {
+#if BUILDFLAG(IS_MAC)
   os_signpost_event_emit(HistoryLog(), OS_SIGNPOST_ID_EXCLUSIVE, "Go To History Entry");
+#endif
   if (web_contents()) {
     auto& controller = web_contents()->GetController();
     for (int index = 0; index < controller.GetEntryCount(); ++index) {
@@ -1271,6 +1321,10 @@ void EnginePage::Watch() {
     return;
   }
   Present(engine::PageViewReady{.page_id = id_});
+  if (painted_content_ || web_contents()->CompletedFirstVisuallyNonEmptyPaint()) {
+    painted_content_ = true;
+    Present(engine::PageContentPainted{.page_id = id_});
+  }
   presented_loading_.reset();
   presented_theme_.reset();
   if (infobars_) {
@@ -1348,6 +1402,18 @@ bool EnginePage::Answer(const engine::StopLoading&) {
     return false;
   }
   web_contents()->Stop();
+  return true;
+}
+
+// A pinch scales the page's visual viewport, apart from its zoom. Setting the
+// scale back is the same one-time change a pinch makes, so the next pinch
+// starts from there.
+bool EnginePage::Answer(const engine::ResetPageScale&) {
+  if (!web_contents() || web_contents()->GetPrimaryPage().IsPageScaleFactorOne() ||
+      !web_contents()->GetPrimaryMainFrame()->IsRenderFrameLive()) {
+    return false;
+  }
+  web_contents()->SetPageScale(1);
   return true;
 }
 
@@ -1440,11 +1506,27 @@ bool EnginePage::Answer(const engine::CapturePage& request) {
             if (!page) {
               return;
             }
-            std::optional<std::vector<uint8_t>> png;
-            if (result.has_value() && !result->bitmap.drawsNothing()) {
-              png = gfx::PNGCodec::EncodeBGRASkBitmap(result->bitmap, false);
+            if (!result.has_value() || result->bitmap.drawsNothing()) {
+              page->Present(engine::PageCaptured{.page_id = page->id_, .capture_id = capture_id, .png = std::nullopt});
+              return;
             }
-            page->Present(engine::PageCaptured{.page_id = page->id_, .capture_id = capture_id, .png = std::move(png)});
+            // Encoding a whole page's picture takes long enough to hold up
+            // the input the browser's thread routes, a swipe's among it, so
+            // the picture is encoded beside it and presented once it is.
+            base::ThreadPool::PostTaskAndReplyWithResult(
+                FROM_HERE, {base::TaskPriority::USER_VISIBLE, base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN},
+                base::BindOnce(
+                    [](const SkBitmap& bitmap) { return gfx::PNGCodec::EncodeBGRASkBitmap(bitmap, false); },
+                    result->bitmap),
+                base::BindOnce(
+                    [](base::WeakPtr<EnginePage> page, engine::Guid capture_id,
+                       std::optional<std::vector<uint8_t>> png) {
+                      if (page) {
+                        page->Present(
+                            engine::PageCaptured{.page_id = page->id_, .capture_id = capture_id, .png = std::move(png)});
+                      }
+                    },
+                    page, capture_id));
           },
           weak_factory_.GetWeakPtr(), request.capture_id));
   return true;
@@ -1486,6 +1568,10 @@ bool EnginePage::Answer(const engine::ShowPage&) {
     Present(engine::PageNavigationCommitted{.page_id = id_,
                                             .url = PresentedURL(web_contents()->GetLastCommittedURL()),
                                             .is_loading = web_contents()->IsLoading()});
+    if (painted_content_ || web_contents()->CompletedFirstVisuallyNonEmptyPaint()) {
+      painted_content_ = true;
+      Present(engine::PageContentPainted{.page_id = id_});
+    }
   }
   if (media_) {
     media_->VisibilityChanged(true);
@@ -1537,8 +1623,8 @@ void EnginePage::PresentSharing() {
   Present(engine::TabSharingChanged{.page_id = id_, .shared = media_->shared(), .sharing = media_->sharing()});
 }
 
-bool EnginePage::Answer(const engine::EnterPictureInPicture&) {
-  return media_ && media_->EnterPictureInPicture();
+bool EnginePage::Answer(const engine::EnterPictureInPicture& request) {
+  return media_ && media_->EnterPictureInPicture(request.includes_muted);
 }
 
 bool EnginePage::ExitPictureInPicture() {

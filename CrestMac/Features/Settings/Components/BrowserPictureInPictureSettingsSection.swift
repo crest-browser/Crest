@@ -26,6 +26,9 @@ struct BrowserPictureInPictureSettingsSection: View {
                 .settingsRow(.pictureInPictureOnAppSwitch)
             Toggle("When leaving Crest’s desktop", isOn: $preferences.floatsVideoOnDesktopSwitch)
                 .settingsRow(.pictureInPictureOnDesktopSwitch)
+            Toggle("Float muted videos", isOn: $preferences.floatsMutedVideo)
+                .accessibilityIdentifier("picture-in-picture-muted-video")
+                .settingsRow(.pictureInPictureMutedVideo)
             Toggle("Return video when its tab regains focus", isOn: $preferences.redocksVideoOnFocus)
                 .settingsRow(.pictureInPictureRedock)
         }
