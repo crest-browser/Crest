@@ -7,8 +7,14 @@
  * which never leaves the updater.
  */
 export interface UpdateRelease {
-    /** The version the release shows, as plain text with no control characters. */
+    /** The version the release shows, cleaned as plain text for the settings. */
     readonly version: string;
+    /**
+     * The version the release shows exactly as the feed spells it, before any
+     * cleaning for display, which the core's gate reads (`UpdateIsNewer`), or
+     * null where the feed spells none.
+     */
+    readonly shownVersion: string | null;
     readonly build: bigint;
     /** The channel the feed tags the release with, or null for a release of every channel. */
     readonly tag: string | null;
@@ -38,8 +44,15 @@ export class Appcast {
     /** The most releases read from one feed, far beyond what a feed lists. */
     private static readonly maximumReleases = 64;
 
-    /** The longest version and channel tag kept, far beyond any release's. */
+    /** The longest version and channel tag kept for display, far beyond any release's. */
     private static readonly maximumTextLength = 64;
+
+    /**
+     * The longest version spelling handed to the core's gate as the feed
+     * wrote it; a release whose spelling is longer is dropped, since the gate
+     * must read what the feed wrote, not a cut of it.
+     */
+    private static readonly maximumShownVersionLength = 256;
 
     /** Control and bidirectional formatting characters, which a feed's text must not carry into the settings. */
     private static readonly controlCharacters = /[\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
@@ -90,7 +103,10 @@ export class Appcast {
         const length = Number(enclosure.getAttribute("length"));
         const signature = enclosure.getAttributeNS(Appcast.sparkle, "edSignature");
         if (!url || !signature || !Number.isSafeInteger(length) || length <= 0) return null;
+        const shownVersion = item.getElementsByTagNameNS(Appcast.sparkle, "shortVersionString")[0]?.textContent ?? null;
+        if (shownVersion !== null && shownVersion.length > Appcast.maximumShownVersionLength) return null;
         return {
+            shownVersion,
             version:
                 this.sparkleText(item, "shortVersionString") ??
                 Appcast.text(item.getElementsByTagName("title")[0]?.textContent) ??

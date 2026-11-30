@@ -52,22 +52,58 @@ public sealed class SoftwareUpdateTests {
         Assert.True(IsNewer(100, "2.0", 101, "1.9", DevicePlatform.Mobile));
     }
 
-    /// A missing or malformed version refuses nothing by itself: the build decides.
+    /// A missing or blank version on either side refuses nothing by itself:
+    /// the build decides, as on the Mac.
     [Theory]
     [InlineData(null, null)]
-    [InlineData("", "0.11.95")]
+    [InlineData("0.11.90", null)]
     [InlineData("0.11.90", "")]
-    [InlineData("0.11.90", "Crest 0.11")]
-    [InlineData("0.11.90", "0.11..95")]
-    [InlineData("0.11.90", "0.11.-1")]
-    [InlineData("0.11.90", "0.11.9a")]
-    [InlineData("0.11.90", "１.0")]
-    public void LetsTheBuildDecideWithoutComparableVersions(string? runningVersion, string? offeredVersion) {
+    [InlineData("0.11.90", " \n\t")]
+    [InlineData(null, "0.11.80")]
+    [InlineData("", "0.11.80")]
+    public void LetsTheBuildDecideWithoutAShownVersion(string? runningVersion, string? offeredVersion) {
         Assert.True(IsNewer(1090, runningVersion, 1095, offeredVersion));
         Assert.False(IsNewer(1090, runningVersion, 1090, offeredVersion));
     }
 
-    /// Numbers too large for any integer still order by their digits, builds
+    /// A shown version outside the grammar is refused, whatever its build,
+    /// rather than letting the build decide: a sign, a suffix or prefix, a
+    /// space or an invisible character inside, an empty number, a digit of
+    /// another script, or a number too long to be a release's.
+    [Theory]
+    [InlineData("+0.11.95")]
+    [InlineData("-0.11.95")]
+    [InlineData("0.11.95-beta")]
+    [InlineData("0.11.95 beta")]
+    [InlineData("v0.11.95")]
+    [InlineData("0.11. 95")]
+    [InlineData("0..11.95")]
+    [InlineData("0.11.95.")]
+    [InlineData(".0.11.95")]
+    [InlineData("\u0660.\u0661\u0661.\u0669\u0665")]
+    [InlineData("\uFF10.\uFF11\uFF11.\uFF19\uFF15")]
+    [InlineData("0.11.95\u200B")]
+    [InlineData("\u200F0.11.95")]
+    [InlineData("0.11.9\u20605")]
+    [InlineData("0.11\u202895")]
+    public void RefusesAShownVersionOutsideTheGrammar(string offeredVersion) {
+        Assert.False(IsNewer(1090, "0.11.90", 1095, offeredVersion));
+        Assert.False(IsNewer(1090, "0.11.90", 1095, offeredVersion, DevicePlatform.Desktop));
+        Assert.True(IsNewer(1090, "0.11.90", 1095, offeredVersion, DevicePlatform.Mobile));
+    }
+
+    /// White space around a version, a line separator among it, is not part
+    /// of it; a version the packaging wrote outside the grammar refuses every
+    /// shown version, since nothing can be ordered against it.
+    [Fact]
+    public void ReadsAroundWhiteSpaceAndRefusesAgainstAnUnreadableRunningVersion() {
+        Assert.True(IsNewer(1090, "0.11.90", 1095, "  0.11.95\n"));
+        Assert.True(IsNewer(1090, "0.11.90", 1095, "0.11.95\u2028"));
+        Assert.False(IsNewer(1090, "0.11.90-dev", 1095, "0.11.95"));
+    }
+
+    /// Numbers too large for any integer still order by their digits up to
+    /// the grammar's 64 characters, past which a version is refused; builds
     /// at the edge of the range order exactly, and a negative build is never a release.
     [Fact]
     public void OrdersHugeNumbersWithoutOverflow() {
@@ -78,8 +114,10 @@ public sealed class SoftwareUpdateTests {
         Assert.False(IsNewer(long.MaxValue, null, long.MaxValue, null));
         Assert.False(IsNewer(long.MaxValue, null, long.MinValue, null));
         Assert.False(IsNewer(-5, null, -1, null));
-        Assert.True(IsNewer(1090, "0.11.90", 1095, "0." + new string('0', 70) + "1"));
-        Assert.True(IsNewer(1090, "0.11.90", 1095, string.Join('.', Enumerable.Repeat("9", 40))));
+        Assert.True(IsNewer(1090, "0.11.90", 1095, "1." + new string('0', 62)));
+        Assert.False(IsNewer(1090, "0.11.90", 1095, "1." + new string('0', 63)));
+        Assert.False(IsNewer(1090, "0.11.90", 1095, "0.11." + new string('9', 70)));
+        Assert.False(IsNewer(1090, "0.11.90", 1095, string.Join('.', Enumerable.Repeat("9", 40))));
     }
 
     #endregion
@@ -100,6 +138,15 @@ public sealed class SoftwareUpdateTests {
             new UpdateCandidate(1099, "0.10.1", null), new(1093, "0.11.93", null)));
         Assert.Null(Choose(UpdateChannel.Development, new UpdateCandidate(1090, "0.11.90", null), new(1080, "0.11.95", null)));
         Assert.Null(Choose(UpdateChannel.Development));
+    }
+
+    /// A release whose shown version the gate cannot read is never chosen,
+    /// even with the greatest build, and the next good release is.
+    [Fact]
+    public void NeverChoosesAReleaseShowingAnUnreadableVersion() {
+        Assert.Null(Choose(UpdateChannel.Development, new UpdateCandidate(1099, "0.11.99-beta", null)));
+        Assert.Equal(1, Choose(UpdateChannel.Development,
+            new UpdateCandidate(1099, "0.11.99\u200B", null), new UpdateCandidate(1095, "0.11.95", null)));
     }
 
     /// An untagged release belongs to every channel; a tagged one only to the

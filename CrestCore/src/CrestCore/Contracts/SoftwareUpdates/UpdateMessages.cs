@@ -18,7 +18,8 @@ public sealed record UpdateChannelSelection(IReadOnlyList<UpdateChannel> Offered
 /// checking its platform, address, length and signature, which stay with the
 /// updater: only what decides whether to offer it.
 /// `Build`: the release's build number, which orders releases.
-/// `Version`: the version the release shows, as the feed spells it, or null when it spells none.
+/// `Version`: the version the release shows, exactly as the feed spells it before any cleaning for display, or
+/// null when it spells none.
 /// `Tag`: the channel the feed tags the release with, or null for a release of every channel.
 public sealed record UpdateCandidate(long Build, string? Version, string? Tag);
 

@@ -260,7 +260,7 @@ export class SoftwareUpdates {
                 runningBuild: BigInt(settings.build),
                 runningVersion: settings.version,
                 offeredBuild: release.build,
-                offeredVersion: release.version,
+                offeredVersion: release.shownVersion,
             }),
         );
         if (!newer) {
@@ -290,7 +290,7 @@ export class SoftwareUpdates {
                 runningVersion: installed.settings.version,
                 candidates: releases.map((release) => ({
                     build: release.build,
-                    version: release.version,
+                    version: release.shownVersion,
                     tag: release.tag,
                 })),
             }),
