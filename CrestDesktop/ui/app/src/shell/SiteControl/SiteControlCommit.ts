@@ -7,7 +7,7 @@ import {
     type SettingsSequenceCommit,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import { SettingsCommits } from "../../settings/SettingsCommits";
 
 /** A Settings control commit whose caller can wait for core acceptance before doing direct page work. */

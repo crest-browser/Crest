@@ -1,8 +1,8 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import type { Session } from "../../boot";
     import { presence } from "../../motion";
+    import type { Session } from "../../Session";
     import { motionFade } from "../motion-defaults";
     import { ExtensionReviewModel } from "./ExtensionReviewModel.svelte";
     import InstallReview from "./InstallReview.svelte";

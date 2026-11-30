@@ -1,8 +1,8 @@
 <script lang="ts">
     import type { PracticeAction } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import { presence } from "../motion";
+    import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";

@@ -1,7 +1,7 @@
 import { type ExtensionAction, ExtensionChange, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { extensions } from "../../extensions";
+import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import { ExtensionActionMenus } from "./ExtensionActionMenus";
 import { type ActionPresentation, type ExtensionActionContext, ExtensionActions } from "./ExtensionActions.svelte";

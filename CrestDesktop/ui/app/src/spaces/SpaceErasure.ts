@@ -6,7 +6,7 @@ import {
     type SpaceDeletionState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";
 import { TabIconStore } from "../TabIconStore";
 

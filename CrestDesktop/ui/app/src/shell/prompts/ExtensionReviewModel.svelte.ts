@@ -1,10 +1,10 @@
 import { untrack } from "svelte";
 import type { Attachment } from "svelte/attachments";
 
-import type { Session } from "../../boot";
 import { PointerPress } from "../../core/PointerPress";
 import { SpecialKey } from "../../core/SpecialKey";
 import { extensions } from "../../extensions";
+import type { Session } from "../../Session";
 import type { QuestionButton } from "../questions/QuestionButton";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
 import { WindowPrompts } from "./WindowPrompts.svelte";

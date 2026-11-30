@@ -1,6 +1,6 @@
 import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { PageZoom } from "./PageZoom";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";

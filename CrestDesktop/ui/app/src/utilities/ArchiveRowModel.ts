@@ -1,6 +1,6 @@
 import { type ArchiveUtilityRow, RestoreArchivedTab, ShowTab, type SpaceState } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /**
  * One archived tab's row in a Space's Archive list, as the Mac's

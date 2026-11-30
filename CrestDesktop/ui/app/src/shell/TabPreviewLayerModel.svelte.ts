@@ -3,8 +3,8 @@ import { type Snippet, untrack } from "svelte";
 import type { FolderState, SpaceState, TabState } from "@crest/contracts";
 
 import { portal } from "../attachments";
-import type { Session } from "../boot";
 import { SpecialKey } from "../core/SpecialKey";
+import type { Session } from "../Session";
 import type { TabPictures } from "../switcher/TabPictures";
 import { useCoreVersion } from "../use-core";
 import { PreviewState, type ShownPreview } from "./PreviewState.svelte";

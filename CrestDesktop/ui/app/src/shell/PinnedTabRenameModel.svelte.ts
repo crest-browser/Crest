@@ -1,6 +1,6 @@
 import { MenuLabel, RenameTab, SidebarChromeLabel, type TabState } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /** Notifies the dialog host once the pinned-tab rename finishes or cancels. */
 export interface PinnedTabRenameHost {

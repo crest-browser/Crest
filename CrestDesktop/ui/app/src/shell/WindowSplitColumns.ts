@@ -1,6 +1,6 @@
 import { ResizeSplitColumns } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /** Saves a column resize in the window that drew it, with the exact ordered membership. */
 export class WindowSplitColumns {

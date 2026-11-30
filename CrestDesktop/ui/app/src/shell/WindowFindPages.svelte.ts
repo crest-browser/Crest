@@ -9,7 +9,7 @@ import {
     type PageState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { useCoreVersion } from "../use-core";
 import { PageFindSession } from "./PageFindSession.svelte";
 

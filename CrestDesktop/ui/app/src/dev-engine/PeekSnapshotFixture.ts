@@ -1,6 +1,6 @@
 import { LinkNavigationDecision, PeekRequested } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { WindowEngineReports } from "../shell/WindowEngineReports.svelte";
 
 // #region Types

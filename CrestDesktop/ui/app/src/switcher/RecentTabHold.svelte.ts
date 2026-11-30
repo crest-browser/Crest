@@ -1,9 +1,9 @@
 import type { ShortcutCommand } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { ShortcutKeys } from "../core/ShortcutKeys";
 import { SpecialKey } from "../core/SpecialKey";
+import type { Session } from "../Session";
 import { ShownPage } from "../shell/ShownPage";
 
 // #region Types

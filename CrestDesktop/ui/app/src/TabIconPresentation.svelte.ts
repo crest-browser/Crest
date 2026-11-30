@@ -1,7 +1,7 @@
 import { NativeView, type TabState, TabSurface } from "@crest/contracts";
 
-import type { Session } from "./boot";
 import { insideCrest } from "./environment";
+import type { Session } from "./Session";
 import { TabIconImage } from "./TabIconImage.svelte";
 import { TabIconImages } from "./TabIconImages";
 

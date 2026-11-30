@@ -2,10 +2,10 @@ import { untrack } from "svelte";
 
 import { type ExtensionAction, ExtensionActionLabel, PageExtensions, PinnedExtensions } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { extensions } from "../../extensions";
 import { notices } from "../../notices";
 import { reader } from "../../reactive";
+import type { Session } from "../../Session";
 
 // #region Types
 

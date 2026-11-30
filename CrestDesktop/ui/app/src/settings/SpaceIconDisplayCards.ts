@@ -1,6 +1,6 @@
 import { ChooseSpaceIconDisplay, SpaceIconDisplay } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { type AppearanceCard, AppearanceCards } from "./AppearanceCards";
 
 /** How the Space switcher shows Spaces, as the Mac's `BrowserSpaceIconsAppearanceGroup` draws its cards. */

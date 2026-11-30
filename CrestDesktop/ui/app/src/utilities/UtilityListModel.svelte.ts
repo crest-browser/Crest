@@ -10,10 +10,10 @@ import {
     UtilitySurface,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Downloads } from "../Downloads.svelte";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { useCoreVersion } from "../use-core";
 import { UtilityAnswerView } from "./UtilityAnswerView";

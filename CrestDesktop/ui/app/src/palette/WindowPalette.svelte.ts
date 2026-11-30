@@ -10,7 +10,7 @@ import {
     TabSurface,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { SettingsRequests } from "../settings/SettingsRequests.svelte";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { HeldModifiers } from "../shell/HeldModifiers.svelte";

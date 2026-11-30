@@ -9,10 +9,10 @@ import {
 } from "@crest/contracts";
 import { CoreFailure, CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../../boot";
 import { PointerPress } from "../../core/PointerPress";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
 import { SpecialKey } from "../../core/SpecialKey";
+import type { Session } from "../../Session";
 import { useCoreVersion } from "../../use-core";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";

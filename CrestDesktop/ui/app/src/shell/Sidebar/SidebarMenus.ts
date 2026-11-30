@@ -12,7 +12,7 @@ import {
     TabContextMenu,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import type { CoreMenuPresenter, MenuQuestion } from "../ContextMenu/CoreMenuPresenter";
 import { SidebarItem } from "./SidebarItem";
 import type { WindowSidebar } from "./WindowSidebar.svelte";

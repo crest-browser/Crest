@@ -11,9 +11,9 @@ import {
 } from "@crest/contracts";
 import { motion } from "@crest/design";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
 import { transitionStyle } from "../motion";
+import type { Session } from "../Session";
 import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
 import { RecentTabKey } from "./RecentTabKey";
 import type { TabPictures } from "./TabPictures";

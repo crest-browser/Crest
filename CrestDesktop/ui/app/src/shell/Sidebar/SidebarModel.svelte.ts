@@ -18,10 +18,10 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { emojiOf } from "../../branding";
 import type { Browsing } from "../../core/Browsing";
 import { residentNativeTabs } from "../../native-tabs";
+import type { Session } from "../../Session";
 import { pageStills } from "../../spaces/PageStills";
 import { spaceAccess } from "../../spaces/SpaceAccess";
 import { SpaceNavigation } from "../../spaces/SpaceNavigation";

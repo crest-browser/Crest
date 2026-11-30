@@ -12,7 +12,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { isLocked } from "../spaces/space-access";
 import { coreState } from "../use-core";
 

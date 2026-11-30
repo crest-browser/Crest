@@ -8,7 +8,7 @@ import {
 } from "@crest/contracts";
 import type { ShellTransport } from "@crest/core-client";
 
-import type { Session } from "./boot";
+import type { Session } from "./Session";
 import { unlockSpace } from "./spaces/space-access";
 
 // #region Types

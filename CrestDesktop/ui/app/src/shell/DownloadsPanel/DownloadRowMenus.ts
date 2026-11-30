@@ -9,7 +9,7 @@ import {
     type SpaceState,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 
 /**

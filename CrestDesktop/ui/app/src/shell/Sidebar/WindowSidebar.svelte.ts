@@ -12,7 +12,7 @@ import {
     TintSplit,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import { FolderDeletion } from "../FolderDeletion";
 import type { HeldModifiers } from "../HeldModifiers.svelte";
 import { HistoryClearing } from "../HistoryClearing";

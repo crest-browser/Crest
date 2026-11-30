@@ -3,8 +3,8 @@
 
     import { LockedSpaceMenu, type SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import { css } from "../branding";
+    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import PageCard from "../shell/PageCard.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";

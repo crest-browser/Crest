@@ -3,9 +3,9 @@ import { untrack } from "svelte";
 import { ExtensionSettingsLabel, type InstalledExtension, type SpaceState, TextFormat } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { extensionPages, extensions } from "../extensions";
 import { reader } from "../reactive";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 import { ExtensionRegistry } from "./ExtensionRegistry";
 

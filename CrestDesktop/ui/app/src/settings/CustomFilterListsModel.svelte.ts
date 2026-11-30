@@ -13,8 +13,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 
 /**

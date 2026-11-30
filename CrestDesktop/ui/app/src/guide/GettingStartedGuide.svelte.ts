@@ -10,8 +10,8 @@ import {
     TabSurface,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { residentNativeTabs } from "../native-tabs";
+import type { Session } from "../Session";
 import { PracticeSession } from "./PracticeSession.svelte";
 
 /**

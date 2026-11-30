@@ -10,8 +10,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { ExternalOpening } from "../ExternalOpening";
+import type { Session } from "../Session";
 import { pageStills } from "../spaces/PageStills";
 import { isLocked } from "../spaces/space-access";
 import { spacePager } from "../spaces/space-pager";

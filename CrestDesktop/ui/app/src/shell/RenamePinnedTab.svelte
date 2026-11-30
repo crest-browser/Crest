@@ -3,7 +3,7 @@
 
     import type { TabState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import { PinnedTabRenameModel } from "./PinnedTabRenameModel.svelte";
     import { Sheet } from "./prompts/PromptSheet";
 

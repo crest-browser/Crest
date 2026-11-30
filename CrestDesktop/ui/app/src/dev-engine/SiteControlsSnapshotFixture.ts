@@ -7,8 +7,8 @@ import {
 } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { extensions } from "../extensions";
+import type { Session } from "../Session";
 import { BlockedPopups } from "../shell/BlockedPopups";
 import { AcceptedSiteAction } from "../shell/SiteControl/AcceptedSiteAction";
 import type { DevEngine } from "./DevEngine";

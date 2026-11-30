@@ -1,6 +1,6 @@
 import { type CommandContext, InterfaceLayoutDirection } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { MenuCommandContext } from "../shell/ContextMenu/CoreMenuPresenter";
 
 /**

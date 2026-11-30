@@ -1,6 +1,6 @@
 import type { PageState, SpaceState, TabState, WindowState } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 
 /**

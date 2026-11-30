@@ -11,7 +11,7 @@ import {
 } from "@crest/contracts";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 // #region Types
 

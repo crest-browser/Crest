@@ -2,8 +2,8 @@ import { untrack } from "svelte";
 
 import { ApplyManualSetup, ImportPreview, type SetupDraft, type SpaceState } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { CoreVersions } from "../core/CoreVersions";
+import type { Session } from "../Session";
 
 /**
  * The Spaces Setup will make, as the core would open them once it applies

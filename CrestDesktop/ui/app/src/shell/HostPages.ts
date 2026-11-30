@@ -7,8 +7,8 @@ import {
     TabPlacement,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { Browsing } from "../core/Browsing";
+import type { Session } from "../Session";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 

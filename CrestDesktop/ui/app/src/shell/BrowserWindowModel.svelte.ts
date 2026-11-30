@@ -2,11 +2,11 @@ import { untrack } from "svelte";
 
 import type { ShortcutBinding } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { Browsing } from "../core/Browsing";
 import { Downloads } from "../Downloads.svelte";
 import { extensions } from "../extensions";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
+import type { Session } from "../Session";
 import { WindowSettings } from "../settings/WindowSettings";
 import { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";

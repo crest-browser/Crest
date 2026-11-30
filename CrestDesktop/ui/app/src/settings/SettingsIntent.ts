@@ -1,7 +1,7 @@
 import type { Intent } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import type { CoreConnection } from "../boot";
+import type { CoreConnection } from "../Session";
 
 /** Sends an edit through Settings, retaining the value the core reports if it refuses the edit. */
 export class SettingsIntent {

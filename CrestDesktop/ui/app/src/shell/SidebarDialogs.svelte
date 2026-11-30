@@ -1,6 +1,6 @@
 <script lang="ts">
-    import type { Session } from "../boot";
     import { presence } from "../motion";
+    import type { Session } from "../Session";
     import { DefaultMotion } from "./DefaultMotion";
     import RenamePinnedTab from "./RenamePinnedTab.svelte";
     import type { SidebarDialog } from "./Sidebar/WindowSidebar.svelte";

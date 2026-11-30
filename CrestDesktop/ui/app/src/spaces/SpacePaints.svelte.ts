@@ -11,8 +11,8 @@ import {
 import type { CrestCore } from "@crest/core-client";
 
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import type { CoreConnection } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
+import type { CoreConnection } from "../Session";
 
 // #region Types
 

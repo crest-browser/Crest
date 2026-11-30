@@ -3,8 +3,8 @@
 
     import { SetupButton, type SetupEntry, SetupLabel } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import { reducesMotion, transitionStyle } from "../motion";
+    import type { Session } from "../Session";
     import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import CrestMark from "../shell/CrestMark.svelte";

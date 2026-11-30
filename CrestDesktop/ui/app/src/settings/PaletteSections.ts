@@ -8,7 +8,7 @@ import {
     SetPaletteSourceOffered,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 
 /**

@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import type { QuestionView } from "./QuestionView";
 import type { SheetQuestion } from "./SheetQuestion";
 import type { WindowQuestion } from "./WindowQuestion";

@@ -11,7 +11,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { CoreConnection } from "../boot";
+import type { CoreConnection } from "../Session";
 import { AnswerRefreshCheck } from "./AnswerRefreshCheck";
 import type { PreparedAnswer } from "./PreparedAnswer";
 

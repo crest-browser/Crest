@@ -1,6 +1,7 @@
 import { MediaQuery } from "svelte/reactivity";
 
-import { BrowserBoot, type Session } from "./BrowserBoot";
+import { BrowserBoot } from "./BrowserBoot";
+import type { Session } from "./Session";
 import { SetupLauncher } from "./setup/SetupLauncher.svelte";
 import { MenuLayer } from "./shell/ContextMenu/MenuLayer.svelte";
 

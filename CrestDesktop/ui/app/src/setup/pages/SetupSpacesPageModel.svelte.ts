@@ -8,8 +8,8 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { CoreVersions } from "../../core/CoreVersions";
+import type { Session } from "../../Session";
 import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
 import { SetupRefusal } from "../SetupRefusal";
 import type { SetupWindowModel } from "../SetupWindowModel.svelte";

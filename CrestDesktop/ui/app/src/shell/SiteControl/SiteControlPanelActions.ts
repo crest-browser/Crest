@@ -9,8 +9,8 @@ import {
     visitSiteControlButton,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { notices } from "../../notices";
+import type { Session } from "../../Session";
 import { WindowSettings } from "../../settings/WindowSettings";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
 import { SiteDataAnswers } from "../SiteDataAnswers";

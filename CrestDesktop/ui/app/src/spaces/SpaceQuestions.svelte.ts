@@ -13,8 +13,8 @@ import {
 import { CoreRejection } from "@crest/core-client";
 
 import heraldryCredits from "../../../../../CrestShared/Resources/HeraldicArtworkCredits.txt?raw";
-import type { Session } from "../boot";
 import { failureNotice, notices } from "../notices";
+import type { Session } from "../Session";
 import type { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { useCoreVersion } from "../use-core";
 import { unlockSpace } from "./space-access";

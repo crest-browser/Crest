@@ -3,11 +3,11 @@ import { untrack } from "svelte";
 import { type ShortcutBinding, ShortcutCommand } from "@crest/contracts";
 import type { ShellShortcut } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import { notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
+import type { Session } from "../Session";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import { coreState } from "../use-core";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";

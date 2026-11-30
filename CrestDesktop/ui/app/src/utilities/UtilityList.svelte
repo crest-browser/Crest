@@ -3,8 +3,8 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import type { Downloads } from "../Downloads.svelte";
+    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { UtilityListModel } from "./UtilityListModel.svelte";

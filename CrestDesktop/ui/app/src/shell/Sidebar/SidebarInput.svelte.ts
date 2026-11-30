@@ -12,8 +12,8 @@ import {
     type TabState,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import type { Browsing } from "../../core/Browsing";
+import type { Session } from "../../Session";
 import { spacePager } from "../../spaces/space-pager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";

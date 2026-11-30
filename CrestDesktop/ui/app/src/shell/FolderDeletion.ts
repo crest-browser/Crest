@@ -1,6 +1,6 @@
 import { DeleteFolderAndContents, type FolderState, SelectionPreview } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { IntentQuestion } from "./questions/IntentQuestion";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 

@@ -3,7 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import { Button } from "./controls";
     import { CustomFiltersModel } from "./CustomFiltersModel.svelte";
 

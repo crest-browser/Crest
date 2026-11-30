@@ -1,7 +1,7 @@
 <script lang="ts">
     import { DefaultBrowserLabel } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import { Group } from "./controls";
     import { DefaultBrowserCheck } from "./DefaultBrowserCheck.svelte";
     import DefaultBrowserRow from "./DefaultBrowserRow.svelte";

@@ -19,10 +19,10 @@ import {
     WorkspaceKind,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
 import { bundledTabIcons } from "../page-icon.svelte";
+import type { Session } from "../Session";
 import { SpaceCards } from "../shell/SpaceCards";
 import { SpacePaints } from "../spaces/SpacePaints.svelte";
 

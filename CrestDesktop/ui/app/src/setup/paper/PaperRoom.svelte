@@ -4,9 +4,9 @@
     import { SetupRoom, type SpaceBranding } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import type { Session } from "../../boot";
     import { CoreAnswer } from "../../core/CoreAnswer.svelte";
     import { presence } from "../../motion";
+    import type { Session } from "../../Session";
     import { CssFillPaint } from "../../spaces/CssFillPaint";
     import TiledGrain from "./TiledGrain.svelte";
 

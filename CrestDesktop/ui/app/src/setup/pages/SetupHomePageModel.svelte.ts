@@ -1,7 +1,7 @@
 import { type FilterLists, type SearchCatalogChanged, type SearchProvider, SetDefaultSearch } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { CoreVersions } from "../../core/CoreVersions";
+import type { Session } from "../../Session";
 
 /**
  * BrowserSetupHomePage: what makes Crest home, each choice taking effect at

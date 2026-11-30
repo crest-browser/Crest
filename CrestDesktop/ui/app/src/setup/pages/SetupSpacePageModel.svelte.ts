@@ -1,6 +1,6 @@
 import { SetupLabel, type SpaceCustomization, SpaceIconStyle } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import type { EditedFill } from "../../settings/SpaceAppearance/EditedFill";
 import { SetupLookEditor } from "../../settings/SpaceAppearance/SetupLookEditor.svelte";
 import { SetupSpaceDraft } from "../SetupSpaceDraft.svelte";

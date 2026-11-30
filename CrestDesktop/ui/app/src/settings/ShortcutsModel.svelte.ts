@@ -18,10 +18,10 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
 import { KeyCapture } from "../core/KeyCapture.svelte";
 import { ShortcutKeys } from "../core/ShortcutKeys";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { coreState } from "../use-core";
 import type { SettingsCommits } from "./SettingsCommits";

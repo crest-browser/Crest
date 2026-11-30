@@ -1,6 +1,6 @@
 import { ContentBlockingLevel, SetContentBlockingLevel } from "@crest/contracts";
 
-import type { CoreConnection } from "../../boot";
+import type { CoreConnection } from "../../Session";
 import { SettingsIntent } from "../SettingsIntent";
 
 /** BrowserAdBlockingLevelSection's choice of level, which applies the core's corresponding list defaults. */

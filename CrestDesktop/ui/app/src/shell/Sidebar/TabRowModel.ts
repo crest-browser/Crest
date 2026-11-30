@@ -1,7 +1,7 @@
 import { MenuLabel, PagePhase, SidebarChromeLabel } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { SpecialKey } from "../../core/SpecialKey";
+import type { Session } from "../../Session";
 import { coreState } from "../../use-core";
 import { SidebarLayout } from "../SidebarLayout";
 

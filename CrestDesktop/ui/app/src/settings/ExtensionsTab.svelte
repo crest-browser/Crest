@@ -3,7 +3,7 @@
 
     import { ExtensionSettingsLabel, type SettingsRow, type SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import { Button, Group, Row } from "./controls";
     import ExtensionCopySheet from "./ExtensionCopySheet.svelte";
     import ExtensionRow from "./ExtensionRow.svelte";

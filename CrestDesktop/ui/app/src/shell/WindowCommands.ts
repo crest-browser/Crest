@@ -7,9 +7,9 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import { WindowPalette } from "../palette/WindowPalette.svelte";
+import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
 import { spacePager } from "../spaces/space-pager";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";

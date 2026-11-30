@@ -8,9 +8,9 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "./boot";
 import { ExtensionRemovalConfirmation } from "./ExtensionRemovalConfirmation";
 import type { ExtensionRemoval, ExtensionStore } from "./ExtensionStore";
+import type { Session } from "./Session";
 import { ExtensionRegistry } from "./settings/ExtensionRegistry";
 import { WindowQuestions } from "./shell/questions/WindowQuestions.svelte";
 

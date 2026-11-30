@@ -4,8 +4,8 @@
     import type { BrandColor, SpaceState, SplitGroupState, TabState } from "@crest/contracts";
     import { motion as tokens } from "@crest/design";
 
-    import type { Session } from "../boot";
     import { presence } from "../motion";
+    import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import DeckCard from "./DeckCard.svelte";
     import { ColorPicker, EmojiPicker, Popover } from "./pickers";

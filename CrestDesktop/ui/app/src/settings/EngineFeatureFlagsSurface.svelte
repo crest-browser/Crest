@@ -3,7 +3,7 @@
 
     import type { SettingsRow, SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import { EngineFeatureFlagsModel } from "./EngineFeatureFlagsModel.svelte";
 
     /** The engine's embedded feature flags surface (`SettingsSurface.engineFeatureFlags`), as BrowserChromiumFeatureFlagSettingsPane. */

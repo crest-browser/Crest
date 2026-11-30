@@ -7,7 +7,7 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { coreState } from "../use-core";
 

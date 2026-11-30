@@ -8,7 +8,7 @@ import {
     TabPlacement,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { WindowContents } from "../shell/WindowContents.svelte";
 import { type SettingsDestination, SettingsRequests } from "./SettingsRequests.svelte";
 import { SpaceRename } from "./SpaceRename.svelte";

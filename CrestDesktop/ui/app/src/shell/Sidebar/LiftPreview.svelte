@@ -1,7 +1,7 @@
 <script lang="ts">
     import { type FolderState, TabPlacement, type TabState } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
+    import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { Lift } from "./SidebarLift.svelte";
     import TabIcon from "./TabIcon.svelte";

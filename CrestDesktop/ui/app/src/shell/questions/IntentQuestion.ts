@@ -1,6 +1,6 @@
 import type { Intent } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import { type QuestionWording, WindowQuestion } from "./WindowQuestion";
 
 /**

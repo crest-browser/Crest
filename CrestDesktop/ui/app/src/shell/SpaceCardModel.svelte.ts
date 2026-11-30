@@ -14,9 +14,9 @@ import {
     WindowChromeLabel,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import type { PaletteInteraction } from "../palette/PaletteInteraction.svelte";
 import type { StartPageFocus } from "../palette/WindowPalette.svelte";
+import type { Session } from "../Session";
 import { spacePager } from "../spaces/SpacePager";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";

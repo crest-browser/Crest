@@ -9,7 +9,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /** A profile's artwork and the refusal, if any, read before Extensions is presented. */
 interface PreparedRegistry {

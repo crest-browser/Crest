@@ -10,8 +10,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { failureNotice, notices } from "../notices";
+import type { Session } from "../Session";
 import { SpaceInactivityLock } from "./SpaceInactivityLock";
 import { SpaceUnlockRejection } from "./SpaceUnlockRejection";
 import { SpaceVerification } from "./SpaceVerification";

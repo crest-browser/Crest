@@ -1,8 +1,8 @@
 import { type FilterLists, RefreshFilterLists, SettingsLabel } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { FilterListUpdater } from "../FilterListUpdater";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 
 // #region Types

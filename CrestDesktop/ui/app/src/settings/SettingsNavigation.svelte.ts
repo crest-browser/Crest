@@ -3,8 +3,8 @@ import { untrack } from "svelte";
 import { LookChoices, type SettingsDestination as SettingsPageDestination, SettingsSpaceTab } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { PreparedAnswer } from "../core/PreparedAnswer";
+import type { Session } from "../Session";
 import { LinkPreferencesAdoption } from "./LinkPreferencesAdoption.svelte";
 import { SettingsPageModel, type SettingsPageQuestion } from "./SettingsPageModel.svelte";
 import { type SettingsDestination as SettingsSelection, SettingsRequests } from "./SettingsRequests.svelte";

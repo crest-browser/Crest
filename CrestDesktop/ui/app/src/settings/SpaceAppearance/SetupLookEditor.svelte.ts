@@ -8,8 +8,8 @@ import {
     SpaceWell,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+import type { Session } from "../../Session";
 import type { SetupSpace } from "../../setup/SetupSpaceDraft.svelte";
 import { LookEditor } from "./LookEditor.svelte";
 import { PacedSend } from "./PacedSend.svelte";

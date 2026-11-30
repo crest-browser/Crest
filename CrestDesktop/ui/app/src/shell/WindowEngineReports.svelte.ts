@@ -10,8 +10,8 @@ import {
     WireReader,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { extensions } from "../extensions";
+import type { Session } from "../Session";
 import { pageStills } from "../spaces/PageStills";
 import type { TabPictures } from "../switcher/TabPictures";
 import { coreState } from "../use-core";

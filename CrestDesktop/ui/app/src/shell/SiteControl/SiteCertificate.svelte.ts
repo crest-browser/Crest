@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { PageCertificates, type PageState, WebScheme } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 
 // #region Types
 

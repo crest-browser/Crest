@@ -1,9 +1,9 @@
 <script lang="ts" module>
     import type { PageState, SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
     import type { Browsing } from "../../core/Browsing";
     import type { Downloads } from "../../Downloads.svelte";
+    import type { Session } from "../../Session";
     import type { TabPictures } from "../../switcher/TabPictures";
     import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
     import type { SidebarMenus as WindowSidebarMenus } from "./SidebarMenus";

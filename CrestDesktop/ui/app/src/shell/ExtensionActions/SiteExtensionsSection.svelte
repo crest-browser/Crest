@@ -3,7 +3,7 @@
 
     import { type ExtensionAction, ExtensionActionLabel, SiteControlLabel, type SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
+    import type { Session } from "../../Session";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";

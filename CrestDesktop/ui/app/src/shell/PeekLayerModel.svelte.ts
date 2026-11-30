@@ -10,9 +10,9 @@ import {
     TextFormat,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { css } from "../branding";
 import { reducesMotion, timed } from "../motion";
+import type { Session } from "../Session";
 import { useLinkPreferences } from "../settings/preferences.svelte";
 import { coreState, useCoreVersion, useEngineVersion } from "../use-core";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";

@@ -12,7 +12,7 @@ import {
     UpdateLabel,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { SettingsScrollPosition } from "./controls/SettingsScrollPosition";
 import { send } from "./preferences.svelte";

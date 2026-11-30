@@ -1,6 +1,6 @@
 import { type AdjacentDirection, ShowAdjacentSpace, ShowSpace } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { PageStills } from "./PageStills";
 import type { SpacePager, SpacePagerNavigation } from "./SpacePager";
 

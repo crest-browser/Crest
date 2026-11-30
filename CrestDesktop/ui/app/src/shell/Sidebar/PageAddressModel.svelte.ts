@@ -9,7 +9,7 @@ import type {
     TabState,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import { spaceAccess } from "../../spaces/SpaceAccess";
 import { useCoreVersion } from "../../use-core";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";

@@ -8,8 +8,8 @@ import {
     type TabState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { SpecialKey } from "../core/SpecialKey";
+import type { Session } from "../Session";
 import { folderDefault } from "./pickers";
 import type { SidebarMenus } from "./Sidebar/SidebarMenus";
 import type { SidebarRowMotion } from "./Sidebar/SidebarRowMotion.svelte";

@@ -9,7 +9,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SiteDataAnswers } from "../shell/SiteDataAnswers";

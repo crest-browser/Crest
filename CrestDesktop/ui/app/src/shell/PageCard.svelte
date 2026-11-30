@@ -1,8 +1,8 @@
 <script lang="ts">
     import { type Snippet, untrack } from "svelte";
 
-    import type { Session } from "../boot";
     import type { Timing } from "../motion";
+    import type { Session } from "../Session";
     import type { PageStill } from "../spaces/PageStills";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";

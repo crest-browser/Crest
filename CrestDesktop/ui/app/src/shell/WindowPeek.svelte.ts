@@ -15,8 +15,8 @@ import {
     TransientPresentation,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { presentationPickup } from "../motion";
+import type { Session } from "../Session";
 import { isLocked } from "../spaces/space-access";
 import { coreState, useCoreVersion } from "../use-core";
 import { firstPaintScript } from "./peek-paint";

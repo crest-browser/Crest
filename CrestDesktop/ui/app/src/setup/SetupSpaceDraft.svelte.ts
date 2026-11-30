@@ -2,8 +2,8 @@ import { untrack } from "svelte";
 
 import { CustomizeSetupSpace, type SetupDraftSpace, type SpaceCustomization } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { CoreVersions } from "../core/CoreVersions";
+import type { Session } from "../Session";
 import { SetupRefusal } from "./SetupRefusal";
 
 // #region Types

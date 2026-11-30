@@ -19,9 +19,9 @@ import {
 } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
 import { animatePose, reducesMotion, timed, type Timing, transitionStyle } from "../motion";
+import type { Session } from "../Session";
 import { useCoreVersion } from "../use-core";
 import { SetupHandOver } from "./SetupHandOver";
 import type { SetupLauncher } from "./SetupLauncher.svelte";

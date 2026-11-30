@@ -1,6 +1,6 @@
 import type { CoreState } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { FollowedStore } from "./FollowedStore";
 
 /**

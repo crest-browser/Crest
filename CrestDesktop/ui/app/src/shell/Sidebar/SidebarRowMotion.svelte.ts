@@ -2,8 +2,8 @@ import { untrack } from "svelte";
 
 import { motion } from "@crest/design";
 
-import type { Session } from "../../boot";
 import { reducesMotion, timed } from "../../motion";
+import type { Session } from "../../Session";
 import { useCoreVersion } from "../../use-core";
 import { SidebarLayout } from "../SidebarLayout";
 import type { SidebarLift } from "./SidebarLift.svelte";

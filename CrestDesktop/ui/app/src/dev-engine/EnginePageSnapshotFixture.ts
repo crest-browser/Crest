@@ -8,7 +8,7 @@ import {
 } from "@crest/contracts";
 import type { RegisteredEngine } from "@crest/core-client";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /** Supplies the loading and failure reports that the snapshot pages cannot produce on demand. */
 export class EnginePageSnapshotFixture {

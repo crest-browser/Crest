@@ -23,8 +23,8 @@ import {
     SpaceWell,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import type { PreparedAnswer } from "../../core/PreparedAnswer";
+import type { Session } from "../../Session";
 import { useCoreVersion } from "../../use-core";
 import { CrestStudioModel } from "../CrestStudio/CrestStudioModel.svelte";
 import { CrestLayerFill } from "./CrestLayerFill";

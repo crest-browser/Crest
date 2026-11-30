@@ -9,8 +9,8 @@ import type {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import type { Session } from "../../boot";
 import { extensions } from "../../extensions";
+import type { Session } from "../../Session";
 
 // #region Types
 

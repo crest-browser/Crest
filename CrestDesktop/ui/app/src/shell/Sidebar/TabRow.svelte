@@ -1,7 +1,7 @@
 <script lang="ts" module>
     import type { TabState } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
+    import type { Session } from "../../Session";
     import type { PreviewState } from "../preview-state.svelte";
     import type { SidebarElements } from "./SidebarElements";
 

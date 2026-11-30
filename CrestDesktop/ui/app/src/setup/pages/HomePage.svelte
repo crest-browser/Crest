@@ -3,8 +3,8 @@
 
     import { SettingsDestination, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
     import { ProviderIcon } from "../../palette/CommandPalette";
+    import type { Session } from "../../Session";
     import { LevelSection } from "../../settings/AdBlockingPane";
     import { Group, Row } from "../../settings/controls";
     import DefaultBrowserGroup from "../../settings/DefaultBrowserGroup.svelte";

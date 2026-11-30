@@ -13,8 +13,8 @@ import {
     type SpaceState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { KeyboardKey } from "../core/KeyboardKey";
+import type { Session } from "../Session";
 import { spaceAccess } from "../spaces/SpaceAccess";
 import { useCoreVersion } from "../use-core";
 import { type Choice, keptScroll } from "./controls";

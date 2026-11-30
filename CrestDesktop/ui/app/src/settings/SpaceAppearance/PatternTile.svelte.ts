@@ -1,7 +1,7 @@
 import { BannerPatternEdit, EditedLook, LookPaint, type SpaceBannerPattern } from "@crest/contracts";
 
-import type { CoreConnection } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+import type { CoreConnection } from "../../Session";
 import type { PaintedLook, SpaceAppearanceModel } from "./SpaceAppearanceModel.svelte";
 
 /**

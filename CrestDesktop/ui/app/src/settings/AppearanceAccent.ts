@@ -1,7 +1,7 @@
 import { type BrandColor, SetAppearanceAccent, SettingsLabel, type SpaceState } from "@crest/contracts";
 
 import { WindowAppearance } from "../appearance/WindowAppearance.svelte";
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /**
  * Whether tabs and the address field follow each Space's accent, and the

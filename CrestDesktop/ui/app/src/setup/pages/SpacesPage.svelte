@@ -3,7 +3,7 @@
 
     import { type SetupDraftSpace, SetupLabel, SetupWalkStep } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
+    import type { Session } from "../../Session";
     import type { CoreMenuPresenter } from "../../shell/ContextMenu/CoreMenuPresenter";
     import { SpaceIdentityIcon } from "../../spaces/SpaceIdentity";
     import SymbolIcon from "../../SymbolIcon.svelte";

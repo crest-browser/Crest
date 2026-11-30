@@ -14,10 +14,10 @@ import {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { HeldAnswer } from "../../core/HeldAnswer.svelte";
 import type { PreparedAnswer } from "../../core/PreparedAnswer";
+import type { Session } from "../../Session";
 
 /**
  * A look the appearance editor edits, as the Mac's BrowserCrestForge holds

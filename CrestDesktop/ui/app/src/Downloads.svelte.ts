@@ -1,7 +1,7 @@
 import { AcknowledgeDownloads, type DownloadState, type Intent } from "@crest/contracts";
 
-import type { Session } from "./boot";
 import { DownloadedFile } from "./DownloadedFile";
+import type { Session } from "./Session";
 import type { DestinationQuestion } from "./shell/prompts/PromptPlaces";
 import type { WindowPrompts } from "./shell/prompts/WindowPrompts.svelte";
 

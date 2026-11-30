@@ -3,8 +3,8 @@
 
     import type { SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import type { PreparedAnswer } from "../core/PreparedAnswer";
+    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SettingsGroup from "./SettingsGroup.svelte";
     import type { SettingsPageNavigator } from "./SettingsNavigation.svelte";

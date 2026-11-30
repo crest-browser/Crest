@@ -2,7 +2,7 @@ import { untrack } from "svelte";
 
 import { PagePhase } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { useCoreVersion } from "../use-core";
 import { EmbeddedPageSurfaces } from "./EmbeddedPageSurfaces";
 import { ShownPage } from "./ShownPage";

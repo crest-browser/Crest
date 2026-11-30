@@ -3,7 +3,7 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { BlockingSitesModel } from "./BlockingSitesModel.svelte";
     import { Row } from "./controls";

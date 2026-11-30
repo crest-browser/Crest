@@ -1,4 +1,4 @@
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /**
  * Remembers the Chromium surface content id each page embeds as for as long as

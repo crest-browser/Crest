@@ -9,9 +9,9 @@ import {
     type SpaceState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { ExtensionRegistry } from "./ExtensionRegistry";

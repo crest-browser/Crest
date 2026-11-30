@@ -3,8 +3,8 @@
 
     import { type LookChoices, type SpaceState, SpaceTextColorMode } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
     import type { PreparedAnswer } from "../../core/PreparedAnswer";
+    import type { Session } from "../../Session";
     import { Popover } from "../../shell/pickers";
     import { BannerLayers } from "../../shell/SpaceBanner";
     import SymbolIcon from "../../SymbolIcon.svelte";

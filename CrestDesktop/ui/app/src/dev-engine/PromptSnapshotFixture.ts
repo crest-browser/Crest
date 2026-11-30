@@ -35,8 +35,8 @@ import {
 } from "@crest/contracts";
 import type { EngineBindingHandler, RegisteredEngine } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { extensions } from "../extensions";
+import type { Session } from "../Session";
 import { IntentQuestion } from "../shell/questions/IntentQuestion";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 import { SpaceErasure } from "../spaces/SpaceErasure";

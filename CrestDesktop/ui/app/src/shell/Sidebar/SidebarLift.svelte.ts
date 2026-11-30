@@ -16,8 +16,8 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../../boot";
 import { failureNotice, notices } from "../../notices";
+import type { Session } from "../../Session";
 import { isLocked } from "../../spaces/space-access";
 import { useCoreVersion } from "../../use-core";
 import { PointerHold } from "../PointerHold";

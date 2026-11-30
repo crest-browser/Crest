@@ -8,7 +8,7 @@ import {
     StopLoading,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 
 /**
  * What a person does with the window's pages and tabs. History moves and tab

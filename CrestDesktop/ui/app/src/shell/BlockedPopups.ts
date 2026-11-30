@@ -21,8 +21,8 @@ import {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { reader } from "../reactive";
+import type { Session } from "../Session";
 import { AcceptedSiteAction } from "./SiteControl/AcceptedSiteAction";
 
 // #region Types

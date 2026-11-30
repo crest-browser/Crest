@@ -3,7 +3,7 @@
 
     import type { SettingsRow, SpaceState } from "@crest/contracts";
 
-    import type { Session } from "../boot";
+    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import { Button, Row } from "./controls";

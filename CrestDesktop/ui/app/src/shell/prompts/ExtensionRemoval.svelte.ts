@@ -6,10 +6,10 @@ import {
     ToastNotice,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import { type ExtensionRemoval as AskedRemoval, extensions } from "../../extensions";
 import { failureNotice, notices } from "../../notices";
+import type { Session } from "../../Session";
 import { type PromptPlaceLists, PromptPlacement } from "./PromptPlacement";
 import type { PromptQuestion } from "./PromptQuestion";
 import type { WindowPrompts } from "./WindowPrompts.svelte";

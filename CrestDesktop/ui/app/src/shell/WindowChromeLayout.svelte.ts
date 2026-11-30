@@ -11,9 +11,9 @@ import {
     WindowChromeLabel,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { css } from "../branding";
 import { presentationPickup } from "../motion";
+import type { Session } from "../Session";
 import { ChromeLook } from "../spaces/ChromeLook.svelte";
 import { spacePager } from "../spaces/space-pager";
 import { useCoreVersion } from "../use-core";

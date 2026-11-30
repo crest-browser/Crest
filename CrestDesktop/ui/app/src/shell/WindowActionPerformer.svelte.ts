@@ -1,11 +1,11 @@
 import type * as Actions from "@crest/contracts";
 import { messageOfRejection, type PlatformActionPerformer } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import type { Downloads } from "../Downloads.svelte";
 import type { extensions as windowExtensions } from "../extensions";
 import { failureNotice, notices } from "../notices";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
+import type { Session } from "../Session";
 import type { WindowSettings } from "../settings/WindowSettings";
 import type { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import type { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";

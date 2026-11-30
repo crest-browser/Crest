@@ -10,7 +10,7 @@ import {
 } from "@crest/contracts";
 import { CoreRejection, type CrestCore } from "@crest/core-client";
 
-import type { CoreConnection } from "../boot";
+import type { CoreConnection } from "../Session";
 import { ColorWheelPoint } from "../spaces/ColorWheelPoint";
 import { metrics } from "./color-popover";
 import type { EditedFill } from "./SpaceAppearance/EditedFill";

@@ -3,8 +3,8 @@
 
     import type { SettingsRow } from "@crest/contracts";
 
-    import type { Session } from "../boot";
     import { presence } from "../motion";
+    import type { Session } from "../Session";
     import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { SettingsCommits } from "./SettingsCommits";

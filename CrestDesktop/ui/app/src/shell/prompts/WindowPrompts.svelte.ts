@@ -12,10 +12,10 @@ import {
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import type { Downloads } from "../../Downloads.svelte";
 import { extensions } from "../../extensions";
+import type { Session } from "../../Session";
 import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQuestions.svelte";
 import { ConsentChoice } from "./ConsentChoice.svelte";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";

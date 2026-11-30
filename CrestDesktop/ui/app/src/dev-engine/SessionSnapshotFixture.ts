@@ -9,7 +9,7 @@ import {
     type WindowState,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import type { PromptSnapshotFixture } from "./PromptSnapshotFixture";
 import type { SiteControlsSnapshotFixture } from "./SiteControlsSnapshotFixture";
 

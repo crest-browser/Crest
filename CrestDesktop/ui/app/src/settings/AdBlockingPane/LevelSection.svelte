@@ -3,7 +3,7 @@
 
     import { type FilterLists, SettingsItem, SettingsLabel } from "@crest/contracts";
 
-    import type { Session } from "../../boot";
+    import type { Session } from "../../Session";
     import { Group, Row, Segmented } from "../controls";
     import { AdBlockingLevel } from "./AdBlockingLevel";
 

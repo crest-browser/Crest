@@ -10,7 +10,7 @@ import {
     type SettingsSequenceCommit,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { IntentQuestion } from "../shell/questions/IntentQuestion";
 import { WindowQuestions } from "../shell/questions/WindowQuestions.svelte";
 

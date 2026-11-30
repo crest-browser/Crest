@@ -9,7 +9,7 @@ import {
     type SiteControlTarget,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
+import type { Session } from "../../Session";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlCommit } from "./SiteControlCommit";
 

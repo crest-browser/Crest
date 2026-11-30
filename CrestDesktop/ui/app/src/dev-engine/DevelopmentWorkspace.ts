@@ -10,8 +10,8 @@ import {
 } from "@crest/contracts";
 import type { CrestCore } from "@crest/core-client";
 
-import type { HeldLaunch } from "../boot";
 import { OpenedWorkspace } from "../core/OpenedWorkspace";
+import type { HeldLaunch } from "../Session";
 
 /**
  * The workspace a window outside Crest's Chromium opens, chosen by a flag on

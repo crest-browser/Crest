@@ -6,8 +6,8 @@ import {
     type SpaceState,
 } from "@crest/contracts";
 
-import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
+import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { WaitingPermission } from "../prompts/WaitingPermission";

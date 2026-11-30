@@ -4,9 +4,9 @@
     import { SpectrumHue } from "@crest/contracts";
     import { entranceScale, motion as tokens } from "@crest/design";
 
-    import type { CoreConnection } from "../boot";
     import { css } from "../branding";
     import { presence, reducesMotion } from "../motion";
+    import type { CoreConnection } from "../Session";
     import SymbolIcon from "../SymbolIcon.svelte";
     import AngleKnob from "./AngleKnob.svelte";
     import { BrightnessSliderValue } from "./BrightnessSliderValue.svelte";

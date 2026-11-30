@@ -1,8 +1,8 @@
 import { SetCustomFilters, SettingsLabel, ShortcutModifiers } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
-import type { Session } from "../boot";
 import { ShortcutKeys } from "../core/ShortcutKeys";
+import type { Session } from "../Session";
 import { coreState } from "../use-core";
 
 /**

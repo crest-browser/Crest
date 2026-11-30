@@ -1,6 +1,6 @@
 import { AddressBarPlacement, ChooseAddressBarPlacement } from "@crest/contracts";
 
-import type { Session } from "../boot";
+import type { Session } from "../Session";
 import { type AppearanceCard, AppearanceCards } from "./AppearanceCards";
 
 /** Where the windows show a page's address, as the Mac's `BrowserPlatformAddressBarSettingsSection` draws its cards. */

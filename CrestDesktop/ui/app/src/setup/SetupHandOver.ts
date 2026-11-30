@@ -1,7 +1,8 @@
 import { FinishSetup, type SetupFinishMove, ShowSpace } from "@crest/contracts";
 
-import { BrowserBoot, type Session } from "../BrowserBoot";
+import { BrowserBoot } from "../BrowserBoot";
 import { GettingStartedGuide } from "../guide/GettingStartedGuide.svelte";
+import type { Session } from "../Session";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 
 /** The move from Setup into the browser window, as the Mac's BrowserSetupFinish opens Crest. */

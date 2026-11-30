@@ -15,8 +15,8 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
-import type { Session } from "../boot";
 import { timed, type Timing } from "../motion";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import HomePage from "./pages/HomePage.svelte";
 import SpacePage from "./pages/SpacePage.svelte";

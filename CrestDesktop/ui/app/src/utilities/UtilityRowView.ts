@@ -8,8 +8,8 @@ import {
     visitUtilityListRow,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import type { Downloads } from "../Downloads.svelte";
+import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import { DownloadRowMenus } from "../shell/DownloadsPanel/DownloadRowMenus";
 import ArchiveRow from "./ArchiveRow.svelte";

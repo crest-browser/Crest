@@ -12,10 +12,10 @@ import {
     UtilitySurfaceMenu,
 } from "@crest/contracts";
 
-import type { Session } from "../boot";
 import { indigo } from "../branding";
 import { CoreAnswer } from "../core/CoreAnswer.svelte";
 import { PreparedAnswer } from "../core/PreparedAnswer";
+import type { Session } from "../Session";
 import { useCoreVersion } from "../use-core";
 import { UtilityListModel } from "./UtilityListModel.svelte";
 import { UtilitySurfaceChoice } from "./UtilitySurfaceChoice";

@@ -12,10 +12,10 @@ import {
 } from "@crest/contracts";
 import { brand } from "@crest/design";
 
-import type { Session } from "../boot";
 import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import { type Timing, transitionStyle } from "../motion";
+import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { HeldModifiers } from "../shell/HeldModifiers.svelte";
