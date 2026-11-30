@@ -14,8 +14,14 @@ public sealed class ColorEditorLabel {
     /// The accessible value of the gradient angle control.
     public static readonly ColorEditorLabel Degrees = new(name: "degrees", text: "%lld degrees");
 
+    /// The slider for the chosen color's lightness.
+    public static readonly ColorEditorLabel Brightness = new(name: "brightness", text: "Brightness");
+
+    /// The slider for the background's texture strength.
+    public static readonly ColorEditorLabel Texture = new(name: "texture", text: "Texture");
+
     public static IReadOnlyList<ColorEditorLabel> All { get; } = [
-        ColorNumber, Direction, Degrees
+        ColorNumber, Direction, Degrees, Brightness, Texture
     ];
 
     #endregion
