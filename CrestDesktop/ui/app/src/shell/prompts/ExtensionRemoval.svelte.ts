@@ -1,8 +1,15 @@
-import { EngineKind, ExtensionRemovalQuestion } from "@crest/contracts";
+import {
+    EngineKind,
+    ExtensionRemovalQuestion,
+    messageOfRejection,
+    type Rejection,
+    ToastNotice,
+} from "@crest/contracts";
 
 import type { Session } from "../../boot";
 import { CoreAnswer } from "../../core/CoreAnswer.svelte";
 import { type ExtensionRemoval as AskedRemoval, extensions } from "../../extensions";
+import { failureNotice, notices } from "../../notices";
 import { type PromptPlaceLists, PromptPlacement } from "./PromptPlacement";
 import type { PromptQuestion } from "./PromptQuestion";
 import type { WindowPrompts } from "./WindowPrompts.svelte";
@@ -53,7 +60,7 @@ export class ExtensionRemoval {
         this.question = $derived(this.place());
         this.read();
         $effect(() => extensions.subscribe(() => this.read()));
-        $effect(() => this.putAwayRefused(this.answer.refusal !== null));
+        $effect(() => this.putAwayRefused(this.answer.refusal));
     }
 
     // #endregion
@@ -103,8 +110,11 @@ export class ExtensionRemoval {
         return places.sheets[0] ?? null;
     }
 
-    private putAwayRefused(refused: boolean): void {
-        if (refused && this.asked) extensions.settleRemoval(this.session, false);
+    /** Posts the core's refusal, then puts the removal away. */
+    private putAwayRefused(refusal: Rejection | null): void {
+        if (!refusal || !this.asked) return;
+        notices.post(failureNotice(messageOfRejection(refusal) ?? ToastNotice.unavailable.text));
+        extensions.settleRemoval(this.session, false);
     }
 
     // #endregion

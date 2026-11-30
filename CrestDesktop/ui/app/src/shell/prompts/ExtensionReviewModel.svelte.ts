@@ -63,7 +63,7 @@ export class ExtensionReviewModel {
     /** How much of the package has arrived, from 0 through 1, while it downloads, or null. */
     public get progress(): number | null {
         const review = this.review;
-        return review && !review.asks && review.buttons.length > 0 ? this.downloaded : null;
+        return review?.isPreparing ? this.downloaded : null;
     }
 
     // #endregion
@@ -95,12 +95,14 @@ export class ExtensionReviewModel {
         if (this.accepts(review, button)) button.press();
     }
 
-    /** Escape presses the button of `review` that answers it. */
+    /** Return and Escape press the buttons marked for them on this review. */
     public keyDown(event: KeyboardEvent, review: ExtensionInstallReview): void {
-        if (!SpecialKey.escape.matches(event)) return;
+        const escapes = SpecialKey.escape.matches(event);
+        if (!escapes && !SpecialKey.returnKey.matches(event)) return;
         event.preventDefault();
         event.stopPropagation();
-        const button = review.buttons.find((candidate) => candidate.answersEscape);
+        if (event.repeat || event.isComposing) return;
+        const button = review.buttons.find((candidate) => (escapes ? candidate.answersEscape : candidate.isDefault));
         if (button) this.press(review, button);
     }
 

@@ -19,6 +19,8 @@ export class ExtensionInstallReview {
 
     /** The install. */
     public readonly key: string;
+    /** Whether the core is still preparing the package. */
+    public readonly isPreparing: boolean;
     public readonly title: string;
     public readonly paragraphs: readonly string[];
     public readonly buttons: readonly PromptButton[];
@@ -44,6 +46,7 @@ export class ExtensionInstallReview {
         choice: ConsentChoice,
     ) {
         this.key = routed.install.installId;
+        this.isPreparing = routed.install.stage.isPreparing;
         this.title = routed.display.title;
         this.paragraphs = routed.display.paragraphs;
         this.consent = consent;

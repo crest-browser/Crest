@@ -1,4 +1,4 @@
-import type { AnchoredPermissionPrompt } from "@crest/contracts";
+import type { AnchoredPermissionPrompt, PromptMove } from "@crest/contracts";
 
 import type { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptButton } from "./PromptButton";
@@ -15,6 +15,9 @@ import type { WindowPrompts } from "./WindowPrompts.svelte";
  */
 export class WaitingPermission {
     // #region Variables
+
+    private readonly prompts: WindowPrompts;
+    private readonly dismissal: PromptMove | null;
 
     /** The request, which the panel opens for once as it arrives. */
     public readonly promptId: string;
@@ -38,6 +41,8 @@ export class WaitingPermission {
         surface: AnchoredPermissionPrompt,
         choice: PermissionChoice,
     ) {
+        this.prompts = prompts;
+        this.dismissal = surface.dismissal;
         this.promptId = promptId;
         this.title = surface.display.title;
         this.details = surface.display.paragraphs;
@@ -45,6 +50,15 @@ export class WaitingPermission {
         this.rememberLabel = surface.rememberLabel;
         this.choice = choice;
         this.buttons = surface.display.actions.map((action) => new PromptButton(prompts, promptId, action, choice));
+    }
+
+    // #endregion
+
+    // #region Actions - Dismissing
+
+    /** Makes the core's dismissal move without reading the remember switch. */
+    public dismiss(): void {
+        if (this.dismissal) this.prompts.answer(this.promptId, this.dismissal, this.choice);
     }
 
     // #endregion

@@ -59,14 +59,8 @@
     });
 
     $effect(() => {
-        const away = (event: PointerEvent) => {
-            const target = event.target as Element | null;
-            if (menus.showsMenu || target?.closest(".site-control-panel, .site-control-trigger")) return;
-            popover.close();
-        };
-        const escape = (event: KeyboardEvent) => {
-            if (event.key === "Escape" && !menus.showsMenu) popover.close();
-        };
+        const away = (event: PointerEvent) => popover.clickAway(event, menus.showsMenu);
+        const escape = (event: KeyboardEvent) => popover.keyDown(event, menus.showsMenu);
         window.addEventListener("pointerdown", away, true);
         window.addEventListener("keydown", escape);
         return () => {

@@ -11,6 +11,7 @@ import { CoreFailure, CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../../boot";
 import { PreparedAnswer } from "../../core/PreparedAnswer";
+import { SpecialKey } from "../../core/SpecialKey";
 import { useCoreVersion } from "../../use-core";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
 import { WindowPrompts } from "../prompts/WindowPrompts.svelte";
@@ -110,7 +111,7 @@ export class SiteControlsPopover {
     /** Opens only after one coherent core answer for the current document has arrived. */
     public toggle(): void {
         if (this.prepared || this.opening) {
-            this.close();
+            this.dismiss();
             return;
         }
         if (!this.source.canOpen) return;
@@ -132,6 +133,34 @@ export class SiteControlsPopover {
         if (this.prepared || this.opening) return;
         this.openedForRequest = true;
         void this.prepare(++this.generation);
+    }
+
+    /** Puts Site Controls away and makes the core's dismissal move for the request still waiting here. */
+    public dismiss(): void {
+        const waiting = this.waiting;
+        if (this.source.canOpen && waiting && this.session.core.state.prompts.has(waiting.promptId)) waiting.dismiss();
+        this.close();
+    }
+
+    /** Escape puts Site Controls away where a menu is not taking the keyboard. */
+    public keyDown(event: KeyboardEvent, menuOpen: boolean): void {
+        if (SpecialKey.escape.matches(event) && !menuOpen) this.dismiss();
+    }
+
+    /** Outside presses put the panel away. A press moving the page or window leaves its request alone. */
+    public clickAway(event: PointerEvent, menuOpen: boolean): void {
+        const target = event.target;
+        if (menuOpen || !(target instanceof Element) || target.closest(".site-control-panel, .site-control-trigger"))
+            return;
+        if (
+            target.closest(
+                ".tab-row:not(.selected), .pinned-tile:not(.selected), .row-close, [data-space], .page-column:not(.focused), .window-control.close",
+            )
+        ) {
+            this.close();
+            return;
+        }
+        this.dismiss();
     }
 
     /** Discards the pending or displayed answer. */

@@ -7,6 +7,7 @@ import {
     type Intent,
     performPromptMove,
     type PromptMove,
+    ShowTab,
     WindowPromptQueue,
 } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
@@ -136,11 +137,7 @@ export class WindowPrompts implements PromptedQuestions {
 
     /** The remember switch of the permission request `promptId` names, starting as `remembers`. */
     public choiceOf(promptId: string, remembers: boolean): PermissionChoice {
-        const known = this.choices.get(promptId);
-        if (known) return known;
-        const choice = new PermissionChoice(remembers);
-        this.choices.set(promptId, choice);
-        return choice;
+        return this.choices.get(promptId) ?? new PermissionChoice(remembers);
     }
 
     /**
@@ -221,6 +218,9 @@ export class WindowPrompts implements PromptedQuestions {
                 fields.clear();
                 this.fields.delete(promptId);
             }
+            const newest = [...places.permissions].find(([, waiting]) => !this.choices.has(waiting.promptId));
+            for (const waiting of places.permissions.values()) this.choices.set(waiting.promptId, waiting.choice);
+            if (newest) this.focusRequest(newest[0], newest[1].promptId);
             for (const promptId of this.choices.keys()) if (!places.listed.has(promptId)) this.choices.delete(promptId);
             for (const installId of this.consents.keys())
                 if (!places.listed.has(installId)) this.consents.delete(installId);
@@ -231,6 +231,25 @@ export class WindowPrompts implements PromptedQuestions {
                 this.downloads.chooseDestination(this, destination);
             }
         });
+    }
+
+    /** Focuses the split card with a newly listed request, as BrowserSiteControlButton does. */
+    private focusRequest(pageId: string, promptId: string): void {
+        const { core, windowId } = this.session;
+        const page = core.state.pages.get(pageId);
+        const window = core.state.windows.get(windowId);
+        if (
+            !core.state.prompts.has(promptId) ||
+            !page?.tabId ||
+            page.windowId !== windowId ||
+            !window ||
+            window.shownSpaceId !== page.spaceId
+        )
+            return;
+        const cards = window.cards.find((cards) => cards.spaceId === page.spaceId);
+        const focused = window.shownTabs.find((shown) => shown.spaceId === page.spaceId)?.tabId;
+        if (cards?.splitGroupId && cards.tabIds.includes(page.tabId) && focused !== page.tabId)
+            void core.sendQuietly(ShowTab({ windowId, spaceId: page.spaceId, tabId: page.tabId }));
     }
 
     // #endregion
