@@ -180,6 +180,30 @@ public sealed partial class BrowserContractsTests {
 
     #endregion
 
+    #region Actions - External link destination
+
+    [Fact]
+    public void MacOffersTheCurrentWindowSpaceUntilAnExternalLinkSpaceIsChosen() {
+        using var device = SettingsDevice(DevicePlatform.Desktop);
+        var spaces = device.Authority.Current.Spaces;
+        var first = spaces[0].Id;
+        var second = spaces[1].Id;
+        var window = device.Open(second);
+        ChooseSpaceForLinks(device);
+        var query = new SettingsPageContent(SettingsDestination.Links, device.Workspace, OperatingSystemFeature.All, window);
+
+        var initial = Assert.Single(Options(device.Query(query), SettingsItem.ExternalLinkSpace), option => option.IsSelected);
+        Assert.Equal(second, Assert.IsType<ChooseExternalLinkDestination>(
+            Assert.IsType<SettingsImmediateCommit>(initial.Select).Intent).SpaceId);
+
+        device.Send(new ChooseExternalLinkDestination(ExternalLinkDestination.ChosenSpace, first));
+        var explicitChoice = Assert.Single(Options(device.Query(query), SettingsItem.ExternalLinkSpace), option => option.IsSelected);
+        Assert.Equal(first, Assert.IsType<ChooseExternalLinkDestination>(
+            Assert.IsType<SettingsImmediateCommit>(explicitChoice.Select).Intent).SpaceId);
+    }
+
+    #endregion
+
     #region Actions - Sample Peek
 
     [Fact]

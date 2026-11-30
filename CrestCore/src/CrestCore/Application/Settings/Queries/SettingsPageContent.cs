@@ -25,12 +25,12 @@ namespace CrestCore.Contracts;
     typeof(WorkspaceClosed),
     typeof(WorkspaceOpened))]
 public sealed record SettingsPageContent(SettingsDestination Destination, Guid WorkspaceId,
-    IReadOnlyList<OperatingSystemFeature> SystemFeatures) : Query<SettingsPageContentAnswer> {
+    IReadOnlyList<OperatingSystemFeature> SystemFeatures, Guid? WindowId = null) : Query<SettingsPageContentAnswer> {
     #region Actions - Answering
 
     internal override SettingsPageContentAnswer Answer(CrestApp app) {
         ArgumentNullException.ThrowIfNull(Destination);
-        return Destination.Content(SettingsPageContext.Create(app, WorkspaceId, SystemFeatures));
+        return Destination.Content(SettingsPageContext.Create(app, WorkspaceId, SystemFeatures, windowId: WindowId));
     }
 
     #endregion

@@ -9,10 +9,11 @@ internal sealed class LinksSettingsPage() : SettingsPageDescription(Sections) {
     #region Static Variables
 
     /// The Space a link from another app opens in, as the Space row shows it:
-    /// the one chosen while it is staying, else the one a launch opens, else
-    /// the first.
+    /// the one chosen while it is staying, else the current Space of the
+    /// window that asked, or the launch Space when the shell names no window.
     private static readonly Func<SettingsPageContext, Guid?> ChosenSpaceId = context =>
         context.Spaces.FirstOrDefault(space => space.Id == context.Links.DestinationSpaceId)?.Id
+            ?? context.Spaces.FirstOrDefault(space => space.Id == context.SelectedSpaceId)?.Id
             ?? context.LaunchSpaceId ?? context.Spaces.FirstOrDefault()?.Id;
 
     private static readonly IReadOnlyList<SettingsSectionDescription> Sections = [

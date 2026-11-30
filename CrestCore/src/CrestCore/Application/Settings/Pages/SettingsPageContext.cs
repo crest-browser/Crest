@@ -57,6 +57,9 @@ internal sealed class SettingsPageContext {
     /// The Space a launch opens.
     internal Guid? LaunchSpaceId => Window.LaunchSpace(Session)?.Id;
 
+    /// The Space shown in the window asking for its page, where one was named.
+    internal Guid? SelectedSpaceId { get; }
+
     /// The Space whose page's tab is shown. Only a tab of a Space's page reads
     /// it; any other page asking for it is a programming error.
     internal SpaceState Space => space ?? throw new InvalidOperationException("Only a tab of a Space's page has a Space.");
@@ -89,7 +92,8 @@ internal sealed class SettingsPageContext {
         AppPreferences preferences, Guid preferencesWorkspaceId, LinkPreferences links, DeviceAppearance appearance,
         IReadOnlyCollection<EngineCapability> capabilities, IReadOnlyCollection<OperatingSystemFeature> systemFeatures,
         SearchCatalog search, FilterLists filterLists, PagePreferences pages, EngineKind? defaultEngine,
-        IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space, IReadOnlyList<SitePermissionRecordState> spacePermissions) {
+        IReadOnlyList<SpaceDownloadPreferences> downloads, SpaceState? space, IReadOnlyList<SitePermissionRecordState> spacePermissions,
+        Guid? selectedSpaceId) {
         Platform = platform;
         WorkspaceId = workspaceId;
         Session = session;
@@ -107,6 +111,7 @@ internal sealed class SettingsPageContext {
         this.downloads = downloads;
         this.space = space;
         this.spacePermissions = spacePermissions;
+        SelectedSpaceId = selectedSpaceId;
     }
 
     #endregion
@@ -118,7 +123,7 @@ internal sealed class SettingsPageContext {
     /// the Space `spaceId` names, or `UnknownSpace` for one the workspace
     /// does not hold.
     internal static SettingsPageContext Create(CrestApp app, Guid workspaceId, IReadOnlyList<OperatingSystemFeature> systemFeatures,
-        Guid? spaceId = null) {
+        Guid? spaceId = null, Guid? windowId = null) {
         ArgumentNullException.ThrowIfNull(systemFeatures);
         var device = app.Device;
         var workspace = device.Workspace(workspaceId);
@@ -132,9 +137,11 @@ internal sealed class SettingsPageContext {
             var groups = device.PermissionGroups();
             lock (device.Gate) permissions = device.PermissionRecords(space.Id, groups);
         }
+        var window = windowId is { } requestingWindow ? device.OpenWindow(requestingWindow) : null;
+        var shown = window?.WorkspaceId == workspaceId ? window.ShownSpaceId : (Guid?)null;
         return new(device.Platform, workspaceId, session, workspace.Kind, workspace.Preferences(session), owner, device.Links,
             device.Appearance, engines.Offered, [.. systemFeatures], device.SearchCatalog, app.Filters.States(), device.Pages,
-            defaultEngine, device.Downloads, space, permissions);
+            defaultEngine, device.Downloads, space, permissions, shown);
     }
 
     #endregion
