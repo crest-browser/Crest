@@ -4736,6 +4736,7 @@ class SceneCatalog {
                     5000, "Escape dismissed the request with one unremembered denial");
             }),
             ...this.promptScenePair("prompt-confirm", sheet, async (page) => {
+                await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
                 confirmId = await raise(page, "confirm", url);
             }),
             new Scene("prompt-confirm-escape", ColorScheme.light, async (page) => {
@@ -4863,6 +4864,7 @@ class SceneCatalog {
                 await page.waitForCondition(fixtureCall(`permitted(${JSON.stringify(second)}, true, true)`),
                     5000, "a fresh press answered the replacement");
                 await gone(page, ".site-control-panel");
+                await page.pointAt(`document.querySelector(".site-control-trigger")`, "Site Controls trigger");
             }),
             ...this.promptMarkerScenes(raise, url),
             ...this.promptDownloadScenes(url),
