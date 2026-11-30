@@ -4,12 +4,13 @@
     import type { Session } from "../../boot";
     import type { Browsing } from "../../browsing";
     import type { Downloads } from "../../Downloads.svelte";
+    import type { TabPictures } from "../../switcher/tab-pictures";
     import type { UtilityPresentation as WindowUtilities } from "../../utilities/UtilityPresentation.svelte";
     import type { SidebarMenus as WindowSidebarMenus } from "./SidebarMenus";
     import type { PracticeSidebar, WindowSidebar } from "./WindowSidebar.svelte";
 
     interface SidebarProps {
-        readonly previews?: { pictures: import("../../switcher/tab-pictures").TabPictures; enabled: boolean };
+        readonly previews?: { pictures: TabPictures; enabled: boolean };
         readonly session: Session;
         readonly browsing: Browsing;
         readonly space: SpaceState;
