@@ -76,6 +76,9 @@ export class SidebarModel implements SidebarPageHost {
     /** The window's utility lists presentation, or null in the practice sidebar. */
     public readonly utilities: UtilityPresentation | null;
 
+    /** The active Space id, memoized so core updates within the same Space keep an active rename open. */
+    private readonly spaceId = $derived.by(() => this.source.space.id);
+
     /** The nearest enclosing `.browser-window` element for portaling the utility fan. */
     public windowElement = $state<HTMLElement | null>(null);
 
@@ -282,7 +285,7 @@ export class SidebarModel implements SidebarPageHost {
         });
 
         $effect.pre(() => {
-            const id = this.source.space.id;
+            const id = this.spaceId;
             const visible = this.projection;
             const selectable = !this.shownLocked && !this.utilities?.surface;
             untrack(() => this.owner.present(id, visible, selectable));
@@ -294,7 +297,7 @@ export class SidebarModel implements SidebarPageHost {
         });
 
         $effect(() => {
-            void this.source.space.id;
+            void this.spaceId;
             untrack(() => this.owner.endRename());
         });
     }

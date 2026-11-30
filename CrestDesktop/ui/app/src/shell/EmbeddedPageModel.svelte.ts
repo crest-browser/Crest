@@ -36,12 +36,12 @@ export class EmbeddedPageModel {
     public embedded = $state.raw<EmbeddedSurface | null>(null);
 
     /** Whether the current page is in the core's live phase. */
-    private get live(): boolean {
+    private readonly live = $derived.by(() => {
         const id = this.source.pageId;
         if (!id) return false;
         useCoreVersion(this.session);
         return this.session.core.state.pages.get(id)?.phase === PagePhase.live;
-    }
+    });
 
     /** The currently visible surface matching `source.pageId`, or null. */
     public get currentSurface(): EmbeddedSurface | null {
@@ -50,10 +50,10 @@ export class EmbeddedPageModel {
     }
 
     /** The page id currently shown and interactive, or null when passive or unloaded. */
-    private get shownPageId(): string | null {
+    private readonly shownPageId = $derived.by(() => {
         const surface = this.currentSurface;
         return surface && !this.source.passive ? surface.page : null;
-    }
+    });
 
     // #endregion
 

@@ -79,34 +79,35 @@ export class SpaceCardModel {
     private readonly presentation: { readonly current: PagePresentation | null };
     private focusRequest: number;
 
+    /** The active Space id, memoized so unrelated Space updates do not recreate the palette. */
+    private readonly spaceId = $derived.by(() => this.source.space.id);
+
     /** The tab currently shown by this card, if still present in its Space. */
-    public get tab(): TabState | undefined {
-        return this.source.space.tabs.find((candidate) => candidate.id === this.source.tabId);
-    }
+    public readonly tab = $derived.by(() =>
+        this.source.space.tabs.find((candidate) => candidate.id === this.source.tabId),
+    );
 
     /** The engine page attached to this card's tab, or null. */
-    public get page(): PageState | null {
-        return this.source.pages.find((candidate) => candidate.tabId === this.source.tabId) ?? null;
-    }
+    public readonly page = $derived.by(
+        () => this.source.pages.find((candidate) => candidate.tabId === this.source.tabId) ?? null,
+    );
 
     /** Whether this card currently displays a Start Page. */
-    public get showsStartPage(): boolean {
+    public readonly showsStartPage = $derived.by(() => {
         const tab = this.tab;
         if (this.source.passive) {
             return !tab || tab.surface === TabSurface.startPage || (tab.surface === TabSurface.webPage && !this.page);
         }
         return this.presentation.current === PagePresentation.startPage;
-    }
+    });
 
     /** Whether this card should automatically open a page for its unloaded tab. */
-    private get restoresPage(): boolean {
-        return !this.source.passive && this.presentation.current === PagePresentation.automaticRestore;
-    }
+    private readonly restoresPage = $derived.by(
+        () => !this.source.passive && this.presentation.current === PagePresentation.automaticRestore,
+    );
 
     /** The address a newly opened page should navigate to on first load. */
-    private get firstAddress(): string | null {
-        return this.tab?.url ?? this.tab?.savedUrl ?? null;
-    }
+    private readonly firstAddress = $derived.by(() => this.tab?.url ?? this.tab?.savedUrl ?? null);
 
     /** The focus request counter scoped to this card's tab. */
     private readonly focusCount = $derived.by(() => {
@@ -120,17 +121,18 @@ export class SpaceCardModel {
     public readonly palette = $derived.by<PaletteInteraction | null>(() => {
         if (!this.showsStartPage) return null;
         const standIn = this.source.passive && this.tab?.surface === TabSurface.webPage;
-        const spaceId = this.source.space.id;
+        const spaceId = this.spaceId;
         const tabId = this.source.tabId;
         const commands = this.source.host.commands;
         void this.focusCount;
         return untrack(() => commands.palette.forCard(spaceId, tabId, standIn));
     });
 
+    /** Whether this card is the focused card in its column row. */
+    private readonly focused = $derived.by(() => this.source.card.focused);
+
     /** Whether the Space pager is currently moving. */
-    public get moving(): boolean {
-        return !spacePager.read().phase.isAtRest;
-    }
+    public readonly moving = $derived.by(() => !spacePager.read().phase.isAtRest);
 
     /** The native view shown in place of a web page, if any. */
     private get nativeView(): NativeView | null {
@@ -231,7 +233,7 @@ export class SpaceCardModel {
     private restoreUnloadedPage(): void {
         const restores = this.restoresPage;
         const shownPage = this.page;
-        const spaceId = this.source.space.id;
+        const spaceId = this.spaceId;
         const tabId = this.source.tabId;
         void this.source.host.entries;
         untrack(() => {
@@ -296,7 +298,7 @@ export class SpaceCardModel {
     private focusStartPageWhenFocused(): void {
         if (
             !this.source.passive &&
-            this.source.card.focused &&
+            this.focused &&
             this.showsStartPage &&
             document.activeElement instanceof HTMLEmbedElement
         ) {

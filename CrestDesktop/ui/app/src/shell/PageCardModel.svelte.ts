@@ -61,49 +61,41 @@ export class PageCardModel implements CardLayout {
     }
 
     /** Whether the card lets the Space's backdrop through (Start Page or empty tab). */
-    public get clear(): boolean {
-        return this.source.hasStartPage || !this.source.pageId;
-    }
+    public readonly clear = $derived.by(() => this.source.hasStartPage || !this.source.pageId);
 
     /** Whether the Space pager is currently sliding between Spaces. */
-    private get moving(): boolean {
-        return !spacePager.read().phase.isAtRest;
-    }
+    private readonly moving = $derived.by(() => !spacePager.read().phase.isAtRest);
 
     /** Whether this card waits offscreen beside the shown Space without embedding yet. */
-    public get waiting(): boolean {
-        return this.strip?.waits ?? false;
-    }
+    public readonly waiting = $derived.by(() => this.strip?.waits ?? false);
 
     /** Whether this card is arriving or waiting beside the pager's origin Space. */
-    private get arriving(): boolean {
+    private readonly arriving = $derived.by(() => {
         const place = this.strip?.id ?? null;
         return place !== null && place !== spacePager.read().originId && (this.moving || this.waiting);
-    }
+    });
 
     /** Whether this card is actively shown at rest or is the Space being slid away from. */
-    private get shown(): boolean {
+    private readonly shown = $derived.by(() => {
         const place = this.strip?.id ?? null;
         return !this.source.passive && (!this.moving || place === spacePager.read().originId);
-    }
+    });
 
     /** The page id eligible for shell still capture and display, or null. */
-    private get stillPageId(): string | null {
-        return this.session.shell && !this.clear ? this.source.pageId : null;
-    }
+    private readonly stillPageId = $derived.by(() => (this.session.shell && !this.clear ? this.source.pageId : null));
 
     /** The still candidate matching `stillPageId` while the card is arriving, or null. */
-    private get candidate(): PageStill | null {
+    private readonly candidate = $derived.by<PageStill | null>(() => {
         if (!this.arriving || !this.stillPageId) return null;
         void pageStills.version;
         return pageStills.still(this.stillPageId);
-    }
+    });
 
     /** The fitted still currently drawn in place of the sleeping page, or null. */
-    public get still(): PageStill | null {
+    public readonly still = $derived.by<PageStill | null>(() => {
         const candidate = this.candidate;
         return candidate && this.unfit !== candidate.url ? candidate : null;
-    }
+    });
 
     /** Whether the card embeds Chromium guest/shell surfaces rather than dev-browser iframes. */
     public get usesEmbeddedSurface(): boolean {
