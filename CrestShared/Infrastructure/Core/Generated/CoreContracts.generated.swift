@@ -13258,6 +13258,36 @@ extension AddressRecord: CustomStringConvertible, CustomDebugStringConvertible, 
     var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
 }
 
+/// Conceals sensitive values in text and reflection.
+extension AnswerDownloadDestination: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AnswerDownloadDestination(promptID: <redacted>, path: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "path": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension AnswerScriptDialog: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AnswerScriptDialog(promptID: <redacted>, accepted: <redacted>, text: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "accepted": "<redacted>", "text": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension AuthenticationCredential: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "AuthenticationCredential(username: <redacted>, password: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["username": "<redacted>", "password": "<redacted>"], displayStyle: .struct) }
+}
+
 /// Holds a password, itself or in its fields, so its text names none: it shows
 /// each list's count and nothing else of its values.
 extension AutofillCapture: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
@@ -13553,6 +13583,26 @@ extension PasswordImportPreview: CustomStringConvertible, CustomDebugStringConve
 
     var debugDescription: String { description }
     var customMirror: Mirror { Mirror(self, children: [], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension SettleDownloadDestination: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "SettleDownloadDestination(promptID: <redacted>, path: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "path": "<redacted>"], displayStyle: .struct) }
+}
+
+/// Conceals sensitive values in text and reflection.
+extension SettleScriptDialog: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String {
+        "SettleScriptDialog(promptID: <redacted>, accepted: <redacted>, text: <redacted>)"
+    }
+
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: ["promptID": "<redacted>", "accepted": "<redacted>", "text": "<redacted>"], displayStyle: .struct) }
 }
 
 /// Holds a password, itself or in its fields, so its text names none: it shows
@@ -24000,9 +24050,6 @@ struct FindBarStatus: Hashable, Sendable {
 
 /// The members of the core's `FindLabel`. A member's wire tag is its index in `all`.
 struct FindLabel: Hashable, Sendable {
-    static let matchPosition = "%lld of %lld"
-    static let matchPositionSpoken = "Match %lld of %lld"
-
     let tag: Int
     var name: String { facts.name }
     var text: LocalizedStringResource { facts.text }
@@ -24017,8 +24064,14 @@ struct FindLabel: Hashable, Sendable {
     static let previousMatch = FindLabel(tag: 1, name: "previousMatch", text: LocalizedStringResource("Previous Match"))
     static let nextMatch = FindLabel(tag: 2, name: "nextMatch", text: LocalizedStringResource("Next Match"))
     static let closeFind = FindLabel(tag: 3, name: "closeFind", text: LocalizedStringResource("Close Find"))
+    static let matchPosition = FindLabel(tag: 4, name: "matchPosition", text: LocalizedStringResource("%lld of %lld"))
+    static let matchPositionSpoken = FindLabel(
+        tag: 5,
+        name: "matchPositionSpoken",
+        text: LocalizedStringResource("Match %lld of %lld")
+    )
 
-    static let all: [FindLabel] = [findPrompt, previousMatch, nextMatch, closeFind]
+    static let all: [FindLabel] = [findPrompt, previousMatch, nextMatch, closeFind, matchPosition, matchPositionSpoken]
 
     static func named(_ name: String?) -> FindLabel? {
         all.first { $0.name == name }

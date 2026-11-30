@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x4d, 0x1b, 0xaa, 0x5b, 0x8f, 0xa8, 0x14, 0x37, 0x66, 0x9a, 0x98, 0x70, 0xdb, 0x71, 0x1e, 0x1c, 0x51, 0x69, 0x1a, 0xe8, 0x3f, 0xc5, 0x03, 0xe5, 0x66, 0x44, 0xf0, 0xf6, 0x08, 0x6a, 0xb5, 0x21);
+export const fingerprint = Uint8Array.of(0xc5, 0xab, 0xfc, 0xff, 0x38, 0x5d, 0x3a, 0x91, 0xba, 0xff, 0x94, 0x1e, 0xb7, 0x31, 0x00, 0x51, 0x47, 0x82, 0x13, 0x2d, 0xe9, 0xde, 0x40, 0x37, 0x32, 0x31, 0xdc, 0x00, 0xb3, 0xfa, 0x3b, 0xa1);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -4453,14 +4453,16 @@ const FindLabel_FindPrompt: FindLabel = Object.freeze({ tag: 0, name: "findPromp
 const FindLabel_PreviousMatch: FindLabel = Object.freeze({ tag: 1, name: "previousMatch", text: "Previous Match" });
 const FindLabel_NextMatch: FindLabel = Object.freeze({ tag: 2, name: "nextMatch", text: "Next Match" });
 const FindLabel_CloseFind: FindLabel = Object.freeze({ tag: 3, name: "closeFind", text: "Close Find" });
+const FindLabel_MatchPosition: FindLabel = Object.freeze({ tag: 4, name: "matchPosition", text: "%lld of %lld" });
+const FindLabel_MatchPositionSpoken: FindLabel = Object.freeze({ tag: 5, name: "matchPositionSpoken", text: "Match %lld of %lld" });
 export const FindLabel = Object.freeze({
-    matchPosition: "%lld of %lld",
-    matchPositionSpoken: "Match %lld of %lld",
     findPrompt: FindLabel_FindPrompt,
     previousMatch: FindLabel_PreviousMatch,
     nextMatch: FindLabel_NextMatch,
     closeFind: FindLabel_CloseFind,
-    all: [FindLabel_FindPrompt, FindLabel_PreviousMatch, FindLabel_NextMatch, FindLabel_CloseFind] as readonly FindLabel[],
+    matchPosition: FindLabel_MatchPosition,
+    matchPositionSpoken: FindLabel_MatchPositionSpoken,
+    all: [FindLabel_FindPrompt, FindLabel_PreviousMatch, FindLabel_NextMatch, FindLabel_CloseFind, FindLabel_MatchPosition, FindLabel_MatchPositionSpoken] as readonly FindLabel[],
     named(name: string | null | undefined): FindLabel | undefined {
         return FindLabel.all.find(member => member.name === name);
     },
@@ -9618,6 +9620,10 @@ export const WorkspaceKind = Object.freeze({
 
 // Records
 
+function hideSensitiveProperty<T extends object, K extends keyof T>(value: T, key: K, field: T[K]): void {
+    Object.defineProperty(value, key, { enumerable: false, configurable: false, get: () => field });
+}
+
 export interface AcceptSiteControl {
     readonly $kind: "AcceptSiteControl";
     readonly target: SiteControlTarget;
@@ -10114,7 +10120,11 @@ export interface AnchoredPermissionPrompt {
     readonly remembers: boolean;
 }
 export function AnchoredPermissionPrompt(fields: Omit<AnchoredPermissionPrompt, "$kind">): AnchoredPermissionPrompt {
-    return { $kind: "AnchoredPermissionPrompt", ...fields };
+    return protectAnchoredPermissionPrompt({ $kind: "AnchoredPermissionPrompt", ...fields }, fields);
+}
+function protectAnchoredPermissionPrompt(value: AnchoredPermissionPrompt, fields: Omit<AnchoredPermissionPrompt, "$kind">): AnchoredPermissionPrompt {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
 }
 
 export interface AngularDrawnFill {
@@ -10137,7 +10147,11 @@ export interface AnswerAuthentication {
     readonly credential: AuthenticationCredential | null;
 }
 export function AnswerAuthentication(fields: Omit<AnswerAuthentication, "$kind">): AnswerAuthentication {
-    return { $kind: "AnswerAuthentication", ...fields };
+    return protectAnswerAuthentication({ $kind: "AnswerAuthentication", ...fields }, fields);
+}
+function protectAnswerAuthentication(value: AnswerAuthentication, fields: Omit<AnswerAuthentication, "$kind">): AnswerAuthentication {
+    if (value !== fields) Object.assign(value, { credential: (fields.credential === null ? null : protectAuthenticationCredential({ ...fields.credential }, fields.credential)) });
+    return value;
 }
 
 export interface AnswerDownloadApproval {
@@ -10155,7 +10169,11 @@ export interface AnswerDownloadDestination {
     readonly path: string | null;
 }
 export function AnswerDownloadDestination(fields: Omit<AnswerDownloadDestination, "$kind">): AnswerDownloadDestination {
-    return { $kind: "AnswerDownloadDestination", ...fields };
+    return protectAnswerDownloadDestination({ $kind: "AnswerDownloadDestination", ...fields }, fields);
+}
+function protectAnswerDownloadDestination(value: AnswerDownloadDestination, fields: Omit<AnswerDownloadDestination, "$kind">): AnswerDownloadDestination {
+    hideSensitiveProperty(value, "path", fields.path);
+    return value;
 }
 
 export interface AnswerExtensionInstall {
@@ -10215,7 +10233,11 @@ export interface AnswerScriptDialog {
     readonly text: string | null;
 }
 export function AnswerScriptDialog(fields: Omit<AnswerScriptDialog, "$kind">): AnswerScriptDialog {
-    return { $kind: "AnswerScriptDialog", ...fields };
+    return protectAnswerScriptDialog({ $kind: "AnswerScriptDialog", ...fields }, fields);
+}
+function protectAnswerScriptDialog(value: AnswerScriptDialog, fields: Omit<AnswerScriptDialog, "$kind">): AnswerScriptDialog {
+    hideSensitiveProperty(value, "text", fields.text);
+    return value;
 }
 
 export interface AnswerWebNotification {
@@ -10234,7 +10256,11 @@ export interface AnswerWindowPrompt {
     readonly answer: PromptIntent;
 }
 export function AnswerWindowPrompt(fields: Omit<AnswerWindowPrompt, "$kind">): AnswerWindowPrompt {
-    return { $kind: "AnswerWindowPrompt", ...fields };
+    return protectAnswerWindowPrompt({ $kind: "AnswerWindowPrompt", ...fields }, fields);
+}
+function protectAnswerWindowPrompt(value: AnswerWindowPrompt, fields: Omit<AnswerWindowPrompt, "$kind">): AnswerWindowPrompt {
+    if (value !== fields) Object.assign(value, { answer: (fields.answer.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.answer }, fields.answer) : (fields.answer.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.answer }, fields.answer) : (fields.answer.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.answer }, fields.answer) : fields.answer))) });
+    return value;
 }
 
 export interface AppConfiguration {
@@ -10479,6 +10505,14 @@ export interface AuthenticationCredential {
     readonly username: string;
     readonly password: string;
 }
+export function AuthenticationCredential(fields: AuthenticationCredential): AuthenticationCredential {
+    return protectAuthenticationCredential({ ...fields }, fields);
+}
+function protectAuthenticationCredential(value: AuthenticationCredential, fields: AuthenticationCredential): AuthenticationCredential {
+    hideSensitiveProperty(value, "username", fields.username);
+    hideSensitiveProperty(value, "password", fields.password);
+    return value;
+}
 
 export interface AuthenticationQuestion {
     readonly url: string;
@@ -10711,7 +10745,11 @@ export interface BeginSpaceLockRemoval {
     readonly intent: Intent;
 }
 export function BeginSpaceLockRemoval(fields: Omit<BeginSpaceLockRemoval, "$kind">): BeginSpaceLockRemoval {
-    return { $kind: "BeginSpaceLockRemoval", ...fields };
+    return protectBeginSpaceLockRemoval({ $kind: "BeginSpaceLockRemoval", ...fields }, fields);
+}
+function protectBeginSpaceLockRemoval(value: BeginSpaceLockRemoval, fields: Omit<BeginSpaceLockRemoval, "$kind">): BeginSpaceLockRemoval {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
 }
 
 export interface BeginSpaceRename {
@@ -10898,7 +10936,11 @@ export interface ButtonPrompt {
     readonly display: PromptDisplay;
 }
 export function ButtonPrompt(fields: Omit<ButtonPrompt, "$kind">): ButtonPrompt {
-    return { $kind: "ButtonPrompt", ...fields };
+    return protectButtonPrompt({ $kind: "ButtonPrompt", ...fields }, fields);
+}
+function protectButtonPrompt(value: ButtonPrompt, fields: Omit<ButtonPrompt, "$kind">): ButtonPrompt {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
 }
 
 export interface CanChangeExtensions {
@@ -11110,6 +11152,10 @@ export function CatchUp(): CatchUp {
 
 export interface CaughtUp {
     readonly changes: readonly Change[];
+}
+function protectCaughtUp(value: CaughtUp, fields: CaughtUp): CaughtUp {
+    if (value !== fields) Object.assign(value, { changes: fields.changes.map(item => (item.$kind === "PlatformActionRequested" ? protectPlatformActionRequested({ ...item }, item) : item)) });
+    return value;
 }
 
 export interface CertificateChain {
@@ -12015,7 +12061,12 @@ export interface ConfirmDeleteSpace {
     readonly successors: readonly SpaceDeletionSuccessor[];
 }
 export function ConfirmDeleteSpace(fields: Omit<ConfirmDeleteSpace, "$kind">): ConfirmDeleteSpace {
-    return { $kind: "ConfirmDeleteSpace", ...fields };
+    return protectConfirmDeleteSpace({ $kind: "ConfirmDeleteSpace", ...fields }, fields);
+}
+function protectConfirmDeleteSpace(value: ConfirmDeleteSpace, fields: Omit<ConfirmDeleteSpace, "$kind">): ConfirmDeleteSpace {
+    if (value !== fields) Object.assign(value, { question: protectSettingsConfirmedCommit({ ...fields.question }, fields.question) });
+    if (value !== fields) Object.assign(value, { successors: fields.successors.map(item => protectSpaceDeletionSuccessor({ ...item }, item)) });
+    return value;
 }
 
 export interface ConfirmDeleteSpaceWithSubSpaces {
@@ -12024,7 +12075,11 @@ export interface ConfirmDeleteSpaceWithSubSpaces {
     readonly question: SettingsConfirmedCommit;
 }
 export function ConfirmDeleteSpaceWithSubSpaces(fields: Omit<ConfirmDeleteSpaceWithSubSpaces, "$kind">): ConfirmDeleteSpaceWithSubSpaces {
-    return { $kind: "ConfirmDeleteSpaceWithSubSpaces", ...fields };
+    return protectConfirmDeleteSpaceWithSubSpaces({ $kind: "ConfirmDeleteSpaceWithSubSpaces", ...fields }, fields);
+}
+function protectConfirmDeleteSpaceWithSubSpaces(value: ConfirmDeleteSpaceWithSubSpaces, fields: Omit<ConfirmDeleteSpaceWithSubSpaces, "$kind">): ConfirmDeleteSpaceWithSubSpaces {
+    if (value !== fields) Object.assign(value, { question: protectSettingsConfirmedCommit({ ...fields.question }, fields.question) });
+    return value;
 }
 
 export interface ConfirmJoinSpaceGroup {
@@ -12036,7 +12091,11 @@ export interface ConfirmJoinSpaceGroup {
     readonly updateNotice: string;
 }
 export function ConfirmJoinSpaceGroup(fields: Omit<ConfirmJoinSpaceGroup, "$kind">): ConfirmJoinSpaceGroup {
-    return { $kind: "ConfirmJoinSpaceGroup", ...fields };
+    return protectConfirmJoinSpaceGroup({ $kind: "ConfirmJoinSpaceGroup", ...fields }, fields);
+}
+function protectConfirmJoinSpaceGroup(value: ConfirmJoinSpaceGroup, fields: Omit<ConfirmJoinSpaceGroup, "$kind">): ConfirmJoinSpaceGroup {
+    if (value !== fields) Object.assign(value, { question: protectSettingsConfirmedCommit({ ...fields.question }, fields.question) });
+    return value;
 }
 
 export interface ConfirmRemoveExtension {
@@ -12055,7 +12114,11 @@ export interface ConfirmSeparateSpace {
     readonly question: SettingsConfirmedCommit;
 }
 export function ConfirmSeparateSpace(fields: Omit<ConfirmSeparateSpace, "$kind">): ConfirmSeparateSpace {
-    return { $kind: "ConfirmSeparateSpace", ...fields };
+    return protectConfirmSeparateSpace({ $kind: "ConfirmSeparateSpace", ...fields }, fields);
+}
+function protectConfirmSeparateSpace(value: ConfirmSeparateSpace, fields: Omit<ConfirmSeparateSpace, "$kind">): ConfirmSeparateSpace {
+    if (value !== fields) Object.assign(value, { question: protectSettingsConfirmedCommit({ ...fields.question }, fields.question) });
+    return value;
 }
 
 export interface ContentBlockingApplies {
@@ -13805,7 +13868,11 @@ export interface ExtensionConsentPrompt {
     readonly copies: ExtensionCopyDestinationList;
 }
 export function ExtensionConsentPrompt(fields: Omit<ExtensionConsentPrompt, "$kind">): ExtensionConsentPrompt {
-    return { $kind: "ExtensionConsentPrompt", ...fields };
+    return protectExtensionConsentPrompt({ $kind: "ExtensionConsentPrompt", ...fields }, fields);
+}
+function protectExtensionConsentPrompt(value: ExtensionConsentPrompt, fields: Omit<ExtensionConsentPrompt, "$kind">): ExtensionConsentPrompt {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
 }
 
 export interface ExtensionCopyDestinationList {
@@ -18299,7 +18366,11 @@ export interface PlatformActionRequested {
     readonly action: PlatformAction;
 }
 export function PlatformActionRequested(fields: Omit<PlatformActionRequested, "$kind">): PlatformActionRequested {
-    return { $kind: "PlatformActionRequested", ...fields };
+    return protectPlatformActionRequested({ $kind: "PlatformActionRequested", ...fields }, fields);
+}
+function protectPlatformActionRequested(value: PlatformActionRequested, fields: Omit<PlatformActionRequested, "$kind">): PlatformActionRequested {
+    if (value !== fields) Object.assign(value, { action: (fields.action.$kind === "BeginSpaceLockRemoval" ? protectBeginSpaceLockRemoval({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpace" ? protectConfirmDeleteSpace({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmDeleteSpaceWithSubSpaces" ? protectConfirmDeleteSpaceWithSubSpaces({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmJoinSpaceGroup" ? protectConfirmJoinSpaceGroup({ ...fields.action }, fields.action) : (fields.action.$kind === "ConfirmSeparateSpace" ? protectConfirmSeparateSpace({ ...fields.action }, fields.action) : fields.action))))) });
+    return value;
 }
 
 export interface PopupBlocked {
@@ -18565,6 +18636,10 @@ export interface PromptAction {
     readonly answersEscape: boolean;
     readonly move: PromptMove;
 }
+function protectPromptAction(value: PromptAction, fields: PromptAction): PromptAction {
+    if (value !== fields) Object.assign(value, { move: (fields.move.$kind === "PromptCommitMove" ? protectPromptCommitMove({ ...fields.move }, fields.move) : fields.move) });
+    return value;
+}
 
 export interface PromptAnswerMismatch {
     readonly $kind: "PromptAnswerMismatch";
@@ -18579,7 +18654,11 @@ export interface PromptCommitMove {
     readonly intent: Intent;
 }
 export function PromptCommitMove(fields: Omit<PromptCommitMove, "$kind">): PromptCommitMove {
-    return { $kind: "PromptCommitMove", ...fields };
+    return protectPromptCommitMove({ $kind: "PromptCommitMove", ...fields }, fields);
+}
+function protectPromptCommitMove(value: PromptCommitMove, fields: Omit<PromptCommitMove, "$kind">): PromptCommitMove {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
 }
 
 export interface PromptDismissMove {
@@ -18594,6 +18673,10 @@ export interface PromptDisplay {
     readonly paragraphs: readonly string[];
     readonly actions: readonly PromptAction[];
     readonly warns: boolean;
+}
+function protectPromptDisplay(value: PromptDisplay, fields: PromptDisplay): PromptDisplay {
+    if (value !== fields) Object.assign(value, { actions: fields.actions.map(item => protectPromptAction({ ...item }, item)) });
+    return value;
 }
 
 export interface PromptNotInWindow {
@@ -19425,6 +19508,10 @@ export interface RoutedExtensionReview {
     readonly install: ExtensionInstallState;
     readonly display: PromptDisplay;
 }
+function protectRoutedExtensionReview(value: RoutedExtensionReview, fields: RoutedExtensionReview): RoutedExtensionReview {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
+}
 
 export interface RoutedPrompt {
     readonly promptId: string;
@@ -19432,6 +19519,10 @@ export interface RoutedPrompt {
     readonly spaceId: string;
     readonly pageId: string | null;
     readonly surface: PromptSurface;
+}
+function protectRoutedPrompt(value: RoutedPrompt, fields: RoutedPrompt): RoutedPrompt {
+    if (value !== fields) Object.assign(value, { surface: (fields.surface.$kind === "AnchoredPermissionPrompt" ? protectAnchoredPermissionPrompt({ ...fields.surface }, fields.surface) : (fields.surface.$kind === "ButtonPrompt" ? protectButtonPrompt({ ...fields.surface }, fields.surface) : (fields.surface.$kind === "ExtensionConsentPrompt" ? protectExtensionConsentPrompt({ ...fields.surface }, fields.surface) : (fields.surface.$kind === "ScriptTextPrompt" ? protectScriptTextPrompt({ ...fields.surface }, fields.surface) : (fields.surface.$kind === "SignInPrompt" ? protectSignInPrompt({ ...fields.surface }, fields.surface) : fields.surface))))) });
+    return value;
 }
 
 export interface SamePage {
@@ -19567,7 +19658,11 @@ export interface ScriptTextPrompt {
     readonly defaultText: string;
 }
 export function ScriptTextPrompt(fields: Omit<ScriptTextPrompt, "$kind">): ScriptTextPrompt {
-    return { $kind: "ScriptTextPrompt", ...fields };
+    return protectScriptTextPrompt({ $kind: "ScriptTextPrompt", ...fields }, fields);
+}
+function protectScriptTextPrompt(value: ScriptTextPrompt, fields: Omit<ScriptTextPrompt, "$kind">): ScriptTextPrompt {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
 }
 
 export interface ScrollPage {
@@ -20366,7 +20461,11 @@ export interface SettingsActionControl {
     readonly standsAtEnd: boolean;
 }
 export function SettingsActionControl(fields: Omit<SettingsActionControl, "$kind">): SettingsActionControl {
-    return { $kind: "SettingsActionControl", ...fields };
+    return protectSettingsActionControl({ $kind: "SettingsActionControl", ...fields }, fields);
+}
+function protectSettingsActionControl(value: SettingsActionControl, fields: Omit<SettingsActionControl, "$kind">): SettingsActionControl {
+    if (value !== fields) Object.assign(value, { action: (fields.action.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.action }, fields.action) : (fields.action.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.action }, fields.action) : (fields.action.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.action }, fields.action) : fields.action))) });
+    return value;
 }
 
 export interface SettingsAppearanceNumberTarget {
@@ -20400,7 +20499,11 @@ export interface SettingsConfirmedCommit {
     readonly intent: Intent;
 }
 export function SettingsConfirmedCommit(fields: Omit<SettingsConfirmedCommit, "$kind">): SettingsConfirmedCommit {
-    return { $kind: "SettingsConfirmedCommit", ...fields };
+    return protectSettingsConfirmedCommit({ $kind: "SettingsConfirmedCommit", ...fields }, fields);
+}
+function protectSettingsConfirmedCommit(value: SettingsConfirmedCommit, fields: Omit<SettingsConfirmedCommit, "$kind">): SettingsConfirmedCommit {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
 }
 
 export interface SettingsDestinationControl {
@@ -20416,7 +20519,11 @@ export interface SettingsImmediateCommit {
     readonly intent: Intent;
 }
 export function SettingsImmediateCommit(fields: Omit<SettingsImmediateCommit, "$kind">): SettingsImmediateCommit {
-    return { $kind: "SettingsImmediateCommit", ...fields };
+    return protectSettingsImmediateCommit({ $kind: "SettingsImmediateCommit", ...fields }, fields);
+}
+function protectSettingsImmediateCommit(value: SettingsImmediateCommit, fields: Omit<SettingsImmediateCommit, "$kind">): SettingsImmediateCommit {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
 }
 
 export interface SettingsLinkControl {
@@ -20424,7 +20531,11 @@ export interface SettingsLinkControl {
     readonly open: SettingsCommit;
 }
 export function SettingsLinkControl(fields: Omit<SettingsLinkControl, "$kind">): SettingsLinkControl {
-    return { $kind: "SettingsLinkControl", ...fields };
+    return protectSettingsLinkControl({ $kind: "SettingsLinkControl", ...fields }, fields);
+}
+function protectSettingsLinkControl(value: SettingsLinkControl, fields: Omit<SettingsLinkControl, "$kind">): SettingsLinkControl {
+    if (value !== fields) Object.assign(value, { open: (fields.open.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.open }, fields.open) : (fields.open.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.open }, fields.open) : (fields.open.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.open }, fields.open) : fields.open))) });
+    return value;
 }
 
 export interface SettingsMenuControl {
@@ -20432,7 +20543,11 @@ export interface SettingsMenuControl {
     readonly options: readonly SettingsOption[];
 }
 export function SettingsMenuControl(fields: Omit<SettingsMenuControl, "$kind">): SettingsMenuControl {
-    return { $kind: "SettingsMenuControl", ...fields };
+    return protectSettingsMenuControl({ $kind: "SettingsMenuControl", ...fields }, fields);
+}
+function protectSettingsMenuControl(value: SettingsMenuControl, fields: Omit<SettingsMenuControl, "$kind">): SettingsMenuControl {
+    if (value !== fields) Object.assign(value, { options: fields.options.map(item => protectSettingsOption({ ...item }, item)) });
+    return value;
 }
 
 export interface SettingsNumberControl {
@@ -20456,6 +20571,10 @@ export interface SettingsOption {
     readonly isSelected: boolean;
     readonly select: SettingsCommit;
 }
+function protectSettingsOption(value: SettingsOption, fields: SettingsOption): SettingsOption {
+    if (value !== fields) Object.assign(value, { select: (fields.select.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.select }, fields.select) : (fields.select.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.select }, fields.select) : (fields.select.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.select }, fields.select) : fields.select))) });
+    return value;
+}
 
 export interface SettingsPageContent {
     readonly $kind: "SettingsPageContent";
@@ -20471,6 +20590,10 @@ export interface SettingsPageContentAnswer {
     readonly title: string;
     readonly sections: readonly SettingsPageSection[];
 }
+function protectSettingsPageContentAnswer(value: SettingsPageContentAnswer, fields: SettingsPageContentAnswer): SettingsPageContentAnswer {
+    if (value !== fields) Object.assign(value, { sections: fields.sections.map(item => protectSettingsPageSection({ ...item }, item)) });
+    return value;
+}
 
 export interface SettingsPageSection {
     readonly section: SettingsSection;
@@ -20478,6 +20601,11 @@ export interface SettingsPageSection {
     readonly footer: string | null;
     readonly rows: readonly SettingsRow[];
     readonly reset: SettingsCommit | null;
+}
+function protectSettingsPageSection(value: SettingsPageSection, fields: SettingsPageSection): SettingsPageSection {
+    if (value !== fields) Object.assign(value, { rows: fields.rows.map(item => protectSettingsRow({ ...item }, item)) });
+    if (value !== fields) Object.assign(value, { reset: (fields.reset === null ? null : (fields.reset.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.reset }, fields.reset) : (fields.reset.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.reset }, fields.reset) : (fields.reset.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.reset }, fields.reset) : fields.reset)))) });
+    return value;
 }
 
 export interface SettingsRow {
@@ -20489,13 +20617,22 @@ export interface SettingsRow {
     readonly note: string | null;
     readonly reset: SettingsCommit | null;
 }
+function protectSettingsRow(value: SettingsRow, fields: SettingsRow): SettingsRow {
+    if (value !== fields) Object.assign(value, { control: (fields.control.$kind === "SettingsActionControl" ? protectSettingsActionControl({ ...fields.control }, fields.control) : (fields.control.$kind === "SettingsLinkControl" ? protectSettingsLinkControl({ ...fields.control }, fields.control) : (fields.control.$kind === "SettingsMenuControl" ? protectSettingsMenuControl({ ...fields.control }, fields.control) : (fields.control.$kind === "SettingsSegmentedControl" ? protectSettingsSegmentedControl({ ...fields.control }, fields.control) : (fields.control.$kind === "SettingsSwitchControl" ? protectSettingsSwitchControl({ ...fields.control }, fields.control) : fields.control))))) });
+    if (value !== fields) Object.assign(value, { reset: (fields.reset === null ? null : (fields.reset.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.reset }, fields.reset) : (fields.reset.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.reset }, fields.reset) : (fields.reset.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.reset }, fields.reset) : fields.reset)))) });
+    return value;
+}
 
 export interface SettingsSegmentedControl {
     readonly $kind: "SettingsSegmentedControl";
     readonly options: readonly SettingsOption[];
 }
 export function SettingsSegmentedControl(fields: Omit<SettingsSegmentedControl, "$kind">): SettingsSegmentedControl {
-    return { $kind: "SettingsSegmentedControl", ...fields };
+    return protectSettingsSegmentedControl({ $kind: "SettingsSegmentedControl", ...fields }, fields);
+}
+function protectSettingsSegmentedControl(value: SettingsSegmentedControl, fields: Omit<SettingsSegmentedControl, "$kind">): SettingsSegmentedControl {
+    if (value !== fields) Object.assign(value, { options: fields.options.map(item => protectSettingsOption({ ...item }, item)) });
+    return value;
 }
 
 export interface SettingsSequenceCommit {
@@ -20503,7 +20640,11 @@ export interface SettingsSequenceCommit {
     readonly commits: readonly SettingsCommit[];
 }
 export function SettingsSequenceCommit(fields: Omit<SettingsSequenceCommit, "$kind">): SettingsSequenceCommit {
-    return { $kind: "SettingsSequenceCommit", ...fields };
+    return protectSettingsSequenceCommit({ $kind: "SettingsSequenceCommit", ...fields }, fields);
+}
+function protectSettingsSequenceCommit(value: SettingsSequenceCommit, fields: Omit<SettingsSequenceCommit, "$kind">): SettingsSequenceCommit {
+    if (value !== fields) Object.assign(value, { commits: fields.commits.map(item => (item.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...item }, item) : (item.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...item }, item) : (item.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...item }, item) : item)))) });
+    return value;
 }
 
 export interface SettingsSpaceLink {
@@ -20554,7 +20695,11 @@ export interface SettingsSwitchControl {
     readonly toggle: SettingsCommit;
 }
 export function SettingsSwitchControl(fields: Omit<SettingsSwitchControl, "$kind">): SettingsSwitchControl {
-    return { $kind: "SettingsSwitchControl", ...fields };
+    return protectSettingsSwitchControl({ $kind: "SettingsSwitchControl", ...fields }, fields);
+}
+function protectSettingsSwitchControl(value: SettingsSwitchControl, fields: Omit<SettingsSwitchControl, "$kind">): SettingsSwitchControl {
+    if (value !== fields) Object.assign(value, { toggle: (fields.toggle.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.toggle }, fields.toggle) : (fields.toggle.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.toggle }, fields.toggle) : (fields.toggle.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.toggle }, fields.toggle) : fields.toggle))) });
+    return value;
 }
 
 export interface SettleAuthentication {
@@ -20563,7 +20708,11 @@ export interface SettleAuthentication {
     readonly credential: AuthenticationCredential | null;
 }
 export function SettleAuthentication(fields: Omit<SettleAuthentication, "$kind">): SettleAuthentication {
-    return { $kind: "SettleAuthentication", ...fields };
+    return protectSettleAuthentication({ $kind: "SettleAuthentication", ...fields }, fields);
+}
+function protectSettleAuthentication(value: SettleAuthentication, fields: Omit<SettleAuthentication, "$kind">): SettleAuthentication {
+    if (value !== fields) Object.assign(value, { credential: (fields.credential === null ? null : protectAuthenticationCredential({ ...fields.credential }, fields.credential)) });
+    return value;
 }
 
 export interface SettleCloudOverwrite {
@@ -20579,7 +20728,11 @@ export interface SettleDownloadDestination {
     readonly path: string | null;
 }
 export function SettleDownloadDestination(fields: Omit<SettleDownloadDestination, "$kind">): SettleDownloadDestination {
-    return { $kind: "SettleDownloadDestination", ...fields };
+    return protectSettleDownloadDestination({ $kind: "SettleDownloadDestination", ...fields }, fields);
+}
+function protectSettleDownloadDestination(value: SettleDownloadDestination, fields: Omit<SettleDownloadDestination, "$kind">): SettleDownloadDestination {
+    hideSensitiveProperty(value, "path", fields.path);
+    return value;
 }
 
 export interface SettleExtensionInstall {
@@ -20609,7 +20762,11 @@ export interface SettleScriptDialog {
     readonly text: string | null;
 }
 export function SettleScriptDialog(fields: Omit<SettleScriptDialog, "$kind">): SettleScriptDialog {
-    return { $kind: "SettleScriptDialog", ...fields };
+    return protectSettleScriptDialog({ $kind: "SettleScriptDialog", ...fields }, fields);
+}
+function protectSettleScriptDialog(value: SettleScriptDialog, fields: Omit<SettleScriptDialog, "$kind">): SettleScriptDialog {
+    hideSensitiveProperty(value, "text", fields.text);
+    return value;
 }
 
 export interface SetupBusy {
@@ -20907,7 +21064,11 @@ export interface ShortcutAssignmentAccepted {
     readonly commit: SettingsCommit;
 }
 export function ShortcutAssignmentAccepted(fields: Omit<ShortcutAssignmentAccepted, "$kind">): ShortcutAssignmentAccepted {
-    return { $kind: "ShortcutAssignmentAccepted", ...fields };
+    return protectShortcutAssignmentAccepted({ $kind: "ShortcutAssignmentAccepted", ...fields }, fields);
+}
+function protectShortcutAssignmentAccepted(value: ShortcutAssignmentAccepted, fields: Omit<ShortcutAssignmentAccepted, "$kind">): ShortcutAssignmentAccepted {
+    if (value !== fields) Object.assign(value, { commit: (fields.commit.$kind === "SettingsConfirmedCommit" ? protectSettingsConfirmedCommit({ ...fields.commit }, fields.commit) : (fields.commit.$kind === "SettingsImmediateCommit" ? protectSettingsImmediateCommit({ ...fields.commit }, fields.commit) : (fields.commit.$kind === "SettingsSequenceCommit" ? protectSettingsSequenceCommit({ ...fields.commit }, fields.commit) : fields.commit))) });
+    return value;
 }
 
 export interface ShortcutAssignmentRejected {
@@ -21284,13 +21445,21 @@ export interface SignInPrompt {
     readonly passwordLabel: string;
 }
 export function SignInPrompt(fields: Omit<SignInPrompt, "$kind">): SignInPrompt {
-    return { $kind: "SignInPrompt", ...fields };
+    return protectSignInPrompt({ $kind: "SignInPrompt", ...fields }, fields);
+}
+function protectSignInPrompt(value: SignInPrompt, fields: Omit<SignInPrompt, "$kind">): SignInPrompt {
+    if (value !== fields) Object.assign(value, { display: protectPromptDisplay({ ...fields.display }, fields.display) });
+    return value;
 }
 
 export interface SiteBlockingReading {
     readonly title: string;
     readonly accessibilityTitle: string;
     readonly switch: SettingsSwitchControl;
+}
+function protectSiteBlockingReading(value: SiteBlockingReading, fields: SiteBlockingReading): SiteBlockingReading {
+    if (value !== fields) Object.assign(value, { switch: protectSettingsSwitchControl({ ...fields.switch }, fields.switch) });
+    return value;
 }
 
 export interface SiteConnectionReading {
@@ -21323,7 +21492,11 @@ export interface SiteControlCommitButton {
     readonly control: SettingsActionControl;
 }
 export function SiteControlCommitButton(fields: Omit<SiteControlCommitButton, "$kind">): SiteControlCommitButton {
-    return { $kind: "SiteControlCommitButton", ...fields };
+    return protectSiteControlCommitButton({ $kind: "SiteControlCommitButton", ...fields }, fields);
+}
+function protectSiteControlCommitButton(value: SiteControlCommitButton, fields: Omit<SiteControlCommitButton, "$kind">): SiteControlCommitButton {
+    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
+    return value;
 }
 
 export interface SiteControlDataAction {
@@ -21347,7 +21520,11 @@ export interface SiteControlInspectButton {
     readonly control: SettingsActionControl;
 }
 export function SiteControlInspectButton(fields: Omit<SiteControlInspectButton, "$kind">): SiteControlInspectButton {
-    return { $kind: "SiteControlInspectButton", ...fields };
+    return protectSiteControlInspectButton({ $kind: "SiteControlInspectButton", ...fields }, fields);
+}
+function protectSiteControlInspectButton(value: SiteControlInspectButton, fields: Omit<SiteControlInspectButton, "$kind">): SiteControlInspectButton {
+    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
+    return value;
 }
 
 export interface SiteControlPermissionChoice {
@@ -21364,7 +21541,11 @@ export interface SiteControlReloadButton {
     readonly control: SettingsActionControl;
 }
 export function SiteControlReloadButton(fields: Omit<SiteControlReloadButton, "$kind">): SiteControlReloadButton {
-    return { $kind: "SiteControlReloadButton", ...fields };
+    return protectSiteControlReloadButton({ $kind: "SiteControlReloadButton", ...fields }, fields);
+}
+function protectSiteControlReloadButton(value: SiteControlReloadButton, fields: Omit<SiteControlReloadButton, "$kind">): SiteControlReloadButton {
+    if (value !== fields) Object.assign(value, { control: protectSettingsActionControl({ ...fields.control }, fields.control) });
+    return value;
 }
 
 export interface SiteControlTarget {
@@ -21412,6 +21593,11 @@ export interface SiteControlsContent {
     readonly dataActions: readonly SiteControlDataAction[];
     readonly install: StoreListingInstall | null;
     readonly showsExtensions: boolean;
+}
+function protectSiteControlsContent(value: SiteControlsContent, fields: SiteControlsContent): SiteControlsContent {
+    if (value !== fields) Object.assign(value, { blocking: (fields.blocking === null ? null : protectSiteBlockingReading({ ...fields.blocking }, fields.blocking)) });
+    if (value !== fields) Object.assign(value, { actions: fields.actions.map(item => (item.$kind === "SiteControlCommitButton" ? protectSiteControlCommitButton({ ...item }, item) : (item.$kind === "SiteControlInspectButton" ? protectSiteControlInspectButton({ ...item }, item) : (item.$kind === "SiteControlReloadButton" ? protectSiteControlReloadButton({ ...item }, item) : item)))) });
+    return value;
 }
 
 export interface SiteControlsPermissionMenu {
@@ -21697,6 +21883,10 @@ export interface SpaceDeletionSuccessor {
     readonly spaceId: string;
     readonly name: string;
     readonly intent: Intent;
+}
+function protectSpaceDeletionSuccessor(value: SpaceDeletionSuccessor, fields: SpaceDeletionSuccessor): SpaceDeletionSuccessor {
+    if (value !== fields) Object.assign(value, { intent: (fields.intent.$kind === "AnswerAuthentication" ? protectAnswerAuthentication({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerDownloadDestination" ? protectAnswerDownloadDestination({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerScriptDialog" ? protectAnswerScriptDialog({ ...fields.intent }, fields.intent) : (fields.intent.$kind === "AnswerWindowPrompt" ? protectAnswerWindowPrompt({ ...fields.intent }, fields.intent) : fields.intent)))) });
+    return value;
 }
 
 export interface SpaceDeletionUnderway {
@@ -23429,6 +23619,11 @@ export function WindowNotOpen(fields: Omit<WindowNotOpen, "$kind">): WindowNotOp
 export interface WindowPromptAnswer {
     readonly waiting: readonly RoutedPrompt[];
     readonly reviews: readonly RoutedExtensionReview[];
+}
+function protectWindowPromptAnswer(value: WindowPromptAnswer, fields: WindowPromptAnswer): WindowPromptAnswer {
+    if (value !== fields) Object.assign(value, { waiting: fields.waiting.map(item => protectRoutedPrompt({ ...item }, item)) });
+    if (value !== fields) Object.assign(value, { reviews: fields.reviews.map(item => protectRoutedExtensionReview({ ...item }, item)) });
+    return value;
 }
 
 export interface WindowPromptQueue {
@@ -26232,6 +26427,17 @@ export type WorkspaceIntent =
 // Codec
 
 const textFormat = new TextFormat();
+
+const findLabelTextCountPairPlurals: Readonly<Partial<Record<number, { readonly forms: PluralForms; readonly argument: 1 | 2 }>>> = Object.freeze({
+    4: Object.freeze({ forms: Object.freeze({ other: "%lld of %lld" }), argument: 1 }),
+    5: Object.freeze({ forms: Object.freeze({ other: "Match %lld of %lld" }), argument: 1 }),
+});
+export function formatFindLabelTextWithCounts(value: FindLabel, first: number, second: number): string {
+    const entry = findLabelTextCountPairPlurals[value.tag];
+    if (entry === undefined)
+        throw new Error(`FindLabel ${value.name} does not take two counts.`);
+    return textFormat.plural(entry.forms, entry.argument === 1 ? first : second, [first, second]);
+}
 
 const menuLabelTextCountPlurals: Readonly<Partial<Record<number, PluralForms>>> = Object.freeze({
     3: Object.freeze({ one: "Pin Tab", other: "Pin %lld Tabs" }),
@@ -31364,7 +31570,8 @@ export function readAnchoredPermissionPrompt(reader: WireReader): AnchoredPermis
     const symbol = reader.readString();
     const rememberLabel = readPromptText(reader);
     const remembers = reader.readBool();
-    return { $kind: "AnchoredPermissionPrompt", pageId, display, symbol, rememberLabel, remembers };
+    const decoded: AnchoredPermissionPrompt = { $kind: "AnchoredPermissionPrompt", pageId, display, symbol, rememberLabel, remembers };
+    return protectAnchoredPermissionPrompt(decoded, decoded);
 }
 
 export function readAngularDrawnFill(reader: WireReader): AngularDrawnFill {
@@ -31393,7 +31600,8 @@ export function writeAngularDrawnFill(writer: WireWriter, value: AngularDrawnFil
 export function readAnswerAuthentication(reader: WireReader): AnswerAuthentication {
     const promptId = reader.readGuid();
     const credential = (reader.readPresence() ? readAuthenticationCredential(reader) : null);
-    return { $kind: "AnswerAuthentication", promptId, credential };
+    const decoded: AnswerAuthentication = { $kind: "AnswerAuthentication", promptId, credential };
+    return protectAnswerAuthentication(decoded, decoded);
 }
 export function writeAnswerAuthentication(writer: WireWriter, value: AnswerAuthentication): void {
     writer.writeGuid(value.promptId);
@@ -31418,7 +31626,8 @@ export function writeAnswerDownloadApproval(writer: WireWriter, value: AnswerDow
 export function readAnswerDownloadDestination(reader: WireReader): AnswerDownloadDestination {
     const promptId = reader.readGuid();
     const path = (reader.readPresence() ? reader.readString() : null);
-    return { $kind: "AnswerDownloadDestination", promptId, path };
+    const decoded: AnswerDownloadDestination = { $kind: "AnswerDownloadDestination", promptId, path };
+    return protectAnswerDownloadDestination(decoded, decoded);
 }
 export function writeAnswerDownloadDestination(writer: WireWriter, value: AnswerDownloadDestination): void {
     writer.writeGuid(value.promptId);
@@ -31497,7 +31706,8 @@ export function readAnswerScriptDialog(reader: WireReader): AnswerScriptDialog {
     const promptId = reader.readGuid();
     const accepted = reader.readBool();
     const text = (reader.readPresence() ? reader.readString() : null);
-    return { $kind: "AnswerScriptDialog", promptId, accepted, text };
+    const decoded: AnswerScriptDialog = { $kind: "AnswerScriptDialog", promptId, accepted, text };
+    return protectAnswerScriptDialog(decoded, decoded);
 }
 export function writeAnswerScriptDialog(writer: WireWriter, value: AnswerScriptDialog): void {
     writer.writeGuid(value.promptId);
@@ -31525,7 +31735,8 @@ export function writeAnswerWebNotification(writer: WireWriter, value: AnswerWebN
 export function readAnswerWindowPrompt(reader: WireReader): AnswerWindowPrompt {
     const windowId = reader.readGuid();
     const answer = readPromptIntent(reader);
-    return { $kind: "AnswerWindowPrompt", windowId, answer };
+    const decoded: AnswerWindowPrompt = { $kind: "AnswerWindowPrompt", windowId, answer };
+    return protectAnswerWindowPrompt(decoded, decoded);
 }
 export function writeAnswerWindowPrompt(writer: WireWriter, value: AnswerWindowPrompt): void {
     writer.writeGuid(value.windowId);
@@ -31874,7 +32085,8 @@ export function writeAuthenticationChallenged(writer: WireWriter, value: Authent
 export function readAuthenticationCredential(reader: WireReader): AuthenticationCredential {
     const username = reader.readString();
     const password = reader.readString();
-    return { username, password };
+    const decoded: AuthenticationCredential = { username, password };
+    return protectAuthenticationCredential(decoded, decoded);
 }
 export function writeAuthenticationCredential(writer: WireWriter, value: AuthenticationCredential): void {
     writer.writeString(value.username);
@@ -32256,7 +32468,8 @@ export function readBeginSpaceLockRemoval(reader: WireReader): BeginSpaceLockRem
     const failureMessage = readSettingsText(reader);
     const relockedMessage = readSettingsText(reader);
     const intent = readIntent(reader);
-    return { $kind: "BeginSpaceLockRemoval", spaceId, reason, failureMessage, relockedMessage, intent };
+    const decoded: BeginSpaceLockRemoval = { $kind: "BeginSpaceLockRemoval", spaceId, reason, failureMessage, relockedMessage, intent };
+    return protectBeginSpaceLockRemoval(decoded, decoded);
 }
 
 export function readBeginSpaceRename(reader: WireReader): BeginSpaceRename {
@@ -32508,7 +32721,8 @@ export function writeBrowsingPreferences(writer: WireWriter, value: BrowsingPref
 
 export function readButtonPrompt(reader: WireReader): ButtonPrompt {
     const display = readPromptDisplay(reader);
-    return { $kind: "ButtonPrompt", display };
+    const decoded: ButtonPrompt = { $kind: "ButtonPrompt", display };
+    return protectButtonPrompt(decoded, decoded);
 }
 
 export function readCanChangeExtensions(reader: WireReader): CanChangeExtensions {
@@ -32775,7 +32989,8 @@ export function writeCatchUp(writer: WireWriter, _value: CatchUp): void {
 
 export function readCaughtUp(reader: WireReader): CaughtUp {
     const changes = reader.readList(() => readChange(reader));
-    return { changes };
+    const decoded: CaughtUp = { changes };
+    return protectCaughtUp(decoded, decoded);
 }
 
 export function readCertificateChain(reader: WireReader): CertificateChain {
@@ -34021,13 +34236,15 @@ export function readConfirmDeleteSpace(reader: WireReader): ConfirmDeleteSpace {
     const unlockingSpaceIds = reader.readList(() => reader.readGuid());
     const question = readSettingsConfirmedCommit(reader);
     const successors = reader.readList(() => readSpaceDeletionSuccessor(reader));
-    return { $kind: "ConfirmDeleteSpace", spaceId, unlockingSpaceIds, question, successors };
+    const decoded: ConfirmDeleteSpace = { $kind: "ConfirmDeleteSpace", spaceId, unlockingSpaceIds, question, successors };
+    return protectConfirmDeleteSpace(decoded, decoded);
 }
 
 export function readConfirmDeleteSpaceWithSubSpaces(reader: WireReader): ConfirmDeleteSpaceWithSubSpaces {
     const spaceId = reader.readGuid();
     const question = readSettingsConfirmedCommit(reader);
-    return { $kind: "ConfirmDeleteSpaceWithSubSpaces", spaceId, question };
+    const decoded: ConfirmDeleteSpaceWithSubSpaces = { $kind: "ConfirmDeleteSpaceWithSubSpaces", spaceId, question };
+    return protectConfirmDeleteSpaceWithSubSpaces(decoded, decoded);
 }
 
 export function readConfirmJoinSpaceGroup(reader: WireReader): ConfirmJoinSpaceGroup {
@@ -34036,7 +34253,8 @@ export function readConfirmJoinSpaceGroup(reader: WireReader): ConfirmJoinSpaceG
     const unlockingSpaceIds = reader.readList(() => reader.readGuid());
     const question = readSettingsConfirmedCommit(reader);
     const updateNotice = readSettingsText(reader);
-    return { $kind: "ConfirmJoinSpaceGroup", spaceId, destinationPrimaryId, unlockingSpaceIds, question, updateNotice };
+    const decoded: ConfirmJoinSpaceGroup = { $kind: "ConfirmJoinSpaceGroup", spaceId, destinationPrimaryId, unlockingSpaceIds, question, updateNotice };
+    return protectConfirmJoinSpaceGroup(decoded, decoded);
 }
 
 export function readConfirmRemoveExtension(reader: WireReader): ConfirmRemoveExtension {
@@ -34053,7 +34271,8 @@ export function readConfirmSeparateSpace(reader: WireReader): ConfirmSeparateSpa
     const spaceId = reader.readGuid();
     const unlockingSpaceIds = reader.readList(() => reader.readGuid());
     const question = readSettingsConfirmedCommit(reader);
-    return { $kind: "ConfirmSeparateSpace", spaceId, unlockingSpaceIds, question };
+    const decoded: ConfirmSeparateSpace = { $kind: "ConfirmSeparateSpace", spaceId, unlockingSpaceIds, question };
+    return protectConfirmSeparateSpace(decoded, decoded);
 }
 
 export function readContentBlockingApplies(reader: WireReader): ContentBlockingApplies {
@@ -36999,7 +37218,8 @@ export function readExtensionConsentPrompt(reader: WireReader): ExtensionConsent
     const withholdLabel = (reader.readPresence() ? readPromptText(reader) : null);
     const copiesLabel = readPromptText(reader);
     const copies = readExtensionCopyDestinationList(reader);
-    return { $kind: "ExtensionConsentPrompt", installId, display, review, installInLabel, destination, versionLabel, caution, accessDisclosure, accessHeading, access, withholdLabel, copiesLabel, copies };
+    const decoded: ExtensionConsentPrompt = { $kind: "ExtensionConsentPrompt", installId, display, review, installInLabel, destination, versionLabel, caution, accessDisclosure, accessHeading, access, withholdLabel, copiesLabel, copies };
+    return protectExtensionConsentPrompt(decoded, decoded);
 }
 
 export function readExtensionCopyDestinationList(reader: WireReader): ExtensionCopyDestinationList {
@@ -43973,7 +44193,8 @@ export function writePlaceSiteControlTopAction(writer: WireWriter, value: PlaceS
 export function readPlatformActionRequested(reader: WireReader): PlatformActionRequested {
     const windowId = (reader.readPresence() ? reader.readGuid() : null);
     const action = readPlatformAction(reader);
-    return { $kind: "PlatformActionRequested", windowId, action };
+    const decoded: PlatformActionRequested = { $kind: "PlatformActionRequested", windowId, action };
+    return protectPlatformActionRequested(decoded, decoded);
 }
 
 export function readPopupBlocked(reader: WireReader): PopupBlocked {
@@ -44283,7 +44504,8 @@ export function readPromptAction(reader: WireReader): PromptAction {
     const isDefault = reader.readBool();
     const answersEscape = reader.readBool();
     const move = readPromptMove(reader);
-    return { title, accessibilityTitle, isDestructive, isDefault, answersEscape, move };
+    const decoded: PromptAction = { title, accessibilityTitle, isDestructive, isDefault, answersEscape, move };
+    return protectPromptAction(decoded, decoded);
 }
 
 export function readPromptAnswerMismatch(reader: WireReader): PromptAnswerMismatch {
@@ -44296,7 +44518,8 @@ export function writePromptAnswerMismatch(writer: WireWriter, value: PromptAnswe
 
 export function readPromptCommitMove(reader: WireReader): PromptCommitMove {
     const intent = readIntent(reader);
-    return { $kind: "PromptCommitMove", intent };
+    const decoded: PromptCommitMove = { $kind: "PromptCommitMove", intent };
+    return protectPromptCommitMove(decoded, decoded);
 }
 export function writePromptCommitMove(writer: WireWriter, value: PromptCommitMove): void {
     writeIntent(writer, value.intent);
@@ -44313,7 +44536,8 @@ export function readPromptDisplay(reader: WireReader): PromptDisplay {
     const paragraphs = reader.readList(() => readPromptText(reader));
     const actions = reader.readList(() => readPromptAction(reader));
     const warns = reader.readBool();
-    return { title, paragraphs, actions, warns };
+    const decoded: PromptDisplay = { title, paragraphs, actions, warns };
+    return protectPromptDisplay(decoded, decoded);
 }
 
 export function readPromptNotInWindow(reader: WireReader): PromptNotInWindow {
@@ -45390,7 +45614,8 @@ export function readRoutedExtensionReview(reader: WireReader): RoutedExtensionRe
     const pageId = (reader.readPresence() ? reader.readGuid() : null);
     const install = readExtensionInstallState(reader);
     const display = readPromptDisplay(reader);
-    return { windowId, spaceId, pageId, install, display };
+    const decoded: RoutedExtensionReview = { windowId, spaceId, pageId, install, display };
+    return protectRoutedExtensionReview(decoded, decoded);
 }
 
 export function readRoutedPrompt(reader: WireReader): RoutedPrompt {
@@ -45399,7 +45624,8 @@ export function readRoutedPrompt(reader: WireReader): RoutedPrompt {
     const spaceId = reader.readGuid();
     const pageId = (reader.readPresence() ? reader.readGuid() : null);
     const surface = readPromptSurface(reader);
-    return { promptId, windowId, spaceId, pageId, surface };
+    const decoded: RoutedPrompt = { promptId, windowId, spaceId, pageId, surface };
+    return protectRoutedPrompt(decoded, decoded);
 }
 
 export function readSamePage(reader: WireReader): SamePage {
@@ -45560,7 +45786,8 @@ export function writeScriptDialogQuestion(writer: WireWriter, value: ScriptDialo
 export function readScriptTextPrompt(reader: WireReader): ScriptTextPrompt {
     const display = readPromptDisplay(reader);
     const defaultText = reader.readString();
-    return { $kind: "ScriptTextPrompt", display, defaultText };
+    const decoded: ScriptTextPrompt = { $kind: "ScriptTextPrompt", display, defaultText };
+    return protectScriptTextPrompt(decoded, decoded);
 }
 
 export function readScrollPage(reader: WireReader): ScrollPage {
@@ -46759,7 +46986,8 @@ export function readSettingsActionControl(reader: WireReader): SettingsActionCon
     const isDestructive = reader.readBool();
     const action = readSettingsCommit(reader);
     const standsAtEnd = reader.readBool();
-    return { $kind: "SettingsActionControl", title, symbol, isDestructive, action, standsAtEnd };
+    const decoded: SettingsActionControl = { $kind: "SettingsActionControl", title, symbol, isDestructive, action, standsAtEnd };
+    return protectSettingsActionControl(decoded, decoded);
 }
 
 export function readSettingsAppearanceNumberTarget(reader: WireReader): SettingsAppearanceNumberTarget {
@@ -46808,7 +47036,8 @@ export function readSettingsConfirmedCommit(reader: WireReader): SettingsConfirm
     const confirmTitle = readSettingsText(reader);
     const isDestructive = reader.readBool();
     const intent = readIntent(reader);
-    return { $kind: "SettingsConfirmedCommit", title, message, confirmTitle, isDestructive, intent };
+    const decoded: SettingsConfirmedCommit = { $kind: "SettingsConfirmedCommit", title, message, confirmTitle, isDestructive, intent };
+    return protectSettingsConfirmedCommit(decoded, decoded);
 }
 
 export function readSettingsDestinationControl(reader: WireReader): SettingsDestinationControl {
@@ -46821,7 +47050,8 @@ export function writeSettingsDestinationControl(writer: WireWriter, value: Setti
 
 export function readSettingsImmediateCommit(reader: WireReader): SettingsImmediateCommit {
     const intent = readIntent(reader);
-    return { $kind: "SettingsImmediateCommit", intent };
+    const decoded: SettingsImmediateCommit = { $kind: "SettingsImmediateCommit", intent };
+    return protectSettingsImmediateCommit(decoded, decoded);
 }
 export function writeSettingsImmediateCommit(writer: WireWriter, value: SettingsImmediateCommit): void {
     writeIntent(writer, value.intent);
@@ -46829,12 +47059,14 @@ export function writeSettingsImmediateCommit(writer: WireWriter, value: Settings
 
 export function readSettingsLinkControl(reader: WireReader): SettingsLinkControl {
     const open = readSettingsCommit(reader);
-    return { $kind: "SettingsLinkControl", open };
+    const decoded: SettingsLinkControl = { $kind: "SettingsLinkControl", open };
+    return protectSettingsLinkControl(decoded, decoded);
 }
 
 export function readSettingsMenuControl(reader: WireReader): SettingsMenuControl {
     const options = reader.readList(() => readSettingsOption(reader));
-    return { $kind: "SettingsMenuControl", options };
+    const decoded: SettingsMenuControl = { $kind: "SettingsMenuControl", options };
+    return protectSettingsMenuControl(decoded, decoded);
 }
 
 export function readSettingsNumberControl(reader: WireReader): SettingsNumberControl {
@@ -46854,7 +47086,8 @@ export function readSettingsOption(reader: WireReader): SettingsOption {
     const icon = (reader.readPresence() ? readMenuIcon(reader) : null);
     const isSelected = reader.readBool();
     const select = readSettingsCommit(reader);
-    return { title, icon, isSelected, select };
+    const decoded: SettingsOption = { title, icon, isSelected, select };
+    return protectSettingsOption(decoded, decoded);
 }
 
 export function readSettingsPageContent(reader: WireReader): SettingsPageContent {
@@ -46875,7 +47108,8 @@ export function writeSettingsPageContent(writer: WireWriter, value: SettingsPage
 export function readSettingsPageContentAnswer(reader: WireReader): SettingsPageContentAnswer {
     const title = readSettingsText(reader);
     const sections = reader.readList(() => readSettingsPageSection(reader));
-    return { title, sections };
+    const decoded: SettingsPageContentAnswer = { title, sections };
+    return protectSettingsPageContentAnswer(decoded, decoded);
 }
 
 export function readSettingsPageSection(reader: WireReader): SettingsPageSection {
@@ -46884,7 +47118,8 @@ export function readSettingsPageSection(reader: WireReader): SettingsPageSection
     const footer = (reader.readPresence() ? readSettingsText(reader) : null);
     const rows = reader.readList(() => readSettingsRow(reader));
     const reset = (reader.readPresence() ? readSettingsCommit(reader) : null);
-    return { section, title, footer, rows, reset };
+    const decoded: SettingsPageSection = { section, title, footer, rows, reset };
+    return protectSettingsPageSection(decoded, decoded);
 }
 
 export function readSettingsRow(reader: WireReader): SettingsRow {
@@ -46895,17 +47130,20 @@ export function readSettingsRow(reader: WireReader): SettingsRow {
     const control = readSettingsControl(reader);
     const note = (reader.readPresence() ? readSettingsText(reader) : null);
     const reset = (reader.readPresence() ? readSettingsCommit(reader) : null);
-    return { item, title, subtitle, isEnabled, control, note, reset };
+    const decoded: SettingsRow = { item, title, subtitle, isEnabled, control, note, reset };
+    return protectSettingsRow(decoded, decoded);
 }
 
 export function readSettingsSegmentedControl(reader: WireReader): SettingsSegmentedControl {
     const options = reader.readList(() => readSettingsOption(reader));
-    return { $kind: "SettingsSegmentedControl", options };
+    const decoded: SettingsSegmentedControl = { $kind: "SettingsSegmentedControl", options };
+    return protectSettingsSegmentedControl(decoded, decoded);
 }
 
 export function readSettingsSequenceCommit(reader: WireReader): SettingsSequenceCommit {
     const commits = reader.readList(() => readSettingsCommit(reader));
-    return { $kind: "SettingsSequenceCommit", commits };
+    const decoded: SettingsSequenceCommit = { $kind: "SettingsSequenceCommit", commits };
+    return protectSettingsSequenceCommit(decoded, decoded);
 }
 
 export function readSettingsSpaceLink(reader: WireReader): SettingsSpaceLink {
@@ -46956,13 +47194,15 @@ export function writeSettingsSurfaceMaterialTarget(writer: WireWriter, _value: S
 export function readSettingsSwitchControl(reader: WireReader): SettingsSwitchControl {
     const isOn = reader.readBool();
     const toggle = readSettingsCommit(reader);
-    return { $kind: "SettingsSwitchControl", isOn, toggle };
+    const decoded: SettingsSwitchControl = { $kind: "SettingsSwitchControl", isOn, toggle };
+    return protectSettingsSwitchControl(decoded, decoded);
 }
 
 export function readSettleAuthentication(reader: WireReader): SettleAuthentication {
     const promptId = reader.readGuid();
     const credential = (reader.readPresence() ? readAuthenticationCredential(reader) : null);
-    return { $kind: "SettleAuthentication", promptId, credential };
+    const decoded: SettleAuthentication = { $kind: "SettleAuthentication", promptId, credential };
+    return protectSettleAuthentication(decoded, decoded);
 }
 export function writeSettleAuthentication(writer: WireWriter, value: SettleAuthentication): void {
     writer.writeGuid(value.promptId);
@@ -46983,7 +47223,8 @@ export function writeSettleCloudOverwrite(writer: WireWriter, _value: SettleClou
 export function readSettleDownloadDestination(reader: WireReader): SettleDownloadDestination {
     const promptId = reader.readGuid();
     const path = (reader.readPresence() ? reader.readString() : null);
-    return { $kind: "SettleDownloadDestination", promptId, path };
+    const decoded: SettleDownloadDestination = { $kind: "SettleDownloadDestination", promptId, path };
+    return protectSettleDownloadDestination(decoded, decoded);
 }
 export function writeSettleDownloadDestination(writer: WireWriter, value: SettleDownloadDestination): void {
     writer.writeGuid(value.promptId);
@@ -47023,7 +47264,8 @@ export function readSettleScriptDialog(reader: WireReader): SettleScriptDialog {
     const promptId = reader.readGuid();
     const accepted = reader.readBool();
     const text = (reader.readPresence() ? reader.readString() : null);
-    return { $kind: "SettleScriptDialog", promptId, accepted, text };
+    const decoded: SettleScriptDialog = { $kind: "SettleScriptDialog", promptId, accepted, text };
+    return protectSettleScriptDialog(decoded, decoded);
 }
 export function writeSettleScriptDialog(writer: WireWriter, value: SettleScriptDialog): void {
     writer.writeGuid(value.promptId);
@@ -47637,7 +47879,8 @@ export function writeShiftedDigit(writer: WireWriter, value: ShiftedDigit): void
 
 export function readShortcutAssignmentAccepted(reader: WireReader): ShortcutAssignmentAccepted {
     const commit = readSettingsCommit(reader);
-    return { $kind: "ShortcutAssignmentAccepted", commit };
+    const decoded: ShortcutAssignmentAccepted = { $kind: "ShortcutAssignmentAccepted", commit };
+    return protectShortcutAssignmentAccepted(decoded, decoded);
 }
 
 export function readShortcutAssignmentRejected(reader: WireReader): ShortcutAssignmentRejected {
@@ -48175,14 +48418,16 @@ export function readSignInPrompt(reader: WireReader): SignInPrompt {
     const display = readPromptDisplay(reader);
     const usernameLabel = readPromptText(reader);
     const passwordLabel = readPromptText(reader);
-    return { $kind: "SignInPrompt", display, usernameLabel, passwordLabel };
+    const decoded: SignInPrompt = { $kind: "SignInPrompt", display, usernameLabel, passwordLabel };
+    return protectSignInPrompt(decoded, decoded);
 }
 
 export function readSiteBlockingReading(reader: WireReader): SiteBlockingReading {
     const title = readSettingsText(reader);
     const accessibilityTitle = readSettingsText(reader);
     const switch_ = readSettingsSwitchControl(reader);
-    return { title, accessibilityTitle, switch: switch_ };
+    const decoded: SiteBlockingReading = { title, accessibilityTitle, switch: switch_ };
+    return protectSiteBlockingReading(decoded, decoded);
 }
 
 export function readSiteConnectionReading(reader: WireReader): SiteConnectionReading {
@@ -48221,7 +48466,8 @@ export function writeSiteContentBlockingChanged(writer: WireWriter, value: SiteC
 
 export function readSiteControlCommitButton(reader: WireReader): SiteControlCommitButton {
     const control = readSettingsActionControl(reader);
-    return { $kind: "SiteControlCommitButton", control };
+    const decoded: SiteControlCommitButton = { $kind: "SiteControlCommitButton", control };
+    return protectSiteControlCommitButton(decoded, decoded);
 }
 
 export function readSiteControlDataAction(reader: WireReader): SiteControlDataAction {
@@ -48244,7 +48490,8 @@ export function readSiteControlDocument(reader: WireReader): SiteControlDocument
 
 export function readSiteControlInspectButton(reader: WireReader): SiteControlInspectButton {
     const control = readSettingsActionControl(reader);
-    return { $kind: "SiteControlInspectButton", control };
+    const decoded: SiteControlInspectButton = { $kind: "SiteControlInspectButton", control };
+    return protectSiteControlInspectButton(decoded, decoded);
 }
 
 export function readSiteControlPermissionChoice(reader: WireReader): SiteControlPermissionChoice {
@@ -48259,7 +48506,8 @@ export function writeSiteControlPermissionChoice(writer: WireWriter, value: Site
 
 export function readSiteControlReloadButton(reader: WireReader): SiteControlReloadButton {
     const control = readSettingsActionControl(reader);
-    return { $kind: "SiteControlReloadButton", control };
+    const decoded: SiteControlReloadButton = { $kind: "SiteControlReloadButton", control };
+    return protectSiteControlReloadButton(decoded, decoded);
 }
 
 export function readSiteControlTarget(reader: WireReader): SiteControlTarget {
@@ -48325,7 +48573,8 @@ export function readSiteControlsContent(reader: WireReader): SiteControlsContent
     const dataActions = reader.readList(() => readSiteControlDataAction(reader));
     const install = (reader.readPresence() ? readStoreListingInstall(reader) : null);
     const showsExtensions = reader.readBool();
-    return { target, heading, host, connection, blocking, permissions, actions, dataActions, install, showsExtensions };
+    const decoded: SiteControlsContent = { target, heading, host, connection, blocking, permissions, actions, dataActions, install, showsExtensions };
+    return protectSiteControlsContent(decoded, decoded);
 }
 
 export function readSiteControlsPermissionMenu(reader: WireReader): SiteControlsPermissionMenu {
@@ -48848,7 +49097,8 @@ export function readSpaceDeletionSuccessor(reader: WireReader): SpaceDeletionSuc
     const spaceId = reader.readGuid();
     const name = reader.readString();
     const intent = readIntent(reader);
-    return { spaceId, name, intent };
+    const decoded: SpaceDeletionSuccessor = { spaceId, name, intent };
+    return protectSpaceDeletionSuccessor(decoded, decoded);
 }
 export function writeSpaceDeletionSuccessor(writer: WireWriter, value: SpaceDeletionSuccessor): void {
     writer.writeGuid(value.spaceId);
@@ -51632,7 +51882,8 @@ export function writeWindowNotOpen(writer: WireWriter, value: WindowNotOpen): vo
 export function readWindowPromptAnswer(reader: WireReader): WindowPromptAnswer {
     const waiting = reader.readList(() => readRoutedPrompt(reader));
     const reviews = reader.readList(() => readRoutedExtensionReview(reader));
-    return { waiting, reviews };
+    const decoded: WindowPromptAnswer = { waiting, reviews };
+    return protectWindowPromptAnswer(decoded, decoded);
 }
 
 export function readWindowPromptQueue(reader: WireReader): WindowPromptQueue {

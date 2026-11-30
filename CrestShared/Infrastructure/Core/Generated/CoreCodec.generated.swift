@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x4d, 0x1b, 0xaa, 0x5b, 0x8f, 0xa8, 0x14, 0x37, 0x66, 0x9a, 0x98, 0x70, 0xdb, 0x71, 0x1e, 0x1c, 0x51, 0x69, 0x1a, 0xe8, 0x3f, 0xc5, 0x03, 0xe5, 0x66, 0x44, 0xf0, 0xf6, 0x08, 0x6a, 0xb5, 0x21
+        0xc5, 0xab, 0xfc, 0xff, 0x38, 0x5d, 0x3a, 0x91, 0xba, 0xff, 0x94, 0x1e, 0xb7, 0x31, 0x00, 0x51, 0x47, 0x82, 0x13, 0x2d, 0xe9, 0xde, 0x40, 0x37, 0x32, 0x31, 0xdc, 0x00, 0xb3, 0xfa, 0x3b, 0xa1
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -42946,6 +42946,19 @@ extension ExtensionReviewLabel {
             return String(localized: "\(argument) Space")
         default:
             throw WireError.malformed("ExtensionReviewLabel \(name) does not take a text argument")
+        }
+    }
+}
+
+extension FindLabel {
+    func localizedText(first: Int, second: Int) throws(WireError) -> String {
+        switch tag {
+        case Self.matchPosition.tag:
+            return String(localized: "\(first) of \(second)")
+        case Self.matchPositionSpoken.tag:
+            return String(localized: "Match \(first) of \(second)")
+        default:
+            throw WireError.malformed("FindLabel \(name) does not take two counts")
         }
     }
 }
