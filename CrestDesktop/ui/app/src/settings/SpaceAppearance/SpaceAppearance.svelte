@@ -53,7 +53,7 @@
 
     <section class="space-appearance-section">
         <h3 class="forge-heading">Icon</h3>
-        <IconPicker {editor} symbol={space.settings.symbol} onWear={(symbol) => editor.wear(symbol)} />
+        <IconPicker {editor} identity={editor} symbol={space.settings.symbol} />
     </section>
 
     <section class="space-appearance-section">

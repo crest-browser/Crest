@@ -57,7 +57,7 @@
         </Group>
         <section class="settings-group">
             <div class="settings-group-header"><h3>{SetupLabel.spaceIcon.text}</h3></div>
-            <IconPicker {editor} symbol={page.editing.symbol} onWear={(symbol: string) => page.wear(symbol)} />
+            <IconPicker {editor} identity={page} symbol={page.editing.symbol} />
         </section>
         {#if page.draft.error}
             <p class="setup-error" role="alert">{page.draft.error}</p>
