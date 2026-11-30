@@ -1211,8 +1211,11 @@ class Page {
         });
     }
 
+    /** Loads the interface and opts the harness into the session fixture on every boot. */
     async navigate(url) {
-        await this.client.send("Page.navigate", { url });
+        const address = new URL(url);
+        address.searchParams.set("sessionSnapshotFixture", "");
+        await this.client.send("Page.navigate", { url: address.href });
         await this.waitForCondition(`document.readyState === "complete"`, 30_000, "page load");
         await this.evaluate(Page.caretStyleSource);
     }
@@ -6551,7 +6554,6 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("shellSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "1");
                 await page.evaluate(`localStorage.removeItem("crest.softwareUpdates.lastCheck")`);
@@ -7795,7 +7797,6 @@ class SceneCatalog {
         const address = new URL(await page.evaluate("location.href"));
         const next = new URL(address.origin);
         next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-        next.searchParams.set("sessionSnapshotFixture", "");
         for (const flag of flags) {
             if (Array.isArray(flag)) next.searchParams.set(...flag);
             else next.searchParams.set(flag, "");
@@ -7911,7 +7912,6 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
                 await page.waitForCondition(
@@ -8957,7 +8957,6 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("setup", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
@@ -9430,7 +9429,6 @@ class SceneCatalog {
                 const address = new URL(await page.evaluate("location.href"));
                 const next = new URL(address.origin);
                 next.searchParams.set("bridge", address.searchParams.get("bridge") ?? "");
-                next.searchParams.set("sessionSnapshotFixture", "");
                 next.searchParams.set("answerDelay", "150");
                 await page.navigate(next.href);
                 await page.waitForCondition(
@@ -11304,7 +11302,7 @@ class SnapshotRun {
 
             const page = new Page(client, diagnostics, new DomNormalizer());
             await page.initialize();
-            const entryUrl = `${this.server.origin}/?bridge=${encodeURIComponent(this.bridge.url)}&sessionSnapshotFixture`;
+            const entryUrl = `${this.server.origin}/?bridge=${encodeURIComponent(this.bridge.url)}`;
             await page.navigate(entryUrl);
             await page.waitForCondition(
                 `Boolean(document.querySelector(".browser-window, .setup-window, .boot-failure"))`,
