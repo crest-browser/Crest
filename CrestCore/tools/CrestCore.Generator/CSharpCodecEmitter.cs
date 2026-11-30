@@ -21,17 +21,15 @@ internal static class CSharpCodecEmitter {
 
             namespace CrestCore.Native;
 
-            /// <summary>
             /// The wire codec for every contract type. A union is its root's tag, the
             /// index of the type in ordinal name order, followed by the type's fields.
-            /// </summary>
             public static class ContractCodec {
-                /// <summary>SHA-256 of the canonical contract schema.</summary>
+                /// SHA-256 of the canonical contract schema.
                 public static ReadOnlySpan<byte> Fingerprint => [
             """).Append('\n');
         code.Append("        ").Append(string.Join(", ", schema.Fingerprint.Select(value => $"0x{value:x2}"))).Append('\n');
         code.Append("    ];\n");
-        code.Append('\n').Append("    /// <summary>SHA-256 of the engine contract alone, which an engine binding registers with.</summary>\n");
+        code.Append('\n').Append("    /// SHA-256 of the engine contract alone, which an engine binding registers with.\n");
         code.Append("    public static ReadOnlySpan<byte> EngineFingerprint => [\n");
         code.Append("        ").Append(string.Join(", ", schema.EngineFingerprint.Select(value => $"0x{value:x2}"))).Append('\n');
         code.Append("    ];\n");
@@ -87,7 +85,7 @@ internal static class CSharpCodecEmitter {
     /// dispatcher checks before it reads the message. A tag no type uses takes
     /// the default and then fails to decode.
     private static void EmitLimits(StringBuilder code, ContractSchema schema, ContractRoot root) {
-        code.Append('\n').Append($"    /// <summary>The most bytes one encoded {string.Join(' ', Naming.Words(root.Name)).ToLowerInvariant()} with this tag may take.</summary>\n");
+        code.Append('\n').Append($"    /// The most bytes one encoded {string.Join(' ', Naming.Words(root.Name)).ToLowerInvariant()} with this tag may take.\n");
         code.Append($"    public static int Maximum{root}Bytes(int tag) => tag switch {{\n");
         foreach (var member in schema.Members(root).Where(member => member.MaximumBytes != MessageLimitAttribute.DefaultBytes))
             code.Append($"        {member.Tag} => {member.MaximumBytes},\n");
@@ -217,7 +215,7 @@ internal static class CSharpCodecEmitter {
 
     private static void EmitTagOf(StringBuilder code) => code.Append("""
 
-            /// <summary>A fixed set member's wire tag: its index in the set's <c>All</c>.</summary>
+            /// A fixed set member's wire tag: its index in the set's <c>All</c>.
             private static int TagOf<T>(IReadOnlyList<T> all, T value) where T : class {
                 for (int tag = 0; tag < all.Count; tag++)
                     if (ReferenceEquals(all[tag], value)) return tag;
