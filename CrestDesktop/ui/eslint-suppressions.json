@@ -1,45 +1,4 @@
 {
-  "app/src/boot.ts": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 5
-    },
-    "crest/no-module-functions": {
-      "count": 8
-    },
-    "crest/no-string-comparison": {
-      "count": 6
-    }
-  },
-  "app/src/notices.ts": {
-    "crest/no-module-functions": {
-      "count": 2
-    }
-  },
-  "app/src/settings/SettingsView.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 7
-    },
-    "crest/thin-component": {
-      "count": 16
-    },
-    "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/settings/SpacePage.svelte": {
-    "crest/no-string-comparison": {
-      "count": 6
-    },
-    "crest/no-string-union": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 5
-    }
-  },
   "app/src/shell/BrowserWindow.svelte": {
     "@typescript-eslint/explicit-function-return-type": {
       "count": 1
@@ -51,20 +10,6 @@
       "count": 29
     },
     "svelte/prefer-svelte-reactivity": {
-      "count": 1
-    }
-  },
-  "app/src/shell/Notices.svelte": {
-    "@typescript-eslint/explicit-function-return-type": {
-      "count": 2
-    },
-    "crest/no-string-comparison": {
-      "count": 1
-    },
-    "crest/thin-component": {
-      "count": 6
-    },
-    "no-restricted-syntax": {
       "count": 1
     }
   },
