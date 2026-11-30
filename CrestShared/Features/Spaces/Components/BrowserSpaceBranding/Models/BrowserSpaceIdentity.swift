@@ -59,6 +59,18 @@ struct BrowserSpaceIdentity: Equatable, Identifiable {
         requiresAuthentication = space.isLocked
     }
 
+    /// A crest from a Settings option carries the look the core resolved for it.
+    init(crest: SpaceCrestMenuIcon, name: String) {
+        let identity = UUID()
+        id = identity
+        profileID = identity
+        self.name = name
+        symbol = crest.symbol
+        accent = .indigo
+        branding = crest.branding
+        requiresAuthentication = false
+    }
+
     // MARK: - Actions - Drafting
 
     /// This identity as a draft shows it before it is saved: named `name` and

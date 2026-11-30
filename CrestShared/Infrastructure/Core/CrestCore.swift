@@ -80,6 +80,7 @@ final class CrestCore {
     @ObservationIgnored var syncJournalChangeHandler: (() -> Void)?
     @ObservationIgnored nonisolated let handle: UInt64
     @ObservationIgnored private let wake = CoreWakeRelay()
+    private let changeFollowers = Followers<[Change]>()
     /// Callers waiting for a revision to reach disk. A drain resumes them.
     @ObservationIgnored var saveWaiters: [(revision: Int64, continuation: CheckedContinuation<Void, Never>)] = []
     /// Who hears that an intent from the cloud transport committed.
@@ -365,6 +366,15 @@ final class CrestCore {
 
     // MARK: - Actions - Changes
 
+    /// Calls the follower after a whole batch that can refresh its query.
+    func follow<Question: Query>(
+        _ question: Question, owner: AnyObject, refresh: @escaping @MainActor () -> Void
+    ) {
+        changeFollowers.follow(owner) { changes in
+            if changes.contains(where: question.isRefreshed(by:)) { refresh() }
+        }
+    }
+
     /// Applies the changes the core started itself since the last drain, then
     /// answers the callers waiting for them. Answers the changes it applied.
     @discardableResult
@@ -407,6 +417,7 @@ final class CrestCore {
         if !batch.broughtForward.isEmpty { broughtForwardFollowers.send(batch.broughtForward) }
         if !batch.adoptedWindows.isEmpty { windowAdoptionFollowers.send(batch.adoptedWindows) }
         if !batch.closedTransientPages.isEmpty { transientCloseFollowers.send(batch.closedTransientPages) }
+        if !changes.isEmpty { changeFollowers.send([changes]) }
         #if DEBUG || CREST_TEST_FIXTURES
             batchApplied?(changes)
         #endif

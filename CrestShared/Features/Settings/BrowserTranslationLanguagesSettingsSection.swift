@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct BrowserTranslationSettingsSection: View {
+struct BrowserTranslationLanguagesSettingsSection: View {
     @Bindable private var preferences = BrowserAppPreferenceStore.shared
     @State private var catalog = BrowserTranslationLanguageCatalog()
     @State private var couldNotOpenLanguages = false
@@ -23,19 +23,6 @@ struct BrowserTranslationSettingsSection: View {
     }
 
     var body: some View {
-        Section("Translation") {
-            Toggle("Offer to translate pages", isOn: $preferences.offersTranslation)
-            if BrowserPageTranslation.canTranslateAutomatically {
-                Toggle("Translate automatically", isOn: $preferences.automaticallyTranslates)
-                    .accessibilityIdentifier("automatic-translation-toggle")
-            }
-        }
-        if automaticallyTranslates {
-            languagesSection
-        }
-    }
-
-    private var languagesSection: some View {
         Section {
             if !sourceIDs.isEmpty {
                 ForEach(sourceIDs, id: \.self) { source in

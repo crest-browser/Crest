@@ -49,9 +49,9 @@ struct BrowserSettingsDestinationRouter: View {
     var body: some View {
         switch destination.kind {
         case .general:
-            BrowserGeneralSettingsPane(browser: browser, spaceAccess: spaceAccess)
+            BrowserGeneralSettingsRoute(browser: browser, spaceAccess: spaceAccess)
         case .tabs:
-            BrowserTabsSettingsPane(browser: browser)
+            BrowserSettingsCoreDestination(destination: .tabs, browser: browser)
         case .search:
             BrowserSearchSettingsPane(browser: browser)
         case .engines:
