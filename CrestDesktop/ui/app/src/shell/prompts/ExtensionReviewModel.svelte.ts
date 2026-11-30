@@ -165,7 +165,7 @@ export class ExtensionReviewModel {
             if (shown === null || shown === installId) return;
             this.accessOpen = true;
             this.copiesOpen = false;
-            if (extensions.review?.installId === shown) extensions.dismiss(this.session);
+            extensions.reviewEnded(this.session, shown);
         });
     }
 

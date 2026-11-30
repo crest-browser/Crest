@@ -1,8 +1,5 @@
 import {
-    AnswerExtensionInstall,
-    AnswerWindowPrompt,
     BeginExtensionReview,
-    CancelExtensionReview,
     type Change,
     ChangeExtension,
     EngineKind,
@@ -173,7 +170,7 @@ export class ExtensionStore implements ExtensionPresentations {
                 copySpaceIds: [],
             }),
         );
-        if (!sent && this.review?.installId === installId) this.dismiss(session);
+        if (!sent) this.reviewEnded(session, installId);
     }
 
     /** Chooses the other Spaces the review installs copies in. */
@@ -183,38 +180,14 @@ export class ExtensionStore implements ExtensionPresentations {
         this.changed();
     }
 
-    /** Answers the review's question: install, keeping site access withheld or not, and in the Spaces chosen. */
-    public accept(session: Session, promptId: string, withholdsSiteAccess: boolean): void {
+    /** Releases the local presentation after the core removes its review. */
+    public reviewEnded(session: Session, installId: string): void {
         const review = this.review;
-        if (!review) return;
-        void this.send(
-            session,
-            AnswerWindowPrompt({
-                windowId: session.windowId,
-                answer: AnswerExtensionInstall({
-                    promptId,
-                    accepted: true,
-                    withholdsSiteAccess,
-                    copySpaceIds: review.copySpaceIds,
-                }),
-            }),
-        );
-    }
-
-    /** Puts the review away, stopping an install still under way, and restates the listing's button. */
-    public dismiss(session: Session): void {
-        const review = this.review;
-        if (!review) return;
+        if (review?.installId !== installId) return;
         this.review = null;
         this.changed();
-        const install = session.core.state.extensionInstalls.get(review.installId);
-        if (!install?.stage.hasEnded)
-            void this.send(
-                session,
-                CancelExtensionReview({ windowId: session.windowId, installId: review.installId }),
-                false,
-            );
-        if (review.pageId) this.refreshListing(session.core, review.pageId);
+        if (review.pageId && session.core.state.pages.has(review.pageId))
+            this.refreshListing(session.core, review.pageId);
     }
 
     // #endregion

@@ -5212,6 +5212,17 @@ class SceneCatalog {
                 await page.waitForSelector(`${review} button.primary:not(:disabled)`);
                 await shown(page);
             }),
+            new Scene("prompt-extension-review-consent-reasked", ColorScheme.light, async (page) => {
+                const withhold = `${review} .extension-withhold input`;
+                await page.clickSelector(withhold);
+                await page.evaluate(fixture(`withdrawPermission(${JSON.stringify(consentId)})`));
+                await page.waitForCondition(`!document.querySelector(${JSON.stringify(withhold)})`,
+                    5000, "the withdrawn consent is gone");
+                consentId = await page.evaluate(fixture("extensionAsks()"));
+                await page.waitForSelector(`${review} button.primary:not(:disabled)`);
+                if (await page.evaluate(`document.querySelector(${JSON.stringify(withhold)})?.checked`))
+                    throw new Error("The replacement consent kept the previous access choice.");
+            }),
             new Scene("prompt-extension-review-installing", ColorScheme.light, async (page) => {
                 await page.clickSelector(`${review} button.primary`);
                 const consented = fixture(`consented(${JSON.stringify(consentId)}, true, false)`);

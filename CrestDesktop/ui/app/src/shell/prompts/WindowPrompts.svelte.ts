@@ -58,7 +58,7 @@ export class WindowPrompts implements PromptedQuestions {
     private readonly fields: Map<string, SheetFields>;
     /** Each listed permission request's remember switch. */
     private readonly choices: Map<string, PermissionChoice>;
-    /** Each reviewed install's access and copies, as the person left them. */
+    /** Each waiting consent's access and copies, as the person left them. */
     private readonly consents: Map<string, ConsentChoice>;
     /** The prompts answered here whose settlement has not arrived, which show nowhere meanwhile. */
     private readonly answering: SvelteSet<string>;
@@ -146,12 +146,12 @@ export class WindowPrompts implements PromptedQuestions {
      * copies where the review began with them, as Settings' copy sheet
      * chooses them before the review (`extensions.review`).
      */
-    public consentOf(installId: string, withholds: boolean): ConsentChoice {
-        const known = this.consents.get(installId);
+    public consentOf(installId: string, promptId: string, withholds: boolean): ConsentChoice {
+        const known = this.consents.get(promptId);
         if (known) return known;
         const begun = extensions.review?.installId === installId ? extensions.review.copySpaceIds : [];
         const consent = new ConsentChoice(withholds, begun);
-        this.consents.set(installId, consent);
+        this.consents.set(promptId, consent);
         return consent;
     }
 
@@ -222,8 +222,8 @@ export class WindowPrompts implements PromptedQuestions {
             for (const waiting of places.permissions.values()) this.choices.set(waiting.promptId, waiting.choice);
             if (newest) this.focusRequest(newest[0], newest[1].promptId);
             for (const promptId of this.choices.keys()) if (!places.listed.has(promptId)) this.choices.delete(promptId);
-            for (const installId of this.consents.keys())
-                if (!places.listed.has(installId)) this.consents.delete(installId);
+            for (const promptId of this.consents.keys())
+                if (!places.listed.has(promptId)) this.consents.delete(promptId);
             for (const promptId of this.answering) if (!places.listed.has(promptId)) this.answering.delete(promptId);
             for (const destination of places.destinations) {
                 if (this.choosing.has(destination.promptId)) continue;
