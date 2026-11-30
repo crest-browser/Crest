@@ -2240,6 +2240,7 @@ class SceneCatalog {
         list.push(...this.extensionSettingsScenes());
         list.push(...this.promptOwnershipAndFrameScenes());
         list.push(...this.cardsSidebarMotionScenes());
+        list.push(...this.settingsEditorControlScenes());
         return list;
     }
 
@@ -4357,6 +4358,254 @@ class SceneCatalog {
                 }),
             ];
         });
+    }
+
+    /** Exercises the color gestures and the icon, emblem and link route editors through Settings. */
+    settingsEditorControlScenes() {
+        const settings = '.space-content-page.live [data-testid="settings"]';
+        const stage = `${settings} [data-testid="space-forge-stage"]`;
+        const background = `${stage} button[aria-label="Background"]`;
+        const dialog = '[role="dialog"][aria-label="Background"]';
+        const wheel = `${dialog} canvas`;
+        const chosen = `${dialog} .color-wheel-dot.chosen`;
+        const element = (selector) => `document.querySelector(${JSON.stringify(selector)})`;
+        const button = (selector, title) =>
+            `[...document.querySelectorAll(${JSON.stringify(selector)})].find((item) => item.textContent.trim() === ${JSON.stringify(title)})`;
+        const slider = (title) => `${dialog} [role="slider"][aria-label="${title}"]`;
+        const move = async (page, selector, from, to, hold = false) => {
+            const box = await page.boundsOf(element(selector), selector);
+            const x = (fraction) => box.left + fraction * box.width;
+            const y = (fraction) => box.top + fraction * box.height;
+            if (hold) {
+                await page.holdDragPoints(x(from[0]), y(from[1]), x(to[0]), y(to[1]), 8);
+                return;
+            }
+            await page.clickPoint(x(to[0]), y(to[1]));
+        };
+        const release = async (page, selector, at) => {
+            const box = await page.boundsOf(element(selector), selector);
+            await page.releasePoint(box.left + at[0] * box.width, box.top + at[1] * box.height);
+        };
+        const focus = (page, selector) => page.evaluate(`${element(selector)}?.focus()`);
+        const scroll = (page, selector) => page.evaluate(`${element(selector)}?.scrollIntoView({ block: "center" })`);
+        const openSettings = async (page) => {
+            await this.restartInterface(page, []);
+            await page.focusWindow();
+            await page.press(KeySpec.ctrlComma);
+            await page.waitForSelector(settings, 10_000);
+        };
+        const openAppearance = async (page) => {
+            await openSettings(page);
+            const name = await page.evaluate(
+                `document.querySelector('.space-page:not([aria-hidden]) .space-name')?.textContent?.trim()`,
+            );
+            await this.selectLiveSettingsNav(page, settings, name);
+            await this.selectSpaceSettingsTab(page, settings, "Appearance");
+            await page.waitForSelector(background, 10_000);
+        };
+        const startColors = async (page) => {
+            await openAppearance(page);
+            await this.choosePaletteTile(page, settings, "citrus");
+            await page.clickSelector(background);
+            await this.waitForColourPopover(page, "Background");
+            await this.addPopoverColoursTo(page, dialog, 2);
+            await page.waitForSelector(slider("Direction"));
+            await page.waitUntilIdle();
+        };
+        const appearanceScenes = (scheme) => {
+            const name = scheme === ColorScheme.dark ? "dark" : "light";
+            const scene = (suffix, arrange) => new Scene(`settings-editor-${name}-${suffix}`, scheme, arrange);
+            const colorScene = (suffix, arrange) => scene(suffix, async (page) => {
+                await arrange(page);
+                await page.waitUntilIdle();
+                await delay(150);
+                // Rerasterize the popover once its fill has settled, keeping a held pointer or focused handle in place.
+                await page.evaluate(`(async () => {
+                    const panel = ${element(dialog)};
+                    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+                    panel.style.willChange = "transform";
+                    await frame();
+                    await frame();
+                    panel.style.willChange = "";
+                    await frame();
+                    await frame();
+                })()`);
+            });
+            const center = [0.5, 0.5];
+            const rim = [0.5, 0];
+            const held = [0.71, 0.36];
+            const iconTabs = `${settings} [data-testid="space-icon-kind"]`;
+            const symbolField = '[role="dialog"][aria-label="SF Symbols"] input[aria-label="Search symbols"]';
+            const emblem = `${settings} .crest-emblem`;
+            const source = `${emblem} select`;
+            const sources = ["heraldic", "system", "emoji", "monogram", "none"];
+            const selectSource = async (page, value) => {
+                // The source uses a native select, whose popup is outside the captured page.
+                await page.evaluate(`(() => {
+                    const picker = ${element(source)};
+                    picker.value = ${JSON.stringify(value)};
+                    picker.dispatchEvent(new Event("change", { bubbles: true }));
+                })()`);
+                await page.waitForCondition(`${element(source)}?.value === ${JSON.stringify(value)}`);
+            };
+            return [
+                colorScene("wheel-center", async (page) => {
+                    await startColors(page);
+                    const stop = `${stage} .space-banner-field linearGradient stop`;
+                    await page.waitForSelector(stop);
+                    const before = await page.evaluate(`${element(stop)}?.getAttribute("stop-color")`);
+                    await move(page, wheel, center, center);
+                    await page.waitForCondition(
+                        `${element(stop)}?.getAttribute("stop-color") !== ${JSON.stringify(before)}`,
+                        10_000,
+                        "centered color has reached the stage",
+                    );
+                }),
+                colorScene("wheel-rim", (page) => move(page, wheel, center, rim)),
+                colorScene("wheel-held", (page) => move(page, wheel, rim, held, true)),
+                ...[
+                    KeySpec.arrowRight,
+                    KeySpec.arrowDown,
+                    new KeySpec("ArrowLeft", "ArrowLeft", 0x25, 0),
+                    new KeySpec("ArrowUp", "ArrowUp", 0x26, 0),
+                ].map((key, index) =>
+                    colorScene(`wheel-${key.key.toLowerCase()}`, async (page) => {
+                        if (index === 0) await release(page, wheel, held);
+                        await focus(page, chosen);
+                        await page.press(key);
+                    }),
+                ),
+                ...["Brightness", "Texture"].flatMap((title) => {
+                    const control = slider(title);
+                    const from = [0.03, 0.5];
+                    const to = [0.97, 0.5];
+                    const midway = [0.53, 0.5];
+                    const label = title.toLowerCase();
+                    return [
+                        colorScene(`${label}-start`, (page) => move(page, control, center, from)),
+                        colorScene(`${label}-end`, (page) => move(page, control, from, to)),
+                        colorScene(`${label}-held`, (page) => move(page, control, to, midway, true)),
+                        colorScene(`${label}-released`, (page) => release(page, control, midway)),
+                    ];
+                }),
+                ...[
+                    [0, [0.8, 0.5]],
+                    [90, [0.5, 0.8]],
+                    [180, [0.2, 0.5]],
+                    [270, [0.5, 0.2]],
+                ].map(([degrees, point]) => colorScene(`angle-${degrees}`, async (page) => {
+                    const control = slider("Direction");
+                    await move(page, control, center, point);
+                    await page.waitForCondition(`${element(control)}?.getAttribute("aria-valuenow") === "${degrees}"`);
+                })),
+                colorScene("angle-held", (page) => move(page, slider("Direction"), [0.5, 0.2], [0.7, 0.7], true)),
+                scene("icon-crest", async (page) => {
+                    await release(page, slider("Direction"), [0.7, 0.7]);
+                    await this.dismissColourPopoverByClick(page, stage, "Background");
+                    await scroll(page, iconTabs);
+                    await page.clickElement(button(`${iconTabs} [role="radio"]`, "Crest"), "Crest icon type");
+                    await page.waitForSelector(`${settings} [data-testid="space-starter-crests"]`);
+                }),
+                scene("icon-symbol-keyboard", async (page) => {
+                    await focus(page, `${iconTabs} [aria-checked="true"]`);
+                    await page.press(KeySpec.arrowRight);
+                    await page.waitForSelector(`${settings} [aria-label="Choose SF Symbol"]`);
+                }),
+                scene("icon-symbol-results", async (page) => {
+                    await page.clickSelector(`${settings} [aria-label="Choose SF Symbol"]`);
+                    await page.waitForSelector(symbolField);
+                    await page.type("sparkles");
+                    await page.waitForSelector('[role="dialog"][aria-label="SF Symbols"] .symbol-choice[aria-label="sparkles"]');
+                }),
+                scene("icon-symbol-empty", async (page) => {
+                    await focus(page, symbolField);
+                    await page.evaluate(`${element(symbolField)}.select()`);
+                    await page.type("unmatchable symbol search");
+                    await page.waitForCondition(
+                        `!${element('[role="dialog"][aria-label="SF Symbols"] .symbol-choice')}`,
+                        10_000,
+                        "symbol search has no results",
+                    );
+                }),
+                scene("icon-emoji", async (page) => {
+                    const symbols = '[role="dialog"][aria-label="SF Symbols"]';
+                    const emoji = '[role="dialog"][aria-label="Space Icon"]';
+                    await page.clickSelector(`${symbols} .symbol-picker-done`);
+                    await page.waitForCondition(`!${element(symbols)}`, 10_000, "symbol picker closed");
+                    await scroll(page, iconTabs);
+                    await page.clickElement(button(`${iconTabs} [role="radio"]`, "Emoji"), "Emoji icon type");
+                    await page.waitForSelector(emoji);
+                }),
+                ...sources.map((value, index) => scene(`emblem-${value}`, async (page) => {
+                    if (index === 0) {
+                        await openAppearance(page);
+                        await scroll(page, iconTabs);
+                        await page.clickElement(button(`${iconTabs} [role="radio"]`, "Crest"), "Crest icon type");
+                        await page.waitForSelector(`${settings} [data-testid="space-starter-crests"]`);
+                        await scroll(page, `${settings} [data-testid="more-customization"]`);
+                        await this.expandMoreCustomization(page, settings);
+                        await page.waitForSelector(`${settings} [data-testid="space-forge-steps"]`);
+                        await scroll(page, `${settings} [data-testid="space-forge-steps"]`);
+                        await page.clickElement(
+                            button(`${settings} [data-testid="space-forge-steps"] [role="radio"]`, "Emblem"),
+                            "Emblem studio step",
+                        );
+                        await page.waitForSelector(emblem);
+                    }
+                    await scroll(page, emblem);
+                    await selectSource(page, value);
+                    if (value === "system") {
+                        await page.clickSelector(`${emblem} input[aria-label="Search symbols"]`);
+                        await page.type("sparkles");
+                        await page.clickSelector(`${emblem} button[aria-label="sparkles"]`);
+                        await page.waitForSelector(`${emblem} .symbol-choice.selected[aria-label="sparkles"]`);
+                    }
+                    // The sources have different heights. Scroll once the new source has reached the layout.
+                    await page.waitUntilIdle();
+                    await scroll(page, emblem);
+                    await delay(1500);
+                })),
+            ];
+        };
+        const route = `${settings} .settings-route-pattern`;
+        const routeScenes = (scheme) => {
+            const name = scheme === ColorScheme.dark ? "dark" : "light";
+            const scene = (suffix, arrange) => new Scene(`settings-editor-${name}-route-${suffix}`, scheme, arrange);
+            return [
+                scene("added", async (page) => {
+                    await openSettings(page);
+                    await this.selectLiveSettingsNav(page, settings, "Links");
+                    await page.clickElement(button(`${settings} button`, "New Route"), "New Route");
+                    await page.waitForSelector(route);
+                    await scroll(page, route);
+                }),
+                scene("edited", async (page) => {
+                    await focus(page, route);
+                    await page.evaluate(`${element(route)}.select()`);
+                    await page.type("crestbrowser.com");
+                    await page.evaluate(`${element(route)}.blur()`);
+                    await page.waitUntilIdle();
+                    await this.selectLiveSettingsNav(page, settings, "General");
+                    await this.selectLiveSettingsNav(page, settings, "Links");
+                    await page.waitForCondition(
+                        `${element(route)}?.value === "crestbrowser.com"`,
+                        10_000,
+                        "edited route survives reopening the Settings page",
+                    );
+                    await scroll(page, route);
+                }),
+                scene("removed", async (page) => {
+                    await page.clickSelector(`${settings} button[aria-label="Delete route"]`);
+                    await page.waitForCondition(`!${element(route)}`, 10_000, "link route removed");
+                }),
+            ];
+        };
+        return [
+            ...appearanceScenes(ColorScheme.light),
+            ...appearanceScenes(ColorScheme.dark),
+            ...routeScenes(ColorScheme.light),
+            ...routeScenes(ColorScheme.dark),
+        ];
     }
 
     selectPlan(onlyNames) {
