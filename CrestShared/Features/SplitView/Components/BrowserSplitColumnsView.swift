@@ -283,6 +283,7 @@ struct BrowserSplitColumnsView<Member: Identifiable, Content: View, Panel: View>
                     guard let committed = widthTransaction.commit() else { return }
                     onResizeCommit(committed)
                 },
+                begin: { widthTransaction.cancel() },
                 cancel: { widthTransaction.cancel() }
             )
             .offset(

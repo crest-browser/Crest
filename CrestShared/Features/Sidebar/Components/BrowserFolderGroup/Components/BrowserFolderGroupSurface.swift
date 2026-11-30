@@ -309,7 +309,7 @@ private struct BrowserFolderDeletionMessage: View {
     let space: SpaceModel
 
     var body: some View {
-        let tabs = space.sidebar.inside(folder.id).tabCount
+        let tabs = space.tabIDs(inFolder: folder.id).count
         let folders = space.folderChoices(inside: folder.id).count
         switch (tabs, folders) {
         case (0, 0):

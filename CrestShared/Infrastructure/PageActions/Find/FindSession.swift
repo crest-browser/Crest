@@ -99,6 +99,7 @@ final class BrowserFindSession {
         }
 
         matchState = .searching
+        matches = nil
         executor.performFind(
             query,
             configuration: Self.configuration(for: direction)

@@ -67,6 +67,7 @@ struct BrowserSplitWidthTransaction: Equatable {
             return BrowserSplitColumnLayout.seedFractions(persisted: fractions, memberCount: ids.count)
         }
         let shares = matches(cards) ? fractions : cards.columnShares
+        if ids == cards.tabIDs { return shares }
         let byTab = Dictionary(uniqueKeysWithValues: zip(cards.tabIDs, shares))
         let ordered = ids.compactMap { byTab[$0] }
         return ordered.count == ids.count ? ordered : BrowserSplitColumnLayout.equalFractions(count: ids.count)

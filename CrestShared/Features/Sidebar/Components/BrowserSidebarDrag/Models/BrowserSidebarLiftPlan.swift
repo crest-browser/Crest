@@ -92,7 +92,7 @@ final class BrowserSidebarDropRefusals {
 
     private weak var browser: BrowserStore?
     private let spaceID: UUID
-    private var sessionRevision: UInt64?
+    private var sessionRevision: BrowserSessionRevision?
     private var answers: [Target: Rejection?] = [:]
 
     // MARK: - Initializers
@@ -125,7 +125,7 @@ final class BrowserSidebarDropRefusals {
 
     private func answer(_ target: Target, drop: (BrowserStore) -> some SessionIntent) -> Rejection? {
         guard let browser else { return nil }
-        let revision = browser.workspaceModel?.sessionRevision
+        let revision = browser.sessionRevision
         if sessionRevision != revision {
             answers.removeAll()
             sessionRevision = revision
