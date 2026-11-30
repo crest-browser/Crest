@@ -16,13 +16,19 @@ interface RefreshCheckHost {
 // #endregion
 
 /**
- * Verifies a held query's `[RefreshedBy]` declaration in development sessions
- * (sessions over the development bridge, never release builds in Crest's
- * Chromium): after a batch that should not refresh the held question, asks the
+ * Verifies a held query's `[RefreshedBy]` declaration in development builds and
+ * snapshot runs over the development bridge: after a batch that should not refresh the held question, asks the
  * core again and reports any difference with `console.error`, counting
  * mismatches on `globalThis.crestRefreshCheck` for the snapshot harness.
  */
 export class AnswerRefreshCheck {
+    // #region Static Variables
+
+    private static readonly checksRefreshes =
+        import.meta.env.DEV || new URLSearchParams(location.search).has("sessionSnapshotFixture");
+
+    // #endregion
+
     // #region Variables
 
     private readonly core: CrestCore;
@@ -36,7 +42,7 @@ export class AnswerRefreshCheck {
     /** Checks answers `core` gives, in a development session (`development`), and nowhere else. */
     public constructor(core: CrestCore, development: boolean) {
         this.core = core;
-        if (development) {
+        if (development && AnswerRefreshCheck.checksRefreshes) {
             const host = globalThis as RefreshCheckHost;
             this.state =
                 host.crestRefreshCheck ?? (host.crestRefreshCheck = { mismatches: 0, pending: 0, enabled: true });
