@@ -111,7 +111,6 @@
             onkeydown={(event) => field.keydown(event)}
             onkeyup={() => field.selectionMoved()}
             onmouseup={() => field.selectionMoved()}
-            onblur={() => model?.rejectCompletion()}
             oncompositionstart={() => field.compose(true)}
             oncompositionend={() => field.compose(false)}
         />

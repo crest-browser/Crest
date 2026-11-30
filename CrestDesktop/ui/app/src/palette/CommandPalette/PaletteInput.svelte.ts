@@ -1,3 +1,5 @@
+import { on } from "svelte/events";
+
 import { ShortcutModifiers } from "@crest/contracts";
 
 import { SpecialKey } from "../../core/SpecialKey";
@@ -45,7 +47,10 @@ export class PaletteInput implements PaletteField {
         element.value = this.model.text;
         const changed = (): void => this.selectionMoved();
         document.addEventListener("selectionchange", changed);
+        // A tab change can blur the field while Svelte is removing its DOM.
+        const stopBlur = on(element, "blur", () => this.model.rejectCompletion());
         return () => {
+            stopBlur();
             document.removeEventListener("selectionchange", changed);
             this.model.attach(null);
             this.native = null;

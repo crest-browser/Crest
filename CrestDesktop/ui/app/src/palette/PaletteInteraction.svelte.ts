@@ -268,6 +268,7 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Hides the offer for the current edit. */
     public rejectCompletion(): void {
+        if (this.closed) return;
         this.editor.reject();
         this.edit += 1;
     }
