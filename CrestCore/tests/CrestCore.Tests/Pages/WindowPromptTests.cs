@@ -178,7 +178,8 @@ public sealed partial class BrowserContractsTests {
                 Assert.Equal(new SettleScriptDialog(prompt, Accepted: false, Text: null), desk.Binding.Commands[^1]);
                 desk.App.Send(new ShowSpace(desk.Other, desk.First));
                 Assert.Equal(1, Settles(prompt));
-                Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App, new AnswerScriptDialog(prompt, Accepted: true, Text: null)));
+                Assert.Equal(new UnknownPrompt(prompt), Refusal(desk.App,
+                    new AnswerWindowPrompt(desk.Window, new AnswerScriptDialog(prompt, Accepted: true, Text: null))));
                 return;
             }
             Assert.DoesNotContain(changes, change => change is PromptSettled);
@@ -918,6 +919,116 @@ public sealed partial class BrowserContractsTests {
         Assert.StartsWith("2.19", version, StringComparison.Ordinal);
         Assert.Equal(new PromptLiteralText("Reader"), consent.Display.Title);
         Assert.True(consent.Withholds);
+    }
+
+    #endregion
+
+    #region Bare answers
+
+    /// On Windows a question is answered only from the window that shows it:
+    /// every answer, cancel and install that reaches the core bare is refused,
+    /// changes nothing and reaches no engine, and the same answer inside
+    /// `AnswerWindowPrompt` from the owning window settles it. On the Mac,
+    /// iPhone and iPad the bare answers settle as they always have.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void ABareAnswerIsRefusedOnlyWhereTheWindowAnswers(string platform, bool refuses) {
+        using var desk = Desk(DevicePlatform.Named(platform));
+        var profile = ProfileOf(desk.App, desk.Workspace, desk.First);
+        var origin = new SiteOrigin("https", "maps.example", 443);
+        var (dialog, signIn, permission) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        desk.App.Report(desk.Engine, new ScriptDialogOpened(dialog, desk.Shown, Dialog(JavaScriptDialogKind.Confirm)));
+        desk.App.Report(desk.Engine, new AuthenticationChallenged(signIn, desk.Shown, SignInQuestion()));
+        desk.App.Report(desk.Engine, new PermissionRequested(permission, desk.Shown,
+            new PermissionQuestion(SitePermission.Location, origin, origin)));
+        desk.App.Report(desk.Engine, Destination(Guid.NewGuid(), Transfer(profile, desk.Shown), "notes.txt"));
+        desk.App.Report(desk.Engine, new EngineDownloadChanged(Transfer(profile, desk.Shown, EngineDownloadState.AwaitingApproval,
+            warning: EngineDownloadWarning.DangerousFile, token: "danger") with { DownloadId = "8" }));
+        desk.App.Drain();
+        var waiting = desk.Waiting(desk.Window);
+        var destination = desk.App.EngineDownloads.WaitingPrompts.Single(entry => entry.Value.Question == EngineDownloadQuestion.Destination).Key;
+        var approval = desk.App.EngineDownloads.WaitingPrompts.Single(entry => entry.Value.Question == EngineDownloadQuestion.Approval).Key;
+        PromptIntent[] answers = [
+            new AnswerScriptDialog(dialog, Accepted: true, Text: null),
+            new AnswerAuthentication(signIn, Credential: null),
+            new AnswerPermission(permission, Grants: false, Remembers: false),
+            new AnswerDownloadDestination(destination, "/tmp/notes.txt"),
+            new AnswerDownloadApproval(approval, Approved: false)
+        ];
+        Assert.Equal(answers.Select(answer => answer.PromptId).Order(), waiting.Order());
+        foreach (var answer in answers) {
+            var commands = desk.Binding.Commands.Count;
+            if (refuses) {
+                Assert.Equal(new PromptAnswerNeedsWindow(answer.PromptId), Refusal(desk.App, answer));
+                Assert.Equal(commands, desk.Binding.Commands.Count);
+                Assert.Contains(answer.PromptId, desk.Waiting(desk.Window));
+                Assert.Contains(new PromptSettled(answer.PromptId), desk.App.Send(new AnswerWindowPrompt(desk.Window, answer)));
+            } else {
+                Assert.Contains(new PromptSettled(answer.PromptId), desk.App.Send(answer));
+            }
+            Assert.True(desk.Binding.Commands.Count > commands);
+            Assert.DoesNotContain(answer.PromptId, desk.Waiting(desk.Window));
+        }
+    }
+
+    /// On Windows an install starts only through a review a window shows,
+    /// and its consent is answered and its review canceled only from there;
+    /// elsewhere `InstallExtension`, its bare answer and its cancel work as
+    /// they always have.
+    [Theory]
+    [InlineData("windows", true)]
+    [InlineData("desktop", false)]
+    [InlineData("mobile", false)]
+    public void ABareInstallItsAnswerAndItsCancelAreRefusedOnlyWhereTheWindowAnswers(string platform, bool refuses) {
+        var session = TwoSpaceSession();
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Named(platform)!));
+        var binding = new RecordingEngine();
+        var chromium = app.RegisterEngine(new EngineRegistration(EngineKind.Chromium,
+            [.. EngineCapability.Required, EngineCapability.Extensions], IsDefault: true), binding.Run);
+        var workspace = TestWorkspaces.Open(app, session);
+        var (first, firstProfile) = (SpaceId(session["spaces"]![0]!), ProfileId(session["spaces"]![0]!));
+        var window = Guid.NewGuid();
+        app.Send(new OpenWindow(window, workspace, Saved: false, null, null, [], RestoresTabs: true));
+        app.Send(new ShowSpace(window, first));
+        app.Report(chromium, new ExtensionsListed(firstProfile, []));
+        app.Drain();
+        var question = new ExtensionInstallQuestion("reader", "Reader", "2.1", "", [], Icon: null, CanWithholdSiteAccess: false,
+            WithholdsSiteAccess: false);
+
+        var bare = Guid.NewGuid();
+        var commands = binding.Commands.Count;
+        if (refuses) {
+            Assert.Equal(new ExtensionInstallNeedsReview(bare), Refusal(app,
+                new InstallExtension(bare, first, EngineKind.Chromium, "reader", [], PreApproved: false)));
+            Assert.Equal(commands, binding.Commands.Count);
+        } else {
+            app.Send(new InstallExtension(bare, first, EngineKind.Chromium, "reader", [], PreApproved: false));
+            Assert.Equal(new DownloadExtension(bare, firstProfile, "reader"), binding.Commands[^1]);
+            app.Send(new CancelExtensionInstall(bare));
+            Assert.Equal(new EndExtensionInstall(bare), binding.Commands[^1]);
+        }
+
+        var reviewed = Guid.NewGuid();
+        app.Send(new BeginExtensionReview(reviewed, window, first, null, EngineKind.Chromium, "reader", []));
+        app.Report(chromium, new ExtensionDownloaded(reviewed));
+        var asked = Guid.NewGuid();
+        app.Report(chromium, new ExtensionInstallRequested(asked, reviewed, question));
+        app.Drain();
+        var answer = new AnswerExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false, []);
+        if (refuses) {
+            commands = binding.Commands.Count;
+            Assert.Equal(new PromptAnswerNeedsWindow(asked), Refusal(app, answer));
+            Assert.Equal(new ExtensionInstallNeedsReview(reviewed), Refusal(app, new CancelExtensionInstall(reviewed)));
+            Assert.Equal(commands, binding.Commands.Count);
+            Assert.Single(app.Query(new WindowPromptQueue(window)).Waiting);
+            app.Send(new AnswerWindowPrompt(window, answer));
+        } else {
+            app.Send(answer);
+        }
+        Assert.Equal(new SettleExtensionInstall(asked, Accepted: true, WithholdsSiteAccess: false), binding.Commands[^1]);
+        Assert.Empty(app.Query(new WindowPromptQueue(window)).Waiting);
     }
 
     #endregion

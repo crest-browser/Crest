@@ -17,8 +17,11 @@ public sealed record InstallExtension(Guid InstallId, Guid SpaceId, EngineKind E
     IReadOnlyList<Guid> CopySpaceIds, bool PreApproved) : ExtensionIntent {
     #region Actions - Extensions
 
-    /// Refused as `Extensions.Reachable` refuses the Space.
+    /// Refused as `Extensions.Reachable` refuses the Space, and with
+    /// `ExtensionInstallNeedsReview` where the platform installs only
+    /// through a review a window shows.
     internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        extensions.RequireBare(InstallId);
         var (space, engine) = extensions.Reachable(SpaceId, Engine);
         extensions.Start(new ExtensionInstall(InstallId, engine, space.Id, ExtensionId, CopySpaceIds, PreApproved), space,
             changes, issue);

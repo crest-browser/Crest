@@ -8,8 +8,12 @@ namespace CrestCore.Contracts;
 public sealed record CancelExtensionInstall(Guid InstallId) : ExtensionIntent {
     #region Actions - Extensions
 
-    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) =>
+    /// Refused with `ExtensionInstallNeedsReview` where the platform cancels
+    /// an install only through `CancelExtensionReview`.
+    internal override void Apply(Extensions extensions, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
+        extensions.RequireBare(InstallId);
         extensions.Cancel(InstallId, changes, issue);
+    }
 
     #endregion
 }

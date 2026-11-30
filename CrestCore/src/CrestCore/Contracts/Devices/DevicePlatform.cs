@@ -98,6 +98,7 @@ public sealed class DevicePlatform {
         signInScope: KeptSignInScope,
         downloadMarking: PromptLabel.MacQuarantine,
         refusesStrandedPagePrompts: false,
+        answersPromptsOnlyThroughWindows: false,
         asksWhereToSaveDownloads: true,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: true,
@@ -200,6 +201,7 @@ public sealed class DevicePlatform {
         signInScope: KeptSignInScope,
         downloadMarking: null,
         refusesStrandedPagePrompts: false,
+        answersPromptsOnlyThroughWindows: false,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: true,
         listsSystemPermissions: false,
@@ -300,6 +302,7 @@ public sealed class DevicePlatform {
         signInScope: _ => PromptLabel.SignInScope,
         downloadMarking: PromptLabel.WindowsMarking,
         refusesStrandedPagePrompts: true,
+        answersPromptsOnlyThroughWindows: true,
         asksWhereToSaveDownloads: false,
         choosesSpaceDownloadFolder: false,
         listsSystemPermissions: false,
@@ -825,6 +828,25 @@ public sealed class DevicePlatform {
     /// The core's own rule, which no platform reads.
     internal bool RefusesStrandedPagePrompts { get; }
 
+    /// Whether a question is answered only from the window that shows it,
+    /// and an extension installs only through a review a window shows: an
+    /// answer or a cancel that reaches the core bare, rather than inside
+    /// `AnswerWindowPrompt` or as `CancelExtensionReview`, is refused, and so
+    /// is `InstallExtension`, whose way in is `BeginExtensionReview`. True on
+    /// Windows, whose interface answers what its window's `WindowPromptQueue`
+    /// lists. False on the Mac, iPhone and iPad, which send the bare answers
+    /// and installs: `AnswerScriptDialog`
+    /// (`CrestMac/Infrastructure/Pages/BrowserPage+Prompts.swift:23`),
+    /// `AnswerAuthentication` and `AnswerPermission`
+    /// (`CrestShared/Infrastructure/Pages/PlatformPage+Prompts.swift:13,21,40-41`),
+    /// `AnswerDownloadApproval` (`CrestShared/Infrastructure/Downloads/DownloadPrompts.swift:101`),
+    /// `AnswerDownloadDestination`
+    /// (`CrestShared/Infrastructure/Downloads/BrowserDownloadDestinationChosen.swift:15`),
+    /// and `InstallExtension`, `AnswerExtensionInstall` and `CancelExtensionInstall`
+    /// (`CrestEngines/Chromium/Apple/Extensions/ChromiumExtensionStore.swift:592,637,682,695`).
+    /// The core's own rule, which no platform reads.
+    internal bool AnswersPromptsOnlyThroughWindows { get; }
+
     #endregion
 
     #region Constructors
@@ -856,6 +878,7 @@ public sealed class DevicePlatform {
         bool stylesAddressField, bool offersCopyUrlButton, bool stylesFoldersAndGroups, bool holdsToPreviewTabs,
         bool changesAppIcon, bool startsPagesAtDefaultZoom, bool keepsSplitProportions, bool publishesSiteControlDocuments,
         Func<bool, PromptLabel> signInScope, PromptLabel? downloadMarking, bool refusesStrandedPagePrompts,
+        bool answersPromptsOnlyThroughWindows,
         bool asksWhereToSaveDownloads, bool choosesSpaceDownloadFolder, bool listsSystemPermissions,
         bool resetsUpdateChannelWhenRepackaged, bool refusesOlderDisplayedUpdate,
         DefaultBrowserRequest defaultBrowserRequest,
@@ -954,6 +977,7 @@ public sealed class DevicePlatform {
         this.signInScope = signInScope;
         DownloadMarking = downloadMarking;
         RefusesStrandedPagePrompts = refusesStrandedPagePrompts;
+        AnswersPromptsOnlyThroughWindows = answersPromptsOnlyThroughWindows;
         AsksWhereToSaveDownloads = asksWhereToSaveDownloads;
         ChoosesSpaceDownloadFolder = choosesSpaceDownloadFolder;
         ListsSystemPermissions = listsSystemPermissions;

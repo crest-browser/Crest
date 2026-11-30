@@ -214,6 +214,15 @@ internal sealed class Extensions(Device device, Engines engines, Prompts prompts
             }
     }
 
+    /// Refuses a bare start or cancel of the install `installId` names with
+    /// `ExtensionInstallNeedsReview` where the platform installs only through
+    /// a review a window shows. `BeginExtensionReview` and
+    /// `CancelExtensionReview` reach `Review` and `Cancel` themselves and
+    /// never come here.
+    internal void RequireBare(Guid installId) {
+        if (device.Platform.AnswersPromptsOnlyThroughWindows) throw new Rejected(new ExtensionInstallNeedsReview(installId));
+    }
+
     /// The install `installId` names while it runs, or null.
     internal ExtensionInstall? Running(Guid installId) => installs.GetValueOrDefault(installId);
 
