@@ -7034,15 +7034,12 @@ struct HttpAuthenticationChallengePlan: Query, Equatable, Sendable {
     let previousFailureCount: Int
     let hasStoredCredential: Bool
     let attemptedSameProtectionSpace: Bool
-    let proposedUsername: String?
-    let attemptedUsername: String?
 }
 
 struct HttpAuthenticationDecision: Equatable, Sendable {
     let usesStoredCredential: Bool
     let storedCredentialRejected: Bool
     let allowsSaving: Bool
-    let suggestedUsername: String?
 }
 
 struct HttpAuthenticationSaveDecision: Equatable, Sendable {
@@ -7056,8 +7053,7 @@ struct HttpAuthenticationSavePlan: Query, Equatable, Sendable {
     let allowsCredentialSaving: Bool
     let isSecureOrigin: Bool
     let userRequestedSave: Bool
-    let submittedUsername: String
-    let rejectedUsername: String?
+    let matchesRejectedAccount: Bool
 }
 
 struct IdentifyAgent: Intent, AgentIntent, Equatable, Sendable {
@@ -8897,6 +8893,13 @@ struct PageSecurityFacts: Equatable, Sendable {
     var errorPage: Bool
 }
 
+struct PageSiteControls: Query, Equatable, Sendable {
+    typealias Answer = SiteControlsContent
+
+    let pageID: UUID
+    let hasCertificate: Bool
+}
+
 struct PageSnapshot: Equatable, Sendable {
     static let blank = PageSnapshot(
         url: nil,
@@ -9561,6 +9564,13 @@ struct PreparedCopiedLink: Query, Equatable, Sendable {
 
     let url: String
     let title: String?
+}
+
+struct PreparedPagePrompt: Query, Equatable, Sendable {
+    typealias Answer = PromptSurface
+
+    let pageID: UUID
+    let promptID: UUID
 }
 
 struct PreparedSidebarLift: Equatable, Sendable {
