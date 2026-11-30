@@ -68,11 +68,16 @@ public sealed class SiteControlLabel {
     /// Unpins an extension from the engine's page actions.
     public static readonly SiteControlLabel UnpinExtension = new(name: "unpinExtension", text: "Unpin Extension");
 
+    /// The address-field button while a permission request waits under it,
+    /// as the Mac's `BrowserSiteControlTrigger` names it.
+    public static readonly SiteControlLabel PermissionWaiting = new(name: "permissionWaiting",
+        text: "Site Controls, permission request waiting");
+
     /// Every label in its stable wire order.
     public static IReadOnlyList<SiteControlLabel> All { get; } = [
         Controls, Permissions, PermissionSelection, Blocking, TurnOffBlocking, TurnOnBlocking, ReviewCertificate, Certificate,
         ConnectionSecure, ConnectionNotSecure, ConnectionUnconfirmed, InstallExtension, Allow, AllowPopups, AllowPopupsHint, NoticeAndControls,
-        Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension
+        Extensions, ManageExtensions, NoExtensionActions, PinExtension, UnpinExtension, PermissionWaiting
     ];
 
     #endregion
