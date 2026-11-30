@@ -1442,6 +1442,23 @@ class Page {
 
     async type(text) {
         await this.client.send("Input.insertText", { text });
+        await this.settlePalette();
+    }
+
+    /**
+     * After typing in a palette field, waits briefly for its rows to be the typed text's own.
+     * A row of an earlier answer is inert, and a Return pressed while the answer is on its way
+     * is kept for 300 ms only, so a step that follows typing at once fails on a busy machine.
+     * A field whose answer a scene holds on purpose, or that has no rows, passes after the wait.
+     */
+    async settlePalette() {
+        const field = `document.activeElement?.matches?.('input[role="combobox"]')`;
+        if (!(await this.evaluate(`Boolean(${field})`))) return;
+        await this.waitForCondition(
+            `!${field} || document.activeElement.hasAttribute("aria-activedescendant")`,
+            1500,
+            "the palette's current rows",
+        ).catch(() => {});
     }
 
     async press(keySpec, text) {
@@ -6178,15 +6195,6 @@ class SceneCatalog {
             5000,
             `typed ${url}`,
         );
-        // A Return pressed while the palette's answer is on its way is kept for 300 ms only, which a
-        // delayed bridge on a busy machine outlasts: press it once the rows are the typed text's own.
-        await page
-            .waitForCondition(
-                `document.querySelector(${JSON.stringify(inputSelector)})?.hasAttribute("aria-activedescendant")`,
-                2000,
-                "the palette's current rows",
-            )
-            .catch(() => {});
         await page.press(KeySpec.enter);
         await page.waitForCondition(
             `[...document.querySelectorAll('.tab-row')].some((el) => el.textContent?.includes(${JSON.stringify(expectedHost)}))`,
