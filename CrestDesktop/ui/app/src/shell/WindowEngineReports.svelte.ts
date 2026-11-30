@@ -13,7 +13,7 @@ import {
 import type { Session } from "../boot";
 import { extensions } from "../extensions";
 import { pageStills } from "../spaces/PageStills";
-import type { TabPictures } from "../switcher/tab-pictures";
+import type { TabPictures } from "../switcher/TabPictures";
 import { coreState } from "../use-core";
 import { blockedPopups } from "./BlockedPopups";
 import { PeekPaintMessage } from "./PeekPaintMessage";

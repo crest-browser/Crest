@@ -1,6 +1,6 @@
 <script lang="ts">
     import SymbolIcon from "../../SymbolIcon.svelte";
-    import type { ActionPresentation } from "./extension-actions.svelte";
+    import type { ActionPresentation } from "./ExtensionActions.svelte";
 
     /** An action's icon, with its badge where it has one, as BrowserExtensionActionArtwork draws them. */
     let { action, size }: { action: ActionPresentation; size: number } = $props();

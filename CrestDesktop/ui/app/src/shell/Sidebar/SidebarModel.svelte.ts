@@ -20,7 +20,7 @@ import {
 
 import type { Session } from "../../boot";
 import { emojiOf } from "../../branding";
-import type { Browsing } from "../../browsing";
+import type { Browsing } from "../../core/Browsing";
 import { residentNativeTabs } from "../../native-tabs";
 import { pageStills } from "../../spaces/PageStills";
 import { spaceAccess } from "../../spaces/SpaceAccess";

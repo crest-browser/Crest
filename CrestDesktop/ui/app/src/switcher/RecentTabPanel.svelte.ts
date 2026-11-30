@@ -16,7 +16,7 @@ import { KeyboardKey } from "../core/KeyboardKey";
 import { transitionStyle } from "../motion";
 import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
 import { RecentTabKey } from "./RecentTabKey";
-import type { TabPictures } from "./tab-pictures";
+import type { TabPictures } from "./TabPictures";
 
 // #region Types
 

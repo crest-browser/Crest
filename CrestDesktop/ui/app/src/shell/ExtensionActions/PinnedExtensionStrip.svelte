@@ -6,8 +6,8 @@
     import type { Session } from "../../boot";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import ActionArtwork from "./ActionArtwork.svelte";
-    import { ExtensionActions } from "./extension-actions.svelte";
     import { ExtensionActionMenus } from "./ExtensionActionMenus";
+    import { ExtensionActions } from "./ExtensionActions.svelte";
 
     /**
      * The Mac's BrowserPinnedExtensionStrip in the sidebar: the Space's pinned

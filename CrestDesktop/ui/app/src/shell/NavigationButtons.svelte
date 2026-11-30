@@ -1,7 +1,7 @@
 <script lang="ts">
     import type { PageState } from "@crest/contracts";
 
-    import type { Browsing } from "../browsing";
+    import type { Browsing } from "../core/Browsing";
     import ChromeButton from "./ChromeButton.svelte";
 
     /**

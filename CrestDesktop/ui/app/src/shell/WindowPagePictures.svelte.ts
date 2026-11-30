@@ -1,7 +1,7 @@
 import { PagePhase } from "@crest/contracts";
 
 import { pageStills } from "../spaces/PageStills";
-import { TabPictures } from "../switcher/tab-pictures";
+import { TabPictures } from "../switcher/TabPictures";
 import type { WindowSpaceState } from "./WindowSpaceState.svelte";
 
 /** Maintains the stills used by the recent-tab switcher and Space previews. */

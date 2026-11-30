@@ -1,6 +1,6 @@
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { RecentTabHold } from "../switcher/RecentTabHold.svelte";
-import type { TabPictures } from "../switcher/tab-pictures";
+import type { TabPictures } from "../switcher/TabPictures";
 import type { WindowQuestions } from "./questions/WindowQuestions.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowChromeLayout } from "./WindowChromeLayout.svelte";

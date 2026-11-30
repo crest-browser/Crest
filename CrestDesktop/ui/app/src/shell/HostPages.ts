@@ -8,7 +8,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../boot";
-import { Browsing } from "../browsing";
+import { Browsing } from "../core/Browsing";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 

@@ -13,7 +13,7 @@ import {
 import { brand } from "@crest/design";
 
 import type { Session } from "../boot";
-import { Browsing } from "../browsing";
+import { Browsing } from "../core/Browsing";
 import { ShortcutKeys } from "../core/ShortcutKeys";
 import { type Timing, transitionStyle } from "../motion";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";

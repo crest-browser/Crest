@@ -13,7 +13,7 @@ import {
 } from "@crest/contracts";
 
 import type { Session } from "../../boot";
-import type { Browsing } from "../../browsing";
+import type { Browsing } from "../../core/Browsing";
 import { spacePager } from "../../spaces/space-pager";
 import { SidebarCommand, type SidebarKeyStroke } from "./SidebarCommand";
 import { SidebarItem } from "./SidebarItem";

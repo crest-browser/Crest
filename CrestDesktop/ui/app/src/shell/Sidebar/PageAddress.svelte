@@ -4,7 +4,7 @@
     import type { PageState, SpaceState, TabState } from "@crest/contracts";
 
     import type { Session } from "../../boot";
-    import type { Browsing } from "../../browsing";
+    import type { Browsing } from "../../core/Browsing";
     import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
     import { SiteControlPanel } from "../SiteControl";
     import AddressField from "./AddressField.svelte";

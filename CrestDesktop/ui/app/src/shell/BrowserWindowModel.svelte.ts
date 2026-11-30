@@ -3,7 +3,7 @@ import { untrack } from "svelte";
 import type { ShortcutBinding } from "@crest/contracts";
 
 import type { Session } from "../boot";
-import { Browsing } from "../browsing";
+import { Browsing } from "../core/Browsing";
 import { Downloads } from "../Downloads.svelte";
 import { extensions } from "../extensions";
 import type { WindowPalette } from "../palette/WindowPalette.svelte";
@@ -11,7 +11,7 @@ import { WindowSettings } from "../settings/WindowSettings";
 import { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
-import type { TabPictures } from "../switcher/tab-pictures";
+import type { TabPictures } from "../switcher/TabPictures";
 import { coreState } from "../use-core";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
