@@ -67,6 +67,7 @@ final class BrowserPeekModelTests: XCTestCase {
         let lease = try XCTUnwrap(context.model.pageLease)
         XCTAssertNil(context.browser.updateSpaceAccessPolicy(.deviceOwnerAuthentication, in: context.source.id))
         let lockedSource = try XCTUnwrap(context.browser.spaceModel(context.source.id))
+        XCTAssertTrue(context.spaceAccess.isLocked(lockedSource))
 
         XCTAssertFalse(
             context.model.promote(
