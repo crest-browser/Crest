@@ -269,11 +269,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Queries
 
-    /// The live pages the engine can ask before a tab dismissal takes them away.
-    internal HashSet<Guid> DismissiblePagesOfTabs(Guid workspaceId, IReadOnlySet<Guid> tabs) => open.Values
-        .Where(page => page.WorkspaceId == workspaceId && page.Phase == PagePhase.Live && page.Engine.Supports(EngineCapability.BeforeUnload)
-            && page.TabId is { } tab && tabs.Contains(tab))
-        .Select(page => page.Id).ToHashSet();
+    /// The live pages the engine can ask before dismissal, in the order of the tabs.
+    internal Guid[] DismissiblePagesOfTabs(Guid workspaceId, IReadOnlyList<Guid> tabs) {
+        var byTab = open.Values.Where(page => page.WorkspaceId == workspaceId && page.Phase == PagePhase.Live
+            && page.Engine.Supports(EngineCapability.BeforeUnload)).ToLookup(page => page.TabId);
+        return [.. tabs.SelectMany(tab => byTab[tab]).Select(page => page.Id)];
+    }
 
     /// The live state of the page that shows `tabId` of a workspace in
     /// `windowId`, or in another window of the workspace when that window

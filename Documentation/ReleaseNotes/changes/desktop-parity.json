@@ -383,6 +383,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-background-page-quit-confirmation",
+      "category": "fixed",
+      "message": "A background tab with unsaved work can ask you whether to leave it before Crest quits.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

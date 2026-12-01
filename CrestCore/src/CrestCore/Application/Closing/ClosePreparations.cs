@@ -83,17 +83,19 @@ internal sealed class ClosePreparations(Device device, Pages pages, Downloads do
     internal void DismissTabs(CrestApp app, SessionIntent intent, Guid windowId,
         Func<NativeSessionAuthority, IEnumerable<Guid>> targets, ChangeFeed changes, Action<ChangeFeed> commit) {
         var workspace = device.Workspace(intent.WorkspaceId);
-        var tabs = targets(workspace).ToHashSet();
+        var tabs = targets(workspace).Distinct().ToArray();
         var live = pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs);
-        if (live.Count == 0) {
+        if (live.Length == 0) {
             commit(changes);
             return;
         }
         if (Device.Refusal(workspace, intent, app.Clock.Now, pages) is { } refusal) throw new Rejected(refusal);
+        var tabIds = tabs.ToHashSet();
+        var pageIds = live.ToHashSet();
         Start(ids.Next(), quits: false, live, changes, app.Issue, (allowed, answer) => {
             if (!allowed || workspace.IssuingWindow(windowId) is null) return;
             try {
-                if (!tabs.SetEquals(targets(workspace)) || !live.IsSupersetOf(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
+                if (!tabIds.SetEquals(targets(workspace)) || !pageIds.SetEquals(pages.DismissiblePagesOfTabs(workspace.WorkspaceId, tabs)))
                     return;
                 commit(answer);
             } catch (Rejected) {
