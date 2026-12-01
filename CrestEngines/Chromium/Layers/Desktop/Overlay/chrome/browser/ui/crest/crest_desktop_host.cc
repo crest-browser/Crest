@@ -481,12 +481,10 @@ class DesktopPeekSource final : public content::WebContentsObserver,
       std::move(reply).Run(std::nullopt);
       return;
     }
-    const std::string script =
-        "globalThis.__crestTakePeekBounds?.(" + base::WriteJson(base::Value(url)).value_or("null") + ")";
     const auto pending = std::make_shared<Reply>(std::move(reply));
     frame->ExecuteJavaScriptInIsolatedWorld(
-        base::UTF8ToUTF16(script),
-        base::BindOnce(&DesktopPeekSource::Answer, frame->GetGlobalId(), pending), kContentWorldID);
+        u"globalThis.__crestTakePeekBounds?.()",
+        base::BindOnce(&DesktopPeekSource::Answer, frame->GetGlobalId(), GURL(url), pending), kContentWorldID);
     // An unresponsive page can still open its already staged link.
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
@@ -504,10 +502,10 @@ class DesktopPeekSource final : public content::WebContentsObserver,
     (() => {
       if (globalThis.__crestTakePeekBounds) return;
       let last;
-      globalThis.__crestTakePeekBounds = (url) => {
+      globalThis.__crestTakePeekBounds = () => {
         const click = last;
         last = undefined;
-        return click && click.url === url && performance.now() - click.time <= 1000 ? click.rect : null;
+        return click && performance.now() - click.time <= 1000 ? click : null;
       };
       addEventListener("click", (event) => {
         if (!event.isTrusted) return;
@@ -557,8 +555,7 @@ class DesktopPeekSource final : public content::WebContentsObserver,
   void PrimaryMainDocumentElementAvailable() override { Listen(web_contents()->GetPrimaryMainFrame()); }
   void DOMContentLoaded(content::RenderFrameHost* frame) override { Listen(frame); }
 
-  static std::optional<gfx::RectF> InPage(content::RenderFrameHost* frame, const base::Value& value) {
-    const auto* rect = value.GetIfDict();
+  static std::optional<gfx::RectF> InPage(content::RenderFrameHost* frame, const base::DictValue* rect) {
     if (!rect || !frame || !frame->IsActive()) return std::nullopt;
     const auto x = rect->FindDouble("x");
     const auto y = rect->FindDouble("y");
@@ -582,8 +579,17 @@ class DesktopPeekSource final : public content::WebContentsObserver,
     return bounds;
   }
 
-  static void Answer(content::GlobalRenderFrameHostId frame, std::shared_ptr<Reply> reply, base::Value value) {
-    if (*reply) std::move(*reply).Run(InPage(content::RenderFrameHost::FromID(frame), value));
+  static void Answer(content::GlobalRenderFrameHostId frame, const GURL& url,
+                     std::shared_ptr<Reply> reply, base::Value value) {
+    if (!*reply) return;
+    const auto* click = value.GetIfDict();
+    const auto* captured_href = click ? click->FindString("url") : nullptr;
+    const GURL captured(captured_href ? *captured_href : std::string());
+    if (!captured.is_valid() || !url.is_valid() || PlatformURL(captured) != PlatformURL(url)) {
+      std::move(*reply).Run(std::nullopt);
+      return;
+    }
+    std::move(*reply).Run(InPage(content::RenderFrameHost::FromID(frame), click->FindDict("rect")));
   }
 };
 
