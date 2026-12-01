@@ -49,6 +49,7 @@
     const stack = new SetupPageMotion(
         () => page,
         () => flow?.cameBack ?? false,
+        model,
     );
     const previewMotion = model.movePreview(() => landing);
     const sheetMotion = model.moveSheet(() => landing);
@@ -220,7 +221,10 @@
         {/if}
     {/if}
     <div class="setup-titlebar" aria-hidden="true"></div>
+    <div class="setup-overlays"></div>
     {#if session.shell}
-        <div class="setup-window-controls"><WindowControls shell={session.shell} onClose={() => model.close()} /></div>
+        <div class="setup-window-controls">
+            <WindowControls shell={session.shell} onClose={() => model.close()} disablesClose={model.finishing} />
+        </div>
     {/if}
 </div>

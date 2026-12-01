@@ -82,7 +82,13 @@ export class PopoverModel {
             const { side, along } = this.place;
             return side && along !== undefined ? side.arrow(along, this.panel?.offsetWidth ?? 0) : null;
         });
-        this.mount = Portal.to(() => document.querySelector(".browser-window") ?? document.body);
+        this.mount = (panel) =>
+            Portal.to(
+                () =>
+                    panel.closest(".setup-window")?.querySelector(":scope > .setup-overlays") ??
+                    document.querySelector(".browser-window") ??
+                    document.body,
+            )(panel);
         $effect(() => this.align());
         $effect(() => this.listen());
     }

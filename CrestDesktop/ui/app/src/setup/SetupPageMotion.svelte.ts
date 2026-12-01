@@ -5,6 +5,7 @@ import { motion } from "@crest/design";
 import { SpringAnimation } from "../animation/SpringAnimation";
 import { Timed } from "../animation/Timed";
 import type { SetupPage } from "./SetupPages";
+import type { SetupWindowModel } from "./SetupWindowModel.svelte";
 
 // #region Types
 
@@ -28,9 +29,14 @@ export class SetupPageMotion {
 
     // #region Constructors
 
-    public constructor(page: () => SetupPage | null, cameBack: () => boolean) {
+    public constructor(page: () => SetupPage | null, cameBack: () => boolean, window: SetupWindowModel) {
         this.shown = $derived(page());
         this.cameBack = cameBack;
+        $effect.pre(() => {
+            if (this.shown?.landing !== false) return;
+            const focused = document.activeElement?.closest(".setup-landing");
+            if (focused && window.root?.contains(focused)) window.root.focus({ preventScroll: true });
+        });
     }
 
     // #endregion

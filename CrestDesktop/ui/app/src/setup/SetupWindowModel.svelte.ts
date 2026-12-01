@@ -256,6 +256,7 @@ export class SetupWindowModel implements SetupMovePerformer {
 
     /** Closes first-run Setup with its host, or dismisses the rerun over Settings. */
     public close(): void {
+        if (this.finishing) return;
         if (this.session.setup.current) {
             void this.session.shell?.window("requestClose");
             return;
