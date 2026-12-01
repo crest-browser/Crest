@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/crest/crest_engine_browsers.h"
 #include "chrome/browser/ui/crest/crest_engine_extensions.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
+#include "chrome/browser/ui/crest/crest_engine_profiles.h"
 #include "chrome/browser/ui/crest/crest_page_menu.h"
 #include "chrome/browser/ui/extensions/extension_popup_types.h"
 #include "chrome/browser/ui/views/extensions/extension_popup.h"
@@ -63,8 +64,10 @@
 #include "content/public/browser/render_widget_host_view.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "extensions/browser/extension_action.h"
 #include "extensions/browser/extension_action_manager.h"
+#include "extensions/common/extension.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "net/base/filename_util.h"
@@ -430,6 +433,7 @@ DesktopBridge::DesktopBridge() {
 }
 
 DesktopBridge::~DesktopBridge() {
+  CloseExtensionPopup();
   ObserveWidget(nullptr);
   DesktopHost::Get().RemoveBridge(this);
 }
@@ -533,6 +537,15 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
               StringAt(arguments, 5));
     return;
   }
+  if (op == "shownExtensionPopup") {
+    Reply(arguments[0], Text(popup_contents_ ? popup_extension_ : std::string()));
+    return;
+  }
+  if (op == "closeExtensionPopup") {
+    CloseExtensionPopup();
+    Reply(arguments[0], {CREST_OK, {}});
+    return;
+  }
   if (op == "runExtension") {
     double x = 0;
     double y = 0;
@@ -542,7 +555,7 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     base::StringToDouble(StringAt(arguments, 5), &y);
     base::StringToDouble(StringAt(arguments, 6), &width);
     base::StringToDouble(StringAt(arguments, 7), &height);
-    Reply(arguments[0], RunExtension(StringAt(arguments, 2), StringAt(arguments, 3),
+    Reply(arguments[0], RunExtension(StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 8),
                                      gfx::Rect(base::ClampRound(x), base::ClampRound(y), base::ClampRound(width),
                                                base::ClampRound(height))));
     return;
@@ -921,6 +934,7 @@ void DesktopBridge::AnswerMenu(base::Value id, std::optional<std::string> chosen
 
 CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
                                       const std::string& page_id,
+                                      const std::string& profile_id,
                                       const gfx::Rect& anchor) {
   const auto answer = [](bool ran, bool popup = false, bool panel = false) {
     return Text(base::WriteJson(base::DictValue().Set("ran", ran).Set("popup", popup).Set("panel", panel))
@@ -930,15 +944,32 @@ CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
   // The binding names pages as the core's identities in capitals.
   EnginePage* page = binding.Find(base::ToUpperASCII(page_id));
   content::WebContents* contents = page ? page->web_contents() : nullptr;
-  if (!contents) return answer(false);
-  Profile* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+  if (!page_id.empty() && !contents) return answer(false);
+  const std::string profile_key = page ? page->profile() : base::ToUpperASCII(profile_id);
+  Profile* profile = contents ? Profile::FromBrowserContext(contents->GetBrowserContext())
+                              : binding.Profiles().Find(profile_key);
+  if (!profile) return answer(false);
   const extensions::Extension* extension = EngineExtensions::Usable(profile, extension_id);
   if (!extension) return answer(false);
-  extensions::ExtensionAction* action = extensions::ExtensionActionManager::Get(profile)->GetExtensionAction(*extension);
+  extensions::ExtensionAction* action = extensions::ExtensionActionManager::Get(profile->GetOriginalProfile())->GetExtensionAction(*extension);
   // An extension whose files are gone would show Chromium's own error page
   // in its popup; it is unavailable instead, as on the Mac.
-  if (!action || !binding.Extensions().For(profile, page->profile()).IsAvailable(*extension, action)) {
+  if (!action || !binding.Extensions().For(profile, profile_key).IsAvailable(*extension, action)) {
     return answer(false);
+  }
+  if (!contents) {
+    // With no page there is no tab to activate or grant to the extension.
+    const auto pinned = binding.Extensions().Pinned(profile, profile_key);
+    if (std::ranges::none_of(pinned.actions, [&](const auto& entry) {
+          return entry.id == extension_id && entry.enabled && entry.has_popup;
+        })) {
+      return answer(false);
+    }
+    Browser* browser = binding.Browsers().ForWindow(profile_key, base::ToUpperASCII(Window()));
+    if (!browser) return answer(false);
+    const bool shown = ShowExtensionPopup(
+        browser, *extension, action->GetPopupUrl(extensions::ExtensionAction::kDefaultTabId), anchor);
+    return answer(shown, shown);
   }
   // The action runs for the page its Browser shows.
   if (!binding.Browsers().Activate(contents)) return answer(false);
@@ -954,13 +985,30 @@ CoreReply DesktopBridge::RunExtension(const std::string& extension_id,
   }
   if (result != extensions::ExtensionAction::ShowAction::kShowPopup) return answer(true);
   const GURL popup_url = action->GetPopupUrl(sessions::SessionTabHelper::IdForTab(contents).id());
-  views::View* anchor_view = popup_url.is_valid() ? PopupAnchor(anchor) : nullptr;
-  auto host = anchor_view ? extensions::ExtensionViewHostFactory::CreatePopupHost(*extension, popup_url, browser)
-                          : nullptr;
-  if (!host) return answer(true);
+  return answer(true, ShowExtensionPopup(browser, *extension, popup_url, anchor));
+}
+
+bool DesktopBridge::ShowExtensionPopup(Browser* browser,
+                                       const extensions::Extension& extension,
+                                       const GURL& url,
+                                       const gfx::Rect& anchor) {
+  if (!url.is_valid()) return false;
+  CloseExtensionPopup();
+  views::View* anchor_view = PopupAnchor(anchor);
+  if (!anchor_view) return false;
+  auto host = extensions::ExtensionViewHostFactory::CreatePopupHost(extension, url, browser);
+  if (!host) return false;
+  popup_contents_ = host->host_contents()->GetWeakPtr();
+  popup_extension_ = extension.id();
   ExtensionPopup::ShowPopup(browser, std::move(host), views::BubbleAnchor(anchor_view), views::BubbleBorder::TOP_LEFT,
                             PopupShowAction::kShow, base::DoNothing());
-  return answer(true, true);
+  return true;
+}
+
+void DesktopBridge::CloseExtensionPopup() {
+  auto contents = std::move(popup_contents_);
+  popup_extension_.clear();
+  if (contents && contents->GetDelegate()) contents->GetDelegate()->CloseContents(contents.get());
 }
 
 views::View* DesktopBridge::PopupAnchor(const gfx::Rect& rect) {

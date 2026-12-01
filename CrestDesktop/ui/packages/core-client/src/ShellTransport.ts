@@ -469,21 +469,35 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public async runExtension(
         extensionId: string,
-        pageId: string,
+        pageId: string | null,
         anchor: { x: number; y: number; width: number; height: number },
+        profileId: string,
     ): Promise<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }> {
         const reply = await this.channel.callMany(ShellRequest.runExtension, [
             extensionId,
-            pageId,
+            pageId ?? "",
             String(anchor.x),
             String(anchor.y),
             String(anchor.width),
             String(anchor.height),
+            profileId,
         ]);
         if (!ReplyStatus.from(reply.status).isOk) return { ran: false, popup: false, panel: false };
         return this.channel.decodeJson<{ readonly ran: boolean; readonly popup: boolean; readonly panel: boolean }>(
             reply.bytes,
         );
+    }
+
+    /** The extension whose popup is open in this window. */
+    public async shownExtensionPopup(): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.shownExtensionPopup, []);
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeText(reply.bytes) || null;
+    }
+
+    /** Closes this window's extension popup. */
+    public async closeExtensionPopup(): Promise<void> {
+        await this.channel.callMany(ShellRequest.closeExtensionPopup, []);
     }
 
     /**

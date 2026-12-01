@@ -5,3 +5,4 @@
 # changes as the shared series leaves it and as this layer does.
 desktop-host.patch
 screen-sharing.patch
+extension-popup-keys.patch

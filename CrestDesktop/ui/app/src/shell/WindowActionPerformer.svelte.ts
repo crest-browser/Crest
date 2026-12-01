@@ -17,6 +17,7 @@ import { WindowNotices } from "../WindowNotices";
 import type { ClearUndo } from "./ClearUndo";
 import { DocumentFocus } from "./DocumentFocus";
 import type { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
@@ -49,6 +50,7 @@ export interface WindowParts {
     readonly peek: WindowPeek;
     readonly downloads: Downloads;
     readonly extensions: ExtensionStore;
+    readonly extensionPopups: WindowExtensionPopups;
     readonly clipboard: WindowClipboard;
     readonly clearUndo: ClearUndo;
     readonly files: LocalDocuments;
@@ -310,8 +312,8 @@ export class WindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.parts.extensionPopups.openNext();
     }
 
     public refreshHostPageIcon(action: Actions.RefreshHostPageIcon): void {

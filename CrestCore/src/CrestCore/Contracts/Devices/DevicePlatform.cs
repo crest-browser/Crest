@@ -321,7 +321,7 @@ public sealed class DevicePlatform {
         supportsWebArchiveExport: true,
         supportsPrinting: true,
         supportsPageQrCode: true,
-        supportsExtensionPopupCycling: false,
+        supportsExtensionPopupCycling: true,
         supportsExtensionSidePanels: false,
         supportsShortcutCustomization: true,
         supportsCloudSync: false,

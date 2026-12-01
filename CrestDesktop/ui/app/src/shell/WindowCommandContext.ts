@@ -2,6 +2,7 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
+import type { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import type { PageZoom } from "./PageZoom.svelte";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -28,6 +29,7 @@ export class WindowCommandContext {
     private readonly finds: WindowFindPages;
     private readonly zoom: PageZoom;
     private readonly reader: WindowReaderMode;
+    private readonly extensionPopups: WindowExtensionPopups;
 
     /** Which way the window reads, as its document's direction says. */
     private get layoutDirection(): InterfaceLayoutDirection {
@@ -49,6 +51,7 @@ export class WindowCommandContext {
         finds: WindowFindPages,
         zoom: PageZoom,
         reader: WindowReaderMode,
+        extensionPopups: WindowExtensionPopups,
     ) {
         this.session = session;
         this.contents = contents;
@@ -58,6 +61,7 @@ export class WindowCommandContext {
         this.finds = finds;
         this.zoom = zoom;
         this.reader = reader;
+        this.extensionPopups = extensionPopups;
     }
 
     // #endregion
@@ -116,16 +120,10 @@ export class WindowCommandContext {
             hasDeveloperViewport: false,
             isDeveloperModeEnabled: false,
             canCapture: hasDocument,
-            canOpenNextExtension: this.hasExtensions(),
+            canOpenNextExtension: this.extensionPopups.canOpen(pageId),
             canAddToHomeScreen: false,
             canHideToolbar: false,
         };
-    }
-
-    /** Whether the shown Space's profile has extensions whose popups the next-extension command steps through. */
-    private hasExtensions(): boolean {
-        const profileId = this.contents.space?.profileId;
-        return !!profileId && (this.session.core.state.installedExtensions.get(profileId)?.length ?? 0) > 0;
     }
 
     // #endregion

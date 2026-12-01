@@ -22,6 +22,7 @@ import { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "./ContextMenu/MenuLayer.svelte";
 import { WindowPageMenus } from "./ContextMenu/WindowPageMenus.svelte";
 import { PageCosmetics } from "./ElementBlocking/PageCosmetics.svelte";
+import { WindowExtensionPopups } from "./ExtensionActions/WindowExtensionPopups.svelte";
 import { HeldModifiers } from "./HeldModifiers.svelte";
 import { HostPages } from "./HostPages";
 import { HostWindow } from "./HostWindow";
@@ -263,6 +264,14 @@ export class BrowserWindowModel implements CardHost {
         const pageZoom = new PageZoom(opened, projection);
         const reader = new WindowReaderMode(opened, projection);
         new WindowPrompts(opened, windowQuestions, downloads);
+        const extensionPopups = new WindowExtensionPopups(opened, {
+            get space() {
+                return contents.space;
+            },
+            get pageId() {
+                return windowPeek.commandPageId ?? contents.page?.id ?? null;
+            },
+        });
         const commandContext = new WindowCommandContext(
             opened,
             contents,
@@ -272,6 +281,7 @@ export class BrowserWindowModel implements CardHost {
             pageFinds,
             pageZoom,
             reader,
+            extensionPopups,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -325,6 +335,7 @@ export class BrowserWindowModel implements CardHost {
             peek: windowPeek,
             downloads,
             extensions: ExtensionStore.shared,
+            extensionPopups,
             clipboard,
             clearUndo,
             files: new LocalDocuments(opened),

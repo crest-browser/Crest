@@ -35,7 +35,12 @@ class URLResponseHead;
 }
 }  // namespace network
 
+class Browser;
 class GURL;
+
+namespace extensions {
+class Extension;
+}
 
 namespace crest {
 
@@ -162,6 +167,7 @@ class DesktopBridge : public content::WebUIMessageHandler,
   std::string Window();
   // The keys this window's interface binds to its commands now.
   const std::vector<Shortcut>& shortcuts() const { return shortcuts_; }
+  bool OwnsExtensionPopup(const content::WebContents* contents) const { return popup_contents_.get() == contents; }
   bool receives_addresses() const { return receives_addresses_; }
   // The Space of this window that holds the profile `profile`, as its
   // interface last said, or nothing.
@@ -302,7 +308,13 @@ class DesktopBridge : public content::WebUIMessageHandler,
   // beside `anchor`, the button's place in the interface in CSS pixels.
   // Answers {"ran", "popup", "panel"}: whether the action ran, and whether it
   // opened its popup or asked for its side panel.
-  CoreReply RunExtension(const std::string& extension_id, const std::string& page_id, const gfx::Rect& anchor);
+  CoreReply RunExtension(const std::string& extension_id,
+                         const std::string& page_id,
+                         const std::string& profile_id,
+                         const gfx::Rect& anchor);
+  bool ShowExtensionPopup(Browser* browser, const extensions::Extension& extension,
+                          const GURL& url, const gfx::Rect& anchor);
+  void CloseExtensionPopup();
   // An invisible view at `rect` in the interface, which an extension's popup
   // points at.
   views::View* PopupAnchor(const gfx::Rect& rect);
@@ -329,6 +341,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
 
   // Where the last extension popup points, in the interface's view.
   views::ViewTracker popup_anchor_;
+  base::WeakPtr<content::WebContents> popup_contents_;
+  std::string popup_extension_;
   // The interface's widget whose input this bridge hears, or null.
   raw_ptr<content::RenderWidgetHost> observed_widget_ = nullptr;
   // The fetches under way, by the number each was given.

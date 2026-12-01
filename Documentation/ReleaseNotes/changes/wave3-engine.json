@@ -29,6 +29,12 @@
       "category": "improved",
       "message": "Videos and other fullscreen content fill the window on Windows and briefly show the requesting site and how to exit.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-open-next-extension",
+      "category": "improved",
+      "message": "Use Open Next Extension on Windows to step through extension popups, starting with the ones you pinned.",
+      "platforms": ["windows"]
     }
   ]
 }

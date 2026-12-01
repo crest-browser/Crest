@@ -42,6 +42,7 @@ import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
+import { WindowExtensionPopups } from "../shell/ExtensionActions/WindowExtensionPopups.svelte";
 import { PageExports } from "../shell/PageExports";
 import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
 import { PageFullscreen } from "../shell/PageFullscreen";
@@ -100,6 +101,7 @@ export class QuickWindowModel {
     public readonly session: Session;
     public readonly request: QuickWindowRequest;
     public readonly shell: ShellTransport;
+    public readonly extensionPopups: WindowExtensionPopups;
     public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
     public readonly browsing: Browsing;
@@ -268,6 +270,7 @@ export class QuickWindowModel {
         this.shell = shell;
         this.fullscreen = new PageFullscreen(shell);
         this.spaceId = request.spaceId;
+        this.extensionPopups = new WindowExtensionPopups(session, this);
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
@@ -432,7 +435,7 @@ export class QuickWindowModel {
                 hasDeveloperViewport: false,
                 isDeveloperModeEnabled: false,
                 canCapture: false,
-                canOpenNextExtension: false,
+                canOpenNextExtension: this.extensionPopups.canOpen(pageId),
                 canAddToHomeScreen: false,
                 canHideToolbar: false,
             },

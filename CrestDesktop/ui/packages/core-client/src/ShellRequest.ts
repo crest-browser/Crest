@@ -18,6 +18,8 @@ export class ShellRequest {
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
     public static readonly fetchText = new ShellRequest("fetchText");
     public static readonly runExtension = new ShellRequest("runExtension");
+    public static readonly shownExtensionPopup = new ShellRequest("shownExtensionPopup");
+    public static readonly closeExtensionPopup = new ShellRequest("closeExtensionPopup");
     public static readonly verifyOwner = new ShellRequest("verifyOwner");
     public static readonly copy = new ShellRequest("copy");
     public static readonly certificate = new ShellRequest("certificate");
@@ -61,6 +63,8 @@ export class ShellRequest {
         ShellRequest.downloadDestination,
         ShellRequest.fetchText,
         ShellRequest.runExtension,
+        ShellRequest.shownExtensionPopup,
+        ShellRequest.closeExtensionPopup,
         ShellRequest.verifyOwner,
         ShellRequest.copy,
         ShellRequest.certificate,

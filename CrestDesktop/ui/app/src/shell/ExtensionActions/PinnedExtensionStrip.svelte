@@ -69,7 +69,7 @@
 </script>
 
 {#if pinned.length > 0}
-    <div class="extension-strip" role="toolbar" aria-label="Pinned Extensions">
+    <div class="extension-strip" role="toolbar" aria-label="Pinned Extensions" data-extension-space={space.id}>
         {#each pinned as action (action.id)}
             <button
                 type="button"

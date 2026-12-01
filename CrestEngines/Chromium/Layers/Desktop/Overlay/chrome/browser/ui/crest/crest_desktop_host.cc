@@ -631,6 +631,22 @@ bool DesktopHost::OfferKey(const Browser* browser, const input::NativeWebKeyboar
   return OfferKey(started_ ? FrameInUse() : nullptr, event, stage, browser);
 }
 
+// The Views extension popup gives its document the key first. Its owning
+// Crest window handles a shortcut the document let go, even while the popup's
+// own widget has focus.
+bool OfferDesktopPopupKey(content::WebContents* contents, const input::NativeWebKeyboardEvent& event) {
+  return DesktopHost::Get().OfferPopupKey(contents, event);
+}
+
+bool DesktopHost::OfferPopupKey(content::WebContents* contents, const input::NativeWebKeyboardEvent& event) {
+  for (DesktopBridge* bridge : bridges_) {
+    if (bridge->OwnsExtensionPopup(contents) && bridge->IsJavascriptAllowed()) {
+      return OfferKey(FrameFor(bridge->Window()), event, KeyStage::kLetGo, contents);
+    }
+  }
+  return false;
+}
+
 void DesktopHost::FocusLocation(const Browser* browser) {
   DesktopFrame* frame = FrameInUse();
   if (!frame || frame->finishing() || !frame->widget()->IsActive()) return;

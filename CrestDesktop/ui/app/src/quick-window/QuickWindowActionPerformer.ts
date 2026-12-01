@@ -288,8 +288,8 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openNextExtension(action: Actions.OpenNextExtension): void {
-        this.neverOffered(action);
+    public openNextExtension(_action: Actions.OpenNextExtension): void {
+        this.window.extensionPopups.openNext();
     }
 
     public openSettings(action: Actions.OpenSettings): void {
