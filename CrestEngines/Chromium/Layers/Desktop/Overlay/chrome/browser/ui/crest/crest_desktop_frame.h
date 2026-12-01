@@ -88,6 +88,14 @@ class DesktopFrame : public views::WidgetDelegate,
   // other window.
   const std::string& quick_request() const { return quick_request_; }
 
+  // The Space and profile a blank window borrows for its lifetime.
+  void SetBorrowedSpace(std::string space, std::string profile) {
+    borrowed_space_ = std::move(space);
+    borrowed_profile_ = std::move(profile);
+  }
+  const std::string& borrowed_space() const { return borrowed_space_; }
+  const std::string& borrowed_profile() const { return borrowed_profile_; }
+
   // Addresses the window opens in new tabs, which wait for its interface to
   // take them as it says hello.
   void AddOpens(std::vector<std::string> urls) {
@@ -170,6 +178,8 @@ class DesktopFrame : public views::WidgetDelegate,
   const WindowKind kind_;
   bool launches_;
   const std::string quick_request_;
+  std::string borrowed_space_;
+  std::string borrowed_profile_;
   std::vector<std::string> opens_;
   gfx::AcceleratedWidget return_window_ = gfx::kNullAcceleratedWidget;
   std::vector<std::string> released_profiles_;

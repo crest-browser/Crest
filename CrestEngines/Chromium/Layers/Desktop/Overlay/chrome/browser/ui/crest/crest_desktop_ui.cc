@@ -1076,6 +1076,11 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       for (std::string& url : frame->TakeOpens()) opens.Append(std::move(url));
       hello.Set("opens", std::move(opens));
       if (frame->kind() == WindowKind::kQuick) hello.Set("quick", frame->quick_request());
+      if (frame->kind() == WindowKind::kBlank) {
+        hello.Set("blank", base::DictValue()
+                               .Set("spaceId", frame->borrowed_space())
+                               .Set("profileId", frame->borrowed_profile()));
+      }
     }
     return Text(base::WriteJson(hello).value_or("{}"));
   }
@@ -1202,6 +1207,15 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
     const bool names_free_window = base::Uuid::ParseCaseInsensitive(saved).is_valid() && !host.FrameFor(saved);
     if (action == "new") {
       host.OpenWindow();
+    } else if (action == "blank") {
+      const std::string space = StringAt(arguments, 3);
+      const std::string profile = StringAt(arguments, 4);
+      if (!frame || frame->kind() == WindowKind::kPrivate ||
+          !base::Uuid::ParseCaseInsensitive(space).is_valid() ||
+          !base::Uuid::ParseCaseInsensitive(profile).is_valid()) {
+        return {CREST_INVALID_ARGUMENT, {}};
+      }
+      host.OpenBlankWindow(space, profile);
     } else if (action == "private") {
       const std::string url = StringAt(arguments, 3);
       host.OpenPrivateWindow(url.empty() ? std::nullopt : std::make_optional(url));

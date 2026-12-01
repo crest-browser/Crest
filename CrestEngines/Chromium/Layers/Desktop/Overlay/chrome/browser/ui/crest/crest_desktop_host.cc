@@ -122,6 +122,8 @@ const char* WindowKindName(WindowKind kind) {
       return "private";
     case WindowKind::kQuick:
       return "quick";
+    case WindowKind::kBlank:
+      return "blank";
   }
 }
 
@@ -178,6 +180,15 @@ DesktopFrame* DesktopHost::OpenWindow(std::optional<std::string> window, bool ac
   return AddFrame(
       std::make_unique<DesktopFrame>(std::move(name), interface_profile_.get(), WindowKind::kBrowser, launches),
       activates);
+}
+
+DesktopFrame* DesktopHost::OpenBlankWindow(std::string space,
+                                          std::string profile) {
+  auto frame = std::make_unique<DesktopFrame>(
+      NewWindowName(), interface_profile_.get(), WindowKind::kBlank,
+      /*launches=*/false);
+  frame->SetBorrowedSpace(std::move(space), std::move(profile));
+  return AddFrame(std::move(frame), /*activates=*/true);
 }
 
 DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {

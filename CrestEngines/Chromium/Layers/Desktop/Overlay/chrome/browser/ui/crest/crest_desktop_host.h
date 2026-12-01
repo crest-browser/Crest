@@ -73,6 +73,7 @@ enum class WindowKind {
   kBrowser,
   kPrivate,
   kQuick,
+  kBlank,
 };
 
 // The kind's name, which the interface's address and `hello` carry.
@@ -146,6 +147,7 @@ class DesktopHost : public EngineBinding::Shell {
   // Brings the one private window forward, or opens it, and has it open `url`
   // in a new tab when one is given, as the Mac's openPrivateWindow and
   // openInPrivateWindow do.
+  DesktopFrame* OpenBlankWindow(std::string space, std::string profile);
   DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
   // Opens a Quick Window for `request`, the interface's own description of
   // what it shows, which the window's interface reads back from `hello`. It
