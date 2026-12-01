@@ -1,0 +1,68 @@
+using System.Buffers;
+using System.Text;
+using System.Text.Json.Serialization;
+
+using CrestCore.Contracts;
+
+namespace CrestCore.Application;
+
+#region Types
+
+/// The outcome of a native vault operation. Results carry no credential values.
+public enum LoginVaultStatus { Success, Unavailable, Cancelled, BadRecord, StaleRevision, NoOffer }
+
+internal enum LoginVaultRecordKind { KeyCheck = 0, WebLogin = 1 }
+
+internal sealed record LoginVaultRevision(Guid Id, Guid Owner, long Revision);
+
+internal sealed record LoginVaultEntry(LoginVaultRevision Version, LoginVaultDescriptor? Descriptor);
+
+internal sealed record LoginVaultInventory(LoginVaultStatus Status, IReadOnlyList<LoginVaultEntry> Entries);
+
+internal sealed record LoginVaultWrite(LoginVaultStatus Status, LoginVaultRevision? Version = null);
+
+internal sealed record LoginVaultHeader(Guid Id, int Wrapping, byte[] WrappedKey, byte[] KeyCheck);
+
+internal sealed record LoginVaultRow(LoginVaultRevision Version, LoginVaultRecordKind Kind, int Schema, byte[] Envelope);
+
+/// Consumes an opened secret synchronously, while the vault owns the buffer.
+internal delegate LoginVaultStatus OpenLogin(LoginVaultDescriptor descriptor, ReadOnlySpan<byte> password);
+
+#endregion
+
+/// The logical descriptor for a local web-form login. Its encrypted payload
+/// pairs it with the UTF-8 password, as the Keychain item does on Apple platforms.
+[HoldsSecrets]
+internal sealed record LoginVaultDescriptor(CredentialOrigin Origin, string Username, string? DisplayName,
+    double CreatedAt, double UpdatedAt, double? LastUsedAt, double? PasswordChangedAt) {
+    #region Variables
+
+    internal bool IsValid => Origin is { IsValid: true } && Username is { Length: <= CredentialRecord.MaximumUsernameLength }
+        && DisplayName is null or { Length: <= CredentialRecord.MaximumUsernameLength }
+        && double.IsFinite(CreatedAt) && double.IsFinite(UpdatedAt)
+        && (LastUsedAt is not { } used || double.IsFinite(used))
+        && (PasswordChangedAt is not { } changed || double.IsFinite(changed))
+        && IsUtf16(Username) && (DisplayName is null || IsUtf16(DisplayName));
+
+    #endregion
+
+    #region Actions - Reading
+
+    internal CredentialRecord Account(Guid id) => new(id, Username, UpdatedAt, LastUsedAt);
+
+    private static bool IsUtf16(ReadOnlySpan<char> text) {
+        while (!text.IsEmpty) {
+            if (Rune.DecodeFromUtf16(text, out _, out int consumed) != OperationStatus.Done) return false;
+            text = text[consumed..];
+        }
+        return true;
+    }
+
+    public override string ToString() => nameof(LoginVaultDescriptor);
+
+    #endregion
+}
+
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, IgnoreReadOnlyProperties = true)]
+[JsonSerializable(typeof(LoginVaultDescriptor))]
+internal sealed partial class LoginVaultJson : JsonSerializerContext;
