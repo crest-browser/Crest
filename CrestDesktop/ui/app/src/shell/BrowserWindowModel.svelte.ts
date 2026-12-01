@@ -231,7 +231,6 @@ export class BrowserWindowModel implements CardHost {
         const opened = untrack(() => source.session);
         const downloads = new Downloads(opened);
         const contents = new WindowContents(opened);
-        const reader = new WindowReaderMode(opened, contents);
         const clipboard = new WindowClipboard(opened.shell);
         const clearUndo = new ClearUndo(opened);
         const modifiers = new HeldModifiers();
@@ -244,6 +243,9 @@ export class BrowserWindowModel implements CardHost {
         const pageFinds = new WindowFindPages(opened);
         const pageZoom = new PageZoom(opened.core);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
+        const processFailures = new WindowProcessFailures(opened);
+        const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
+        const reader = new WindowReaderMode(opened, projection);
         new PutAwayPages(opened);
         new WindowPrompts(opened, windowQuestions, downloads);
         const commandContext = new WindowCommandContext(
@@ -285,9 +287,7 @@ export class BrowserWindowModel implements CardHost {
             recentTabs,
             untrack(() => source.menuLayer),
         );
-        const processFailures = new WindowProcessFailures(opened);
         const infoBars = new WindowInfoBars(opened);
-        const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a
         // Quick Window over this one; a Quick Window presents its own page's.

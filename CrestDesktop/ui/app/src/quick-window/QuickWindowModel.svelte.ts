@@ -119,6 +119,9 @@ export class QuickWindowModel {
         this.pageId ? (this.session.state.pages.get(this.pageId) ?? null) : null,
     );
 
+    /** The page this Quick Window still shows, until it becomes a tab. */
+    public readonly livePageIds = $derived(new Set(this.page?.tabId === null ? [this.page.id] : []));
+
     private readonly backdrop: readonly SpaceState[] = $derived(this.space ? [this.space] : []);
 
     /** A page that closed itself, or that its engine closed, which takes the window with it. */

@@ -9,8 +9,8 @@ import {
     type PageNavigationCommitted,
     type PageNavigationFailed,
     type PageNavigationStarted,
+    PagePhase,
     type PageRendererGone,
-    type PageState,
     ReaderModeBridge,
     ReaderModeState,
     type ReaderModeStep,
@@ -19,17 +19,22 @@ import {
 
 import type { Session } from "../../Session";
 import { WindowNotices } from "../../WindowNotices";
+import { WindowFrameState } from "../WindowFrameState";
 
 // #region Types
 
 interface ReaderPageSource {
-    readonly page: PageState | null;
+    readonly livePageIds: ReadonlySet<string>;
 }
 
 interface ReaderEvaluation {
     readonly id: string;
-    readonly key: string;
     readonly step: ReaderModeStep;
+}
+
+interface ReaderDocument {
+    readonly key: string;
+    readonly isActive: boolean;
 }
 
 // #endregion
@@ -62,21 +67,41 @@ export class WindowReaderMode extends EnginePresentationResponder {
         this.session = session;
         this.source = source;
         WindowReaderMode.windows.set(session, this);
-        if (!session.shell) return;
+        const shell = session.shell;
+        if (!shell) return;
 
         void session.core.query(ReaderModeBridge()).then(
             (steps) => (this.steps = steps),
             () => undefined,
         );
         $effect(() => {
-            const page = source.page;
             const pages = session.state.pages;
+            const shown = source.livePageIds;
             const steps = this.steps;
             untrack(() => {
                 for (const pageId of this.states.keys()) {
-                    if (!pages.has(pageId)) this.forget(pageId);
+                    if (!shown.has(pageId)) this.forget(pageId);
                 }
-                if (steps && page?.live.url && !this.states.has(page.id)) this.probe(page.id);
+                if (!steps) return;
+                for (const pageId of shown) {
+                    const page = pages.get(pageId);
+                    if (
+                        page?.phase === PagePhase.live &&
+                        page.live.url &&
+                        !page.live.isLoading &&
+                        !this.states.has(pageId)
+                    )
+                        this.probe(pageId);
+                }
+            });
+        });
+        // Another window may have changed Reader while both selected the same tab.
+        $effect(() => {
+            if (!WindowFrameState.frameOf(shell).active) return;
+            untrack(() => {
+                for (const pageId of source.livePageIds) {
+                    if (this.state(pageId).canToggle) this.probe(pageId);
+                }
             });
         });
     }
@@ -90,13 +115,14 @@ export class WindowReaderMode extends EnginePresentationResponder {
     }
 
     public state(pageId: string | null): ReaderModeState {
-        return (pageId && this.states.get(pageId)) || ReaderModeState.unavailable;
+        return (pageId && this.follows(pageId) && this.states.get(pageId)) || ReaderModeState.unavailable;
     }
 
     public toggle(pageId: string): void {
         const state = this.state(pageId);
         const key = this.documentKeys.get(pageId);
-        if (!this.steps || !state.canToggle || !key || this.evaluations.has(pageId)) return;
+        const pending = this.evaluations.get(pageId);
+        if (!this.steps || !state.canToggle || !key || (pending && pending.step !== this.steps.probe)) return;
         this.evaluate(pageId, key, state.isActive ? this.steps.hide : this.steps.show);
     }
 
@@ -125,14 +151,20 @@ export class WindowReaderMode extends EnginePresentationResponder {
     }
 
     private probe(pageId: string): void {
-        if (!this.steps || !this.follows(pageId) || this.state(pageId).isActive) return;
+        if (!this.steps || !this.follows(pageId)) return;
         const current = this.evaluations.get(pageId);
         if (current && current.step !== this.steps.probe) return;
-        this.evaluate(pageId, crypto.randomUUID(), this.steps.probe);
+        const state = this.state(pageId);
+        this.evaluate(
+            pageId,
+            crypto.randomUUID(),
+            this.steps.probe,
+            state.canToggle ? state : this.steps.probe.pending,
+        );
     }
 
     private follows(pageId: string): boolean {
-        return this.states.has(pageId) || this.source.page?.id === pageId;
+        return this.source.livePageIds.has(pageId);
     }
 
     private invalidate(pageId: string): void {
@@ -151,10 +183,10 @@ export class WindowReaderMode extends EnginePresentationResponder {
 
     // #region Actions - Evaluating
 
-    private evaluate(pageId: string, key: string, step: ReaderModeStep): void {
-        const evaluation = { id: crypto.randomUUID(), key, step };
+    private evaluate(pageId: string, key: string, step: ReaderModeStep, pending: ReaderModeState = step.pending): void {
+        const evaluation = { id: crypto.randomUUID(), step };
         this.evaluations.set(pageId, evaluation);
-        this.states.set(pageId, step.pending);
+        this.states.set(pageId, pending);
         void this.session.core
             .request(
                 EvaluateContentScript({
@@ -176,15 +208,19 @@ export class WindowReaderMode extends EnginePresentationResponder {
 
     private settle(pageId: string, evaluationId: string, json: string | null): void {
         const evaluation = this.evaluations.get(pageId);
-        if (!evaluation || evaluation.id !== evaluationId) return;
+        if (!evaluation || evaluation.id !== evaluationId || !this.follows(pageId)) return;
         this.evaluations.delete(pageId);
-        const { step, key } = evaluation;
-        const answer: unknown = json === null ? null : JSON.parse(json);
-        const state = answer === true ? step.success : answer === false ? ReaderModeState.unavailable : step.failure;
+        const { step } = evaluation;
+        const answer = json === null ? null : (JSON.parse(json) as ReaderDocument | false | null);
+        if (answer) {
+            this.states.set(pageId, answer.isActive ? ReaderModeState.active : step.success);
+            this.documentKeys.set(pageId, answer.key);
+            return;
+        }
+        const state = answer === false ? ReaderModeState.unavailable : step.failure;
         this.states.set(pageId, state);
-        if (state.canToggle) this.documentKeys.set(pageId, key);
-        if (step.failureMessage && answer !== true && state === step.failure)
-            WindowNotices.shared.postFailure(step.failureMessage);
+        if (!state.canToggle) this.documentKeys.delete(pageId);
+        if (step.failureMessage && state === step.failure) WindowNotices.shared.postFailure(step.failureMessage);
     }
 
     // #endregion

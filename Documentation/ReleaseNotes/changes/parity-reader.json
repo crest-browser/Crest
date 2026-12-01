@@ -11,6 +11,12 @@
       "category": "internal",
       "message": "Reader supplies its command presentation and runs with the window's command context.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-reader-window-handoff",
+      "category": "improved",
+      "message": "Reader stays available when you open the same tab in another window and stays open when you keep a page from a Quick Window.",
+      "platforms": ["windows"]
     }
   ]
 }

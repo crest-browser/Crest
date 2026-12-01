@@ -32,25 +32,34 @@ public sealed record ReaderModeBridge : StandaloneQuery<ReaderModeSteps> {
             const reader = (action) => {
             {{source}}
             };
+            const readerDocument = globalThis.__crestReaderDocument;
+            const matchesDocument = readerDocument?.key === documentKey;
 
             """;
         return new(
             new(invoke + """
-                // Restore a document retained by history before probing it again.
-                reader("deactivate");
-                globalThis.__crestReaderDocumentKey = documentKey;
-                return reader("availability");
+                // A live document can move between windows with Reader still open.
+                const current = readerDocument ?? { key: documentKey, isActive: false };
+                if (!readerDocument) {
+                    globalThis.__crestReaderDocument = current;
+                    addEventListener("pagehide", () => {
+                        reader("deactivate");
+                        delete globalThis.__crestReaderDocument;
+                    }, { once: true });
+                }
+                return current.isActive || reader("availability") ? current : false;
                 """, ReaderModeState.Checking, ReaderModeState.Available, ReaderModeState.Unavailable),
             new(invoke + """
-                if (documentKey !== globalThis.__crestReaderDocumentKey) return null;
+                if (!matchesDocument) return null;
                 if (!reader("activate")) return false;
-                addEventListener("pagehide", globalThis.__crestReaderPageHide ??= () => reader("deactivate"));
-                return true;
+                readerDocument.isActive = true;
+                return readerDocument;
                 """, ReaderModeState.Activating, ReaderModeState.Active, ReaderModeState.Unavailable, ArticleUnavailable),
             new(invoke + """
-                if (documentKey !== globalThis.__crestReaderDocumentKey) return null;
+                if (!matchesDocument) return null;
                 if (!reader("deactivate")) return null;
-                return reader("availability");
+                readerDocument.isActive = false;
+                return reader("availability") ? readerDocument : false;
                 """, ReaderModeState.Active, ReaderModeState.Available, ReaderModeState.Active, PresentationFailed));
     }
 
