@@ -190,7 +190,7 @@ export class WindowCommands {
             await this.session.core.send(intent);
             return true;
         } catch (error: unknown) {
-            if (!(error instanceof CoreRejection)) throw error;
+            if (!(error instanceof CoreRejection)) console.error(error);
             return false;
         }
     }

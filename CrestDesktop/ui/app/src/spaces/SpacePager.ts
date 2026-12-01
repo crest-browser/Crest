@@ -292,9 +292,9 @@ export class SpacePager {
      */
     public noteStep(direction: AdjacentDirection): string | null {
         const origin = this.expectedId ?? this.selectedId;
-        const index = origin ? this.ids.indexOf(origin) : -1;
-        if (!origin || index < 0 || this.ids.length < 2) return null;
-        const destination = this.ids[(index + direction.step + this.ids.length) % this.ids.length];
+        if (!origin) return null;
+        const destination = this.commandNeighbor(origin, direction);
+        if (!destination) return null;
         this.step = { origin, destination, direction };
         return destination;
     }
@@ -553,6 +553,13 @@ export class SpacePager {
     private neighbor(origin: string, direction: AdjacentDirection, order = this.ids): string | null {
         const index = order.indexOf(origin);
         return index < 0 ? null : (order[index + direction.step] ?? null);
+    }
+
+    /** The destination of a Next or Previous command, which wraps at the ends. */
+    private commandNeighbor(origin: string, direction: AdjacentDirection): string | null {
+        const index = this.ids.indexOf(origin);
+        const count = this.ids.length;
+        return index < 0 || count < 2 ? null : this.ids[(index + direction.step + count) % count];
     }
 
     /** One page forward or back between neighbours, or around the ends for a Next or Previous step. */
@@ -820,8 +827,8 @@ export class SpacePager {
             if (this.motion || !origin) return;
             const prepared = [
                 ...new Set([
-                    this.neighbor(origin, AdjacentDirection.previous),
-                    this.neighbor(origin, AdjacentDirection.next),
+                    this.commandNeighbor(origin, AdjacentDirection.previous),
+                    this.commandNeighbor(origin, AdjacentDirection.next),
                 ]),
             ].filter((id): id is string => !!id && id !== origin);
             if (prepared.join() === this.prepared.join()) return;
