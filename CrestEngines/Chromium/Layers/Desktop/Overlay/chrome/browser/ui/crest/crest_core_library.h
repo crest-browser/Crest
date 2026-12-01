@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -34,6 +35,8 @@ class CoreLibrary {
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration,
                    uint64_t* app);
   CoreReply Dispatch(uint64_t app, const std::vector<uint8_t>& intent);
+  // Discards a removed transient frame's workspace, even without its UI.
+  CoreReply FrameRemoved(uint64_t app, const std::string& window);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
   CoreReply Drain(uint64_t app);
   crest_status_t EndTurn(uint64_t app);
@@ -71,6 +74,7 @@ class CoreLibrary {
   // Exports an older core may lack, which the shell does without.
   crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
+  crest_status_t (CREST_CALL* frame_removed_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
 };
 
 }  // namespace crest

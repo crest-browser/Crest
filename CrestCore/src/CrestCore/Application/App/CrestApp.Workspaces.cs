@@ -141,6 +141,13 @@ public sealed partial class CrestApp {
         if (WindowWorkspace(windowId) is { Kind.OwnsSpaces: false } workspace) Close(workspace.WorkspaceId);
     }
 
+    /// Discards the workspace of a transient native frame that has gone away.
+    /// The interface may already have closed it or never opened it.
+    public IReadOnlyList<Change> TransientFrameRemoved(Guid windowId) => Turn(changes => {
+        if (privateWindowWorkspaces.ContainsKey(windowId)) ClosePrivateWindowWorkspace(windowId, changes);
+        else CloseBorrowedWindow(windowId);
+    });
+
     private NativeSessionAuthority? WindowWorkspace(Guid windowId) =>
         device.OpenWindow(windowId) is { } window ? device.Attached(window.WorkspaceId) : null;
 

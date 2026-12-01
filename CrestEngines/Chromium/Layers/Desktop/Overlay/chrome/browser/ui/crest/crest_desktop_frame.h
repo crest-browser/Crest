@@ -102,6 +102,7 @@ class DesktopFrame : public views::WidgetDelegate,
     opens_.insert(opens_.end(), urls.begin(), urls.end());
   }
   std::vector<std::string> TakeOpens() { return std::exchange(opens_, {}); }
+  bool finishing() const { return finishing_; }
 
   // Another app's window the Quick Window opened over, which gets the focus
   // back when it closes while the person is still in it.

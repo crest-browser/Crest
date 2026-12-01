@@ -41,6 +41,8 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_restore"));
   core->destroy_ = reinterpret_cast<decltype(core->destroy_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
+  core->frame_removed_ = reinterpret_cast<decltype(core->frame_removed_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
   if (core->abi_version_() != CREST_ABI_VERSION) {
     LOG(ERROR) << "The native core speaks ABI " << core->abi_version_() << ", not " << CREST_ABI_VERSION;
     return nullptr;
@@ -73,6 +75,15 @@ CoreReply CoreLibrary::Dispatch(uint64_t app, const std::vector<uint8_t>& intent
   crest_buffer_t output{};
   CoreReply reply;
   reply.status = dispatch_(app, intent.data(), intent.size(), &output);
+  reply.bytes = Take(output);
+  return reply;
+}
+
+CoreReply CoreLibrary::FrameRemoved(uint64_t app, const std::string& window) {
+  if (!frame_removed_) return {CREST_INTERNAL_ERROR, {}};
+  crest_buffer_t output{};
+  CoreReply reply;
+  reply.status = frame_removed_(app, window.c_str(), &output);
   reply.bytes = Take(output);
   return reply;
 }

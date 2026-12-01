@@ -315,6 +315,16 @@ views::Widget* DesktopHost::WidgetForBrowser(const Browser* browser) const {
 }
 
 void DesktopHost::FrameClosed(DesktopFrame* frame) {
+  // A renderer can disappear before it confirms close. Tell the core while
+  // it can still release the frame's pages before their browser goes away.
+  if (app_ && (frame->kind() == WindowKind::kPrivate || frame->kind() == WindowKind::kBlank)) {
+    CoreReply reply = core_->FrameRemoved(app_, frame->window());
+    if (reply.status == CREST_OK) {
+      Publish(reply, BridgeFor(frame));
+    } else {
+      LOG(ERROR) << "The core could not discard a closed window: " << reply.status;
+    }
+  }
   EngineBinding& binding = EngineBinding::Get();
   binding.Browsers().CloseWindow(frame->window());
   // Closing the private window ends private browsing: the engine lets go of
@@ -650,6 +660,11 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
           },
           [](const engine::StopMediaCapture& request) {
             return StopDesktopScreenSharing(request);
+          },
+          [this](const engine::MovePageToWindow& request) -> std::optional<bool> {
+            DesktopFrame* frame = FrameFor(GuidText(request.window_id));
+            if (!frame || frame->finishing()) return false;
+            return std::nullopt;
           },
           [](const auto&) -> std::optional<bool> { return std::nullopt; },
       },
