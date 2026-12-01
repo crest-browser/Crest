@@ -72,6 +72,41 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal((window, work), (background.WindowId, background.SpaceId));
     }
 
+    /// A reloaded interface sees who still has to present each popup.
+    [Fact]
+    public void WindowsPopupHandoffSurvivesReloadAndReleasesPagesWhenTheirOwnerGoes() {
+        var session = SavedSession().Document["session"]!;
+        var spaceState = session["spaces"]![0]!;
+        var space = SpaceId(spaceState);
+        var (app, engine, _, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (tab, source) = LiveTab(app, engine, workspace, window, space);
+        OfferedWindowAdopted OfferPopup() {
+            app.Report(engine, new PageOffered(Guid.NewGuid(), ProfileId(spaceState), source, WindowId: null,
+                SpaceId: space, "https://popup.example/", Foreground: true));
+            var adoption = Assert.Single(app.Drain().OfType<OfferedWindowAdopted>());
+            app.Report(engine, new PageCreated(adoption.PageId));
+            return adoption;
+        }
+        var pending = OfferPopup();
+        var opened = OfferPopup();
+        var frame = Guid.NewGuid();
+        app.Send(new AssignOfferedWindow(opened.PageId, frame));
+        var assigned = opened with { ShellWindowId = frame };
+        var notices = app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>().ToArray();
+        Assert.Equal(2, notices.Length);
+        Assert.Contains(pending, notices);
+        Assert.Contains(assigned, notices);
+
+        var changes = app.Send(new CloseTab(workspace, window, space, tab));
+        Assert.Contains(new PageRemoved(pending.PageId), changes);
+        Assert.Equal(assigned, Assert.Single(app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>()));
+
+        app.Report(engine, new PageClosed(assigned.PageId, RestoreState: null));
+        Assert.Contains(new PageRemoved(assigned.PageId), app.Drain());
+        Assert.Empty(app.Query(new CatchUp()).Changes.OfType<OfferedWindowAdopted>());
+    }
+
     [Fact]
     public void NoSpaceTakesAnOfferedPageItMayNotHost() {
         var session = GuardedSession(withOpenSecondSpace: true);

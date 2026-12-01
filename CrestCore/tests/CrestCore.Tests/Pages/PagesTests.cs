@@ -36,8 +36,8 @@ public sealed partial class BrowserContractsTests {
     /// A memory-only app hosting the pages of a workspace of `kind`, opened
     /// from `session`, on a default WebKit binding, with one window open over it.
     private static (CrestApp App, Engine Engine, RecordingEngine Binding, Guid Workspace, Guid Window) PageHost(
-        JsonNode session, WorkspaceKind? kind = null) {
-        var app = new CrestApp();
+        JsonNode session, WorkspaceKind? kind = null, DevicePlatform? platform = null) {
+        var app = new CrestApp(new AppConfiguration(null, platform ?? DevicePlatform.Desktop));
         var binding = new RecordingEngine();
         var engine = app.RegisterEngine(new EngineRegistration(EngineKind.WebKit, EngineCapability.Required, IsDefault: true), binding.Run);
         var workspace = TestWorkspaces.Open(app, session, kind);

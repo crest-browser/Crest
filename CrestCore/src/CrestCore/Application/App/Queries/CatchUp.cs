@@ -25,7 +25,10 @@ public sealed record CatchUp : Query<CaughtUp> {
             downloads = app.Device.Downloads;
         }
         Change[] pages;
-        lock (app.Gate) pages = [.. app.Pages.All.Select(page => (Change)new PageOpened(page.State))];
+        lock (app.Gate) pages = [
+            .. app.Pages.All.Select(page => (Change)new PageOpened(page.State)),
+            .. app.Pages.All.Select(page => page.WindowHandoff?.Notice).OfType<OfferedWindowAdopted>(),
+        ];
         return new([
             new EnginesChanged(engines),
             shortcuts,
