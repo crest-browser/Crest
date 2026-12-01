@@ -5,8 +5,9 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { RecentTabLabel, type SpaceState, type TabState } from "@crest/contracts";
+    import { DesignGlyph, RecentTabLabel, type SpaceState, type TabState } from "@crest/contracts";
 
+    import { Presence } from "../animation/Presence";
     import { TabIcon } from "../shell/Sidebar";
     import { SpaceIdentityIcon } from "../spaces/SpaceIdentity";
     import { RecentTabPanel, type RecentTabPanelProps } from "./RecentTabPanel.svelte";
@@ -29,11 +30,10 @@
     badge: SpaceState | null,
 )}
     <div class="recent-tabs-page" style:width="{width}px">
-        <div class="recent-tabs-thumbnail" style:background={panel.thumbnailColor(tab, picture)}>
+        <div class="recent-tabs-thumbnail" style:background={panel.thumbnailColor(tab)}>
+            <TabIcon {session} {tab} {pageId} size={DesignGlyph.recentTabPlaceholder.size} />
             {#if picture}
-                <img src={picture} alt="" />
-            {:else}
-                <TabIcon {session} {tab} {pageId} size={40} />
+                <img src={picture} alt="" decoding="async" />
             {/if}
             {#if badge}
                 <span class="recent-tabs-badge">
@@ -41,20 +41,20 @@
                         symbol={badge.settings.symbol}
                         branding={badge.settings.look}
                         paint={badge.settings.paint}
-                        size={20}
+                        size={DesignGlyph.recentTabSpace.size}
                     />
                 </span>
             {/if}
         </div>
         <div class="recent-tabs-title">
-            <TabIcon {session} {tab} {pageId} size={16} />
+            <TabIcon {session} {tab} {pageId} size={DesignGlyph.recentTabFavicon.size} />
             <span>{tab.displayTitle}</span>
         </div>
     </div>
 {/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
-<div class="recent-tabs-layer" onpointermove={(event) => panel.pointerMoved(event)}>
+<div class="recent-tabs-layer" inert={panel.ended} onpointermove={(event) => panel.pointerMoved(event)}>
     {#if panel.isOpen}
         <!-- A click outside the panel leaves things as they were, and goes no further. -->
         <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -63,19 +63,14 @@
             class="recent-tabs-panel"
             role="group"
             aria-label={RecentTabLabel.panel.text}
+            transition:Presence.transition|global={panel.presence}
             style:width="{panel.width}px"
             style:height="{panel.height}px"
             onpointerdown={(event) => event.preventDefault()}
         >
             <div class="recent-tabs-cards" style:transform={panel.scaleTransform}>
                 {#if panel.hasCards}
-                    <div
-                        class="recent-tabs-highlight"
-                        aria-hidden="true"
-                        style:transform="translateX({panel.highlightX}px)"
-                        style:width="{panel.highlightWidth}px"
-                        style:transition={panel.highlightTransition}
-                    ></div>
+                    <div bind:this={panel.ring} class="recent-tabs-highlight" aria-hidden="true"></div>
                 {/if}
                 {#each panel.list as item, at (panel.key(item))}
                     <button

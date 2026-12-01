@@ -256,6 +256,10 @@ public sealed class DesignMotion {
     public static readonly DesignMotion PaletteOpening = new(
         name: "paletteOpening", durationMilliseconds: 100, bounce: SnappyBounce);
 
+    /// Revealing or hiding technical details after a navigation failure.
+    public static readonly DesignMotion Recovery = new(
+        name: "recovery", durationMilliseconds: 140, ease: DesignMotionEase.EaseInOut);
+
     /// A load must be visible this long before the reload glyph changes to stop.
     public const int StopSymbolDelayMilliseconds = 200;
 
@@ -277,7 +281,8 @@ public sealed class DesignMotion {
         StyleChange, PeekEntrance, DesktopPeekEntrance, PeekDismissal, Palette, ContentReveal, AddressSwapOut,
         AddressSwapIn, ContentNavigation, UtilityFanReveal, OnboardingStep, OnboardingSheet, OnboardingBackdropChange,
         OnboardingHandOver, SetupChips, GuideChapter, GuideStage, SidebarRevealZonePreview,
-        LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback
+        LoadingProgress, ContentState, ControlState, ReloadTurnOut, ReloadTurnIn, PaletteOpening, SetupChipFeedback,
+        Recovery
     ];
 
     #endregion

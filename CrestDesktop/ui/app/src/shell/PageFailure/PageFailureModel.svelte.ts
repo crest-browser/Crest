@@ -1,5 +1,8 @@
 import { TextFormat, WindowChromeLabel } from "@crest/contracts";
+import { motion } from "@crest/design";
 
+import type { PresenceOptions } from "../../animation/MotionTypes";
+import { Timed } from "../../animation/Timed";
 import type { PageFailureSubject } from "./PageFailureSubject";
 
 // #region Types
@@ -87,6 +90,12 @@ export class PageFailureModel {
         return this.showsDetails ? "chevron.up" : "info.circle";
     }
 
+    /** The Mac's recovery fade for technical details. */
+    public get detailsMotion(): PresenceOptions {
+        const timing = motion.recovery;
+        return { pose: { opacity: 0 }, timing: { ...timing, duration: Timed.reducesMotion() ? 0 : timing.duration } };
+    }
+
     /** The technical details: the address, when the failure has one, the engine's error, and how far loading got. */
     public get detailRows(): readonly FailureDetailRow[] {
         const { failure } = this.source.subject;
@@ -116,6 +125,19 @@ export class PageFailureModel {
     public constructor(source: PageFailureSource) {
         this.source = source;
         this.showsDetails = $state(false);
+    }
+
+    // #endregion
+
+    // #region Actions - Presentation
+
+    /** Lets the page surface take over from the failure in the page's reveal timing. */
+    public handoffMotion(passive: boolean): PresenceOptions {
+        const timing = motion.contentReveal;
+        return {
+            pose: { opacity: 0 },
+            timing: { ...timing, duration: passive || Timed.reducesMotion() ? 0 : timing.duration },
+        };
     }
 
     // #endregion

@@ -177,6 +177,7 @@ export interface MotionTokens {
     readonly peekEntrance: Spring;
     readonly peekDismissal: Spring;
     readonly palette: EasedMotion;
+    readonly recovery: EasedMotion;
     readonly contentReveal: EasedMotion;
     readonly addressSwapOut: EasedMotion;
     readonly addressSwapIn: DelayedSpring;
@@ -410,6 +411,7 @@ export class DesignTokens {
             peekEntrance: this.spring(DesignMotion.desktopPeekEntrance),
             peekDismissal: this.spring(DesignMotion.peekDismissal),
             palette: this.eased(DesignMotion.palette),
+            recovery: this.eased(DesignMotion.recovery),
             contentReveal: this.eased(DesignMotion.contentReveal),
             addressSwapOut: this.eased(DesignMotion.addressSwapOut),
             addressSwapIn: this.delayedSpring(DesignMotion.addressSwapIn),

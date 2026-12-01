@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { DesignGlyph } from "@crest/contracts";
+
+    import { Presence } from "../../animation/Presence";
     import SymbolIcon from "../../SymbolIcon.svelte";
     import { PageFailureModel } from "./PageFailureModel.svelte";
     import type { PageFailureSubject } from "./PageFailureSubject";
@@ -18,10 +21,15 @@
     });
 </script>
 
-<div class="page-failure" data-testid="navigation-failure" inert={passive}>
+<div
+    class="page-failure"
+    data-testid="navigation-failure"
+    inert={passive}
+    out:Presence.transition|global={model.handoffMotion(passive)}
+>
     <div class="content">
         <div class="status-icon" aria-hidden="true">
-            <SymbolIcon name={model.symbol} size={35} strokeWidth={2.25} />
+            <SymbolIcon name={model.symbol} size={DesignGlyph.failureStatus.size} strokeWidth={2} />
         </div>
         <div class="headline" role="alert">
             <h1 class="title">{model.title}</h1>
@@ -32,7 +40,11 @@
             <h2 class="card-title">{model.suggestionsTitle}</h2>
             {#each model.suggestions as suggestion (suggestion)}
                 <p class="suggestion">
-                    <SymbolIcon name={PageFailureModel.suggestionSymbol} size={15} class="suggestion-mark" />
+                    <SymbolIcon
+                        name={PageFailureModel.suggestionSymbol}
+                        size={DesignGlyph.toolbar.size}
+                        class="suggestion-mark"
+                    />
                     <span>{suggestion}</span>
                 </p>
             {/each}
@@ -45,7 +57,7 @@
                 data-testid="navigation-failure-details"
                 onclick={() => model.toggleDetails()}
             >
-                <SymbolIcon name={model.detailsButtonSymbol} size={14} strokeWidth={2} />
+                <SymbolIcon name={model.detailsButtonSymbol} size={DesignGlyph.menu.size} strokeWidth={2} />
                 {model.detailsButtonTitle}
             </button>
             {#if model.canGoBack}
@@ -56,7 +68,7 @@
                     data-testid="navigation-failure-back"
                     onclick={() => model.goBack()}
                 >
-                    <SymbolIcon name="chevron.backward" size={14} strokeWidth={2} />
+                    <SymbolIcon name="chevron.backward" size={DesignGlyph.menu.size} strokeWidth={2} />
                     {model.backTitle}
                 </button>
             {/if}
@@ -68,12 +80,16 @@
                 data-testid="navigation-failure-retry"
                 onclick={() => model.retry()}
             >
-                <SymbolIcon name="arrow.clockwise" size={14} strokeWidth={2} />
+                <SymbolIcon name="arrow.clockwise" size={DesignGlyph.menu.size} strokeWidth={2} />
                 {model.retryTitle}
             </button>
         </div>
         {#if model.showsDetails}
-            <section class="card details" data-testid="navigation-failure-technical-details">
+            <section
+                class="card details"
+                data-testid="navigation-failure-technical-details"
+                transition:Presence.transition={model.detailsMotion}
+            >
                 <h2 class="card-title">{model.detailsTitle}</h2>
                 <dl>
                     {#each model.detailRows as row (row.label)}
@@ -91,7 +107,9 @@
 <style>
     .page-failure {
         --failure-accent: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
-        --failure-ink: light-dark(var(--crest-ink), var(--crest-paper));
+        --failure-ink: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+        --failure-secondary: light-dark(rgb(var(--crest-text-secondary-light)), rgb(var(--crest-text-secondary-dark)));
+        --failure-card: light-dark(rgb(var(--crest-surface-light)), rgb(var(--crest-surface-dark)));
         position: absolute;
         inset: 0;
         overflow: auto;
@@ -104,19 +122,23 @@
     .content {
         display: flex;
         flex-direction: column;
-        gap: 26px;
-        max-width: 660px;
-        padding: 72px 48px;
+        gap: var(--crest-layout-failure-gap);
+        max-width: calc(var(--crest-layout-failure-width) + var(--crest-layout-failure-inset) * 2);
+        padding: var(--crest-layout-failure-plate) var(--crest-layout-failure-inset);
         margin-inline: auto;
     }
 
     .status-icon {
         display: grid;
         place-items: center;
-        width: 72px;
-        height: 72px;
-        border-radius: 20px;
-        background: color-mix(in srgb, var(--failure-accent) 12%, transparent);
+        width: var(--crest-layout-failure-plate);
+        height: var(--crest-layout-failure-plate);
+        border-radius: var(--crest-space-extraLarge);
+        background: color-mix(
+            in srgb,
+            var(--failure-accent) calc(var(--crest-opacity-failure-plate) * 100%),
+            transparent
+        );
         color: var(--failure-accent);
     }
 
@@ -128,24 +150,20 @@
 
     .title {
         margin: 0;
-        font-family: var(--crest-font-display);
-        font-weight: var(--crest-font-display-weight);
-        font-size: 34px;
-        line-height: 1.15;
+        font: var(--crest-type-display-failure);
     }
 
     .message {
         margin: 0;
-        font-size: 14px;
-        line-height: 1.45;
-        opacity: 0.7;
+        font: var(--crest-type-body);
+        color: var(--failure-secondary);
     }
 
     .code {
         margin: 0;
+        font: var(--crest-type-note);
         font-family: var(--crest-font-mono);
-        font-size: 11px;
-        opacity: 0.45;
+        color: var(--failure-secondary);
         user-select: text;
     }
 
@@ -153,15 +171,14 @@
         display: flex;
         flex-direction: column;
         gap: var(--crest-space-medium);
-        padding: 18px;
+        padding: var(--crest-layout-failure-card-inset);
         border-radius: var(--crest-radius-card);
-        background: color-mix(in srgb, var(--failure-ink) 6%, transparent);
+        background: var(--failure-card);
     }
 
     .card-title {
         margin: 0;
-        font-size: 13px;
-        font-weight: 600;
+        font: var(--crest-type-label);
     }
 
     .suggestion {
@@ -169,56 +186,55 @@
         align-items: flex-start;
         gap: var(--crest-space-small);
         margin: 0;
-        font-size: 13px;
-        line-height: 1.4;
+        font: var(--crest-type-body);
     }
 
     .suggestion :global(.suggestion-mark) {
         flex: none;
-        margin-top: 1px;
+        margin-top: var(--crest-layout-hairline);
         color: var(--failure-accent);
     }
 
     .actions {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: var(--crest-space-medium);
     }
 
     .spacer {
         flex: 1 1 auto;
-        min-width: 24px;
+        min-width: var(--crest-space-extraExtraLarge);
     }
 
     .action {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        height: 30px;
-        padding: 0 14px;
-        border-radius: 15px;
-        background: color-mix(in srgb, var(--failure-ink) 9%, transparent);
+        gap: var(--crest-space-small);
+        min-height: var(--crest-space-section);
+        padding: var(--crest-space-extraSmall) var(--crest-space-large);
+        border-radius: var(--crest-radius-control);
+        background: var(--failure-card);
         color: var(--failure-ink);
-        font: 500 13px var(--crest-font-system);
-        transition: filter 100ms ease-in-out;
+        font: var(--crest-type-control-title);
     }
 
     .action:hover {
-        filter: brightness(1.12);
+        background: color-mix(in srgb, var(--failure-card), currentColor calc(var(--crest-opacity-hover) * 100%));
     }
 
     .action:active {
-        filter: brightness(0.92);
+        background: color-mix(in srgb, var(--failure-card), currentColor calc(var(--crest-opacity-selection) * 100%));
     }
 
     .action.primary {
-        background: var(--failure-accent);
-        color: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
+        --failure-card: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+        color: var(--crest-paper);
     }
 
     .action:focus-visible {
-        outline: 2px solid color-mix(in srgb, var(--failure-accent) 60%, transparent);
-        outline-offset: 2px;
+        outline: var(--crest-layout-focus-ring) solid var(--failure-accent);
+        outline-offset: var(--crest-layout-hairline);
     }
 
     dl {
@@ -236,15 +252,26 @@
     }
 
     dt {
-        font-size: 11px;
-        opacity: 0.6;
+        font: var(--crest-type-note);
+        color: var(--failure-secondary);
     }
 
     dd {
         margin: 0;
+        font: var(--crest-type-note);
         font-family: var(--crest-font-mono);
-        font-size: 11px;
         text-align: end;
         overflow-wrap: anywhere;
+    }
+
+    @media (forced-colors: active) {
+        .card,
+        .action {
+            border: var(--crest-layout-hairline) solid ButtonText;
+        }
+
+        .action:focus-visible {
+            outline-color: Highlight;
+        }
     }
 </style>

@@ -2,6 +2,7 @@ import { untrack } from "svelte";
 
 import {
     type AddressLines,
+    AppearanceNumber,
     AssignOfferedWindow,
     type CommandContext,
     CompleteOfferedWindow,
@@ -54,6 +55,7 @@ import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
 import type { QuickWindowRequest } from "./QuickWindowRequest";
 import { QuickWindowShortcuts } from "./QuickWindowShortcuts.svelte";
+import { QuickWindowStill } from "./QuickWindowStill.svelte";
 import { TransientActivityClock } from "./TransientActivityClock";
 
 // #region Types
@@ -104,6 +106,7 @@ export class QuickWindowModel {
     public readonly palette: QuickWindowPalette;
 
     public readonly reader: WindowReaderMode;
+    public readonly still: QuickWindowStill;
 
     public readonly readerControl = $derived.by(() =>
         this.pageId ? new ReaderModeControl(this.session, this, this.pageId) : null,
@@ -112,7 +115,7 @@ export class QuickWindowModel {
     private readonly clock: TransientActivityClock;
     private readonly addressLoads: PageAddressLoads;
     public pageHost: HTMLElement | undefined;
-    private closing = false;
+    private closing = $state(false);
     private promoted = false;
     private promoting = $state(false);
     private attachingAdoptedPage = false;
@@ -162,6 +165,21 @@ export class QuickWindowModel {
     /** The window's frame, whose active state holds the archive's wait. */
     public get frame(): ShellFrame {
         return WindowFrameState.frameOf(this.shell);
+    }
+
+    /** The page and toolbar share the window's top gap; its other edges follow the window border. */
+    public get pageInset(): string {
+        return `${this.session.appearance.current.windowBorderWidth}px`;
+    }
+
+    public get borderless(): boolean {
+        return this.session.appearance.current.isBorderless;
+    }
+
+    /** The page seam grows with the chosen frame thickness. */
+    public get pageSeam(): string {
+        const width = this.session.appearance.current.windowBorderWidth;
+        return `calc(var(--page-seam) * ${width / AppearanceNumber.windowBorderWidth.standard})`;
     }
 
     public get address(): string {
@@ -226,7 +244,7 @@ export class QuickWindowModel {
 
     /** Whether Open In may keep the page: it has one, and it isn't being kept already. */
     public get canKeep(): boolean {
-        return this.page !== null && !this.promoting;
+        return this.page !== null && !this.promoting && !this.closing;
     }
 
     // #endregion
@@ -248,6 +266,7 @@ export class QuickWindowModel {
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
         this.reader = new WindowReaderMode(session, this);
+        this.still = new QuickWindowStill(session.core);
         this.addressLoads = new PageAddressLoads();
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
@@ -284,6 +303,7 @@ export class QuickWindowModel {
             this.reader.respond(presentation);
             this.shareSources.respond(presentation);
             this.addressLoads.respond(presentation);
+            this.still.respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();
@@ -452,6 +472,8 @@ export class QuickWindowModel {
         const workspaceId = this.request.workspaceId;
         const url = this.page?.live.url ?? null;
         try {
+            await this.still.hold(pageId, this.pageHost);
+            if (this.closing) return;
             await core.send(
                 PromoteTransientPage({ workspaceId, windowId, pageId, spaceId, placement: TabPlacement.current }),
             );
@@ -476,6 +498,7 @@ export class QuickWindowModel {
         } finally {
             this.promoting = false;
             if (!this.closing) {
+                this.still.reset();
                 this.clock.recordActivity();
                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
             }
@@ -537,6 +560,8 @@ export class QuickWindowModel {
         const claimed = offered && core.state.adoptedWindows.get(offered)?.shellWindowId === shellWindowId;
         const pageId = this.ownedPageId ?? (claimed ? offered : null);
         if (pageId) {
+            if (!this.promoted && !this.promoting)
+                await this.still.hold(pageId, this.pageHost).catch(() => undefined);
             if (how.archives) {
                 try {
                     if (how.nativeReason?.asksPerson) {
@@ -551,6 +576,7 @@ export class QuickWindowModel {
                         if (!this.pageGone) {
                             this.closing = false;
                             this.session.closing.current = false;
+                            this.still.reset();
                             this.clock.recordActivity();
                             const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
                             if (message) WindowNotices.shared.postFailure(message);

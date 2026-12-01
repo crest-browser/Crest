@@ -30,9 +30,22 @@ public sealed class DesignGlyph {
     public static readonly DesignGlyph AddressSecurity = new(name: "addressSecurity", size: 12, weight: 500);
 
 
+    /// Favicon shown when a recent tab has no picture.
+    public static readonly DesignGlyph RecentTabPlaceholder = new(name: "recentTabPlaceholder", size: 40, weight: 400);
+
+    /// Favicon beside the title of a recent tab.
+    public static readonly DesignGlyph RecentTabFavicon = new(name: "recentTabFavicon", size: 16, weight: 400);
+
+    /// Space identity shown over a recent tab's picture.
+    public static readonly DesignGlyph RecentTabSpace = new(name: "recentTabSpace", size: 20, weight: 400);
+
+    /// Status symbol at the head of a page failure.
+    public static readonly DesignGlyph FailureStatus = new(name: "failureStatus", size: 34.56, weight: 600);
+
     public static IReadOnlyList<DesignGlyph> All { get; } = [
         Toolbar, Row, Menu, Badge, CompactControl, MenuAccessory, RowClose, TabStatusMark,
-        PaletteSearch, PaletteResult, PaletteIntent, PaletteFavicon, AddressSecurity
+        PaletteSearch, PaletteResult, PaletteIntent, PaletteFavicon, AddressSecurity,
+        RecentTabPlaceholder, RecentTabFavicon, RecentTabSpace, FailureStatus
     ];
 
     #endregion

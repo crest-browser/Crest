@@ -512,22 +512,6 @@ button {
    window, each recent item a card of its pages' pictures and titles, and one
    highlight that slides to the card the release will show. Its sizes are
    RecentTabSwitcherMetrics'. */
-.browser-window.reads-light .recent-tabs-layer {
-    --switcher-surface: rgb(32 32 35 / 0.86);
-    --switcher-ink: rgb(255 255 255 / 0.92);
-    --switcher-primary: 255 255 255;
-    --switcher-edge: rgb(255 255 255 / 0.14);
-    --switcher-selected: rgb(255 255 255 / 0.1);
-}
-
-.browser-window.reads-dark .recent-tabs-layer {
-    --switcher-surface: rgb(248 248 250 / 0.88);
-    --switcher-ink: rgb(0 0 0 / 0.86);
-    --switcher-primary: 0 0 0;
-    --switcher-edge: rgb(0 0 0 / 0.1);
-    --switcher-selected: rgb(255 255 255 / 0.7);
-}
-
 .recent-tabs-layer {
     position: absolute;
     inset: 0;
@@ -546,22 +530,22 @@ button {
 .recent-tabs-panel {
     position: relative;
     display: grid;
-    place-items: center;
+    place-content: center;
     overflow: hidden;
     border-radius: var(--crest-radius-panel);
-    background: var(--switcher-surface);
-    color: var(--switcher-ink);
+    background: var(--pal-surface);
+    color: var(--pal-ink);
     box-shadow:
-        inset 0 0 0 0.5px var(--switcher-edge),
-        0 18px 50px rgb(0 0 0 / 0.28);
-    backdrop-filter: blur(40px);
+        inset 0 0 0 var(--crest-layout-hairline) var(--pal-edge),
+        var(--crest-material-glass-shadow);
+    backdrop-filter: var(--crest-material-glass-filter);
     pointer-events: auto;
 }
 
 .recent-tabs-cards {
     position: relative;
     display: flex;
-    gap: 8px;
+    gap: var(--crest-space-small);
     transform-origin: center;
 }
 
@@ -570,19 +554,20 @@ button {
     top: 0;
     bottom: 0;
     left: 0;
+    width: calc(var(--crest-layout-recent-tab-single-width) + var(--crest-space-small) * 2);
+    transform-origin: left center;
     border-radius: var(--crest-radius-card);
-    background: var(--switcher-selected);
-    box-shadow:
-        inset 0 0 0 2px rgb(var(--switcher-primary) / 0.1),
-        0 1px 2px rgb(0 0 0 / 0.08);
+    background: color-mix(in srgb, currentColor calc(var(--crest-opacity-selection) * 100%), transparent);
+    box-shadow: inset 0 0 0 var(--crest-layout-recent-tab-ring)
+        color-mix(in srgb, currentColor calc(var(--crest-opacity-selection-border) * 100%), transparent);
 }
 
 .recent-tabs-card {
     position: relative;
     display: flex;
     align-items: flex-start;
-    gap: 8px;
-    padding: 8px;
+    gap: var(--crest-space-small);
+    padding: var(--crest-space-small);
     border: 0;
     border-radius: var(--crest-radius-card);
     background: transparent;
@@ -594,18 +579,17 @@ button {
 .recent-tabs-page {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: var(--crest-space-small);
 }
 
 .recent-tabs-thumbnail {
     position: relative;
-    height: 112px;
+    height: var(--crest-layout-recent-tab-thumbnail-height);
     display: grid;
     place-items: center;
     overflow: hidden;
     border-radius: var(--crest-radius-compact);
-    background: rgb(var(--switcher-primary) / 0.055);
-    box-shadow: inset 0 0 0 1px rgb(var(--switcher-primary) / 0.12);
+    background: color-mix(in srgb, currentColor calc(var(--crest-opacity-chrome-surface) * 100%), transparent);
 }
 
 .recent-tabs-thumbnail > img {
@@ -614,7 +598,7 @@ button {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: top left;
+    object-position: left top;
 }
 
 .recent-tabs-thumbnail::after {
@@ -622,28 +606,43 @@ button {
     position: absolute;
     inset: 0;
     border-radius: inherit;
-    box-shadow: inset 0 0 0 1px rgb(var(--switcher-primary) / 0.12);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--pal-edge);
     pointer-events: none;
 }
 
 .recent-tabs-badge {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
+    inset-inline-end: var(--crest-space-small);
+    inset-block-end: var(--crest-space-small);
     z-index: 1;
     display: grid;
-    padding: 4px;
+    padding: var(--crest-space-extraSmall);
     border-radius: var(--crest-radius-compact);
-    background: rgb(var(--switcher-primary) / 0.055);
-    box-shadow: inset 0 0 0 1px rgb(var(--switcher-primary) / 0.12);
+    background: var(--crest-flyout);
+    box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--pal-edge);
 }
 
 .recent-tabs-title {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--crest-space-small);
     min-width: 0;
-    font-size: 12px;
+    min-height: var(--crest-layout-recent-tab-title-height);
+    font: var(--crest-type-metadata);
+}
+
+@media (forced-colors: active) {
+    .recent-tabs-panel,
+    .recent-tabs-thumbnail,
+    .recent-tabs-badge {
+        outline: var(--crest-layout-hairline) solid CanvasText;
+        outline-offset: calc(-1 * var(--crest-layout-hairline));
+    }
+
+    .recent-tabs-highlight {
+        outline: var(--crest-layout-recent-tab-ring) solid Highlight;
+        outline-offset: calc(-1 * var(--crest-layout-recent-tab-ring));
+    }
 }
 
 .recent-tabs-title > span {
@@ -1415,11 +1414,17 @@ button {
      system draws them over everything else in the window. */
     z-index: 11;
     display: flex;
-    transition: opacity 100ms ease-in-out;
+    transition: opacity var(--crest-row-surface-duration) ease-in-out;
 }
 
 .window-controls.inactive {
-    opacity: 0.45;
+    opacity: var(--crest-opacity-unfocused-chrome);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .window-controls {
+        transition: none;
+    }
 }
 
 .window-control {

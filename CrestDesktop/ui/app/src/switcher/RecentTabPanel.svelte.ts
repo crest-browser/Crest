@@ -1,6 +1,9 @@
 import { untrack } from "svelte";
+import { innerWidth } from "svelte/reactivity/window";
 
 import {
+    DesignLayout,
+    DesignOpacity,
     type RecentTabItem,
     RecentTabLabel,
     RecentTabs,
@@ -9,11 +12,13 @@ import {
     type TabState,
     TextFormat,
 } from "@crest/contracts";
-import { motion } from "@crest/design";
+import { motion, spacing } from "@crest/design";
 
+import type { PresenceOptions } from "../animation/MotionTypes";
 import { Timed } from "../animation/Timed";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
+import { RecentTabHighlight } from "./RecentTabHighlight";
 import { RecentTabHold, type SwitcherControls, type SwitcherStart } from "./RecentTabHold.svelte";
 import { RecentTabKey } from "./RecentTabKey";
 import type { TabPictures } from "./TabPictures";
@@ -37,16 +42,6 @@ export interface RecentTabPanelProps {
 export class RecentTabPanel implements SwitcherControls {
     // #region Static Variables
 
-    private static readonly metrics = {
-        small: 8,
-        cardSpacing: 8,
-        panelPadding: 16,
-        thumbnailHeight: 112,
-        singlePageWidth: 176,
-        splitPageWidth: 136,
-        titleRowHeight: 24,
-        windowMargin: 16,
-    } as const;
     private static readonly text = TextFormat.shared;
     private static readonly digit = /^[1-5]$/;
 
@@ -55,10 +50,12 @@ export class RecentTabPanel implements SwitcherControls {
     // #region Variables
 
     private readonly window: RecentTabPanelProps;
+    private readonly highlightMotion = new RecentTabHighlight();
+    public ring = $state<HTMLElement>();
     private items: readonly RecentTabItem[] | null;
     private index: number;
     private shown: boolean;
-    private ended: boolean;
+    public ended = $state(false);
     private commitsWhenListed: boolean;
     private earlySteps: number;
     private pointer: { x: number; y: number; moved: boolean } | null;
@@ -89,17 +86,16 @@ export class RecentTabPanel implements SwitcherControls {
     /** The CSS scale, when the panel needs to fit the window. */
     public readonly scaleTransform: string | undefined;
 
-    /** The highlighted card's horizontal offset. */
-    public readonly highlightX: number;
-
-    /** The highlight’s spring, following the system motion preference. */
-    public readonly highlightTransition: string;
-
-    /** The highlighted card's width in the unscaled panel. */
-    public readonly highlightWidth: number;
-
     /** What assistive technologies announce when the highlight changes. */
     public readonly announcement: string;
+
+    /** The layer fades as BrowserRecentTabsLayer does, and snaps with Reduce Motion. */
+    public get presence(): PresenceOptions {
+        return {
+            pose: { opacity: 0 },
+            timing: { ...motion.hover, duration: Timed.reducesMotion() ? 0 : motion.hover.duration },
+        };
+    }
 
     // #endregion
 
@@ -108,7 +104,6 @@ export class RecentTabPanel implements SwitcherControls {
     /** Takes ownership of the interface's held shortcut while this panel is mounted. */
     public constructor(window: RecentTabPanelProps) {
         this.window = window;
-        this.ended = false;
         this.commitsWhenListed = false;
         this.earlySteps = 0;
         this.pointer = null;
@@ -126,38 +121,38 @@ export class RecentTabPanel implements SwitcherControls {
         this.widths = $derived(this.list.map((item) => this.cardWidth(item.tabIds.length)));
         this.naturalWidth = $derived(
             this.widths.reduce((sum, width) => sum + width, 0) +
-                RecentTabPanel.metrics.cardSpacing * Math.max(this.widths.length - 1, 0) +
-                RecentTabPanel.metrics.panelPadding * 2,
+                spacing.small * Math.max(this.widths.length - 1, 0) +
+                spacing.large * 2,
         );
         this.scale = $derived(
             Math.min(
                 1,
-                (globalThis.innerWidth - RecentTabPanel.metrics.windowMargin * 2) / Math.max(this.naturalWidth, 1),
+                Math.max(0, (innerWidth.current ?? globalThis.innerWidth) - spacing.large * 2) /
+                    Math.max(this.naturalWidth, 1),
             ),
         );
         this.isOpen = $derived(this.shown && this.items !== null);
         this.hasCards = $derived(this.widths.length > 0);
         this.width = $derived(this.naturalWidth * this.scale);
         this.height = $derived(
-            (RecentTabPanel.metrics.thumbnailHeight +
-                RecentTabPanel.metrics.titleRowHeight +
-                RecentTabPanel.metrics.small * 3 +
-                RecentTabPanel.metrics.panelPadding * 2) *
+            (DesignLayout.recentTabThumbnailHeight.points +
+                DesignLayout.recentTabTitleHeight.points +
+                spacing.small * 3 +
+                spacing.large * 2) *
                 this.scale,
         );
         this.scaleTransform = $derived(this.scale < 1 ? `scale(${this.scale})` : undefined);
-        this.highlightX = $derived(this.offset(this.index));
-        this.highlightTransition = $derived(
-            [Timed.transitionStyle("transform", motion.surface), Timed.transitionStyle("width", motion.surface)].join(
-                ", ",
-            ),
-        );
-        this.highlightWidth = $derived(this.widths[this.index] ?? 0);
-        this.announcement = $derived(this.shown ? this.spoken(this.index) : "");
+        this.announcement = $derived(this.isOpen && !this.ended ? this.spoken(this.index) : "");
+        $effect(() => {
+            const width = this.widths[this.index] ?? this.cardWidth(1);
+            this.highlightMotion.move(this.ring, this.offset(this.index), width / this.cardWidth(1));
+        });
         $effect(() => {
             const register = this.window.register;
             untrack(() => register(this));
-            return () => register(null);
+            return () => {
+                if (!this.ended) register(null);
+            };
         });
         $effect(() => this.poll());
         $effect(() => {
@@ -377,29 +372,28 @@ export class RecentTabPanel implements SwitcherControls {
 
     private offset(index: number): number {
         const widths = this.widths;
-        const spacing = RecentTabPanel.metrics.cardSpacing;
         let offset = 0;
         for (let card = 0, count = Math.min(index, widths.length); card < count; card++)
-            offset += (widths[card] ?? 0) + spacing;
+            offset += (widths[card] ?? 0) + spacing.small;
         return offset;
     }
 
     /** The width of a page thumbnail in a single tab or split card. */
     public pageWidth(count: number): number {
-        return count > 1 ? RecentTabPanel.metrics.splitPageWidth : RecentTabPanel.metrics.singlePageWidth;
+        return count > 1 ? DesignLayout.recentTabSplitWidth.points : DesignLayout.recentTabSingleWidth.points;
     }
 
     private cardWidth(count: number): number {
         const pages = Math.max(count, 1);
-        const { small } = RecentTabPanel.metrics;
+        const { small } = spacing;
         return this.pageWidth(count) * pages + small * (pages - 1) + small * 2;
     }
 
     /** The tab accent behind its fallback thumbnail. */
-    public thumbnailColor(tab: TabState, picture: string | null): string | undefined {
+    public thumbnailColor(tab: TabState): string | undefined {
         const accent = tab.iconAccent;
-        return !picture && accent
-            ? `rgb(${accent.red * 255} ${accent.green * 255} ${accent.blue * 255} / 0.6)`
+        return accent
+            ? `rgb(${accent.red * 255} ${accent.green * 255} ${accent.blue * 255} / ${DesignOpacity.prominentStatusSurface.alpha})`
             : undefined;
     }
 

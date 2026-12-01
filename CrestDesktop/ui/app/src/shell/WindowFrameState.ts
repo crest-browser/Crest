@@ -69,7 +69,11 @@ export class WindowFrameState {
 
     // #region Actions - Frame
 
-    /** The window's state as the shell last reported it, tracked reactively. */
+    /**
+     * The window's state as the shell last reported it, tracked reactively.
+     * The desktop host reports committed frame flags. The OS owns the frame
+     * transition, so its caption and fullscreen chrome follow these flags.
+     */
     public static frameOf(shell: ShellTransport): ShellFrame {
         let read = WindowFrameState.frameReaders.get(shell);
         if (!read) {

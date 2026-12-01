@@ -1,4 +1,7 @@
 <script lang="ts">
+    import { DesignGlyph } from "@crest/contracts";
+
+    import Sheet from "../shell/prompts/PromptSheet/Sheet.svelte";
     import TitleBar from "../shell/TitleBar.svelte";
     import SymbolIcon from "../SymbolIcon.svelte";
     import type { SessionRecoveryModel } from "./SessionRecoveryModel.svelte";
@@ -15,7 +18,11 @@
     <TitleBar shell={recovery.shell} />
     <main class="content" inert={recovery.confirmsRestore}>
         <h1 class="title">
-            <SymbolIcon name="externaldrive.badge.exclamationmark" size={22} strokeWidth={2} />
+            <SymbolIcon
+                name="externaldrive.badge.exclamationmark"
+                size={DesignGlyph.paletteFavicon.size}
+                strokeWidth={2}
+            />
             <span>{recovery.title}</span>
         </h1>
         <p>{recovery.message}</p>
@@ -49,20 +56,16 @@
     </main>
     {#if recovery.confirmsRestore}
         <div class="confirmation">
-            <div class="sheet" role="alertdialog" aria-modal="true" aria-label={recovery.confirmTitle}>
-                <div class="sheet-body">
-                    <h2 class="sheet-title">{recovery.confirmTitle}</h2>
-                    <p class="sheet-message">{recovery.confirmMessage}</p>
-                </div>
-                <div class="sheet-actions">
-                    <button type="button" class="sheet-button" onclick={() => recovery.cancelRestore()}>
-                        {recovery.cancelTitle}
-                    </button>
-                    <button type="button" class="sheet-button primary" onclick={() => void recovery.restore()}>
-                        {recovery.restoreTitle}
-                    </button>
-                </div>
-            </div>
+            <Sheet
+                title={recovery.confirmTitle}
+                primary={recovery.restoreTitle}
+                secondary={recovery.cancelTitle}
+                onPrimary={() => void recovery.restore()}
+                onSecondary={() => recovery.cancelRestore()}
+                onEscape={() => recovery.cancelRestore()}
+            >
+                <p class="sheet-message">{recovery.confirmMessage}</p>
+            </Sheet>
         </div>
     {/if}
 </div>
@@ -74,19 +77,19 @@
         display: flex;
         flex-direction: column;
         background: light-dark(rgb(var(--crest-canvas-light)), rgb(var(--crest-canvas-dark)));
-        color: light-dark(var(--crest-ink), var(--crest-paper));
-        font: 400 13px var(--crest-font-system);
+        color: light-dark(rgb(var(--crest-text-display-light)), rgb(var(--crest-text-display-dark)));
+        font: var(--crest-type-body);
     }
 
     .content {
         display: flex;
         flex-direction: column;
         align-items: flex-start;
-        gap: var(--crest-space-medium);
-        width: min(500px, 100%);
+        gap: var(--crest-space-extraLarge);
+        width: min(calc(var(--crest-layout-session-recovery-width) + var(--crest-space-section) * 2), 100%);
         box-sizing: border-box;
         margin: 0 auto;
-        padding: 40px 24px;
+        padding: var(--crest-space-section);
         overflow: auto;
         -webkit-app-region: no-drag;
     }
@@ -96,13 +99,11 @@
         align-items: center;
         gap: var(--crest-space-small);
         margin: 0;
-        font-size: 20px;
-        font-weight: 700;
+        font: var(--crest-type-lead);
     }
 
     p {
         margin: 0;
-        line-height: 1.45;
     }
 
     .error {
@@ -110,29 +111,29 @@
     }
 
     .recovery-button {
-        height: 28px;
-        padding: 0 14px;
-        border-radius: 7px;
-        background: color-mix(in srgb, currentColor 10%, transparent);
+        min-height: var(--crest-menu-row-height);
+        padding-inline: var(--crest-space-medium);
+        border-radius: var(--crest-radius-compact);
+        background: color-mix(in srgb, currentColor calc(var(--crest-opacity-chrome-surface) * 100%), transparent);
         color: inherit;
         font: inherit;
     }
 
     .recovery-button.prominent {
-        background: light-dark(rgb(var(--crest-accent-light)), rgb(var(--crest-accent-dark)));
-        color: rgb(255 255 255);
+        background: light-dark(rgb(var(--crest-action-light)), rgb(var(--crest-action-dark)));
+        color: var(--crest-paper);
     }
 
     .recovery-button:hover:not(:disabled) {
-        filter: brightness(1.12);
+        box-shadow: inset 0 0 0 var(--crest-layout-hairline) var(--crest-divider);
     }
 
     .recovery-button:active:not(:disabled) {
-        filter: brightness(0.92);
+        box-shadow: inset 0 0 0 var(--crest-layout-focus-ring) var(--crest-divider);
     }
 
     .recovery-button:disabled {
-        opacity: var(--crest-opacity-disabled, 0.4);
+        opacity: var(--crest-opacity-disabled-control);
     }
 
     .confirmation {
@@ -141,5 +142,11 @@
         display: grid;
         place-items: center;
         -webkit-app-region: no-drag;
+    }
+
+    @media (forced-colors: active) {
+        .recovery-button {
+            border: var(--crest-layout-hairline) solid ButtonText;
+        }
     }
 </style>

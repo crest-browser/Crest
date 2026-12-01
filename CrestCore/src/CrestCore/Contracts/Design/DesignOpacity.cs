@@ -91,13 +91,16 @@ public sealed class DesignOpacity {
     public static readonly DesignOpacity CompletionPeak = new(name: "completionPeak", alpha: 0.95);
 
 
+    /// The wash behind the status symbol on a page failure.
+    public static readonly DesignOpacity FailurePlate = new(name: "failurePlate", alpha: 0.12);
+
     /// Every opacity token, in wire tag order.
     public static IReadOnlyList<DesignOpacity> All { get; } = [
         BrandHairline, DropIndicator, Hover, Selection, SelectionBorder, SelectionShadow, ChromeSurface, Border,
         DarkSelectionLift, DarkSelectionBorder, Disabled, UnfocusedChrome, ControlShadow, StatusFill,
         DisabledControl, SelectedTabPaper, SelectedPinTint, SheetScrim, DropSlot, UnloadedTab, FolderWash, FolderBorder,
         StatusSurface, ProminentStatusSurface, AddressLoading, PaletteAccent, PaletteAccentBorder, PaletteRow,
-        CompletionRest, CompletionPeak
+        CompletionRest, CompletionPeak, FailurePlate
     ];
 
     #endregion

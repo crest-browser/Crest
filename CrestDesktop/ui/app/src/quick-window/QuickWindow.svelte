@@ -1,7 +1,7 @@
 <script lang="ts">
     import { untrack } from "svelte";
 
-    import { PeekLabel, ShortcutCommand } from "@crest/contracts";
+    import { DesignGlyph, PeekLabel, ShortcutCommand } from "@crest/contracts";
 
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
@@ -42,7 +42,10 @@
     {@attach SurfaceFocus.hold(false)}
     class:reads-light={model.readsLight}
     class:reads-dark={!model.readsLight}
+    class:borderless={model.borderless}
     style:--chrome-accent={model.accent}
+    style:--quick-page-inset={model.pageInset}
+    style:--quick-page-seam={model.pageSeam}
     onpointerdown={() => model.recordActivity()}
     onkeydown={() => model.recordActivity()}
 >
@@ -89,12 +92,12 @@
                         symbol={space.settings.symbol}
                         branding={space.settings.look}
                         paint={space.settings.paint}
-                        size={18}
+                        size={DesignGlyph.paletteIntent.size}
                     />
                 {:else}
-                    <SymbolIcon name="eyeglasses" size={16} />
+                    <SymbolIcon name="eyeglasses" size={DesignGlyph.paletteResult.size} />
                 {/if}
-                <span>{PeekLabel.openIn.text}</span>
+                <span class="quick-destination-title">{model.destinationHelp}</span>
             </button>
             {#if space}
                 <span class="peek-destination-separator" aria-hidden="true"></span>
@@ -107,7 +110,7 @@
                     disabled={!model.canKeep}
                     onclick={(event) => model.chooseDestination(event.currentTarget)}
                 >
-                    <SymbolIcon name="chevron.down" size={12} strokeWidth={2.6} />
+                    <SymbolIcon name="chevron.down" size={DesignGlyph.menuAccessory.size} />
                 </button>
             {/if}
         </div>
@@ -116,6 +119,9 @@
     <div class="quick-page" bind:this={model.pageHost}>
         {#if !model.failureReplacesPage}
             <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {/if}
+        {#if model.still.image}
+            <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />
         {/if}
         {#if model.failure}
             <PageFailureView subject={model.failure} passive={false} />
@@ -152,7 +158,7 @@
         /* The Space's backdrop lies beneath the window's parts, never beneath the document's ground. */
         isolation: isolate;
         display: grid;
-        grid-template-rows: 44px minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
         height: 100%;
         overflow: hidden;
         color: var(--fg);
@@ -164,8 +170,9 @@
         z-index: 2;
         display: flex;
         align-items: center;
-        gap: 4px;
+        gap: var(--crest-space-small);
         min-width: 0;
+        padding-block-start: var(--crest-space-small);
         padding-inline-start: var(--crest-space-small);
     }
 
@@ -173,37 +180,65 @@
         -webkit-app-region: no-drag;
     }
 
+    .quick-bar :global(.window-controls) {
+        height: var(--crest-layout-address-field-height);
+    }
+
     .quick-address {
-        flex: 1 1 160px;
+        flex: 1 1 auto;
         min-width: 0;
+        margin-inline-start: 0;
     }
 
     .quick-destination {
         flex: 0 1 auto;
-        height: 30px;
+        height: var(--crest-layout-address-field-height);
+        border-radius: var(--crest-radius-control);
         box-shadow: none;
         -webkit-app-region: no-drag;
     }
 
     .quick-destination :global(.peek-open-in) {
-        padding-inline: var(--crest-space-medium) var(--crest-space-small);
+        padding-inline: var(--crest-layout-quick-destination-inset) var(--crest-space-small);
+    }
+
+    .quick-destination-title {
+        max-width: var(--crest-layout-quick-destination-title-width);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .quick-destination :global(.peek-destination-menu) {
-        width: 30px;
+        width: var(--crest-layout-quick-destination-menu-width);
     }
 
     .quick-destination :global(button:disabled) {
-        opacity: 0.5;
+        opacity: var(--crest-opacity-disabled);
     }
 
     .quick-page {
         position: relative;
         z-index: 1;
-        margin: 0 6px 6px;
+        margin: var(--crest-space-small) var(--quick-page-inset) var(--quick-page-inset);
         overflow: hidden;
-        border-radius: var(--crest-radius-card);
+        border-radius: var(--page-corner);
+        box-shadow: 0 0 0 var(--quick-page-seam) var(--crest-divider);
         -webkit-app-region: no-drag;
+    }
+
+    .borderless .quick-page {
+        border-radius: 0;
+    }
+
+    .quick-still {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: left top;
+        pointer-events: none;
     }
 
     .quick-overlay {

@@ -119,6 +119,48 @@ public sealed class DesignLayout {
     /// Size of the mark on the Setup welcome sheet.
     public static readonly DesignLayout SetupWelcomeMark = new(name: "setupWelcomeMark", points: 76);
 
+    /// Height of a recent tab's page picture.
+    public static readonly DesignLayout RecentTabThumbnailHeight = new(name: "recentTabThumbnailHeight", points: 112);
+
+    /// Width of a recent tab's page picture in a single-page card.
+    public static readonly DesignLayout RecentTabSingleWidth = new(name: "recentTabSingleWidth", points: 176);
+
+    /// Width of each page picture in a recent split-tab card.
+    public static readonly DesignLayout RecentTabSplitWidth = new(name: "recentTabSplitWidth", points: 136);
+
+    /// Height reserved for a recent tab's favicon and title.
+    public static readonly DesignLayout RecentTabTitleHeight = new(name: "recentTabTitleHeight", points: 24);
+
+    /// Thickness of the selection ring around a recent tab card.
+    public static readonly DesignLayout RecentTabRing = new(name: "recentTabRing", points: 2);
+
+    /// Size of the symbol plate at the head of a page failure.
+    public static readonly DesignLayout FailurePlate = new(name: "failurePlate", points: 72);
+
+    /// Gap between the sections of a page failure.
+    public static readonly DesignLayout FailureGap = new(name: "failureGap", points: 26);
+
+    /// Maximum reading width of a page failure.
+    public static readonly DesignLayout FailureWidth = new(name: "failureWidth", points: 660);
+
+    /// Horizontal padding of the Mac's regular page failure.
+    public static readonly DesignLayout FailureInset = new(name: "failureInset", points: 48);
+
+    /// Interior padding of the suggestions and technical details cards.
+    public static readonly DesignLayout FailureCardInset = new(name: "failureCardInset", points: 18);
+
+    /// Maximum reading width of the session recovery content.
+    public static readonly DesignLayout SessionRecoveryWidth = new(name: "sessionRecoveryWidth", points: 500);
+
+    /// Maximum width of the destination title in a Quick Window's toolbar.
+    public static readonly DesignLayout QuickDestinationTitleWidth = new(name: "quickDestinationTitleWidth", points: 118);
+
+    /// Width of the destination picker in a Quick Window's toolbar.
+    public static readonly DesignLayout QuickDestinationMenuWidth = new(name: "quickDestinationMenuWidth", points: 30);
+
+    /// Padding before the Quick Window's destination identity.
+    public static readonly DesignLayout QuickDestinationInset = new(name: "quickDestinationInset", points: 10);
+
     /// Every layout token, in wire tag order.
     public static IReadOnlyList<DesignLayout> All { get; } = [
         Hairline, FocusRing, PinnedAccentBorderWidth, SidebarRowHeight, TabPreviewWidth, SiteControlsWidth, MenuRowHeight,
@@ -126,7 +168,10 @@ public sealed class DesignLayout {
         PaletteResultHeight, PaletteFieldHeight, PaletteRowHeight, PaletteRowGap, PaletteIconPlate, PaletteResultInset,
         PaletteChipStrip, PaletteInlineWidth, SettingsSidebarWidth, SettingsFormWidth, SettingsFormInset,
         SettingsHeaderHeight, SettingsBuildIcon, SettingsPreviewHeight, SettingsPreviewPageMinimum, SidebarIdealWidth,
-        SetupRoomMinimumWidth, SetupPanelMinimumWidth, SetupPanelMaximumWidth, SetupPreviewInset, SetupWelcomeMark
+        SetupRoomMinimumWidth, SetupPanelMinimumWidth, SetupPanelMaximumWidth, SetupPreviewInset, SetupWelcomeMark,
+        RecentTabThumbnailHeight, RecentTabSingleWidth, RecentTabSplitWidth, RecentTabTitleHeight, RecentTabRing,
+        FailurePlate, FailureGap, FailureWidth, FailureInset, FailureCardInset, SessionRecoveryWidth,
+        QuickDestinationTitleWidth, QuickDestinationMenuWidth, QuickDestinationInset
     ];
 
     #endregion

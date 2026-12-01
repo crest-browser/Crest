@@ -22745,6 +22745,10 @@ struct DesignGlyph: Hashable, Sendable {
     static let paletteIntent = DesignGlyph(tag: 10, name: "paletteIntent", size: 18, weight: 500)
     static let paletteFavicon = DesignGlyph(tag: 11, name: "paletteFavicon", size: 20, weight: 400)
     static let addressSecurity = DesignGlyph(tag: 12, name: "addressSecurity", size: 12, weight: 500)
+    static let recentTabPlaceholder = DesignGlyph(tag: 13, name: "recentTabPlaceholder", size: 40, weight: 400)
+    static let recentTabFavicon = DesignGlyph(tag: 14, name: "recentTabFavicon", size: 16, weight: 400)
+    static let recentTabSpace = DesignGlyph(tag: 15, name: "recentTabSpace", size: 20, weight: 400)
+    static let failureStatus = DesignGlyph(tag: 16, name: "failureStatus", size: 34.56, weight: 600)
 
     static let all: [DesignGlyph] = [
         toolbar,
@@ -22759,7 +22763,11 @@ struct DesignGlyph: Hashable, Sendable {
         paletteResult,
         paletteIntent,
         paletteFavicon,
-        addressSecurity
+        addressSecurity,
+        recentTabPlaceholder,
+        recentTabFavicon,
+        recentTabSpace,
+        failureStatus
     ]
 
     static func named(_ name: String?) -> DesignGlyph? {
@@ -22844,6 +22852,20 @@ struct DesignLayout: Hashable, Sendable {
     static let setupPanelMaximumWidth = DesignLayout(tag: 31, name: "setupPanelMaximumWidth", points: 440)
     static let setupPreviewInset = DesignLayout(tag: 32, name: "setupPreviewInset", points: 44)
     static let setupWelcomeMark = DesignLayout(tag: 33, name: "setupWelcomeMark", points: 76)
+    static let recentTabThumbnailHeight = DesignLayout(tag: 34, name: "recentTabThumbnailHeight", points: 112)
+    static let recentTabSingleWidth = DesignLayout(tag: 35, name: "recentTabSingleWidth", points: 176)
+    static let recentTabSplitWidth = DesignLayout(tag: 36, name: "recentTabSplitWidth", points: 136)
+    static let recentTabTitleHeight = DesignLayout(tag: 37, name: "recentTabTitleHeight", points: 24)
+    static let recentTabRing = DesignLayout(tag: 38, name: "recentTabRing", points: 2)
+    static let failurePlate = DesignLayout(tag: 39, name: "failurePlate", points: 72)
+    static let failureGap = DesignLayout(tag: 40, name: "failureGap", points: 26)
+    static let failureWidth = DesignLayout(tag: 41, name: "failureWidth", points: 660)
+    static let failureInset = DesignLayout(tag: 42, name: "failureInset", points: 48)
+    static let failureCardInset = DesignLayout(tag: 43, name: "failureCardInset", points: 18)
+    static let sessionRecoveryWidth = DesignLayout(tag: 44, name: "sessionRecoveryWidth", points: 500)
+    static let quickDestinationTitleWidth = DesignLayout(tag: 45, name: "quickDestinationTitleWidth", points: 118)
+    static let quickDestinationMenuWidth = DesignLayout(tag: 46, name: "quickDestinationMenuWidth", points: 30)
+    static let quickDestinationInset = DesignLayout(tag: 47, name: "quickDestinationInset", points: 10)
 
     static let all: [DesignLayout] = [
         hairline,
@@ -22879,7 +22901,21 @@ struct DesignLayout: Hashable, Sendable {
         setupPanelMinimumWidth,
         setupPanelMaximumWidth,
         setupPreviewInset,
-        setupWelcomeMark
+        setupWelcomeMark,
+        recentTabThumbnailHeight,
+        recentTabSingleWidth,
+        recentTabSplitWidth,
+        recentTabTitleHeight,
+        recentTabRing,
+        failurePlate,
+        failureGap,
+        failureWidth,
+        failureInset,
+        failureCardInset,
+        sessionRecoveryWidth,
+        quickDestinationTitleWidth,
+        quickDestinationMenuWidth,
+        quickDestinationInset
     ]
 
     static func named(_ name: String?) -> DesignLayout? {
@@ -23409,6 +23445,15 @@ struct DesignMotion: Hashable, Sendable {
         delayMilliseconds: nil,
         scalesWithSidebarSlide: false
     )
+    static let recovery = DesignMotion(
+        tag: 50,
+        name: "recovery",
+        durationMilliseconds: 140,
+        bounce: nil,
+        ease: DesignMotionEase.easeInOut,
+        delayMilliseconds: nil,
+        scalesWithSidebarSlide: false
+    )
 
     static let all: [DesignMotion] = [
         press,
@@ -23460,7 +23505,8 @@ struct DesignMotion: Hashable, Sendable {
         reloadTurnOut,
         reloadTurnIn,
         paletteOpening,
-        setupChipFeedback
+        setupChipFeedback,
+        recovery
     ]
 
     static func named(_ name: String?) -> DesignMotion? {
@@ -23603,6 +23649,7 @@ struct DesignOpacity: Hashable, Sendable {
     static let paletteRow = DesignOpacity(tag: 27, name: "paletteRow", alpha: 0.045)
     static let completionRest = DesignOpacity(tag: 28, name: "completionRest", alpha: 0.65)
     static let completionPeak = DesignOpacity(tag: 29, name: "completionPeak", alpha: 0.95)
+    static let failurePlate = DesignOpacity(tag: 30, name: "failurePlate", alpha: 0.12)
 
     static let all: [DesignOpacity] = [
         brandHairline,
@@ -23634,7 +23681,8 @@ struct DesignOpacity: Hashable, Sendable {
         paletteAccentBorder,
         paletteRow,
         completionRest,
-        completionPeak
+        completionPeak,
+        failurePlate
     ]
 
     static func named(_ name: String?) -> DesignOpacity? {
@@ -23956,6 +24004,15 @@ struct DesignTypography: Hashable, Sendable {
         tracking: -1,
         tabular: false
     )
+    static let displayFailure = DesignTypography(
+        tag: 19,
+        name: "displayFailure",
+        size: 34,
+        weight: 800,
+        lineHeight: 39,
+        tracking: 0,
+        tabular: false
+    )
 
     static let all: [DesignTypography] = [
         displayPage,
@@ -23976,7 +24033,8 @@ struct DesignTypography: Hashable, Sendable {
         sectionHeading,
         startPageTitle,
         settingsPageTitle,
-        setupWelcome
+        setupWelcome,
+        displayFailure
     ]
 
     static func named(_ name: String?) -> DesignTypography? {
