@@ -391,6 +391,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-recover-sign-in-popups",
+      "category": "fixed",
+      "message": "Sign-in popups can still appear if the browser interface reloads while they are opening.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }
