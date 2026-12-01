@@ -19,6 +19,7 @@ public sealed record MovePage(Guid PageId, Guid WorkspaceId, Guid SpaceId, Guid?
         pages.RequireUnowned(WorkspaceId, WindowId, TabId, moving: page);
         var before = page.State;
         page.Move(WorkspaceId, space.Id, TabId, WindowId);
+        if (TabId is not null) page.WindowHandoff = null;
         if (page.State != before) turn.Changes.Publish(new PageChanged(page.State));
     }
 
