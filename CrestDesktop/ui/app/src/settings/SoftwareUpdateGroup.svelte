@@ -1,10 +1,13 @@
 <script lang="ts">
-    import { UpdateCommand, UpdateLabel } from "@crest/contracts";
+    import { SettingsItem, UpdateCommand, UpdateLabel } from "@crest/contracts";
 
+    import type { ReleasePages } from "../updates/ReleasePages";
     import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
     import { UpdateCommands } from "../updates/UpdateCommands";
     import { UpdatePhase } from "../updates/UpdatePhase";
     import { Button, Picker, Row, Toggle } from "./controls";
+
+    let { releasePages }: { releasePages: ReleasePages } = $props();
 
     /**
      * BrowserSoftwareUpdateSettingsSection's rows, as Windows offers them under
@@ -41,6 +44,16 @@
     </div>
 {:else}
     <Row title={phase.step.title} subtitle={phase.detail ?? undefined}>
+        {#if releasePages.hasOfferedRelease}
+            <button
+                type="button"
+                class="settings-link-button"
+                aria-label={UpdateLabel.openUpdateReleaseNotes.text}
+                onclick={() => void releasePages.openOffered()}
+            >
+                {SettingsItem.releaseNotes.title}
+            </button>
+        {/if}
         {#if phase.showsActivity}
             <span class="settings-progress" role="progressbar" aria-label={UpdateLabel.progress.text}></span>
         {/if}

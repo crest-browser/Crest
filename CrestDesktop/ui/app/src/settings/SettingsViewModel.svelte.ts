@@ -117,7 +117,9 @@ export class SettingsViewModel {
     public readonly spacesTitle = SidebarLabel.spaces.text;
 
     /** The app's build version as printed below its name. */
-    public readonly version = UpdateLabel.version.text.replace("%@", () => __CREST_VERSION__);
+    public get version(): string {
+        return UpdateLabel.version.text.replace("%@", () => this.source.session.buildVersion);
+    }
 
     /** Position and identity for each Space page's scroll. */
     public get scrolls(): Map<string, number> {

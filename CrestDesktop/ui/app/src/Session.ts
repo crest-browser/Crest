@@ -1,5 +1,5 @@
 import type { DevicePlatform, LaunchWindowPlan, LookTiles, SetupEntry } from "@crest/contracts";
-import type { CoreState } from "@crest/core-client";
+import type { CoreState, ShellUpdateSettings } from "@crest/core-client";
 import type { CrestCore, ShellTransport } from "@crest/core-client";
 
 import type { WindowAppearance } from "./appearance/WindowAppearance.svelte";
@@ -29,6 +29,8 @@ export interface SessionCatalogs {
 }
 
 interface SessionSource extends CoreConnection {
+    /** The running build's installer metadata, when packaged. */
+    readonly installedBuild: ShellUpdateSettings | null;
     /** The device platform this host runs on, carrying platform capability facts from the core. */
     readonly platform: DevicePlatform;
     /** This device's appearance, kept current from the core's `DeviceAppearanceChanged`. */
@@ -75,6 +77,7 @@ export class Session implements CoreConnection {
     private versions?: CoreVersions;
 
     public readonly core: CrestCore;
+    public readonly installedBuild: ShellUpdateSettings | null;
     public readonly platform: DevicePlatform;
     public readonly appearance: WindowAppearance;
     public readonly faviconColors: FaviconColorReader;
@@ -91,6 +94,11 @@ export class Session implements CoreConnection {
     public readonly setup: { current: HeldLaunch | null };
     /** Settles once Settings and Setup can use their session catalogs. */
     public readonly catalogs: Promise<SessionCatalogs>;
+
+    /** The installer's reported version, or the interface build's version in a development session. */
+    public get buildVersion(): string {
+        return this.installedBuild?.version ?? __CREST_VERSION__;
+    }
 
     /** Catalogs already answered, if their consumers can draw immediately. */
     public get readyCatalogs(): SessionCatalogs | null {
@@ -134,6 +142,7 @@ export class Session implements CoreConnection {
     public constructor(source: SessionSource) {
         this.source = source;
         this.core = source.core;
+        this.installedBuild = source.installedBuild;
         this.platform = source.platform;
         this.appearance = source.appearance;
         this.faviconColors = source.faviconColors;

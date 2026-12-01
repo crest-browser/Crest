@@ -2,6 +2,12 @@ namespace CrestCore.Contracts;
 
 /// Whether a platform offers updates and release notes, and which releases it accepts.
 internal sealed class UpdateRules {
+    #region Static Variables
+
+    private const string ReleaseNotesRoot = "https://crestbrowser.com/releases";
+
+    #endregion
+
     #region Variables
 
     /// Whether Crest checks for and installs its own updates on this platform,
@@ -32,6 +38,10 @@ internal sealed class UpdateRules {
     /// platform reads.
     internal bool RefusesOlderDisplayedVersion { get; }
 
+    private string ReleasePagePlatform { get; }
+    private ReleasePageChannel DefaultReleasePageChannel { get; }
+    private IReadOnlyList<ReleasePageChannel> ReleasePageChannels { get; }
+
     #endregion
 
     #region Constructors
@@ -41,11 +51,30 @@ internal sealed class UpdateRules {
         bool supportsSoftwareUpdates,
         bool supportsReleaseNotes,
         bool resetsChannelWhenRepackaged,
-        bool refusesOlderDisplayedVersion) {
+        bool refusesOlderDisplayedVersion,
+        string releasePagePlatform,
+        ReleasePageChannel defaultReleasePageChannel,
+        IReadOnlyList<ReleasePageChannel> releasePageChannels) {
         SupportsSoftwareUpdates = supportsSoftwareUpdates;
         SupportsReleaseNotes = supportsReleaseNotes;
         ResetsChannelWhenRepackaged = resetsChannelWhenRepackaged;
         RefusesOlderDisplayedVersion = refusesOlderDisplayedVersion;
+        ReleasePagePlatform = releasePagePlatform;
+        DefaultReleasePageChannel = defaultReleasePageChannel;
+        ReleasePageChannels = releasePageChannels;
+    }
+
+    #endregion
+
+    #region Actions - Release Pages
+
+    /// The page of a release on the update channel that shipped it, or on
+    /// this platform's default when the build names no matching channel.
+    internal string ReleaseNotesAddress(string version, string? channel) {
+        var releaseChannel = ReleasePageChannels.FirstOrDefault(candidate => candidate.Matches(channel))
+            ?? DefaultReleasePageChannel;
+        var path = $"{ReleaseNotesRoot}/{ReleasePagePlatform}/{releaseChannel.Name}/";
+        return version is "" or "." or ".." ? path : $"{path}{Uri.EscapeDataString(version)}/";
     }
 
     #endregion

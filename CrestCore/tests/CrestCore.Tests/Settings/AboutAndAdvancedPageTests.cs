@@ -53,6 +53,7 @@ public sealed partial class BrowserContractsTests {
         AssertLayout([
             (SettingsSection.AppIdentity, [SettingsItem.AppIdentity]),
             (SettingsSection.SoftwareUpdates, [SettingsItem.SoftwareUpdates]),
+            (SettingsSection.ReleaseNotes, [SettingsItem.ReleaseNotes]),
             (SettingsSection.CommunityAndSupport,
                 [SettingsItem.ShareFeedback, SettingsItem.ReportIssue, SettingsItem.ViewRoadmap])
         ], about);

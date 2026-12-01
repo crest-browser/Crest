@@ -389,6 +389,12 @@ extension ReaderModeBridge {
     }
 }
 
+extension ReleaseNotesPage {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension SamePage {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -10543,6 +10549,14 @@ struct RejectOfferedPage: Equatable, Sendable {
 
 struct ReleaseNotesDue: CoreChange, Equatable, Sendable {
     let version: String
+}
+
+struct ReleaseNotesPage: Query, Equatable, Sendable {
+    typealias Answer = String
+
+    let platform: DevicePlatform
+    let version: String
+    let channel: String?
 }
 
 struct ReleasePage: Intent, PageIntent, Equatable, Sendable {
@@ -50435,8 +50449,26 @@ struct UpdateLabel: Hashable, Sendable {
         name: "uninstalled",
         text: LocalizedStringResource("Crest updates itself once it is installed.")
     )
+    static let thisReleaseNotes = UpdateLabel(
+        tag: 5,
+        name: "thisReleaseNotes",
+        text: LocalizedStringResource("What's New in Crest %@")
+    )
+    static let openUpdateReleaseNotes = UpdateLabel(
+        tag: 6,
+        name: "openUpdateReleaseNotes",
+        text: LocalizedStringResource("Open the update's release notes")
+    )
 
-    static let all: [UpdateLabel] = [checksAutomatically, channel, version, progress, uninstalled]
+    static let all: [UpdateLabel] = [
+        checksAutomatically,
+        channel,
+        version,
+        progress,
+        uninstalled,
+        thisReleaseNotes,
+        openUpdateReleaseNotes
+    ]
 
     static func named(_ name: String?) -> UpdateLabel? {
         all.first { $0.name == name }

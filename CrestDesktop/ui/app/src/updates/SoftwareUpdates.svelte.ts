@@ -160,11 +160,16 @@ export class SoftwareUpdates {
     // #region Actions - Launch
 
     /**
-     * Reads this build's update settings from the shell and asks the core
+     * Uses this build's update settings from the shell and asks the core
      * which channel it follows; `automatic` starts the scheduled checks.
      */
-    public async start(shell: UpdateShell, core: UpdateCore, automatic: boolean): Promise<void> {
-        const settings = await shell.updateSettings().catch(() => null);
+    public async start(
+        shell: UpdateShell,
+        core: UpdateCore,
+        automatic: boolean,
+        installedBuild?: ShellUpdateSettings | null,
+    ): Promise<void> {
+        const settings = installedBuild === undefined ? await shell.updateSettings().catch(() => null) : installedBuild;
         shell.onUpdateProgress = (received, total): void => {
             this.current = this.current.progressed(received, total);
         };
