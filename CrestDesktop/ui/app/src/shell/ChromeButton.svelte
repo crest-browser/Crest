@@ -14,6 +14,7 @@
         label,
         onClick,
         disabled = false,
+        pressed,
         hasPopup,
         className,
         role = glyphs.compactControl,
@@ -25,6 +26,7 @@
         /** Hears the click with the button, for a menu that opens below it. */
         onClick?: (button: HTMLButtonElement, event: MouseEvent) => void;
         disabled?: boolean;
+        pressed?: boolean;
         hasPopup?: HTMLButtonAttributes["aria-haspopup"];
         className?: string;
         role?: typeof glyphs.toolbar;
@@ -38,6 +40,7 @@
     class={className ? `chrome-button ${className}` : "chrome-button"}
     aria-label={label}
     aria-haspopup={hasPopup}
+    aria-pressed={pressed}
     title={label}
     {disabled}
     onclick={(event) => onClick?.(event.currentTarget, event)}

@@ -2597,6 +2597,8 @@ extension DrawnFill {
 enum MenuChoice: Equatable, Sendable {
     case appMenuChoice(AppMenuChoice)
     case clearHistoryMenuChoice(ClearHistoryMenuChoice)
+    case developerInspectorChoice(DeveloperInspectorChoice)
+    case developerViewportChoice(DeveloperViewportChoice)
     case downloadDestinationChoice(DownloadDestinationChoice)
     case downloadMenuChoice(DownloadMenuChoice)
     case extensionMenuChoice(ExtensionMenuChoice)
@@ -2830,6 +2832,7 @@ enum PlatformAction: Sendable {
     case revealDownloadInFolder(RevealDownloadInFolder)
     case savePageAsWebArchive(SavePageAsWebArchive)
     case selectAllSidebarItems(SelectAllSidebarItems)
+    case selectDeveloperViewport(SelectDeveloperViewport)
     case shareHostPage(ShareHostPage)
     case showAbout(ShowAbout)
     case showArtworkCredits(ShowArtworkCredits)
@@ -2925,6 +2928,7 @@ protocol PlatformActionPerformer {
     func revealDownloadInFolder(_ value: RevealDownloadInFolder)
     func savePageAsWebArchive(_ value: SavePageAsWebArchive)
     func selectAllSidebarItems(_ value: SelectAllSidebarItems)
+    func selectDeveloperViewport(_ value: SelectDeveloperViewport)
     func shareHostPage(_ value: ShareHostPage)
     func showAbout(_ value: ShowAbout)
     func showArtworkCredits(_ value: ShowArtworkCredits)
@@ -3020,6 +3024,7 @@ extension PlatformAction {
         case .revealDownloadInFolder(let value): performer.revealDownloadInFolder(value)
         case .savePageAsWebArchive(let value): performer.savePageAsWebArchive(value)
         case .selectAllSidebarItems(let value): performer.selectAllSidebarItems(value)
+        case .selectDeveloperViewport(let value): performer.selectDeveloperViewport(value)
         case .shareHostPage(let value): performer.shareHostPage(value)
         case .showAbout(let value): performer.showAbout(value)
         case .showArtworkCredits(let value): performer.showArtworkCredits(value)
@@ -5824,6 +5829,18 @@ struct CurrentTabsOnly: Equatable, Sendable {
     }
 }
 
+struct CustomDeveloperViewport: Query, Equatable, Sendable {
+    typealias Answer = CustomDeveloperViewportReading
+
+    let width: String
+    let height: String
+    let available: DeveloperViewportSize
+}
+
+struct CustomDeveloperViewportReading: Equatable, Sendable {
+    let size: DeveloperViewportSize?
+}
+
 struct CustomFilterList: Equatable, Sendable, Identifiable {
     let id: UUID
     let url: String
@@ -5992,6 +6009,53 @@ struct DetachedSession: Query, Equatable, Sendable {
     typealias Answer = SessionState
 
     let seed: SessionState.Seed
+}
+
+struct DeveloperInspectorChoice: Equatable, Sendable {
+    let action: SiteControlAction
+}
+
+struct DeveloperToolbarReading: Equatable, Sendable {
+    let isAutomatic: Bool
+    let isVisible: Bool
+    let inspectorActions: [SiteControlAction]
+}
+
+struct DeveloperToolbarVisibility: Query, Equatable, Sendable {
+    typealias Answer = DeveloperToolbarReading
+
+    let automaticallyShows: Bool
+    let override: Bool?
+    let hasViewport: Bool
+    let scheme: String?
+    let host: String?
+}
+
+struct DeveloperToolsMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let context: CommandContext
+    let offersImageClipboard: Bool
+}
+
+struct DeveloperViewportChoice: Equatable, Sendable {
+    let pageID: UUID
+    let preset: DeveloperViewportPreset
+}
+
+struct DeveloperViewportMenu: Query, Equatable, Sendable {
+    typealias Answer = MenuAnswer
+
+    let pageID: UUID
+    let selected: DeveloperViewportPreset
+    let available: DeveloperViewportSize
+}
+
+struct DeveloperViewportSize: Equatable, Sendable {
+    static let maximum: Int = 8192
+
+    var width: Int
+    var height: Int
 }
 
 struct DevelopmentAddressVerdict: Equatable, Sendable {
@@ -11175,6 +11239,11 @@ struct SelectDefaultEngine: Intent, Equatable, Sendable {
     let engine: EngineKind?
 }
 
+struct SelectDeveloperViewport: Equatable, Sendable {
+    let pageID: UUID
+    let preset: DeveloperViewportPreset
+}
+
 struct SelectedRoot: Equatable, Sendable, Identifiable {
     let id: UUID
     let kind: SidebarRowKind
@@ -13677,6 +13746,7 @@ struct TintedSymbolMenuIcon: Equatable, Sendable {
 }
 
 struct ToggleDeveloperToolbar: Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ToggleImportSource: Intent, SetupFlowIntent, Equatable, Sendable {
@@ -24421,6 +24491,139 @@ struct DesignTypography: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `DeveloperViewportPreset`. A member's wire tag is its index in `all`.
+struct DeveloperViewportPreset: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var title: LocalizedStringResource { facts.title }
+    var symbol: String { facts.symbol }
+    var size: DeveloperViewportSize? { facts.size }
+    var editsSize: Bool { facts.editsSize }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        title: LocalizedStringResource,
+        symbol: String,
+        size: DeveloperViewportSize?,
+        editsSize: Bool
+    ) {
+        self.tag = tag
+        facts = Facts(name: name, title: title, symbol: symbol, size: size, editsSize: editsSize)
+    }
+
+    static let normal = DeveloperViewportPreset(
+        tag: 0,
+        name: "normal",
+        title: LocalizedStringResource("Normal — Preview Off"),
+        symbol: "rectangle",
+        size: nil,
+        editsSize: false
+    )
+    static let compactPhone = DeveloperViewportPreset(
+        tag: 1,
+        name: "compactPhone",
+        title: LocalizedStringResource("Compact Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 375, height: 667),
+        editsSize: false
+    )
+    static let phone = DeveloperViewportPreset(
+        tag: 2,
+        name: "phone",
+        title: LocalizedStringResource("Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 390, height: 844),
+        editsSize: false
+    )
+    static let largePhone = DeveloperViewportPreset(
+        tag: 3,
+        name: "largePhone",
+        title: LocalizedStringResource("Large Phone"),
+        symbol: "iphone",
+        size: DeveloperViewportSize(width: 430, height: 932),
+        editsSize: false
+    )
+    static let desktop = DeveloperViewportPreset(
+        tag: 4,
+        name: "desktop",
+        title: LocalizedStringResource("Desktop"),
+        symbol: "laptopcomputer",
+        size: DeveloperViewportSize(width: 1280, height: 800),
+        editsSize: false
+    )
+    static let wideDesktop = DeveloperViewportPreset(
+        tag: 5,
+        name: "wideDesktop",
+        title: LocalizedStringResource("Wide Desktop"),
+        symbol: "display",
+        size: DeveloperViewportSize(width: 1920, height: 1080),
+        editsSize: false
+    )
+    static let ultrawide = DeveloperViewportPreset(
+        tag: 6,
+        name: "ultrawide",
+        title: LocalizedStringResource("Ultrawide"),
+        symbol: "display",
+        size: DeveloperViewportSize(width: 2560, height: 1080),
+        editsSize: false
+    )
+    static let custom = DeveloperViewportPreset(
+        tag: 7,
+        name: "custom",
+        title: LocalizedStringResource("Custom"),
+        symbol: "ruler",
+        size: nil,
+        editsSize: true
+    )
+
+    static let all: [DeveloperViewportPreset] = [
+        normal,
+        compactPhone,
+        phone,
+        largePhone,
+        desktop,
+        wideDesktop,
+        ultrawide,
+        custom
+    ]
+
+    static func named(_ name: String?) -> DeveloperViewportPreset? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: DeveloperViewportPreset, rhs: DeveloperViewportPreset) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let title: LocalizedStringResource
+        let symbol: String
+        let size: DeveloperViewportSize?
+        let editsSize: Bool
+
+        init(
+            name: String,
+            title: LocalizedStringResource,
+            symbol: String,
+            size: DeveloperViewportSize?,
+            editsSize: Bool
+        ) {
+            self.name = name
+            self.title = title
+            self.symbol = symbol
+            self.size = size
+            self.editsSize = editsSize
+        }
+    }
+}
+
 /// The members of the core's `DevicePlatform`. A member's wire tag is its index in `all`.
 /// Core-only behavior, not emitted: `forcesSetup`, `signInScope`.
 struct DevicePlatform: Hashable, Sendable {
@@ -24660,8 +24863,8 @@ struct DevicePlatform: Hashable, Sendable {
         supportsMenuSelectionActions: true,
         supportsCompactHeaderActions: false,
         supportsDeveloperTools: true,
-        supportsDeveloperToolbar: false,
-        supportsPageCapture: false,
+        supportsDeveloperToolbar: true,
+        supportsPageCapture: true,
         supportsHardReload: true,
         supportsMultipleEngines: false,
         supportsHomeScreenShortcuts: false,
@@ -41749,7 +41952,7 @@ struct ShortcutCommand: Hashable, Sendable {
         isOptionAlternate: false,
         isReservedFromPages: false,
         defaultPreference: ShortcutPreference.useBoth,
-        actsOnPage: false,
+        actsOnPage: true,
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
@@ -44058,7 +44261,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.capturePage,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: false,
         showsOnlyWhenAvailable: false
     )
@@ -44415,7 +44618,7 @@ struct SiteControlAction: Hashable, Sendable {
         onWhileTabIs: nil,
         command: ShortcutCommand.toggleDeveloperToolbar,
         requiredCapability: nil,
-        platforms: [DevicePlatform.desktop],
+        platforms: [DevicePlatform.desktop, DevicePlatform.windows],
         keepsSiteControlsOpen: true,
         showsOnlyWhenAvailable: false
     )

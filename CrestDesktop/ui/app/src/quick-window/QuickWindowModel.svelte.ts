@@ -40,6 +40,8 @@ import { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+import { DeveloperCaptures } from "../shell/DeveloperTools/DeveloperCaptures";
+import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
 import { PageExports } from "../shell/PageExports";
@@ -304,6 +306,7 @@ export class QuickWindowModel {
             this.shareSources.respond(presentation);
             this.addressLoads.respond(presentation);
             this.still.respond(presentation);
+            DeveloperCaptures.shared.respond(presentation);
             PageExports.shared.respond(presentation);
         };
         if (!this.request.pageId) void this.openOwnPage();
@@ -422,9 +425,7 @@ export class QuickWindowModel {
                 isReaderModeActive: reader.isActive,
                 canFindAgain: false,
                 canSearchUtility: false,
-                hasDeveloperViewport: false,
-                isDeveloperModeEnabled: false,
-                canCapture: false,
+                ...DeveloperTools.of(this.session).facts(pageId),
                 canOpenNextExtension: false,
                 canAddToHomeScreen: false,
                 canHideToolbar: false,

@@ -160,6 +160,11 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.currentFrame;
     }
 
+    /** Whether this WebUI can put a PNG on the system clipboard. */
+    public get canCopyImage(): boolean {
+        return typeof ClipboardItem !== "undefined" && !!navigator.clipboard?.write;
+    }
+
     /**
      * Addresses this window opens in new tabs, as the private window opens
      * those Open Page in Private Window asks for while it is open. Any that
@@ -495,6 +500,13 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      */
     public copy(text: string): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.copy, text);
+    }
+
+    /** Writes PNG bytes to the system clipboard from the privileged WebUI. */
+    public async copyImage(image: Promise<Uint8Array>): Promise<void> {
+        const png = "image/png";
+        const blob = image.then((bytes) => new Blob([Uint8Array.from(bytes)], { type: png }));
+        await navigator.clipboard.write([new ClipboardItem({ [png]: blob })]);
     }
 
     /**

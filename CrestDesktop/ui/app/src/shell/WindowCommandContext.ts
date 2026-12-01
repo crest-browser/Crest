@@ -2,6 +2,7 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
+import { DeveloperTools } from "./DeveloperTools/DeveloperTools";
 import type { PageZoom } from "./PageZoom";
 import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
@@ -96,12 +97,7 @@ export class WindowCommandContext {
         this.sidebar.revealForSpaceShortcut();
     }
 
-    /**
-     * What only the window knows of the page `pageId` and of itself. Windows
-     * has no developer toolbar, Home Screen or collapsing toolbar, so
-     * those facts are always false; the page's engine can capture it, so the
-     * core may ask, and the window says it has not built capture yet.
-     */
+    /** What only the window knows of the page `pageId` and of itself. */
     private facts(pageId: string | null, readerPageId: string | null): CommandPageFacts {
         const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
@@ -113,9 +109,7 @@ export class WindowCommandContext {
             isReaderModeActive: reader.isActive,
             canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
             canSearchUtility: this.utilities.hasSearch,
-            hasDeveloperViewport: false,
-            isDeveloperModeEnabled: false,
-            canCapture: hasDocument,
+            ...DeveloperTools.of(this.session).facts(pageId),
             canOpenNextExtension: this.hasExtensions(),
             canAddToHomeScreen: false,
             canHideToolbar: false,

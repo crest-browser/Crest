@@ -8,6 +8,7 @@ import {
 } from "@crest/contracts";
 
 import { Downloads } from "../Downloads.svelte";
+import { DeveloperTools } from "../shell/DeveloperTools/DeveloperTools";
 import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
 import { PageZoom } from "../shell/PageZoom";
@@ -324,11 +325,15 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.window.session).toggle(action.pageId);
+    }
+
+    public selectDeveloperViewport(action: Actions.SelectDeveloperViewport): void {
+        DeveloperTools.of(this.window.session).selectViewport(action);
     }
 
     public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
+        DeveloperTools.of(this.window.session).toggleCapture(action.pageId);
     }
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {

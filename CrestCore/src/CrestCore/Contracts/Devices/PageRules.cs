@@ -46,6 +46,9 @@ internal sealed class PageRules {
     /// Whether an element picker opened from a context menu can reach only the main frame.
     internal bool RequiresMainFrameForElementPicker { get; }
 
+    /// Whether the inspector can open directly on its Network panel.
+    internal bool OpensInspectorNetworkPanel { get; }
+
     #endregion
 
     #region Constructors
@@ -60,7 +63,8 @@ internal sealed class PageRules {
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
         bool renewsCrashBudgetOnLoadFinish,
-        bool requiresMainFrameForElementPicker) {
+        bool requiresMainFrameForElementPicker,
+        bool opensInspectorNetworkPanel) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
@@ -70,6 +74,7 @@ internal sealed class PageRules {
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RenewsCrashBudgetOnLoadFinish = renewsCrashBudgetOnLoadFinish;
         RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
+        OpensInspectorNetworkPanel = opensInspectorNetworkPanel;
     }
 
     #endregion

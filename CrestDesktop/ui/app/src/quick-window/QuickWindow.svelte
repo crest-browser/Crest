@@ -6,6 +6,7 @@
     import { CommandPalette } from "../palette/CommandPalette";
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
+    import DeveloperPage from "../shell/DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "../shell/EmbeddedPage.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
@@ -117,8 +118,21 @@
         <WindowControls shell={model.shell} />
     </header>
     <div class="quick-page" bind:this={model.pageHost}>
-        {#if !model.failureReplacesPage}
-            <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+        {#if !model.failureReplacesPage && model.pageId}
+            {#key model.pageId}
+                <DeveloperPage
+                    {session}
+                    pageId={model.pageId}
+                    active={true}
+                    showsFailure={!!model.failure}
+                    commands={model}
+                    menus={model.menus}
+                >
+                    {#snippet surface()}
+                        <EmbeddedPage {session} pageId={model.pageId} passive={false} />
+                    {/snippet}
+                </DeveloperPage>
+            {/key}
         {/if}
         {#if model.still.image}
             <img class="quick-still" src={model.still.image.url} alt="" draggable={false} />

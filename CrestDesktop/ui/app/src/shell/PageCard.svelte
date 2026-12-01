@@ -4,8 +4,11 @@
     import type { Timing } from "../animation/MotionTypes";
     import type { Session } from "../Session";
     import type { PageStill } from "../spaces/PageStills";
+    import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
+    import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
+    import type { WindowCommandContext } from "./WindowCommandContext";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds
@@ -22,6 +25,9 @@
         passive = false,
         focused = true,
         transition,
+        menus,
+        commands,
+        showsFailure = false,
         children,
     }: {
         session: Session;
@@ -35,6 +41,9 @@
         focused?: boolean;
         /** How the card moves into a new place: the row's choice, or the window chrome's. */
         transition?: Timing;
+        menus?: CoreMenuPresenter;
+        commands?: WindowCommandContext;
+        showsFailure?: boolean;
         children?: Snippet;
     } = $props();
 
@@ -92,6 +101,10 @@
     {/each}
 {/snippet}
 
+{#snippet embedded()}
+    <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
+{/snippet}
+
 <main
     bind:this={model.card}
     tabindex="-1"
@@ -99,7 +112,21 @@
 >
     {#if model.usesEmbeddedSurface}
         {#if !model.waiting}
-            <EmbeddedPage {session} {pageId} passive={passive || !focused} asleep={!!model.still} />
+            {#if pageId && !startPage && menus && commands}
+                {#key pageId}
+                    <DeveloperPage
+                        {session}
+                        {pageId}
+                        active={!passive}
+                        {showsFailure}
+                        {menus}
+                        {commands}
+                        surface={embedded}
+                    />
+                {/key}
+            {:else}
+                {@render embedded()}
+            {/if}
         {/if}
     {:else}
         {#if !passive}

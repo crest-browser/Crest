@@ -280,13 +280,11 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public toggleDeveloperToolbar(action: Actions.ToggleDeveloperToolbar): void {
-        this.neverOffered(action);
-    }
+    public toggleDeveloperToolbar(_action: Actions.ToggleDeveloperToolbar): void {}
 
-    public togglePageCapture(action: Actions.TogglePageCapture): void {
-        this.neverOffered(action);
-    }
+    public selectDeveloperViewport(_action: Actions.SelectDeveloperViewport): void {}
+
+    public togglePageCapture(_action: Actions.TogglePageCapture): void {}
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
         this.neverOffered(action);

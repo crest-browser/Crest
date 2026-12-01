@@ -92,6 +92,7 @@ public sealed partial class BrowserContractsTests {
         AssertLayout([
             (SettingsSection.DefaultBrowser, [SettingsItem.DefaultBrowser]),
             (SettingsSection.Startup, [SettingsItem.StartupBehavior, SettingsItem.DefaultSpace]),
+            (SettingsSection.Developer, [SettingsItem.AutomaticallyShowsDeveloperToolbar]),
             (SettingsSection.Quitting, [SettingsItem.ConfirmsQuit])
         ], SettingsPage(device, SettingsDestination.General));
 

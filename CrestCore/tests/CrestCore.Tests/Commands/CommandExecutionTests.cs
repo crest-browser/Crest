@@ -13,6 +13,20 @@ namespace CrestCore.Tests;
 /// capability gating.
 public sealed partial class BrowserContractsTests {
     [Fact]
+    public void DeveloperToolbarRespectsThePageOverrideBeforeAutomaticModeAndViewport() {
+        var local = new DeveloperToolbarVisibility(AutomaticallyShows: true, Override: null, HasViewport: false,
+            Scheme: "http", Host: "127.0.0.1");
+        var shown = local.Read(DevicePlatform.Windows);
+        Assert.True(shown.IsAutomatic);
+        Assert.True(shown.IsVisible);
+        Assert.False((local with { Override = false, HasViewport = true }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.False((local with { AutomaticallyShows = false }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.True((local with { AutomaticallyShows = false, HasViewport = true }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.False((local with { Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
+        Assert.True((local with { Override = true, Host = "example.com" }).Read(DevicePlatform.Windows).IsVisible);
+    }
+
+    [Fact]
     public void HostedPageZoomStepsFromTheLiveFactorAndStopsAtTheLimit() {
         var context = new StandaloneContext(DateTimeOffset.UnixEpoch);
         double? Target(PageZoomStep step, double current) =>
@@ -332,21 +346,22 @@ public sealed partial class BrowserContractsTests {
         }
 
         IReadOnlyList<ShortcutCommand> windowsUngatedOnMac = [
-            ShortcutCommand.ToggleDeveloperToolbar, ShortcutCommand.CapturePage, ShortcutCommand.OpenNextExtension
+            ShortcutCommand.OpenNextExtension
         ];
         IReadOnlyList<SiteControlAction> windowsSiteActionsGated = [
-            SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine,
-            SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
+            SiteControlAction.AddToHomeScreen, SiteControlAction.OpenInOtherEngine
         ];
         // The page and file commands the Windows window performs, as the Mac does.
         IReadOnlyList<ShortcutCommand> builtOnWindows = [
             ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
             ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
-            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage
+            ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage, ShortcutCommand.ToggleDeveloperToolbar,
+            ShortcutCommand.CapturePage
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
-            SiteControlAction.Print, SiteControlAction.ShowQRCode, SiteControlAction.Share
+            SiteControlAction.Print, SiteControlAction.ShowQRCode, SiteControlAction.Share,
+            SiteControlAction.ShowDeveloperToolbar, SiteControlAction.CapturePage
         ];
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
@@ -380,6 +395,12 @@ public sealed partial class BrowserContractsTests {
             Assert.Contains(zoomChanges.OfType<SiteZoomChanged>(), changed => changed.Host == "example.com" && changed.Factor == 1.1);
             var inspectChanges = windowsApp.Send(new PerformCommand(ShortcutCommand.ShowWebInspector, ContextFor(window, pageId)));
             Assert.Equal([new ShowWebInspector(pageId)], PlatformActionsIn(inspectChanges));
+
+            var developerContext = ContextFor(window, pageId, pageFacts: new(HasDocument: true, CanCapture: true));
+            Assert.Equal([new ToggleDeveloperToolbar(pageId)], PlatformActionsIn(
+                windowsApp.Send(new PerformCommand(ShortcutCommand.ToggleDeveloperToolbar, developerContext))));
+            Assert.Equal([new TogglePageCapture(pageId)], PlatformActionsIn(
+                windowsApp.Send(new PerformCommand(ShortcutCommand.CapturePage, developerContext))));
 
             // Windows opens Quick and private windows as the Mac does: an empty Quick Window in the
             // shown Space, and the shown page's address in the private window.
