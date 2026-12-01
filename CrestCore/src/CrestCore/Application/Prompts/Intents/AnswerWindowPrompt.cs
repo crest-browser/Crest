@@ -26,7 +26,7 @@ public sealed record AnswerWindowPrompt(Guid WindowId, PromptIntent Answer) : In
     private bool CanAnswer(CrestApp app, PromptWindow window) {
         if (app.ClosePreparations.QuitPromptId == Answer.PromptId) return true;
         if (app.Prompts.WaitingPrompts.TryGetValue(Answer.PromptId, out var asked))
-            return asked.Owner is { } listedOwner && window.Lists(listedOwner);
+            return window.Lists(asked);
         var prompt = app.EngineDownloads.Prompt(Answer.PromptId);
         if (prompt.Download.Owner is not { } owner) return false;
         return prompt.Question.AsksForDestination && app.Device.Platform.Downloads.AnswersDestinationsAcrossSpaces

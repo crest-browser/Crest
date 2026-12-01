@@ -42,7 +42,8 @@ public sealed partial class ShortcutCommand {
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space) {
                 var clearId = run.NextId();
-                if (run.TryCommit(new ClearCurrentTabs(run.WorkspaceId, windowId, space.Id, clearId, KeepsShownTab: true)))
+                if (run.TryCommit(new ClearCurrentTabs(run.WorkspaceId, windowId, space.Id, clearId, KeepsShownTab: true))
+                    && !run.App.Device.Platform.Tabs.PreparesTabDismissal)
                     run.Request(new OfferClearUndo(space.Id, clearId));
             }
         });
@@ -214,7 +215,8 @@ public sealed partial class ShortcutCommand {
         perform: run => {
             if (run.WindowId is { } windowId && run.ShownSpace is { } space) {
                 var clearId = run.NextId();
-                if (run.TryCommit(new ClearCurrentTabs(run.WorkspaceId, windowId, space.Id, clearId, KeepsShownTab: false)))
+                if (run.TryCommit(new ClearCurrentTabs(run.WorkspaceId, windowId, space.Id, clearId, KeepsShownTab: false))
+                    && !run.App.Device.Platform.Tabs.PreparesTabDismissal)
                     run.Request(new OfferClearUndo(space.Id, clearId));
             }
         });

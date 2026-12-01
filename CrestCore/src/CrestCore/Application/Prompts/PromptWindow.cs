@@ -12,8 +12,8 @@ namespace CrestCore.Application;
 /// hosts it, as `Pages.IsShown` reads it. A question that belongs to the
 /// window, such as a download's or a review begun from Settings, is shown
 /// while the window shows its Space. Windows also lists its extension reviews
-/// across Spaces. A hidden question keeps waiting and is
-/// listed again when the window shows it.
+/// across Spaces and the question from a page that is preparing to close. Other
+/// hidden questions keep waiting and are listed again when the window shows them.
 internal sealed class PromptWindow {
     #region Variables
 
@@ -35,24 +35,30 @@ internal sealed class PromptWindow {
     /// The tabs of that Space the window's content shows.
     private readonly IReadOnlySet<Guid> onScreen;
 
+    /// The page the core is asking before closing, when this platform answers through a window.
+    private readonly Guid? preparingPage;
+
     #endregion
 
     #region Constructors
 
-    private PromptWindow(Device device, Pages pages, Guid id, Guid workspaceId, Guid shownSpaceId, IReadOnlySet<Guid> onScreen) {
+    private PromptWindow(Device device, Pages pages, Guid id, Guid workspaceId, Guid shownSpaceId, IReadOnlySet<Guid> onScreen,
+        Guid? preparingPage) {
         this.device = device;
         this.pages = pages;
         Id = id;
         this.workspaceId = workspaceId;
         this.shownSpaceId = shownSpaceId;
         this.onScreen = onScreen;
+        this.preparingPage = preparingPage;
     }
 
     /// The open window `windowId` names as `app` holds it now. Refused with
     /// `WindowNotOpen` for a window that is not open.
     public static PromptWindow Of(CrestApp app, Guid windowId) {
         var (workspace, space, tabs) = app.Device.OnScreen(windowId) ?? throw new Rejected(new WindowNotOpen(windowId));
-        return new(app.Device, app.Pages, windowId, workspace, space, tabs.ToHashSet());
+        var preparing = app.Device.Platform.Prompts.AnswersOnlyThroughWindows ? app.ClosePreparations.Underway?.Awaiting : null;
+        return new(app.Device, app.Pages, windowId, workspace, space, tabs.ToHashSet(), preparing);
     }
 
     #endregion
@@ -65,6 +71,11 @@ internal sealed class PromptWindow {
     public bool Lists(PromptOwner owner) =>
         Owns(owner) && (owner.IsExtensionReview && device.Platform.ExtensionReviews.ListsAcrossSpaces
             || (owner.PageId is { } pageId ? Shows(pageId) : owner.SpaceId == shownSpaceId));
+
+    /// A close preparation can ask in a page's own window while its tab is hidden.
+    public bool Lists(Prompts.Waiting prompt) =>
+        prompt.Owner is { } owner && (Lists(owner) || (prompt.AsksToLeavePage && preparingPage is { } pageId
+            && owner.PageId == pageId && pages.Hosted(pageId) is { } page && owner.StillHolds(page) && Owns(owner)));
 
     /// Whether the question belongs to this window in an accessible Space
     /// of its workspace.
