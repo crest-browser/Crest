@@ -14,6 +14,7 @@ public sealed class DesignGlyph {
     public static readonly DesignGlyph MenuAccessory = new("menuAccessory", 12, 600);
     public static readonly DesignGlyph RowClose = new("rowClose", 12, 400);
     public static readonly DesignGlyph TabStatusMark = new("tabStatusMark", 7, 800);
+
     /// The search glyph in the palette field.
     public static readonly DesignGlyph PaletteSearch = new(name: "paletteSearch", size: 19, weight: 500);
 
@@ -28,7 +29,6 @@ public sealed class DesignGlyph {
 
     /// The security glyph beside the address.
     public static readonly DesignGlyph AddressSecurity = new(name: "addressSecurity", size: 12, weight: 500);
-
 
     /// Favicon shown when a recent tab has no picture.
     public static readonly DesignGlyph RecentTabPlaceholder = new(name: "recentTabPlaceholder", size: 40, weight: 400);

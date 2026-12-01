@@ -90,7 +90,6 @@ public sealed class DesignOpacity {
     /// The inline completion's opacity at the highlight's peak.
     public static readonly DesignOpacity CompletionPeak = new(name: "completionPeak", alpha: 0.95);
 
-
     /// The wash behind the status symbol on a page failure.
     public static readonly DesignOpacity FailurePlate = new(name: "failurePlate", alpha: 0.12);
 

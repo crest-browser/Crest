@@ -560,8 +560,7 @@ export class QuickWindowModel {
         const claimed = offered && core.state.adoptedWindows.get(offered)?.shellWindowId === shellWindowId;
         const pageId = this.ownedPageId ?? (claimed ? offered : null);
         if (pageId) {
-            if (!this.promoted && !this.promoting)
-                await this.still.hold(pageId, this.pageHost).catch(() => undefined);
+            if (!this.promoted && !this.promoting) await this.still.hold(pageId, this.pageHost).catch(() => undefined);
             if (how.archives) {
                 try {
                     if (how.nativeReason?.asksPerson) {

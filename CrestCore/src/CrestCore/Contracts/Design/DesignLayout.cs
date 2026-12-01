@@ -79,7 +79,6 @@ public sealed class DesignLayout {
     /// The preferred width of the palette when it fits beside the address.
     public static readonly DesignLayout PaletteInlineWidth = new(name: "paletteInlineWidth", points: 440);
 
-
     /// Width of the Settings sidebar when Settings is a tab.
     public static readonly DesignLayout SettingsSidebarWidth = new(name: "settingsSidebarWidth", points: 224);
 
