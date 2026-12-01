@@ -32,6 +32,7 @@
     {@const qrLink = source.popover.qrLink}
     {@const nav = content.navigation}
     {@const page = model.page}
+    {@const link = model.pageLink}
     <div
         bind:this={model.element}
         class="site-control-panel"
@@ -73,7 +74,16 @@
                         onCopy={() => model.actions.copyLink(qrLink)}
                     />
                 </div>
-            {:else if page}
+            {:else if page && link}
+                {@const view = page.view({
+                    moreActions,
+                    connection,
+                    extensions: extensionsPage,
+                    blocking: blockingPage,
+                    permissions,
+                    siteData,
+                    downloads,
+                })}
                 <div class="site-control-content" transition:Presence.surface={model.subpagePresence}>
                     <div class="page-header">
                         <button
@@ -86,10 +96,10 @@
                             <SymbolIcon name="chevron.left" role={glyphs.compactControl} />
                         </button>
                         <div class="page-title">
-                            <h2>{model.pageTitle(page)}</h2>
-                            {#if page.host}<span class="site-control-host">{page.host}</span>{/if}
+                            <h2>{model.pageTitle(link)}</h2>
+                            {#if link.host}<span class="site-control-host">{link.host}</span>{/if}
                         </div>
-                        {#if model.canEditHere}
+                        {#if page.canEdit}
                             <button
                                 type="button"
                                 class="quiet-button edit"
@@ -100,90 +110,10 @@
                             </button>
                         {/if}
                     </div>
-                    {#if page.title === SiteControlLabel.moreActions}
-                        <SiteControlActionsPage {model} {content} />
+                    {#if page.scrolls}
+                        <div class="site-control-scroll">{@render view()}</div>
                     {:else}
-                        <div class="site-control-scroll">
-                            {#if page.title === SiteControlLabel.connection}
-                                {@const connection = content.connection}
-                                <div class="site-security">
-                                    <span class={["site-security-label", connection.tone?.name ?? "quiet"]}>
-                                        <SymbolIcon name={connection.symbol} role={glyphs.row} />
-                                        {connection.title}
-                                    </span>
-                                    {#if connection.originName}
-                                        <span class="site-security-origin">{connection.originName}</span>
-                                    {/if}
-                                    {#if connection.reviewTitle}
-                                        <SiteControlRow
-                                            title={connection.reviewTitle}
-                                            symbol="checkmark.seal"
-                                            onClick={() => model.actions.review()}
-                                        />
-                                    {/if}
-                                    {#if connection.detail}<span class="site-security-detail">
-                                            {connection.detail}
-                                        </span>{/if}
-                                </div>
-                            {/if}
-                            {#if page.title === SiteControlLabel.extensions}
-                                {@render extensions(true)}
-                            {/if}
-                            {#if page.title === SiteControlLabel.blocking && nav.blocking}
-                                {@render blocking()}
-                                {#each nav.blocking.actions as action (action.action)}
-                                    <SiteControlRow
-                                        title={action.title}
-                                        symbol={action.symbol}
-                                        inactive={!action.isAvailable}
-                                        onClick={() => model.actions.press(action, content.target)}
-                                    />
-                                {/each}
-                                <SiteControlRow
-                                    title={SiteControlLabel.blockingLevel.text}
-                                    symbol="shield"
-                                    value={nav.blocking.level}
-                                    onClick={() => model.actions.blockingSettings()}
-                                />
-                                {#if nav.space}<p class="detail">
-                                        {SiteControlLabel.blockingInSpace.text.replace("%@", nav.space.name)}
-                                    </p>{/if}
-                            {/if}
-                            {#if page.title === SiteControlLabel.permissions}
-                                <Permissions panel={model} rows={content.permissions} />
-                            {/if}
-                            {#if page.title === SiteControlLabel.siteData}
-                                {#each content.dataActions as row (row.request.category.name)}
-                                    <SiteControlRow
-                                        title={row.title}
-                                        symbol={row.symbol ?? "externaldrive"}
-                                        subtitle={row.subtitle?.text}
-                                        onClick={() => void model.actions.clear(row)}
-                                    />
-                                {/each}
-                            {/if}
-                            {#if page.title === SiteControlLabel.downloads}
-                                {#if nav.downloads.recent.length}
-                                    <h3 class="section-name">
-                                        {SiteControlLabel.inSpace.text.replace("%@", nav.downloads.spaceName)}
-                                    </h3>
-                                {/if}
-                                {#each nav.downloads.recent as download (download.id)}
-                                    <SiteControlRow
-                                        title={download.filename}
-                                        symbol={download.phase.symbol ?? "doc"}
-                                        subtitle={download.phase.title}
-                                        value={download.percentage === null ? null : `${download.percentage}%`}
-                                    />
-                                {/each}
-                                <SiteControlRow
-                                    title={SiteControlLabel.showAllDownloads.text}
-                                    symbol="arrow.down.circle"
-                                    onClick={() =>
-                                        model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
-                                />
-                            {/if}
-                        </div>
+                        {@render view()}
                     {/if}
                 </div>
             {:else}
@@ -370,6 +300,96 @@
             {/if}
         </div>
     </div>
+
+    {#snippet moreActions()}
+        <SiteControlActionsPage {model} {content} />
+    {/snippet}
+
+    {#snippet connection()}
+        {@const connection = content.connection}
+        <div class="site-security">
+            <span class={["site-security-label", connection.tone?.name ?? "quiet"]}>
+                <SymbolIcon name={connection.symbol} role={glyphs.row} />
+                {connection.title}
+            </span>
+            {#if connection.originName}
+                <span class="site-security-origin">{connection.originName}</span>
+            {/if}
+            {#if connection.reviewTitle}
+                <SiteControlRow
+                    title={connection.reviewTitle}
+                    symbol="checkmark.seal"
+                    onClick={() => model.actions.review()}
+                />
+            {/if}
+            {#if connection.detail}<span class="site-security-detail">
+                    {connection.detail}
+                </span>{/if}
+        </div>
+    {/snippet}
+
+    {#snippet extensionsPage()}
+        {@render extensions(true)}
+    {/snippet}
+
+    {#snippet blockingPage()}
+        {#if nav.blocking}
+            {@render blocking()}
+            {#each nav.blocking.actions as action (action.action)}
+                <SiteControlRow
+                    title={action.title}
+                    symbol={action.symbol}
+                    inactive={!action.isAvailable}
+                    onClick={() => model.actions.press(action, content.target)}
+                />
+            {/each}
+            <SiteControlRow
+                title={SiteControlLabel.blockingLevel.text}
+                symbol="shield"
+                value={nav.blocking.level}
+                onClick={() => model.actions.blockingSettings()}
+            />
+            {#if nav.space}<p class="detail">
+                    {SiteControlLabel.blockingInSpace.text.replace("%@", nav.space.name)}
+                </p>{/if}
+        {/if}
+    {/snippet}
+
+    {#snippet permissions()}
+        <Permissions panel={model} rows={content.permissions} />
+    {/snippet}
+
+    {#snippet siteData()}
+        {#each content.dataActions as row (row.request.category.name)}
+            <SiteControlRow
+                title={row.title}
+                symbol={row.symbol ?? "externaldrive"}
+                subtitle={row.subtitle?.text}
+                onClick={() => void model.actions.clear(row)}
+            />
+        {/each}
+    {/snippet}
+
+    {#snippet downloads()}
+        {#if nav.downloads.recent.length}
+            <h3 class="section-name">
+                {SiteControlLabel.inSpace.text.replace("%@", nav.downloads.spaceName)}
+            </h3>
+        {/if}
+        {#each nav.downloads.recent as download (download.id)}
+            <SiteControlRow
+                title={download.filename}
+                symbol={download.phase.symbol ?? "doc"}
+                subtitle={download.phase.title}
+                value={download.percentage === null ? null : `${download.percentage}%`}
+            />
+        {/each}
+        <SiteControlRow
+            title={SiteControlLabel.showAllDownloads.text}
+            symbol="arrow.down.circle"
+            onClick={() => model.actions.command(ShortcutCommand.showDownloads, content.target, true)}
+        />
+    {/snippet}
 
     {#snippet extensions(expanded: boolean)}
         <SiteExtensionsSection

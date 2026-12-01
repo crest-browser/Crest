@@ -32,6 +32,7 @@ import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SurfaceFocus } from "../SurfaceFocus";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlActionStrip } from "./SiteControlActionStrip.svelte";
+import { SiteControlPageView } from "./SiteControlPageView";
 import { SiteControlPanelActions } from "./SiteControlPanelActions";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
 
@@ -80,22 +81,19 @@ export class SiteControlPanelModel {
     public topOffset = $state<string>();
 
     public rootHeight = $state(0);
-    private pageLabel = $state.raw<SiteControlLabel | null>(null);
+    public page = $state.raw<SiteControlPageView | null>(null);
     private invoker = $state<string | null>(null);
     public editing = $state(false);
 
-    public get page(): SiteControlPageLink | null {
+    public get pageLink(): SiteControlPageLink | null {
         const nav = this.content?.navigation;
-        if (!nav || !this.pageLabel) return null;
+        const page = this.page;
+        if (!nav || !page) return null;
         return (
             [nav.connection, nav.extensions, nav.blocking?.link, ...nav.rootPages].find(
-                (link) => link?.title === this.pageLabel,
+                (link) => link?.title === page.label,
             ) ?? null
         );
-    }
-
-    public get canEditHere(): boolean {
-        return this.pageLabel === SiteControlLabel.moreActions;
     }
 
     public get editLabel(): string {
@@ -117,8 +115,10 @@ export class SiteControlPanelModel {
         return `${this.content?.target.documents}|${page.live.url ?? ""}|${page.live.title}`;
     }
 
+    private readonly showsQr = $derived.by(() => !!this.source.popover.qrLink);
+
     public get showsSubpage(): boolean {
-        return !!this.page || !!this.source.popover.qrLink;
+        return !!this.pageLink || this.showsQr;
     }
 
     public get pageHeight(): string | undefined {
@@ -170,7 +170,7 @@ export class SiteControlPanelModel {
         $effect(() => this.listen());
         $effect(() => () => this.strip.cancel());
         $effect(() => {
-            if (popover.qrLink) void this.focus("[data-site-back]");
+            if (this.showsQr) void this.focus("[data-site-back]");
         });
         $effect(() => {
             if (popover.waiting?.promptId) untrack(() => this.showWaitingRequest());
@@ -196,11 +196,13 @@ export class SiteControlPanelModel {
 
     /** Opens a page on the navigation spring, remembering the root control for Back. */
     public open(link: SiteControlPageLink, editing = false): void {
+        const page = SiteControlPageView.of(link.title);
+        if (!page) return;
         this.strip.cancel();
         this.strip.select(0);
         this.invoker = editing ? SiteControlLabel.editActions.name : link.title.name;
         this.editing = editing;
-        this.pageLabel = link.title;
+        this.page = page;
         void this.focus(editing ? "[data-site-slot]" : "[data-site-back]");
     }
 
@@ -256,7 +258,7 @@ export class SiteControlPanelModel {
     /** The editor opens from the root or from More Actions. */
     public editActions(): void {
         const link = this.content?.navigation.actionList.link;
-        if (link && this.pageLabel === link.title) {
+        if (link && this.page?.canEdit) {
             this.editing = true;
             void this.focus("[data-site-slot]");
             return;
@@ -272,7 +274,7 @@ export class SiteControlPanelModel {
             void this.focus("[data-site-slot]");
             return;
         }
-        this.pageLabel = null;
+        this.page = null;
         this.editing = false;
         void this.focus(this.invoker ? `[data-site-page="${this.invoker}"]` : "");
     }
@@ -294,7 +296,7 @@ export class SiteControlPanelModel {
         if (!this.showsSubpage) return;
         this.strip.cancel();
         this.source.popover.showControls();
-        this.pageLabel = null;
+        this.page = null;
         this.editing = false;
         void this.focus("");
     }
