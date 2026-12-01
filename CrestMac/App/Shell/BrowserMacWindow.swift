@@ -12,6 +12,8 @@ final class BrowserMacWindow: NSWindow {
     /// What the window's content does with a mouse's Back and Forward buttons
     /// and with swipes, while content that knows its pages is shown.
     weak var pointerNavigation: (any BrowserMacWindowPointerNavigation)?
+    /// The window kind's accessibility subrole, when it supplies one.
+    var reportedAccessibilitySubrole: NSAccessibility.Subrole?
     /// Whether the window's own latest undo, such as a clear of a Space's
     /// tabs, came after its focused page last took a key, so Edit › Undo takes
     /// it back before a page that keeps its own; see `BrowserMacWindowUndo`.
@@ -28,6 +30,12 @@ final class BrowserMacWindow: NSWindow {
     /// window answers its current frame, including any extension-driven move.
     var restoredFrame: NSRect {
         isZoomed || styleMask.contains(.fullScreen) ? frameBeforeZoom ?? frame : frame
+    }
+
+    // MARK: - Actions - Accessibility
+
+    override func accessibilitySubrole() -> NSAccessibility.Subrole? {
+        reportedAccessibilitySubrole ?? super.accessibilitySubrole()
     }
 
     // MARK: - Actions - Window state
