@@ -1305,6 +1305,7 @@ enum Rejection: Equatable, Error, Sendable {
     case tabAlreadyHasPage(TabAlreadyHasPage)
     case tabCannotBeTidied(TabCannotBeTidied)
     case tabLimitReached(TabLimitReached)
+    case tabWindowDropUnavailable(TabWindowDropUnavailable)
     case tidyTopicNeedsTwoTabs(TidyTopicNeedsTwoTabs)
     case transientAlreadyCompleted(TransientAlreadyCompleted)
     case translationRuleLimitReached(TranslationRuleLimitReached)
@@ -2192,6 +2193,11 @@ enum Rejection: Equatable, Error, Sendable {
     /// The `TabLimitReached` this rejection carries, or nil for another member.
     var tabLimitReached: TabLimitReached? {
         if case .tabLimitReached(let value) = self { value } else { nil }
+    }
+
+    /// The `TabWindowDropUnavailable` this rejection carries, or nil for another member.
+    var tabWindowDropUnavailable: TabWindowDropUnavailable? {
+        if case .tabWindowDropUnavailable(let value) = self { value } else { nil }
     }
 
     /// The `TidyTopicNeedsTwoTabs` this rejection carries, or nil for another member.
@@ -6560,6 +6566,16 @@ struct DropOnSpace: Intent, SessionIntent, SidebarDrop, Equatable, Sendable {
 
 struct DropStagedLink: Equatable, Sendable {
     let stagedLinkID: UUID
+}
+
+struct DropTabInWindow: Intent, Equatable, Sendable {
+    let workspaceID: UUID
+    let windowID: UUID
+    let spaceID: UUID
+    let profileID: UUID
+    let tabID: UUID
+    let destinationWindowID: UUID
+    let pageID: UUID?
 }
 
 struct DropTargetList: Equatable, Sendable {
@@ -12139,6 +12155,15 @@ struct ShortcutsChanged: CoreChange, Equatable, Sendable {
     let isCustomized: Bool
 }
 
+struct ShouldOpenLinkPull: Query, Equatable, Sendable {
+    typealias Answer = Bool
+
+    let x: Double
+    let y: Double
+    let velocityX: Double
+    let velocityY: Double
+}
+
 struct ShowAbout: Equatable, Sendable {
 }
 
@@ -13727,6 +13752,10 @@ struct TabToSpaceChoice: Equatable, Sendable {
     let spaceID: UUID
     let tabID: UUID
     let destinationSpaceID: UUID
+}
+
+struct TabWindowDropUnavailable: Equatable, Sendable {
+    let tabID: UUID
 }
 
 struct TabsChanged: CoreChange, Equatable, Sendable {

@@ -403,7 +403,7 @@ public sealed class DevicePlatform {
             keepsSplitProportions: true,
             preparesTabDismissal: true),
         peek: new PeekRules(
-            supportsDraggingLinks: false,
+            supportsDraggingLinks: true,
             supportsBackgroundDimming: true,
             supportsSizing: true,
             supportsSample: true),

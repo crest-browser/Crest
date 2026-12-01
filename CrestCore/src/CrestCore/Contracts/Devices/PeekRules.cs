@@ -5,7 +5,7 @@ internal sealed class PeekRules {
     #region Variables
 
     /// Whether dragging a link out of a page can open it in Peek, which a
-    /// person turns on or off. A pointer gesture the Mac alone has built. The
+    /// person turns on or off on devices that support the gesture. The
     /// core's own rule, which no platform reads.
     internal bool SupportsDraggingLinks { get; }
 

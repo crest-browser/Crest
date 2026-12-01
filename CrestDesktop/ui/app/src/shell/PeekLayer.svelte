@@ -43,8 +43,9 @@
 <div
     class="peek-layer"
     class:hidden={props.hidden || model.unpicturedHandoff}
-    inert={props.hidden}
-    aria-hidden={props.hidden || undefined}
+    class:pulling={model.isPulling}
+    inert={props.hidden || model.isPulling}
+    aria-hidden={props.hidden || model.isPulling || undefined}
 >
     <div
         class="peek-scrim"
@@ -56,9 +57,9 @@
         bind:this={model.stack}
         class="peek-stack"
         role="dialog"
-        aria-modal={!props.hidden || undefined}
+        aria-modal={(!props.hidden && !model.isPulling) || undefined}
         tabindex="-1"
-        {@attach !props.hidden ? SurfaceFocus.hold(true, ".peek-close") : undefined}
+        {@attach !props.hidden && !model.isPulling ? SurfaceFocus.hold(true, ".peek-close") : undefined}
         aria-label={model.sourceLabel}
         onkeydown={(event) => model.keyDown(event)}
         style:--peek-share={model.share}

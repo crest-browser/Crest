@@ -58,6 +58,8 @@
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/crest_link_pull.h"
+#include "content/public/common/drop_data.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/host_zoom_map.h"
@@ -80,6 +82,7 @@
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
 #include "ui/events/keycodes/keyboard_codes.h"
+#include "ui/views/controls/webview/webview.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 #include "url/origin.h"
@@ -689,6 +692,25 @@ void DesktopHost::Start(Browser* bootstrap) {
   content::WebUIConfigMap::GetInstance().AddWebUIConfig(std::make_unique<CrestDesktopUIConfig>());
   auto& binding = EngineBinding::Get();
   binding.SetShell(this);
+  content::SetCrestLinkPull(+[](content::WebContents* contents, const content::DropData& data,
+                                const gfx::Point& location) {
+    // Preserve native drags with file, image, selection or custom data.
+    if (!contents || data.url_infos.size() != 1 || !data.url_infos[0].url.SchemeIsHTTPOrHTTPS() ||
+        data.url_infos[0].url.spec().size() > 8192 || data.download_metadata ||
+        !data.filenames.empty() || !data.file_system_files.empty() ||
+        !data.file_contents.empty() || data.file_contents_source_url.is_valid() ||
+        std::ranges::any_of(data.custom_data, [](const auto& entry) {
+          return entry.first != u"chromium/x-drag-id";
+        }) || !data.text || *data.text != base::UTF8ToUTF16(data.url_infos[0].url.spec())) {
+      return false;
+    }
+    auto* focused = contents->GetFocusedFrame();
+    if (!focused || !focused->GetView() || !focused->GetView()->GetSelectedText().empty())
+      return false;
+    auto* frame = DesktopHost::Get().FrameShowing(contents);
+    auto* page = EngineBinding::Get().PageFor(contents);
+    return frame && page && frame->BeginLinkPull(*page, data.url_infos[0].url, location);
+  });
   crest_engine_pages_t pages = binding.Pages();
   pages.present_to(pages.context, &DesktopHost::Present, this);
 #if BUILDFLAG(IS_WIN)
@@ -729,6 +751,47 @@ DesktopFrame* DesktopHost::OpenBlankWindow(std::string space,
       /*launches=*/false);
   frame->SetBorrowedSpace(std::move(space), std::move(profile));
   return AddFrame(std::move(frame), /*activates=*/true);
+}
+
+// A captured sidebar pointer stays relative to its interface on release.
+std::optional<DesktopFrame*> DesktopHost::LocateTabDrop(DesktopFrame& source,
+                                                        gfx::Point point) const {
+  const auto origin = source.web_view()->GetBoundsInScreen().origin();
+  point.Offset(origin.x(), origin.y());
+  if (source.widget()->GetWindowBoundsInScreen().Contains(point)) return std::nullopt;
+  const auto hit = display::Screen::Get()->GetWindowAtScreenPoint(point);
+  if (!hit) return nullptr;
+  auto* widget = views::Widget::GetTopLevelWidgetForNativeView(hit);
+  for (const auto& frame : frames_) {
+    if (frame->widget() == widget && frame.get() != &source && !frame->finishing() &&
+        frame->kind() != WindowKind::kQuick && !frame->widget()->IsMinimized()) {
+      return frame.get();
+    }
+  }
+  return std::nullopt;
+}
+
+DesktopFrame* DesktopHost::OpenTabDropWindow(DesktopFrame& source, std::string space,
+                                             std::string profile, gfx::Point point,
+                                             gfx::Point anchor) {
+  auto location = LocateTabDrop(source, point);
+  if (!location || *location || source.kind() == WindowKind::kPrivate ||
+      source.kind() == WindowKind::kQuick) {
+    return nullptr;
+  }
+  const auto origin = source.web_view()->GetBoundsInScreen().origin();
+  point.Offset(origin.x(), origin.y());
+  const gfx::Rect work_area =
+      display::Screen::Get()->GetDisplayNearestPoint(point).work_area();
+  gfx::Rect bounds(point - gfx::Vector2d(anchor.x(), anchor.y()),
+                   DesktopFrame::SizeFor(WindowKind::kBlank));
+  bounds.AdjustToFit(work_area);
+  auto frame = std::make_unique<DesktopFrame>(
+      NewWindowName(), interface_profile_.get(), WindowKind::kBlank,
+      /*launches=*/false, bounds);
+  frame->SetBorrowedSpace(std::move(space), std::move(profile));
+  frame->set_tab_drop_source(source.window());
+  return AddFrame(std::move(frame), /*activates=*/false);
 }
 
 DesktopFrame* DesktopHost::OpenPrivateWindow(std::optional<std::string> url) {
@@ -804,6 +867,11 @@ DesktopFrame* DesktopHost::FrameForContents(const content::WebContents* contents
     if (frame->interface_contents() == contents) return frame.get();
   }
   return nullptr;
+}
+
+void DesktopHost::ShowLinkPull(DesktopFrame* frame, base::DictValue report) {
+  if (auto* bridge = BridgeFor(frame); bridge && bridge->IsJavascriptAllowed())
+    bridge->LinkPull(std::move(report));
 }
 
 DesktopFrame* DesktopHost::FrameShowing(content::WebContents* contents) const {

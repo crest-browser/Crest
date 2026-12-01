@@ -5,6 +5,18 @@
       "category": "improved",
       "message": "Videos can keep playing in Picture in Picture when you switch tabs on Windows.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-tab-window-drag",
+      "category": "improved",
+      "message": "Drag a tab out of the sidebar to open it in its own window or drop it into another Crest window.",
+      "platforms": ["windows"]
+    },
+    {
+      "id": "windows-drag-links-to-peek",
+      "category": "improved",
+      "message": "Pull a link away from its place on the page to open it in Peek.",
+      "platforms": ["windows"]
     }
   ]
 }

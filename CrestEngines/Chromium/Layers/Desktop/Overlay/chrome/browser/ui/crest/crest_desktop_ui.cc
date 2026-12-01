@@ -1586,6 +1586,46 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         return {CREST_INVALID_ARGUMENT, {}};
       }
       host.OpenBlankWindow(space, profile);
+    } else if (frame && (action == "locateTabDrop" || action == "openTabDrop")) {
+      const bool opens = action == "openTabDrop";
+      const size_t point_index = opens ? 5 : 3;
+      const auto read_point = [&arguments](size_t index) -> std::optional<gfx::Point> {
+        int x, y;
+        if (!base::StringToInt(StringAt(arguments, index), &x) ||
+            !base::StringToInt(StringAt(arguments, index + 1), &y) ||
+            x < -65536 || x > 65536 || y < -65536 || y > 65536) {
+          return std::nullopt;
+        }
+        return gfx::Point(x, y);
+      };
+      const auto point = read_point(point_index);
+      if (!point || frame->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      DesktopFrame* target = nullptr;
+      if (opens) {
+        const auto anchor = read_point(point_index + 2);
+        const std::string space = StringAt(arguments, 3);
+        const std::string profile = StringAt(arguments, 4);
+        if (!anchor || !base::Uuid::ParseCaseInsensitive(space).is_valid() ||
+            !base::Uuid::ParseCaseInsensitive(profile).is_valid()) {
+          return {CREST_INVALID_ARGUMENT, {}};
+        }
+        target = host.OpenTabDropWindow(*frame, space, profile, *point, *anchor);
+        if (!target) return {CREST_INVALID_ARGUMENT, {}};
+      } else {
+        auto location = host.LocateTabDrop(*frame, *point);
+        if (!location) return {CREST_INVALID_ARGUMENT, {}};
+        target = *location;
+      }
+      base::DictValue answer;
+      if (target) answer.Set("window", target->window());
+      return Text(base::WriteJson(answer).value_or("{}"));
+    } else if (frame && action == "linkPullPreference") {
+      frame->SetLinkPullPreference(StringAt(arguments, 3) == "true");
+    } else if (frame && action == "discardTabDrop") {
+      auto* target = host.FrameFor(saved);
+      if (!target || target->tab_drop_source() != frame->window())
+        return {CREST_INVALID_ARGUMENT, {}};
+      target->Finish();
     } else if (action == "private") {
       const std::string url = StringAt(arguments, 3);
       host.OpenPrivateWindow(url.empty() ? std::nullopt : std::make_optional(url));
@@ -1604,6 +1644,7 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       // With no explicit target, bring this live interface's own frame forward.
       DesktopFrame* target = saved.empty() ? frame : host.FrameFor(saved);
       if (!target || target->finishing()) return {CREST_INVALID_ARGUMENT, {}};
+      target->set_tab_drop_source({});
       host.BringForward(target);
     } else if (frame && action == "minimize") {
       frame->widget()->Minimize();
@@ -1719,6 +1760,10 @@ void DesktopBridge::Presentation(const std::vector<uint8_t>& presentation,
         .Set("width", link_bounds->width()).Set("height", link_bounds->height()));
   }
   CallJavascriptFunction("crestEnginePresentation", base::Value(base::Base64Encode(presentation)), bounds);
+}
+
+void DesktopBridge::LinkPull(base::DictValue report) {
+  CallJavascriptFunction("crestLinkPull", base::Value(std::move(report)));
 }
 
 void DesktopBridge::PageZoomChanged(const std::string& page, double factor) {

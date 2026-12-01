@@ -279,11 +279,25 @@ export interface ShellLoginOffer {
 }
 
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */
+export interface ShellLinkPull {
+    readonly pageId: string;
+    readonly url: string;
+    readonly originX: number;
+    readonly originY: number;
+    readonly x: number;
+    readonly y: number;
+    readonly time: number;
+    readonly began: boolean;
+    readonly released: boolean;
+    readonly cancelled: boolean;
+}
+
 export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
+    crestLinkPull?: (report: ShellLinkPull) => void;
     crestLoginOffer?: (page: string, zoom: number, offer: string) => void;
     crestLoginKey?: (action: string) => void;
     crestUnavailable?: (feature: number) => void;

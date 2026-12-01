@@ -1064,3 +1064,43 @@
    context_menu_ = std::move(menu);
    if (!context_menu_) {
      return;
+--- a/content/browser/web_contents/web_contents_view_aura.cc
++++ b/content/browser/web_contents/web_contents_view_aura.cc
+@@ -44,6 +44,7 @@
+ #include "content/public/browser/browser_context.h"
+ #include "content/public/browser/child_process_host.h"
+ #include "content/public/browser/content_browser_client.h"
++#include "content/public/browser/crest_link_pull.h"
+ #include "content/public/browser/navigation_handle.h"
+ #include "content/public/browser/overscroll_configuration.h"
+ #include "content/public/browser/render_view_host.h"
+@@ -94,6 +95,14 @@
+ 
+ namespace content {
+ 
++namespace {
++CrestLinkPull crest_link_pull = nullptr;
++}  // namespace
++
++void SetCrestLinkPull(CrestLinkPull callback) {
++  crest_link_pull = callback;
++}
++
+ std::unique_ptr<WebContentsView> CreateWebContentsView(
+     WebContentsImpl* web_contents,
+     std::unique_ptr<WebContentsViewDelegate> delegate,
+@@ -1332,6 +1341,14 @@
+     if (!content_native_view->GetBoundsInScreen().Contains(trusted_location) ||
+         !content_native_view->IsVisible()) {
+       EndDrag(std::move(source_rwh_weak_ptr), result_op);
++      return;
++    }
++    // A host can keep a trusted link pull inside its own window.
++    if (event_info.source == ui::mojom::DragEventSource::kMouse &&
++        crest_link_pull &&
++        crest_link_pull(WebContents::FromRenderFrameHost(&source_rfh),
++                        drop_data, trusted_location)) {
++      EndDrag(std::move(source_rwh_weak_ptr), DragOperation::kNone);
+       return;
+     }
+     base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;

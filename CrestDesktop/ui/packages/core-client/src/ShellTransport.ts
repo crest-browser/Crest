@@ -17,6 +17,7 @@ import type {
     ShellFrame,
     ShellHello,
     ShellLinkBounds,
+    ShellLinkPull,
     ShellLoginOffer,
     ShellPasswordFilter,
     ShellPasswordList,
@@ -70,6 +71,10 @@ interface FullScreenPayload {
     readonly fullscreen?: boolean;
 }
 
+interface WindowLocation {
+    readonly window?: string;
+}
+
 interface QuickWindowPayload {
     readonly window?: string;
 }
@@ -120,6 +125,8 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public onPresentation?: (presentation: Uint8Array, linkBounds: ShellLinkBounds | null) => void;
 
     /** A page's engine reports the factor it shows. */
+    public onLinkPull?: (report: ShellLinkPull) => void;
+
     public onPageZoom?: (pageId: string, factor: number) => void;
 
     /** A Chromium feature Crest does not offer yet, identified by its `UnavailableFeature` index. */
@@ -750,6 +757,45 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
     }
 
+    public async setLinkPullPreference(enabled: boolean): Promise<void> {
+        await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.linkPullPreference.name, String(enabled));
+    }
+
+    /** Resolves a captured pointer release against native windows. An empty answer is outside Crest. */
+    public async locateTabDrop(x: number, y: number): Promise<WindowLocation | null> {
+        const reply = await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.locateTabDrop.name,
+            String(Math.round(x)),
+            String(Math.round(y)),
+        ]);
+        return ReplyStatus.from(reply.status).isOk ? this.channel.decodeJson<WindowLocation>(reply.bytes) : null;
+    }
+
+    /** Opens the receiving frame at the recorded drop while the core transfers the tab. */
+    public async openTabDropWindow(
+        spaceId: string,
+        profileId: string,
+        x: number,
+        y: number,
+        anchorX: number,
+        anchorY: number,
+    ): Promise<string | null> {
+        const reply = await this.channel.callMany(ShellRequest.window, [
+            ShellWindowCommand.openTabDrop.name,
+            spaceId,
+            profileId,
+            ...[x, y, anchorX, anchorY].map((value) => String(Math.round(value))),
+        ]);
+        return ReplyStatus.from(reply.status).isOk
+            ? (this.channel.decodeJson<WindowLocation>(reply.bytes).window ?? null)
+            : null;
+    }
+
+    /** Closes a receiving frame whose transfer the core refused. */
+    public discardTabDropWindow(windowId: string): Promise<CoreReply> {
+        return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.discardTabDrop.name, windowId);
+    }
+
     /**
      * Brings the one private window forward, or opens it, and has it open
      * `url` in a new tab when one is given, as the Mac's Open Page in Private
@@ -932,6 +978,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     }
 
     /** Forwards the page's reported engine zoom. */
+    public deliverLinkPull(report: ShellLinkPull): void {
+        this.onLinkPull?.(report);
+    }
+
     public deliverPageZoom(pageId: string, factor: number): void {
         this.onPageZoom?.(pageId, factor);
     }

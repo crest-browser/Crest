@@ -129,6 +129,10 @@ export class PeekLayerModel {
     /** The bar's CSS tint, when the Space has one. */
     public readonly barTint: string | undefined;
 
+    public get isPulling(): boolean {
+        return this.layer.peek.pull?.dragging ?? false;
+    }
+
     public get isPromoting(): boolean {
         return this.layer.exit?.isPromoting ?? false;
     }
@@ -225,11 +229,14 @@ export class PeekLayerModel {
         });
         $effect(() => this.findSurface());
         $effect(() => {
+            if (this.stack) this.motion.followPull(this.stack);
+        });
+        $effect(() => {
             if (this.content && !this.layer.hidden)
                 return this.layer.session.guests?.holdEscape(this.pageId, () => this.layer.onEscape());
         });
         $effect(() => {
-            if (this.layer.hidden) return;
+            if (this.layer.hidden || this.isPulling) return;
             const focus = this.isPromoting ? this.stack : this.content ? this.element : undefined;
             focus?.focus({ preventScroll: true });
         });

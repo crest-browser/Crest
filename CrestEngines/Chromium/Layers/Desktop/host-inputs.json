@@ -139,6 +139,10 @@
     "after": "8c30f066993f5daf7d9f2f0cf372bc68a0f6e3b3ce970eae6e781decf790e240",
     "before": "bb7fa9910817e9a3e3043780b5d9b8af3296dbbf1a7c59305520bab271b0683e"
   },
+  "content/browser/web_contents/web_contents_view_aura.cc": {
+    "after": "03f5c38c3232f2028ce99fb737399b1c3f22781d315d18277b5eed2a32f4ab72",
+    "before": "6e0191bd38fd69440d3065f93e10eded8d67720ac7c9f4495cb7bdb1cef695f9"
+  },
   "content/public/browser/surface_embed_connector.h": {
     "after": "1ff52929a81a4d2fd69e9066cec2fac66ebbbd253f0222e1c3a37ba376f90745",
     "before": "cdfed6ba6e4631282987ac11bd49efc41e4f7744f78bda038697afab581057ec"

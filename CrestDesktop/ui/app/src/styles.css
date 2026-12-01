@@ -801,6 +801,15 @@ button {
     --peek-glass-edge: light-dark(var(--crest-material-glass-edge-light), var(--crest-material-glass-edge-dark));
 }
 
+.peek-layer.pulling {
+    pointer-events: none;
+}
+
+.peek-layer.pulling .peek-scrim {
+    pointer-events: none;
+    opacity: 0;
+}
+
 .peek-layer.hidden {
     visibility: hidden;
 }

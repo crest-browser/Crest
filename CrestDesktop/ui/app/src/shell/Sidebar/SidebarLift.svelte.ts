@@ -30,6 +30,7 @@ import type { SidebarLiftAim } from "./SidebarLiftAim";
 import { SidebarLiftCopies } from "./SidebarLiftCopies";
 import { SidebarLiftGeometry, type SidebarLiftScope } from "./SidebarLiftGeometry";
 import type { WindowSidebar } from "./WindowSidebar.svelte";
+import { WindowTabDrop } from "./WindowTabDrop";
 
 // #region Types
 
@@ -78,6 +79,7 @@ interface LiftSource {
 
 interface LiftPress {
     readonly spaceId: string;
+    readonly profileId: string;
     readonly item: LiftItem;
     readonly source: LiftSource;
     readonly outline: SidebarOutline;
@@ -229,7 +231,14 @@ export class SidebarLift {
         const { currentTarget: element, pointerId } = event;
         const start = { x: event.clientX, y: event.clientY };
         const own = ++this.gesture;
-        this.pressScope = { spaceId, item, source, outline: space.sidebar, shownTabId: this.sidebar.shownTabId };
+        this.pressScope = {
+            spaceId,
+            profileId: space.profileId,
+            item,
+            source,
+            outline: space.sidebar,
+            shownTabId: this.sidebar.shownTabId,
+        };
         this.scope = {
             sidebar: element.closest<HTMLElement>(".sidebar"),
             practice: element.closest<HTMLElement>("[data-practice-window]"),
@@ -319,8 +328,21 @@ export class SidebarLift {
             if (released.pointerId !== pointerId || this.released) return;
             const now = this.current;
             const { clientX: x, clientY: y } = released;
-            if (!now || x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+            if (!now) {
                 cancel();
+                return;
+            }
+            if (x < 0 || x >= innerWidth || y < 0 || y >= innerHeight) {
+                const press = this.pressScope;
+                const canDrop = press && this.sourceIsPresent();
+                cancel();
+                if (canDrop)
+                    void new WindowTabDrop(this.session).place(press.item, press.spaceId, press.profileId, {
+                        x,
+                        y,
+                        anchorX: start.x,
+                        anchorY: start.y,
+                    });
                 return;
             }
             try {

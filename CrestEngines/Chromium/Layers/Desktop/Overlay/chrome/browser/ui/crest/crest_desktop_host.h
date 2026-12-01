@@ -162,6 +162,9 @@ class DesktopHost : public EngineBinding::Shell {
   // in a new tab when one is given, as the Mac's openPrivateWindow and
   // openInPrivateWindow do.
   DesktopFrame* OpenBlankWindow(std::string space, std::string profile);
+  std::optional<DesktopFrame*> LocateTabDrop(DesktopFrame& source, gfx::Point point) const;
+  DesktopFrame* OpenTabDropWindow(DesktopFrame& source, std::string space, std::string profile,
+                                  gfx::Point point, gfx::Point anchor);
   DesktopFrame* OpenPrivateWindow(std::optional<std::string> url);
   // Opens a Quick Window for `request`, the interface's own description of
   // what it shows, which the window's interface reads back from `hello`. It
@@ -176,6 +179,7 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* FrameForContents(const content::WebContents* contents) const;
   // The frame that is actually embedding a live engine page.
   DesktopFrame* FrameShowing(content::WebContents* contents) const;
+  void ShowLinkPull(DesktopFrame* frame, base::DictValue report);
   DesktopFrame* FrameForPageFullscreen(const Browser* browser) const;
   // The window in use, of any kind: the one most recently active, else the
   // first opened.

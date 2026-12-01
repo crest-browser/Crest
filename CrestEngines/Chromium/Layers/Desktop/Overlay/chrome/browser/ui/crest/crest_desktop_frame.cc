@@ -13,6 +13,7 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/crest/crest_desktop_host.h"
 #include "chrome/browser/ui/crest/crest_desktop_ui.h"
+#include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "content/public/browser/keyboard_event_processing_result.h"
 #include "content/public/browser/navigation_controller.h"
@@ -20,10 +21,12 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/mojom/page/draggable_region.mojom.h"
 #include "third_party/skia/include/core/SkRegion.h"
+#include "ui/aura/window.h"
 #include "ui/base/hit_test.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/event.h"
 #include "ui/events/event_constants.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/draggable_region.h"
@@ -282,6 +285,90 @@ DesktopFrame::DesktopFrame(std::string window,
   Observe(contents);
   web_view->LoadInitialURL(InterfaceURL(window_, kind_));
   web_view_ = widget_->SetClientContentsView(std::move(web_view));
+  widget_->GetNativeWindow()->AddPreTargetHandler(this);
+}
+
+bool DesktopFrame::BeginLinkPull(EnginePage& page, const GURL& url,
+                                 const gfx::Point& screen_point) {
+  if (!active_ || !pulls_links_ || !link_press_ || link_pull_ ||
+      kind_ == WindowKind::kQuick || finishing_) return false;
+  auto press = std::exchange(link_press_, std::nullopt);
+  if ((press->flags & (ui::EF_CONTROL_DOWN | ui::EF_COMMAND_DOWN)) ||
+      *pulls_links_ == !!(press->flags & ui::EF_ALT_DOWN)) return false;
+  const auto origin = web_view_->GetBoundsInScreen().origin();
+  auto* contents = page.web_contents();
+  const gfx::Point pressed = origin + (press->origin - gfx::Point());
+  if (!contents || !contents->GetContainerBounds().Contains(pressed)) return false;
+  link_pull_.emplace(contents->GetWeakPtr(), page.key(), url.spec(), press->origin,
+                     base::TimeTicks::Now(), page.navigation_generation());
+  ReportLinkPull(gfx::Point() + (screen_point - origin), false, false, true);
+  return true;
+}
+
+void DesktopFrame::ReportLinkPull(const gfx::Point& point, bool released,
+                                  bool cancelled, bool began) {
+  if (!link_pull_) return;
+  const auto& pull = *link_pull_;
+  auto& host = DesktopHost::Get();
+  auto* contents = pull.contents.get();
+  auto* page = contents ? EngineBinding::Get().PageFor(contents) : nullptr;
+  cancelled = cancelled || !page || page->navigation_generation() != pull.navigation ||
+              host.FrameShowing(contents) != this;
+  host.ShowLinkPull(this, base::DictValue()
+      .Set("pageId", pull.page)
+      .Set("url", pull.url)
+      .Set("originX", pull.origin.x())
+      .Set("originY", pull.origin.y())
+      .Set("x", point.x())
+      .Set("y", point.y())
+      .Set("time", (base::TimeTicks::Now() - pull.started).InMillisecondsF())
+      .Set("began", began)
+      .Set("released", released)
+      .Set("cancelled", cancelled));
+  if (released || cancelled) link_pull_.reset();
+}
+
+void DesktopFrame::CancelLinkPull() {
+  link_press_.reset();
+  if (!link_pull_) return;
+  ReportLinkPull(link_pull_->origin, false, true);
+  link_pull_.reset();
+}
+
+void DesktopFrame::OnMouseEvent(ui::MouseEvent* event) {
+  if (event->type() == ui::EventType::kMouseCaptureChanged) {
+    CancelLinkPull();
+    return;
+  }
+  auto* target = static_cast<aura::Window*>(event->target());
+  if (!target) return;
+  gfx::Point point(event->location());
+  const auto window_bounds = web_view_->GetBoundsInScreen();
+  const auto target_origin = target->GetBoundsInScreen().origin();
+  point.Offset(target_origin.x() - window_bounds.x(), target_origin.y() - window_bounds.y());
+  if (event->type() == ui::EventType::kMousePressed) {
+    CancelLinkPull();
+    if (event->changed_button_flags() == ui::EF_LEFT_MOUSE_BUTTON)
+      link_press_.emplace(point, event->flags());
+  }
+  if (event->type() == ui::EventType::kMouseReleased &&
+      (event->changed_button_flags() & ui::EF_LEFT_MOUSE_BUTTON)) {
+    link_press_.reset();
+    ReportLinkPull(point, true, !gfx::Rect(window_bounds.size()).Contains(point));
+  }
+  if (event->type() == ui::EventType::kMouseDragged && event->IsLeftMouseButton()) {
+    ReportLinkPull(point, false, false);
+  }
+  if (event->type() == ui::EventType::kMouseMoved && !event->IsLeftMouseButton()) {
+    CancelLinkPull();
+  }
+}
+
+void DesktopFrame::OnKeyEvent(ui::KeyEvent* event) {
+  if (link_pull_ && event->type() == ui::EventType::kKeyPressed && event->key_code() == ui::VKEY_ESCAPE) {
+    CancelLinkPull();
+    event->SetHandled();
+  }
 }
 
 void DesktopFrame::ReturnFocus() {
@@ -298,6 +385,7 @@ void DesktopFrame::ReturnFocus() {
 
 DesktopFrame::~DesktopFrame() {
   if (!widget_) return;
+  if (auto* window = widget_->GetNativeWindow()) window->RemovePreTargetHandler(this);
   widget_->RemoveObserver(this);
   if (views::FocusManager* focus_manager = widget_->GetFocusManager()) focus_manager->UnregisterAccelerators(this);
 }
@@ -433,12 +521,14 @@ bool DesktopFrame::ShouldDescendIntoChildForEventHandling(gfx::NativeView child,
 // Only a close that skips the request, such as the system ending the
 // session, closes the widget itself.
 void DesktopFrame::OnWidgetClosing(views::Widget* widget) {
+  CancelLinkPull();
   Finish();
 }
 
 // The widget can still answer that it is active while it hears it is not, so
 // the window's state follows what it hears.
 void DesktopFrame::OnWidgetActivationChanged(views::Widget* widget, bool active) {
+  if (!active) CancelLinkPull();
   active_ = active;
   if (active) activation_ = NextActivation();
   ReportState();
