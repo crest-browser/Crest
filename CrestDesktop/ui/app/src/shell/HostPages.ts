@@ -1,16 +1,8 @@
-import {
-    type InspectorPanel,
-    OpenInspector,
-    OpenTab,
-    RefreshPageIcon,
-    ReleasePage,
-    TabPlacement,
-} from "@crest/contracts";
+import { type InspectorPanel, OpenInspector, RefreshPageIcon, ReleasePage } from "@crest/contracts";
 
 import { Browsing } from "../core/Browsing";
 import type { Session } from "../Session";
 import { PageTabSharing } from "./TabStatus/PageTabSharing.svelte";
-import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
 
 /**
@@ -23,7 +15,6 @@ export class HostPages {
     // #region Variables
 
     private readonly session: Session;
-    private readonly contents: WindowContents;
     private readonly browsing: Browsing;
     private readonly finds: WindowFindPages;
 
@@ -31,9 +22,8 @@ export class HostPages {
 
     // #region Constructors
 
-    public constructor(session: Session, contents: WindowContents, finds: WindowFindPages) {
+    public constructor(session: Session, finds: WindowFindPages) {
         this.session = session;
-        this.contents = contents;
         this.finds = finds;
         this.browsing = new Browsing(session);
     }
@@ -98,24 +88,7 @@ export class HostPages {
 
     /** Opens `address` in a new tab in the window's shown Space. */
     public openLink(address: string): void {
-        const space = this.contents.space;
-        if (!space) return;
-        void this.session.core
-            .send(
-                OpenTab({
-                    workspaceId: this.session.workspaceId,
-                    windowId: this.session.windowId,
-                    spaceId: space.id,
-                    tabId: crypto.randomUUID(),
-                    content: { address, view: null, title: null },
-                    placement: TabPlacement.current,
-                    afterTabId: null,
-                    shows: true,
-                    placesAsNewTab: true,
-                    savesInSavedFolder: false,
-                }),
-            )
-            .catch(() => undefined);
+        this.browsing.openLink(address);
     }
 
     // #endregion

@@ -2,10 +2,13 @@ import {
     type AnswerOfPageRequest,
     type Change,
     CloseTab,
+    OpenAddress,
+    OpenTab,
     type PageRequest,
     ReloadPage,
     StepHistory,
     StopLoading,
+    TabPlacement,
 } from "@crest/contracts";
 
 import type { Session } from "../Session";
@@ -19,6 +22,11 @@ export class Browsing {
     // #region Variables
 
     private readonly session: Session;
+
+    /** The Space this window currently shows. */
+    public get shownSpaceId(): string | null {
+        return this.session.state.windows.get(this.session.windowId)?.shownSpaceId ?? null;
+    }
 
     // #endregion
 
@@ -65,6 +73,42 @@ export class Browsing {
     // #endregion
 
     // #region Actions - Tabs
+
+    /** Opens a link from Crest in a new, shown tab, as the Mac's openNewTab does. */
+    public openLink(address: string): void {
+        const spaceId = this.shownSpaceId;
+        if (!spaceId) return;
+        void this.session.core.sendQuietly(
+            OpenTab({
+                workspaceId: this.session.workspaceId,
+                windowId: this.session.windowId,
+                spaceId,
+                tabId: crypto.randomUUID(),
+                content: { address, view: null, title: null },
+                placement: TabPlacement.current,
+                afterTabId: null,
+                shows: true,
+                placesAsNewTab: true,
+                savesInSavedFolder: false,
+            }),
+        );
+    }
+
+    /** Opens an address in the shown Space, reusing its shown Start Page as the Mac's openExternalURL does. */
+    public openAddress(address: string): void {
+        const spaceId = this.shownSpaceId;
+        if (!spaceId) return;
+        void this.session.core.sendQuietly(
+            OpenAddress({
+                workspaceId: this.session.workspaceId,
+                windowId: this.session.windowId,
+                spaceId,
+                tabId: crypto.randomUUID(),
+                address,
+                placesAsNewTab: false,
+            }),
+        );
+    }
 
     /** Closes `tabId` in `spaceId`, in this window. */
     public closeTab(spaceId: string, tabId: string): Promise<readonly Change[]> {

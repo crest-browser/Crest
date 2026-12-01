@@ -94,7 +94,10 @@ public sealed class DevicePlatform {
             supportsSoftwareUpdates: true,
             supportsReleaseNotes: true,
             resetsChannelWhenRepackaged: true,
-            refusesOlderDisplayedVersion: true),
+            refusesOlderDisplayedVersion: true,
+            releasePagePlatform: "mac",
+            defaultReleasePageChannel: ReleasePageChannel.Development,
+            releasePageChannels: [ReleasePageChannel.Stable, ReleasePageChannel.Nightly, ReleasePageChannel.Development]),
         appearance: new AppearanceRules(
             drawsPreview: true,
             offersDesktopWindowChoices: true,
@@ -221,7 +224,10 @@ public sealed class DevicePlatform {
             supportsSoftwareUpdates: false,
             supportsReleaseNotes: true,
             resetsChannelWhenRepackaged: false,
-            refusesOlderDisplayedVersion: false),
+            refusesOlderDisplayedVersion: false,
+            releasePagePlatform: "ios",
+            defaultReleasePageChannel: ReleasePageChannel.TestFlight,
+            releasePageChannels: [ReleasePageChannel.AppStore, ReleasePageChannel.TestFlight]),
         appearance: new AppearanceRules(
             drawsPreview: true,
             offersDesktopWindowChoices: false,
@@ -344,9 +350,12 @@ public sealed class DevicePlatform {
             protectsEndedReviewSpaces: true),
         updates: new UpdateRules(
             supportsSoftwareUpdates: true,
-            supportsReleaseNotes: false,
+            supportsReleaseNotes: true,
             resetsChannelWhenRepackaged: true,
-            refusesOlderDisplayedVersion: true),
+            refusesOlderDisplayedVersion: true,
+            releasePagePlatform: "windows",
+            defaultReleasePageChannel: ReleasePageChannel.Development,
+            releasePageChannels: [ReleasePageChannel.Development]),
         appearance: new AppearanceRules(
             drawsPreview: true,
             offersDesktopWindowChoices: true,

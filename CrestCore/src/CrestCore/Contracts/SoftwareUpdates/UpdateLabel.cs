@@ -26,7 +26,16 @@ public sealed class UpdateLabel {
     public static readonly UpdateLabel Uninstalled = new(name: "uninstalled",
         text: "Crest updates itself once it is installed.");
 
-    public static IReadOnlyList<UpdateLabel> All { get; } = [ChecksAutomatically, Channel, Version, Progress, Uninstalled];
+    /// About's link to the notes for the build that runs.
+    public static readonly UpdateLabel ThisReleaseNotes = new(name: "thisReleaseNotes", text: "What's New in Crest %@");
+
+    /// What assistive technologies call the link to an offered update's notes.
+    public static readonly UpdateLabel OpenUpdateReleaseNotes = new(name: "openUpdateReleaseNotes",
+        text: "Open the update's release notes");
+
+    public static IReadOnlyList<UpdateLabel> All { get; } = [
+        ChecksAutomatically, Channel, Version, Progress, Uninstalled, ThisReleaseNotes, OpenUpdateReleaseNotes
+    ];
 
     #endregion
 

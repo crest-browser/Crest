@@ -8,6 +8,7 @@ import {
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import { ReleasePages } from "../updates/ReleasePages";
 import { AddressBarPlacementCards } from "./AddressBarPlacementCards";
 import { AppearanceAccent } from "./AppearanceAccent";
 import AppearanceAccentSurface from "./AppearanceAccentSurface.svelte";
@@ -32,6 +33,7 @@ import { LookAndFeelPreview } from "./LookAndFeelPreview.svelte";
 import LookAndFeelPreviewSurface from "./LookAndFeelPreviewSurface.svelte";
 import { PaletteSections } from "./PaletteSections";
 import PaletteSectionsSurface from "./PaletteSectionsSurface.svelte";
+import ReleaseNotesSurface from "./ReleaseNotesSurface.svelte";
 import { SavedSitePermissions } from "./SavedSitePermissions.svelte";
 import SavedSitePermissionsSurface from "./SavedSitePermissionsSurface.svelte";
 import { SearchProviderList } from "./SearchProviderList.svelte";
@@ -78,6 +80,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     private readonly downloadFolder: SpaceDownloadFolder;
     private readonly searchProviderList: SearchProviderList;
     private readonly lookAndFeel: LookAndFeelPreview;
+    private readonly releasePages: ReleasePages;
 
     // #endregion
 
@@ -108,6 +111,7 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
         this.downloadFolder = new SpaceDownloadFolder(session, spaceOf);
         this.searchProviderList = new SearchProviderList(session);
         this.lookAndFeel = new LookAndFeelPreview(session, spaceOf);
+        this.releasePages = new ReleasePages(session);
     }
 
     // #endregion
@@ -145,15 +149,19 @@ export class SettingsSurfaceViews implements SettingsSurfaceVisitor<SettingsCont
     }
 
     public appIdentity(): SettingsControlView {
-        return SettingsControlView.row(AppIdentitySurface, {});
+        return SettingsControlView.row(AppIdentitySurface, { version: this.session.buildVersion });
     }
 
     public softwareUpdates(): SettingsControlView {
-        return SettingsControlView.row(SoftwareUpdatesSurface, {}, new SoftwareUpdatesFootnote());
+        return SettingsControlView.row(
+            SoftwareUpdatesSurface,
+            { releasePages: this.releasePages },
+            new SoftwareUpdatesFootnote(),
+        );
     }
 
     public releaseNotes(): SettingsControlView {
-        return this.neverOffered(SettingsSurface.releaseNotes);
+        return SettingsControlView.row(ReleaseNotesSurface, { releasePages: this.releasePages });
     }
 
     public dataPortability(): SettingsControlView {

@@ -23,7 +23,8 @@ and `Documentation/ReleaseNotes/`, then writes one file:
             "nightly": [...], "development": [...]
           }
         },
-        "ios": { "notes": {...}, "channels": { "app-store": [...], "testflight": [...] } }
+        "ios": { "notes": {...}, "channels": { "app-store": [...], "testflight": [...] } },
+        "windows": { "notes": {...}, "channels": { "development": [...] } }
       }
     }
 
@@ -38,10 +39,11 @@ write-up of a Stable or App Store release, with only the items that reach the
 platform, and null everywhere else. `date` is null when no tag, version
 history or fragment commit gives one.
 
-A channel's releases come from its tags: `v<version>` for Mac Stable,
+Mac and App Store releases come from tags: `v<version>` for Mac Stable,
 `nightly-<version>-<date>-…` and `development-<version>-<date>-…` for the Mac
 prerelease channels, and `ios-v<version>` for the App Store. TestFlight lists
-every version with changes for iPhone and iPad.
+every version with changes for iPhone and iPad. Windows Development reads
+the history of its signed feed from the origin/updates branch.
 """
 
 from __future__ import annotations
@@ -64,6 +66,7 @@ from release_note_catalog import (  # noqa: E402
     VersionNotes,
     read_working_catalog,
 )
+from release_note_publication import published_windows_versions  # noqa: E402
 
 
 SCHEMA = 1
@@ -77,10 +80,11 @@ class Channel:
     platform: str
     slug: str
     # A pattern for the channel's release tags, with `version` and an optional
-    # `date` group; None lists every version that reaches the platform.
+    # `date` group. Without tags or a feed, list each version that reaches the platform.
     tag: Optional[re.Pattern[str]]
     # Whether a release carries its version's curated write-up.
     curated: bool
+    feed: Optional[str] = None
 
 
 @dataclass
@@ -118,6 +122,7 @@ CHANNELS = (
     Channel("mac", "development", re.compile(rf"^development-{VERSION_GROUP}-{DATE_GROUP}-"), False),
     Channel("ios", "app-store", re.compile(rf"^ios-v{VERSION_GROUP}$"), True),
     Channel("ios", "testflight", None, False),
+    Channel("windows", "development", None, False, feed="appcast-development-windows.xml"),
 )
 
 
@@ -173,6 +178,7 @@ def version_dates(repository_root: pathlib.Path, catalog: ReleaseNoteCatalog) ->
 
 
 def channel_releases(
+    repository_root: pathlib.Path,
     channel: Channel,
     catalog: ReleaseNoteCatalog,
     tags: list[tuple[str, str]],
@@ -180,7 +186,9 @@ def channel_releases(
 ) -> list[Release]:
     """A channel's releases, newest first."""
     published: dict[Version, Optional[str]] = {}
-    if channel.tag is not None:
+    if channel.feed is not None:
+        published.update(published_windows_versions(repository_root, channel.slug, channel.feed))
+    elif channel.tag is not None:
         for name, created in tags:
             match = channel.tag.match(name)
             if match is None:
@@ -194,12 +202,12 @@ def channel_releases(
             if notes.public_entries(channel.platform):
                 published[notes.version] = dates.get(notes.version)
 
-    if not catalog.versions:
+    if not catalog.versions and channel.feed is None:
         return []
-    oldest = catalog.versions[0].version
+    oldest = catalog.versions[0].version if catalog.versions and channel.feed is None else None
     releases: list[Release] = []
     previous: Optional[Version] = None
-    for version in sorted(version for version in published if version >= oldest):
+    for version in sorted(version for version in published if oldest is None or version >= oldest):
         covered = [
             notes
             for notes in catalog.versions
@@ -233,7 +241,7 @@ def release_history(repository_root: pathlib.Path) -> dict:
     for channel in CHANNELS:
         if channel.platform not in platforms:
             platforms[channel.platform] = {"notes": platform_notes(catalog, channel.platform), "channels": {}}
-        releases = channel_releases(channel, catalog, tags, dates)
+        releases = channel_releases(repository_root, channel, catalog, tags, dates)
         platforms[channel.platform]["channels"][channel.slug] = [release.document() for release in releases]
     return {"schema": SCHEMA, "platforms": platforms}
 
@@ -247,7 +255,7 @@ def parse_arguments() -> argparse.Namespace:
         "--repository",
         type=pathlib.Path,
         default=pathlib.Path(__file__).resolve().parents[1],
-        help="a Crest checkout with its full history and tags",
+        help="a Crest checkout with its full history, tags and origin/updates ref",
     )
     parser.add_argument("--output", type=pathlib.Path, required=True)
     return parser.parse_args()

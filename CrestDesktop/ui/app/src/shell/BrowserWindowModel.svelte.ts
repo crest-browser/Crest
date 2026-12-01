@@ -13,6 +13,7 @@ import { SetupLauncher } from "../setup/SetupLauncher.svelte";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
+import { ReleasePages } from "../updates/ReleasePages";
 import { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import { WindowClipboard } from "../WindowClipboard";
 import { ClearUndo } from "./ClearUndo";
@@ -296,7 +297,7 @@ export class BrowserWindowModel implements CardHost {
         new WindowActionPerformer(opened, {
             window: new HostWindow(opened),
             contents,
-            pages: new HostPages(opened, contents, pageFinds),
+            pages: new HostPages(opened, pageFinds),
             documents: new PageDocuments(opened),
             zoom: pageZoom,
             sidebar: windowSidebar,
@@ -316,6 +317,7 @@ export class BrowserWindowModel implements CardHost {
             editing,
             guide: new WindowGuide(opened, contents),
         });
+        if (opened.shell && opened.role.savesWindow) void new ReleasePages(opened).showDue();
         const { pictures } = new WindowPagePictures(projection);
         this.currentBindings = $derived(this.session.state.shortcuts?.bindings);
 

@@ -218,5 +218,23 @@ public sealed class SoftwareUpdateTests {
         Assert.Same(UpdateChannel.Stable, other.Followed);
     }
 
+    [Fact]
+    public void LinksReleasesToThePagesTheirPlatformAndChannelPublish() {
+        const string root = "https://crestbrowser.com/releases";
+        const string version = "0.11.110";
+        Assert.Equal($"{root}/windows/development/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Windows, version, UpdateChannel.Development.Name)));
+        Assert.Equal($"{root}/windows/development/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Windows, version, null)));
+        Assert.Equal($"{root}/mac/development/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Desktop, version, UpdateChannel.Experimental.Name)));
+        Assert.Equal($"{root}/mac/stable/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Desktop, version, UpdateChannel.Stable.Name)));
+        Assert.Equal($"{root}/ios/app-store/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Mobile, version, "app-store")));
+        Assert.Equal($"{root}/ios/testflight/{version}/",
+            Answers.Query(new ReleaseNotesPage(DevicePlatform.Mobile, version, null)));
+    }
+
     #endregion
 }

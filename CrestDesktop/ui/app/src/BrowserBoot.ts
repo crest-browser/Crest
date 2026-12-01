@@ -17,6 +17,7 @@ import {
     LaunchWindows,
     LookTiles,
     NativeView,
+    NoteLaunchRelease,
     OpenWindow,
     OpenWorkspace,
     RestoreSearchCatalog,
@@ -270,10 +271,15 @@ export class BrowserBoot {
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
         // A Quick Window browses the workspace of the page it came from.
         const workspaceId = quick?.workspaceId ?? workspace.workspaceId;
+        const installedBuild =
+            shell && (launches || role.isInWindowStack) ? await shell.updateSettings().catch(() => null) : null;
         // Only a session this launch had to create meets first-run Setup: Windows
         // had no Setup before, so a session it already kept counts as set up. The
         // core adopts this once for the device, and keeps what Setup decides after.
-        if (shell && launches) await core.send(AdoptSetupCompletion({ completed: !created }));
+        if (shell && launches) {
+            await core.send(AdoptSetupCompletion({ completed: !created }));
+            await core.sendQuietly(NoteLaunchRelease({ version: installedBuild?.version ?? __CREST_VERSION__ }));
+        }
         // Carry any legacy desktop appearance keys once and receive the device's appearance from the core.
         await core.send(AdoptDeviceAppearance({ legacy: new LegacyAppearance(localStorage).read() }));
         const appearance = new WindowAppearance(core);
@@ -353,7 +359,7 @@ export class BrowserBoot {
             // Crest's Chromium downloads the filter lists, as the Mac app does.
             FilterListUpdater.start(core, shell);
             // An installed Crest updates itself; the launch's window checks on schedule.
-            void SoftwareUpdates.shared.start(shell, core, launches);
+            void SoftwareUpdates.shared.start(shell, core, launches, installedBuild);
         }
         // A snapshot session's stand-in reports an installed build, whose updates it answers.
         const standIn = engine?.shellStandIn;
@@ -371,6 +377,7 @@ export class BrowserBoot {
                 : null;
         const session = new Session({
             core,
+            installedBuild,
             platform: this.configuration.platform,
             appearance,
             faviconColors,
