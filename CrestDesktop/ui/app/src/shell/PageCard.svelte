@@ -8,9 +8,9 @@
     import DeveloperPage from "./DeveloperTools/DeveloperPage.svelte";
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
-    import type { WindowCommandContext } from "./WindowCommandContext";
     import LoginPrompt from "./prompts/LoginPrompt.svelte";
     import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
+    import type { WindowCommandContext } from "./WindowCommandContext";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds

@@ -601,8 +601,8 @@ void DesktopBridge::RenderWidgetHostDestroyed(content::RenderWidgetHost* host) {
 // its own, and goes only as the page's event.
 void DesktopBridge::OnInputEvent(const content::RenderWidgetHost& host,
                                  const blink::WebInputEvent& event,
-                                 InputEventSource) {
-  DesktopHost::Get().ObserveLoginInput(this, event);
+                                 InputEventSource source) {
+  DesktopHost::Get().ObserveLoginInput(this, event, source);
   if (event.GetType() != blink::WebInputEvent::Type::kMouseWheel || !IsJavascriptAllowed()) return;
   const auto& wheel = static_cast<const blink::WebMouseWheelEvent&>(event);
   if (wheel.has_synthetic_phase || wheel.delta_units != ui::ScrollGranularity::kScrollByPrecisePixel ||

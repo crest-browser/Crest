@@ -48,6 +48,7 @@
 #include "chrome/browser/ui/toasts/api/toast_id.h"
 #include "chrome/common/chrome_switches.h"
 #include "chrome/install_static/install_modes.h"
+#include "components/input/input_event_source.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -57,6 +58,7 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -122,11 +124,14 @@ bool IsStringList(const base::ListValue* list) {
   return list && std::ranges::all_of(*list, &base::Value::is_string);
 }
 
-bool IsNativeActivation(const blink::WebInputEvent& event, bool choosing) {
-#if BUILDFLAG(IS_WIN)
-  INPUT_MESSAGE_SOURCE input{};
-  if (!::GetCurrentInputMessageSource(&input) ||
-      input.originId != IMO_HARDWARE) {
+bool IsLoginActivation(const blink::WebInputEvent& event,
+                       input::InputEventSource source,
+                       bool choosing) {
+  // Only browser-delivered input can authorize a credential action. DOM events
+  // in either renderer cannot reach this observer, and CDP input is marked.
+  // The source of a native event may be an assistive or on-screen keyboard.
+  if (source != input::InputEventSource::kBrowser ||
+      (event.GetModifiers() & blink::WebInputEvent::kFromDebugger)) {
     return false;
   }
   using Type = blink::WebInputEvent::Type;
@@ -135,13 +140,15 @@ bool IsNativeActivation(const blink::WebInputEvent& event, bool choosing) {
     return static_cast<const blink::WebMouseEvent&>(event).button ==
            blink::WebMouseEvent::Button::kLeft;
   }
+  if (event.GetType() == Type::kGestureTap) {
+    return true;
+  }
   if (event.GetType() == Type::kRawKeyDown || event.GetType() == Type::kKeyUp) {
     const auto& key = static_cast<const blink::WebKeyboardEvent&>(event);
     return key.windows_key_code == ui::VKEY_RETURN ||
            key.windows_key_code == ui::VKEY_SPACE ||
            (!choosing && key.windows_key_code == ui::VKEY_TAB);
   }
-#endif
   return false;
 }
 
@@ -461,15 +468,17 @@ WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageZoom);
 
 }  // namespace
 
-// Ties a credential report to a recent native input on the page's current
-// main widget. Input dispatched from CDP or a renderer carries no hardware
-// message source in the browser process.
+// Ties a credential report to recent browser-delivered input on the focused
+// main widget of the page shown in an active Crest window.
 class DesktopLoginPage final : public content::WebContentsObserver,
                                public content::RenderWidgetHost::InputEventObserver,
                                public content::RenderWidgetHostObserver {
  public:
-  explicit DesktopLoginPage(content::WebContents* contents)
-      : content::WebContentsObserver(contents) {
+  using CanUsePage = base::RepeatingCallback<bool()>;
+
+  DesktopLoginPage(content::WebContents* contents, CanUsePage can_use_page)
+      : content::WebContentsObserver(contents),
+        can_use_page_(std::move(can_use_page)) {
     Follow(contents->GetPrimaryMainFrame());
   }
   ~DesktopLoginPage() override { Follow(nullptr); }
@@ -477,6 +486,10 @@ class DesktopLoginPage final : public content::WebContentsObserver,
   bool HasInput() const { return FreshLoginInput(input_); }
   bool TakeKeyboardChoice() {
     return FreshLoginInput(std::exchange(keyboard_choice_, base::TimeTicks()));
+  }
+
+  void DidStartNavigation(content::NavigationHandle* navigation) override {
+    if (navigation->IsInPrimaryMainFrame()) ResetInput();
   }
 
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
@@ -493,7 +506,9 @@ class DesktopLoginPage final : public content::WebContentsObserver,
   void OnInputEvent(const content::RenderWidgetHost& host,
                     const blink::WebInputEvent& event,
                     InputEventSource source) override {
-    if (IsNativeActivation(event, /*choosing=*/false)) {
+    auto* view = widget_->GetView();
+    if (IsLoginActivation(event, source, /*choosing=*/false) &&
+        view && view->HasFocus() && can_use_page_.Run()) {
       input_ = base::TimeTicks::Now();
       if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
           static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code ==
@@ -504,13 +519,17 @@ class DesktopLoginPage final : public content::WebContentsObserver,
   }
 
  private:
+  void ResetInput() {
+    input_ = base::TimeTicks();
+    keyboard_choice_ = base::TimeTicks();
+  }
+
   void Follow(content::RenderFrameHost* frame) {
     if (widget_) {
       widget_->RemoveInputEventObserver(this);
       widget_->RemoveObserver(this);
     }
-    input_ = base::TimeTicks();
-    keyboard_choice_ = base::TimeTicks();
+    ResetInput();
     widget_ = frame ? frame->GetRenderWidgetHost() : nullptr;
     if (widget_) {
       widget_->AddInputEventObserver(this);
@@ -518,6 +537,7 @@ class DesktopLoginPage final : public content::WebContentsObserver,
     }
   }
 
+  const CanUsePage can_use_page_;
   raw_ptr<content::RenderWidgetHost> widget_ = nullptr;
   base::TimeTicks input_;
   base::TimeTicks keyboard_choice_;
@@ -757,15 +777,14 @@ void DesktopHost::FrameClosed(DesktopFrame* frame) {
       LOG(ERROR) << "The core could not discard a closed window: " << reply.status;
     }
   }
-  if (auto* bridge = BridgeFor(frame)) {
-    ClearLogin(bridge, LoginLifecycle::kDispose);
-  } else if (auto session = login_windows_.find(frame->window());
-             session != login_windows_.end()) {
-    if (session->second.handle) {
-      core_->UpdateLogin(session->second.handle, LoginLifecycle::kDispose);
-    }
-    login_windows_.erase(session);
-  }
+  const auto position = std::ranges::find_if(
+      frames_, [frame](const auto& open) { return open.get() == frame; });
+  CHECK(position != frames_.end());
+  ClearLogin(frame->window(), BridgeFor(frame), LoginLifecycle::kDispose);
+  // Destroying the widget also destroys its bridge, which can look up other
+  // frames. Take ownership out before erasing and let it die after cleanup.
+  auto closing = std::move(*position);
+  frames_.erase(position);
   EngineBinding& binding = EngineBinding::Get();
   binding.Browsers().CloseWindow(frame->window());
   // Closing the private window ends private browsing: the engine lets go of
@@ -776,7 +795,6 @@ void DesktopHost::FrameClosed(DesktopFrame* frame) {
       binding.ReleaseProfile(id);
     }
   }
-  std::erase_if(frames_, [frame](const auto& kept) { return kept.get() == frame; });
 }
 
 base::ListValue DesktopHost::WindowStack() const {
@@ -820,7 +838,7 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
 void DesktopHost::FrameStateChanged(DesktopFrame* frame, const base::DictValue& state) {
   if (DesktopBridge* bridge = BridgeFor(frame)) {
     if (!state.FindBool("active").value_or(false)) {
-      ClearLogin(bridge, LoginLifecycle::kClear);
+      ClearLogin(frame->window(), bridge, LoginLifecycle::kClear);
     }
     bridge->WindowState(state);
   }
@@ -1059,7 +1077,7 @@ void DesktopHost::AddBridge(DesktopBridge* bridge) {
 }
 
 void DesktopHost::RemoveBridge(DesktopBridge* bridge) {
-  ClearLogin(bridge, LoginLifecycle::kDispose);
+  ClearLogin(bridge->Window(), nullptr, LoginLifecycle::kDispose);
   bridges_.erase(bridge);
   open_receivers_.erase(bridge);
   std::erase_if(embedders_, [bridge](const auto& embed) { return embed.second == bridge; });
@@ -1336,21 +1354,21 @@ CoreReply DesktopHost::PickPageElement(DesktopBridge* sender,
                                     .frame_id = frame})));
 }
 
-void DesktopHost::InstallLogin(EnginePage& page) {
+void DesktopHost::InstallLogin(EnginePage& page, DesktopFrame* frame) {
   if (!LoginDevelopmentEnabled() || !app_ || page.is_private() ||
-      !page.web_contents() || login_pages_.contains(page.key())) {
+      !page.web_contents() || !frame || frame->kind() != WindowKind::kBrowser ||
+      frame->finishing()) {
     return;
   }
-  auto* frame = FrameFor(page.window());
-  const auto window = ParseGuid(page.window());
-  if (!frame || frame->kind() != WindowKind::kBrowser || !window) {
+  const auto window = ParseGuid(frame->window());
+  if (!window) {
     return;
   }
-  auto& session = login_windows_[page.window()];
+  auto& session = login_windows_[frame->window()];
   if (!session.handle) {
     session.handle = core_->OpenLogin(app_, *window, login_test_root_);
   }
-  if (!session.handle) {
+  if (!session.handle || login_pages_.contains(page.key())) {
     return;
   }
   // The engine injects registered sources once per document. This bridge is
@@ -1360,31 +1378,39 @@ void DesktopHost::InstallLogin(EnginePage& page) {
                  .source = "if (window === window.top && location.protocol === 'https:') {\n" +
                            login_source_ + "\n}",
                  .main_frame_only = true})) {
-    login_pages_.emplace(page.key(),
-                         std::make_unique<DesktopLoginPage>(page.web_contents()));
+    auto can_use_page = base::BindRepeating(
+        [](DesktopHost* host, EnginePage* page) {
+          return host->LoginFrame(*page, host->BridgeShowing(page->web_contents())) != nullptr;
+        },
+        base::Unretained(this), base::Unretained(&page));
+    login_pages_.emplace(page.key(), std::make_unique<DesktopLoginPage>(
+                                         page.web_contents(), std::move(can_use_page)));
   }
 }
 
-bool DesktopHost::CanUseLogin(const EnginePage& page,
-                              DesktopBridge* sender) const {
+DesktopFrame* DesktopHost::LoginFrame(const EnginePage& page,
+                                      DesktopBridge* sender) const {
   auto* contents = page.web_contents();
   if (!sender || !sender->IsJavascriptAllowed() || !contents ||
       page.is_private() ||
       contents->GetVisibility() != content::Visibility::VISIBLE ||
-      BridgeShowing(contents) != sender ||
-      content::DevToolsAgentHost::IsDebuggerAttached(contents) ||
-      DevToolsWindow::GetInstanceForInspectedWebContents(contents)) {
-    return false;
+      BridgeShowing(contents) != sender) {
+    return nullptr;
   }
-  auto* frame = FrameFor(sender->Window());
+  // A debugger on the page could inspect or change the credential world.
+  if (content::DevToolsAgentHost::IsDebuggerAttached(contents) ||
+      DevToolsWindow::GetInstanceForInspectedWebContents(contents)) {
+    return nullptr;
+  }
+  auto* frame = FrameShowing(contents);
   if (!frame || frame->kind() != WindowKind::kBrowser ||
-      !frame->widget()->IsActive() || page.window() != sender->Window()) {
-    return false;
+      !frame->widget()->IsActive()) {
+    return nullptr;
   }
   auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
   const auto* pref = profile->GetOriginalProfile()->GetPrefs()->FindPreference(
       password_manager::prefs::kCredentialsEnableService);
-  return pref && !pref->IsExtensionControlled();
+  return pref && !pref->IsExtensionControlled() ? frame : nullptr;
 }
 
 void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report) {
@@ -1397,11 +1423,13 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     return;
   }
   auto* sender = BridgeShowing(page->web_contents());
-  const auto session = login_windows_.find(page->window());
-  if (!CanUseLogin(*page, sender) ||
-      !MatchesMainDocument(page->web_contents(), report.frame) ||
-      session == login_windows_.end()) {
+  auto* frame = LoginFrame(*page, sender);
+  if (!frame || !MatchesMainDocument(page->web_contents(), report.frame)) {
     UpdateLoginPage(page->id(), LoginLifecycle::kClear);
+    return;
+  }
+  const auto session = login_windows_.find(frame->window());
+  if (session == login_windows_.end()) {
     return;
   }
   auto& login = session->second;
@@ -1409,9 +1437,12 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
     ClearLogin(sender, LoginLifecycle::kClear);
   }
   login.page = page->id();
-  auto reply = core_->ReportLogin(login.handle,
-                                 LoginContext(page->id(), report.frame, observed->second->HasInput()),
-                                 report.body);
+  auto* view = page->web_contents()->GetRenderWidgetHostView();
+  auto* focused = page->web_contents()->GetFocusedFrame();
+  const bool fresh_page_input = view && view->HasFocus() && focused &&
+                                focused->IsInPrimaryMainFrame() && observed->second->HasInput();
+  auto reply = core_->ReportLogin(
+      login.handle, LoginContext(page->id(), report.frame, fresh_page_input), report.body);
   if (reply.status == CREST_EMPTY) {
     return;
   }
@@ -1467,22 +1498,34 @@ void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report)
 }
 
 void DesktopHost::ObserveLoginInput(DesktopBridge* sender,
-                                    const blink::WebInputEvent& event) {
-  if (!LoginDevelopmentEnabled()) {
+                                    const blink::WebInputEvent& event,
+                                    input::InputEventSource source) {
+  if (!LoginDevelopmentEnabled() ||
+      !IsLoginActivation(event, source, /*choosing=*/true)) {
     return;
   }
   const auto session = login_windows_.find(sender->Window());
-  if (session != login_windows_.end() && session->second.has_offer &&
-      IsNativeActivation(event, /*choosing=*/true)) {
+  if (session == login_windows_.end() || !session->second.has_offer) {
+    return;
+  }
+  auto* page = EngineBinding::Get().Find(GuidText(session->second.page));
+  // A click in the interface can answer an offer in this active window.
+  // Capture and the page's Return shortcut use the page widget instead.
+  if (page && LoginFrame(*page, sender)) {
     session->second.choice_input = base::TimeTicks::Now();
   }
 }
 
 void DesktopHost::ClearLogin(DesktopBridge* sender, LoginLifecycle change) {
-  if (!LoginDevelopmentEnabled() || !sender) {
-    return;
+  if (sender && LoginDevelopmentEnabled()) {
+    ClearLogin(sender->Window(), sender, change);
   }
-  const auto session = login_windows_.find(sender->Window());
+}
+
+void DesktopHost::ClearLogin(const std::string& window,
+                             DesktopBridge* sender,
+                             LoginLifecycle change) {
+  const auto session = login_windows_.find(window);
   if (session == login_windows_.end()) {
     return;
   }
@@ -1492,15 +1535,16 @@ void DesktopHost::ClearLogin(DesktopBridge* sender, LoginLifecycle change) {
   if (login.handle) {
     core_->UpdateLogin(login.handle, change);
   }
-  if (login.has_offer && change != LoginLifecycle::kDispose) {
+  if (sender && login.has_offer && change != LoginLifecycle::kDispose) {
     sender->LoginOffer(GuidText(login.page), 1.0, "null");
   }
   login.has_offer = false;
   login.validating_save = false;
   login.choice_input = base::TimeTicks();
   login.expiry.Stop();
-  std::erase_if(login_replies_, [sender](const auto& item) {
-    return item.second.save_choice && item.second.window == sender->Window();
+  std::erase_if(login_replies_, [&window, change](const auto& item) {
+    return item.second.window == window &&
+           (item.second.save_choice || change == LoginLifecycle::kDispose);
   });
   if (change == LoginLifecycle::kDispose) {
     login_windows_.erase(session);
@@ -1531,12 +1575,15 @@ void DesktopHost::HoldLoginKeys(const engine::Guid& page_id,
 
 void DesktopHost::UpdateLoginPage(const engine::Guid& page,
                                   LoginLifecycle change) {
+  std::erase_if(login_replies_, [&page](const auto& item) {
+    return item.second.page == page;
+  });
   for (auto& [window, login] : login_windows_) {
     if (login.page != page) {
       continue;
     }
     auto* frame = FrameFor(window);
-    ClearLogin(frame ? BridgeFor(frame) : nullptr, change);
+    ClearLogin(window, frame ? BridgeFor(frame) : nullptr, change);
   }
 }
 
@@ -1556,7 +1603,7 @@ CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
   }
   const auto id = ParseGuid(choice);
   auto* page = EngineBinding::Get().Find(GuidText(login.page));
-  if (!id || !page || !CanUseLogin(*page, sender) ||
+  if (!id || !page || !LoginFrame(*page, sender) ||
       page->navigation_generation() != login.navigation ||
       !MatchesMainDocument(page->web_contents(), login.frame)) {
     ClearLogin(sender, LoginLifecycle::kClear);
@@ -1583,7 +1630,7 @@ crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
                                          const engine::Guid& choice) {
   auto& login = login_windows_.at(sender->Window());
   auto* page = EngineBinding::Get().Find(GuidText(login.page));
-  if (!page || !CanUseLogin(*page, sender) ||
+  if (!page || !LoginFrame(*page, sender) ||
       page->navigation_generation() != login.navigation ||
       !MatchesMainDocument(page->web_contents(), login.frame)) {
     ClearLogin(sender, LoginLifecycle::kClear);
@@ -1621,8 +1668,8 @@ bool DesktopHost::EvaluateLogin(EnginePage& page,
                                 const engine::ContentFrame& frame,
                                 std::string source,
                                 std::optional<engine::Guid> save_choice) {
-  if (!CanUseLogin(page, BridgeShowing(page.web_contents())) ||
-      !MatchesMainDocument(page.web_contents(), frame)) {
+  const auto* owner = LoginFrame(page, BridgeShowing(page.web_contents()));
+  if (!owner || !MatchesMainDocument(page.web_contents(), frame)) {
     return false;
   }
   const auto evaluation = ParseGuid(NewWindowName());
@@ -1639,7 +1686,7 @@ bool DesktopHost::EvaluateLogin(EnginePage& page,
 #endif
   if (accepted) {
     login_replies_.emplace(
-        *evaluation, LoginEvaluation{page.window(), page.id(), frame.id,
+        *evaluation, LoginEvaluation{owner->window(), page.id(), frame.id,
                                      page.navigation_generation(), save_choice});
   }
   return accepted;
@@ -1685,6 +1732,10 @@ std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& pag
   // The window that embeds a page last shows it: a page moves from its
   // window's card to a Quick Window and back.
   embedders_[engine_page->key()] = sender;
+  // A page adopted from a Quick Window may first become eligible here.
+  if (LoginDevelopmentEnabled()) {
+    InstallLogin(*engine_page, FrameFor(sender->Window()));
+  }
   DesktopPeekSource::CreateForWebContents(contents);
   auto* handle = surface_embed::SurfaceEmbedHandle::FromWebContents(contents);
   if (!handle) {
@@ -1791,7 +1842,8 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
   }
   if (const auto* ready = std::get_if<engine::PageViewReady>(&*message)) {
     if (auto* page = EngineBinding::Get().Find(GuidText(ready->page_id))) {
-      host->InstallLogin(*page);
+      auto* frame = host->FrameShowing(page->web_contents());
+      host->InstallLogin(*page, frame ? frame : host->FrameFor(page->window()));
     }
   }
   if (const auto* navigation = std::get_if<engine::PageNavigationStarted>(&*message)) {
@@ -1872,13 +1924,13 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
     auto* frame = FrameFor(window);
     auto* bridge = frame ? BridgeFor(frame) : nullptr;
     auto* page = EngineBinding::Get().Find(GuidText(login.page));
-    if (!page || !CanUseLogin(*page, bridge)) {
-      ClearLogin(bridge, LoginLifecycle::kClear);
+    if (!page || !LoginFrame(*page, bridge)) {
+      ClearLogin(window, bridge, LoginLifecycle::kClear);
     } else if (page->navigation_generation() == login.navigation &&
                core_->ReportLogin(login.handle,
                                   LoginContext(login.page, login.frame, false),
                                   {}).status != CREST_EMPTY) {
-      ClearLogin(bridge, LoginLifecycle::kClear);
+      ClearLogin(window, bridge, LoginLifecycle::kClear);
     }
   }
 }

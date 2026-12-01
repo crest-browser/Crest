@@ -41,6 +41,10 @@ namespace views {
 class Widget;
 }
 
+namespace input {
+enum class InputEventSource;
+}
+
 namespace crest {
 
 class DesktopBridge;
@@ -269,7 +273,9 @@ class DesktopHost : public EngineBinding::Shell {
                             const std::string& command,
                             const std::string& options);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
-  void ObserveLoginInput(DesktopBridge* sender, const blink::WebInputEvent& event);
+  void ObserveLoginInput(DesktopBridge* sender,
+                         const blink::WebInputEvent& event,
+                         input::InputEventSource source);
   bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
@@ -335,11 +341,12 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply RequestFromHost(const std::vector<uint8_t>& request);
   bool InstallContentScript(EnginePage& page, const engine::AddContentScript& request);
   EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
-  void InstallLogin(EnginePage& page);
+  void InstallLogin(EnginePage& page, DesktopFrame* frame);
   void ReceiveLoginReport(const engine::ContentMessagePosted& report);
   void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
   void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
-  bool CanUseLogin(const EnginePage& page, DesktopBridge* sender) const;
+  void ClearLogin(const std::string& window, DesktopBridge* sender, LoginLifecycle change);
+  DesktopFrame* LoginFrame(const EnginePage& page, DesktopBridge* sender) const;
   bool EvaluateLogin(EnginePage& page,
                      const engine::ContentFrame& frame,
                      std::string source,
