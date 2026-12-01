@@ -75,11 +75,6 @@
         {@attach model.edgePortal()}
     ></div>
 {/if}
-{#if model.tracksRetreat}
-    <!-- The embedded page receives mouse movement in its own renderer. This
-         region catches the first move beyond the card before it retreats. -->
-    <div class="sidebar-retreat-zone" style:--retreat-edge="{model.cardRegionWidth}px" aria-hidden="true"></div>
-{/if}
 <!-- The card's shadow, backdrop and sheen stay drawn, unseen, while the
      sidebar is docked, so the card comes out on its first frame rather
      than after the frames drawing them would take. -->
@@ -88,6 +83,7 @@
 <div
     bind:this={model.slot}
     class={model.slotClass}
+    class:tracking-retreat={model.tracksRetreat}
     inert={props.presentation.isCollapsed}
     onmouseleave={(event) => model.left(event)}
 >

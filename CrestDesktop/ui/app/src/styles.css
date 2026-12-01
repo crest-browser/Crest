@@ -79,6 +79,12 @@ button {
 
 .browser-window.main-chrome {
     --page-inner-corner: max(0px, calc(var(--page-corner) - var(--page-seam)));
+    --sidebar-retreat-edge: max(
+        0px,
+        calc(var(--sidebar-card-inset) + var(--sidebar-width) + var(--sidebar-retreat-margin) - var(--window-inset))
+    );
+    --sidebar-retreat-left: var(--sidebar-retreat-edge);
+    --sidebar-retreat-right: 0px;
 }
 
 .browser-window.main-chrome.top-address {
@@ -1048,21 +1054,19 @@ button {
     background: linear-gradient(135deg, rgb(255 255 255 / 0.055), transparent 50%, rgb(0 0 0 / 0.09));
 }
 
-/* Above the guest but under the page-row overlay. Shell content already
-   reports mouse movement to the sidebar without a hit region. */
-.sidebar-retreat-zone {
-    display: none;
+/* The embedded page gets mouse movement in its own renderer. Catch the
+   first move past the card within the page row, under the row's notices. */
+.main-chrome.sidebar-floating:has(> .sidebar-slot.tracking-retreat):not(
+        :has(.sidebar-slot input:focus, .sidebar-resize-handle.active)
+    )
+    > .space-content:not(.moving)
+    > .space-content-page:not([aria-hidden])
+    > .page-columns:has(.page-card:not(.still) embed.page-frame)::before {
+    content: "";
     position: absolute;
     z-index: 2;
-    inset: calc(var(--title-bar-height, 0px) + var(--page-seam)) var(--window-inset) var(--window-inset)
-        var(--retreat-edge);
-}
-
-.browser-window.sidebar-floating:has(
-        > .space-content:not(.moving) > .space-content-page:not([aria-hidden]) .page-card:not(.still) embed.page-frame
-    ):not(:has(.sidebar-slot input:focus, .sidebar-resize-handle.active))
-    > .sidebar-retreat-zone {
-    display: block;
+    inset: 0 var(--sidebar-retreat-right) 0 var(--sidebar-retreat-left);
+    -webkit-app-region: initial;
 }
 
 /* The sidebar's edge beside the page resizes it, as the Mac's handle: a clear
@@ -1144,6 +1148,8 @@ button {
 /* The contents keep their reading order on either side. Only the drawer, its
    hit regions, and the grid column it gives the page change edges. */
 .browser-window.sidebar-right {
+    --sidebar-retreat-left: 0px;
+    --sidebar-retreat-right: var(--sidebar-retreat-edge);
     grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
     padding-left: var(--window-inset);
     padding-right: 0;
@@ -1174,10 +1180,6 @@ button {
 .sidebar-right .sidebar-slot.collapsed,
 .sidebar-right .sidebar-card-shadow.collapsed {
     transform: translateX(calc(100% + 2 * var(--sidebar-card-inset)));
-}
-.sidebar-right .sidebar-retreat-zone {
-    left: var(--window-inset);
-    right: var(--retreat-edge);
 }
 .sidebar-right .sidebar-edge,
 .sidebar-right .sidebar-card-region {

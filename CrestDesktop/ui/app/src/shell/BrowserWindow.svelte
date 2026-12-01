@@ -24,6 +24,7 @@
     import PageAddress from "./Sidebar/PageAddress.svelte";
     import SidebarDialogLayer from "./SidebarDialogs.svelte";
     import SidebarSlot from "./SidebarSlot.svelte";
+    import { SidebarSlotModel } from "./SidebarSlotModel.svelte";
     import { SpaceBanner } from "./SpaceBanner";
     import SpaceCard from "./SpaceCard.svelte";
     import TitleBar from "./TitleBar.svelte";
@@ -130,6 +131,7 @@
         style:--pin-spacing="{layout.appearance.pinSpacing}px"
         style:--sidebar-spacing={layout.appearance.sidebarSpacing.factor}
         style:--sidebar-width="{layout.sidebarWidth}px"
+        style:--sidebar-retreat-margin="{SidebarSlotModel.retreatMargin}px"
         style:--pin-fill={layout.treatments.pinFill}
         style:--pin-glow={layout.treatments.pinGlow}
         style:--hover-fill={layout.treatments.hoverFill}
