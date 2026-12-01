@@ -143,6 +143,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-clear-undo-failure-message",
+      "category": "fixed",
+      "message": "Undo Clear explains a failure without incorrectly saying the tabs are gone from the Archive.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

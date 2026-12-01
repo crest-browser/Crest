@@ -1,4 +1,4 @@
-import { ClearedTabsGoneTexts, messageOfRejection, RestoreClearedTabs } from "@crest/contracts";
+import { messageOfRejection, RestoreClearedTabs, SetupLabel } from "@crest/contracts";
 import { CoreRejection } from "@crest/core-client";
 
 import type { Session } from "../Session";
@@ -87,9 +87,10 @@ export class ClearUndo {
                 }),
             );
         } catch (error: unknown) {
-            if (!(error instanceof CoreRejection)) throw error;
-            if (ClearUndo.clearedTabsGone.respond(error.rejection)) offered.takenBack = true;
-            this.notices.postFailure(messageOfRejection(error.rejection) ?? ClearedTabsGoneTexts.message.text);
+            const rejection = error instanceof CoreRejection ? error.rejection : null;
+            if (rejection && ClearUndo.clearedTabsGone.respond(rejection)) offered.takenBack = true;
+            const message = rejection ? messageOfRejection(rejection) : null;
+            this.notices.postFailure(message ?? SetupLabel.unexplained.text);
             return;
         } finally {
             offered.restoring = false;
