@@ -43,6 +43,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The most restore states the core holds; past it, the oldest goes.
     private const int MaximumRestoreStates = 64;
+    private static readonly TimeSpan QuickWindowHandoffLifetime = TimeSpan.FromSeconds(30);
 
     #endregion
 
@@ -91,6 +92,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// Where what a page records takes its identity.
     internal IIdSource Ids => ids;
+
+    internal DateTimeOffset QuickWindowHandoffDeadline => clock.Now + QuickWindowHandoffLifetime;
 
     /// Every page the core hosts.
     public IReadOnlyCollection<Page> All => open.Values;
@@ -166,7 +169,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Return(engine, restore?.Url ?? entry.Url, load?.Id));
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
-            page.WindowId, restore));
+            page.NativeWindowId, restore));
     }
 
     /// Closes the page on its engine, which hands back its history for the
@@ -176,8 +179,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         var from = page.Engine;
         if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Rehost(engine, address, reason));
-        turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing, page.WindowId,
-            RestoreState: null));
+        turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
+            page.NativeWindowId, RestoreState: null));
         turn.Changes.Publish(new PageRehosted(page.Id, page.SpaceId, address is null ? null : new WebAddress(address).Origin, from.Kind,
             engine.Kind, reason));
     }
@@ -230,6 +233,8 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         }
         foreach (var remembered in unloaded.Values.Where(remembered => remembered.WorkspaceId == workspaceId).ToArray())
             unloaded.Remove(remembered.Id);
+        foreach (var key in keeping.Where(entry => entry.Value.WorkspaceId == workspaceId).Select(entry => entry.Key).ToArray())
+            keeping.Remove(key);
         foreach (var key in restoreStates.Keys.Where(key => key.WorkspaceId == workspaceId).ToArray()) Forget(key);
         foreach (var key in histories.Keys.Where(key => key.WorkspaceId == workspaceId).ToArray()) ForgetHistory(key);
         foreach (var group in groups.Values.Where(group => group.WorkspaceId == workspaceId).ToArray()) {
@@ -242,11 +247,12 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
-    /// Releases popups whose opener disappeared before a native frame took
-    /// them. A stranded popup can itself have offered another window.
-    internal void PruneOfferedWindows(PageTurn turn) {
+    /// Releases abandoned offers, incomplete moves, and promotions whose
+    /// new tab will load the address itself. A stranded page may have popups of its own.
+    internal void PruneQuickWindowHandoffs(PageTurn turn) {
         if (!device.Platform.Pages.TracksOfferedWindowHandoffs) return;
-        while (open.Values.FirstOrDefault(page => page.WindowHandoff?.IsStranded(this) == true) is { } stranded)
+        while (open.Values.FirstOrDefault(page => page.WindowHandoff?.IsStranded(this) == true
+            || page.QuickWindowPromotionDeadline <= clock.Now) is { } stranded)
             new ReleasePage(stranded.Id, KeepsState: false).Apply(this, turn);
     }
 
@@ -263,7 +269,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.TabId is null) {
             if (!workspace.IsDeleting(page.SpaceId) && workspace.Current.Space(page.SpaceId) is not null)
                 turn.Changes.Publish(new TransientPageClosed(page.Id, page.WorkspaceId));
-            if (page.WindowHandoff is not null) new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
+            if (page.HasQuickWindowFrame) new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
             return;
         }
         if (Tab(page) is not { } tab) return;
