@@ -119,7 +119,6 @@
     {
         // MARK: - Static Variables
 
-        private static let initialEntryCheckDelay: Duration = .milliseconds(600)
         private static let lateEntryCheckInterval: Duration = .milliseconds(100)
         private static let entryTimeout: Duration = .seconds(2)
 
@@ -152,8 +151,17 @@
             coordinator.request(from: self, for: trigger)
         }
         func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void) {
+            coordinator.returnToSource(self)
             // An entry already sent to Chromium's renderer cannot be withdrawn.
             if completion != nil { self.reconcileLateEntry = reconcileLateEntry }
+        }
+
+        func nativePresentationDidChange(isActive: Bool) {
+            if isActive {
+                if completion != nil { finishAutomaticEntry(true) }
+            } else {
+                coordinator.presentationEnded(for: self)
+            }
         }
 
         func beginAutomaticPictureInPicture(includesMuted: Bool, completion: @escaping @MainActor (Bool) -> Void) {
@@ -168,7 +176,7 @@
                 // renderer can still complete automatic entry.
                 let clock = ContinuousClock()
                 let deadline = clock.now + Self.entryTimeout
-                var nextCheck = clock.now + Self.initialEntryCheckDelay
+                var nextCheck = clock.now + Self.lateEntryCheckInterval
                 while true {
                     do { try await clock.sleep(until: nextCheck) } catch { return }
                     guard let self else { return }
@@ -188,6 +196,7 @@
             reconcileLateEntry = nil
             let complete = completion
             completion = nil
+            check?.cancel()
             check = nil
             complete?(entered)
             if entered { reconcile?() }

@@ -233,6 +233,14 @@ final class BrowserPictureInPicturePresenter {
         // WebKit checks the supplied container is below the presenter's view.
         presenter.view = window.videoContainer
         window.present(view, from: inline)
+        if engine == .chromium {
+            let page = sourcePage
+            // Chromium reports its PiP state after returning from this hook.
+            DispatchQueue.main.async { [weak self, weak page] in
+                guard self?.active?.window === window else { return }
+                page?.pictureInPicture?.nativePresentationDidChange(isActive: true)
+            }
+        }
     }
 
     private func bindSource(_ page: BrowserPage?) {
@@ -289,14 +297,18 @@ final class BrowserPictureInPicturePresenter {
     }
 
     private func finish(_ presentation: Presentation) {
+        let page = sourcePage
         active = nil
         sourcePage = nil
         automaticEntryClient = nil
         restingFrame = presentation.window.restingFrame
         presentation.window.dismiss()
         // The engine transitions to exiting after its dismiss call returns.
-        DispatchQueue.main.async { [self] in
+        DispatchQueue.main.async { [self, weak page] in
             call("pipDidClose:", on: presentation)
+            if presentation.engine == .chromium {
+                page?.pictureInPicture?.nativePresentationDidChange(isActive: false)
+            }
         }
     }
 

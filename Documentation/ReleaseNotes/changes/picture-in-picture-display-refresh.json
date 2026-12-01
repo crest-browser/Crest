@@ -11,6 +11,12 @@
       "category": "fixed",
       "message": "A video that floated automatically returns to its tab when you switch back to its Crest Space.",
       "platforms": ["mac"]
+    },
+    {
+      "id": "picture-in-picture-rapid-space-switches",
+      "category": "fixed",
+      "message": "Picture in Picture opens automatically when you switch quickly away from a playing video.",
+      "platforms": ["mac"]
     }
   ]
 }

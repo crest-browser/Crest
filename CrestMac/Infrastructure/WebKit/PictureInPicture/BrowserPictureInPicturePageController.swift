@@ -101,6 +101,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
     private var acceptsEvents = true
     private var automaticRequest: AutomaticRequest?
+    private var reconcileLateEntry: (@MainActor () -> Void)?
     private var completion: (@MainActor (Bool) -> Void)? {
         didSet { residencyProtectionMayHaveChanged() }
     }
@@ -142,7 +143,8 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
 
     func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void) {
-        coordinator.cancel(self)
+        coordinator.returnToSource(self)
+        if completion != nil { self.reconcileLateEntry = reconcileLateEntry }
         refreshCandidates()
     }
 
@@ -161,6 +163,10 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         if !isActive {
             activeDocuments.removeAll()
             if completion == nil { automaticRequest = nil }
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                coordinator.presentationEnded(for: self)
+            }
         }
     }
 
@@ -267,6 +273,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
 
     func cancelAutomaticPictureInPicture() {
+        reconcileLateEntry = nil
         if let request = automaticRequest {
             let id = request.id.uuidString
             webView?.evaluateJavaScript(
@@ -282,8 +289,11 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         timeout?.cancel()
         timeout = nil
         let callback = completion
+        let reconcile = reconcileLateEntry
+        reconcileLateEntry = nil
         completion = nil
         automaticRequest = nil
         callback?(succeeded)
+        if succeeded { reconcile?() }
     }
 }
