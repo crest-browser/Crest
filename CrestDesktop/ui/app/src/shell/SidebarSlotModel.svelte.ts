@@ -95,9 +95,6 @@ export class SidebarSlotModel {
     /** The sidebar element that moves between presentations. */
     public slot: HTMLDivElement | null = null;
 
-    /** The strip beyond the card that still holds it out. */
-    public margin = $state<HTMLDivElement | null>(null);
-
     /** The resize handle that counts as part of the card. */
     public grip = $state<HTMLDivElement | null>(null);
 
@@ -106,9 +103,6 @@ export class SidebarSlotModel {
 
     /** The reveal strip mounted on the window edge. */
     public strip = $state<HTMLDivElement | null>(null);
-
-    /** The inset between a card and the window edge. */
-    public inset = $state<HTMLDivElement | null>(null);
 
     /** The highlight beneath the hit strip while its width is adjusted. */
     public revealPreview = $state<HTMLDivElement | null>(null);
@@ -123,7 +117,7 @@ export class SidebarSlotModel {
 
     private running: SidebarMorph | null = null;
 
-    private spaceHold: ReturnType<typeof setTimeout> | undefined;
+    private spaceHold = $state<ReturnType<typeof setTimeout> | undefined>(undefined);
 
     private previousRevealWidth: number;
 
@@ -150,6 +144,17 @@ export class SidebarSlotModel {
     /** Whether the window is laying out the floating card and its margins. */
     public get isFloating(): boolean {
         return this.props.presentation.isFloating;
+    }
+
+    /** Whether moving off the float into a guest page can put the card away. */
+    public get tracksRetreat(): boolean {
+        return (
+            this.isFloating &&
+            !this.morphing &&
+            this.spaceHold === undefined &&
+            !PreviewState.shared.shown &&
+            !this.props.menuLayer.isOpen
+        );
     }
 
     /** The resize handle's center in the window. */
@@ -195,9 +200,8 @@ export class SidebarSlotModel {
             return untrack(() => {
                 const moved = (event: MouseEvent): void => {
                     this.pointer = { x: event.clientX, y: event.clientY };
-                    if (!this.outside) return;
                     this.outside = false;
-                    if (!this.onCard()) this.retreat();
+                    this.retreat();
                 };
                 const leftWindow = (event: MouseEvent): void => {
                     const through = this.leftThroughLeadingEdge(
@@ -216,7 +220,12 @@ export class SidebarSlotModel {
                     this.retreat();
                 };
                 const root = document.documentElement;
+                const leftInput = (event: FocusEvent): void => {
+                    if (event.target instanceof HTMLInputElement && this.slot?.contains(event.target))
+                        queueMicrotask(() => this.retreat());
+                };
                 document.addEventListener("mousemove", moved, true);
+                document.addEventListener("focusout", leftInput, true);
                 root.addEventListener("mouseleave", leftWindow);
                 const lostFocus = (): void => {
                     if (this.isActive()) return;
@@ -228,6 +237,7 @@ export class SidebarSlotModel {
                 return () => {
                     if (!transport) window.removeEventListener("blur", lostFocus);
                     document.removeEventListener("mousemove", moved, true);
+                    document.removeEventListener("focusout", leftInput, true);
                     root.removeEventListener("mouseleave", leftWindow);
                     stopFrame?.();
                 };
@@ -286,7 +296,12 @@ export class SidebarSlotModel {
     }
 
     private onCard(): boolean {
-        return [this.slot, this.margin, this.grip, this.inset].some((part) => part?.matches(":hover"));
+        if (!this.isFloating) return this.slot?.matches(":hover") === true || this.grip?.matches(":hover") === true;
+        if (!this.pointer || !this.slot) return false;
+        const { x, y } = this.pointer;
+        const { top, bottom } = this.slot.getBoundingClientRect();
+        const distance = this.props.appearance.current.sidebarOnRight ? innerWidth - x : x;
+        return distance >= 0 && distance <= this.cardRegionWidth && y >= top && y < bottom;
     }
 
     private keepsCard(): boolean {

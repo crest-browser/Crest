@@ -30,7 +30,8 @@
     />
 {/if}
 <!-- The strip along the leading edge, and beside a card the inset between
-     it and the window's edge, which counts as the card, both in the edge's host. -->
+     it and the window's edge, which counts as the card, both in the edge's host.
+     Each portaled element has its own block so moving it cannot strand siblings. -->
 {#if model.showsRevealStrip}
     <!-- Out of the window, where it went decides. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -44,6 +45,8 @@
         onmouseleave={(event) => model.leftStrip(event)}
         onclick={() => model.openStrip()}
     ></div>
+{/if}
+{#if model.showsRevealStrip}
     <div
         bind:this={model.revealPreview}
         class="sidebar-edge sidebar-reveal-preview"
@@ -62,30 +65,20 @@
         aria-hidden="true"
         {@attach model.edgePortal()}
     ></div>
+{/if}
+{#if model.isFloating}
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div
-        bind:this={model.inset}
         class="sidebar-edge inset"
         style:width="{SidebarSlotModel.cardInset}px"
         onmouseleave={(event) => model.left(event)}
         {@attach model.edgePortal()}
     ></div>
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-        bind:this={model.margin}
-        class="sidebar-retreat-margin"
-        style:width="{SidebarSlotModel.retreatMargin}px"
-        onmouseleave={(event) => model.left(event)}
-    ></div>
-    <!-- The page's own pointer events never reach the interface, so the
-       page beyond the margin is covered while the card floats, and the
-       pointer reaching it puts the card away and the cover with it. -->
-    <!-- svelte-ignore a11y_no_static_element_interactions -->
-    <div
-        class="sidebar-retreat-zone"
-        style:--retreat-edge="calc(var(--sidebar-card-inset) + var(--sidebar-width) + {SidebarSlotModel.retreatMargin}px)"
-        onmousemove={() => model.retreat()}
-    ></div>
+{/if}
+{#if model.tracksRetreat}
+    <!-- The embedded page receives mouse movement in its own renderer. This
+         region catches the first move beyond the card before it retreats. -->
+    <div class="sidebar-retreat-zone" style:--retreat-edge="{model.cardRegionWidth}px" aria-hidden="true"></div>
 {/if}
 <!-- The card's shadow, backdrop and sheen stay drawn, unseen, while the
      sidebar is docked, so the card comes out on its first frame rather
