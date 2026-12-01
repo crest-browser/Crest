@@ -30,6 +30,7 @@
 #include "chrome/browser/ui/crest/crest_engine_inspector.h"
 #include "chrome/browser/ui/crest/crest_engine_media.h"
 #include "chrome/browser/ui/crest/crest_engine_prompts.h"
+#include "chrome/browser/ui/crest/crest_engine_screen_sharing.h"
 #include "chrome/browser/ui/crest/crest_engine_store.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -284,6 +285,7 @@ void EnginePage::Start(content::WebContents* contents) {
 }
 
 void EnginePage::Stop() {
+  TabSharingCapturePageStopped(id_);
   settle_timer_.Stop();
   agent_.reset();
   documents_.reset();
@@ -582,6 +584,7 @@ void EnginePage::DidFinishNavigation(content::NavigationHandle* navigation) {
   // was followed in, so the link still applies.
   if (navigation->HasCommitted() && !navigation->IsSameDocument()) {
     ++navigation_revision_;
+    TabSharingCapturerDocumentChanged(id_);
   }
   // The core's load takes its identity with it, whether it commits, fails or
   // never loads, so no later entry inherits it.

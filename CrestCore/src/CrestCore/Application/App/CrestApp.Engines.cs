@@ -44,6 +44,11 @@ public sealed partial class CrestApp {
     /// pages asked settle, since no engine waits for them.
     public void UnregisterEngine(Engine engine) {
         lock (gate) {
+            if (ReferenceEquals(engines.Registered(engine.Kind), engine)) {
+                var changes = new ChangeFeed();
+                pages.ForgetTabSharingEngine(engine, changes);
+                foreach (var change in changes.Published) Announce(change);
+            }
             engines.Unregister(engine);
             PublishEngines(Announce);
             if (device.Platform.Prompts.RefusesStrandedPagePrompts) {

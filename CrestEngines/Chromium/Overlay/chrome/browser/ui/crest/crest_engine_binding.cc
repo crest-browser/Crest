@@ -270,6 +270,7 @@ void EngineBinding::SetShell(Shell* shell) {
 
 void EngineBinding::Dispose() {
   disposing_ = true;
+  ClearTabSharingCaptures();
   queue_.clear();
   due_.clear();
   if (tab_groups_) {

@@ -13,7 +13,7 @@ public sealed record ReleasePage(Guid PageId, bool KeepsState) : PageIntent {
     /// Peek's page its owner unloaded, keeping what it needs to bring it back,
     /// leaves what it showed last; releasing it again for good forgets that.
     internal override void Apply(Pages pages, PageTurn turn) {
-        if (pages.Remove(PageId) is not { } page) {
+        if (pages.Remove(PageId, turn.Changes) is not { } page) {
             if (!pages.RemembersUnloaded(PageId)) throw new Rejected(new UnknownPage(PageId));
             if (!KeepsState) pages.ForgetUnloaded(PageId);
             return;

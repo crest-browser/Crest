@@ -170,6 +170,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
             return;
         }
         var (_, restore, load) = page.History.Return(entryId);
+        ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (page.Phase.HoldsEnginePage) turn.Issue(page.Engine, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Return(engine, restore?.Url ?? entry.Url, load?.Id));
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
@@ -181,6 +182,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     /// once it has created it, then publishes the move and why it happened.
     internal void Rehost(Page page, Engine engine, string? address, RehostReason reason, PageTurn turn) {
         var from = page.Engine;
+        ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
         if (page.Phase.HoldsEnginePage) turn.Issue(from, new ClosePage(page.Id, KeepsState: true));
         Update(page, turn.Changes, () => page.Rehost(engine, address, reason));
         turn.Issue(engine, new CreatePage(page.Id, page.ProfileId, device.Workspace(page.WorkspaceId).IsPrivateBrowsing,
@@ -230,7 +232,9 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
     public void Drop(Guid workspaceId, ChangeFeed changes, Action<Engine, EngineCommand> issue) {
         ArgumentNullException.ThrowIfNull(changes);
         ArgumentNullException.ThrowIfNull(issue);
-        foreach (var page in open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray()) {
+        var dropping = open.Values.Where(page => page.WorkspaceId == workspaceId).ToArray();
+        ForgetTabSharingPages(dropping.Select(page => page.Id).ToHashSet(), changes);
+        foreach (var page in dropping) {
             open.Remove(page.Id);
             changes.Publish(new PageRemoved(page.Id));
             if (page.Phase.HoldsEnginePage) issue(page.Engine, new ClosePage(page.Id, KeepsState: false));
@@ -677,7 +681,11 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     /// The core no longer hosts the page `pageId` names, which it answers, or
     /// null when it hosted no such page.
-    internal Page? Remove(Guid pageId) => open.Remove(pageId, out var page) ? page : null;
+    internal Page? Remove(Guid pageId, ChangeFeed changes) {
+        if (!open.ContainsKey(pageId)) return null;
+        ForgetTabSharingPages(new HashSet<Guid> { pageId }, changes);
+        return open.Remove(pageId, out var page) ? page : null;
+    }
 
     /// The page `pageId` names, refused with `UnknownPage` when the core does
     /// not host it.

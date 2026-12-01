@@ -7,12 +7,13 @@ namespace CrestCore.Contracts;
 /// retries on its own keeps showing it. A failure over the document the page
 /// still shows lets the page go back to that document. Never saved or synced.
 public sealed record PageLiveState(string? Url, string? PendingUrl, string Title, bool IsLoading, bool CanGoBack,
-    bool CanGoForward, PageSecurity Security, PageFailure? Failure, PageMediaActivity Media) {
+    bool CanGoForward, PageSecurity Security, PageFailure? Failure, PageMediaActivity Media,
+    IReadOnlyList<TabSharingSession> TabSharingSessions) {
     #region Static Variables
 
     /// A page its engine has shown nothing in yet.
-    public static PageLiveState Blank { get; } = new(Url: null, PendingUrl: null, Title: "", IsLoading: false, CanGoBack: false,
-        CanGoForward: false, PageSecurity.None, Failure: null, PageMediaActivity.None);
+    internal static PageLiveState Blank { get; } = new(Url: null, PendingUrl: null, Title: "", IsLoading: false, CanGoBack: false,
+        CanGoForward: false, PageSecurity.None, Failure: null, PageMediaActivity.None, TabSharingSessions: []);
 
     #endregion
 

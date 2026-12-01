@@ -2797,7 +2797,7 @@
 +  if (display_notification && crest::IsEnabled() &&
 +      media_id.type == content::DesktopMediaID::TYPE_WEB_CONTENTS) {
 +    notification_ui = crest::CreateTabSharingIndicator(web_contents, media_id,
-+                                                       application_title);
++                                                       application_title, captured_surface_control_active);
 +    display_notification = false;
 +  }
 +#endif  // BUILDFLAG(IS_MAC)

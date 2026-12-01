@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <map>
+#include <set>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -17,6 +18,7 @@
 #include "base/task/bind_post_task.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/types/expected.h"
+#include "base/uuid.h"
 #include "chrome/browser/infobars/confirm_infobar_creation_allowlist.h"
 #include "chrome/browser/infobars/confirm_infobar_creator.h"
 #include "chrome/browser/picture_in_picture/picture_in_picture_window_manager.h"
@@ -34,6 +36,7 @@
 #include "content/public/browser/desktop_capture.h"
 #include "content/public/browser/media_stream_request.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_media_capture_id.h"
@@ -75,6 +78,9 @@ std::u16string SiteName(const url::Origin& origin) {
 
 // The tab `media_id` names, while it exists.
 content::WebContents* SharedTab(const DesktopMediaID& media_id) {
+  if (media_id.type != DesktopMediaID::TYPE_WEB_CONTENTS) {
+    return nullptr;
+  }
   content::RenderFrameHost* frame = content::RenderFrameHost::FromID(
       media_id.web_contents_id.render_process_id, media_id.web_contents_id.main_render_frame_id);
   return frame ? content::WebContents::FromRenderFrameHost(frame) : nullptr;
@@ -91,11 +97,317 @@ content::WebContents* ShownContents(content::WebContents* contents) {
   return manager->GetChildWebContents() == contents ? manager->GetWebContents() : contents;
 }
 
+// The site a capture request came from, as the core reads it, or nothing for
+// an origin that names no site.
+std::optional<engine::SiteOrigin> RequestingSiteOrigin(const url::Origin& origin) {
+  if (origin.opaque() || origin.host().empty()) {
+    return std::nullopt;
+  }
+  return engine::SiteOrigin{.scheme = origin.scheme(),
+                            .host = origin.host(),
+                            .port = origin.port()};
+}
+
 // A tab named as its sidebar row names it: its title, or its site when it
 // has none.
 std::u16string TabName(content::WebContents* tab) {
   const std::u16string title = tab->GetTitle();
   return title.empty() ? SiteName(tab->GetPrimaryMainFrame()->GetLastCommittedOrigin()) : title;
+}
+
+}  // namespace
+
+namespace {
+
+class TabSharingCaptureRegistry {
+ public:
+  struct Capture {
+    engine::Guid id = RandomGuid();
+    engine::Guid capturer_page_id = {};
+    base::WeakPtr<content::WebContents> capturer;
+    base::WeakPtr<content::WebContents> source;
+    std::optional<engine::Guid> source_page_id;
+    base::WeakPtr<content::WebContents> pending_destination;
+    std::optional<engine::TabSharingAttempt> pending;
+    content::GlobalRenderFrameHostId requesting_frame_id;
+    std::string requesting_document_id;
+    std::string capturer_document_id;
+    std::optional<engine::SiteOrigin> requesting_origin;
+    content::MediaStreamUI::SourceCallback source_callback;
+    uint64_t attachment_generation = 0;
+    bool can_switch_source = false;
+  };
+
+  uint64_t Attach(const std::string& label,
+                  content::WebContents* capturer,
+                  content::WebContents* source,
+                  int requesting_process_id,
+                  int requesting_frame_id,
+                  const std::string& requesting_document_id,
+                  const url::Origin& requesting_origin,
+                  const content::MediaStreamUI::SourceCallback& source_callback) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (label.empty() || !capturer || !source || requesting_document_id.empty()) {
+      return 0;
+    }
+
+    const content::GlobalRenderFrameHostId frame_id(requesting_process_id,
+                                                     requesting_frame_id);
+    content::RenderFrameHostImpl* requester =
+        content::RenderFrameHostImpl::FromID(frame_id);
+    content::RenderFrameHostImpl* main_frame =
+        capturer->GetPrimaryMainFrame()
+            ? content::RenderFrameHostImpl::FromID(
+                  capturer->GetPrimaryMainFrame()->GetGlobalId())
+            : nullptr;
+    EnginePage* capturer_page = EngineBinding::Get().PageFor(capturer);
+    if (!requester || !main_frame || !capturer_page ||
+        requester->GetDocumentToken().ToString() != requesting_document_id ||
+        content::WebContents::FromRenderFrameHost(requester) != capturer) {
+      return 0;
+    }
+
+    auto [it, inserted] = captures_.try_emplace(label);
+    Capture& capture = it->second;
+    const std::string current_capturer_document =
+        main_frame->GetDocumentToken().ToString();
+    if (inserted) {
+      capture.capturer_page_id = capturer_page->id();
+      capture.capturer = capturer->GetWeakPtr();
+      capture.requesting_frame_id = frame_id;
+      capture.requesting_document_id = requesting_document_id;
+      capture.capturer_document_id = current_capturer_document;
+      capture.requesting_origin = RequestingSiteOrigin(requesting_origin);
+    } else if (capture.capturer.get() != capturer ||
+               capture.capturer_page_id != capturer_page->id() ||
+               capture.requesting_document_id != requesting_document_id ||
+               capture.capturer_document_id != current_capturer_document) {
+      return 0;
+    }
+
+    capture.source = source->GetWeakPtr();
+    capture.source_page_id = PageIdFor(source);
+    capture.pending_destination.reset();
+    capture.pending.reset();
+    capture.source_callback = source_callback;
+    capture.can_switch_source = !source_callback.is_null();
+    ++capture.attachment_generation;
+    const uint64_t generation = capture.attachment_generation;
+    Publish(capture.capturer_page_id);
+    return generation;
+  }
+
+  void Detach(const std::string& label, uint64_t generation) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    auto it = captures_.find(label);
+    if (it == captures_.end() ||
+        generation != it->second.attachment_generation) {
+      return;
+    }
+    it->second.source_callback.Reset();
+    it->second.can_switch_source = false;
+    Publish(it->second.capturer_page_id);
+  }
+
+  void LifecycleChanged(
+      const std::string& label,
+      TabSharingLifecycleEvent event,
+      const std::optional<std::string>& requested_media_id) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    auto it = captures_.find(label);
+    if (it == captures_.end()) {
+      return;
+    }
+    Capture& capture = it->second;
+    switch (event) {
+      case TabSharingLifecycleEvent::kSourceChangeStarted: {
+        if (capture.pending) {
+          return;
+        }
+        engine::TabSharingAttempt attempt{.id = RandomGuid()};
+        if (requested_media_id) {
+          content::WebContents* destination =
+              SharedTab(DesktopMediaID::Parse(*requested_media_id));
+          if (destination) {
+            capture.pending_destination = destination->GetWeakPtr();
+            attempt.destination_page_id = PageIdFor(destination);
+          }
+        }
+        capture.pending = attempt;
+        capture.can_switch_source = false;
+        Publish(capture.capturer_page_id);
+        return;
+      }
+      case TabSharingLifecycleEvent::kSourceChangeRejected:
+        if (!capture.pending) {
+          return;
+        }
+        capture.pending.reset();
+        capture.pending_destination.reset();
+        capture.can_switch_source = !capture.source_callback.is_null();
+        Publish(capture.capturer_page_id);
+        return;
+      case TabSharingLifecycleEvent::kCaptureEnded: {
+        const engine::Guid page_id = capture.capturer_page_id;
+        captures_.erase(it);
+        Publish(page_id);
+        return;
+      }
+    }
+  }
+
+  void SurfaceStarted(const std::string& label, bool is_tab_capture) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (is_tab_capture) {
+      return;
+    }
+    auto it = captures_.find(label);
+    if (it == captures_.end()) {
+      return;
+    }
+    const engine::Guid page_id = it->second.capturer_page_id;
+    captures_.erase(it);
+    Publish(page_id);
+  }
+
+  void PageStopped(const engine::Guid& page_id) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    std::set<engine::Guid> affected;
+    for (auto it = captures_.begin(); it != captures_.end();) {
+      Capture& capture = it->second;
+      if (capture.capturer_page_id == page_id) {
+        it = captures_.erase(it);
+        continue;
+      }
+      bool changed = false;
+      if (capture.source_page_id == page_id) {
+        capture.source.reset();
+        capture.source_page_id.reset();
+        changed = true;
+      }
+      if (capture.pending && capture.pending->destination_page_id == page_id) {
+        capture.pending_destination.reset();
+        capture.pending->destination_page_id.reset();
+        changed = true;
+      }
+      if (changed) {
+        affected.insert(capture.capturer_page_id);
+      }
+      ++it;
+    }
+    for (const auto& affected_page : affected) {
+      Publish(affected_page);
+    }
+  }
+
+  void CapturerDocumentChanged(const engine::Guid& page_id) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    bool changed = false;
+    for (auto it = captures_.begin(); it != captures_.end();) {
+      if (it->second.capturer_page_id == page_id) {
+        it = captures_.erase(it);
+        changed = true;
+      } else {
+        ++it;
+      }
+    }
+    if (changed) {
+      Publish(page_id);
+    }
+  }
+
+  void Clear() {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    captures_.clear();
+    sequences_.clear();
+  }
+
+ private:
+  std::optional<engine::Guid> PageIdFor(content::WebContents* contents) {
+    EnginePage* page = EngineBinding::Get().PageFor(contents);
+    return page ? std::optional<engine::Guid>(page->id()) : std::nullopt;
+  }
+
+  bool IsCurrent(const Capture& capture) {
+    if (!capture.capturer) {
+      return false;
+    }
+    EnginePage* page = EngineBinding::Get().PageFor(capture.capturer.get());
+    content::RenderFrameHostImpl* requester =
+        content::RenderFrameHostImpl::FromID(capture.requesting_frame_id);
+    content::RenderFrameHostImpl* main_frame =
+        capture.capturer->GetPrimaryMainFrame()
+            ? content::RenderFrameHostImpl::FromID(
+                  capture.capturer->GetPrimaryMainFrame()->GetGlobalId())
+            : nullptr;
+    return page && page->id() == capture.capturer_page_id && requester &&
+           main_frame &&
+           requester->GetDocumentToken().ToString() ==
+               capture.requesting_document_id &&
+           main_frame->GetDocumentToken().ToString() ==
+               capture.capturer_document_id &&
+           content::WebContents::FromRenderFrameHost(requester) ==
+               capture.capturer.get();
+  }
+
+  void Publish(const engine::Guid& page_id) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    EnginePage* page = EngineBinding::Get().Find(GuidText(page_id));
+    if (!page || page->id() != page_id || EngineBinding::Get().disposing()) {
+      return;
+    }
+
+    std::vector<engine::TabSharingSessionFact> facts;
+    for (auto it = captures_.begin(); it != captures_.end();) {
+      Capture& capture = it->second;
+      if (capture.capturer_page_id != page_id) {
+        ++it;
+        continue;
+      }
+      if (!IsCurrent(capture)) {
+        it = captures_.erase(it);
+        continue;
+      }
+      if (capture.source) {
+        capture.source_page_id = PageIdFor(capture.source.get());
+      } else {
+        capture.source_page_id.reset();
+      }
+      if (capture.pending) {
+        capture.pending->destination_page_id =
+            capture.pending_destination
+                ? PageIdFor(capture.pending_destination.get())
+                : std::nullopt;
+      }
+      facts.push_back(engine::TabSharingSessionFact{
+          .id = capture.id,
+          .capturing_page_id = capture.capturer_page_id,
+          .source_page_id = capture.source_page_id,
+          .can_switch_source = capture.can_switch_source && !capture.pending,
+          .pending_switch = capture.pending,
+          .requesting_origin = capture.requesting_origin,
+          .requesting_document_id = capture.requesting_document_id,
+      });
+      ++it;
+    }
+    std::sort(facts.begin(), facts.end(),
+              [](const auto& left, const auto& right) {
+                return left.id < right.id;
+              });
+    EngineBinding::Get().Report(engine::TabSharingSessionsReported{
+        .page_id = page_id,
+        .sequence = ++sequences_[page_id],
+        .sessions = std::move(facts),
+    });
+  }
+
+  std::map<std::string, Capture> captures_;
+  std::map<engine::Guid, int64_t> sequences_;
+};
+
+TabSharingCaptureRegistry& CaptureRegistry() {
+  static base::NoDestructor<TabSharingCaptureRegistry> registry;
+  return *registry;
 }
 
 }  // namespace
@@ -380,7 +692,7 @@ class TabSharingIndicator::SharingBar final : public ConfirmInfoBarDelegate {
   InfoBarIdentifier GetIdentifier() const override { return TAB_SHARING_INFOBAR_DELEGATE; }
   std::u16string GetMessageText() const override { return message_; }
   int GetButtons() const override { return BUTTON_OK; }
-  std::u16string GetButtonLabel(InfoBarButton button) const override {
+  std::u16string GetButtonLabel(InfoBarButton) const override {
     return l10n_util::GetStringUTF16(IDS_TAB_SHARING_INFOBAR_STOP_BUTTON);
   }
   bool Accept() override {
@@ -398,14 +710,61 @@ class TabSharingIndicator::SharingBar final : public ConfirmInfoBarDelegate {
   const std::u16string message_;
 };
 
+class TabSharingIndicator::CapturedSurfaceControlObserver final
+    : public content::WebContentsObserver {
+ public:
+  CapturedSurfaceControlObserver(content::WebContents* capturer,
+                                 base::OnceClosure callback)
+      : callback_(std::move(callback)) {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    Observe(capturer);
+  }
+
+  CapturedSurfaceControlObserver(const CapturedSurfaceControlObserver&) = delete;
+  CapturedSurfaceControlObserver& operator=(const CapturedSurfaceControlObserver&) = delete;
+  ~CapturedSurfaceControlObserver() override = default;
+
+  void OnCapturedSurfaceControl() override {
+    DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    Observe(nullptr);
+    if (callback_) {
+      std::move(callback_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure callback_;
+};
+
 TabSharingIndicator::TabSharingIndicator(content::WebContents* capturer,
                                          const content::DesktopMediaID& media_id,
-                                         std::u16string application_title)
+                                         std::u16string application_title,
+                                         bool captured_surface_control_active,
+                                         int requesting_process_id,
+                                         int requesting_frame_id,
+                                         std::string requesting_document_id,
+                                         url::Origin requesting_origin)
     : capturer_(capturer ? capturer->GetWeakPtr() : base::WeakPtr<content::WebContents>()),
       shared_(SharedTab(media_id) ? SharedTab(media_id)->GetWeakPtr() : base::WeakPtr<content::WebContents>()),
-      application_title_(std::move(application_title)) {}
+      application_title_(std::move(application_title)),
+      requesting_process_id_(requesting_process_id),
+      requesting_frame_id_(requesting_frame_id),
+      requesting_document_id_(std::move(requesting_document_id)),
+      requesting_origin_(std::move(requesting_origin)),
+      captured_surface_control_active_(captured_surface_control_active) {
+  if (capturer_ && !captured_surface_control_active_) {
+    captured_surface_control_observer_ =
+        std::make_unique<CapturedSurfaceControlObserver>(
+            capturer_.get(),
+            base::BindOnce(&TabSharingIndicator::CapturedSurfaceControlUsed,
+                           weak_factory_.GetWeakPtr()));
+  }
+}
 
 TabSharingIndicator::~TabSharingIndicator() {
+  if (!request_label_.empty() && attachment_generation_ != 0) {
+    CaptureRegistry().Detach(request_label_, attachment_generation_);
+  }
   weak_factory_.InvalidateWeakPtrs();
   std::erase_if(Started(), [](const base::WeakPtr<TabSharingIndicator>& indicator) { return !indicator; });
   if (started_) {
@@ -423,8 +782,23 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
                                                  const std::vector<content::DesktopMediaID>& media_ids) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   stop_ = std::move(stop_callback);
+  source_callback_ = std::move(source_callback);
+  if (media_ids.size() == 1 &&
+      media_ids.front().type == DesktopMediaID::TYPE_WEB_CONTENTS) {
+    content::WebContents* reported_source = SharedTab(media_ids.front());
+    shared_ = reported_source ? reported_source->GetWeakPtr()
+                              : base::WeakPtr<content::WebContents>();
+  } else {
+    source_callback_.Reset();
+  }
   if (started_ || !shared_) {
     return 0;
+  }
+  if (!request_label_.empty() && capturer_) {
+    attachment_generation_ = CaptureRegistry().Attach(
+        request_label_, capturer_.get(), shared_.get(),
+        requesting_process_id_, requesting_frame_id_,
+        requesting_document_id_, requesting_origin_, source_callback_);
   }
   started_ = true;
   Started().push_back(weak_factory_.GetWeakPtr());
@@ -445,9 +819,16 @@ gfx::NativeViewId TabSharingIndicator::OnStarted(base::OnceClosure stop_callback
     Add(capturing,
         shared_name.empty()
             ? l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_UNTITLED_TAB_LABEL, site)
-            : l10n_util::GetStringFUTF16(IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_TAB_LABEL, shared_name, site));
+            : l10n_util::GetStringFUTF16(
+                  IDS_TAB_SHARING_INFOBAR_SHARING_ANOTHER_TAB_LABEL,
+                  shared_name, site));
   }
   return 0;
+}
+
+void TabSharingIndicator::OnCaptureStarted(const std::string& label) {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  request_label_ = label;
 }
 
 void TabSharingIndicator::Add(content::WebContents* contents, std::u16string message) {
@@ -455,12 +836,18 @@ void TabSharingIndicator::Add(content::WebContents* contents, std::u16string mes
   if (!manager) {
     return;
   }
-  auto delegate = std::make_unique<SharingBar>(weak_factory_.GetWeakPtr(), std::move(message));
+  auto delegate = std::make_unique<SharingBar>(weak_factory_.GetWeakPtr(),
+                                               std::move(message));
   const SharingBar* identity = delegate.get();
   if (infobars::InfoBar* bar = manager->AddInfoBar(CreateConfirmInfoBar(
           ConfirmInfoBarCreationAllowlist::GetPassKeyForMigration(), std::move(delegate)))) {
     bars_.push_back(Shown{.delegate = identity, .bar = bar});
   }
+}
+
+void TabSharingIndicator::CapturedSurfaceControlUsed() {
+  DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
+  captured_surface_control_active_ = true;
 }
 
 void TabSharingIndicator::Removed(const SharingBar* delegate) {
@@ -517,8 +904,40 @@ void TabSharingIndicator::Stop() {
 
 std::unique_ptr<MediaStreamUI> CreateTabSharingIndicator(content::WebContents* capturer,
                                                          const content::DesktopMediaID& media_id,
-                                                         const std::u16string& application_title) {
-  return std::make_unique<TabSharingIndicator>(capturer, media_id, application_title);
+                                                         const std::u16string& application_title,
+                                                         bool captured_surface_control_active,
+                                                         int requesting_process_id,
+                                                         int requesting_frame_id,
+                                                         const std::string& requesting_document_id,
+                                                         const url::Origin& requesting_origin) {
+  return std::make_unique<TabSharingIndicator>(
+      capturer, media_id, application_title, captured_surface_control_active,
+      requesting_process_id, requesting_frame_id, requesting_document_id,
+      requesting_origin);
+}
+
+void TabSharingCaptureLifecycleChanged(
+    const std::string& label,
+    TabSharingLifecycleEvent event,
+    const std::optional<std::string>& requested_media_id) {
+  CaptureRegistry().LifecycleChanged(label, event, requested_media_id);
+}
+
+void TabSharingCaptureSurfaceStarted(const std::string& label,
+                                     bool is_tab_capture) {
+  CaptureRegistry().SurfaceStarted(label, is_tab_capture);
+}
+
+void TabSharingCapturePageStopped(const engine::Guid& page_id) {
+  CaptureRegistry().PageStopped(page_id);
+}
+
+void TabSharingCapturerDocumentChanged(const engine::Guid& page_id) {
+  CaptureRegistry().CapturerDocumentChanged(page_id);
+}
+
+void ClearTabSharingCaptures() {
+  CaptureRegistry().Clear();
 }
 
 // Screen Recording access, for capture that still needs it: a whole display or

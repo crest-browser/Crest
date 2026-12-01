@@ -20,6 +20,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_capturer.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace content {
 class WebContents;
@@ -119,6 +120,9 @@ bool AnswerShareChoice(const engine::ChooseShareSource& choice);
 // Stops every tab sharing `contents` takes part in, as the shared tab or as
 // the page that shares one. False when it takes part in none.
 bool StopTabSharing(content::WebContents* contents);
+void TabSharingCapturePageStopped(const engine::Guid& page_id);
+void TabSharingCapturerDocumentChanged(const engine::Guid& page_id);
+void ClearTabSharingCaptures();
 
 // A tab one of Crest's pages shares, while the capture lasts. The shared tab
 // and the page that captures it each carry a bar that says so and stops the
@@ -128,7 +132,12 @@ class TabSharingIndicator final : public MediaStreamUI {
  public:
   TabSharingIndicator(content::WebContents* capturer,
                       const content::DesktopMediaID& media_id,
-                      std::u16string application_title);
+                      std::u16string application_title,
+                      bool captured_surface_control_active,
+                      int requesting_process_id,
+                      int requesting_frame_id,
+                      std::string requesting_document_id,
+                      url::Origin requesting_origin);
   TabSharingIndicator(const TabSharingIndicator&) = delete;
   TabSharingIndicator& operator=(const TabSharingIndicator&) = delete;
   ~TabSharingIndicator() override;
@@ -137,6 +146,7 @@ class TabSharingIndicator final : public MediaStreamUI {
   gfx::NativeViewId OnStarted(base::OnceClosure stop_callback,
                               content::MediaStreamUI::SourceCallback source_callback,
                               const std::vector<content::DesktopMediaID>& media_ids) override;
+  void OnCaptureStarted(const std::string& label) override;
 
   // The indicators whose sharing lasts now.
   static std::vector<base::WeakPtr<TabSharingIndicator>>& Started();
@@ -147,6 +157,7 @@ class TabSharingIndicator final : public MediaStreamUI {
 
  private:
   class SharingBar;
+  class CapturedSurfaceControlObserver;
   // A bar the indicator shows, and the delegate that tells it the bar went.
   struct Shown {
     raw_ptr<const SharingBar> delegate;
@@ -154,6 +165,7 @@ class TabSharingIndicator final : public MediaStreamUI {
   };
 
   void Add(content::WebContents* contents, std::u16string message);
+  void CapturedSurfaceControlUsed();
   // The bar `delegate` belongs to went, with its page or on its own.
   void Removed(const SharingBar* delegate);
   // Tells the shared tab's page and the page that shares it that the
@@ -161,10 +173,20 @@ class TabSharingIndicator final : public MediaStreamUI {
   void MarkShared(bool shared);
 
   const base::WeakPtr<content::WebContents> capturer_;
-  const base::WeakPtr<content::WebContents> shared_;
+  base::WeakPtr<content::WebContents> shared_;
   const std::u16string application_title_;
+  const int requesting_process_id_;
+  const int requesting_frame_id_;
+  const std::string requesting_document_id_;
+  const url::Origin requesting_origin_;
+  std::string request_label_;
+  uint64_t attachment_generation_ = 0;
+  content::MediaStreamUI::SourceCallback source_callback_;
   base::OnceClosure stop_;
+  std::unique_ptr<CapturedSurfaceControlObserver>
+      captured_surface_control_observer_;
   std::vector<Shown> bars_;
+  bool captured_surface_control_active_ = false;
   bool started_ = false;
   base::WeakPtrFactory<TabSharingIndicator> weak_factory_{this};
 };

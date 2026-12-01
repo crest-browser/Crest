@@ -21,6 +21,8 @@ public sealed record PageClosed(Guid PageId, PageRestoreState? RestoreState) : P
     /// what owns it closes, once: a repeated report finds the page closed.
     internal override void Apply(Pages pages, Page page, PageTurn turn) {
         if (!page.Phase.HoldsEnginePage) return;
+        pages.ForgetTabSharingPage(page.Id, turn.Changes, clearCapturer: false);
+        page.ClearTabSharingSessions();
         pages.Enter(page, PagePhase.Closed, turn.Changes);
         pages.CloseOwner(page, turn);
     }
