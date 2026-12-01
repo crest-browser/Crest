@@ -35,8 +35,9 @@ extension BrowserPagePool {
             let page = BrowserPictureInPicturePresenter.automaticallyFloatedPage,
             let source = page.corePage.state, source.windowID == windowID, source.spaceID == space.id,
             let tabID = source.tabID, !runtimeStore.isPresented(tabID, outside: windowID),
-            residentPage(matching: BrowserTabRuntimeAssignment(
-                tabID: tabID, spaceID: space.id, profileID: space.profileID)) === page
+            residentPage(
+                matching: BrowserTabRuntimeAssignment(
+                    tabID: tabID, spaceID: space.id, profileID: space.profileID)) === page
         else { return false }
         return browser.activateSessionTab(tabID, in: space.id)
     }
