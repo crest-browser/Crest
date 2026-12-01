@@ -12,7 +12,6 @@ export * from "./ShellChannel";
 export * from "./ShellCloseReason";
 export * from "./ShellEditCommand";
 export * from "./ShellEngineNoticeKind";
-export * from "./ShellFetchKind";
 export * from "./ShellInstallResult";
 export * from "./ShellMenuSource";
 export * from "./ShellModels";

@@ -3,7 +3,7 @@ namespace CrestCore.Application;
 public sealed partial class CrestApp {
     #region Variables
 
-    /// The native test profile keeps subscription scriptlets out of pages that can receive a login.
+    /// Pages that can receive a login use only the protected scriptlet filter.
     internal bool HasNativeLoginTestSession { get; private set; }
 
     #endregion

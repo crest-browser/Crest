@@ -18,14 +18,18 @@
 #include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
+#include "base/memory/raw_ref.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "base/task/thread_pool.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/extensions/extension_view.h"
 #include "chrome/browser/extensions/extension_view_host.h"
@@ -81,6 +85,17 @@
 #include "content/public/browser/webui_config_map.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "extensions/browser/extension_host_observer.h"
+#include "net/base/load_flags.h"
+#include "net/base/net_errors.h"
+#include "net/http/http_request_headers.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_status_code.h"
+#include "net/http/http_util.h"
+#include "net/url_request/redirect_info.h"
+#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/url_response_head.mojom.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -117,6 +132,21 @@ constexpr char kLoginSwitch[] = "crest-develop-login-vault";
 constexpr auto kLoginInputLifetime = base::Milliseconds(750);
 constexpr auto kLoginOfferLifetime = base::Seconds(45);
 constexpr size_t kMaximumCosmeticAnswer = 4 * 1024 * 1024;
+constexpr int64_t kMaximumFilterDownloadBytes = 15 * 1024 * 1024;  // FilterLibrary.MaximumListBytes
+
+constexpr net::NetworkTrafficAnnotationTag kFilterListAnnotation =
+    net::DefineNetworkTrafficAnnotation("crest_filter_list_download", R"(
+      semantics {
+        sender: "Crest filter lists"
+        description: "Downloads the filter lists ad blocking and Super Copy use, from the addresses Crest's catalog names and the ones the person subscribed to, as the Mac app downloads them."
+        trigger: "When Crest starts, every hour while it runs, and when the person turns on, adds or updates a list."
+        data: "The list's address, and the validators of the copy Crest already holds, so an unchanged list is not sent again."
+        destination: OTHER
+      }
+      policy {
+        cookies_allowed: NO
+        setting: "Ad Blocking's level in Settings: Off asks for no lists but Super Copy's."
+      })");
 
 // A document that received a vault secret can show it in ordinary text or
 // include it in a scripted copy. This follows the document into back/forward
@@ -768,6 +798,151 @@ class DesktopHost::SidePanel final : public extensions::ExtensionView,
   base::WeakPtrFactory<SidePanel> weak_factory_{this};
 };
 
+// One device check, shared by all windows. Only the core chooses addresses
+// and only the native updater can return response bodies.
+class DesktopHost::FilterUpdater {
+ public:
+  explicit FilterUpdater(DesktopHost& host) : host_(host) {}
+
+  void Check(base::OnceCallback<void(crest_status_t)> finished) {
+    waiters_.push_back(std::move(finished));
+    if (waiters_.size() > 1) return;
+    const CoreReply reply = host_->core_->DueFilterDownloads(host_->app_);
+    if (reply.status != CREST_OK) {
+      Finish(reply.status);
+      return;
+    }
+    engine::WireReader reader(reply.bytes.data(), reply.bytes.size());
+    std::vector<Download> due;
+    if (!engine::Read(reader, due) || !reader.AtEnd()) {
+      Finish(CREST_INVALID_MESSAGE);
+      return;
+    }
+    // The core gives catalog lists first. Keep that order when taking from the back.
+    std::ranges::reverse(due);
+    due_ = std::move(due);
+    Advance();
+  }
+
+ private:
+  struct Download {
+    engine::Guid id;
+    std::string address;
+    std::string entity_tag;
+    std::string last_modified;
+
+    friend bool Read(engine::WireReader& reader, Download& value) {
+      return engine::Read(reader, value.id) && engine::Read(reader, value.address) &&
+             engine::Read(reader, value.entity_tag) && engine::Read(reader, value.last_modified);
+    }
+  };
+
+  enum class Outcome { kFailed, kFetched, kNotModified, kTooLarge };
+
+  static bool Allowed(const GURL& url) {
+    return url.is_valid() && url.SchemeIs(url::kHttpsScheme) && !url.has_username() && !url.has_password();
+  }
+
+  void Advance() {
+    while (!due_.empty()) {
+      const Download& download = due_.back();
+      const GURL url(download.address);
+      if (!Allowed(url)) {
+        Report(Outcome::kFailed);
+        continue;
+      }
+      auto request = std::make_unique<network::ResourceRequest>();
+      request->url = url;
+      request->credentials_mode = network::mojom::CredentialsMode::kOmit;
+      request->load_flags = net::LOAD_DISABLE_CACHE;
+      if (!download.entity_tag.empty() && net::HttpUtil::IsValidHeaderValue(download.entity_tag))
+        request->headers.SetHeader(net::HttpRequestHeaders::kIfNoneMatch, download.entity_tag);
+      if (!download.last_modified.empty() && net::HttpUtil::IsValidHeaderValue(download.last_modified))
+        request->headers.SetHeader(net::HttpRequestHeaders::kIfModifiedSince, download.last_modified);
+      loader_ = network::SimpleURLLoader::Create(std::move(request), kFilterListAnnotation);
+      loader_->SetTimeoutDuration(base::Minutes(1));
+      // Deleting the loader cancels these callbacks, including at shutdown.
+      loader_->SetOnRedirectCallback(base::BindRepeating(&FilterUpdater::Redirected, base::Unretained(this)));
+      loader_->DownloadToTempFile(g_browser_process->shared_url_loader_factory().get(),
+                                  base::BindOnce(&FilterUpdater::Downloaded, base::Unretained(this)),
+                                  kMaximumFilterDownloadBytes);
+      return;
+    }
+    Finish(status_);
+  }
+
+  void Redirected(const GURL&, const net::RedirectInfo& redirect,
+                  const network::mojom::URLResponseHead&, std::vector<std::string>*) {
+    if (Allowed(redirect.new_url)) return;
+    loader_.reset();
+    Report(Outcome::kFailed);
+    Advance();
+  }
+
+  void Downloaded(base::FilePath file) {
+    if (file.empty()) {
+      Read(std::nullopt);
+      return;
+    }
+    base::ThreadPool::PostTaskAndReplyWithResult(
+        FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE, base::TaskShutdownBehavior::BLOCK_SHUTDOWN},
+        base::BindOnce([](base::FilePath file) -> std::optional<std::string> {
+          std::string text;
+          const bool read = base::ReadFileToString(file, &text);
+          base::DeleteFile(file);
+          if (!read) return std::nullopt;
+          return text;
+        }, std::move(file)),
+        base::BindOnce(&FilterUpdater::Read, weak_factory_.GetWeakPtr()));
+  }
+
+  void Read(std::optional<std::string> text) {
+    const auto* head = loader_->ResponseInfo();
+    const net::HttpResponseHeaders* headers = head ? head->headers.get() : nullptr;
+    if (headers && headers->response_code() == net::HTTP_NOT_MODIFIED) {
+      Report(Outcome::kNotModified);
+    } else if (loader_->NetError() == net::ERR_INSUFFICIENT_RESOURCES) {
+      Report(Outcome::kTooLarge);
+    } else if (text && headers && headers->response_code() == net::HTTP_OK &&
+               base::IsStringUTF8AllowingNoncharacters(*text)) {
+      Report(Outcome::kFetched, *text, headers->GetNormalizedHeader("ETag").value_or(""),
+             headers->GetNormalizedHeader("Last-Modified").value_or(""));
+    } else {
+      Report(Outcome::kFailed);
+    }
+    loader_.reset();
+    Advance();
+  }
+
+  void Report(Outcome outcome, const std::string& text = {},
+              const std::string& entity_tag = {}, const std::string& last_modified = {}) {
+    const Download& download = due_.back();
+    engine::WireWriter writer;
+    engine::Write(writer, download.id);
+    engine::Write(writer, download.address);
+    writer.WriteVarint(static_cast<uint32_t>(outcome));
+    engine::Write(writer, text);
+    engine::Write(writer, entity_tag);
+    engine::Write(writer, last_modified);
+    due_.pop_back();
+    const auto reply = host_->core_->FinishFilterDownload(host_->app_, writer.Take());
+    if (reply.status == CREST_OK) host_->Publish(reply, nullptr);
+    else status_ = reply.status;
+  }
+
+  void Finish(crest_status_t status) {
+    status_ = CREST_OK;
+    for (auto& finished : std::exchange(waiters_, {})) std::move(finished).Run(status);
+  }
+
+  const raw_ref<DesktopHost> host_;
+  std::vector<Download> due_;
+  std::vector<base::OnceCallback<void(crest_status_t)>> waiters_;
+  std::unique_ptr<network::SimpleURLLoader> loader_;
+  crest_status_t status_ = CREST_OK;
+  base::WeakPtrFactory<FilterUpdater> weak_factory_{this};
+};
+
 // static
 DesktopHost& DesktopHost::Get() {
   static base::NoDestructor<DesktopHost> host;
@@ -1144,6 +1319,7 @@ void DesktopHost::Quit(CloseReason reason) {
 void DesktopHost::CloseCore() {
   if (LoginDevelopmentEnabled()) ClearProtectedPasswordClipboard();
   if (!app_) return;
+  filter_updater_.reset();
   pending_page_outputs_.clear();
   side_panels_.clear();
   login_windows_.clear();
@@ -1386,7 +1562,11 @@ void DesktopHost::ShowAppMenu(DesktopFrame* frame) {
 CoreReply DesktopHost::Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration) {
   if (app_) return {CREST_OK, {}};
   CoreReply reply = core_->Create(fingerprint, configuration, &app_);
-  if (reply.status == CREST_OK) core_->SetWake(app_, &DesktopHost::Wake, this);
+  if (reply.status == CREST_OK) {
+    core_->SetWake(app_, &DesktopHost::Wake, this);
+    if (core_->EnableFilterDownloads(app_, LoginDevelopmentEnabled()))
+      filter_updater_ = std::make_unique<FilterUpdater>(*this);
+  }
   return reply;
 }
 
@@ -1400,6 +1580,14 @@ CoreReply DesktopHost::Dispatch(DesktopBridge* sender, const std::vector<uint8_t
 CoreReply DesktopHost::Query(const std::vector<uint8_t>& query) {
   if (!app_) return {CREST_INVALID_HANDLE, {}};
   return core_->Query(app_, query);
+}
+
+void DesktopHost::CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished) {
+  if (!filter_updater_) {
+    std::move(finished).Run(CREST_INVALID_HANDLE);
+    return;
+  }
+  filter_updater_->Check(std::move(finished));
 }
 
 CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,

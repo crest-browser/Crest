@@ -81,7 +81,6 @@
 #include "net/base/net_errors.h"
 #include "net/base/url_util.h"
 #include "net/cert/x509_certificate.h"
-#include "net/http/http_request_headers.h"
 #include "net/http/http_response_headers.h"
 #include "net/traffic_annotation/network_traffic_annotation.h"
 #include "net/url_request/redirect_info.h"
@@ -121,20 +120,6 @@ namespace toast_api = ABI::Windows::UI::Notifications;
 
 namespace {
 
-constexpr net::NetworkTrafficAnnotationTag kFilterListAnnotation =
-    net::DefineNetworkTrafficAnnotation("crest_filter_list_download", R"(
-      semantics {
-        sender: "Crest filter lists"
-        description: "Downloads the filter lists ad blocking and Super Copy use, from the addresses Crest's catalog names and the ones the person subscribed to, as the Mac app downloads them."
-        trigger: "When Crest starts, every hour while it runs, and when the person turns on, adds or updates a list."
-        data: "The list's address, and the validators of the copy Crest already holds, so an unchanged list is not sent again."
-        destination: OTHER
-      }
-      policy {
-        cookies_allowed: NO
-        setting: "Ad Blocking's level in Settings: Off asks for no lists but Super Copy's."
-      })");
-
 // The person's own search engine, asked as they type: a request they direct,
 // wherever it goes, which the network's request policy lets reach Google.
 constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
@@ -151,8 +136,7 @@ constexpr net::NetworkTrafficAnnotationTag kSearchSuggestionsAnnotation =
         setting: "Search suggestions in Settings, and each Space's own choice."
       })");
 
-// The longest list the core keeps (FilterLibrary.MaximumListBytes).
-constexpr int64_t kMaximumFetchBytes = 15 * 1024 * 1024;
+constexpr int64_t kMaximumFetchBytes = 64 * 1024;
 
 // Reads one of the interface's files. A path that leaves the interface's
 // folder answers nothing.
@@ -718,9 +702,16 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     SessionRecovery(arguments[0].Clone());
     return;
   }
+  if (op == "checkFilterLists") {
+    DesktopHost::Get().CheckFilterLists(base::BindOnce(
+        [](base::WeakPtr<DesktopBridge> bridge, base::Value id, crest_status_t status) {
+          if (bridge && bridge->IsJavascriptAllowed()) bridge->Reply(id, {status, {}});
+        },
+        weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "fetchText") {
-    FetchText(arguments[0].Clone(), StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4),
-              StringAt(arguments, 5));
+    FetchText(arguments[0].Clone(), StringAt(arguments, 2));
     return;
   }
   if (op == "showWebToast") {
@@ -1278,14 +1269,9 @@ DesktopBridge::Fetch::Fetch(Fetch&&) = default;
 DesktopBridge::Fetch& DesktopBridge::Fetch::operator=(Fetch&&) = default;
 DesktopBridge::Fetch::~Fetch() = default;
 
-void DesktopBridge::FetchText(base::Value id,
-                              const std::string& address,
-                              const std::string& entity_tag,
-                              const std::string& last_modified,
-                              const std::string& purpose) {
+void DesktopBridge::FetchText(base::Value id, const std::string& address) {
   const GURL url(address);
-  const bool suggestions = purpose == "searchSuggestions";
-  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme) || (!suggestions && purpose != "filterList")) {
+  if (!url.is_valid() || !url.SchemeIs(url::kHttpsScheme)) {
     Reply(id, {CREST_INVALID_ARGUMENT, {}});
     return;
   }
@@ -1293,13 +1279,10 @@ void DesktopBridge::FetchText(base::Value id,
   request->url = url;
   request->credentials_mode = network::mojom::CredentialsMode::kOmit;
   request->load_flags = net::LOAD_DISABLE_CACHE;
-  if (!entity_tag.empty()) request->headers.SetHeader(net::HttpRequestHeaders::kIfNoneMatch, entity_tag);
-  if (!last_modified.empty()) request->headers.SetHeader(net::HttpRequestHeaders::kIfModifiedSince, last_modified);
   const int fetch = next_fetch_++;
   Fetch& entry = fetches_[fetch];
   entry.id = std::move(id);
-  entry.loader = network::SimpleURLLoader::Create(
-      std::move(request), suggestions ? kSearchSuggestionsAnnotation : kFilterListAnnotation);
+  entry.loader = network::SimpleURLLoader::Create(std::move(request), kSearchSuggestionsAnnotation);
   entry.loader->SetOnRedirectCallback(
       base::BindRepeating(&DesktopBridge::FetchRedirected, weak_factory_.GetWeakPtr(), fetch));
   entry.loader->DownloadToTempFile(g_browser_process->shared_url_loader_factory().get(),

@@ -112,7 +112,7 @@
     "before": "f7861e9d43a3c5d2fa9f976c4c3fd50791282242d0cbae1cd19808606b1ef723"
   },
   "chrome/renderer/chrome_content_renderer_client.cc": {
-    "after": "61cfbf101b7e172fb9af2be5d1c926f141969f55a6c41b3c06b2a737a993adb1",
+    "after": "e85ea28dd1a3b6c834a16a38bf42579e69bbb75ae9602dd0c35d7c834faf6bde",
     "before": "41739d56241377251140d84c39a2916df479b680b2d957b25a3d0f9f0e4bd7a3"
   },
   "components/performance_manager/freezing/freezer.cc": {

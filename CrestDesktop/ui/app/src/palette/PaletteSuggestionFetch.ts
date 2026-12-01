@@ -76,7 +76,7 @@ export class PaletteSuggestionFetch {
             timer = setTimeout(() => done(null), PaletteSuggestionFetch.timeout);
         });
         try {
-            return await Promise.race([transport.fetchText(address, "searchSuggestions"), late]);
+            return await Promise.race([transport.fetchText(address), late]);
         } catch {
             return null;
         } finally {

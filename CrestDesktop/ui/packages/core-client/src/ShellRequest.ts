@@ -25,6 +25,7 @@ export class ShellRequest {
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
     public static readonly downloadDestination = new ShellRequest("downloadDestination");
+    public static readonly checkFilterLists = new ShellRequest("checkFilterLists");
     public static readonly fetchText = new ShellRequest("fetchText");
     public static readonly runExtension = new ShellRequest("runExtension");
     public static readonly sidePanelForPage = new ShellRequest("sidePanelForPage");
@@ -84,6 +85,7 @@ export class ShellRequest {
         ShellRequest.pageZoom,
         ShellRequest.window,
         ShellRequest.downloadDestination,
+        ShellRequest.checkFilterLists,
         ShellRequest.fetchText,
         ShellRequest.runExtension,
         ShellRequest.sidePanelForPage,

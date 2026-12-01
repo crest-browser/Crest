@@ -8,7 +8,6 @@ import { ShellChannel, type ShellHostReceiver } from "./ShellChannel";
 import type { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellEditCommand } from "./ShellEditCommand";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
-import type { ShellFetchPurpose } from "./ShellFetchKind";
 import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
     ShellBlankWindow,
@@ -538,26 +537,14 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callOne(ShellRequest.placements, JSON.stringify(Object.fromEntries(spaces)));
     }
 
-    /**
-     * Fetches `address`, an https address, as text, the way the Mac app
-     * downloads filter lists and search suggestions: without cookies or stored
-     * credentials, through no cache, following redirects only to https
-     * addresses, and sending the validators of a copy already held. `purpose`
-     * says which it is, which the engine's request policy tells apart: only
-     * suggestions, which the person directs, may reach Google.
-     */
-    public async fetchText(
-        address: string,
-        purpose: ShellFetchPurpose,
-        entityTag: string | null = null,
-        lastModified: string | null = null,
-    ): Promise<ShellFetched> {
-        const reply = await this.channel.callMany(ShellRequest.fetchText, [
-            address,
-            entityTag ?? "",
-            lastModified ?? "",
-            purpose,
-        ]);
+    /** Asks the host to fetch the filter lists due from the core. */
+    public async checkFilterLists(): Promise<void> {
+        await this.channel.call(ShellRequest.checkFilterLists);
+    }
+
+    /** Fetches search suggestions over HTTPS, without cookies, stored credentials or cache. */
+    public async fetchText(address: string): Promise<ShellFetched> {
+        const reply = await this.channel.callOne(ShellRequest.fetchText, address);
         if (!ReplyStatus.from(reply.status).isOk) {
             return { status: 0, text: null, entityTag: null, lastModified: null, tooLarge: false };
         }

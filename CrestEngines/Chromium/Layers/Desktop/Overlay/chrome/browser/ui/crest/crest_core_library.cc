@@ -69,6 +69,12 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v2"));
   core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
+  core->enable_filter_downloads_ = reinterpret_cast<decltype(core->enable_filter_downloads_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_enable_filter_downloads_v1"));
+  core->due_filter_downloads_ = reinterpret_cast<decltype(core->due_filter_downloads_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_due_filter_downloads_v1"));
+  core->finish_filter_download_ = reinterpret_cast<decltype(core->finish_filter_download_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_finish_filter_download_v1"));
   if (core->abi_version_() != CREST_ABI_VERSION) {
     LOG(ERROR) << "The native core speaks ABI " << core->abi_version_() << ", not " << CREST_ABI_VERSION;
     return nullptr;
@@ -120,6 +126,23 @@ CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {
   reply.status = query_(app, query.data(), query.size(), &output);
   reply.bytes = Take(output);
   return reply;
+}
+
+bool CoreLibrary::EnableFilterDownloads(uint64_t app, bool protects_scriptlets) {
+  return enable_filter_downloads_ && due_filter_downloads_ && finish_filter_download_ &&
+         enable_filter_downloads_(app, protects_scriptlets) == CREST_OK;
+}
+
+CoreReply CoreLibrary::DueFilterDownloads(uint64_t app) {
+  crest_buffer_t output{};
+  const crest_status_t status = due_filter_downloads_(app, &output);
+  return {status, Take(output)};
+}
+
+CoreReply CoreLibrary::FinishFilterDownload(uint64_t app, const engine::Bytes& result) {
+  crest_buffer_t output{};
+  const crest_status_t status = finish_filter_download_(app, result.data(), result.size(), &output);
+  return {status, Take(output)};
 }
 
 std::string CoreLibrary::BridgeSource(std::string_view name) {

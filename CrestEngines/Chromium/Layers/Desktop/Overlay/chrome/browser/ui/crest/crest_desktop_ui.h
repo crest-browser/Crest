@@ -85,9 +85,8 @@ class CrestDesktopUI : public content::WebUIController {
 // as crestEngineNotice(message, kind) and crestUnavailable(feature). The
 // interface's context menus run as Windows' own (the op "menu"), a page's
 // certificate shows in the system's certificate dialog (the op "certificate"),
-// and the filter lists the core asks for, and the search engine's
-// suggestions, download as the Mac app downloads them (the op "fetchText",
-// whose last argument says which: "filterList" or "searchSuggestions"). A
+// and the search engine's suggestions download as on the Mac ("fetchText").
+// Filter list checks ("checkFilterLists") carry no addresses or bodies. A
 // precision touchpad's scroll over the interface arrives with the phases the
 // system gave it, which the page's wheel events leave out, as
 // crestWheel(phase, momentumPhase, deltaX, deltaY, x, y, seconds): the
@@ -290,20 +289,8 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void InstallUpdate(base::Value id, const std::string& url, const std::string& length,
                      const std::string& signature);
   void UpdateProgress(int64_t received, int64_t total);
-  // Fetches `address`, an https address, as text: without cookies or stored
-  // credentials, through no cache, following redirects only to other https
-  // addresses, sending the validators of a copy the interface already holds,
-  // and giving up past the longest list the core keeps. `purpose` names what
-  // it is for, a filter list or the search engine's suggestions for what the
-  // person typed, which the network's request policy tells apart. It is
-  // answered later as {"status", "text", "entityTag", "lastModified",
-  // "tooLarge"}: status 0 when no response arrived, and text null unless a
-  // 2xx response brought UTF-8.
-  void FetchText(base::Value id,
-                 const std::string& address,
-                 const std::string& entity_tag,
-                 const std::string& last_modified,
-                 const std::string& purpose);
+  // Fetches search suggestions over HTTPS, without credentials or cache.
+  void FetchText(base::Value id, const std::string& address);
   void FetchRedirected(int fetch,
                        const GURL& url_before_redirect,
                        const net::RedirectInfo& redirect,

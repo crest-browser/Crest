@@ -23,6 +23,12 @@
       "category": "improved",
       "message": "Open an extension's side panel alongside your tabs on Windows.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-protected-filter-scriptlets",
+      "category": "internal",
+      "message": "Built-in ad blocking lists can apply their scriptlets while Windows credential protection is on.",
+      "platforms": ["windows"]
     }
   ]
 }

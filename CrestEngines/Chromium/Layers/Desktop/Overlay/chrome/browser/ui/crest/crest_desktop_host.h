@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/files/file_path.h"
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/callback_list.h"
 #include "base/no_destructor.h"
@@ -261,6 +262,7 @@ class DesktopHost : public EngineBinding::Shell {
   CoreReply Create(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& configuration);
   CoreReply Dispatch(DesktopBridge* sender, const std::vector<uint8_t>& intent);
   CoreReply Query(const std::vector<uint8_t>& query);
+  void CheckFilterLists(base::OnceCallback<void(crest_status_t)> finished);
   // Registers Chromium's binding with the app, once, with the registration
   // the interface encoded.
   CoreReply RegisterEngine(const std::vector<uint8_t>& fingerprint, const std::vector<uint8_t>& registration);
@@ -407,6 +409,7 @@ class DesktopHost : public EngineBinding::Shell {
                      bool hold);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
+  class FilterUpdater;
   // Adds `frame` and shows it, in front of the others when `activates`.
   DesktopFrame* AddFrame(std::unique_ptr<DesktopFrame> frame, bool activates);
   // The private window, while it is open.
@@ -454,6 +457,7 @@ class DesktopHost : public EngineBinding::Shell {
   base::FilePath interface_directory_;
   raw_ptr<Profile> interface_profile_ = nullptr;
   std::unique_ptr<CoreLibrary> core_;
+  std::unique_ptr<FilterUpdater> filter_updater_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
   struct PendingPageOutput {
