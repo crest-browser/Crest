@@ -67,10 +67,9 @@ export class ElementPicker {
         if (this.selector) this.send(ElementPickerCommand.block);
     }
 
-    /** Stops picking at once; the bridge confirms as it closes. */
+    /** Asks the document to stop, keeping its controls until the bridge confirms. */
     public cancel(): void {
         this.send(ElementPickerCommand.cancel);
-        this.end();
     }
 
     private send(command: ElementPickerCommand): void {

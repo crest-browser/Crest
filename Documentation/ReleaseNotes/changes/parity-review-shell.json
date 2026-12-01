@@ -31,6 +31,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-element-picker-page-lifetime",
+      "category": "fixed",
+      "message": "Block Element continues to work when you switch away from a loaded tab and return to it.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

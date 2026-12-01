@@ -12,8 +12,10 @@ import {
     EnginePresentationResponder,
     EvaluateContentScript,
     type PageNavigationCommitted,
+    type PageRendererGone,
     type PageResource,
     PageResourceKind,
+    type PageViewClosed,
 } from "@crest/contracts";
 import { brandTheme } from "@crest/design";
 
@@ -62,8 +64,8 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** Each window's bridge, by the session it is open over. */
     private static readonly windows = new WeakMap<Session, PageCosmetics>();
 
-    /** Gives a failed source request one retry after the current page turn. */
-    private static readonly sourceRetryDelay = 250;
+    private static readonly firstRetryDelay = 250;
+    private static readonly maximumRetryDelay = 4_000;
 
     /** The scheme a page's site has where filters apply. */
     private static readonly webAddress = /^https?:/i;
@@ -81,8 +83,9 @@ export class PageCosmetics extends EnginePresentationResponder {
     private readonly session: Session;
     /** The bridge's script, once the core has given it. */
     private script: Promise<string | null> | null = null;
-    /** The pages whose documents run the bridge. */
-    private readonly attached = new Map<string, symbol>();
+    /** A registration attempt, successful or pending, for each retained engine page. */
+    private readonly attached = new Map<string, AbortController>();
+    private shown: ReadonlySet<string> = new Set();
     /** Each page's top document, where its picker runs. */
     private readonly mainFrames = new Map<string, string>();
     /** Each page's element picker, once its top document has reported. */
@@ -98,8 +101,19 @@ export class PageCosmetics extends EnginePresentationResponder {
         this.session = session;
         PageCosmetics.windows.set(session, this);
         $effect(() => {
-            const pageIds = pages.livePageIds;
-            untrack(() => this.follow(pageIds));
+            const shell = session.shell;
+            const shown = pages.livePageIds;
+            const opened = new Set(
+                [...session.state.pages.values()]
+                    .filter((page) => page.workspaceId === session.workspaceId && page.phase.holdsEnginePage)
+                    .map((page) => page.id),
+            );
+            if (shell) untrack(() => this.follow(shown, opened));
+        });
+        $effect(() => () => {
+            for (const picker of this.pickers.values()) if (picker.active) picker.cancel();
+            for (const pageId of this.attached.keys()) this.forget(pageId);
+            PageCosmetics.windows.delete(session);
         });
     }
 
@@ -122,31 +136,47 @@ export class PageCosmetics extends EnginePresentationResponder {
 
     // #region Actions - Pages
 
-    /** Runs the bridge in each page the window shows, and forgets the pages it no longer shows. */
-    private follow(pageIds: ReadonlySet<string>): void {
-        if (!this.session.shell) return;
+    /** Retains a page's registration and frames while the engine keeps it. */
+    private follow(shown: ReadonlySet<string>, opened: ReadonlySet<string>): void {
         for (const pageId of this.attached.keys()) {
-            if (pageIds.has(pageId)) continue;
-            this.attached.delete(pageId);
-            this.mainFrames.delete(pageId);
-            this.pickers.delete(pageId);
+            if (!opened.has(pageId)) this.forget(pageId);
+            const picker = this.pickers.get(pageId);
+            if (this.shown.has(pageId) && !shown.has(pageId) && picker?.active) picker.cancel();
         }
-        for (const pageId of pageIds) {
+        this.shown = shown;
+        for (const pageId of shown) {
             if (this.attached.has(pageId)) continue;
-            const attachment = Symbol();
+            const attachment = new AbortController();
             this.attached.set(pageId, attachment);
-            void this.attach(pageId, attachment);
+            void this.attach(pageId, attachment.signal, PageCosmetics.firstRetryDelay);
         }
     }
 
-    private async attach(pageId: string, attachment: symbol): Promise<void> {
+    private async attach(pageId: string, signal: AbortSignal, delay: number): Promise<void> {
         const { core } = this.session;
         const source = await this.source();
-        if (this.attached.get(pageId) !== attachment) return;
+        if (signal.aborted) return;
         const added = source
-            ? await core.request(AddContentScript({ pageId, source, mainFrameOnly: false })).catch(() => false)
+            ? await core.request(AddContentScript({ pageId, source, mainFrameOnly: false }), signal).catch(() => false)
             : false;
-        if (!added && this.attached.get(pageId) === attachment) this.attached.delete(pageId);
+        if (added || signal.aborted) return;
+        const stop = (): void => clearTimeout(timer);
+        const timer = setTimeout(() => {
+            signal.removeEventListener("abort", stop);
+            if (!signal.aborted) void this.attach(pageId, signal, Math.min(PageCosmetics.maximumRetryDelay, delay * 2));
+        }, delay);
+        signal.addEventListener("abort", stop, { once: true });
+    }
+
+    private forget(pageId: string): void {
+        this.attached.get(pageId)?.abort();
+        this.attached.delete(pageId);
+        this.mainFrames.delete(pageId);
+        this.pickers.delete(pageId);
+    }
+
+    public override pageViewClosed(report: PageViewClosed): void {
+        this.forget(report.pageId);
     }
 
     private source(): Promise<string | null> {
@@ -154,11 +184,7 @@ export class PageCosmetics extends EnginePresentationResponder {
     }
 
     private async loadSource(): Promise<string | null> {
-        let source = await this.requestSource();
-        if (!source) {
-            await new Promise<void>((resolve) => setTimeout(resolve, PageCosmetics.sourceRetryDelay));
-            if (this.attached.size > 0) source = await this.requestSource();
-        }
+        const source = await this.requestSource();
         if (!source) this.script = null;
         return source;
     }
@@ -183,7 +209,7 @@ export class PageCosmetics extends EnginePresentationResponder {
      */
     public pick(pageId: string, fromContextMenu: boolean): void {
         const frameId = this.mainFrames.get(pageId);
-        if (!frameId) return;
+        if (!frameId || !this.shown.has(pageId)) return;
         const [red, green, blue] = brandTheme.accent.light;
         const options = { accent: `rgb(${red} ${green} ${blue})`, fromContextMenu };
         void this.evaluate(pageId, frameId, `const options = ${JSON.stringify(options)};\n${PageCosmetics.pickScript}`);
@@ -192,6 +218,11 @@ export class PageCosmetics extends EnginePresentationResponder {
     /** A new top document has no picker running. */
     public override pageNavigationCommitted(presentation: PageNavigationCommitted): void {
         this.pickers.get(presentation.pageId)?.end();
+    }
+
+    public override pageRendererGone(report: PageRendererGone): void {
+        this.mainFrames.delete(report.pageId);
+        this.pickers.get(report.pageId)?.end();
     }
 
     // #endregion
@@ -214,6 +245,7 @@ export class PageCosmetics extends EnginePresentationResponder {
             if (first) picker.end();
             if (message.picker) {
                 picker.apply(message.picker, frame.id);
+                if (picker.active && !this.shown.has(page.id)) picker.cancel();
                 return;
             }
             if (typeof message.block === "string") {
@@ -240,6 +272,7 @@ export class PageCosmetics extends EnginePresentationResponder {
 
     /** Sends a document its answer; a blocking document with nothing new to hide needs none. */
     private answer(pageId: string, frameId: string, answer: CosmeticFilters, first: boolean): void {
+        if (!this.attached.has(pageId)) return;
         const empty = answer.style.length === 0 && answer.procedural.length === 0 && answer.collapse.length === 0;
         if (answer.blocks && empty && !first) return;
         const reply = {
