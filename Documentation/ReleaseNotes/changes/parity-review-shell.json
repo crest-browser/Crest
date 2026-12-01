@@ -23,6 +23,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-page-menu-window-lifetime",
+      "category": "fixed",
+      "message": "Page context menus stay in the window that opened them.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

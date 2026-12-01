@@ -111,7 +111,7 @@ export class Session implements CoreConnection {
         return this.preparedCatalogs;
     }
 
-    /** The shell transport can become available after the window opens. */
+    /** The native transport, established before mounting the window, or null in a development browser. */
     public get shell(): ShellTransport | null {
         return this.source.shell;
     }

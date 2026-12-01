@@ -38,7 +38,10 @@ export class WindowPageMenus {
         this.session = session;
         this.presenter = presenter;
         this.clipboard = clipboard;
-        $effect(() => untrack(() => this.listen()));
+        $effect(() => {
+            const shell = this.session.shell;
+            if (shell) return untrack(() => this.listen(shell));
+        });
     }
 
     // #endregion
@@ -46,17 +49,17 @@ export class WindowPageMenus {
     // #region Actions - Presenting
 
     /** Hears the page menus the shell hands this window while it stays; answers the call that stops. */
-    private listen(): (() => void) | undefined {
-        const shell = this.session.shell;
-        if (!shell) return undefined;
-        shell.onPageMenu = (menu): void => void this.present(shell, menu);
+    private listen(shell: ShellTransport): () => void {
+        const lifetime = new AbortController();
+        shell.onPageMenu = (menu): void => void this.present(shell, menu, lifetime.signal);
         return (): void => {
+            lifetime.abort();
             shell.onPageMenu = undefined;
         };
     }
 
     /** Shows `menu` with Crest's rows, and tells the engine how it ended once it has gone. */
-    private async present(shell: ShellTransport, menu: ShellPageMenu): Promise<void> {
+    private async present(shell: ShellTransport, menu: ShellPageMenu, signal: AbortSignal): Promise<void> {
         const page = new EnginePageMenu(this.session, shell, this.presenter, this.clipboard, menu);
         try {
             const crest = await this.session.core
@@ -69,7 +72,11 @@ export class WindowPageMenus {
                     }),
                 )
                 .catch(() => WindowPageMenus.noRows);
-            await this.presenter.layer.present({ clientX: menu.params.x, clientY: menu.params.y }, page.lines(crest));
+            if (!signal.aborted)
+                await this.presenter.layer.present(
+                    { clientX: menu.params.x, clientY: menu.params.y },
+                    page.lines(crest),
+                );
         } finally {
             page.finish();
         }
