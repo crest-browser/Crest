@@ -10599,7 +10599,6 @@ struct ReaderModeBridge: Query, Equatable, Sendable {
 }
 
 struct ReaderModeStep: Equatable, Sendable {
-    let source: String
     let pending: ReaderModeState
     let success: ReaderModeState
     let failure: ReaderModeState

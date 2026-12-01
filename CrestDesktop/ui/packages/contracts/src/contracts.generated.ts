@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0x60, 0x41, 0x15, 0xdf, 0x54, 0x1b, 0x4c, 0xd3, 0x30, 0xd4, 0x16, 0x0d, 0xe0, 0x06, 0x2b, 0x75, 0xaf, 0xfd, 0xe1, 0x21, 0x67, 0xf1, 0xed, 0x56, 0xb8, 0xc9, 0x9f, 0xd9, 0xc8, 0xd8, 0x14, 0x1f);
+export const fingerprint = Uint8Array.of(0x6c, 0x55, 0x33, 0x66, 0x15, 0x18, 0x2b, 0x4f, 0xd9, 0xac, 0x7d, 0x1b, 0xe4, 0x6d, 0xac, 0xd3, 0xe2, 0xcf, 0xe7, 0x4e, 0xb4, 0xda, 0x3a, 0xc7, 0xca, 0xf3, 0x2f, 0xce, 0x91, 0x1a, 0x9a, 0x1b);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -21253,7 +21253,6 @@ export function ReaderModeBridge(): ReaderModeBridge {
 }
 
 export interface ReaderModeStep {
-    readonly source: string;
     readonly pending: ReaderModeState;
     readonly success: ReaderModeState;
     readonly failure: ReaderModeState;
@@ -49386,15 +49385,13 @@ export function writeReaderModeBridge(writer: WireWriter, _value: ReaderModeBrid
 }
 
 export function readReaderModeStep(reader: WireReader): ReaderModeStep {
-    const source = reader.readString();
     const pending = readReaderModeState(reader);
     const success = readReaderModeState(reader);
     const failure = readReaderModeState(reader);
     const failureMessage = (reader.readPresence() ? reader.readString() : null);
-    return { source, pending, success, failure, failureMessage };
+    return { pending, success, failure, failureMessage };
 }
 export function writeReaderModeStep(writer: WireWriter, value: ReaderModeStep): void {
-    writer.writeString(value.source);
     writeReaderModeState(writer, value.pending);
     writeReaderModeState(writer, value.success);
     writeReaderModeState(writer, value.failure);

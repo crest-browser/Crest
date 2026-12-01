@@ -102,6 +102,9 @@ enum class CloseReason {
 // The reason's name, which crestCloseRequested carries.
 const char* CloseReasonName(CloseReason reason);
 
+// The only operations available to the window's Reader control.
+enum class ReaderModeAction { kProbe, kShow, kHide };
+
 // A key a window's interface binds to one of its commands, `command`: the
 // key's virtual-key code, as Chromium's own accelerators match keys, with
 // exactly these modifiers held, and who answers it while a focused page or
@@ -274,6 +277,11 @@ class DesktopHost : public EngineBinding::Shell {
                             const std::string& frame,
                             const std::string& command,
                             const std::string& options);
+  void RunReaderMode(DesktopBridge* sender,
+                     ReaderModeAction action,
+                     const std::string& page,
+                     const std::string& document_key,
+                     base::OnceCallback<void(base::Value)> reply);
   CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
   bool LoginManagementEnabled() const;
   CoreReply ListLogins(DesktopBridge* sender, const std::string& space, std::string_view filter);

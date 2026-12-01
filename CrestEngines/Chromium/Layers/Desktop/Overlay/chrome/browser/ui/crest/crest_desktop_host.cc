@@ -68,6 +68,7 @@
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
@@ -1365,6 +1366,55 @@ CoreReply DesktopHost::PickPageElement(DesktopBridge* sender,
                                     .evaluation_id = {},
                                     .source = std::move(source),
                                     .frame_id = frame})));
+}
+
+void DesktopHost::RunReaderMode(DesktopBridge* sender,
+                                ReaderModeAction action,
+                                const std::string& page_id,
+                                const std::string& document_key,
+                                base::OnceCallback<void(base::Value)> reply) {
+  EnginePage* page = PageOwnedBy(sender, page_id);
+  auto* frame = page ? page->web_contents()->GetPrimaryMainFrame() : nullptr;
+  if (!frame || !frame->IsRenderFrameLive() || !frame->IsActive() ||
+      !base::Uuid::ParseCaseInsensitive(document_key).is_valid()) {
+    std::move(reply).Run(base::Value());
+    return;
+  }
+  const std::string source = core_->BridgeSource("desktop_reader");
+  if (source.empty()) {
+    std::move(reply).Run(base::Value());
+    return;
+  }
+  const char* operation = "probe";
+  if (action == ReaderModeAction::kShow) operation = "show";
+  if (action == ReaderModeAction::kHide) operation = "hide";
+  const std::string script = "((operation, documentKey) => {\n" + source +
+      "\n})(" + JsonArgument(base::Value(operation)) + ", " +
+      JsonArgument(base::Value(document_key)) + ")";
+  frame->ExecuteJavaScriptInIsolatedWorld(
+      base::UTF8ToUTF16(script),
+      base::BindOnce(
+          [](content::WeakDocumentPtr document,
+             base::OnceCallback<void(base::Value)> reply, base::Value result) {
+            auto* frame = document.AsRenderFrameHostIfValid();
+            if (!frame || !frame->IsInPrimaryMainFrame()) {
+              std::move(reply).Run(base::Value());
+              return;
+            }
+            // The article is drawn in the isolated world. Only the Reader
+            // control's state and the document token go back to the shell.
+            const auto* state = result.GetIfDict();
+            const std::string* key = state ? state->FindString("key") : nullptr;
+            const auto active = state ? state->FindBool("isActive") : std::nullopt;
+            if (key && base::Uuid::ParseCaseInsensitive(*key).is_valid() && active) {
+              std::move(reply).Run(base::Value(base::DictValue().Set("key", *key).Set("isActive", *active)));
+              return;
+            }
+            std::move(reply).Run(result.is_bool() && !result.GetBool()
+                                     ? base::Value(false) : base::Value());
+          },
+          frame->GetWeakDocumentPtr(), std::move(reply)),
+      kContentWorldID);
 }
 
 bool DesktopHost::HasFilledLogin(content::WebContents& contents) const {

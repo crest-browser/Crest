@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x60, 0x41, 0x15, 0xdf, 0x54, 0x1b, 0x4c, 0xd3, 0x30, 0xd4, 0x16, 0x0d, 0xe0, 0x06, 0x2b, 0x75, 0xaf, 0xfd, 0xe1, 0x21, 0x67, 0xf1, 0xed, 0x56, 0xb8, 0xc9, 0x9f, 0xd9, 0xc8, 0xd8, 0x14, 0x1f
+        0x6c, 0x55, 0x33, 0x66, 0x15, 0x18, 0x2b, 0x4f, 0xd9, 0xac, 0x7d, 0x1b, 0xe4, 0x6d, 0xac, 0xd3, 0xe2, 0xcf, 0xe7, 0x4e, 0xb4, 0xda, 0x3a, 0xc7, 0xca, 0xf3, 0x2f, 0xce, 0x91, 0x1a, 0x9a, 0x1b
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -27418,7 +27418,6 @@ extension ReaderModeBridge {
 
 extension ReaderModeStep {
     init(from reader: inout WireReader) throws(WireError) {
-        let source = try reader.readString()
         let pending = try ReaderModeState(from: &reader)
         let success = try ReaderModeState(from: &reader)
         let failure = try ReaderModeState(from: &reader)
@@ -27429,11 +27428,10 @@ extension ReaderModeStep {
         } else {
             failureMessage = nil
         }
-        self.init(source: source, pending: pending, success: success, failure: failure, failureMessage: failureMessage)
+        self.init(pending: pending, success: success, failure: failure, failureMessage: failureMessage)
     }
 
     func encode(into writer: inout WireWriter) {
-        writer.writeString(source)
         pending.encode(into: &writer)
         success.encode(into: &writer)
         failure.encode(into: &writer)

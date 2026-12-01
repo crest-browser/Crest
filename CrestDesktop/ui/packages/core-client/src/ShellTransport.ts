@@ -377,6 +377,19 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.decodeJson<number | null>(reply.bytes);
     }
 
+    /** Runs a named Reader operation. The engine keeps the article in the page. */
+    public async readerMode(
+        request: ShellRequest,
+        pageId: string,
+        documentKey: string,
+    ): Promise<{ readonly key: string; readonly isActive: boolean } | false | null> {
+        const reply = await this.channel.callTwo(request, pageId, documentKey, AbortSignal.timeout(5000));
+        if (!ReplyStatus.from(reply.status).isOk) return null;
+        return this.channel.decodeJson<{ readonly key: string; readonly isActive: boolean } | false | null>(
+            reply.bytes,
+        );
+    }
+
     /** Acts on this window, or opens a new one. */
     public window(action: ShellWindowAction): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.window, action);

@@ -17,7 +17,12 @@ public static unsafe partial class Exports {
         *output = default;
         if (name == null || length is 0 or > 64) return CoreStatus.InvalidArgument;
         try {
-            var bridge = ContentBridge.Named(Encoding.UTF8.GetString(new ReadOnlySpan<byte>(name, (int)length)));
+            var sourceName = Encoding.UTF8.GetString(new ReadOnlySpan<byte>(name, (int)length));
+            if (sourceName == "desktop_reader") {
+                *output = Allocate(Encoding.UTF8.GetBytes(ReaderModeBridge.HostSource()));
+                return CoreStatus.Ok;
+            }
+            var bridge = ContentBridge.Named(sourceName);
             if (bridge is null) return CoreStatus.InvalidArgument;
             *output = Allocate(Encoding.UTF8.GetBytes(bridge.Script(includeTestingHooks: false).Source));
             return CoreStatus.Ok;

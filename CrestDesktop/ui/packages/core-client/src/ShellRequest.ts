@@ -15,6 +15,9 @@ export class ShellRequest {
     public static readonly installPageBridge = new ShellRequest("installPageBridge");
     public static readonly applyPageCosmetics = new ShellRequest("applyPageCosmetics");
     public static readonly pickPageElement = new ShellRequest("pickPageElement");
+    public static readonly probeReaderMode = new ShellRequest("probeReaderMode");
+    public static readonly showReaderMode = new ShellRequest("showReaderMode");
+    public static readonly hideReaderMode = new ShellRequest("hideReaderMode");
     public static readonly answerLogin = new ShellRequest("answerLogin");
     public static readonly listPasswords = new ShellRequest("listPasswords");
     public static readonly managePasswords = new ShellRequest("managePasswords");
@@ -68,6 +71,9 @@ export class ShellRequest {
         ShellRequest.installPageBridge,
         ShellRequest.applyPageCosmetics,
         ShellRequest.pickPageElement,
+        ShellRequest.probeReaderMode,
+        ShellRequest.showReaderMode,
+        ShellRequest.hideReaderMode,
         ShellRequest.answerLogin,
         ShellRequest.listPasswords,
         ShellRequest.managePasswords,

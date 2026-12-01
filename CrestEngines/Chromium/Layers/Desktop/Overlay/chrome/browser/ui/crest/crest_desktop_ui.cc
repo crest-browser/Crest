@@ -666,6 +666,24 @@ void DesktopBridge::OnCall(const base::ListValue& arguments) {
     ReadClipboardText(arguments[0].Clone());
     return;
   }
+  static constexpr std::pair<std::string_view, ReaderModeAction> kReaderActions[] = {
+      {"probeReaderMode", ReaderModeAction::kProbe},
+      {"showReaderMode", ReaderModeAction::kShow},
+      {"hideReaderMode", ReaderModeAction::kHide},
+  };
+  const auto* reader = std::ranges::find_if(kReaderActions, [&op](const auto& entry) {
+    return entry.first == op;
+  });
+  if (reader != std::end(kReaderActions)) {
+    DesktopHost::Get().RunReaderMode(
+        this, reader->second, StringAt(arguments, 2), StringAt(arguments, 3),
+        base::BindOnce(
+            [](base::WeakPtr<DesktopBridge> bridge, base::Value id, base::Value result) {
+              if (bridge) bridge->Reply(id, Text(base::WriteJson(result).value_or("null")));
+            },
+            weak_factory_.GetWeakPtr(), arguments[0].Clone()));
+    return;
+  }
   if (op == "managePasswords") {
     using enum PasswordAction;
     static constexpr std::pair<std::string_view, PasswordAction> kActions[] = {
