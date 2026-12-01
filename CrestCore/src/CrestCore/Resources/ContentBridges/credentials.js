@@ -39,6 +39,7 @@
   const agentInputs = new Set();
   let trackedField = null;
   let trackedFieldRect = null;
+  let watchedFill = null;
   let lastSubmissionFingerprint = "";
   let lastSubmissionTime = 0;
   let observeRoot = () => {};
@@ -349,6 +350,10 @@
   };
 
   const mutationDidOccur = () => {
+    if (watchedFill && heldForm === watchedFill.formID && watchedFill.inputs.some((reference) => {
+      const input = reference.deref();
+      return !input?.isConnected || !isVisible(input) || idsByRoot.get(rootFor(input)) !== heldForm;
+    })) dismissOffer();
     if (!pendingSubmission || hasVisiblePasswordField()) return;
     pendingSubmission = false;
     reportDocumentState();
@@ -371,6 +376,7 @@
     const formID = heldForm || offeredForm;
     heldForm = null;
     offeredForm = null;
+    watchedFill = null;
     if (formID) post({ event: "key", trusted: true, formID, key: "dismiss" });
   };
 
@@ -383,7 +389,7 @@
     offeredForm = reading.formID;
     const placement = placementOf(input);
     const rect = placement?.rect || null;
-    trackedField = rect ? { input: new WeakRef(input), formID: reading.formID } : null;
+    trackedField = rect ? { input: new WeakRef(input), formID: reading.formID, readingID: reading.readingID } : null;
     trackedFieldRect = rect;
     post({
       event: "focus",
@@ -513,14 +519,22 @@
     },
     // Sends the focused field's arrow, Return and Escape keys to
     // Crest's popup while it is open for the form, or gives them back.
-    holdKeys(formID, hold) {
+    holdKeys(formID, hold, watchFields = false) {
       if (hold) {
         // An offer the person typed past while it loaded takes no keys,
         // and none takes them while an agent's input is on its way.
         if (formID !== offeredForm || agentInputs.size) return false;
         heldForm = formID;
-      } else if (heldForm === formID) {
-        heldForm = null;
+        if (watchFields && trackedField?.formID === formID) {
+          // A desktop popup also closes when fields from its reading change.
+          const reading = readings.get(trackedField.readingID);
+          if (reading) {
+            watchedFill = { formID, inputs: reading.inputs.filter((reference) => isVisible(reference.deref())) };
+          }
+        }
+      } else {
+        if (heldForm === formID) heldForm = null;
+        if (watchedFill?.formID === formID) watchedFill = null;
       }
       return true;
     },

@@ -58,7 +58,6 @@
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/host_zoom_map.h"
-#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_widget_host.h"
@@ -488,9 +487,7 @@ class DesktopLoginPage final : public content::WebContentsObserver,
     return FreshLoginInput(std::exchange(keyboard_choice_, base::TimeTicks()));
   }
 
-  void DidStartNavigation(content::NavigationHandle* navigation) override {
-    if (navigation->IsInPrimaryMainFrame()) ResetInput();
-  }
+  void PrimaryPageChanged(content::Page&) override { ResetInput(); }
 
   void RenderFrameHostChanged(content::RenderFrameHost* old_host,
                               content::RenderFrameHost* new_host) override {
@@ -1569,7 +1566,7 @@ void DesktopHost::HoldLoginKeys(const engine::Guid& page_id,
       .page_id = page->id(),
       .evaluation_id = {},
       .source = "globalThis.__crestCredentialBridge?.holdKeys(" +
-                JsonArgument(base::Value(form)) + (hold ? ",true);" : ",false);"),
+                JsonArgument(base::Value(form)) + (hold ? ",true,true);" : ",false);"),
       .frame_id = frame.id});
 }
 
