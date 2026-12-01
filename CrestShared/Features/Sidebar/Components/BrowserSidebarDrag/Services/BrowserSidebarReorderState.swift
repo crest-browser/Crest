@@ -553,7 +553,7 @@ final class BrowserSidebarReorderState {
         resolveTarget()
     }
 
-    /// Captures the measured slot while the drag layout is still projected.
+    /// Captures the projected slot and keeps the art while the core places the lift.
     func prepareLanding() -> BrowserSidebarFloatingLift? {
         guard constraintMessage == nil, var preview = liftPreview else { return nil }
         let zone = resolvedTarget?.kind.landingZone
@@ -563,16 +563,20 @@ final class BrowserSidebarReorderState {
                 visibleZones.first { $0.target == target && $0.frame.contains(pointer) }?.frame
             }
         guard let frame, !frame.isEmpty else { return nil }
-        preview.landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
+        let landing = BrowserSidebarReorderLanding(frame: frame, joinsSurface: zone != nil)
+        guard landingPresenter?.retainPreview(for: landing, of: preview.item) == true else { return nil }
+        preview.landing = landing
         return preview
     }
 
     /// The row stays hidden during the flight, in the Space where the core
     /// placed it. A folder or Space button has its own visible surface.
-    func land(_ preview: BrowserSidebarFloatingLift, receipt: BrowserSidebarDropReceipt) {
-        guard let landing = preview.landing,
-            landingPresenter?.animateLanding(landing, of: preview) == true
-        else { return }
+    func land(_ preview: BrowserSidebarFloatingLift, receipt: BrowserSidebarDropReceipt?) {
+        guard let landing = preview.landing else { return }
+        guard let receipt, landingPresenter?.animateLanding(landing) == true else {
+            landingPresenter?.removeLanding(landing.id)
+            return
+        }
         landingDestination = receipt
         if !landing.joinsSurface {
             for row in preview.previewRows where row.id.folderID != nil && receipt.rows.contains(row.id) {

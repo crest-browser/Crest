@@ -217,8 +217,8 @@ final class BrowserSidebarReorderInputSession {
         transaction.disablesAnimations = true
         withTransaction(transaction) {
             if let drop = state.end() {
-                guard let receipt = reorder.commit(drop), let presentation else { return }
-                state.land(presentation, receipt: receipt)
+                let receipt = reorder.commit(drop)
+                if let presentation { state.land(presentation, receipt: receipt) }
             } else if let presentation {
                 state.land(
                     presentation,

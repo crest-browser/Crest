@@ -73,8 +73,8 @@ final class BrowserDragPreviewWindowHostView: NSView {
     }
 
     private func apply() {
-        // The layer is already travelling to its slot. SwiftUI may replace
-        // the source pane as the core's accepted drop takes effect.
+        // Keep the painted preview while SwiftUI replaces the source pane
+        // during the commit and while its layer travels to the slot.
         guard landingID == nil else { return }
         guard let content, let parent = window, parent.isKeyWindow else {
             teardownPreviewOnly()
@@ -223,13 +223,19 @@ final class BrowserDragPreviewWindowHostView: NSView {
 extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
     // MARK: - Actions - Landing
 
-    func animateLanding(_ landing: BrowserSidebarReorderLanding, of lift: BrowserSidebarFloatingLift) -> Bool {
+    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool {
+        guard let presentation, case .sidebarLift(let shown) = presentation.content, shown.lift.item.id == item.id
+        else { return false }
+        landingID = landing.id
+        return true
+    }
+
+    func animateLanding(_ landing: BrowserSidebarReorderLanding) -> Bool {
         guard let presentation, case .sidebarLift(let shown) = presentation.content,
-            shown.lift.item.id == lift.item.id,
+            landingID == landing.id,
             let hostingView, let canvas = hostingView.superview, let layer = hostingView.layer
         else { return false }
 
-        landingID = landing.id
         landingReady = false
         landingFrames = 0
         let duration = shown.reduceMotion ? CrestMotion.dismissalTransition : CrestMotion.dragSourceTransition

@@ -99,7 +99,8 @@ struct BrowserSidebarReorderLanding: Equatable, Sendable {
 /// The Mac's child window starts motion during the release event.
 @MainActor
 protocol BrowserSidebarLandingPresenter: AnyObject {
-    func animateLanding(_ landing: BrowserSidebarReorderLanding, of lift: BrowserSidebarFloatingLift) -> Bool
+    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool
+    func animateLanding(_ landing: BrowserSidebarReorderLanding) -> Bool
     func landingRowIsReady(_ id: UUID)
     func removeLanding(_ id: UUID)
 }
