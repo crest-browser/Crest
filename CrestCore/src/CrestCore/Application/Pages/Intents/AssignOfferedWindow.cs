@@ -2,7 +2,7 @@ using CrestCore.Application;
 
 namespace CrestCore.Contracts;
 
-/// The desktop shell moved the adopted page into the native frame that closes it.
+/// The frame showing an adopted page claims it before moving it in the engine.
 public sealed record AssignOfferedWindow(Guid PageId, Guid ShellWindowId) : PageIntent {
     #region Actions - Pages
 

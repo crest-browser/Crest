@@ -99,7 +99,7 @@ public sealed partial class CrestApp {
     /// store listing's page went before the person consented ends. The caller
     /// holds the lock.
     internal void AfterPageReport(ChangeFeed changes) {
-        pages.PruneOfferedWindows(new PageTurn(changes, Issue, closePreparations));
+        pages.PruneQuickWindowHandoffs(new PageTurn(changes, Issue, closePreparations));
         pages.ReconcileGroups(Issue);
         PublishEngines(changes.Publish);
         prompts.Prune(changes, Issue);

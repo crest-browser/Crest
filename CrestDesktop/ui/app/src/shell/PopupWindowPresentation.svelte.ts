@@ -1,6 +1,6 @@
 import { untrack } from "svelte";
 
-import { AssignOfferedWindow, MovePageToWindow, type OfferedWindowAdopted, ReleasePage } from "@crest/contracts";
+import type { OfferedWindowAdopted } from "@crest/contracts";
 
 import { QuickWindowRequest } from "../quick-window/QuickWindowRequest";
 import type { Session } from "../Session";
@@ -11,9 +11,8 @@ import type { Session } from "../Session";
  * opens as a Quick Window over the window its opener is in, showing the
  * popup's own page, which keeps its opener and closes the window when it
  * closes itself. A Quick Window presents only requests from its own page,
- * though every window's read model hears every adoption. The opener moves the page
- * into the new native frame before its interface shows it. The frame can
- * then close the page even while its interface is still starting.
+ * though every window's read model hears every adoption. The opener opens
+ * the frame, and that frame claims and moves its own page.
  */
 export class PopupWindowPresentation {
     // #region Variables
@@ -61,20 +60,9 @@ export class PopupWindowPresentation {
             pageId: adopted.pageId,
             input: adopted.url,
         });
-        try {
-            const frame =
-                shell && !this.session.closing.current ? await shell.openQuickWindow(request.text, false) : null;
-            if (shell && frame && (await core.request(MovePageToWindow({ pageId: adopted.pageId, windowId: frame })))) {
-                // The frame can close between the open reply and the engine move.
-                if (await shell.focusWindow(frame)) {
-                    await core.send(AssignOfferedWindow({ pageId: adopted.pageId, shellWindowId: frame }));
-                    return;
-                }
-            }
-        } catch {
-            // The opener releases the page if the handoff did not complete.
-        }
-        await core.send(ReleasePage({ pageId: adopted.pageId, keepsState: false })).catch(() => undefined);
+        // An ambiguous reply may still have opened the frame. Only the
+        // destination claims the page, and the core expires offers it never sees.
+        if (shell && !this.session.closing.current) await request.open(shell).catch(() => false);
     }
 
     // #endregion
