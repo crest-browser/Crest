@@ -196,6 +196,9 @@ public sealed partial class ShortcutCommand {
     /// the switcher, or null for any other command.
     public AdjacentDirection? RecentTabDirection { get; }
 
+    /// Which way the command steps through Spaces, or null for other commands.
+    public AdjacentDirection? SpaceDirection { get; }
+
     /// Whether the command can run when no browser window is open or key.
     public bool RunsWithoutWindow { get; }
 
@@ -243,7 +246,8 @@ public sealed partial class ShortcutCommand {
         bool reservedFromPages = false, ShortcutPreference? whenPageUsesKeys = null, bool optionAlternate = false,
         bool actsOnPage = false, bool managesPalette = false, bool waitsInPaletteUntilAvailable = false,
         AdjacentDirection? recentTabDirection = null, bool runsWithoutWindow = false,
-        Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle = null) {
+        Func<DevicePlatform, CommandPageFacts?, CommandPageToggle?>? pageToggle = null,
+        AdjacentDirection? spaceDirection = null) {
         Kind = kind;
         Name = name;
         Section = section;
@@ -264,6 +268,7 @@ public sealed partial class ShortcutCommand {
         ManagesPalette = managesPalette;
         WaitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable;
         RecentTabDirection = recentTabDirection;
+        SpaceDirection = spaceDirection;
         RunsWithoutWindow = runsWithoutWindow;
         this.supportedOn = supportedOn ?? (_ => true);
         this.availableWhen = availableWhen ?? ((_, _) => true);

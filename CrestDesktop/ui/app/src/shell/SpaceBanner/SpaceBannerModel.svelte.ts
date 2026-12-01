@@ -98,15 +98,14 @@ export class SpaceBannerModel {
     }
 
     private style(id: string, frame: PagerFrame, spaceId: string): LeafStyle {
-        const count = frame.order.length;
-        const index = frame.order.indexOf(id);
-        if (frame.phase.isAtRest || index < 0) {
-            const resting = frame.phase.isAtRest && frame.originId ? frame.originId : spaceId;
-            return { opacity: id === resting ? "1" : "0", zIndex: id === resting ? "1" : "0" };
-        }
-        if (!frame.pages.includes(id)) return { opacity: "0", zIndex: "0" };
-        const placed = this.pager.placedIndex(index, frame.position, count);
-        return { zIndex: `${placed + count + 1}`, opacity: `${Math.min(1, Math.max(0, frame.position - placed + 1))}` };
+        const sample = frame.phase.isAtRest ? null : this.pager.interpolate(frame.position, frame.order.length);
+        if (!sample) return { opacity: id === (frame.originId ?? spaceId) ? "1" : "0" };
+        // Each banner is opaque before its weight is applied. The isolated
+        // additive blend keeps the two weights summing to a fully painted
+        // backdrop even when a reversal crosses a boundary or wraps a layer.
+        const lower = id === frame.order[sample.lower] ? 1 - sample.fraction : 0;
+        const upper = id === frame.order[sample.upper] ? sample.fraction : 0;
+        return { opacity: `${lower + upper}` };
     }
 
     // #endregion

@@ -47,6 +47,12 @@ public sealed class DesignMotion {
     /// Desktop pointer dwell while crossing rows toward an open submenu.
     public const int SubmenuAimMilliseconds = 350;
 
+    /// The control points of the measured SpacePagerSettlement curve.
+    public const double SpacePagerFirstControlX = 0.27;
+    public const double SpacePagerFirstControlY = 1;
+    public const double SpacePagerSecondControlX = 0.18;
+    public const double SpacePagerSecondControlY = 1;
+
     /// Default bounce of SwiftUI's snappy spring preset.
     public const double SnappyBounce = 0.15;
 

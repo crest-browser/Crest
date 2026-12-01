@@ -70,12 +70,9 @@ export class PagerLeafMotion {
         const running = this.settleAnimations.get(element);
         if (running?.id === settle.id) return;
         running?.animation.cancel();
-        const steps = Math.max(2, Math.ceil(settle.duration * 60) + 1);
-        const samples = Array.from({ length: steps }, (_, step) =>
-            style(settle.frameAt((step / (steps - 1)) * settle.duration)),
-        );
+        const samples = settle.samples.map((sample) => style(sample.frame));
         const began = settle.began;
-        const now = style(settle.frameAt(began === null ? 0 : Math.max(0, (performance.now() - began) / 1000)));
+        const now = samples[0];
         // Only what changes along the settle animates: an opacity held at 1 would
         // still have Chromium draw the element offscreen first.
         const moves = samples.some((sample) => sample.transform && sample.transform !== samples[0].transform);
@@ -106,6 +103,7 @@ export class PagerLeafMotion {
         const wraps = (index: number): boolean =>
             moves && index + 1 < samples.length && Math.abs(shift(samples[index + 1]) - shift(samples[index])) > 100;
         const keyframes = samples.map((sample, index) => ({
+            offset: settle.samples[index].offset,
             ...(moves ? { transform: sample.transform || "translateX(0%)" } : {}),
             ...(fades ? { opacity: sample.opacity || "1" } : {}),
             ...(wraps(index) ? { easing: "step-end" } : {}),

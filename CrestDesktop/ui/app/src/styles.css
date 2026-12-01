@@ -221,6 +221,7 @@ button {
 
 .space-banner {
     z-index: -1;
+    isolation: isolate;
     overflow: hidden;
     pointer-events: none;
 }
@@ -230,6 +231,7 @@ button {
    promoted repaints the whole window's banner every frame, which on a large
    window costs two or three frames each. */
 .space-banner-layer {
+    mix-blend-mode: plus-lighter;
     will-change: opacity;
 }
 
@@ -3070,6 +3072,10 @@ button {
     box-sizing: border-box;
     pointer-events: none;
     will-change: transform;
+}
+
+.space-picker-selection {
+    left: 0;
 }
 
 .space-picker-overflow {

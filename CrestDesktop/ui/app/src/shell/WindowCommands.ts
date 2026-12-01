@@ -146,7 +146,11 @@ export class WindowCommands {
         if (this.putsAwayWhatIsInFront(command, fromPalette)) return false;
         if (!fromPalette && !command.managesPalette) this.palette.dismiss();
         const spaceBefore = this.session.state.windows.get(this.session.windowId)?.shownSpaceId;
+        const pager = SpacePager.shared;
+        const destination = command.spaceDirection ? pager.noteStep(command.spaceDirection) : null;
+        if (destination) pager.lead(destination);
         const accepted = await this.send(PerformCommand({ command, context: this.context.current() }));
+        if (!accepted && destination) pager.abandon(destination);
         const spaceAfter = this.session.state.windows.get(this.session.windowId)?.shownSpaceId;
         if (accepted && keys && spaceAfter && spaceAfter !== spaceBefore && this.isSpaceShortcut(command))
             this.context.revealSidebarForSpaceShortcut();
@@ -154,11 +158,7 @@ export class WindowCommands {
     }
 
     private isSpaceShortcut(command: ShortcutCommand): boolean {
-        return (
-            command.selects === NumberedSelectionTarget.space ||
-            command === ShortcutCommand.previousSpace ||
-            command === ShortcutCommand.nextSpace
-        );
+        return command.selects === NumberedSelectionTarget.space || command.spaceDirection !== null;
     }
 
     /**

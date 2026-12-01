@@ -34,7 +34,10 @@ export class SpaceSwipe {
     private position = 0;
     private accumulatedX = 0;
     private accumulatedY = 0;
-    private lastTime = 0;
+    private lastTime = -Infinity;
+    private phaseBegan = -Infinity;
+    private quietPhase = -Infinity;
+    private lastPhaseAt = -Infinity;
     private stepped = false;
     private timer = 0;
 
@@ -80,6 +83,7 @@ export class SpaceSwipe {
      * its momentum releases it.
      */
     private phased(wheel: ShellWheel): void {
+        this.lastPhaseAt = performance.now();
         if (wheel.momentumPhase !== 0) {
             // Momentum means the fingers have lifted: the swipe ends at their own
             // speed, and the momentum after it moves nothing.
@@ -88,27 +92,46 @@ export class SpaceSwipe {
         }
         if (wheel.phase & SpaceSwipe.phase.mayBegin) return;
         if (wheel.phase & SpaceSwipe.phase.began) {
+            const inside = this.accepts(document.elementFromPoint(wheel.x, wheel.y));
+            const continues = inside && wheel.time - this.quietPhase <= SpaceSwipe.quiet;
+            this.phaseBegan = wheel.time;
+            if (continues) {
+                if (this.tracking) this.move(wheel.deltaX, wheel.time);
+                return;
+            }
             this.finishTracking();
-            this.axis = this.accepts(document.elementFromPoint(wheel.x, wheel.y))
-                ? SwipeAxis.undecided
-                : SwipeAxis.ignored;
+            this.axis = inside ? SwipeAxis.undecided : SwipeAxis.ignored;
             this.accumulatedX = 0;
             this.accumulatedY = 0;
             this.position = 0;
             this.samples = [{ time: wheel.time, position: 0 }];
         }
         if (wheel.phase & (SpaceSwipe.phase.ended | SpaceSwipe.phase.cancelled)) {
+            const cancelled = (wheel.phase & SpaceSwipe.phase.cancelled) !== 0;
+            if (!cancelled && this.axis.claimsWheel && wheel.time === this.phaseBegan) {
+                // Some precise wheels supply a begin/end pair per packet.
+                // A pair with no elapsed gesture time ends on quiet, like
+                // an unphased wheel, so the next packet can continue it.
+                this.quietPhase = wheel.time;
+                if (this.tracking) this.endWhenQuiet();
+                return;
+            }
             if (this.tracking) {
                 if (wheel.deltaX !== 0) this.move(wheel.deltaX, wheel.time);
                 // Chromium holds a lift's end back to see whether momentum follows,
                 // then sends it stamped as it goes, so the fingers left that much earlier.
                 const lifted = Math.max(this.samples.at(-1)?.time ?? wheel.time, wheel.time - SpaceSwipe.endHeldBack);
-                this.release(lifted, (wheel.phase & SpaceSwipe.phase.cancelled) !== 0);
+                this.release(lifted, cancelled);
             }
+            this.quietPhase = -Infinity;
             this.axis = SwipeAxis.ignored;
             return;
         }
         if (!(wheel.phase & (SpaceSwipe.phase.began | SpaceSwipe.phase.changed))) return;
+        if (wheel.phase & SpaceSwipe.phase.changed) {
+            clearTimeout(this.timer);
+            this.quietPhase = -Infinity;
+        }
         if (!this.axis.acceptsMotion) return;
         if (this.axis.canChoose) {
             this.accumulatedX += wheel.deltaX;
@@ -139,8 +162,10 @@ export class SpaceSwipe {
     /** Takes a wheel event over the sidebar; true when it moved Spaces, or belongs to a swipe that did, and the event is spent. */
     private handle(event: WheelEvent): boolean {
         const precise = this.isPrecise(event);
-        // The phases drive a touchpad's swipe; its wheel events are only kept from scrolling what the swipe has claimed.
-        if (precise && this.phases.available) return this.axis.claimsWheel;
+        // Real phases drive a touchpad's swipe when the shell supplies them.
+        // Wheels presented only as DOM events still use the quiet-time path.
+        if (this.phases.available && performance.now() - this.lastPhaseAt <= SpaceSwipe.quiet * 1000)
+            return this.axis.claimsWheel;
         const time = event.timeStamp / 1000;
         if (time - this.lastTime > (precise ? SpaceSwipe.quiet : SpaceSwipe.burstGap) && !this.tracking) {
             this.axis = SwipeAxis.undecided;

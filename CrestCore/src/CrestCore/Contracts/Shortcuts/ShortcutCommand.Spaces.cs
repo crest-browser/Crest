@@ -9,6 +9,7 @@ public sealed partial class ShortcutCommand {
         ShortcutSection.Spaces, title: "Previous Space", symbol: "chevron.up",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.LeftArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
+        spaceDirection: AdjacentDirection.Previous,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Previous));
         });
@@ -17,6 +18,7 @@ public sealed partial class ShortcutCommand {
         title: "Next Space", symbol: "chevron.down",
         shortcuts: Everywhere(Special(ShortcutSpecialKey.RightArrow, Command | Option)),
         searchTerms: "switch cycle spaces left right arrow", whenPageUsesKeys: ShortcutPreference.PreferCrest,
+        spaceDirection: AdjacentDirection.Next,
         perform: run => {
             if (run.WindowId is { } windowId) run.CommitWindow(new ShowAdjacentSpace(windowId, AdjacentDirection.Next));
         });

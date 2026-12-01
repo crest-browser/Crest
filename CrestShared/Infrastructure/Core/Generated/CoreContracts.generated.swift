@@ -22847,6 +22847,10 @@ struct DesignMotion: Hashable, Sendable {
     static let previewLeaveMilliseconds = 150
     static let submenuRestMilliseconds = 180
     static let submenuAimMilliseconds = 350
+    static let spacePagerFirstControlX = 0.27
+    static let spacePagerFirstControlY = 1
+    static let spacePagerSecondControlX = 0.18
+    static let spacePagerSecondControlY = 1
     static let snappyBounce = 0.15
     static let smoothBounce = 0
 
@@ -38444,6 +38448,7 @@ struct ShortcutCommand: Hashable, Sendable {
     var managesPalette: Bool { facts.managesPalette }
     var waitsInPaletteUntilAvailable: Bool { facts.waitsInPaletteUntilAvailable }
     var recentTabDirection: AdjacentDirection? { facts.recentTabDirection }
+    var spaceDirection: AdjacentDirection? { facts.spaceDirection }
     var runsWithoutWindow: Bool { facts.runsWithoutWindow }
     private let facts: Facts
 
@@ -38469,6 +38474,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: Bool,
         waitsInPaletteUntilAvailable: Bool,
         recentTabDirection: AdjacentDirection?,
+        spaceDirection: AdjacentDirection?,
         runsWithoutWindow: Bool
     ) {
         self.tag = tag
@@ -38493,6 +38499,7 @@ struct ShortcutCommand: Hashable, Sendable {
             managesPalette: managesPalette,
             waitsInPaletteUntilAvailable: waitsInPaletteUntilAvailable,
             recentTabDirection: recentTabDirection,
+            spaceDirection: spaceDirection,
             runsWithoutWindow: runsWithoutWindow
         )
     }
@@ -38535,6 +38542,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let newBlankWindow = ShortcutCommand(
@@ -38565,6 +38573,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let newTab = ShortcutCommand(
@@ -38605,6 +38614,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: true,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let newQuickWindow = ShortcutCommand(
@@ -38640,6 +38650,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let newPrivateWindow = ShortcutCommand(
@@ -38680,6 +38691,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let closeTabOrWindow = ShortcutCommand(
@@ -38720,6 +38732,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: true,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let closeWindow = ShortcutCommand(
@@ -38760,6 +38773,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let openLocation = ShortcutCommand(
@@ -38800,6 +38814,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: true,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let back = ShortcutCommand(
@@ -38840,6 +38855,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let forward = ShortcutCommand(
@@ -38880,6 +38896,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let reloadPage = ShortcutCommand(
@@ -38920,6 +38937,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let stopLoading = ShortcutCommand(
@@ -38960,6 +38978,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let reloadFromOrigin = ShortcutCommand(
@@ -39000,6 +39019,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleSelectedTabPinned = ShortcutCommand(
@@ -39040,6 +39060,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let duplicateTab = ShortcutCommand(
@@ -39064,6 +39085,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let reopenClosedTab = ShortcutCommand(
@@ -39104,6 +39126,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let clearOtherTabs = ShortcutCommand(
@@ -39144,6 +39167,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let archiveTab = ShortcutCommand(
@@ -39184,6 +39208,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let previousTab = ShortcutCommand(
@@ -39224,6 +39249,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let nextTab = ShortcutCommand(
@@ -39264,6 +39290,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let mostRecentTab = ShortcutCommand(
@@ -39304,6 +39331,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: AdjacentDirection.next,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab1 = ShortcutCommand(
@@ -39344,6 +39372,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab2 = ShortcutCommand(
@@ -39384,6 +39413,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab3 = ShortcutCommand(
@@ -39424,6 +39454,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab4 = ShortcutCommand(
@@ -39464,6 +39495,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab5 = ShortcutCommand(
@@ -39504,6 +39536,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab6 = ShortcutCommand(
@@ -39544,6 +39577,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab7 = ShortcutCommand(
@@ -39584,6 +39618,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab8 = ShortcutCommand(
@@ -39624,6 +39659,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectTab9 = ShortcutCommand(
@@ -39664,6 +39700,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let previousSpace = ShortcutCommand(
@@ -39704,6 +39741,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: AdjacentDirection.previous,
         runsWithoutWindow: false
     )
     static let nextSpace = ShortcutCommand(
@@ -39744,6 +39782,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: AdjacentDirection.next,
         runsWithoutWindow: false
     )
     static let selectSpace1 = ShortcutCommand(
@@ -39784,6 +39823,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace2 = ShortcutCommand(
@@ -39824,6 +39864,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace3 = ShortcutCommand(
@@ -39864,6 +39905,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace4 = ShortcutCommand(
@@ -39904,6 +39946,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace5 = ShortcutCommand(
@@ -39944,6 +39987,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace6 = ShortcutCommand(
@@ -39984,6 +40028,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace7 = ShortcutCommand(
@@ -40024,6 +40069,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace8 = ShortcutCommand(
@@ -40064,6 +40110,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let selectSpace9 = ShortcutCommand(
@@ -40104,6 +40151,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleReaderMode = ShortcutCommand(
@@ -40128,6 +40176,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleContentBlocking = ShortcutCommand(
@@ -40152,6 +40201,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let blockElement = ShortcutCommand(
@@ -40176,6 +40226,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showBlockedElements = ShortcutCommand(
@@ -40200,6 +40251,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let findInPage = ShortcutCommand(
@@ -40240,6 +40292,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let zoomIn = ShortcutCommand(
@@ -40280,6 +40333,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let zoomOut = ShortcutCommand(
@@ -40320,6 +40374,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let actualSize = ShortcutCommand(
@@ -40360,6 +40415,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let copyPageLink = ShortcutCommand(
@@ -40400,6 +40456,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let copyPageLinkAsMarkdown = ShortcutCommand(
@@ -40435,6 +40492,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let sharePage = ShortcutCommand(
@@ -40459,6 +40517,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let exportPDF = ShortcutCommand(
@@ -40483,6 +40542,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let saveWebArchive = ShortcutCommand(
@@ -40507,6 +40567,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let printPage = ShortcutCommand(
@@ -40547,6 +40608,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleSidebar = ShortcutCommand(
@@ -40587,6 +40649,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showHistory = ShortcutCommand(
@@ -40627,6 +40690,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showArchive = ShortcutCommand(
@@ -40651,6 +40715,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showDownloads = ShortcutCommand(
@@ -40691,6 +40756,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showWebInspector = ShortcutCommand(
@@ -40731,6 +40797,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let splitWithNextTab = ShortcutCommand(
@@ -40755,6 +40822,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let focusNextSplitCard = ShortcutCommand(
@@ -40790,6 +40858,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let focusPreviousSplitCard = ShortcutCommand(
@@ -40825,6 +40894,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let removeTabFromSplit = ShortcutCommand(
@@ -40849,6 +40919,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let separateSplitTabs = ShortcutCommand(
@@ -40884,6 +40955,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let moveSplitCardLeft = ShortcutCommand(
@@ -40924,6 +40996,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let moveSplitCardRight = ShortcutCommand(
@@ -40964,6 +41037,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleDeveloperToolbar = ShortcutCommand(
@@ -41004,6 +41078,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleTranslationToolbar = ShortcutCommand(
@@ -41044,6 +41119,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let openFile = ShortcutCommand(
@@ -41068,6 +41144,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let findNext = ShortcutCommand(
@@ -41103,6 +41180,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: true,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let findPrevious = ShortcutCommand(
@@ -41138,6 +41216,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: true,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let capturePage = ShortcutCommand(
@@ -41173,6 +41252,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let mostRecentTabBackward = ShortcutCommand(
@@ -41213,6 +41293,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: AdjacentDirection.previous,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let clearSiteCookies = ShortcutCommand(
@@ -41237,6 +41318,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let clearSiteCache = ShortcutCommand(
@@ -41261,6 +41343,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let toggleSelectedTabSaved = ShortcutCommand(
@@ -41285,6 +41368,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let openNextExtension = ShortcutCommand(
@@ -41320,6 +41404,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: true
     )
     static let clearAllTabs = ShortcutCommand(
@@ -41360,6 +41445,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let collapseAllFolders = ShortcutCommand(
@@ -41384,6 +41470,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let copyPageTitle = ShortcutCommand(
@@ -41408,6 +41495,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let showPageQRCode = ShortcutCommand(
@@ -41432,6 +41520,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let openPageInPrivateWindow = ShortcutCommand(
@@ -41456,6 +41545,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: false,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
     static let returnToSavedAddress = ShortcutCommand(
@@ -41480,6 +41570,7 @@ struct ShortcutCommand: Hashable, Sendable {
         managesPalette: false,
         waitsInPaletteUntilAvailable: true,
         recentTabDirection: nil,
+        spaceDirection: nil,
         runsWithoutWindow: false
     )
 
@@ -41603,6 +41694,7 @@ struct ShortcutCommand: Hashable, Sendable {
         let managesPalette: Bool
         let waitsInPaletteUntilAvailable: Bool
         let recentTabDirection: AdjacentDirection?
+        let spaceDirection: AdjacentDirection?
         let runsWithoutWindow: Bool
 
         init(
@@ -41626,6 +41718,7 @@ struct ShortcutCommand: Hashable, Sendable {
             managesPalette: Bool,
             waitsInPaletteUntilAvailable: Bool,
             recentTabDirection: AdjacentDirection?,
+            spaceDirection: AdjacentDirection?,
             runsWithoutWindow: Bool
         ) {
             self.kind = kind
@@ -41648,6 +41741,7 @@ struct ShortcutCommand: Hashable, Sendable {
             self.managesPalette = managesPalette
             self.waitsInPaletteUntilAvailable = waitsInPaletteUntilAvailable
             self.recentTabDirection = recentTabDirection
+            self.spaceDirection = spaceDirection
             self.runsWithoutWindow = runsWithoutWindow
         }
     }

@@ -165,6 +165,13 @@ export interface MotionTokens {
     readonly dismissal: EasedMotion;
     readonly disclosure: Spring;
     readonly spaceSwipe: Spring;
+    readonly spacePager: {
+        readonly duration: number;
+        readonly firstControlX: number;
+        readonly firstControlY: number;
+        readonly secondControlX: number;
+        readonly secondControlY: number;
+    };
     readonly scrollAlignment: Spring;
     readonly styleChange: EasedMotion;
     readonly peekEntrance: Spring;
@@ -376,6 +383,13 @@ export class DesignTokens {
             dismissal: this.eased(DesignMotion.dismissal),
             disclosure: this.spring(DesignMotion.disclosure),
             spaceSwipe: this.spring(DesignMotion.spaceSwipe),
+            spacePager: {
+                duration: DesignMotion.spaceSwipe.durationMilliseconds / 1000,
+                firstControlX: DesignMotion.spacePagerFirstControlX,
+                firstControlY: DesignMotion.spacePagerFirstControlY,
+                secondControlX: DesignMotion.spacePagerSecondControlX,
+                secondControlY: DesignMotion.spacePagerSecondControlY,
+            },
             scrollAlignment: this.spring(DesignMotion.scrollAlignment),
             styleChange: this.eased(DesignMotion.styleChange),
             peekEntrance: this.spring(DesignMotion.desktopPeekEntrance),

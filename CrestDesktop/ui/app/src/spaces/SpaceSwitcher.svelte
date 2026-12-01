@@ -1,6 +1,5 @@
 <script lang="ts">
     import { SidebarLabel, SpacePickerLabel } from "@crest/contracts";
-    import { motion as tokens } from "@crest/design";
 
     import { Presence } from "../animation/Presence";
     import { RovingFocus } from "../shell/RovingFocus";
@@ -87,13 +86,12 @@
                             model.selectionLifted && "reordering-lifted",
                         ]}
                         aria-hidden="true"
-                        style:left="{selection.frame.x}px"
+                        {@attach model.selectionMotion()}
                         style:top="{selection.frame.y}px"
                         style:width="{selection.frame.width}px"
                         style:height="{selection.frame.height}px"
                         style:border-radius="{selection.cornerRadius}px"
                         style:background={selection.background}
-                        style:transform={model.selectionTransform}
                     ></span>
                 {/if}
                 {#each props.spaces as space (space.id)}
@@ -127,10 +125,10 @@
                             <span
                                 class="space-dot-mark"
                                 aria-hidden="true"
-                                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
+                                in:Presence.transition={{ pose: { opacity: 0 }, timing: model.iconChange }}
                                 out:Presence.transition={{
                                     pose: { opacity: 0 },
-                                    timing: tokens.styleChange,
+                                    timing: model.iconChange,
                                     pop: true,
                                 }}
                                 style:width="{model.diameter}px"
@@ -141,10 +139,10 @@
                         {:else}
                             <span
                                 class="space-segment-icon"
-                                in:Presence.transition={{ pose: { opacity: 0 }, timing: tokens.styleChange }}
+                                in:Presence.transition={{ pose: { opacity: 0 }, timing: model.iconChange }}
                                 out:Presence.transition={{
                                     pose: { opacity: 0 },
-                                    timing: tokens.styleChange,
+                                    timing: model.iconChange,
                                     pop: true,
                                 }}
                             >

@@ -6,7 +6,6 @@ import { CurveSettlement } from "./CurveSettlement";
 import { PagerLeafMotion } from "./PagerLeafMotion";
 import { PagerPhase } from "./PagerPhase";
 import { PagerTimeline } from "./PagerTimeline";
-import { SpringSettlement } from "./SpringSettlement";
 
 // #region Types
 
@@ -14,7 +13,7 @@ import { SpringSettlement } from "./SpringSettlement";
 export interface PagerFrame {
     /** The order the position runs along: the Spaces, or a jump's order. */
     readonly order: readonly string[];
-    /** The fractional index in `order`; around the ends it reaches one past either end. */
+    /** The fractional index in `order`, continuing past an end for a wrapping step. */
     readonly position: number;
     readonly phase: PagerPhase;
     /** The Space a slide began from, or the one shown at rest. */
@@ -39,26 +38,28 @@ export interface SettleTimeline {
     /** Names this settle; another one gets another. */
     readonly id: number;
     /**
-     * When its clock started, on the document's timeline (performance.now):
+     * When its clock started, on the document's animation timeline:
      * the first frame every page it brings on screen could draw. Null while
      * the pager holds it at its start.
      */
     readonly began: number | null;
     /** How long it lasts, in seconds. */
     readonly duration: number;
+    /** The shared position samples installed on the document timeline by each compositor leaf. */
+    readonly samples: readonly SettleSample[];
     /** The pager's frame `elapsed` seconds in. */
     frameAt(elapsed: number): PagerFrame;
+    /** The compositor's current slope in pages per second. */
+    velocityAt(elapsed: number): number;
 }
 
-/** Where a settling strip is at each moment, and when it arrives. */
-interface Settlement {
-    readonly duration: number;
-    /** Where the strip is `elapsed` seconds in. */
-    position(elapsed: number): number;
+export interface SettleSample {
+    readonly offset: number;
+    readonly frame: PagerFrame;
 }
 
 export interface Settling {
-    readonly settlement: Settlement;
+    readonly settlement: CurveSettlement;
     readonly destinationId: string;
     /** When the settle was asked for, which bounds how long a page can hold it. */
     readonly requested: number;
@@ -118,6 +119,9 @@ export class SpacePager {
      */
     private static readonly prepareDelay = 250;
 
+    /** SpacePagerViewport bounds the travel admitted on each display frame. */
+    private static readonly trackingPagesPerSecond = 4;
+
     /** The pager shared by this window's Space surfaces. */
     public static readonly shared = new SpacePager(new PagerLeafMotion());
 
@@ -137,6 +141,7 @@ export class SpacePager {
     private selectedId: string | null = null;
     private presentedId: string | null = null;
     private expectedId: string | null = null;
+    private pendingSelections: string[] = [];
     private step: { origin: string; destination: string; direction: AdjacentDirection } | null = null;
     private motion: Motion | null = null;
     /** How many settles have begun, which names each one's timeline. */
@@ -227,38 +232,42 @@ export class SpacePager {
             this.cancel();
             this.presentedId = selectedId;
             this.expectedId = null;
+            this.pendingSelections = [];
             this.confirm();
             return;
         }
         if (this.expectedId === selectedId) {
             // The core showed the Space a swipe settled on.
             this.expectedId = null;
+            this.pendingSelections = [];
             if (!this.motion) this.presentedId = selectedId;
             this.confirm();
+            return;
+        }
+        const earlier = this.pendingSelections.indexOf(selectedId);
+        if (earlier >= 0) {
+            this.pendingSelections.splice(0, earlier + 1);
             return;
         }
         if (!selectionChanged) return;
         this.confirm();
         this.expectedId = null;
-        const heading = this.motion?.settling?.destinationId;
-        const continues = heading && !this.jump && !this.reducesMotion ? this.stepBetween(heading, selectedId) : null;
-        if (heading && continues) {
-            // A selection made while a slide settles continues from where the strip is.
-            this.continue(heading, selectedId, continues);
+        this.pendingSelections = [];
+        if (this.motion && !this.reducesMotion && !this.locked) {
+            if (this.motion.settling?.destinationId !== selectedId) this.retarget(selectedId);
             return;
         }
-        const wasMoving = this.motion !== null;
         this.cancel();
         const origin = this.presentedId;
         const step =
             origin && !this.reducesMotion && !this.locked
-                ? (this.stepBetween(origin, selectedId) ?? (wasMoving ? null : this.beginJump(origin, selectedId)))
+                ? (this.stepBetween(origin, selectedId) ?? this.beginJump(origin, selectedId))
                 : null;
         if (origin && step) {
             this.animate(origin, selectedId, step, false);
             return;
         }
-        if (origin && origin !== selectedId)
+        if (origin && origin !== selectedId && !this.reducesMotion)
             this.dissolve = { from: origin, generation: (this.dissolve?.generation ?? 0) + 1 };
         this.presentedId = selectedId;
     }
@@ -271,6 +280,7 @@ export class SpacePager {
             this.cancel();
             this.presentedId = this.selectedId;
             this.expectedId = null;
+            this.pendingSelections = [];
             this.publish();
         }
     }
@@ -293,10 +303,8 @@ export class SpacePager {
      * Starts the slide to `target` at once, for a change of Space the window is
      * about to ask the core for, as the Mac's pager moves with its selection.
      * The core's answer, and the window drawing the Space it shows, then come
-     * beneath a slide the compositor already runs, rather than before its
-     * first frame; the answer finds the slide under way and lets it go on. A
-     * slide whose page is already drawn, the shown Space's neighbour, starts
-     * its clock now, so nothing the window does next holds its start. Says
+     * beneath the slide. A page already drawn can start on the next render
+     * frame, and a new page can hold the shared clock while it draws. Says
      * whether the strip moves.
      *
      * A slide that `commitsAtEnd` asks the core only as it lands, as a swipe
@@ -315,16 +323,12 @@ export class SpacePager {
             }
             return true;
         }
-        const continues = heading && !this.jump ? this.stepBetween(heading, target) : null;
-        if (heading && continues) {
-            this.continue(heading, target, continues);
+        if (this.motion) {
+            this.retarget(target);
         } else {
-            const wasMoving = this.motion !== null;
-            const origin = heading ?? this.presentedId;
+            const origin = this.presentedId;
             if (!origin || origin === target) return false;
-            this.cancel();
-            this.presentedId = origin;
-            const step = this.stepBetween(origin, target) ?? (wasMoving ? null : this.beginJump(origin, target));
+            const step = this.stepBetween(origin, target) ?? this.beginJump(origin, target);
             // Where it can't slide, the window shows the Space once it has it.
             if (!step) {
                 this.publish();
@@ -332,13 +336,13 @@ export class SpacePager {
             }
             this.animate(origin, target, step, false);
         }
-        if (commitsAtEnd && this.motion) {
+        if (!this.motion) return false;
+        if (commitsAtEnd) {
             this.motion.commitsSelection = true;
             this.motion.selection = selection;
         } else {
-            this.expectedId = target;
+            this.expect(target);
         }
-        if (this.holds.size === 0 && this.prepared.includes(target)) this.startSettleClock(performance.now());
         this.publish();
         return true;
     }
@@ -358,7 +362,7 @@ export class SpacePager {
             motion.selection?.cancel();
             return null;
         }
-        this.expectedId = destination;
+        this.expect(destination);
         const confirmed = new Promise<void>((resolve) => {
             this.confirmations.push(resolve);
             setTimeout(resolve, 500);
@@ -373,10 +377,16 @@ export class SpacePager {
         for (const resolve of waiting) resolve();
     }
 
+    private expect(destination: string): void {
+        this.expectedId = destination;
+        this.pendingSelections.push(destination);
+    }
+
     /** Puts the strip back where the window is, for a change of Space it led that the core didn't make. */
     public abandon(target: string): void {
         if (this.expectedId !== target) return;
         this.expectedId = null;
+        this.pendingSelections = [];
         this.confirm();
         this.cancel();
         this.presentedId = this.selectedId;
@@ -392,10 +402,7 @@ export class SpacePager {
         const hold = Symbol("hold");
         this.holds.add(hold);
         return () => {
-            if (!this.holds.delete(hold) || this.holds.size > 0) return;
-            // The last page to draw starts the clock on this frame, rather than the next.
-            const time = document.timeline.currentTime;
-            this.startSettleClock(typeof time === "number" ? time : performance.now());
+            this.holds.delete(hold);
         };
     }
 
@@ -430,18 +437,17 @@ export class SpacePager {
         let inherited = 0;
         if (previous) {
             // Restart from the nearest visible page, keeping what of the slide is on screen.
-            const position = this.currentFrame.position;
+            const position = this.pickup().position;
             const count = this.order.length;
             const reached = Math.round(position);
             const nearestIndex =
                 count > 2 ? ((reached % count) + count) % count : Math.min(count - 1, Math.max(0, reached));
             origin = this.order[nearestIndex];
-            // A jump's strip isn't the Spaces' own order, so a swipe over one starts at rest.
-            inherited = this.jump ? 0 : position - this.placedIndex(nearestIndex, position, count);
+            // Keep a jump's temporary order until the handoff, so the visible
+            // pair still occupies the same places when the fingers take over.
+            inherited = position - this.placedIndex(nearestIndex, position, count);
         }
         this.stopClock();
-        this.jump = null;
-        this.arrange();
         this.presentedId = origin;
         previous?.selection?.cancel();
         this.motion = {
@@ -466,10 +472,11 @@ export class SpacePager {
         const delta = pixels / this.width;
         if (!motion.direction && delta !== 0) {
             motion.direction = delta > 0 ? AdjacentDirection.next : AdjacentDirection.previous;
-            motion.targetId = this.neighbor(motion.originId, motion.direction);
+            motion.targetId = this.neighbor(motion.originId, motion.direction, this.order);
         }
         const step = motion.direction?.step ?? 0;
-        const reach = (direction: AdjacentDirection): number => (this.neighbor(motion.originId, direction) ? 1 : 0);
+        const reach = (direction: AdjacentDirection): number =>
+            this.neighbor(motion.originId, direction, this.order) ? 1 : 0;
         const available =
             step > 0
                 ? reach(AdjacentDirection.next) - motion.initialOffset
@@ -480,7 +487,7 @@ export class SpacePager {
         const travel = Math.min(Math.max(0, available), Math.max(0, (motion.translation + delta) * step));
         motion.translation = travel * step;
         this.startClock();
-        if (motion.direction !== null && this.currentFrame.pages.length < 2) this.publish();
+        if (motion.targetId && !this.currentFrame.pages.includes(motion.targetId)) this.publish();
     }
 
     /**
@@ -499,7 +506,7 @@ export class SpacePager {
         const projected = progress + velocity * step * 0.15;
         const target = motion.targetId;
         const completes = !cancelled && travel > 0 && projected >= 0.5 && target !== null;
-        this.startSettlement(completes ? target : motion.originId, velocity);
+        this.startSettlement(completes ? target : motion.originId, completes ? Math.max(0, velocity * step) : 0);
     }
 
     // #endregion
@@ -533,26 +540,19 @@ export class SpacePager {
      */
     public interpolate(position: number, count: number): { lower: number; upper: number; fraction: number } | null {
         if (count <= 0 || !Number.isFinite(position)) return null;
-        if (count > 2 && position > count - 1 && position <= count)
-            return { lower: count - 1, upper: 0, fraction: position - (count - 1) };
-        if (count > 2 && position < 0 && position >= -1) return { lower: count - 1, upper: 0, fraction: position + 1 };
-        const clamped = Math.min(count - 1, Math.max(0, position));
-        const lower = Math.floor(clamped);
-        return { lower, upper: Math.min(count - 1, lower + 1), fraction: clamped - lower };
+        const placed = count > 2 ? ((position % count) + count) % count : Math.min(count - 1, Math.max(0, position));
+        const lower = Math.floor(placed);
+        const upper = count > 2 ? (lower + 1) % count : Math.min(count - 1, lower + 1);
+        return { lower, upper, fraction: placed - lower };
     }
 
     // #endregion
 
     // #region Actions - Settlement
 
-    private neighbor(origin: string, direction: AdjacentDirection): string | null {
-        const index = this.ids.indexOf(origin);
-        const count = this.ids.length;
-        if (index < 0 || count < 2) return null;
-        const next = index + direction.step;
-        if (next >= 0 && next < count) return this.ids[next];
-        // Two Spaces are already neighbours both ways; more wrap around the ends.
-        return count > 2 ? this.ids[(next + count) % count] : null;
+    private neighbor(origin: string, direction: AdjacentDirection, order = this.ids): string | null {
+        const index = order.indexOf(origin);
+        return index < 0 ? null : (order[index + direction.step] ?? null);
     }
 
     /** One page forward or back between neighbours, or around the ends for a Next or Previous step. */
@@ -560,10 +560,10 @@ export class SpacePager {
         const originIndex = this.ids.indexOf(origin);
         const targetIndex = this.ids.indexOf(target);
         if (originIndex < 0 || targetIndex < 0) return null;
-        if (Math.abs(targetIndex - originIndex) === 1)
-            return targetIndex > originIndex ? AdjacentDirection.next : AdjacentDirection.previous;
         const step = this.step;
         this.step = null;
+        if (Math.abs(targetIndex - originIndex) === 1)
+            return targetIndex > originIndex ? AdjacentDirection.next : AdjacentDirection.previous;
         if (this.ids.length > 2 && step && step.origin === origin && step.destination === target) return step.direction;
         return null;
     }
@@ -596,15 +596,34 @@ export class SpacePager {
         this.startSettlement(destination);
     }
 
-    private continue(heading: string, destination: string, step: AdjacentDirection): void {
-        const position = this.currentFrame.position;
-        this.stopClock();
-        this.jump = null;
-        this.arrange();
+    private retarget(destination: string): void {
+        const previous = this.motion;
+        if (!previous) return;
+        const { position, velocity, time } = this.pickup();
+        const heading = previous.settling?.destinationId ?? previous.originId;
+        const step = this.stepBetween(heading, destination);
         const index = this.order.indexOf(heading);
-        const offset = position - this.placedIndex(index, position, this.order.length);
+        const count = this.order.length;
+        const headingPlace = previous.settling?.settlement.end ?? this.placedIndex(index, position, count);
+        const targetIndex = this.order.indexOf(destination);
+        const adjacent = headingPlace + (step?.step ?? 0);
+        const end =
+            step && ((adjacent % count) + count) % count === targetIndex
+                ? adjacent
+                : targetIndex + headingPlace - index;
+        this.stopClock();
+        const offset = position - index;
         this.presentedId = heading;
-        this.motion?.selection?.cancel();
+        previous.selection?.cancel();
+        // Admit every page crossed by the new flight and keep the visible
+        // pages through the velocity pickup, which may briefly move away.
+        const first = Math.floor(Math.min(position, end));
+        const last = Math.ceil(Math.max(position, end));
+        const carried = this.order.filter((_, pageIndex) => {
+            const placed = this.placedIndex(pageIndex, position, count);
+            const firstCopy = pageIndex + count * Math.ceil((first - pageIndex) / count);
+            return Math.abs(placed - position) < 1 || firstCopy <= last;
+        });
         this.motion = {
             originId: heading,
             targetId: destination,
@@ -614,31 +633,49 @@ export class SpacePager {
             direction: step,
             settling: null,
             commitsSelection: false,
-            carried: this.currentFrame.pages,
+            carried,
         };
-        this.startSettlement(destination);
+        this.startSettlement(destination, 0, { end, time, velocity });
     }
 
-    /** Slides to `destination`: from a swipe's release at `velocity` pages a second on the spring, else on the Mac's curve. */
-    private startSettlement(destination: string, velocity: number | null = null): void {
+    private pickup(): { position: number; velocity: number | null; time: number } {
+        const time = this.documentTime();
+        const settle = this.motion?.settling;
+        if (settle?.began === null || !settle) return { position: this.currentFrame.position, velocity: null, time };
+        const elapsed = Math.max(0, time - settle.began) / 1000;
+        const timeline = this.settle;
+        return {
+            position: timeline?.frameAt(elapsed).position ?? this.currentFrame.position,
+            velocity: timeline?.velocityAt(elapsed) ?? null,
+            time,
+        };
+    }
+
+    /** Slides to the destination on SpacePagerSettlement's measured curve. */
+    private startSettlement(
+        destination: string,
+        releaseSpeed = 0,
+        pickup?: { readonly end: number; readonly time: number; readonly velocity: number | null },
+    ): void {
         const motion = this.motion;
         if (!motion) return;
         const originIndex = this.order.indexOf(motion.originId);
         const start = originIndex + motion.offset;
-        const end = destination === motion.originId ? originIndex : originIndex + (motion.direction?.step ?? 0);
-        if (this.reducesMotion || Math.abs(end - start) < 0.0001) {
+        const end =
+            pickup?.end ??
+            (destination === motion.originId ? originIndex : originIndex + (motion.direction?.step ?? 0));
+        if (this.reducesMotion || (Math.abs(end - start) < 0.0001 && !pickup?.velocity)) {
             this.finish(destination);
             return;
         }
-        const settlement =
-            velocity === null ? new CurveSettlement(start, end) : new SpringSettlement(start, end, velocity);
-        const holdable = velocity === null && Math.abs(start - Math.round(start)) < 0.0001;
+        const settlement = new CurveSettlement(start, end, releaseSpeed, pickup?.velocity);
+        const holdable = !pickup && Math.abs(start - Math.round(start)) < 0.0001;
         motion.settling = {
             settlement,
             destinationId: destination,
             requested: performance.now(),
             holdable,
-            began: null,
+            began: pickup?.time ?? null,
         };
         this.timeline = null;
         this.settles++;
@@ -655,7 +692,7 @@ export class SpacePager {
         this.presentedId = destination;
         const committed = this.expectedId ?? this.selectedId;
         if (motion?.commitsSelection && destination !== committed) {
-            this.expectedId = destination;
+            this.expect(destination);
             this.sendSelection(destination, motion.selection);
         } else {
             motion?.selection?.cancel();
@@ -678,6 +715,7 @@ export class SpacePager {
 
     private startClock(): void {
         if (this.animation) return;
+        let lastFrame = this.documentTime();
         const tick = (now: number): void => {
             this.animation = 0;
             const motion = this.motion;
@@ -700,18 +738,23 @@ export class SpacePager {
                     return;
                 }
             } else {
-                // The strip stays under the fingers, point for point, as Windows'
-                // browsers track a touchpad's swipe; the Mac bounds it at four pages
-                // a second, which a Windows touchpad's swipes outrun, leaving the
-                // strip trailing behind them.
-                motion.offset = motion.initialOffset + motion.translation;
+                const pending = motion.initialOffset + motion.translation - motion.offset;
+                const interval = Math.min(1 / 60, Math.max(0, (now - lastFrame) / 1000));
+                const budget = SpacePager.trackingPagesPerSecond * interval;
+                motion.offset += Math.sign(pending) * Math.min(budget, Math.abs(pending));
             }
+            lastFrame = now;
             this.publishFrame(now);
             if (motion.settling || motion.initialOffset + motion.translation !== motion.offset) {
                 this.animation = requestAnimationFrame(tick);
             }
         };
         this.animation = requestAnimationFrame(tick);
+    }
+
+    private documentTime(): number {
+        const time = document.timeline.currentTime;
+        return typeof time === "number" ? time : performance.now();
     }
 
     /** Starts the settle's clock at `time`, if it hasn't started, and with it every leaf held at its start. */
@@ -745,6 +788,8 @@ export class SpacePager {
 
     /** Runs the window's adjacent Space command in the given direction. */
     public stepTowards(direction: AdjacentDirection): void {
+        const origin = this.expectedId ?? this.motion?.settling?.destinationId ?? this.presentedId;
+        if (!origin || !this.neighbor(origin, direction)) return;
         this.navigation?.step(direction);
     }
 
@@ -786,16 +831,18 @@ export class SpacePager {
     }
 
     /** Tells the frame listeners where the strip stands at `time`, on the document's timeline. */
-    private publishFrame(time = performance.now()): void {
+    private publishFrame(time = this.documentTime()): void {
         const motion = this.motion;
         const origin = motion?.originId ?? this.presentedId;
         const originIndex = origin ? this.order.indexOf(origin) : -1;
         let position = Math.max(0, originIndex);
         const settling = motion?.settling;
-        if (settling)
-            position = settling.settlement.position(
-                settling.began === null ? 0 : Math.max(0, time - settling.began) / 1000,
-            );
+        if (settling) {
+            const elapsed = settling.began === null ? 0 : Math.max(0, time - settling.began) / 1000;
+            // The first publication installs the snapshot's order and visible
+            // pages. Subsequent frames read the compositor's own sample grid.
+            position = this.timeline?.frameAt(elapsed).position ?? settling.settlement.position(elapsed);
+        }
         if (!settling && motion) position = originIndex + motion.offset;
         const destination = motion?.settling?.destinationId ?? motion?.targetId ?? origin;
         const pages = motion

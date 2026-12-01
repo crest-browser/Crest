@@ -1,10 +1,12 @@
 import { type Snippet, untrack } from "svelte";
+import type { Attachment } from "svelte/attachments";
 
 import { SpacePickerLabel, type SpaceState } from "@crest/contracts";
 import { motion as tokens } from "@crest/design";
 
 import { Timed } from "../animation/Timed";
 import type { WindowAppearance } from "../appearance/WindowAppearance.svelte";
+import type { LeafStyle } from "./PagerLeafMotion";
 import type { PagerFrame, SpacePager } from "./SpacePager";
 import type { SpacePaints } from "./SpacePaints.svelte";
 import { SpacePickerMetrics } from "./SpacePickerMetrics";
@@ -31,6 +33,15 @@ export interface SpaceSwitcherProps {
 interface HighlightFrames {
     readonly outline: { readonly frame: PickerFrame; readonly opacity: number; readonly background: string } | null;
     readonly selection: { readonly frame: PickerFrame; readonly cornerRadius: number; readonly background: string };
+}
+
+interface LaneMotion {
+    readonly timeline: number | undefined;
+    readonly destinationId: string;
+    readonly fromPosition: number;
+    readonly toPosition: number;
+    readonly fromOffset: number;
+    readonly toOffset: number;
 }
 
 // #endregion
@@ -62,6 +73,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     private width = $state(0);
     private edges = $state.raw<PickerEdges>({ previous: null, next: null });
     private scrolling: number | null = null;
+    private laneMotion: LaneMotion | null = null;
     private readonly frame = $derived.by(() => this.pager.readFrames());
     private readonly base = $derived.by(() => (this.showsDots ? 16 : 40));
     private readonly contentWidth = $derived.by(() => this.style.contentWidth(this.props.spaces.length));
@@ -92,6 +104,11 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     /** Whether the device draws dots in the track. */
     public readonly showsDots = $derived.by(() => this.props.appearance.current.shownSpaceIcons.showsDots);
 
+    /** CrestMotion.styleChange is omitted entirely when the system reduces motion. */
+    public readonly iconChange = $derived.by(() =>
+        Timed.reducesMotion() ? { ...tokens.styleChange, duration: 0 } : tokens.styleChange,
+    );
+
     /** The track width reserved between the utilities. */
     public readonly viewport = $derived.by(() =>
         this.pickerViewportWidth(
@@ -102,11 +119,8 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     );
 
     /** The scale that fits the track, or the width the person has chosen. */
-    public readonly scale = $derived.by(
-        () => (
-            this.pager.readFrames(),
-            this.fittedScale(this.base, this.props.spaces.length, this.viewport, this.props.appearance)
-        ),
+    public readonly scale = $derived.by(() =>
+        this.fittedScale(this.base, this.props.spaces.length, this.viewport, this.props.appearance),
     );
 
     /** The metrics of a segment and its surrounding track. */
@@ -171,11 +185,6 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         return this.reordering.isLifted(this.restingId);
     }
 
-    /** The selection highlight's CSS transform during a crest drag, or undefined at rest. */
-    public get selectionTransform(): string | undefined {
-        return this.reordering.selectionTransform(this.restingId);
-    }
-
     // #endregion
 
     // #region Constructors
@@ -196,7 +205,7 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         });
 
         $effect(() => {
-            void [this.position, this.laneWidth, this.overflows, this.geometry];
+            void [this.frame, this.position, this.laneWidth, this.overflows, this.geometry];
             untrack(() => this.centre());
         });
     }
@@ -313,6 +322,34 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
 
     // #region Actions - Highlights
 
+    /** Keeps the selector on the same compositor clock as the pager's page and backdrop layers. */
+    public selectionMotion(): Attachment<HTMLSpanElement> {
+        return (element) => {
+            $effect(() => {
+                const { geometry, groups, restingId } = this;
+                const { spaces, paints } = this.props;
+                const drag = this.reordering.selectionTransform(restingId);
+                const style = (frame: PagerFrame): LeafStyle => {
+                    const position = this.pickerPosition(frame, groups.ids, frame.originId ?? restingId);
+                    const x = this.highlightFrames(spaces, geometry, position, paints, groups)?.selection.frame.x ?? 0;
+                    return { transform: `translateX(${x}px)${drag ? ` ${drag}` : ""}` };
+                };
+                return untrack(() =>
+                    this.pager.subscribeFrames((frame) => {
+                        const settle = frame.phase.timeline(this.pager);
+                        if (settle && !drag) {
+                            this.pager.leaves.animate(element, settle, style);
+                            return;
+                        }
+                        this.pager.leaves.stop(element);
+                        this.pager.leaves.apply(element, style(frame));
+                    }),
+                );
+            });
+            return () => this.pager.leaves.stop(element);
+        };
+    }
+
     /**
      * The selector and a group's highlight, as PlatformSpacePickerPresentation
      * draws them: white, at the strength the picker's tone over each Space's
@@ -416,8 +453,13 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
         // says which Spaces lie beyond its edges once it arrives.
         const from = element.scrollLeft;
         const to = Math.min(limit, Math.max(0, goal));
-        const { duration, easing } = Timed.of(tokens.scrollAlignment);
         this.cancelReveal();
+        if (Timed.reducesMotion()) {
+            element.scrollLeft = to;
+            this.edges = shape.overflowEdges(element);
+            return;
+        }
+        const { duration, easing } = Timed.of(tokens.scrollAlignment);
         let began: number | null = null;
         const step = (now: number): void => {
             began ??= now;
@@ -443,20 +485,59 @@ export class SpaceSwitcherModel implements SpacePickerReorderingHost {
     private centre(): void {
         const element = this.lane;
         if (!element || this.reordering.isDragging) return;
-        const { position, laneWidth, geometry } = this;
+        const { frame, position, laneWidth, geometry } = this;
         const { segmentWidth, trackPadding } = geometry.metrics;
-        const key = `${position} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
+        const timeline = frame.phase.timeline(this.pager)?.id;
+        const key = `${position} ${frame.destinationId} ${timeline} ${laneWidth} ${geometry.count} ${segmentWidth} ${geometry.offset} ${trackPadding}`;
         if (element.dataset.centred === key) return;
         element.dataset.centred = key;
         this.cancelReveal();
         // Leave a fitting lane where it is, without forcing layout on a moving frame.
         if (!this.overflows) {
+            this.laneMotion = null;
             if (this.edges.previous !== null || this.edges.next !== null) this.edges = { previous: null, next: null };
             return;
         }
-        const at = geometry.frameAt(position);
-        if (at) element.scrollLeft = Math.max(0, at.x + at.width / 2 - laneWidth / 2);
+        element.scrollLeft = this.laneOffset(element, geometry, position, laneWidth);
         this.edges = geometry.overflowEdges(element);
+    }
+
+    private laneOffset(element: HTMLElement, geometry: SpacePickerTrack, position: number, width: number): number {
+        const centered = (at: number): number => {
+            const segment = geometry.frameAt(at);
+            if (!segment) return element.scrollLeft;
+            const limit = element.scrollWidth - element.clientWidth;
+            return Math.min(limit, Math.max(0, segment.x + segment.width / 2 - width / 2));
+        };
+        const frame = this.frame;
+        const destinationId = frame.destinationId;
+        if (frame.phase.isAtRest || !destinationId) {
+            this.laneMotion = null;
+            return centered(position);
+        }
+        const settle = frame.phase.timeline(this.pager);
+        const destination = this.groups.ids.indexOf(destinationId);
+        if (destination < 0) return element.scrollLeft;
+        const first = settle?.samples[0]?.frame.position;
+        const last = settle?.samples.at(-1)?.frame.position;
+        const place = settle ? frame.position : position;
+        let motion = this.laneMotion;
+        // Pick up at the real scroll offset, including after wheel scrolling
+        // the lane manually. The pager's selection supplies all further progress.
+        if (motion?.timeline !== settle?.id || motion?.destinationId !== destinationId) {
+            motion = {
+                timeline: settle?.id,
+                destinationId,
+                fromPosition: first ?? position,
+                toPosition: last ?? destination,
+                fromOffset: element.scrollLeft,
+                toOffset: centered(destination),
+            };
+            this.laneMotion = motion;
+        }
+        const distance = motion.toPosition - motion.fromPosition;
+        const progress = distance === 0 ? 0 : Math.min(1, Math.max(0, (place - motion.fromPosition) / distance));
+        return motion.fromOffset + (motion.toOffset - motion.fromOffset) * progress;
     }
 
     // #endregion
