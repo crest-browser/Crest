@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "channels": {
     "stable": "crest-0-11-new-look",
-    "development": "quick-windows-float",
+    "development": "refresh-dock-app-icon",
     "nightly": "windows-camera-microphone-allow"
   }
 }
