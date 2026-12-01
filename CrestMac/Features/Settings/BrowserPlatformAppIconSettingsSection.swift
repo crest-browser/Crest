@@ -46,7 +46,7 @@ struct BrowserPlatformAppIconSettingsSection: View {
                     customColors
                 }
                 appearancePicker
-                if !selectedName.isEmpty {
+                if !selectedName.isEmpty || appearance.colorScheme != nil {
                     dockRefreshRow
                 }
             }
