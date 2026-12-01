@@ -1,0 +1,252 @@
+{
+  "entries": [
+    {
+      "id": "windows-host-windows-menus-files-and-recovery",
+      "category": "internal",
+      "message": "The Windows host can now open Quick and private windows, show a page's context menu, hold a closing window and reach files, printing and session recovery, ready for the interface to use them.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-tab-audio-indicator",
+      "category": "improved",
+      "message": "A tab playing sound shows the audio badge and moving bars in the sidebar, and clicking the badge mutes or unmutes it, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-engine-info-bars",
+      "category": "improved",
+      "message": "Notices a page raises, such as a tab being shared, appear in bars across the top of the page that you can answer or hide, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-tab-sharing-status",
+      "category": "improved",
+      "message": "A tab that's being shared, or that shares another tab, says so in the sidebar and offers Stop Sharing, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-navigation-failure-page",
+      "category": "improved",
+      "message": "A page that can't load, or that stops responding, shows what happened, what to try and a Try Again button, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-session-recovery",
+      "category": "improved",
+      "message": "When Crest can't open your saved session, it says so and offers to retry, restore the last recovery checkpoint or show the saved files, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-page-context-menu-crest-rows",
+      "category": "improved",
+      "message": "Right-clicking a page on Windows shows Crest's menu, with Open Link in Peek, Open Link in Split View and Search with your Space's engine beside the page's own commands, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-app-menu-from-crest-mark",
+      "category": "improved",
+      "message": "Crest's mark at the top left of a Windows window, or Alt, opens a menu with everything the Mac's menu bar holds, including Settings, About, Check for Updates and Getting Started.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "desktop-undo-clear-tabs",
+      "category": "improved",
+      "message": "Clearing a Space's tabs now shows a notice with Undo that brings the cleared tabs back, as the Mac does.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "desktop-retention-sweeps-while-open",
+      "category": "improved",
+      "message": "Each Space's tab cleanup and data retention now run at launch and every 15 minutes while a window is in use, as the Mac does, not only when a retention choice changes.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "desktop-protected-video-notice",
+      "category": "improved",
+      "message": "A site that asks for protected video now shows a notice that Crest for Windows can't play it yet.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-print-export-and-web-archive",
+      "category": "improved",
+      "message": "Print, Export as PDF and Save Web Archive now work on Windows, saving where you choose with the page's name suggested, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-page-qr-code",
+      "category": "improved",
+      "message": "Show QR Code now shows the page's link as a QR code in Site Controls on Windows, with Copy Link beneath it, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-block-element",
+      "category": "improved",
+      "message": "Block Element now lets you pick something on a page to hide on Windows, and filter lists hide page elements there as they do on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-ask-before-quitting",
+      "category": "improved",
+      "message": "Closing the last window on Windows can ask Quit Crest? first, with Ask before quitting in General settings, and asks before cancelling downloads in progress, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-open-file",
+      "category": "improved",
+      "message": "Open File now opens web pages, PDFs, text, images and web archives from your computer in new tabs on Windows, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-paste-and-go",
+      "category": "improved",
+      "message": "Paste and Go now offers the address you copied when the command palette opens on Windows, with its switch in Search settings, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-favicon-returns-to-saved-address",
+      "category": "improved",
+      "message": "Clicking a saved tab's icon now returns it to its saved address on Windows when you turn that on in Tabs settings, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-space-download-folder",
+      "category": "improved",
+      "message": "Each Space can choose the folder its downloads go to, and whether to ask where to save each one, in its Browsing settings.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-appearance-parity",
+      "category": "improved",
+      "message": "Appearance shows a live preview and offers tab borders and fills, tab status badges and the audio visualizer, address field styling, and folder and group styling.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-search-provider-editor",
+      "category": "improved",
+      "message": "Search settings list every search provider, with its options and shortcuts, and let you add your own and restore the built-in ones.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-back-forward-history-menus",
+      "category": "improved",
+      "message": "Right-click Back or Forward on Windows to pick a page from that tab's history, as on the Mac, or hold it down as in other Windows apps.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-link-hover-preview",
+      "category": "improved",
+      "message": "Resting the pointer on a link on Windows shows where it leads at the bottom of the page, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-folder-close-all-tabs",
+      "category": "improved",
+      "message": "A folder's header on Windows closes its tabs together: a saved folder unloads its open pages, and a group or open folder archives its tabs, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-drag-space-crests",
+      "category": "improved",
+      "message": "Drag a Space's crest in the Space switcher on Windows to reorder Spaces, or right-click it to move it left or right, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-quick-windows",
+      "category": "improved",
+      "message": "Quick Windows open on Windows as they do on the Mac: from links in other apps, the command palette with Alt+Return, New Quick Window and sign-in popups, with Open In to keep the page in a Space.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-private-windows",
+      "category": "improved",
+      "message": "Private windows open on Windows, starting fresh each time and keeping no history or session once they close.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-app-menu-quit-crest",
+      "category": "improved",
+      "message": "Crest's menu at the top left of the window ends its first section with Quit Crest, which asks first where you chose to be asked, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-quick-window-print-and-save",
+      "category": "improved",
+      "message": "A Quick Window prints its page and saves it as a PDF or web archive, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-block-element-right-clicked",
+      "category": "improved",
+      "message": "Block Element in a page's right-click menu starts on the element you right-clicked, as on the Mac.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-private-window-asks-before-quitting",
+      "category": "improved",
+      "message": "Quitting from the private window asks first when Ask before quitting is on, as it does from any other window.",
+      "platforms": [
+        "windows"
+      ]
+    }
+  ]
+}
