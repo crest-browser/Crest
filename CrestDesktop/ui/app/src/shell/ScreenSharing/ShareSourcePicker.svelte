@@ -23,7 +23,7 @@
 <svelte:window onkeydown={(event) => model.sheet.press(event)} />
 
 <div class="share-source-layer" role="dialog" aria-label={labels.label} aria-modal="true">
-    <form class="share-source-picker" {@attach model.sheet.hold()} onsubmit={(event) => model.sheet.submit(event)}>
+    <form class="share-source-picker" {@attach model.sheet.hold(false)} onsubmit={(event) => model.sheet.submit(event)}>
         <header>
             <SymbolIcon name={labels.permission.symbol} size={18} />
             <div class="share-source-labels">

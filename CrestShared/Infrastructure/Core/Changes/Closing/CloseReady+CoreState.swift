@@ -11,3 +11,10 @@ extension CloseReady {
         batch.closesReady.append(self)
     }
 }
+
+extension ClosePageAsked {
+    /// A close that starts waiting on a page's question changes no model:
+    /// the Apple apps present that question from the prompt itself. It sits
+    /// beside the preparation's end, so the Xcode project needs no new file.
+    @MainActor func apply(to state: CoreState) {}
+}
