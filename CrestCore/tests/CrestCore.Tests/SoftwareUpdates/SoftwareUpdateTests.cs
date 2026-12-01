@@ -181,15 +181,16 @@ public sealed class SoftwareUpdateTests {
         Assert.Same(UpdateChannel.Nightly, Channels(UpdateChannel.Stable, null, UpdateChannel.Nightly).Followed);
     }
 
-    /// A build packaged for another channel than the last forgets the choice
-    /// and follows its own channel, as the Mac does, where the platform resets it.
+    /// Windows adopts the new packaged channel when it changes. The Mac
+    /// keeps the person's saved choice.
     [Fact]
-    public void ForgetsTheSavedChoiceWhenRepackaged() {
+    public void AppliesThePlatformRuleWhenThePackagedChannelChanges() {
         var repackaged = Channels(UpdateChannel.Development, UpdateChannel.Stable, UpdateChannel.Nightly);
         Assert.Same(UpdateChannel.Development, repackaged.Followed);
         Assert.True(repackaged.ForgetsSaved);
-        var mac = Channels(UpdateChannel.Development, UpdateChannel.Stable, UpdateChannel.Nightly, DevicePlatform.Desktop);
-        Assert.True(mac.ForgetsSaved);
+        var mac = Channels(UpdateChannel.Stable, UpdateChannel.Nightly, UpdateChannel.Nightly, DevicePlatform.Desktop);
+        Assert.Same(UpdateChannel.Nightly, mac.Followed);
+        Assert.False(mac.ForgetsSaved);
         var kept = Channels(UpdateChannel.Development, UpdateChannel.Stable, UpdateChannel.Nightly, DevicePlatform.Mobile);
         Assert.Same(UpdateChannel.Nightly, kept.Followed);
         Assert.False(kept.ForgetsSaved);
