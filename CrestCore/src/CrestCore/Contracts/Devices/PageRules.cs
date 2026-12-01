@@ -37,6 +37,9 @@ internal sealed class PageRules {
     /// the opener's interface hands it over.
     internal bool TracksOfferedWindowHandoffs { get; }
 
+    /// Whether finishing a load renews the renderer's automatic recovery budget.
+    internal bool RenewsCrashBudgetOnLoadFinish { get; }
+
     #endregion
 
     #region Constructors
@@ -48,13 +51,15 @@ internal sealed class PageRules {
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
         bool startsAtDefaultZoom,
-        bool tracksOfferedWindowHandoffs) {
+        bool tracksOfferedWindowHandoffs,
+        bool renewsCrashBudgetOnLoadFinish) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
+        RenewsCrashBudgetOnLoadFinish = renewsCrashBudgetOnLoadFinish;
     }
 
     #endregion

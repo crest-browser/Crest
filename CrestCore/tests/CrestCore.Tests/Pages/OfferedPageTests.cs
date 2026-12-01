@@ -184,6 +184,29 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void ARefusedQuickWindowArchiveKeepsThePageForAnotherClose() {
+        var session = GuardedSession(withOpenSecondSpace: true);
+        var guarded = Identity(session);
+        var (app, engine, binding, workspace, window) = PageHost(session, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        Unlock(app.Send, workspace, guarded.Space);
+        var frame = Guid.NewGuid();
+        app.Send(new OpenQuickWindowPage(frame, workspace, guarded.Space, window));
+        app.Report(engine, new PageCreated(frame));
+        app.Send(new Navigate(frame, "https://saved.example/"));
+        app.Send(new LockSpace(guarded.Space));
+
+        var close = new ReleaseQuickWindowPage(frame, frame, Archives: true);
+        Assert.Equal(new SpaceLocked(guarded.Space), Refusal(app, close));
+        Assert.NotNull(app.Pages.Hosted(frame));
+        Assert.DoesNotContain(binding.Commands, command => command is ClosePage { PageId: var id } && id == frame);
+
+        Unlock(app.Send, workspace, guarded.Space);
+        Assert.Contains(new PageRemoved(frame), app.Send(close));
+        Assert.Equal(new ClosePage(frame, KeepsState: false), binding.Commands[^1]);
+    }
+
+    [Fact]
     public void NoSpaceTakesAnOfferedPageItMayNotHost() {
         var session = GuardedSession(withOpenSecondSpace: true);
         var locked = Identity(session);

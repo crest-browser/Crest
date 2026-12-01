@@ -11,7 +11,9 @@ namespace CrestCore.Contracts;
 /// and applies the answer as a batch: a window that opens late, or whose
 /// interface loads again over pages its engine still holds, shows those pages
 /// instead of asking for new ones.
-public sealed record CatchUp : Query<CaughtUp> {
+/// A Quick Window may name the private workspace it borrows from its opener.
+/// That snapshot is included only when the core still holds the workspace.
+public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> {
     #region Actions - Answering
 
     internal override CaughtUp Answer(CrestApp app) {
@@ -29,7 +31,11 @@ public sealed record CatchUp : Query<CaughtUp> {
             .. app.Pages.All.Select(page => (Change)new PageOpened(page.State)),
             .. app.Pages.All.Select(page => page.WindowHandoff?.Notice).OfType<OfferedWindowAdopted>(),
         ];
+        Change[] privateWorkspace = PrivateWorkspaceId is { } id && app.Device.Attached(id) is { Kind.IsPrivate: true } workspace
+            ? [new WorkspaceOpened(id, workspace.Kind, workspace.Current)]
+            : [];
         return new([
+            .. privateWorkspace,
             new EnginesChanged(engines),
             shortcuts,
             SearchCatalogChanged.Of(catalog),

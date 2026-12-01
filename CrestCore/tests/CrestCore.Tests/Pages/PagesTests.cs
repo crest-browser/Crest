@@ -66,7 +66,8 @@ public sealed partial class BrowserContractsTests {
         var page = Guid.NewGuid();
 
         var opened = Assert.IsType<PageOpened>(Assert.Single(app.Send(new OpenPage(page, workspace, space, tab, window)))).Page;
-        Assert.Equal(new PageState(page, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank), opened);
+        Assert.Equal(new PageState(page, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank, WindowId: window),
+            opened);
         Assert.Equal([new CreatePage(page, ProfileId(session["spaces"]![0]!), IsPrivate: false, window, RestoreState: null)], binding.Commands);
         app.Report(engine, new PageCreated(page));
         Assert.Equal(opened with { Phase = PagePhase.Live }, Assert.IsType<PageChanged>(Assert.Single(app.Drain())).Page);
@@ -124,6 +125,27 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new SpaceBeingDeleted(open), Refusal(app, new OpenPage(Guid.NewGuid(), workspace, open, null, window)));
         Assert.Equal(new UnknownWorkspace(borrowed), Refusal(app, new OpenPage(Guid.NewGuid(), borrowed, open, null, window)));
         Assert.Single(binding.Commands);
+    }
+
+    [Fact]
+    public void AFailedViewCanBeCreatedAgainForTheSameTab() {
+        var fixture = SavedSession();
+        var (app, engine, binding, workspace, window) = PageHost(fixture.Document["session"]!);
+        using var disposal = app;
+        var page = Guid.NewGuid();
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        var creation = Assert.IsType<CreatePage>(binding.Commands[^1]);
+        var address = app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs.Single(tab => tab.Id == fixture.Tab).Url;
+        Assert.NotNull(address);
+        app.Report(engine, new PageCreationFailed(page));
+        app.Drain();
+
+        Assert.Contains(app.Send(new RetryPageCreation(page)), change => change is PageChanged { Page.Phase: var phase }
+            && phase == PagePhase.Opening);
+        Assert.Equal(creation, binding.Commands[^1]);
+        app.Report(engine, new PageCreated(page));
+        Assert.Equal(new LoadPage(page, address), binding.Commands[^1]);
+        Assert.Equal(fixture.Tab, app.Pages.Hosted(page)?.TabId);
     }
 
     [Fact]
@@ -214,7 +236,8 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(new TabAlreadyHasPage(tab, resident), Refusal(app, new MovePage(transient, workspace, space, tab, window)));
         app.Send(new ReleasePage(resident, KeepsState: false));
         var adopted = Assert.IsType<PageChanged>(Assert.Single(app.Send(new MovePage(transient, workspace, space, tab, window)))).Page;
-        Assert.Equal(new PageState(transient, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank), adopted);
+        Assert.Equal(new PageState(transient, workspace, space, tab, EngineKind.WebKit, PagePhase.Opening, PageLiveState.Blank,
+            WindowId: window), adopted);
 
         // The borrowed workspace shows the same Space in the same profile.
         var moved = Assert.IsType<PageChanged>(Assert.Single(app.Send(new MovePage(transient, borrowed, space, tab, borrowedWindow)))).Page;

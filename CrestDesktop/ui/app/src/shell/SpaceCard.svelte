@@ -102,8 +102,17 @@
     {passive}
     focused={card.focused}
     transition={card.transition}
-    startPage={model.showsNative ? nativeContent : model.showsStartPage ? startPage : model.failure ? failure : null}
+    startPage={model.showsNative
+        ? nativeContent
+        : model.showsStartPage
+          ? startPage
+          : model.failureReplacesPage
+            ? failure
+            : null}
 >
+    {#if !model.failureReplacesPage}
+        {@render failure()}
+    {/if}
     {#if model.infoBarPageId}
         <InfoBarStack bars={host.infoBars} pageId={model.infoBarPageId} />
     {/if}

@@ -110,6 +110,11 @@ public sealed partial class CrestApp {
                 pending.Add(change);
             }
         }
+        if (change is TabPagePutAway putAway && device.Platform.Tabs.PreparesTabDismissal) {
+            var changes = new ChangeFeed();
+            pages.PutAway(putAway, new PageTurn(changes, Issue, closePreparations));
+            foreach (var released in changes.Published) Announce(released);
+        }
         if (!wakes) return;
         if (gate.IsHeldByCurrentThread) Volatile.Write(ref wakeOwed, true);
         else Wake();

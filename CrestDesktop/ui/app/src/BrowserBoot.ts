@@ -294,9 +294,14 @@ export class BrowserBoot {
                 binding,
             );
         }
-        const { changes: opened, created } = await (this.startupPrivateCore
-            ? core.send(OpenPrivateWindowWorkspace({ windowId })).then((changes) => ({ changes, created: false }))
-            : (development?.open(core) ?? this.openWorkspace(core, workspaceKind)));
+        const privateQuick = quick?.isPrivate
+            ? await core.query(CatchUp({ privateWorkspaceId: quick.workspaceId }))
+            : null;
+        const { changes: opened, created } = await (privateQuick
+            ? Promise.resolve({ changes: privateQuick.changes, created: false })
+            : this.startupPrivateCore
+              ? core.send(OpenPrivateWindowWorkspace({ windowId })).then((changes) => ({ changes, created: false }))
+              : (development?.open(core) ?? this.openWorkspace(core, workspaceKind)));
         const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
         // A Quick Window browses the workspace of the page it came from.
@@ -319,7 +324,7 @@ export class BrowserBoot {
         // These questions read the core after the startup intents. Apply the
         // catch-up batch before the two blocking snapshots, as on a serial read.
         const [catchUp, lists, sites] = await Promise.all([
-            core.query(CatchUp()),
+            privateQuick ?? core.query(CatchUp({ privateWorkspaceId: null })),
             core.query(GetFilterLists()),
             core.query(GetSiteContentBlocking()),
         ]);

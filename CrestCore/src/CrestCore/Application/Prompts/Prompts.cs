@@ -155,6 +155,8 @@ internal sealed class Prompts(Device device, Pages pages) {
             .Select(entry => (entry.Value.Arrival,
                 window.Route(entry.Key, entry.Value.Owner!, entry.Value.Address, entry.Value.Describe)));
 
+    internal bool HasBeforeUnload(Guid pageId) => waiting.Values.Any(prompt => prompt.PageId == pageId && prompt.AsksToLeavePage);
+
     #endregion
 
     #region Actions - Rules

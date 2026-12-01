@@ -44,4 +44,28 @@ public sealed partial class BrowserContractsTests {
         Assert.Equal(ProcessRecoveryAction.MaximumAutomaticReloads, Recoveries(binding, page));
         Assert.Equal(NavigationError.WebContentProcessStopped, Live(app.Drain()).Failure?.Error);
     }
+
+    [Fact]
+    public void AFinishedAutomaticReloadDoesNotRenewTheWindowsCrashBudget() {
+        var fixture = SavedSession();
+        var (app, engine, binding, workspace, window) = PageHost(fixture.Document["session"]!, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var page = Guid.NewGuid();
+        const string address = "https://example.com/";
+        app.Send(new ShowTab(window, fixture.Space, fixture.Tab));
+        app.Send(new OpenPage(page, workspace, fixture.Space, fixture.Tab, window));
+        app.Report(engine, new PageCreated(page));
+        for (var crash = 0; crash <= ProcessRecoveryAction.MaximumAutomaticReloads; crash++) {
+            app.Report(engine, new NavigationCommitted(page, address, SameDocument: false));
+            app.Report(engine, new PageStateChanged(page, Showing(address, "Example")));
+            app.Report(engine, new NavigationFinished(page, address, "Example"));
+            app.Report(engine, Crashed(page));
+        }
+
+        Assert.Equal(ProcessRecoveryAction.MaximumAutomaticReloads, Recoveries(binding, page));
+        Assert.Equal(NavigationError.WebContentProcessStopped, app.Pages.Hosted(page)?.Live.Failure?.Error);
+        app.Send(new LoadAddress(page, address));
+        app.Report(engine, Crashed(page));
+        Assert.Equal(ProcessRecoveryAction.MaximumAutomaticReloads + 1, Recoveries(binding, page));
+    }
 }

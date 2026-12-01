@@ -2,11 +2,11 @@ import { untrack } from "svelte";
 
 import {
     type AddressLines,
-    ArchiveTransientPage,
     AssignOfferedWindow,
     type CommandContext,
     CompleteOfferedWindow,
     InterfaceLayoutDirection,
+    messageOfRejection,
     MovePage,
     MovePageToWindow,
     Navigate,
@@ -23,7 +23,14 @@ import {
     TabPlacement,
     TextFormat,
 } from "@crest/contracts";
-import { CoreRejection, type ShellCloseReason, type ShellFrame, type ShellTransport } from "@crest/core-client";
+import {
+    CoreFailure,
+    CoreRejection,
+    CoreStatus,
+    type ShellCloseReason,
+    type ShellFrame,
+    type ShellTransport,
+} from "@crest/core-client";
 
 import { BrandColorStyle } from "../appearance/BrandColorStyle";
 import { Browsing } from "../core/Browsing";
@@ -34,6 +41,7 @@ import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
+import { WindowNotices } from "../WindowNotices";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
 import type { QuickWindowRequest } from "./QuickWindowRequest";
@@ -46,6 +54,7 @@ import { TransientActivityClock } from "./TransientActivityClock";
 interface QuickWindowClose {
     readonly archives: boolean;
     readonly returnsFocus: boolean;
+    readonly nativeReason?: ShellCloseReason;
 }
 
 // #endregion
@@ -64,7 +73,7 @@ interface QuickWindowClose {
 export class QuickWindowModel {
     // #region Static Variables
 
-    /** What Open In names where the page is private browsing's, whose Space this window's read model doesn't hold. */
+    /** What Open In names where the page is private browsing's. */
     public static readonly privateBrowsing = "Private Browsing";
 
     private static readonly text = TextFormat.shared;
@@ -99,7 +108,7 @@ export class QuickWindowModel {
     /** The Space the window browses. */
     public readonly spaceId: string;
 
-    /** The Space, once this window's read model holds it; a private page's never is. */
+    /** The Space, once this window's read model holds it. */
     public readonly space: SpaceState | null = $derived.by(
         () => this.session.state.workspaces.get(this.request.workspaceId)?.spaces.get(this.spaceId) ?? null,
     );
@@ -451,6 +460,7 @@ export class QuickWindowModel {
         void this.finishClose({
             archives: keepsInArchive,
             returnsFocus: reason.asksPerson && keepsInArchive && this.frame.active,
+            nativeReason: reason,
         });
     }
 
@@ -468,27 +478,44 @@ export class QuickWindowModel {
         if (this.closing) return;
         this.closing = true;
         this.session.closing.current = true;
-        this.clock.stop();
         const { core, shellWindowId } = this.session;
         const offered = this.request.pageId;
         const claimed = offered && core.state.adoptedWindows.get(offered)?.shellWindowId === shellWindowId;
         const pageId = this.ownedPageId ?? (claimed ? offered : null);
         if (pageId) {
-            // Native dispatches run in order, even if an intent's reply never returns.
-            if (how.archives)
-                void core
-                    .send(
-                        ArchiveTransientPage({ workspaceId: this.request.workspaceId, pageId, spaceId: this.spaceId }),
-                    )
-                    .catch(() => undefined);
-            void this.release(pageId);
+            if (how.archives) {
+                try {
+                    if (how.nativeReason?.asksPerson) {
+                        const held = await this.shell.holdClose();
+                        if (held.status !== CoreStatus.ok)
+                            throw new CoreFailure(held.status, "Holding the closing window");
+                    }
+                    await core.send(
+                        ReleaseQuickWindowPage({ pageId, shellWindowId, archives: true }),
+                        AbortSignal.timeout(QuickWindowModel.handoffTimeout),
+                    );
+                } catch (error) {
+                    if (!how.nativeReason || how.nativeReason.asksPerson) {
+                        await this.shell.cancelClose().catch(() => undefined);
+                        this.closing = false;
+                        this.session.closing.current = false;
+                        this.clock.recordActivity();
+                        const message = error instanceof CoreRejection ? messageOfRejection(error.rejection) : null;
+                        if (message) WindowNotices.shared.postFailure(message);
+                        return;
+                    }
+                }
+            } else {
+                void this.release(pageId);
+            }
         }
+        this.clock.stop();
         await this.shell.close({ returnsFocus: how.returnsFocus }).catch(() => undefined);
     }
 
     private async release(pageId: string): Promise<void> {
         const { core, shellWindowId } = this.session;
-        await core.send(ReleaseQuickWindowPage({ pageId, shellWindowId })).catch(() => undefined);
+        await core.send(ReleaseQuickWindowPage({ pageId, shellWindowId, archives: false })).catch(() => undefined);
     }
 
     // #endregion

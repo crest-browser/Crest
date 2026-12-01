@@ -32,6 +32,57 @@ public sealed partial class BrowserContractsTests {
     }
 
     [Fact]
+    public void APageThatReturnsWhileClosingNeedsItsOwnBeforeUnloadAnswer() {
+        var (app, engine, binding, page, workspace, window, space, _) = LivePage();
+        using var disposal = app;
+        var (opening, last) = (Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenPage(opening, workspace, space, null, window));
+        app.Send(new OpenPage(last, workspace, space, null, window));
+        app.Report(engine, new PageCreated(last));
+        app.Drain();
+
+        var request = Guid.NewGuid();
+        app.Send(new PrepareToClosePages(request, [page, opening, last]));
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Equal(new CheckBeforeUnload(last), binding.Commands[^1]);
+        app.Report(engine, new PageCreated(opening));
+        app.Report(engine, new BeforeUnloadAnswered(last, Proceeds: true));
+        Assert.Contains(new CloseReady(request, Allowed: false), app.Drain());
+    }
+
+    [Fact]
+    public void ARendererExitEndsTheQuitWaitingForThatDocument() {
+        var (app, engine, _, page, _, window, _, _) = LivePage();
+        using var disposal = app;
+        app.Send(new PrepareToQuit(window));
+        app.Report(engine, new PageCrashed(page, "renderer", 1));
+        Assert.Contains(new CloseReady(window, Allowed: false), app.Drain());
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: true));
+        Assert.Empty(app.Drain());
+    }
+
+    [Fact]
+    public void PuttingAwayASharedPageKeepsItUntilTheLastShowingWindowPutsItAway() {
+        var fixture = SavedSession();
+        var (app, engine, binding, workspace, first) = PageHost(fixture.Document["session"]!, platform: DevicePlatform.Windows);
+        using var disposal = app;
+        var (second, tab, page) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        app.Send(new OpenTab(workspace, first, fixture.Space, tab, new TabContent("https://saved.example/", null, null),
+            TabPlacement.Saved, AfterTabId: null, Shows: true, PlacesAsNewTab: false, SavesInSavedFolder: false));
+        app.Send(new OpenWindow(second, workspace, Saved: false, null, fixture.Space, [new ShownTab(fixture.Space, tab)],
+            RestoresTabs: true));
+        app.Send(new OpenPage(page, workspace, fixture.Space, tab, first));
+        app.Report(engine, new PageCreated(page));
+        app.Drain();
+
+        Assert.DoesNotContain(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, first, fixture.Space, [tab])));
+        Assert.NotNull(app.Pages.Hosted(page));
+
+        Assert.Contains(new PageRemoved(page), app.Send(new PutAwayTabs(workspace, second, fixture.Space, [tab])));
+        Assert.Equal(page, Assert.IsType<ClosePage>(binding.Commands[^1]).PageId);
+    }
+
+    [Fact]
     public void CancelingAWindowQuitDoesNotLetAnOldEngineReplyApproveTheNextQuit() {
         var (app, engine, _, page, _, window, _, _) = LivePage();
         using var disposal = app;
@@ -94,6 +145,12 @@ public sealed partial class BrowserContractsTests {
         app.Drain();
 
         app.Send(new CloseTab(workspace, window, fixture.Space, tab));
+        Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
+        app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: false));
+        app.Drain();
+        Assert.Contains(app.Workspace(workspace).Current.KnownSpace(fixture.Space).Tabs, item => item.Id == tab);
+
+        app.Send(new CloseTabs(workspace, window, fixture.Space, new TabSelection([tab], [], [tab])));
         Assert.Equal(new CheckBeforeUnload(page), binding.Commands[^1]);
         app.Report(engine, new BeforeUnloadAnswered(page, Proceeds: false));
         app.Drain();

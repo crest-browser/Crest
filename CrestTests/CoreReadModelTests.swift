@@ -166,7 +166,7 @@ final class CoreReadModelTests: XCTestCase {
                 PageOpened(
                     page: PageState(
                         id: pageID, workspaceID: workspaceID, spaceID: UUID(), tabID: nil, engine: .webKit,
-                        phase: .opening, live: .blank, siteControlDocument: nil)
+                        phase: .opening, live: .blank, siteControlDocument: nil, windowID: windowID)
                 ).apply(to: detached)
             })
         assertStoredFirst(

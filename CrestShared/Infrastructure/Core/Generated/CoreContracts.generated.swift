@@ -506,7 +506,7 @@ extension WebsiteDataRemoval {
 extension WindowPromptQueue {
     func isRefreshed(by change: Change) -> Bool {
         switch change {
-        case .authenticationAsked, .downloadApprovalAsked, .downloadDestinationAsked, .downloadPreferencesChanged, .extensionInstallChanged, .installedExtensionsChanged, .pageChanged, .permissionAsked, .promptSettled, .scriptDialogAsked, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .windowChanged, .windowClosed, .workspaceChanged: true
+        case .authenticationAsked, .closePageAsked, .closeReady, .downloadApprovalAsked, .downloadDestinationAsked, .downloadPreferencesChanged, .extensionInstallChanged, .installedExtensionsChanged, .pageChanged, .permissionAsked, .promptSettled, .scriptDialogAsked, .spaceLockChanged, .spaceSettingsChanged, .spacesChanged, .windowChanged, .windowClosed, .workspaceChanged: true
         default: false
         }
     }
@@ -609,6 +609,7 @@ enum Change: Sendable {
     case appPreferencesChanged(AppPreferencesChanged)
     case archiveChanged(ArchiveChanged)
     case authenticationAsked(AuthenticationAsked)
+    case closePageAsked(ClosePageAsked)
     case closeReady(CloseReady)
     case cloudMergeBegan(CloudMergeBegan)
     case cloudSyncAdvanced(CloudSyncAdvanced)
@@ -709,6 +710,11 @@ enum Change: Sendable {
     /// The `AuthenticationAsked` this change carries, or nil for another member.
     var authenticationAsked: AuthenticationAsked? {
         if case .authenticationAsked(let value) = self { value } else { nil }
+    }
+
+    /// The `ClosePageAsked` this change carries, or nil for another member.
+    var closePageAsked: ClosePageAsked? {
+        if case .closePageAsked(let value) = self { value } else { nil }
     }
 
     /// The `CloseReady` this change carries, or nil for another member.
@@ -3347,6 +3353,7 @@ extension Change {
         case .appPreferencesChanged(let change): change.apply(to: state)
         case .archiveChanged(let change): change.apply(to: state)
         case .authenticationAsked(let change): change.apply(to: state)
+        case .closePageAsked(let change): change.apply(to: state)
         case .closeReady(let change): change.apply(to: state)
         case .cloudMergeBegan(let change): change.apply(to: state)
         case .cloudSyncAdvanced(let change): change.apply(to: state)
@@ -3435,6 +3442,7 @@ extension Change {
         case .appPreferencesChanged(let change): change.apply(to: core, in: &batch)
         case .archiveChanged(let change): change.apply(to: core, in: &batch)
         case .authenticationAsked(let change): change.apply(to: core, in: &batch)
+        case .closePageAsked(let change): change.apply(to: core, in: &batch)
         case .closeReady(let change): change.apply(to: core, in: &batch)
         case .cloudMergeBegan(let change): change.apply(to: core, in: &batch)
         case .cloudSyncAdvanced(let change): change.apply(to: core, in: &batch)
@@ -3523,6 +3531,7 @@ extension Change {
         case .appPreferencesChanged(let change): change.note(in: &receipts)
         case .archiveChanged(let change): change.note(in: &receipts)
         case .authenticationAsked(let change): change.note(in: &receipts)
+        case .closePageAsked(let change): change.note(in: &receipts)
         case .closeReady(let change): change.note(in: &receipts)
         case .cloudMergeBegan(let change): change.note(in: &receipts)
         case .cloudSyncAdvanced(let change): change.note(in: &receipts)
@@ -4726,6 +4735,7 @@ struct CardSummary: Equatable, Sendable {
 struct CatchUp: Query, Equatable, Sendable {
     typealias Answer = CaughtUp
 
+    let privateWorkspaceID: UUID?
 }
 
 struct CaughtUp: Sendable {
@@ -5053,6 +5063,10 @@ struct CloseInspector: PageRequest, Equatable, Sendable {
 struct ClosePage: Equatable, Sendable {
     let pageID: UUID
     let keepsState: Bool
+}
+
+struct ClosePageAsked: CoreChange, Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ClosePreparationUnderway: Equatable, Sendable {
@@ -9521,6 +9535,7 @@ struct PageState: Equatable, Sendable, Identifiable {
     let phase: PagePhase
     let live: PageLiveState
     let siteControlDocument: SiteControlDocument?
+    let windowID: UUID?
 }
 
 struct PageStateChanged: EngineEvent, PageEvent, Equatable, Sendable {
@@ -10514,6 +10529,7 @@ struct ReleasePage: Intent, PageIntent, Equatable, Sendable {
 struct ReleaseQuickWindowPage: Intent, PageIntent, Equatable, Sendable {
     let pageID: UUID
     let shellWindowID: UUID
+    let archives: Bool
 }
 
 struct ReloadHostPage: Equatable, Sendable {
@@ -10777,6 +10793,10 @@ struct ResumeEngineDownload: Equatable, Sendable {
 }
 
 struct RetryCloudSync: Intent, CloudSyncControlIntent, Equatable, Sendable {
+}
+
+struct RetryPageCreation: Intent, PageIntent, Equatable, Sendable {
+    let pageID: UUID
 }
 
 struct ReturnToSavedAddress: Intent, SessionIntent, Equatable, Sendable {
@@ -51081,6 +51101,10 @@ final class PageStateModel: ObservedModel, Identifiable {
         access(keyPath: \.siteControlDocument)
         return siteControlDocumentStorage
     }
+    var windowID: UUID? {
+        access(keyPath: \.windowID)
+        return windowIDStorage
+    }
 
     @ObservationIgnored private var workspaceIDStorage: UUID
     @ObservationIgnored private var spaceIDStorage: UUID
@@ -51089,6 +51113,7 @@ final class PageStateModel: ObservedModel, Identifiable {
     @ObservationIgnored private var phaseStorage: PagePhase
     @ObservationIgnored private var liveStorage: PageLiveState
     @ObservationIgnored private var siteControlDocumentStorage: SiteControlDocument?
+    @ObservationIgnored private var windowIDStorage: UUID?
 
     var value: PageState {
         PageState(
@@ -51099,7 +51124,8 @@ final class PageStateModel: ObservedModel, Identifiable {
             engine: engine,
             phase: phase,
             live: live,
-            siteControlDocument: siteControlDocument
+            siteControlDocument: siteControlDocument,
+            windowID: windowID
         )
     }
 
@@ -51112,6 +51138,7 @@ final class PageStateModel: ObservedModel, Identifiable {
         phaseStorage = value.phase
         liveStorage = value.live
         siteControlDocumentStorage = value.siteControlDocument
+        windowIDStorage = value.windowID
     }
 
     func update(_ value: PageState) {
@@ -51143,6 +51170,10 @@ final class PageStateModel: ObservedModel, Identifiable {
         if siteControlDocumentStorage != value.siteControlDocument {
             siteControlDocumentStorage = value.siteControlDocument
             withMutation(keyPath: \.siteControlDocument) {}
+        }
+        if windowIDStorage != value.windowID {
+            windowIDStorage = value.windowID
+            withMutation(keyPath: \.windowID) {}
         }
     }
 }
