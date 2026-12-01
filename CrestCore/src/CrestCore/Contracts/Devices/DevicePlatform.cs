@@ -309,7 +309,7 @@ public sealed class DevicePlatform {
         supportsStartingOnNewTab: false,
         supportsQuitConfirmation: true,
         hasCommandKey: false,
-        supportsDataPortability: false,
+        supportsDataPortability: true,
         supportsEditingSearchProviders: true,
         publishesSiteControlDocuments: true,
         signInScope: _ => PromptLabel.SignInScope,
