@@ -135,9 +135,8 @@ export class CoreState {
     /** The transient pages their page or engine closed. */
     public closedTransientPages = new Set<string>();
     /**
-     * The windows pages asked for that the core adopted as Quick Window pages,
-     * by page, until the window they were asked for in presents them, as the
-     * Mac's `BrowserPopupWindowPresentation` does.
+     * Adopted Quick Window pages, by page ID, with the frame that took each
+     * page once the opener hands it over.
      */
     public adoptedWindows = new Map<string, OfferedWindowAdopted>();
     /** What the core asks this document's window to perform, which it hands over once each batch is applied. */

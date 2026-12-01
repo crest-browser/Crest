@@ -242,6 +242,14 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
 
     #region Actions - Owners
 
+    /// Releases popups whose opener disappeared before a native frame took
+    /// them. A stranded popup can itself have offered another window.
+    internal void PruneOfferedWindows(PageTurn turn) {
+        if (!device.Platform.Pages.TracksOfferedWindowHandoffs) return;
+        while (open.Values.FirstOrDefault(page => page.WindowHandoff?.IsStranded(this) == true) is { } stranded)
+            new ReleasePage(stranded.Id, KeepsState: false).Apply(this, turn);
+    }
+
     /// Closes what owns `page`, as the person closing it would. Its tab closes
     /// the way its section closes one (see `CloseTab`), and the window that
     /// hosts the page returns to `returningTo` while its Space holds that tab
@@ -255,6 +263,7 @@ internal sealed partial class Pages(Device device, Engines engines, IClock clock
         if (page.TabId is null) {
             if (!workspace.IsDeleting(page.SpaceId) && workspace.Current.Space(page.SpaceId) is not null)
                 turn.Changes.Publish(new TransientPageClosed(page.Id, page.WorkspaceId));
+            if (page.WindowHandoff is not null) new ReleasePage(page.Id, KeepsState: false).Apply(this, turn);
             return;
         }
         if (Tab(page) is not { } tab) return;
