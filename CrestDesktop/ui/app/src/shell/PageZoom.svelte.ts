@@ -56,7 +56,7 @@ export class PageZoom {
         $effect(() => {
             const shell = session.shell;
             if (!shell) return;
-            shell.onPageZoom = (pageId, factor) => this.report(pageId, factor);
+            shell.onPageZoom = (pageId, factor) => this.engineChanged(shell, pageId, factor);
             return () => {
                 shell.onPageZoom = undefined;
                 this.preferences.clear();
@@ -155,6 +155,13 @@ export class PageZoom {
         if (live === null || Math.abs(live - factor) > Number.EPSILON * factor) {
             await core.request(ZoomPage({ pageId, factor }));
         }
+    }
+
+    private engineChanged(shell: ShellTransport, pageId: string, factor: number): void {
+        this.report(pageId, factor);
+        const preference = this.preferences.get(pageId);
+        // A navigation can reset the engine's zoom after the core has published the new address.
+        if (preference?.ownsPage) void this.synchronize(shell, pageId, preference).catch(() => undefined);
     }
 
     private report(pageId: string, factor: number): void {
