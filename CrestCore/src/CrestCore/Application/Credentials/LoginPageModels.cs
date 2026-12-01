@@ -10,7 +10,13 @@ namespace CrestCore.Application;
 public sealed record LoginSuggestion(Guid Handle, string Label, string AccountHint);
 
 /// The choices for one field offer at its canonical origin.
-public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion> Suggestions);
+public sealed record LoginFillOffer(string Origin, IReadOnlyList<LoginSuggestion> Suggestions) {
+    #region Variables
+
+    internal string SpaceLabel { get; init; } = "";
+
+    #endregion
+}
 
 /// A submitted first login that the person may choose to keep.
 public sealed record LoginSaveOffer(Guid Handle, string Origin, string AccountHint, Guid SpaceId, string SpaceLabel);

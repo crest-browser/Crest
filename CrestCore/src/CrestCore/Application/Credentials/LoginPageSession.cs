@@ -60,7 +60,7 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
                 suggestions.Add(new(handle, descriptor.DisplayName ?? scope.Origin.Spelling, AccountHint(descriptor.Username)));
             }
             fill = new(scope, context.PageId, context.Frame.Id, form, fields, choices, now);
-            offer = new(scope.Origin.Spelling, suggestions.AsReadOnly());
+            offer = new(scope.Origin.Spelling, suggestions.AsReadOnly()) { SpaceLabel = scope.SpaceLabel };
             return LoginVaultStatus.Success;
         }
     }
@@ -170,6 +170,16 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
     private LoginPageScope? Scope(LoginPageContext context, CredentialUse use) =>
         !disposed && context.WindowId == windowId ? LoginPageScope.Current(app, context, use) : null;
 
+    /// Checks whether a host may keep its current prompt or captured submission.
+    internal bool IsCurrent(LoginPageContext context) {
+        lock (app.Gate) {
+            if (submission is { } candidate) return CurrentSubmission(context, candidate);
+            if (fill is not { } request) return !disposed;
+            return context.PageId == request.PageId && context.Frame.Id == request.DocumentId
+                && Scope(context, CredentialUse.Fill) is { } scope && request.Scope.SameAssignment(scope);
+        }
+    }
+
     private static bool ValidForm(LoginFormTarget target) =>
         !string.IsNullOrWhiteSpace(target.FormId) && target.ReadingId > 0;
 
@@ -187,6 +197,10 @@ internal sealed class LoginPageSession(CrestApp app, LoginVault vault, Guid wind
             fill = null;
             if (submission is not null) submission.Offer = null;
         }
+    }
+
+    internal void DismissFill() {
+        lock (app.Gate) fill = null;
     }
 
     internal void Clear() {

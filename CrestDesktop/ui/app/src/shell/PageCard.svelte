@@ -9,6 +9,8 @@
     import EmbeddedPage from "./EmbeddedPage.svelte";
     import { PageCardModel } from "./PageCardModel.svelte";
     import type { WindowCommandContext } from "./WindowCommandContext";
+    import LoginPrompt from "./prompts/LoginPrompt.svelte";
+    import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 
     /**
      * The page card, clipped to Crest's corners. Inside Crest's Chromium it holds
@@ -67,6 +69,8 @@
             },
         },
     );
+    const login = WindowPrompts.of(untrack(() => session))?.login;
+    const loginPrompt = $derived(focused && !passive && !model.held ? login?.forPage(pageId) : null);
 </script>
 
 <!-- A page's still, at its card's size in CSS pixels, so each of its pixels lands on one of the screen's. -->
@@ -141,6 +145,9 @@
     {/if}
     {@render startPage?.()}
     {@render children?.()}
+    {#if login && loginPrompt}
+        <LoginPrompt prompts={login} current={loginPrompt} />
+    {/if}
     {#if model.held}
         <div class="page-cover"></div>
     {/if}

@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/files/file_path.h"
@@ -18,6 +19,14 @@ struct CoreReply {
   crest_status_t status = CREST_INTERNAL_ERROR;
   std::vector<uint8_t> bytes;
 };
+
+// A synchronous native recipient of the chosen form and UTF-8 field values.
+// The byte spans belong to the core and are valid only during the call.
+using LoginFillSink = crest_status_t(CREST_CALL*)(
+    void*, const uint8_t*, size_t, int32_t, int32_t, const uint8_t*, size_t,
+    int32_t, const uint8_t*, size_t);
+
+enum class LoginLifecycle : int32_t { kClear, kNavigation, kDispose };
 
 // The native core, CrestCore.Native, which ships beside the engine rather than
 // in it: the desktop shell loads it at run time, so the engine never links a
@@ -38,6 +47,21 @@ class CoreLibrary {
   // Discards a removed transient frame's workspace, even without its UI.
   CoreReply FrameRemoved(uint64_t app, const std::string& window);
   CoreReply Query(uint64_t app, const std::vector<uint8_t>& query);
+  // The core's embedded source, with debug hooks off. Native callers install
+  // it directly; the interface never supplies a script.
+  std::string BridgeSource(std::string_view name);
+  uint64_t OpenLogin(uint64_t app,
+                     const engine::Guid& window,
+                     const base::FilePath& profile);
+  CoreReply ReportLogin(uint64_t login,
+                        const engine::Bytes& context,
+                        std::string_view body);
+  crest_status_t ChooseLogin(uint64_t login,
+                            const engine::Bytes& context,
+                            const engine::Guid& choice,
+                            void* sink_context,
+                            LoginFillSink sink);
+  void UpdateLogin(uint64_t login, LoginLifecycle change);
   CoreReply Drain(uint64_t app);
   crest_status_t EndTurn(uint64_t app);
   crest_status_t SetWake(uint64_t app, crest_wake_t wake, void* context);
@@ -75,6 +99,16 @@ class CoreLibrary {
   crest_status_t (CREST_CALL* restore_)(const uint8_t*, size_t, const uint8_t*, size_t, crest_buffer_t*) = nullptr;
   crest_status_t (CREST_CALL* destroy_)(uint64_t) = nullptr;
   crest_status_t (CREST_CALL* frame_removed_)(uint64_t, const char*, crest_buffer_t*) = nullptr;
+  crest_status_t (CREST_CALL* bridge_source_)(const uint8_t*, size_t, crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_open_)(
+      uint64_t, const uint8_t*, const uint8_t*, size_t, uint64_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_report_)(uint64_t, const uint8_t*, size_t,
+                                           const uint8_t*, size_t,
+                                           crest_buffer_t*) = nullptr;
+  crest_status_t(CREST_CALL* login_choose_)(uint64_t, const uint8_t*, size_t,
+                                           const uint8_t*, void*,
+                                           LoginFillSink) = nullptr;
+  crest_status_t(CREST_CALL* login_lifecycle_)(uint64_t, int32_t) = nullptr;
 };
 
 }  // namespace crest

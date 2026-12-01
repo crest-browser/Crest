@@ -10,7 +10,7 @@ public sealed record PageInjectedScript(Guid PageId, string Url) : EngineQuestio
     #region Actions - Answering
 
     internal override string Answer(CrestApp app, Engine engine) =>
-        app.Pages.Hosted(PageId) is { } page && ReferenceEquals(page.Engine, engine)
+        !app.HasNativeLoginTestSession && app.Pages.Hosted(PageId) is { } page && ReferenceEquals(page.Engine, engine)
             && app.Device.Blocks(page.SpaceId, new WebAddress(Url).Origin)
             ? app.Filters.Scriptlets(Url) : "";
 

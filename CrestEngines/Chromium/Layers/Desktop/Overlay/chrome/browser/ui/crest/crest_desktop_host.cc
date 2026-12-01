@@ -2,27 +2,30 @@
 
 #include <algorithm>
 #include <cmath>
-#include <memory>
 #include <functional>
+#include <memory>
 #include <set>
 #include <utility>
 
 #include "base/auto_reset.h"
 #include "base/base_paths.h"
 #include "base/command_line.h"
+#include "base/environment.h"
 #include "base/files/file_util.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/json/json_reader.h"
 #include "base/json/json_writer.h"
 #include "base/logging.h"
 #include "base/no_destructor.h"
 #include "base/path_service.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/task/sequenced_task_runner.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/uuid.h"
 #include "build/build_config.h"
+#include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/lifetime/application_lifetime_desktop.h"
 #include "chrome/browser/lifetime/browser_shutdown.h"
 #include "chrome/browser/profiles/profile.h"
@@ -43,26 +46,36 @@
 #include "chrome/browser/ui/startup/startup_tab_provider.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/toasts/api/toast_id.h"
+#include "chrome/common/chrome_switches.h"
 #include "chrome/install_static/install_modes.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/password_manager/core/common/password_manager_pref_names.h"
+#include "components/prefs/pref_service.h"
 #include "components/surface_embed/browser/surface_embed_handle.h"
 #include "components/zoom/zoom_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/devtools_agent_host.h"
 #include "content/public/browser/host_zoom_map.h"
 #include "content/public/browser/navigation_throttle_registry.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/render_widget_host_observer.h"
 #include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "content/public/browser/webui_config_map.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_mouse_event.h"
 #include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/display/display.h"
 #include "ui/display/screen.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_WIN)
 #include <windows.h>
@@ -78,6 +91,92 @@ namespace {
 constexpr char kHostSwitch[] = "crest-control-plane";
 constexpr char kCoreSwitch[] = "crest-core";
 constexpr char kInterfaceSwitch[] = "crest-interface";
+
+constexpr char kCosmeticBridge[] = "cosmetic_filter";
+constexpr char kFirstPaintBridge[] = "first_paint";
+constexpr char kCosmeticHandler[] = "crestCosmetics";
+constexpr char kFirstPaintHandler[] = "crestFirstPaint";
+constexpr char kLoginHandler[] = "crestCredentials";
+constexpr char kLoginSwitch[] = "crest-develop-login-vault";
+constexpr auto kLoginInputLifetime = base::Milliseconds(750);
+constexpr auto kLoginOfferLifetime = base::Seconds(45);
+constexpr size_t kMaximumCosmeticAnswer = 4 * 1024 * 1024;
+
+template <typename... Presentations>
+bool IsPresentation(uint32_t tag) {
+  return ((tag == engine::EnginePresentation(Presentations{}).index()) || ...);
+}
+
+// Serialize arguments as data, even if they contain JavaScript punctuation
+// or property names with a meaning in an object literal.
+std::string JsonArgument(const base::Value& value) {
+  auto json = base::WriteJson(value);
+  if (!json) {
+    return "null";
+  }
+  return "JSON.parse(" +
+         base::WriteJson(base::Value(*json)).value_or("null") + ")";
+}
+
+bool IsStringList(const base::ListValue* list) {
+  return list && std::ranges::all_of(*list, &base::Value::is_string);
+}
+
+bool IsNativeActivation(const blink::WebInputEvent& event, bool choosing) {
+#if BUILDFLAG(IS_WIN)
+  INPUT_MESSAGE_SOURCE input{};
+  if (!::GetCurrentInputMessageSource(&input) ||
+      input.originId != IMO_HARDWARE) {
+    return false;
+  }
+  using Type = blink::WebInputEvent::Type;
+  if (event.GetType() == Type::kMouseUp ||
+      (!choosing && event.GetType() == Type::kMouseDown)) {
+    return static_cast<const blink::WebMouseEvent&>(event).button ==
+           blink::WebMouseEvent::Button::kLeft;
+  }
+  if (event.GetType() == Type::kRawKeyDown || event.GetType() == Type::kKeyUp) {
+    const auto& key = static_cast<const blink::WebKeyboardEvent&>(event);
+    return key.windows_key_code == ui::VKEY_RETURN ||
+           key.windows_key_code == ui::VKEY_SPACE ||
+           (!choosing && key.windows_key_code == ui::VKEY_TAB);
+  }
+#endif
+  return false;
+}
+
+bool FreshLoginInput(base::TimeTicks input) {
+  return !input.is_null() && base::TimeTicks::Now() - input <= kLoginInputLifetime;
+}
+
+engine::Bytes LoginContext(const engine::Guid& page,
+                           const engine::ContentFrame& frame,
+                           bool trusted_input) {
+  engine::WireWriter context;
+  engine::Write(context, page);
+  engine::Write(context, frame);
+  engine::Write(context, trusted_input);
+  return context.Take();
+}
+
+bool MatchesMainDocument(content::WebContents* contents,
+                         const engine::ContentFrame& reported) {
+  auto* frame = contents->GetPrimaryMainFrame();
+  if (!reported.is_main_frame || !frame || !frame->IsRenderFrameLive() ||
+      frame->IsErrorDocument()) {
+    return false;
+  }
+  const auto id = frame->GetGlobalId();
+  const std::string prefix =
+      base::NumberToString(id.child_id.GetUnsafeValue()) + ":" +
+      base::NumberToString(id.frame_routing_id) + ":";
+  const auto& origin = frame->GetLastCommittedOrigin();
+  return reported.id.starts_with(prefix) &&
+         reported.id.size() == prefix.size() + 32 &&
+         origin.scheme() == url::kHttpsScheme &&
+         origin.scheme() == reported.protocol && origin.host() == reported.host &&
+         origin.port() == reported.port;
+}
 
 // How far a Quick Window opening where another already is moves down and to
 // the right, and how many such steps it takes at most (BrowserQuickWindowLayout).
@@ -362,6 +461,68 @@ WEB_CONTENTS_USER_DATA_KEY_IMPL(DesktopPageZoom);
 
 }  // namespace
 
+// Ties a credential report to a recent native input on the page's current
+// main widget. Input dispatched from CDP or a renderer carries no hardware
+// message source in the browser process.
+class DesktopLoginPage final : public content::WebContentsObserver,
+                               public content::RenderWidgetHost::InputEventObserver,
+                               public content::RenderWidgetHostObserver {
+ public:
+  explicit DesktopLoginPage(content::WebContents* contents)
+      : content::WebContentsObserver(contents) {
+    Follow(contents->GetPrimaryMainFrame());
+  }
+  ~DesktopLoginPage() override { Follow(nullptr); }
+
+  bool HasInput() const { return FreshLoginInput(input_); }
+  bool TakeKeyboardChoice() {
+    return FreshLoginInput(std::exchange(keyboard_choice_, base::TimeTicks()));
+  }
+
+  void RenderFrameHostChanged(content::RenderFrameHost* old_host,
+                              content::RenderFrameHost* new_host) override {
+    if (new_host && new_host->IsInPrimaryMainFrame()) {
+      Follow(new_host);
+    }
+  }
+
+  void RenderWidgetHostDestroyed(content::RenderWidgetHost* host) override {
+    Follow(nullptr);
+  }
+
+  void OnInputEvent(const content::RenderWidgetHost& host,
+                    const blink::WebInputEvent& event,
+                    InputEventSource source) override {
+    if (IsNativeActivation(event, /*choosing=*/false)) {
+      input_ = base::TimeTicks::Now();
+      if (event.GetType() == blink::WebInputEvent::Type::kRawKeyDown &&
+          static_cast<const blink::WebKeyboardEvent&>(event).windows_key_code ==
+              ui::VKEY_RETURN) {
+        keyboard_choice_ = input_;
+      }
+    }
+  }
+
+ private:
+  void Follow(content::RenderFrameHost* frame) {
+    if (widget_) {
+      widget_->RemoveInputEventObserver(this);
+      widget_->RemoveObserver(this);
+    }
+    input_ = base::TimeTicks();
+    keyboard_choice_ = base::TimeTicks();
+    widget_ = frame ? frame->GetRenderWidgetHost() : nullptr;
+    if (widget_) {
+      widget_->AddInputEventObserver(this);
+      widget_->AddObserver(this);
+    }
+  }
+
+  raw_ptr<content::RenderWidgetHost> widget_ = nullptr;
+  base::TimeTicks input_;
+  base::TimeTicks keyboard_choice_;
+};
+
 const char* WindowKindName(WindowKind kind) {
   switch (kind) {
     case WindowKind::kBrowser:
@@ -411,6 +572,18 @@ void DesktopHost::Start(Browser* bootstrap) {
   binding.SetShell(this);
   crest_engine_pages_t pages = binding.Pages();
   pages.present_to(pages.context, &DesktopHost::Present, this);
+#if BUILDFLAG(IS_WIN)
+  const auto* command = base::CommandLine::ForCurrentProcess();
+  const auto profile = command->GetSwitchValuePath(switches::kUserDataDir);
+  if (!IsInstalledProduct() && command->HasSwitch(kLoginSwitch) &&
+      command->HasSwitch(kCoreSwitch) && command->HasSwitch(kInterfaceSwitch) &&
+      !command->HasSwitch("remote-allow-origins") &&
+      !command->HasSwitch("remote-debugging-pipe") && profile.IsAbsolute() &&
+      base::Environment::Create()->GetVar("CREST_ISOLATED_SESSION") == "1") {
+    login_test_root_ = profile;
+    login_source_ = core_->BridgeSource("credentials");
+  }
+#endif
   // Windows ending the session asks no one, as on the Mac, and ends the
   // process soon after; the core saves what it accepted first.
   closing_all_browsers_ = chrome::AddClosingAllBrowsersCallback(base::BindRepeating([](bool closing) {
@@ -584,6 +757,15 @@ void DesktopHost::FrameClosed(DesktopFrame* frame) {
       LOG(ERROR) << "The core could not discard a closed window: " << reply.status;
     }
   }
+  if (auto* bridge = BridgeFor(frame)) {
+    ClearLogin(bridge, LoginLifecycle::kDispose);
+  } else if (auto session = login_windows_.find(frame->window());
+             session != login_windows_.end()) {
+    if (session->second.handle) {
+      core_->UpdateLogin(session->second.handle, LoginLifecycle::kDispose);
+    }
+    login_windows_.erase(session);
+  }
   EngineBinding& binding = EngineBinding::Get();
   binding.Browsers().CloseWindow(frame->window());
   // Closing the private window ends private browsing: the engine lets go of
@@ -636,7 +818,12 @@ bool DesktopHost::RequestClose(DesktopFrame* frame) {
 }
 
 void DesktopHost::FrameStateChanged(DesktopFrame* frame, const base::DictValue& state) {
-  if (DesktopBridge* bridge = BridgeFor(frame)) bridge->WindowState(state);
+  if (DesktopBridge* bridge = BridgeFor(frame)) {
+    if (!state.FindBool("active").value_or(false)) {
+      ClearLogin(bridge, LoginLifecycle::kClear);
+    }
+    bridge->WindowState(state);
+  }
 }
 
 void DesktopHost::BringForward(DesktopFrame* frame) {
@@ -672,6 +859,9 @@ void DesktopHost::Quit(CloseReason reason) {
 
 void DesktopHost::CloseCore() {
   if (!app_) return;
+  login_windows_.clear();
+  login_replies_.clear();
+  login_pages_.clear();
   core_->SetWake(app_, nullptr, nullptr);
   core_->Destroy(app_);
   app_ = 0;
@@ -869,6 +1059,7 @@ void DesktopHost::AddBridge(DesktopBridge* bridge) {
 }
 
 void DesktopHost::RemoveBridge(DesktopBridge* bridge) {
+  ClearLogin(bridge, LoginLifecycle::kDispose);
   bridges_.erase(bridge);
   open_receivers_.erase(bridge);
   std::erase_if(embedders_, [bridge](const auto& embed) { return embed.second == bridge; });
@@ -925,6 +1116,19 @@ CoreReply DesktopHost::RegisterEngine(const std::vector<uint8_t>& fingerprint,
                                       const std::vector<uint8_t>& registration) {
   if (!app_) return {CREST_INVALID_HANDLE, {}};
   if (engine_) return {CREST_OK, {}};
+  if (LoginDevelopmentEnabled()) {
+    // Prepare the core before Chromium's first committed document can ask
+    // it for subscription scriptlets. An unavailable native lane leaves
+    // no credential bridge in any document.
+    auto* frame = FrameInUse();
+    const auto window = frame ? ParseGuid(frame->window()) : std::nullopt;
+    const uint64_t login = window ? core_->OpenLogin(app_, *window, login_test_root_) : 0;
+    if (login) {
+      login_windows_[frame->window()].handle = login;
+    } else {
+      login_source_.clear();
+    }
+  }
   const crest_engine_binding_t table = EngineBinding::Get().Table();
   return core_->RegisterEngine(app_, fingerprint, registration, table, &engine_);
 }
@@ -941,20 +1145,35 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   if (!decoded) {
     return {CREST_INVALID_MESSAGE, {}};
   }
+  // While the credential bridge is installed, the interface can use only
+  // named bridges and cannot inspect, capture or inject input into pages.
+  if (LoginDevelopmentEnabled() &&
+      (std::holds_alternative<engine::AddContentScript>(*decoded) ||
+       std::holds_alternative<engine::EvaluateContentScript>(*decoded) ||
+       std::holds_alternative<engine::EvaluatePageScript>(*decoded) ||
+       std::holds_alternative<engine::ObservePageActivity>(*decoded) ||
+       std::holds_alternative<engine::ReadPageConsole>(*decoded) ||
+       std::holds_alternative<engine::ReadPageNetwork>(*decoded) ||
+       std::holds_alternative<engine::ClickPage>(*decoded) ||
+       std::holds_alternative<engine::HoverPage>(*decoded) ||
+       std::holds_alternative<engine::PressKeyInPage>(*decoded) ||
+       std::holds_alternative<engine::TypeInPage>(*decoded) ||
+       std::holds_alternative<engine::OpenInspector>(*decoded) ||
+       std::holds_alternative<engine::ExportPage>(*decoded) ||
+       std::holds_alternative<engine::CapturePage>(*decoded))) {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  if (const auto* hidden = std::get_if<engine::HidePage>(&*decoded)) {
+    UpdateLoginPage(hidden->page_id, LoginLifecycle::kClear);
+  }
+  if (const auto* moved = std::get_if<engine::MovePageToWindow>(&*decoded)) {
+    UpdateLoginPage(moved->page_id, LoginLifecycle::kClear);
+  }
   const auto handled = std::visit(
       absl::Overload{
           [this](const engine::AddContentScript& request) -> std::optional<bool> {
             EnginePage* page = EngineBinding::Get().Find(GuidText(request.page_id));
-            if (!page || !page->web_contents()) return false;
-            auto* content = DesktopPageContent::GetOrCreateForWebContents(
-                page->web_contents(), page->id(),
-                base::BindRepeating(
-                    [](DesktopHost* host, engine::EnginePresentation presentation) {
-                      const auto bytes = engine::Encode(presentation);
-                      Present(host, bytes.data(), bytes.size());
-                    },
-                    base::Unretained(this)));
-            return content->Add(request);
+            return page && InstallContentScript(*page, request);
           },
           [](const engine::ChooseShareSource& choice) {
             return AnswerDesktopShareChoice(choice);
@@ -973,6 +1192,10 @@ CoreReply DesktopHost::Request(const std::vector<uint8_t>& request) {
   if (handled) {
     return {CREST_OK, engine::Encode(*handled)};
   }
+  return RequestFromHost(request);
+}
+
+CoreReply DesktopHost::RequestFromHost(const std::vector<uint8_t>& request) {
   crest_engine_pages_t pages = EngineBinding::Get().Pages();
   crest_buffer_t answer{};
   CoreReply reply;
@@ -996,6 +1219,463 @@ std::optional<double> DesktopHost::ObservePageZoom(const std::string& page_id) {
 
 void DesktopHost::ReportPageZoom(const std::string& page_id, double factor) {
   for (DesktopBridge* bridge : bridges_) bridge->PageZoomChanged(page_id, factor);
+}
+
+EnginePage* DesktopHost::PageOwnedBy(DesktopBridge* sender,
+                                    const std::string& page_id) {
+  auto* page = EngineBinding::Get().Find(base::ToUpperASCII(page_id));
+  if (!page || !page->web_contents()) {
+    return nullptr;
+  }
+  auto* embedder = BridgeShowing(page->web_contents());
+  return (embedder ? embedder == sender : page->window() == sender->Window())
+             ? page
+             : nullptr;
+}
+
+bool DesktopHost::InstallContentScript(EnginePage& page,
+                                       const engine::AddContentScript& request) {
+  auto* contents = page.web_contents();
+  if (!contents) {
+    return false;
+  }
+  auto* content = DesktopPageContent::GetOrCreateForWebContents(
+      contents, page.id(),
+      base::BindRepeating(
+          [](DesktopHost* host, engine::EnginePresentation presentation) {
+            const auto bytes = engine::Encode(presentation);
+            Present(host, bytes.data(), bytes.size());
+          },
+          base::Unretained(this)));
+  return content->Add(request);
+}
+
+CoreReply DesktopHost::InstallPageBridge(DesktopBridge* sender,
+                                         const std::string& page_id,
+                                         const std::string& bridge) {
+  if (bridge != kCosmeticBridge && bridge != kFirstPaintBridge) {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!core_ || !page) {
+    return {CREST_INVALID_HANDLE, {}};
+  }
+  const bool installed = InstallContentScript(
+      *page, {.page_id = page->id(),
+              .source = core_->BridgeSource(bridge),
+              .main_frame_only = bridge == kFirstPaintBridge});
+  return {CREST_OK, engine::Encode(installed)};
+}
+
+CoreReply DesktopHost::ApplyPageCosmetics(DesktopBridge* sender,
+                                          const std::string& page_id,
+                                          const std::string& frame,
+                                          const std::string& filters) {
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!page || frame.empty() || frame == "main" ||
+      filters.size() > kMaximumCosmeticAnswer) {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  auto answer = base::JSONReader::ReadDict(filters, base::JSON_PARSE_RFC);
+  if (!answer || answer->size() != 4 || !answer->FindBool("blocks").has_value() ||
+      !answer->FindString("style") || !IsStringList(answer->FindList("procedural")) ||
+      !IsStringList(answer->FindList("collapse"))) {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  return RequestFromHost(engine::Encode(engine::PageRequest(
+      engine::EvaluateContentScript{
+          .page_id = page->id(),
+          .evaluation_id = {},
+          .source = "globalThis.__crestCosmetics?.apply(" +
+                    JsonArgument(base::Value(std::move(*answer))) + ");",
+          .frame_id = frame})));
+}
+
+CoreReply DesktopHost::PickPageElement(DesktopBridge* sender,
+                                       const std::string& page_id,
+                                       const std::string& frame,
+                                       const std::string& command,
+                                       const std::string& options) {
+  auto* page = PageOwnedBy(sender, page_id);
+  if (!page) {
+    return {CREST_INVALID_HANDLE, {}};
+  }
+  const auto document = picker_documents_.find(page->key());
+  if (frame != "main" &&
+      (document == picker_documents_.end() || document->second != frame)) {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  std::string source;
+  if (command == "begin") {
+    if (options.size() > 128) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    auto arguments = base::JSONReader::ReadDict(options, base::JSON_PARSE_RFC);
+    const std::string* accent = arguments ? arguments->FindString("accent") : nullptr;
+    if (!accent || accent->size() != 7 || (*accent)[0] != '#' ||
+        !std::ranges::all_of(accent->substr(1), [](char c) {
+          return base::IsHexDigit(c);
+        }) ||
+        !arguments->FindBool("fromContextMenu").has_value() ||
+        arguments->size() != 2) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
+    source = "globalThis.__crestCosmetics?.pick(" +
+             JsonArgument(base::Value(std::move(*arguments))) + ");";
+  } else if (options.empty() && (command == "wider" || command == "narrower" ||
+                                 command == "block" || command == "cancel")) {
+    source = "globalThis.__crestCosmetics?.command(" +
+             JsonArgument(base::Value(command)) + ");";
+  } else {
+    return {CREST_INVALID_ARGUMENT, {}};
+  }
+  return RequestFromHost(engine::Encode(engine::PageRequest(
+      engine::EvaluateContentScript{.page_id = page->id(),
+                                    .evaluation_id = {},
+                                    .source = std::move(source),
+                                    .frame_id = frame})));
+}
+
+void DesktopHost::InstallLogin(EnginePage& page) {
+  if (!LoginDevelopmentEnabled() || !app_ || page.is_private() ||
+      !page.web_contents() || login_pages_.contains(page.key())) {
+    return;
+  }
+  auto* frame = FrameFor(page.window());
+  const auto window = ParseGuid(page.window());
+  if (!frame || frame->kind() != WindowKind::kBrowser || !window) {
+    return;
+  }
+  auto& session = login_windows_[page.window()];
+  if (!session.handle) {
+    session.handle = core_->OpenLogin(app_, *window, login_test_root_);
+  }
+  if (!session.handle) {
+    return;
+  }
+  // The engine injects registered sources once per document. This bridge is
+  // inert on internal pages, HTTP and frames, even during a page's first load.
+  if (InstallContentScript(
+          page, {.page_id = page.id(),
+                 .source = "if (window === window.top && location.protocol === 'https:') {\n" +
+                           login_source_ + "\n}",
+                 .main_frame_only = true})) {
+    login_pages_.emplace(page.key(),
+                         std::make_unique<DesktopLoginPage>(page.web_contents()));
+  }
+}
+
+bool DesktopHost::CanUseLogin(const EnginePage& page,
+                              DesktopBridge* sender) const {
+  auto* contents = page.web_contents();
+  if (!sender || !sender->IsJavascriptAllowed() || !contents ||
+      page.is_private() ||
+      contents->GetVisibility() != content::Visibility::VISIBLE ||
+      BridgeShowing(contents) != sender ||
+      content::DevToolsAgentHost::IsDebuggerAttached(contents) ||
+      DevToolsWindow::GetInstanceForInspectedWebContents(contents)) {
+    return false;
+  }
+  auto* frame = FrameFor(sender->Window());
+  if (!frame || frame->kind() != WindowKind::kBrowser ||
+      !frame->widget()->IsActive() || page.window() != sender->Window()) {
+    return false;
+  }
+  auto* profile = Profile::FromBrowserContext(contents->GetBrowserContext());
+  const auto* pref = profile->GetOriginalProfile()->GetPrefs()->FindPreference(
+      password_manager::prefs::kCredentialsEnableService);
+  return pref && !pref->IsExtensionControlled();
+}
+
+void DesktopHost::ReceiveLoginReport(const engine::ContentMessagePosted& report) {
+  auto* page = EngineBinding::Get().Find(GuidText(report.page_id));
+  if (!page || !page->web_contents()) {
+    return;
+  }
+  const auto observed = login_pages_.find(page->key());
+  if (observed == login_pages_.end()) {
+    return;
+  }
+  auto* sender = BridgeShowing(page->web_contents());
+  const auto session = login_windows_.find(page->window());
+  if (!CanUseLogin(*page, sender) ||
+      !MatchesMainDocument(page->web_contents(), report.frame) ||
+      session == login_windows_.end()) {
+    UpdateLoginPage(page->id(), LoginLifecycle::kClear);
+    return;
+  }
+  auto& login = session->second;
+  if (login.page != engine::Guid{} && login.page != page->id()) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+  }
+  login.page = page->id();
+  auto reply = core_->ReportLogin(login.handle,
+                                 LoginContext(page->id(), report.frame, observed->second->HasInput()),
+                                 report.body);
+  if (reply.status == CREST_EMPTY) {
+    return;
+  }
+  if (reply.status != CREST_OK) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return;
+  }
+  engine::WireReader reader(reply.bytes.data(), reply.bytes.size());
+  uint64_t revision = 0;
+  std::string held_form;
+  std::string key;
+  std::string redacted;
+  if (!engine::Read(reader, revision) || !engine::Read(reader, held_form) ||
+      !engine::Read(reader, key) ||
+      !engine::Read(reader, redacted) || !reader.AtEnd()) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return;
+  }
+  if (!key.empty()) {
+    if (key == "choose") {
+      if (!observed->second->TakeKeyboardChoice()) {
+        return;
+      }
+      login.choice_input = base::TimeTicks::Now();
+    }
+    sender->LoginKey(key);
+    return;
+  }
+  if (login.held_form != held_form || login.frame.id != report.frame.id) {
+    HoldLoginKeys(login.page, login.frame, login.held_form, false);
+    HoldLoginKeys(page->id(), report.frame, held_form, true);
+    login.held_form = std::move(held_form);
+  }
+  login.frame = report.frame;
+  login.navigation = page->navigation_generation();
+  const bool keeps_offer = login.has_offer && login.offer_revision == revision;
+  login.offer_revision = revision;
+  login.has_offer = redacted != "null";
+  if (!keeps_offer) {
+    login.choice_input = base::TimeTicks();
+  }
+  if (!login.has_offer) {
+    login.expiry.Stop();
+  } else if (!keeps_offer) {
+    login.expiry.Start(
+        FROM_HERE, kLoginOfferLifetime,
+        base::BindOnce(&DesktopHost::UpdateLoginPage, base::Unretained(this),
+                       page->id(), LoginLifecycle::kClear));
+  }
+  const double zoom = blink::ZoomLevelToZoomFactor(
+      content::HostZoomMap::GetZoomLevel(page->web_contents()));
+  sender->LoginOffer(page->key(), zoom, redacted);
+}
+
+void DesktopHost::ObserveLoginInput(DesktopBridge* sender,
+                                    const blink::WebInputEvent& event) {
+  if (!LoginDevelopmentEnabled()) {
+    return;
+  }
+  const auto session = login_windows_.find(sender->Window());
+  if (session != login_windows_.end() && session->second.has_offer &&
+      IsNativeActivation(event, /*choosing=*/true)) {
+    session->second.choice_input = base::TimeTicks::Now();
+  }
+}
+
+void DesktopHost::ClearLogin(DesktopBridge* sender, LoginLifecycle change) {
+  if (!LoginDevelopmentEnabled() || !sender) {
+    return;
+  }
+  const auto session = login_windows_.find(sender->Window());
+  if (session == login_windows_.end()) {
+    return;
+  }
+  auto& login = session->second;
+  HoldLoginKeys(login.page, login.frame, login.held_form, false);
+  login.held_form.clear();
+  if (login.handle) {
+    core_->UpdateLogin(login.handle, change);
+  }
+  if (login.has_offer && change != LoginLifecycle::kDispose) {
+    sender->LoginOffer(GuidText(login.page), 1.0, "null");
+  }
+  login.has_offer = false;
+  login.validating_save = false;
+  login.choice_input = base::TimeTicks();
+  login.expiry.Stop();
+  std::erase_if(login_replies_, [sender](const auto& item) {
+    return item.second.save_choice && item.second.window == sender->Window();
+  });
+  if (change == LoginLifecycle::kDispose) {
+    login_windows_.erase(session);
+  } else if (change == LoginLifecycle::kClear) {
+    login.page = {};
+  }
+}
+
+void DesktopHost::HoldLoginKeys(const engine::Guid& page_id,
+                                const engine::ContentFrame& frame,
+                                const std::string& form,
+                                bool hold) {
+  if (form.empty()) {
+    return;
+  }
+  auto* page = EngineBinding::Get().Find(GuidText(page_id));
+  if (!page || !page->web_contents() ||
+      !MatchesMainDocument(page->web_contents(), frame)) {
+    return;
+  }
+  page->Answer(engine::EvaluateContentScript{
+      .page_id = page->id(),
+      .evaluation_id = {},
+      .source = "globalThis.__crestCredentialBridge?.holdKeys(" +
+                JsonArgument(base::Value(form)) + (hold ? ",true);" : ",false);"),
+      .frame_id = frame.id});
+}
+
+void DesktopHost::UpdateLoginPage(const engine::Guid& page,
+                                  LoginLifecycle change) {
+  for (auto& [window, login] : login_windows_) {
+    if (login.page != page) {
+      continue;
+    }
+    auto* frame = FrameFor(window);
+    ClearLogin(frame ? BridgeFor(frame) : nullptr, change);
+  }
+}
+
+CoreReply DesktopHost::AnswerLogin(DesktopBridge* sender,
+                                   const std::string& choice) {
+  if (choice.empty()) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return {CREST_OK, {}};
+  }
+  const auto session = login_windows_.find(sender->Window());
+  if (session == login_windows_.end() || !session->second.has_offer) {
+    return {CREST_EMPTY, {}};
+  }
+  auto& login = session->second;
+  if (login.validating_save) {
+    return {CREST_EMPTY, {}};
+  }
+  const auto id = ParseGuid(choice);
+  auto* page = EngineBinding::Get().Find(GuidText(login.page));
+  if (!id || !page || !CanUseLogin(*page, sender) ||
+      page->navigation_generation() != login.navigation ||
+      !MatchesMainDocument(page->web_contents(), login.frame)) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return {CREST_EMPTY, {}};
+  }
+  if (!FreshLoginInput(std::exchange(login.choice_input, base::TimeTicks()))) {
+    return {CREST_EMPTY, {}};
+  }
+  if (login.held_form.empty()) {
+    login.validating_save = EvaluateLogin(
+        *page, login.frame,
+        "return globalThis.__crestCredentialBridge?.canSaveVisibleLogin() ?? false;",
+        *id);
+    if (!login.validating_save) {
+      ClearLogin(sender, LoginLifecycle::kClear);
+      return {CREST_EMPTY, {}};
+    }
+    return {CREST_OK, {}};
+  }
+  return {DeliverLogin(sender, *id), {}};
+}
+
+crest_status_t DesktopHost::DeliverLogin(DesktopBridge* sender,
+                                         const engine::Guid& choice) {
+  auto& login = login_windows_.at(sender->Window());
+  auto* page = EngineBinding::Get().Find(GuidText(login.page));
+  if (!page || !CanUseLogin(*page, sender) ||
+      page->navigation_generation() != login.navigation ||
+      !MatchesMainDocument(page->web_contents(), login.frame)) {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return CREST_EMPTY;
+  }
+  struct Delivery {
+    raw_ptr<DesktopHost> host;
+    raw_ptr<EnginePage> page;
+    const engine::ContentFrame& frame;
+  } delivery{this, page, login.frame};
+  const auto status = core_->ChooseLogin(
+      login.handle, LoginContext(page->id(), login.frame, true), choice, &delivery,
+      [](void* context, const uint8_t* form, size_t form_size, int32_t reading,
+         int32_t user_index, const uint8_t* user, size_t user_size,
+         int32_t secret_index, const uint8_t* secret, size_t secret_size) -> crest_status_t {
+        auto& target = *static_cast<Delivery*>(context);
+        base::ListValue arguments;
+        arguments.Append(std::string_view(reinterpret_cast<const char*>(form), form_size));
+        arguments.Append(reading);
+        arguments.Append(user_index < 0 ? base::Value() : base::Value(user_index));
+        arguments.Append(std::string_view(reinterpret_cast<const char*>(user), user_size));
+        arguments.Append(secret_index);
+        arguments.Append(std::string_view(reinterpret_cast<const char*>(secret), secret_size));
+        const bool accepted = target.host->EvaluateLogin(
+            *target.page, target.frame,
+            "return globalThis.__crestCredentialBridge?.fillVisibleLogin(..." +
+                JsonArgument(base::Value(std::move(arguments))) + ") ?? false;");
+        return accepted ? CREST_OK : CREST_INVALID_STATE;
+      });
+  ClearLogin(sender, LoginLifecycle::kClear);
+  return status;
+}
+
+bool DesktopHost::EvaluateLogin(EnginePage& page,
+                                const engine::ContentFrame& frame,
+                                std::string source,
+                                std::optional<engine::Guid> save_choice) {
+  if (!CanUseLogin(page, BridgeShowing(page.web_contents())) ||
+      !MatchesMainDocument(page.web_contents(), frame)) {
+    return false;
+  }
+  const auto evaluation = ParseGuid(NewWindowName());
+  if (!evaluation) {
+    return false;
+  }
+  engine::EvaluateContentScript request{.page_id = page.id(),
+                                        .evaluation_id = *evaluation,
+                                        .source = std::move(source),
+                                        .frame_id = frame.id};
+  const bool accepted = page.Answer(request);
+#if BUILDFLAG(IS_WIN)
+  ::SecureZeroMemory(request.source.data(), request.source.size());
+#endif
+  if (accepted) {
+    login_replies_.emplace(
+        *evaluation, LoginEvaluation{page.window(), page.id(), frame.id,
+                                     page.navigation_generation(), save_choice});
+  }
+  return accepted;
+}
+
+void DesktopHost::SettleLogin(const engine::ContentScriptEvaluated& result) {
+  const auto pending = login_replies_.find(result.evaluation_id);
+  if (pending == login_replies_.end()) {
+    return;
+  }
+  auto evaluation = std::move(pending->second);
+  login_replies_.erase(pending);
+  auto* frame = FrameFor(evaluation.window);
+  auto* sender = frame ? BridgeFor(frame) : nullptr;
+  if (!sender || result.page_id != evaluation.page) {
+    return;
+  }
+  if (!evaluation.save_choice) {
+    if (result.json != "true") {
+      sender->Notice("The form changed before Crest could fill it.", "confirmation");
+    }
+    return;
+  }
+  const auto session = login_windows_.find(evaluation.window);
+  if (session == login_windows_.end() || !session->second.validating_save) {
+    return;
+  }
+  const auto& current = session->second;
+  if (current.page != evaluation.page || current.frame.id != evaluation.document ||
+      current.navigation != evaluation.navigation || result.json != "true") {
+    ClearLogin(sender, LoginLifecycle::kClear);
+    return;
+  }
+  if (DeliverLogin(sender, *evaluation.save_choice) != CREST_OK) {
+    sender->Notice("Crest couldn’t save this password to this Space.", "confirmation");
+  }
 }
 
 std::string DesktopHost::EmbedPage(DesktopBridge* sender, const std::string& page) {
@@ -1068,6 +1748,62 @@ void CREST_CALL DesktopHost::Present(void* ui, const uint8_t* presentation, size
       return;
     }
   }
+  if (!reader.ok() || tag >= std::variant_size_v<engine::EnginePresentation>) {
+    return;
+  }
+  const bool content = IsPresentation<engine::ContentMessagePosted,
+                                      engine::ContentScriptEvaluated,
+                                      engine::PageScriptEvaluated>(tag);
+  const bool login_enabled = host->LoginDevelopmentEnabled();
+  const bool login_lifecycle = login_enabled &&
+      IsPresentation<engine::PageViewReady, engine::PageNavigationStarted,
+                     engine::PageRendererGone, engine::PagePasswordControlChanged>(tag);
+  if (!content && !login_lifecycle) {
+    const std::vector<uint8_t> bytes(presentation, presentation + length);
+    for (DesktopBridge* bridge : host->bridges_) {
+      bridge->Presentation(bytes);
+    }
+    return;
+  }
+  auto message = engine::Decode<engine::EnginePresentation>(presentation, length);
+  if (!message || (login_enabled && std::holds_alternative<engine::PageScriptEvaluated>(*message))) {
+    return;
+  }
+  if (const auto* result = std::get_if<engine::ContentScriptEvaluated>(&*message);
+      login_enabled && result) {
+    host->SettleLogin(*result);
+    return;
+  }
+  if (auto* content = std::get_if<engine::ContentMessagePosted>(&*message)) {
+    if (content->handler == kLoginHandler) {
+      host->ReceiveLoginReport(*content);
+#if BUILDFLAG(IS_WIN)
+      ::SecureZeroMemory(content->body.data(), content->body.size());
+#endif
+      return;
+    }
+    if (login_enabled && content->handler != kCosmeticHandler && content->handler != kFirstPaintHandler) {
+      return;
+    }
+    if (content->handler == kCosmeticHandler && content->frame.is_main_frame) {
+      host->picker_documents_[GuidText(content->page_id)] = content->frame.id;
+    }
+  }
+  if (const auto* ready = std::get_if<engine::PageViewReady>(&*message)) {
+    if (auto* page = EngineBinding::Get().Find(GuidText(ready->page_id))) {
+      host->InstallLogin(*page);
+    }
+  }
+  if (const auto* navigation = std::get_if<engine::PageNavigationStarted>(&*message)) {
+    host->UpdateLoginPage(navigation->page_id, LoginLifecycle::kNavigation);
+  }
+  if (const auto* gone = std::get_if<engine::PageRendererGone>(&*message)) {
+    host->UpdateLoginPage(gone->page_id, LoginLifecycle::kClear);
+  }
+  if (const auto* extension = std::get_if<engine::PagePasswordControlChanged>(&*message);
+      extension && extension->extension_controls_passwords) {
+    host->UpdateLoginPage(extension->page_id, LoginLifecycle::kClear);
+  }
   const std::vector<uint8_t> bytes(presentation, presentation + length);
   for (DesktopBridge* bridge : host->bridges_) bridge->Presentation(bytes);
 }
@@ -1129,6 +1865,22 @@ void DesktopHost::Publish(const CoreReply& batch, DesktopBridge* except) {
   for (DesktopBridge* bridge : bridges_) {
     if (bridge != except) bridge->Changes(batch);
   }
+  for (const auto& [window, login] : login_windows_) {
+    if (!login.handle || login.page == engine::Guid{}) {
+      continue;
+    }
+    auto* frame = FrameFor(window);
+    auto* bridge = frame ? BridgeFor(frame) : nullptr;
+    auto* page = EngineBinding::Get().Find(GuidText(login.page));
+    if (!page || !CanUseLogin(*page, bridge)) {
+      ClearLogin(bridge, LoginLifecycle::kClear);
+    } else if (page->navigation_generation() == login.navigation &&
+               core_->ReportLogin(login.handle,
+                                  LoginContext(login.page, login.frame, false),
+                                  {}).status != CREST_EMPTY) {
+      ClearLogin(bridge, LoginLifecycle::kClear);
+    }
+  }
 }
 
 std::optional<EngineBinding::WindowPlacement> DesktopHost::ReserveWindow(const std::string& profile,
@@ -1170,7 +1922,12 @@ void DesktopHost::PresentWindow(const EngineBinding::WindowPlacement& placement,
 // page's contents go, so the shell keeps nothing beside a page but which
 // window embeds it.
 void DesktopHost::ReleasePage(const std::string& page) {
+  if (auto id = ParseGuid(page)) {
+    UpdateLoginPage(*id, LoginLifecycle::kClear);
+  }
+  login_pages_.erase(page);
   embedders_.erase(page);
+  picker_documents_.erase(page);
 }
 
 // TODO(crest): dock the inspector's contents into the page card it inspects.

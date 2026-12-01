@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
@@ -19,6 +21,43 @@ public sealed partial class BrowserContractsTests {
     #endregion
 
     #region Actions - Page vault
+
+    [Fact]
+    public void NativeBridgeReportDecodesEscapedLoginValuesOnlyForTheVaultAndFillSink() {
+        using var host = new LoginPageTestHost(WorkspaceKind.Persistent);
+        var context = host.OpenPage(host.Space, VaultLoginOrigin);
+        var body = """
+            {
+                "version": 2, "event": "submit", "trusted": true, "formID": "form-1", "readingID": 1,
+                "fields": [
+                    { "index": 0, "type": "text", "autocomplete": "username", "visible": true, "hasValue": true, "entered": true },
+                    { "index": 1, "type": "password", "autocomplete": "current-password", "visible": true, "hasValue": true, "entered": true }
+                ],
+                "values": { "0": "Test Login", "1": "invented\"\u00e9tude", "2": "ignored" },
+                "submission": { "trigger": "submit", "inForm": true, "label": "Sign in" }
+            }
+            """u8.ToArray();
+        using var json = JsonDocument.Parse(body);
+        var report = new LoginPageReport(json.RootElement, body);
+        var target = Assert.IsType<LoginFormTarget>(report.Target);
+        var facts = Assert.IsType<CredentialFormFacts>(report.Facts(context.Frame));
+
+        Assert.Equal(LoginVaultStatus.Success, report.Capture(host.Session, context, target, facts));
+        var signInFinished = LoginFacts(CredentialCaptureEvent.DocumentState);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferSave(context, signInFinished, out var save));
+        var confirmation = Assert.IsType<LoginSaveOffer>(save);
+        Assert.Equal("T••••", confirmation.AccountHint);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Save(context, signInFinished, confirmation.Handle));
+
+        var focus = LoginFacts(CredentialCaptureEvent.Focus);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.OfferFill(context, target, focus, out var fill));
+        var choice = Assert.Single(Assert.IsType<LoginFillOffer>(fill).Suggestions);
+        Assert.Equal(LoginVaultStatus.Success, host.Session.Fill(context, target, focus, choice.Handle, (_, _, _, user, password) => {
+            Assert.Equal("Test Login", user);
+            Assert.True(password.SequenceEqual("invented\"étude"u8));
+            return LoginVaultStatus.Success;
+        }));
+    }
 
     [Fact]
     public void NativeSaveNeedsACompletedSignInAndFillRevalidatesDocumentAndReading() {

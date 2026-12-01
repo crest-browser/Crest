@@ -573,6 +573,7 @@ void DesktopBridge::OnJavascriptDisallowed() {
   web_toasts_.clear();
   // An interface that loads again can't hear an answer it asked for before.
   DesktopHost::Get().ReleaseDownloadPrompts(this);
+  DesktopHost::Get().AnswerLogin(this, {});
 }
 
 void DesktopBridge::ObserveWidget(content::RenderWidgetHost* host) {
@@ -601,6 +602,7 @@ void DesktopBridge::RenderWidgetHostDestroyed(content::RenderWidgetHost* host) {
 void DesktopBridge::OnInputEvent(const content::RenderWidgetHost& host,
                                  const blink::WebInputEvent& event,
                                  InputEventSource) {
+  DesktopHost::Get().ObserveLoginInput(this, event);
   if (event.GetType() != blink::WebInputEvent::Type::kMouseWheel || !IsJavascriptAllowed()) return;
   const auto& wheel = static_cast<const blink::WebMouseWheelEvent&>(event);
   if (wheel.has_synthetic_phase || wheel.delta_units != ui::ScrollGranularity::kScrollByPrecisePixel ||
@@ -616,6 +618,21 @@ void DesktopBridge::OnInputEvent(const content::RenderWidgetHost& host,
                          base::Value(-wheel.delta_y / scale), base::Value(position.x() / scale),
                          base::Value(position.y() / scale),
                          base::Value((wheel.TimeStamp() - base::TimeTicks()).InSecondsF()));
+}
+
+void DesktopBridge::LoginOffer(const std::string& page,
+                               double zoom,
+                               const std::string& redacted_json) {
+  if (IsJavascriptAllowed()) {
+    CallJavascriptFunction("crestLoginOffer", base::Value(page), base::Value(zoom),
+                           base::Value(redacted_json));
+  }
+}
+
+void DesktopBridge::LoginKey(const std::string& action) {
+  if (IsJavascriptAllowed()) {
+    CallJavascriptFunction("crestLoginKey", base::Value(action));
+  }
 }
 
 void DesktopBridge::RegisterMessages() {
@@ -1338,6 +1355,19 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
   if (op == "query") return host.Query(BytesAt(arguments, 2));
   if (op == "registerEngine") return host.RegisterEngine(BytesAt(arguments, 2), BytesAt(arguments, 3));
   if (op == "request") return host.Request(BytesAt(arguments, 2));
+  if (op == "installPageBridge") {
+    return host.InstallPageBridge(this, StringAt(arguments, 2), StringAt(arguments, 3));
+  }
+  if (op == "applyPageCosmetics") {
+    return host.ApplyPageCosmetics(this, StringAt(arguments, 2), StringAt(arguments, 3), StringAt(arguments, 4));
+  }
+  if (op == "pickPageElement") {
+    return host.PickPageElement(this, StringAt(arguments, 2), StringAt(arguments, 3),
+                                StringAt(arguments, 4), StringAt(arguments, 5));
+  }
+  if (op == "answerLogin") {
+    return host.AnswerLogin(this, StringAt(arguments, 2));
+  }
   if (op == "embed") return Text(host.EmbedPage(this, StringAt(arguments, 2)));
   if (op == "pageZoom") {
     const auto factor = host.ObservePageZoom(StringAt(arguments, 2));
@@ -1363,6 +1393,9 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
         {"selectAll", &content::WebContents::SelectAll},
     };
     const std::string command = StringAt(arguments, 2);
+    if (host.LoginDevelopmentEnabled() && (command == "cut" || command == "copy")) {
+      return {CREST_INVALID_ARGUMENT, {}};
+    }
     const auto* edit = std::ranges::find_if(kEdits, [&command](const auto& entry) { return entry.first == command; });
     content::WebContents* contents = host.PageShownBy(this, StringAt(arguments, 3));
     if (edit == std::end(kEdits) || !contents) return {CREST_INVALID_ARGUMENT, {}};

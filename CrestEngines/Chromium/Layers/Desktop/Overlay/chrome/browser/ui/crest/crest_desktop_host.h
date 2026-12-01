@@ -25,6 +25,10 @@
 class Browser;
 class Profile;
 
+namespace blink {
+class WebInputEvent;
+}
+
 namespace content {
 class WebContents;
 }
@@ -40,6 +44,7 @@ class Widget;
 namespace crest {
 
 class DesktopBridge;
+class DesktopLoginPage;
 class DesktopFrame;
 
 // Whether this is Crest as Setup installs it: chrome.exe in Chromium's
@@ -251,6 +256,21 @@ class DesktopHost : public EngineBinding::Shell {
   // Answers the page's zoom and starts reporting changes while it lives.
   std::optional<double> ObservePageZoom(const std::string& page);
   void ReportPageZoom(const std::string& page, double factor);
+  CoreReply InstallPageBridge(DesktopBridge* sender,
+                              const std::string& page,
+                              const std::string& bridge);
+  CoreReply ApplyPageCosmetics(DesktopBridge* sender,
+                               const std::string& page,
+                               const std::string& frame,
+                               const std::string& filters);
+  CoreReply PickPageElement(DesktopBridge* sender,
+                            const std::string& page,
+                            const std::string& frame,
+                            const std::string& command,
+                            const std::string& options);
+  CoreReply AnswerLogin(DesktopBridge* sender, const std::string& choice);
+  void ObserveLoginInput(DesktopBridge* sender, const blink::WebInputEvent& event);
+  bool LoginDevelopmentEnabled() const { return !login_source_.empty(); }
   // Restores the session file's recovery checkpoint (crest_app_restore),
   // which only a launch whose core could not open its session may do: no
   // app has the storage directory open then.
@@ -312,6 +332,24 @@ class DesktopHost : public EngineBinding::Shell {
   static void CREST_CALL Present(void* ui, const uint8_t* presentation, size_t length);
   void PresentPeek(const engine::PeekRequested& peek, std::vector<uint8_t> bytes);
   void PresentWebNotification(const engine::WebNotificationPosted& posted, const std::vector<uint8_t>& bytes);
+  CoreReply RequestFromHost(const std::vector<uint8_t>& request);
+  bool InstallContentScript(EnginePage& page, const engine::AddContentScript& request);
+  EnginePage* PageOwnedBy(DesktopBridge* sender, const std::string& page);
+  void InstallLogin(EnginePage& page);
+  void ReceiveLoginReport(const engine::ContentMessagePosted& report);
+  void UpdateLoginPage(const engine::Guid& page, LoginLifecycle change);
+  void ClearLogin(DesktopBridge* sender, LoginLifecycle change);
+  bool CanUseLogin(const EnginePage& page, DesktopBridge* sender) const;
+  bool EvaluateLogin(EnginePage& page,
+                     const engine::ContentFrame& frame,
+                     std::string source,
+                     std::optional<engine::Guid> save_choice = std::nullopt);
+  crest_status_t DeliverLogin(DesktopBridge* sender, const engine::Guid& choice);
+  void SettleLogin(const engine::ContentScriptEvaluated& result);
+  void HoldLoginKeys(const engine::Guid& page,
+                     const engine::ContentFrame& frame,
+                     const std::string& form,
+                     bool hold);
   // Sends a batch of changes to every interface but `except`.
   void Publish(const CoreReply& batch, DesktopBridge* except);
   // Adds `frame` and shows it, in front of the others when `activates`.
@@ -363,6 +401,31 @@ class DesktopHost : public EngineBinding::Shell {
   std::unique_ptr<CoreLibrary> core_;
   uint64_t app_ = 0;
   uint64_t engine_ = 0;
+  std::map<std::string, std::string> picker_documents_;
+  std::map<std::string, std::unique_ptr<DesktopLoginPage>> login_pages_;
+  struct LoginWindow {
+    uint64_t handle = 0;
+    engine::Guid page{};
+    engine::ContentFrame frame;
+    uint64_t navigation = 0;
+    uint64_t offer_revision = 0;
+    base::TimeTicks choice_input;
+    std::string held_form;
+    bool has_offer = false;
+    bool validating_save = false;
+    base::OneShotTimer expiry;
+  };
+  std::map<std::string, LoginWindow> login_windows_;
+  struct LoginEvaluation {
+    std::string window;
+    engine::Guid page;
+    std::string document;
+    uint64_t navigation;
+    std::optional<engine::Guid> save_choice;
+  };
+  std::map<engine::Guid, LoginEvaluation> login_replies_;
+  base::FilePath login_test_root_;
+  std::string login_source_;
   std::atomic<bool> drain_posted_{false};
   std::vector<std::unique_ptr<DesktopFrame>> frames_;
   std::set<raw_ptr<DesktopBridge>> bridges_;

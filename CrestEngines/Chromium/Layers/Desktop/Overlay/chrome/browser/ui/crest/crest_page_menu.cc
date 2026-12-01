@@ -288,7 +288,14 @@ class PendingMenu : public content::WebContentsObserver {
           model == rows_[row].model && model->IsVisibleAt(index) && model->IsEnabledAt(index) &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SEPARATOR &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SUBMENU) {
-        model->ActivatedAt(index, 0);
+        const int command = model->GetCommandIdAt(index);
+        if (!DesktopHost::Get().LoginDevelopmentEnabled() ||
+            (command != IDC_CONTENT_CONTEXT_INSPECTELEMENT &&
+             command != IDC_CONTENT_CONTEXT_INSPECTBACKGROUNDPAGE &&
+             command != IDC_CONTENT_CONTEXT_COPY &&
+             command != IDC_CONTENT_CONTEXT_CUT)) {
+          model->ActivatedAt(index, 0);
+        }
       }
     }
     // The command may have closed the page. The model's own MenuWillClose

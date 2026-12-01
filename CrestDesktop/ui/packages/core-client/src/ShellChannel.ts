@@ -1,7 +1,7 @@
 import type { CoreReply } from "./CoreTransport";
 import { ShellCloseReason } from "./ShellCloseReason";
 import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
-import type { ShellCallbacks, ShellFrame, ShellLinkBounds, ShellWheel } from "./ShellModels";
+import type { ShellCallbacks, ShellFrame, ShellLinkBounds, ShellLoginOffer, ShellWheel } from "./ShellModels";
 import { ShellPageMenu } from "./ShellPageMenu";
 import type { ShellRequest } from "./ShellRequest";
 
@@ -19,6 +19,8 @@ export interface ShellHostReceiver {
     deliverChanges(reply: CoreReply): void;
     deliverPresentation(bytes: Uint8Array, linkBounds: ShellLinkBounds | null): void;
     deliverPageZoom(pageId: string, factor: number): void;
+    deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void;
+    deliverLoginKey(action: string): void;
     deliverUnavailable(feature: number): void;
     deliverWindowState(state: ShellFrame): void;
     deliverShortcut(command: string): void;
@@ -94,6 +96,9 @@ export class ShellChannel {
         this.host.crestEnginePresentation = (bytes, bounds) =>
             receiver.deliverPresentation(this.decodeBytes(bytes), bounds);
         this.host.crestPageZoomChanged = (pageId, factor) => receiver.deliverPageZoom(pageId, factor);
+        this.host.crestLoginOffer = (page, zoom, offer) =>
+            receiver.deliverLoginOffer(page, zoom, JSON.parse(offer) as ShellLoginOffer | null);
+        this.host.crestLoginKey = (action) => receiver.deliverLoginKey(action);
         this.host.crestUnavailable = (feature) => receiver.deliverUnavailable(feature);
         this.host.crestWindowState = (state) => receiver.deliverWindowState(state);
         this.host.crestShortcut = (command) => receiver.deliverShortcut(command);

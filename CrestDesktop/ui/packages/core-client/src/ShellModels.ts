@@ -218,12 +218,30 @@ export interface ShellLinkBounds {
     readonly height: number;
 }
 
+/** The only credential choice data the native core sends to the interface. */
+export interface ShellLoginChoice {
+    readonly handle: string;
+    readonly label: string;
+    readonly detail: string | null;
+}
+
+/** The redacted prompt for one document. The host retains the credential and the document identity. */
+export interface ShellLoginOffer {
+    readonly title: string;
+    readonly origin: string;
+    readonly field: { readonly x: number; readonly y: number; readonly width: number; readonly height: number } | null;
+    readonly choices: readonly ShellLoginChoice[];
+    readonly dismissLabel: string | null;
+}
+
 /** What Crest's Chromium shell calls into the interface (`crest_desktop_ui.h`). */
 export interface ShellCallbacks {
     crestCoreReply?: (id: number, status: number, bytes: string) => void;
     crestCoreChanges?: (status: number, bytes: string) => void;
     crestEnginePresentation?: (bytes: string, linkBounds: ShellLinkBounds | null) => void;
     crestPageZoomChanged?: (pageId: string, factor: number) => void;
+    crestLoginOffer?: (page: string, zoom: number, offer: string) => void;
+    crestLoginKey?: (action: string) => void;
     crestUnavailable?: (feature: number) => void;
     crestWindowState?: (state: ShellFrame) => void;
     crestShortcut?: (command: string) => void;

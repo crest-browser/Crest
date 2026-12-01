@@ -421,6 +421,43 @@
   };
 
   globalThis.__crestCredentialBridge = Object.freeze({
+    canSaveVisibleLogin() {
+      return window === window.top && location.protocol === "https:" && !agentInputs.size && !hasVisiblePasswordField();
+    },
+
+    // A desktop login offer names the exact reading of the visible sign-in
+    // form. The native host addresses this document, and only the bridge can
+    // still resolve these fields after the person chooses an account.
+    fillVisibleLogin(formID, readingID, usernameIndex, username, passwordIndex, password) {
+      if (window !== window.top || location.protocol !== "https:" || agentInputs.size || offeredForm !== formID) return false;
+      const visibleInput = (index) => {
+        const input = inputAt(formID, readingID, index);
+        return input instanceof HTMLInputElement && !input.readOnly && isVisible(input)
+          && input.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? input : null;
+      };
+      const secretField = () => {
+        const input = visibleInput(passwordIndex);
+        return input?.type === "password" && !/\bnew-password\b/.test(autocompleteOf(input)) ? input : null;
+      };
+      const target = secretField();
+      if (!target) return false;
+      const focused = trackedField?.input.deref();
+      if (!focused || !isVisible(focused)) return false;
+      if (usernameIndex !== null) {
+        const account = visibleInput(usernameIndex);
+        if (!account || isPassword(account) || !["text", "email", "tel"].includes(account.type)) return false;
+        setInputValue(account, username);
+        enteredValues.delete(account);
+      }
+      // The account's input and change listeners may have changed the form.
+      if (secretField() !== target) return false;
+      setInputValue(target, password);
+      enteredValues.delete(target);
+      heldForm = null;
+      offeredForm = null;
+      return true;
+    },
+
     // Writes each entry's value into the field the core named. A
     // password Crest made counts as the person's own; a saved one
     // doesn't, so sending it back unchanged asks nothing.

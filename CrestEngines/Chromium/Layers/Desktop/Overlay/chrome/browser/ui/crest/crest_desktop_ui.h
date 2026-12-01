@@ -178,6 +178,10 @@ class DesktopBridge : public content::WebUIMessageHandler,
   void Presentation(const std::vector<uint8_t>& presentation,
                     std::optional<gfx::RectF> link_bounds = std::nullopt);
   void PageZoomChanged(const std::string& page, double factor);
+  void LoginOffer(const std::string& page,
+                  double zoom,
+                  const std::string& redacted_json);
+  void LoginKey(const std::string& action);
   void Unavailable(int feature);
   void Notice(const std::string& message, const std::string& kind);
   void WindowState(const base::DictValue& state);

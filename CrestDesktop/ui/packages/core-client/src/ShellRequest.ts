@@ -12,6 +12,10 @@ export class ShellRequest {
     public static readonly query = new ShellRequest("query");
     public static readonly registerEngine = new ShellRequest("registerEngine");
     public static readonly request = new ShellRequest("request");
+    public static readonly installPageBridge = new ShellRequest("installPageBridge");
+    public static readonly applyPageCosmetics = new ShellRequest("applyPageCosmetics");
+    public static readonly pickPageElement = new ShellRequest("pickPageElement");
+    public static readonly answerLogin = new ShellRequest("answerLogin");
     public static readonly embed = new ShellRequest("embed");
     public static readonly pageZoom = new ShellRequest("pageZoom");
     public static readonly window = new ShellRequest("window");
@@ -59,6 +63,10 @@ export class ShellRequest {
         ShellRequest.query,
         ShellRequest.registerEngine,
         ShellRequest.request,
+        ShellRequest.installPageBridge,
+        ShellRequest.applyPageCosmetics,
+        ShellRequest.pickPageElement,
+        ShellRequest.answerLogin,
         ShellRequest.embed,
         ShellRequest.pageZoom,
         ShellRequest.window,

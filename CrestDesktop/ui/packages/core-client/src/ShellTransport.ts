@@ -1,3 +1,5 @@
+import type { ContentBridge, CosmeticFilters } from "@crest/contracts";
+
 import { type CoreReply, CoreStatus, type CoreTransport } from "./CoreTransport";
 import { DefaultBrowserOutcome, type DefaultBrowserState } from "./DefaultBrowserOutcome";
 import { type OwnerVerification, OwnerVerificationOutcome } from "./OwnerVerificationOutcome";
@@ -15,6 +17,7 @@ import type {
     ShellFrame,
     ShellHello,
     ShellLinkBounds,
+    ShellLoginOffer,
     ShellSavedFile,
     ShellSessionRecovery,
     ShellShare,
@@ -90,6 +93,10 @@ interface UpdateFeedPayload {
  */
 export class ShellTransport implements CoreTransport, ShellHostReceiver {
     // #region Variables
+
+    /** Redacted login prompts for this window. */
+    public onLoginOffer: ((page: string, zoom: number, offer: ShellLoginOffer | null) => void) | undefined;
+    public onLoginKey: ((action: string) => void) | undefined;
 
     /** The batch a wake drained: what the core changed on its own. */
     public onChanges?: (reply: CoreReply) => void;
@@ -284,6 +291,43 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     /** A page request, answered by the page's binding at once. */
     public request(request: Uint8Array, signal?: AbortSignal): Promise<CoreReply> {
         return this.channel.callOne(ShellRequest.request, this.channel.encodeBytes(request), signal);
+    }
+
+    /** Installs an embedded bridge the host allows for the named page. */
+    public async installPageBridge(page: string, bridge: ContentBridge): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.installPageBridge, page, bridge.name);
+        return ReplyStatus.from(reply.status).isOk && reply.bytes[0] === 1;
+    }
+
+    /** Applies the core's cosmetic filters to the document that requested them. */
+    public applyPageCosmetics(page: string, document: string, filters: CosmeticFilters): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.applyPageCosmetics, [page, document, JSON.stringify(filters)]);
+    }
+
+    /** Starts the element picker in the page's current main document. */
+    public beginElementPicker(
+        page: string,
+        document: string,
+        accent: string,
+        fromContextMenu: boolean,
+    ): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.pickPageElement, [
+            page,
+            document,
+            "begin",
+            JSON.stringify({ accent, fromContextMenu }),
+        ]);
+    }
+
+    /** Delivers a known picker command to the page's current main document. */
+    public commandElementPicker(page: string, document: string, command: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.pickPageElement, [page, document, command, ""]);
+    }
+
+    /** Chooses a redacted offer by handle, or dismisses it. */
+    public async answerLogin(choice: string | null): Promise<boolean> {
+        const reply = await this.channel.callOne(ShellRequest.answerLogin, choice ?? "");
+        return ReplyStatus.from(reply.status).isOk;
     }
 
     // #endregion
@@ -904,6 +948,15 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
     public deliverPageMenu(menu: ShellPageMenu): void {
         if (this.onPageMenu) this.onPageMenu(menu);
         else void this.pageMenu(menu.token, null);
+    }
+
+    /** Receives a redacted offer already authorized for this window by the host. */
+    public deliverLoginOffer(page: string, zoom: number, offer: ShellLoginOffer | null): void {
+        this.onLoginOffer?.(page, zoom, offer);
+    }
+
+    public deliverLoginKey(action: string): void {
+        this.onLoginKey?.(action);
     }
 
     private setFrame(frame: ShellFrame): void {

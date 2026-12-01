@@ -3492,6 +3492,7 @@ button.settings-icon-button:hover {
 .link-hover-preview,
 .context-menu,
 .share-source-picker,
+.login-prompt,
 .engine-info-bar {
     --prompt-surface: var(--crest-flyout);
     --prompt-ink: var(--crest-display-ink);

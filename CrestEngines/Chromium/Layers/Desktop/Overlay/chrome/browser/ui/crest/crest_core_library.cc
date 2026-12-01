@@ -43,6 +43,16 @@ std::unique_ptr<CoreLibrary> CoreLibrary::Load(const base::FilePath& path) {
       base::GetFunctionPointerFromNativeLibrary(library, "crest_app_destroy"));
   core->frame_removed_ = reinterpret_cast<decltype(core->frame_removed_)>(
       base::GetFunctionPointerFromNativeLibrary(library, "crest_desktop_frame_removed"));
+  core->bridge_source_ = reinterpret_cast<decltype(core->bridge_source_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_bridge_source_v1"));
+  core->login_open_ = reinterpret_cast<decltype(core->login_open_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_open_v1"));
+  core->login_report_ = reinterpret_cast<decltype(core->login_report_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_report_v1"));
+  core->login_choose_ = reinterpret_cast<decltype(core->login_choose_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_choose_v1"));
+  core->login_lifecycle_ = reinterpret_cast<decltype(core->login_lifecycle_)>(
+      base::GetFunctionPointerFromNativeLibrary(library, "crest_host_login_lifecycle_v1"));
   if (core->abi_version_() != CREST_ABI_VERSION) {
     LOG(ERROR) << "The native core speaks ABI " << core->abi_version_() << ", not " << CREST_ABI_VERSION;
     return nullptr;
@@ -94,6 +104,56 @@ CoreReply CoreLibrary::Query(uint64_t app, const std::vector<uint8_t>& query) {
   reply.status = query_(app, query.data(), query.size(), &output);
   reply.bytes = Take(output);
   return reply;
+}
+
+std::string CoreLibrary::BridgeSource(std::string_view name) {
+  if (!bridge_source_) {
+    return {};
+  }
+  crest_buffer_t source{};
+  const crest_status_t status = bridge_source_(
+      reinterpret_cast<const uint8_t*>(name.data()), name.size(), &source);
+  auto bytes = Take(source);
+  return status == CREST_OK ? std::string(bytes.begin(), bytes.end())
+                            : std::string();
+}
+
+uint64_t CoreLibrary::OpenLogin(uint64_t app,
+                                const engine::Guid& window,
+                                const base::FilePath& profile) {
+  if (!login_open_ || !login_report_ || !login_choose_ || !login_lifecycle_) {
+    return 0;
+  }
+  const std::string path = profile.AsUTF8Unsafe();
+  uint64_t login = 0;
+  return login_open_(app, window.data(),
+                     reinterpret_cast<const uint8_t*>(path.data()), path.size(),
+                     &login) == CREST_OK
+             ? login
+             : 0;
+}
+
+CoreReply CoreLibrary::ReportLogin(uint64_t login,
+                                   const engine::Bytes& context,
+                                   std::string_view body) {
+  crest_buffer_t output{};
+  const crest_status_t status = login_report_(
+      login, context.data(), context.size(),
+      reinterpret_cast<const uint8_t*>(body.data()), body.size(), &output);
+  return {status, Take(output)};
+}
+
+crest_status_t CoreLibrary::ChooseLogin(uint64_t login,
+                                       const engine::Bytes& context,
+                                       const engine::Guid& choice,
+                                       void* sink_context,
+                                       LoginFillSink sink) {
+  return login_choose_(login, context.data(), context.size(), choice.data(),
+                       sink_context, sink);
+}
+
+void CoreLibrary::UpdateLogin(uint64_t login, LoginLifecycle change) {
+  login_lifecycle_(login, static_cast<int32_t>(change));
 }
 
 CoreReply CoreLibrary::Drain(uint64_t app) {

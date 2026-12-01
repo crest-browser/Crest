@@ -59,6 +59,7 @@ public static unsafe partial class Exports {
         try {
             if (!Apps.TryRemove(app, out var crest)) return CoreStatus.InvalidHandle;
             ForgetEngines(app);
+            ForgetLoginWindows(app);
             crest.Dispose();
             return CoreStatus.Ok;
         } catch { return CoreStatus.InternalError; }

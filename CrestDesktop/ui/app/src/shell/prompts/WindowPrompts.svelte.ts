@@ -21,6 +21,7 @@ import type { PromptedQuestions, WindowQuestions } from "../questions/WindowQues
 import { ConsentChoice } from "./ConsentChoice.svelte";
 import type { ExtensionInstallReview } from "./ExtensionInstallReview";
 import { ExtensionRemoval } from "./ExtensionRemoval.svelte";
+import { LoginPrompts } from "./LoginPrompts.svelte";
 import { PermissionChoice } from "./PermissionChoice.svelte";
 import { PromptAnswering } from "./PromptAnswering";
 import type { PromptForm } from "./PromptForm";
@@ -70,6 +71,7 @@ export class WindowPrompts implements PromptedQuestions {
 
     /** The questions quitting asks in this window, which the sheet asks before any other. */
     public readonly quitting: QuitQuestions;
+    public readonly login: LoginPrompts;
 
     /** The install review the window shows now, the first in the core's queue, or null. */
     public get review(): ExtensionInstallReview | null {
@@ -111,6 +113,7 @@ export class WindowPrompts implements PromptedQuestions {
         );
         this.removal = new ExtensionRemoval(session, this);
         this.quitting = new QuitQuestions(session);
+        this.login = new LoginPrompts(session.shell);
         WindowPrompts.windows.set(session, this);
         questions.present(this);
         $effect(() => this.follow(this.places));
