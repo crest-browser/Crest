@@ -79,6 +79,14 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-tab-audio-meter-reset",
+      "category": "fixed",
+      "message": "Tab audio meters reset when the tab’s page changes or Reduced Motion turns on.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

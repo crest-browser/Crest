@@ -54,7 +54,11 @@ export class TabEqualizerModel {
         this.source = source;
         $effect(() => {
             if (prefersReducedMotion.current) return;
-            return this.source.status.listen((bands) => this.measured(bands));
+            const stop = this.source.status.listen((bands) => this.measured(bands));
+            return () => {
+                stop();
+                this.levels = null;
+            };
         });
     }
 
