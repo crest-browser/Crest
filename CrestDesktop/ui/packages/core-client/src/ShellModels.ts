@@ -39,6 +39,10 @@ export interface ShellWheel {
 export interface ShellFrame {
     readonly maximized: boolean;
     readonly fullscreen: boolean;
+    /** The embedded page filling the window, if a page requested full screen. */
+    readonly fullscreenPageId?: string;
+    /** The requesting origin while the fullscreen disclosure is visible. */
+    readonly fullscreenOrigin?: string;
     /** Whether this is the window in use. */
     readonly active: boolean;
 }

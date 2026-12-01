@@ -160,6 +160,9 @@ class DesktopHost : public EngineBinding::Shell {
   DesktopFrame* FrameFor(const std::string& window) const;
   // The window whose interface `contents` are, or nullptr.
   DesktopFrame* FrameForContents(const content::WebContents* contents) const;
+  // The frame that is actually embedding a live engine page.
+  DesktopFrame* FrameShowing(content::WebContents* contents) const;
+  DesktopFrame* FrameForPageFullscreen(const Browser* browser) const;
   // The window in use, of any kind: the one most recently active, else the
   // first opened.
   DesktopFrame* FrameInUse() const;

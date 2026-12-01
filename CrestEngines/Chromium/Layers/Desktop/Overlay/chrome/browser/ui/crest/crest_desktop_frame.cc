@@ -208,6 +208,31 @@ gfx::Size DesktopFrame::MinimumSizeFor(WindowKind kind) {
   return kind == WindowKind::kQuick ? kQuickMinimumSize : kMinimumSize;
 }
 
+// A page can leave the frame without another tab in its Browser becoming
+// active, for example when the person switches Spaces from the fullscreen sidebar.
+class DesktopFrame::FullscreenPageObserver : public content::WebContentsObserver {
+ public:
+  explicit FullscreenPageObserver(base::WeakPtr<DesktopFrame> frame) : frame_(frame) {}
+
+  void Watch(content::WebContents* contents) { Observe(contents); }
+
+ private:
+  void OnVisibilityChanged(content::Visibility visibility) override {
+    if (visibility != content::Visibility::HIDDEN) return;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+            [](base::WeakPtr<DesktopFrame> frame, base::WeakPtr<content::WebContents> page) {
+              if (frame && page && frame->fullscreen_contents() == page.get() &&
+                  page->GetVisibility() == content::Visibility::HIDDEN) {
+                frame->ExitPageFullscreen();
+              }
+            },
+            frame_, web_contents()->GetWeakPtr()));
+  }
+
+  const base::WeakPtr<DesktopFrame> frame_;
+};
+
 DesktopFrame::DesktopFrame(std::string window,
                            Profile* profile,
                            WindowKind kind,
@@ -286,7 +311,43 @@ base::DictValue DesktopFrame::State() const {
   state.Set("maximized", widget_->IsMaximized());
   state.Set("fullscreen", widget_->IsFullscreen());
   state.Set("active", active_);
+  if (fullscreen_contents_) {
+    state.Set("fullscreenPageId", fullscreen_page_);
+    if (fullscreen_origin_) state.Set("fullscreenOrigin", *fullscreen_origin_);
+  }
   return state;
+}
+
+void DesktopFrame::BeginPageFullscreen(const Browser* browser, content::WebContents* contents,
+                                      std::string page) {
+  fullscreen_browser_ = browser;
+  fullscreen_contents_ = contents->GetWeakPtr();
+  fullscreen_page_ = std::move(page);
+  if (!fullscreen_observer_) {
+    fullscreen_observer_ = std::make_unique<FullscreenPageObserver>(weak_factory_.GetWeakPtr());
+  }
+  fullscreen_observer_->Watch(contents);
+  ReportState();
+}
+
+void DesktopFrame::EndPageFullscreen() {
+  if (fullscreen_observer_) fullscreen_observer_->Watch(nullptr);
+  fullscreen_browser_ = nullptr;
+  fullscreen_contents_.reset();
+  fullscreen_page_.clear();
+  fullscreen_origin_.reset();
+  ReportState();
+}
+
+void DesktopFrame::SetFullscreenDisclosure(std::optional<std::string> origin) {
+  fullscreen_origin_ = std::move(origin);
+  ReportState();
+}
+
+bool DesktopFrame::ExitPageFullscreen() {
+  if (!fullscreen_contents_) return false;
+  fullscreen_contents_->ExitFullscreen(/*will_cause_resize=*/false);
+  return true;
 }
 
 void DesktopFrame::Adopt(std::string window) {
@@ -415,6 +476,10 @@ content::KeyboardEventProcessingResult DesktopFrame::PreHandleKeyboardEvent(
       event.windows_key_code == ui::VKEY_F12 &&
       (event.GetModifiers() & blink::WebInputEvent::kKeyModifiers) == kInspectModifiers) {
     DevToolsWindow::OpenDevToolsWindow(source, DevToolsOpenedByAction::kUnknown);
+    return content::KeyboardEventProcessingResult::HANDLED;
+  }
+  if (event.GetType() == input::NativeWebKeyboardEvent::Type::kRawKeyDown &&
+      event.windows_key_code == ui::VKEY_ESCAPE && ExitPageFullscreen()) {
     return content::KeyboardEventProcessingResult::HANDLED;
   }
   // The interface's commands run before its own views see their keys, but

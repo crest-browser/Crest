@@ -36,6 +36,8 @@ export class ShellWindowCommand<Name extends string = string> {
     public static readonly cancelClose = new ShellWindowCommand("cancelClose");
     /** Enters or leaves full screen, answering which. */
     public static readonly fullscreen = new ShellWindowCommand("fullscreen");
+    /** Ends the page's exclusive fullscreen in this window. */
+    public static readonly exitPageFullscreen = new ShellWindowCommand("exitPageFullscreen");
     /** Brings every Crest window in front of other apps' windows, this one on top. */
     public static readonly bringAllToFront = new ShellWindowCommand("bringAllToFront");
 
@@ -46,6 +48,7 @@ export class ShellWindowCommand<Name extends string = string> {
         ShellWindowCommand.openNew,
         ShellWindowCommand.requestClose,
         ShellWindowCommand.close,
+        ShellWindowCommand.exitPageFullscreen,
     ] as const;
 
     /** Every window command the shell bridge understands. */

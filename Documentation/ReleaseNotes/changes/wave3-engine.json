@@ -23,6 +23,12 @@
       "category": "improved",
       "message": "Windows focuses the address field when a page's initial focus or a native command asks for it.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-page-fullscreen",
+      "category": "improved",
+      "message": "Videos and other fullscreen content fill the window on Windows and briefly show the requesting site and how to exit.",
+      "platforms": ["windows"]
     }
   ]
 }

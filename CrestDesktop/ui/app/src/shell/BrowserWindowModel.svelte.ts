@@ -10,6 +10,7 @@ import type { WindowPalette } from "../palette/WindowPalette.svelte";
 import type { Session } from "../Session";
 import { WindowSettings } from "../settings/WindowSettings";
 import { SetupLauncher } from "../setup/SetupLauncher.svelte";
+import { SpaceAccess } from "../spaces/SpaceAccess";
 import { SpaceQuestions } from "../spaces/SpaceQuestions.svelte";
 import { RecentTabHold } from "../switcher/RecentTabHold.svelte";
 import type { TabPictures } from "../switcher/TabPictures";
@@ -395,6 +396,15 @@ export class BrowserWindowModel implements CardHost {
             windowPeek,
             pictures,
         );
+    }
+
+    // #endregion
+
+    // #region Actions - Keyboard
+
+    /** Leaves page fullscreen before the window handles Escape for another surface. */
+    public captureKey(event: KeyboardEvent): void {
+        if (!this.layout.fullscreen.exitOnEscape(event)) SpaceAccess.shared.verificationKey(this.session, event);
     }
 
     // #endregion

@@ -386,6 +386,20 @@ DesktopFrame* DesktopHost::FrameForContents(const content::WebContents* contents
   return nullptr;
 }
 
+DesktopFrame* DesktopHost::FrameShowing(content::WebContents* contents) const {
+  if (!contents || !contents->GetSurfaceEmbedConnector()) return nullptr;
+  DesktopBridge* bridge = BridgeShowing(contents);
+  DesktopFrame* frame = bridge && bridge->IsJavascriptAllowed() ? FrameFor(bridge->Window()) : nullptr;
+  return frame && !frame->finishing() ? frame : nullptr;
+}
+
+DesktopFrame* DesktopHost::FrameForPageFullscreen(const Browser* browser) const {
+  for (const auto& frame : frames_) {
+    if (frame->fullscreen_browser() == browser) return frame.get();
+  }
+  return nullptr;
+}
+
 DesktopFrame* DesktopHost::FrameFor(const std::string& window) const {
   for (const auto& frame : frames_) {
     if (base::EqualsCaseInsensitiveASCII(frame->window(), window)) return frame.get();

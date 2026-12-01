@@ -22,6 +22,7 @@
 #include "ui/views/widget/widget_delegate.h"
 #include "ui/views/widget/widget_observer.h"
 
+class Browser;
 class Profile;
 
 namespace views {
@@ -124,6 +125,13 @@ class DesktopFrame : public views::WidgetDelegate,
   // What the interface draws the window's buttons from: whether the window
   // is maximized, full screen, and the one in use.
   base::DictValue State() const;
+  // The page whose exclusive access fills this frame, and the Browser that owns it.
+  const Browser* fullscreen_browser() const { return fullscreen_browser_; }
+  content::WebContents* fullscreen_contents() const { return fullscreen_contents_.get(); }
+  void BeginPageFullscreen(const Browser* browser, content::WebContents* contents, std::string page);
+  void EndPageFullscreen();
+  void SetFullscreenDisclosure(std::optional<std::string> origin);
+  bool ExitPageFullscreen();
   // When the window was last the one in use; later is greater.
   uint64_t activation() const { return activation_; }
 
@@ -165,6 +173,8 @@ class DesktopFrame : public views::WidgetDelegate,
   void PrimaryMainFrameRenderProcessGone(base::TerminationStatus status) override;
 
  private:
+  class FullscreenPageObserver;
+
   // Asked to close: the interface decides, and the window closes on its own
   // after kCloseTimeout if the interface never answers.
   void CloseRequested(views::Widget::ClosedReason reason);
@@ -188,6 +198,11 @@ class DesktopFrame : public views::WidgetDelegate,
   raw_ptr<DesktopClientView> client_view_ = nullptr;
   raw_ptr<views::WebView> web_view_ = nullptr;
   std::string reported_state_;
+  raw_ptr<const Browser> fullscreen_browser_ = nullptr;
+  base::WeakPtr<content::WebContents> fullscreen_contents_;
+  std::string fullscreen_page_;
+  std::optional<std::string> fullscreen_origin_;
+  std::unique_ptr<FullscreenPageObserver> fullscreen_observer_;
   // Whether the window is the one in use, as its widget last said.
   bool active_ = false;
   uint64_t activation_ = 0;

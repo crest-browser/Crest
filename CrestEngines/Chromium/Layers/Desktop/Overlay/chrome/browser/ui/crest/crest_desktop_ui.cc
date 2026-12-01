@@ -1322,10 +1322,12 @@ CoreReply DesktopBridge::Answer(const std::string& op, const base::ListValue& ar
       // The person kept the window, and Crest open.
       frame->CancelClose();
       host.CancelQuit();
+    } else if (frame && action == "exitPageFullscreen") {
+      frame->ExitPageFullscreen();
     } else if (frame && action == "fullscreen") {
       // The window's buttons hear the change in crestWindowState too.
       views::Widget* widget = frame->widget();
-      widget->SetFullscreen(!widget->IsFullscreen());
+      if (!frame->ExitPageFullscreen()) widget->SetFullscreen(!widget->IsFullscreen());
       return Text(base::WriteJson(base::DictValue().Set("fullscreen", widget->IsFullscreen())).value_or("{}"));
     } else if (frame && action == "bringAllToFront") {
       host.BringAllForward(frame);

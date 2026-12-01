@@ -5,7 +5,6 @@
 
     import { CommandPalette } from "../palette/CommandPalette";
     import ArtworkCreditsSheet from "../spaces/ArtworkCreditsSheet.svelte";
-    import { SpaceAccess } from "../spaces/SpaceAccess";
     import SpaceAccessView from "../spaces/SpaceAccessView.svelte";
     import { SpaceContentStrip } from "../spaces/SpaceContentStrip";
     import RecentTabSwitcher from "../switcher/RecentTabSwitcher.svelte";
@@ -14,6 +13,7 @@
     import { ChromeBarTransition } from "./ChromeBarTransition";
     import ChromeButton from "./ChromeButton.svelte";
     import DownloadFlights from "./DownloadFlights.svelte";
+    import FullscreenDisclosure from "./FullscreenDisclosure.svelte";
     import NavigationButtons from "./NavigationButtons.svelte";
     import Notices from "./Notices.svelte";
     import PageColumns, { type ColumnCard } from "./PageColumns.svelte";
@@ -51,7 +51,7 @@
     } = model;
 </script>
 
-<svelte:window onkeydowncapture={(event) => SpaceAccess.shared.verificationKey(model.session, event)} />
+<svelte:window onkeydowncapture={(event) => model.captureKey(event)} />
 
 {#snippet pageBar(
     barSpace: SpaceState,
@@ -121,6 +121,7 @@
         class:sidebar-right={layout.appearance.sidebarOnRight}
         class:sidebar-reserved={layout.sidebarReserved}
         class:borderless={layout.appearance.isBorderless}
+        class:page-fullscreen={layout.fullscreen.active}
         style:--window-inset="{layout.windowInset}px"
         style:--sidebar-gap="{layout.pageSeam}px"
         style:--page-seam="{layout.pageSeam}px"
@@ -142,43 +143,45 @@
         style:--address-border={layout.treatments.addressBorder}
     >
         <SpaceBanner spaces={projection.spaces} spaceId={space.id} paints={session.paints} />
-        <SidebarSlot
-            appearance={session.appearance}
-            paints={session.paints}
-            presentation={layout.sidebar}
-            onPresentation={(next) => layout.showSidebar(next)}
-            reservesPage={layout.sidebarReserved}
-            onReservation={(reserves) => layout.reserveSidebar(reserves)}
-            morph={layout.sidebarMorph}
-            width={layout.sidebarWidth}
-            onResize={(width) => layout.resizeSidebar(width)}
-            onResizeEnded={(width) => layout.commitSidebarWidth(width)}
-            spaceId={space.id}
-            spaces={projection.spaces}
-            {shell}
-            edgeHost={layout.edgeHost}
-            menuLayer={props.menuLayer}
-        >
-            <Sidebar
-                {session}
-                {browsing}
-                {space}
+        {#if layout.showsSidebar}
+            <SidebarSlot
+                appearance={session.appearance}
+                paints={session.paints}
+                presentation={layout.sidebar}
+                onPresentation={(next) => layout.showSidebar(next)}
+                reservesPage={layout.sidebarReserved}
+                onReservation={(reserves) => layout.reserveSidebar(reserves)}
+                morph={layout.sidebarMorph}
+                width={layout.sidebarWidth}
+                onResize={(width) => layout.resizeSidebar(width)}
+                onResizeEnded={(width) => layout.commitSidebarWidth(width)}
+                spaceId={space.id}
                 spaces={projection.spaces}
-                shownTabId={projection.shownTabId}
-                shownTabs={projection.shownTabs}
-                page={projection.page}
-                pagesByTab={projection.pagesByTab}
-                previews={layers}
-                addressInSidebar={!layout.topAddress}
-                showsNavigation={!shell && !layout.topAddress}
-                downloads={shell ? downloads : null}
-                {windowSidebar}
-                {sidebarMenus}
-                utilityPresentation={utilities}
-                docked={layout.sidebar.isDocked}
-                onToggleDock={() => layout.toggleDock()}
-            />
-        </SidebarSlot>
+                {shell}
+                edgeHost={layout.edgeHost}
+                menuLayer={props.menuLayer}
+            >
+                <Sidebar
+                    {session}
+                    {browsing}
+                    {space}
+                    spaces={projection.spaces}
+                    shownTabId={projection.shownTabId}
+                    shownTabs={projection.shownTabs}
+                    page={projection.page}
+                    pagesByTab={projection.pagesByTab}
+                    previews={layers}
+                    addressInSidebar={!layout.topAddress}
+                    showsNavigation={!shell && !layout.topAddress}
+                    downloads={shell ? downloads : null}
+                    {windowSidebar}
+                    {sidebarMenus}
+                    utilityPresentation={utilities}
+                    docked={layout.sidebar.isDocked}
+                    onToggleDock={() => layout.toggleDock()}
+                />
+            </SidebarSlot>
+        {/if}
         <SpaceContentStrip
             spaces={projection.spaces}
             liveId={space.id}
@@ -349,5 +352,6 @@
                 {/if}
             </TitleBar>
         {/if}
+        <FullscreenDisclosure fullscreen={layout.fullscreen} />
     </div>
 {/if}

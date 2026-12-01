@@ -44,6 +44,7 @@
         <embed
             bind:this={model.element}
             class="page-frame"
+            class:page-frame-fullscreen={model.isFullscreen}
             type="application/x-chromium-surface-embed"
             data-content-id={model.currentSurface.content}
             tabindex={-1}

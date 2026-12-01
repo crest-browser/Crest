@@ -44,6 +44,7 @@ import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
 import { PageExports } from "../shell/PageExports";
 import { NavigationFailureSubject } from "../shell/PageFailure/NavigationFailureSubject";
+import { PageFullscreen } from "../shell/PageFullscreen";
 import { PageZoom } from "../shell/PageZoom.svelte";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
@@ -99,6 +100,7 @@ export class QuickWindowModel {
     public readonly session: Session;
     public readonly request: QuickWindowRequest;
     public readonly shell: ShellTransport;
+    public readonly fullscreen: PageFullscreen;
     public readonly shareSources: WindowShareSources;
     public readonly browsing: Browsing;
 
@@ -264,6 +266,7 @@ export class QuickWindowModel {
         this.shareSources = new WindowShareSources(session);
         this.request = request;
         this.shell = shell;
+        this.fullscreen = new PageFullscreen(shell);
         this.spaceId = request.spaceId;
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);

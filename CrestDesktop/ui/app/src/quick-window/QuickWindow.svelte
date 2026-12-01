@@ -7,6 +7,7 @@
     import type { Session } from "../Session";
     import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
     import EmbeddedPage from "../shell/EmbeddedPage.svelte";
+    import FullscreenDisclosure from "../shell/FullscreenDisclosure.svelte";
     import NavigationButtons from "../shell/NavigationButtons.svelte";
     import Notices from "../shell/Notices.svelte";
     import PageFailureView from "../shell/PageFailure/PageFailureView.svelte";
@@ -34,8 +35,11 @@
     const palette = $derived(model.palette.model);
 </script>
 
+<svelte:window onkeydowncapture={(event) => model.fullscreen.exitOnEscape(event)} />
+
 <div
     class="quick-window"
+    class:page-fullscreen={model.fullscreen.active}
     role="dialog"
     aria-label={ShortcutCommand.newQuickWindow.title}
     tabindex="-1"
@@ -148,6 +152,7 @@
             tabs={space?.tabs ?? []}
         />
     {/if}
+    <FullscreenDisclosure fullscreen={model.fullscreen} />
 </div>
 
 <style>
