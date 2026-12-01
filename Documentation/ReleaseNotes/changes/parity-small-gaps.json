@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "windows-drag-pinned-extensions",
+      "category": "improved",
+      "message": "Drag pinned extensions to rearrange them in the sidebar.",
+      "platforms": ["windows"]
+    }
+  ]
+}

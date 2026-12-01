@@ -279,6 +279,7 @@
                 space={pageSpace}
                 pageId={page?.id ?? null}
                 pageKey={model.extensionPageKey}
+                live={view.live}
             />
         {/if}
         {#if view.showsPins}
