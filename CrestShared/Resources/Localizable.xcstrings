@@ -7632,6 +7632,9 @@
         }
       }
     },
+    "If the Dock shows the standard icon after Crest quits, refresh the Dock." : {
+
+    },
     "If you use a VPN or proxy, confirm that it is connected." : {
       "localizations" : {
         "ar" : {
@@ -11259,6 +11262,9 @@
 
     },
     "Refresh" : {
+
+    },
+    "Refresh Dock" : {
 
     },
     "Region" : {

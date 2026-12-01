@@ -14,8 +14,7 @@ struct BrowserRootDragPreviewLayer: View {
     var body: some View {
         BrowserDragPreviewWindowBridge(
             content: content,
-            onSidebarLandingComplete: model.sidebarInteraction.sidebarReorderState.finishLanding,
-            onSidebarLandingArrived: model.sidebarInteraction.sidebarReorderState.revealLanding
+            sidebarReorder: model.sidebarInteraction.sidebarReorderState
         )
         .frame(width: 0, height: 0)
         .allowsHitTesting(false)

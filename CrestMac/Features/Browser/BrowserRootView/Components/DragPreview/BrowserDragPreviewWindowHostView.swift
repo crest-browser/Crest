@@ -30,8 +30,6 @@ import SwiftUI
 /// that, SwiftUI hands the answer down, and this view puts a window around it.
 @MainActor
 final class BrowserDragPreviewWindowHostView: NSView {
-    var onSidebarLandingComplete: (UUID) -> Void = { _ in }
-    var onSidebarLandingArrived: (UUID) -> Void = { _ in }
     /// What to draw, or `nil` to take the window down.
     var content: BrowserDragPreviewWindowContent? {
         didSet {
@@ -44,6 +42,11 @@ final class BrowserDragPreviewWindowHostView: NSView {
     private var panel: NSPanel?
     private var hostingView: NSHostingView<BrowserDragPreviewWindowFloatingContent>?
     private var windowObservers: [NSObjectProtocol] = []
+    private weak var sidebarReorder: BrowserSidebarReorderState?
+    private var landingID: UUID?
+    private var landingHandoff: CADisplayLink?
+    private var landingFrames = 0
+    private var landingReady = false
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         nil
@@ -58,16 +61,21 @@ final class BrowserDragPreviewWindowHostView: NSView {
     /// Takes the preview window down and stops observing. Safe to call twice.
     func teardown() {
         stopObservingParentWindow()
-        guard let panel else { return }
-        panel.parent?.removeChildWindow(panel)
-        panel.orderOut(nil)
-        panel.contentView = nil
-        hostingView = nil
-        presentation = nil
-        self.panel = nil
+        teardownPreviewOnly()
+        connect(nil)
+    }
+
+    func connect(_ reorder: BrowserSidebarReorderState?) {
+        guard sidebarReorder !== reorder else { return }
+        if sidebarReorder?.landingPresenter === self { sidebarReorder?.landingPresenter = nil }
+        sidebarReorder = reorder
+        reorder?.landingPresenter = self
     }
 
     private func apply() {
+        // Keep the painted preview while SwiftUI replaces the source pane
+        // during the commit and while its layer travels to the slot.
+        guard landingID == nil else { return }
         guard let content, let parent = window, parent.isKeyWindow else {
             teardownPreviewOnly()
             return
@@ -94,13 +102,16 @@ final class BrowserDragPreviewWindowHostView: NSView {
         } else {
             let presentation = BrowserDragPreviewWindowPresentation(
                 content: content, canvasFrame: Self.canvasFrame(of: sourceFrame, in: panel.frame))
-            presentation.onSidebarLandingComplete = { [weak self] id in self?.onSidebarLandingComplete(id) }
-            presentation.onSidebarLandingArrived = { [weak self] id in self?.onSidebarLandingArrived(id) }
             self.presentation = presentation
             let hostingView = NSHostingView(
                 rootView: BrowserDragPreviewWindowFloatingContent(presentation: presentation))
+            let canvas = NSView(frame: CGRect(origin: .zero, size: panel.frame.size))
+            canvas.wantsLayer = true
+            hostingView.wantsLayer = true
+            hostingView.frame = canvas.bounds
             hostingView.autoresizingMask = [.width, .height]
-            panel.contentView = hostingView
+            canvas.addSubview(hostingView)
+            panel.contentView = canvas
             self.hostingView = hostingView
         }
         if panel.parent !== parent {
@@ -149,6 +160,11 @@ final class BrowserDragPreviewWindowHostView: NSView {
     }
 
     private func teardownPreviewOnly() {
+        landingHandoff?.invalidate()
+        landingHandoff = nil
+        let ended = landingID
+        landingID = nil
+        if let ended { sidebarReorder?.finishLanding(ended) }
         guard let panel else { return }
         panel.parent?.removeChildWindow(panel)
         panel.orderOut(nil)
@@ -201,5 +217,136 @@ final class BrowserDragPreviewWindowHostView: NSView {
             NotificationCenter.default.removeObserver(observer)
         }
         windowObservers.removeAll()
+    }
+}
+
+extension BrowserDragPreviewWindowHostView: BrowserSidebarLandingPresenter {
+    // MARK: - Actions - Landing
+
+    func retainPreview(for landing: BrowserSidebarReorderLanding, of item: BrowserSidebarReorderItem) -> Bool {
+        guard let presentation, case .sidebarLift(let shown) = presentation.content, shown.lift.item.id == item.id
+        else { return false }
+        landingID = landing.id
+        return true
+    }
+
+    func animateLanding(_ landing: BrowserSidebarReorderLanding) -> Bool {
+        guard let presentation, case .sidebarLift(let shown) = presentation.content,
+            landingID == landing.id,
+            let hostingView, let canvas = hostingView.superview, let layer = hostingView.layer
+        else { return false }
+
+        landingReady = false
+        landingFrames = 0
+        let duration = shown.reduceMotion ? CrestMotion.dismissalTransition : CrestMotion.dragSourceTransition
+        let timing = CAMediaTimingFunction(controlPoints: 0.16, 0.72, 0.28, 1)
+        var animations: [CAAnimation] = []
+
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        if !shown.reduceMotion {
+            let origin = shown.lift.presentationPointer
+            let destination =
+                landing.joinsSurface
+                ? CGPoint(x: landing.frame.midX, y: landing.frame.midY)
+                : shown.subject.landedPointer(of: shown.lift, in: landing.frame, pinnedSize: shown.lift.pinnedTileSize)
+            let canvasPoint = CGPoint(
+                x: presentation.canvasFrame.minX + origin.x, y: presentation.canvasFrame.minY + origin.y)
+            let sign: CGFloat = canvas.isFlipped ? 1 : -1
+            let anchorY = canvas.isFlipped ? canvasPoint.y : canvas.bounds.height - canvasPoint.y
+            let scale = landingScale(shown, in: landing)
+            let end = CGPoint(
+                x: layer.position.x + destination.x - origin.x + (1 - scale.width) * (canvasPoint.x - layer.position.x),
+                y: layer.position.y + (destination.y - origin.y) * sign + (1 - scale.height)
+                    * (anchorY - layer.position.y)
+            )
+            let position = CABasicAnimation(keyPath: "position")
+            position.fromValue = layer.position
+            position.toValue = end
+            animations.append(position)
+            layer.position = end
+
+            let transform = CABasicAnimation(keyPath: "transform")
+            let targetTransform = CATransform3DScale(layer.transform, scale.width, scale.height, 1)
+            transform.fromValue = NSValue(caTransform3D: layer.transform)
+            transform.toValue = NSValue(caTransform3D: targetTransform)
+            animations.append(transform)
+            layer.transform = targetTransform
+        }
+        if shown.reduceMotion || landing.joinsSurface {
+            let opacity = CABasicAnimation(keyPath: "opacity")
+            opacity.fromValue = layer.opacity
+            opacity.toValue = Float.zero
+            animations.append(opacity)
+            layer.opacity = 0
+        }
+        for animation in animations {
+            animation.duration = duration
+            animation.timingFunction = timing
+        }
+        let flight = CAAnimationGroup()
+        flight.animations = animations
+        flight.duration = duration
+        CATransaction.setCompletionBlock { [weak self] in
+            Task { @MainActor in self?.arrive(landing) }
+        }
+        layer.add(flight, forKey: "sidebarLanding")
+        CATransaction.commit()
+
+        if shown.reduceMotion {
+            Task { @MainActor [weak sidebarReorder] in
+                sidebarReorder?.revealLanding(landing.id)
+            }
+        }
+        return true
+    }
+
+    /// Removes the lift's magnification as the art settles against the slot.
+    private func landingScale(_ shown: BrowserSidebarLiftPreviewContent, in landing: BrowserSidebarReorderLanding)
+        -> CGSize
+    {
+        let lift = shown.lift
+        let size = shown.subject.artSize(of: lift, rowWidth: lift.rowWidth, pinnedSize: lift.pinnedTileSize)
+        let lifted = shown.subject.scale(artSize: size, landedFrame: nil, reduceMotion: false)
+        if landing.joinsSurface {
+            let fit = min(1, landing.frame.width / max(1, size.width), landing.frame.height / max(1, size.height))
+            return CGSize(width: fit / lifted.width, height: fit / lifted.height)
+        }
+        let resting = shown.subject.scale(artSize: size, landedFrame: landing.frame, reduceMotion: false)
+        return CGSize(width: resting.width / lifted.width, height: resting.height / lifted.height)
+    }
+
+    func landingRowIsReady(_ id: UUID) {
+        guard landingID == id else { return }
+        landingReady = true
+    }
+
+    func removeLanding(_ id: UUID) {
+        guard landingID == id else { return }
+        if case .sidebarLift? = content { content = nil }
+        teardownPreviewOnly()
+        apply()
+    }
+
+    private func arrive(_ landing: BrowserSidebarReorderLanding) {
+        guard landingID == landing.id else { return }
+        guard let screen = window?.screen, !landing.joinsSurface else {
+            sidebarReorder?.finishLanding(landing.id)
+            return
+        }
+        sidebarReorder?.revealLanding(landing.id)
+        let link = screen.displayLink(target: self, selector: #selector(advanceLandingHandoff))
+        link.add(to: .main, forMode: .common)
+        landingHandoff = link
+    }
+
+    @objc private func advanceLandingHandoff(_ link: CADisplayLink) {
+        guard let id = landingID else { return }
+        landingFrames += 1
+        // Give the laid-out row a display turn before taking its cover away.
+        // A row outside the visible band may never report its geometry.
+        if (landingReady && landingFrames >= 2) || landingFrames >= 6 {
+            sidebarReorder?.finishLanding(id)
+        }
     }
 }

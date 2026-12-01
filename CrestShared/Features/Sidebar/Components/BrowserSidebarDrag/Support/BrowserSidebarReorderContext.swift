@@ -51,8 +51,9 @@ struct BrowserSidebarReorderContext {
     // MARK: - Actions - Dropping
 
     /// Commits a released lift as the core's drop intent for where it landed.
-    func commit(_ drop: BrowserSidebarReorderDrop) {
-        guard let plan = drop.plan else { return }
-        BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
+    @discardableResult
+    func commit(_ drop: BrowserSidebarReorderDrop) -> BrowserSidebarDropReceipt? {
+        guard let plan = drop.plan else { return nil }
+        return BrowserSidebarDropCommit(browser: browser).commit(drop.target, for: drop.item, plan: plan)
     }
 }

@@ -57,6 +57,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
         private let identity: Identity
         let insertion: Insertion?
         let splitInsertion: SplitInsertion?
+        let landingZone: BrowserSidebarReorderZone.Target?
         private let resolveVerdict:
             @MainActor @Sendable (BrowserSidebarLiftPlan, DropTargetList) -> BrowserSidebarDropVerdict
         private let resolveDrop:
@@ -78,6 +79,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 identity: .insert(insertion),
                 insertion: insertion,
                 splitInsertion: nil,
+                landingZone: nil,
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: section.list(in: targets))
                 },
@@ -104,6 +106,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 identity: .intoFolder(folderID),
                 insertion: nil,
                 splitInsertion: nil,
+                landingZone: .folder(folderID),
                 resolveVerdict: { plan, targets in
                     plan.verdict(onList: targets.lists.first { $0.folderID == folderID })
                 },
@@ -127,6 +130,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 identity: .createCurrentFolder(tabID),
                 insertion: nil,
                 splitInsertion: nil,
+                landingZone: nil,
                 resolveVerdict: { _, targets in
                     targets.folderAroundTabIDs.contains(tabID) ? .allowed : .unavailable
                 },
@@ -148,6 +152,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 identity: .space(assignment),
                 insertion: nil,
                 splitInsertion: nil,
+                landingZone: .space(assignment),
                 resolveVerdict: { plan, targets in
                     guard targets.spaceIDs.contains(assignment.spaceID) else { return .unavailable }
                     return plan.verdict(onSpace: assignment.spaceID)
@@ -177,6 +182,7 @@ struct BrowserSidebarReorderTarget: Equatable, Sendable {
                 identity: .splitInsert(split),
                 insertion: nil,
                 splitInsertion: split,
+                landingZone: nil,
                 resolveVerdict: { _, targets in
                     BrowserSidebarDropVerdict(targets.split.map { $0.refusal })
                 },

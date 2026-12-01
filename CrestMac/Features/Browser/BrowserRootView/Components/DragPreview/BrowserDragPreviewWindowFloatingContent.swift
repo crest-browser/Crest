@@ -27,8 +27,6 @@ struct BrowserDragPreviewWindowFloatingContent: View {
                 favicons: sidebar.favicons,
                 lift: sidebar.lift,
                 reduceMotion: sidebar.reduceMotion,
-                onLandingComplete: presentation.onSidebarLandingComplete,
-                onLandingArrived: presentation.onSidebarLandingArrived,
                 selectedTabID: sidebar.selectedTabID,
                 loadedTabIDs: sidebar.loadedTabIDs
             )

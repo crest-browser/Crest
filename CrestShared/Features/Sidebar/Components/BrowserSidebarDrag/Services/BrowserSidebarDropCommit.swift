@@ -1,5 +1,13 @@
 import Foundation
 
+// MARK: - Types
+
+/// The rows the accepted drop produced in the sidebar.
+struct BrowserSidebarDropReceipt {
+    let assignment: BrowserSpaceRuntimeAssignment
+    let rows: Set<BrowserSidebarReorderItemID>
+}
+
 /// Commits a sidebar drop as the core's drop intent for its target. Which
 /// edit a drop makes, and every rule that refuses it, is the core's, locked
 /// and departing Spaces included: this only names where the lift landed, and
@@ -12,19 +20,18 @@ struct BrowserSidebarDropCommit {
 
     // MARK: - Actions - Committing
 
-    /// Drops `item`, lifted as `plan` holds it, on `target`, and answers
-    /// whether the core took the drop. A refusal is shown in the window's
-    /// selection message instead.
+    /// Drops `item`, lifted as `plan` holds it, on `target`, and resolves the
+    /// accepted rows from the core's updated read model.
     @discardableResult
     func commit(
         _ target: BrowserSidebarReorderTarget, for item: BrowserSidebarReorderItem, plan: BrowserSidebarLiftPlan
-    ) -> Bool {
+    ) -> BrowserSidebarDropReceipt? {
         // The lift names its Space by profile too; a Space replaced under it
         // is not the one it was lifted from.
         let assignment = item.spaceAssignment
         guard let space = browser.spaceModel(assignment.spaceID), space.profileID == assignment.profileID,
             let drop = target.kind.drop(lifting: plan, in: space, from: browser)
-        else { return false }
+        else { return nil }
         let intent = PlaceSidebarLift(
             workspaceID: browser.family.workspaceID, windowID: browser.windowID, spaceID: space.id,
             selection: plan.selection, destination: drop.landing)
@@ -34,7 +41,7 @@ struct BrowserSidebarDropCommit {
             changes = try browser.family.commit(intent, from: browser)
         } catch {
             browser.tabMultiSelection.message = error.placementExplanation
-            return false
+            return nil
         }
         let copies = changes.compactMap(\.tabCopied).filter { $0.workspaceID == browser.family.workspaceID }
         browser.prepareAcceptedCopies(copies, from: sources)
@@ -53,7 +60,35 @@ struct BrowserSidebarDropCommit {
         if plan.selectionRevision == browser.tabMultiSelection.interactionRevision {
             reselect(after: drop, lifted: item, copies: copies)
         }
-        return true
+        let destination = drop.destination ?? space
+        return BrowserSidebarDropReceipt(
+            assignment: BrowserSpaceRuntimeAssignment(space: destination),
+            rows: landedRows(for: item, drop: drop, in: destination, copies: copies)
+        )
+    }
+
+    private func landedRows(
+        for item: BrowserSidebarReorderItem, drop: BrowserSidebarDrop, in space: SpaceModel,
+        copies: [TabCopied]
+    ) -> Set<BrowserSidebarReorderItemID> {
+        if case .sidebarTabCentre(let centre) = drop.landing,
+            let folderID = space.shownTab(centre.tabID)?.folderID
+        {
+            return [.folder(folderID)]
+        }
+        let picks = item.rowPicks
+        let roots =
+            item.selection?.rootItems
+            ?? (picks.folderIDs.map(BrowserSelectionItemID.folder) + picks.tabIDs.map(BrowserSelectionItemID.tab))
+        let copied = Dictionary(uniqueKeysWithValues: copies.map { ($0.sourceTabID, $0.copyTabID) })
+        return Set(
+            roots.compactMap { root in
+                if let folderID = root.folderID {
+                    return space.folders.model(folderID).map { _ in .folder(folderID) }
+                }
+                guard let tabID = root.tabID, let tab = space.shownTab(copied[tabID] ?? tabID) else { return nil }
+                return space.shownSplit(containing: tab.id).map(BrowserSidebarReorderItemID.splitGroup) ?? .tab(tab.id)
+            })
     }
 
     /// A lifted selection stays selected where it landed, its copies in place
