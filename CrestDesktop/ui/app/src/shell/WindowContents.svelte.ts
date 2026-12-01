@@ -1,4 +1,13 @@
-import type { PageState, SpaceState, TabState, WindowState } from "@crest/contracts";
+import { untrack } from "svelte";
+
+import {
+    type PageState,
+    type SharedPinSidebar,
+    SharedPinSidebars,
+    type SpaceState,
+    type TabState,
+    type WindowState,
+} from "@crest/contracts";
 
 import type { Session } from "../Session";
 
@@ -12,6 +21,24 @@ export class WindowContents {
 
     private readonly session: Session;
 
+    private readonly workspace = $derived.by(() => this.session.state.workspaces.get(this.session.workspaceId));
+    private readonly listedSpaces = $derived(
+        (this.workspace?.order ?? [])
+            .map((id) => this.workspace?.spaces.get(id))
+            .filter((space): space is SpaceState => !!space),
+    );
+    private sharedPins = $state.raw<
+        ReadonlyMap<string, { readonly ownerId: string; readonly sidebar: SharedPinSidebar }>
+    >(new Map());
+
+    /** The window's Spaces in sidebar order, with the core's shared pin outlines applied. */
+    public readonly spaces = $derived(
+        this.listedSpaces.map((space) => {
+            const pins = this.sharedPins.get(space.id);
+            return pins && pins.ownerId === space.pinOwnerId ? { ...space, ...pins.sidebar } : space;
+        }),
+    );
+
     /** The window as the core keeps it. */
     public readonly window: WindowState | undefined = $derived.by(() =>
         this.session.state.windows.get(this.session.windowId),
@@ -19,9 +46,7 @@ export class WindowContents {
 
     /** The Space the window shows. */
     public readonly space: SpaceState | undefined = $derived.by(() =>
-        this.window
-            ? this.session.state.workspaces.get(this.session.workspaceId)?.spaces.get(this.window.shownSpaceId)
-            : undefined,
+        this.spaces.find((space) => space.id === this.window?.shownSpaceId),
     );
 
     /** The tab the window shows in its Space, or null. */
@@ -52,6 +77,41 @@ export class WindowContents {
 
     public constructor(session: Session) {
         this.session = session;
+        $effect(() => {
+            const spaces = this.listedSpaces;
+            return untrack(() => this.readSharedPins(spaces));
+        });
+    }
+
+    // #endregion
+
+    // #region Actions - Spaces
+
+    private readSharedPins(spaces: readonly SpaceState[]): (() => void) | undefined {
+        const owners = new Map(
+            spaces.flatMap((space) => (space.pinOwnerId ? [[space.id, space.pinOwnerId] as const] : [])),
+        );
+        if (owners.size === 0) {
+            this.sharedPins = new Map();
+            return;
+        }
+        let current = true;
+        const { core, workspaceId } = this.session;
+        void core.query(SharedPinSidebars({ workspaceId })).then(
+            (sidebars) => {
+                if (!current) return;
+                this.sharedPins = new Map(
+                    sidebars.flatMap((sidebar) => {
+                        const ownerId = owners.get(sidebar.id);
+                        return ownerId ? [[sidebar.id, { ownerId, sidebar }]] : [];
+                    }),
+                );
+            },
+            () => undefined,
+        );
+        return () => {
+            current = false;
+        };
     }
 
     // #endregion

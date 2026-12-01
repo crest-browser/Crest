@@ -54,6 +54,7 @@ import { WindowGuide } from "./WindowGuide";
 import { WindowLayers } from "./WindowLayers";
 import { WindowLinkHover } from "./WindowLinkHover.svelte";
 import { WindowPagePictures } from "./WindowPagePictures.svelte";
+import { WindowPagePlacement } from "./WindowPagePlacement.svelte";
 import { WindowPeek } from "./WindowPeek.svelte";
 import { WindowShortcuts } from "./WindowShortcuts.svelte";
 import { WindowSpaceState } from "./WindowSpaceState.svelte";
@@ -145,6 +146,7 @@ export class BrowserWindowModel implements CardHost {
 
     /** Pictures of tabs shown by the window. */
     public readonly pictures: TabPictures;
+    public readonly pagePlacement: WindowPagePlacement;
 
     /** The window frame, sidebar placement and page geometry. */
     public readonly layout: WindowChromeLayout;
@@ -260,6 +262,7 @@ export class BrowserWindowModel implements CardHost {
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
         const processFailures = new WindowProcessFailures(opened);
         const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
+        this.pagePlacement = new WindowPagePlacement(projection);
         const reader = new WindowReaderMode(opened, projection);
         new WindowPrompts(opened, windowQuestions, downloads);
         const commandContext = new WindowCommandContext(

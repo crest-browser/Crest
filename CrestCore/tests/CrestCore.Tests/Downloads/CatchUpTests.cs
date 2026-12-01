@@ -1,3 +1,4 @@
+using CrestCore.Application;
 using CrestCore.Contracts;
 using CrestCore.Domain;
 
@@ -43,5 +44,22 @@ public sealed partial class BrowserContractsTests {
         caught = app.Query(new CatchUp()).Changes;
         Assert.DoesNotContain(caught, change => change is DownloadApprovalAsked);
         Assert.Equal(record.Id, Assert.IsType<DownloadUpdated>(Assert.Single(caught.Skip(5))).Download.Id);
+    }
+
+    [Fact]
+    public void ALateReadModelCatchesUpOnWindowsShowingTheSameTab() {
+        using var app = new CrestApp(new AppConfiguration(null, DevicePlatform.Windows));
+        var fixture = SavedSession();
+        var workspace = Guid.NewGuid();
+        app.Device.AttachPersistent(TestWorkspaces.Session(fixture.Document["session"]!), legacySelection: null, workspace);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var shown = new ShownTab(fixture.Space, fixture.Tab);
+        app.Send(new OpenWindow(first, workspace, Saved: true, null, fixture.Space, [shown], RestoresTabs: true));
+        app.Send(new OpenWindow(second, workspace, Saved: true, null, fixture.Space, [shown], RestoresTabs: true));
+
+        var windows = app.Query(new CatchUp()).Changes.OfType<WindowChanged>().Select(change => change.Window).ToArray();
+        Assert.Equal(new[] { first, second }.Order(), windows.Select(window => window.Id).Order());
+        Assert.All(windows, window => Assert.Contains(shown, window.ShownTabs));
     }
 }

@@ -11975,6 +11975,18 @@ struct ShareableTab: Equatable, Sendable {
     let icon: Data?
 }
 
+struct SharedPinSidebar: Equatable, Sendable, Identifiable {
+    let id: UUID
+    let tabs: [TabState]
+    let sidebar: SidebarOutline
+}
+
+struct SharedPinSidebars: Query, Equatable, Sendable {
+    typealias Answer = [SharedPinSidebar]
+
+    let workspaceID: UUID
+}
+
 struct ShiftedDigit: Equatable, Sendable {
     var symbol: String
     var digit: String

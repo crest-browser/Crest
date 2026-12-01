@@ -223,6 +223,7 @@ export class SidebarLift {
         if (this.pressScope) this.finish(this.gesture, false);
         const source = this.sourceOf(space, item);
         if (!source) return false;
+        if (this.roomy.length) this.makeRoom(null);
         this.clearLanding?.();
         const spaceId = space.id;
         const { currentTarget: element, pointerId } = event;

@@ -276,7 +276,7 @@ export class SiteControlPanelModel {
         }
         this.page = null;
         this.editing = false;
-        void this.focus(this.invoker ? `[data-site-page="${this.invoker}"]` : "");
+        void this.focus(this.invoker ? `[data-site-page="${this.invoker}"]` : "", true);
     }
 
     /** Shows the core's Space destinations beneath the header chip. */
@@ -301,14 +301,14 @@ export class SiteControlPanelModel {
         void this.focus("");
     }
 
-    private async focus(selector: string): Promise<void> {
+    private async focus(selector: string, reveal = false): Promise<void> {
         await tick();
         const element = this.element;
         if (!element) return;
         const target = selector
             ? [...element.querySelectorAll<HTMLElement>(selector)].find((candidate) => !candidate.closest("[inert]"))
             : null;
-        (target ?? element).focus({ preventScroll: true });
+        (target ?? element).focus({ preventScroll: !target || !reveal });
     }
 
     /** Opens the prepared row's menu for as long as that document can receive the choice. */

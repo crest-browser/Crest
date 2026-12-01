@@ -4,7 +4,8 @@ namespace CrestCore.Contracts;
 
 /// What a read model that starts after the app missed: the engines and the
 /// shortcuts they offer as the core last published them, the search catalog,
-/// where each Space's downloads go on this device, every page open now, every profile's downloads, and the questions still
+/// where each Space's downloads go on this device, the open browsing windows,
+/// every page open now, every profile's downloads, and the questions still
 /// waiting on the person. A host whose views share one read model, as the
 /// Mac's do, never asks. One whose windows each keep their own, as the desktop
 /// interface's do, asks once a window's read model has opened its workspace,
@@ -21,10 +22,14 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
         ShortcutsChanged shortcuts;
         SearchCatalog catalog;
         IReadOnlyList<SpaceDownloadPreferences> downloads;
+        Change[] windows;
         lock (app.Device.Gate) {
             shortcuts = app.Device.Shortcuts(Engines.OfferedCommands(engines, app.Device.Platform));
             catalog = app.Device.SearchCatalog;
             downloads = app.Device.Downloads;
+            windows = [.. app.Device.PublishedWindows.Values
+                .Where(window => window.WorkspaceId == app.Device.PersistentWorkspace)
+                .Select(window => (Change)new WindowChanged(window))];
         }
         Change[] pages;
         lock (app.Gate) pages = [
@@ -40,6 +45,7 @@ public sealed record CatchUp(Guid? PrivateWorkspaceId = null) : Query<CaughtUp> 
             shortcuts,
             SearchCatalogChanged.Of(catalog),
             new DownloadPreferencesChanged(downloads),
+            .. windows,
             .. pages,
             .. app.Downloads.Ledger.Items.Select((download, position) => (Change)new DownloadUpdated(download, position)),
             .. app.AskedQuestions.Waiting,
