@@ -7838,6 +7838,22 @@ struct InstalledExtensionsChanged: CoreChange, Equatable, Sendable {
     let extensions: [InstalledExtension]
 }
 
+struct InstalledImportProfile: Equatable, Sendable, Identifiable {
+    let id: String
+    let name: String
+}
+
+struct InstalledImportProfiles: Query, Equatable, Sendable {
+    typealias Answer = [InstalledImportProfile]
+
+    let source: ImportSource
+}
+
+struct InstalledImportSources: Query, Equatable, Sendable {
+    typealias Answer = [ImportSource]
+
+}
+
 struct InteractionState: Equatable, Sendable {
     let state: Data?
 }
@@ -10449,6 +10465,13 @@ struct ReadImport: Query, Equatable, Sendable {
 
     let source: ImportSource
     let profiles: [ImportProfile]
+}
+
+struct ReadInstalledImport: Query, Equatable, Sendable {
+    typealias Answer = ImportedSpaces
+
+    let source: ImportSource
+    let profileID: String
 }
 
 struct ReadPageConsole: PageRequest, Equatable, Sendable {
@@ -24599,7 +24622,7 @@ struct DevicePlatform: Hashable, Sendable {
         tag: 2,
         name: "windows",
         keepsSetupDraft: false,
-        importsBrowsers: false,
+        importsBrowsers: true,
         downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer, DownloadDestination.share],
         primaryDownloadDestination: DownloadDestination.open,
         supportsBlankWindows: true,
@@ -38577,6 +38600,59 @@ struct SetupLabel: Hashable, Sendable {
         name: "unexplained",
         text: LocalizedStringResource("Crest couldn’t complete that. Try again.")
     )
+    static let findBrowsers = SetupLabel(
+        tag: 19,
+        name: "findBrowsers",
+        text: LocalizedStringResource("Look for Other Browsers")
+    )
+    static let noBrowsers = SetupLabel(
+        tag: 20,
+        name: "noBrowsers",
+        text: LocalizedStringResource("Crest couldn’t find another browser. Not every browser can be found.")
+    )
+    static let chooseImportProfile = SetupLabel(
+        tag: 21,
+        name: "chooseImportProfile",
+        text: LocalizedStringResource("Choose a Profile")
+    )
+    static let importNoProfiles = SetupLabel(
+        tag: 22,
+        name: "importNoProfiles",
+        text: LocalizedStringResource("Crest could not read %@ data there.")
+    )
+    static let importReading = SetupLabel(tag: 23, name: "importReading", text: LocalizedStringResource("Reading…"))
+    static let importApplying = SetupLabel(tag: 24, name: "importApplying", text: LocalizedStringResource("Importing…"))
+    static let importRetry = SetupLabel(tag: 25, name: "importRetry", text: LocalizedStringResource("Try Again"))
+    static let importNewSpace = SetupLabel(
+        tag: 26,
+        name: "importNewSpace",
+        text: LocalizedStringResource("New Space · %lld tabs")
+    )
+    static let importJoinsSpace = SetupLabel(
+        tag: 27,
+        name: "importJoinsSpace",
+        text: LocalizedStringResource("Joins your %@ · %lld tabs")
+    )
+    static let importSubSpace = SetupLabel(
+        tag: 28,
+        name: "importSubSpace",
+        text: LocalizedStringResource("Sub-Space of %@ · %lld tabs")
+    )
+    static let importReady = SetupLabel(tag: 29, name: "importReady", text: LocalizedStringResource("%@ · %@"))
+    static let importFinished = SetupLabel(
+        tag: 30,
+        name: "importFinished",
+        text: LocalizedStringResource("Imported %@ and %@.")
+    )
+    static let importOneSpace = SetupLabel(tag: 31, name: "importOneSpace", text: LocalizedStringResource("%lld Space"))
+    static let importSpaces = SetupLabel(tag: 32, name: "importSpaces", text: LocalizedStringResource("%lld Spaces"))
+    static let importOneTab = SetupLabel(tag: 33, name: "importOneTab", text: LocalizedStringResource("%lld tab"))
+    static let importTabs = SetupLabel(tag: 34, name: "importTabs", text: LocalizedStringResource("%lld tabs"))
+    static let importNoSpaceRoom = SetupLabel(
+        tag: 35,
+        name: "importNoSpaceRoom",
+        text: LocalizedStringResource("There’s no room for another Space.")
+    )
 
     static let all: [SetupLabel] = [
         welcomeTitle,
@@ -38597,7 +38673,24 @@ struct SetupLabel: Hashable, Sendable {
         subSpacesExplained,
         newSpace,
         searchWith,
-        unexplained
+        unexplained,
+        findBrowsers,
+        noBrowsers,
+        chooseImportProfile,
+        importNoProfiles,
+        importReading,
+        importApplying,
+        importRetry,
+        importNewSpace,
+        importJoinsSpace,
+        importSubSpace,
+        importReady,
+        importFinished,
+        importOneSpace,
+        importSpaces,
+        importOneTab,
+        importTabs,
+        importNoSpaceRoom
     ]
 
     static func named(_ name: String?) -> SetupLabel? {

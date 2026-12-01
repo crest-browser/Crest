@@ -26,6 +26,9 @@ internal sealed class SetupRules {
     /// The core's own rule, which no platform reads.
     internal bool SupportsManualEntry { get; }
 
+    /// Whether the core finds installed sources in the device's application data folders.
+    internal bool UsesInstalledImportFolders { get; }
+
     #endregion
 
     #region Constructors
@@ -35,11 +38,13 @@ internal sealed class SetupRules {
         bool holdsFirstWindow,
         bool showsOverWindow,
         bool showcaseOpensStartPage,
-        bool supportsManualEntry) {
+        bool supportsManualEntry,
+        bool usesInstalledImportFolders) {
         HoldsFirstWindow = holdsFirstWindow;
         ShowsOverWindow = showsOverWindow;
         ShowcaseOpensStartPage = showcaseOpensStartPage;
         SupportsManualEntry = supportsManualEntry;
+        UsesInstalledImportFolders = usesInstalledImportFolders;
     }
 
     #endregion

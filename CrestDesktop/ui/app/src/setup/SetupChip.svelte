@@ -43,6 +43,7 @@
         aria-label={chip.step.title}
         aria-current={open ? "step" : undefined}
         data-testid="setup-step-{chip.step.name}"
+        disabled={model.holdsWalk}
         style:--chip-color="rgb({paper})"
         style:--chip-tilt="{tilt}deg"
         style:--chip-feedback={feedback.transition("transform")}

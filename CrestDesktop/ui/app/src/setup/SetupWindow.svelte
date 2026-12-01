@@ -40,7 +40,7 @@
     const menus = untrack(() => new CoreMenuPresenter(session, new SetupCommandContext(session), menuLayer));
     const pages = untrack(() => new SetupPages(session, model, menus));
     // svelte-ignore state_referenced_locally
-    const previewSpaces = new SetupPreviewSpaces(session);
+    const previewSpaces = new SetupPreviewSpaces(session, model.importing);
 
     const { keepOnSheet, previewInset } = SetupWindowModel;
     const flow = $derived(model.flow);
@@ -170,7 +170,7 @@
                                     type="button"
                                     class="setup-button secondary"
                                     data-testid={footerLeading.accessibilityIdentifier}
-                                    disabled={model.finishing || (!landing && leading?.isEnabled === false)}
+                                    disabled={model.holdsWalk || (!landing && leading?.isEnabled === false)}
                                     onclick={!landing && leading ? () => model.press(leading) : undefined}
                                 >
                                     {#if footerLeading.symbol}
@@ -180,7 +180,12 @@
                                 </button>
                             {/if}
                             {#if model.finishing && !model.isTakingOver}
-                                <span class="setup-progress" role="progressbar" aria-label={SetupLabel.starting.text}
+                                <span
+                                    class="setup-progress"
+                                    role="progressbar"
+                                    aria-label={model.importing.applying
+                                        ? SetupLabel.importApplying.text
+                                        : SetupLabel.starting.text}
                                 ></span>
                             {/if}
                             <span class="setup-footer-space"></span>
@@ -188,7 +193,7 @@
                                 type="button"
                                 class="setup-button primary"
                                 data-testid={landing ? undefined : forward.button.accessibilityIdentifier}
-                                disabled={model.finishing || !forward.isEnabled}
+                                disabled={model.holdsWalk || !forward.isEnabled}
                                 onclick={() => model.press(forward)}
                             >
                                 {forward.button.title}

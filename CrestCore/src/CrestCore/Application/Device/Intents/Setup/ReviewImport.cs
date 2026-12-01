@@ -31,10 +31,11 @@ public sealed record ReviewImport(ImportSource Source, IReadOnlyList<SpaceState>
         foreach (var space in Spaces)
             SplitMember.RequireWellFormed([.. space.Tabs.Select(tab =>
                 new SplitMember(tab.SplitGroupId, tab.Placement, tab.FolderId))]);
+        var passwords = device.Platform.SupportsAutofill ? Passwords : [];
         return flow with {
             Phase = SetupPhase.Reviewing,
-            Review = SetupImportReview.Started(Source, Spaces, Source.PasswordCounts(Passwords, Spaces),
-                Source.PasswordCounts([.. Passwords.Where(password => !password.IsSecure)], Spaces),
+            Review = SetupImportReview.Started(Source, Spaces, Source.PasswordCounts(passwords, Spaces),
+                Source.PasswordCounts([.. passwords.Where(password => !password.IsSecure)], Spaces),
                 Extensions ?? [], LeftOut ?? [], session, flow.Look) with { BrowserTitle = Title },
             Failure = null
         };

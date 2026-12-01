@@ -65,6 +65,22 @@
                         </button>
                     </span>
                 {/each}
+                {#each walk.importing.incoming as space (space.source.id)}
+                    <button
+                        type="button"
+                        class="setup-row setup-space-row"
+                        onclick={() => void walk.importing.openSpace(space)}
+                    >
+                        <SpaceIdentityIcon
+                            symbol={space.customization.symbol}
+                            branding={space.customization.branding}
+                            paint={space.source.settings.paint}
+                            size={26}
+                        />
+                        <span class="setup-space-name">{space.shownName}</span>
+                        <SymbolIcon name="chevron.forward" size={11} strokeWidth={2.5} class="setup-disclosure" />
+                    </button>
+                {/each}
             </div>
             <p class="settings-footer">
                 {SetupLabel.subSpacesExplained.text}

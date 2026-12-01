@@ -71,7 +71,8 @@ public sealed class DevicePlatform {
             holdsFirstWindow: true,
             showsOverWindow: false,
             showcaseOpensStartPage: false,
-            supportsManualEntry: true),
+            supportsManualEntry: true,
+            usesInstalledImportFolders: false),
         prompts: new PromptRules(
             refusesStrandedPagePrompts: false,
             answersOnlyThroughWindows: false,
@@ -207,7 +208,8 @@ public sealed class DevicePlatform {
             holdsFirstWindow: false,
             showsOverWindow: false,
             showcaseOpensStartPage: true,
-            supportsManualEntry: false),
+            supportsManualEntry: false,
+            usesInstalledImportFolders: false),
         prompts: new PromptRules(
             refusesStrandedPagePrompts: false,
             answersOnlyThroughWindows: false,
@@ -285,7 +287,7 @@ public sealed class DevicePlatform {
     /// profiles is the Mac's alone so far, and no agent uses it.
     public static readonly DevicePlatform Windows = new(name: "windows", warningReleaseLimit: _ => 1,
         criticalReleaseLimit: eligible => Math.Max(1, (eligible + 1) / 2), keepsSetupDraft: false,
-        importsBrowsers: false,
+        importsBrowsers: true,
         sharesPagesAcrossWindows: true,
         forcesSetup: environment => environment.ForcesOnboardingWelcome || environment.ForcesDesktopSetup,
         offersAgents: false, filterConditions: [],
@@ -341,7 +343,8 @@ public sealed class DevicePlatform {
             holdsFirstWindow: true,
             showsOverWindow: true,
             showcaseOpensStartPage: false,
-            supportsManualEntry: true),
+            supportsManualEntry: true,
+            usesInstalledImportFolders: true),
         prompts: new PromptRules(
             refusesStrandedPagePrompts: true,
             answersOnlyThroughWindows: true,

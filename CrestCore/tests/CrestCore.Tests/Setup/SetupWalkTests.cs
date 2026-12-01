@@ -12,19 +12,22 @@ public sealed partial class BrowserContractsTests {
     #region Actions - Setup Walk
 
     [Fact]
-    public void WindowsWalksYourSpaceSpacesAndMakeItHome() {
+    public void WindowsOffersBringTabsBeforeSettingUpSpacesByHand() {
         var session = SavedSession().Document["session"]!;
         using var device = new TestDevice(session, platform: DevicePlatform.Windows);
         var firstSpaceId = device.Authority.Current.Spaces[0].Id;
 
         var welcome = Flowing(device.Send(new StartSetup(device.Workspace, SetupEntry.FirstRun)));
         Assert.Equal(new SetupWelcomePlace(), welcome.Place);
-        Assert.Equal(SetupWalkStep.YourSpace, welcome.Walk.Opening);
-        Assert.Equal([SetupWalkStep.YourSpace, SetupWalkStep.Spaces, SetupWalkStep.Home],
+        Assert.Equal(SetupWalkStep.Bring, welcome.Walk.Opening);
+        Assert.Equal([SetupWalkStep.Bring, SetupWalkStep.YourSpace, SetupWalkStep.Spaces, SetupWalkStep.Home],
             welcome.Walk.Chips.Select(chip => chip.Step));
         Assert.Null(welcome.Walk.Leading);
 
-        var yourSpace = Flowing(device.Send(Assert.IsType<SetupGoMove>(welcome.Walk.Forward.Move).Show));
+        var bring = Flowing(device.Send(Assert.IsType<SetupGoMove>(welcome.Walk.Forward.Move).Show));
+        Assert.Equal(new SetupStepPlace(SetupWalkStep.Bring), bring.Place);
+
+        var yourSpace = Flowing(device.Send(Assert.IsType<SetupGoMove>(bring.Walk.Forward.Move).Show));
         Assert.Equal(new SetupStepPlace(SetupWalkStep.YourSpace), yourSpace.Place);
         Assert.False(yourSpace.CameBack);
         Assert.Equal(firstSpaceId, yourSpace.Walk.EditedSpaceId);
@@ -70,6 +73,19 @@ public sealed partial class BrowserContractsTests {
         Assert.True(bring.CameBack);
         Assert.DoesNotContain(bring.Walk.Chips, chip => chip.Step == SetupWalkStep.YourSpace);
         Assert.Equal(spaces.Place, Flowing(device.Send(Assert.IsType<SetupGoMove>(bring.Walk.Forward.Move).Show)).Place);
+    }
+
+    [Fact]
+    public void ImportReviewLeavesOutPasswordsWhenTheDeviceDoesNotSupportAutofill() {
+        using var device = new TestDevice(SavedSession().Document["session"]!, platform: DevicePlatform.Windows);
+        device.Send(new StartSetup(device.Workspace, SetupEntry.ImportBrowser));
+        device.Send(new OfferImportSources([ImportSource.Chrome]));
+        device.Send(new ToggleImportSource(ImportSource.Chrome));
+        device.Send(new ContinueImport());
+        var reviewed = Flowing(device.Send(new ReviewImport(ImportSource.Chrome,
+            ReadSpaces(ImportedSpace("Fixture", ImportedTab("https://fixture.example/"))), [new("Fixture", "fixture.example")])));
+
+        Assert.Equal(0, Assert.IsType<SetupImportReview>(reviewed.Review).IncludedPasswordCount);
     }
 
     [Fact]

@@ -16,7 +16,9 @@ import { brand } from "@crest/design";
 
 import type { Session } from "../Session";
 import type { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
+import BringPage from "./pages/BringPage.svelte";
 import HomePage from "./pages/HomePage.svelte";
+import ImportReviewPage from "./pages/ImportReviewPage.svelte";
 import SpacePage from "./pages/SpacePage.svelte";
 import SpacesPage from "./pages/SpacesPage.svelte";
 import type { SetupWindowModel } from "./SetupWindowModel.svelte";
@@ -99,18 +101,21 @@ export class SetupPages implements SetupPlaceVisitor<SetupPage>, SetupWalkStepVi
         });
     }
 
-    /** Reports a browser's Spaces page, which Windows cannot show. */
-    public setupSourcePlace(_place: SetupSourcePlace): never {
-        throw new Error("The core offered SetupSourcePlace on Windows.");
+    /** Draws the Spaces of the reviewed browser. */
+    public setupSourcePlace(place: SetupSourcePlace): SetupPage {
+        return this.page(place.source.name, ImportReviewPage, { model: this.walk.importing });
     }
 
     // #endregion
 
     // #region Actions - Steps
 
-    /** Reports the Bring step, which Windows cannot show. */
-    public bring(): never {
-        throw new Error("The core offered SetupWalkStep.bring on Windows.");
+    /** Pairs the installed browsers page with its chip's paper. */
+    public bring(): SetupPageStep {
+        return {
+            page: this.page(SetupWalkStep.bring.name, BringPage, { model: this.walk.importing }),
+            paper: brand.sky,
+        };
     }
 
     /** Pairs the first draft Space's page with its chip's paper. */

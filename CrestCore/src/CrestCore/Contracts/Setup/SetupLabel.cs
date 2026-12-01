@@ -79,9 +79,31 @@ public sealed class SetupLabel {
     /// words of its own, as the Mac's `Rejection.unexplained` says it.
     public static readonly SetupLabel Unexplained = new(name: "unexplained", text: "Crest couldn’t complete that. Try again.");
 
+    public static readonly SetupLabel FindBrowsers = new(name: "findBrowsers", text: "Look for Other Browsers");
+    public static readonly SetupLabel NoBrowsers = new(name: "noBrowsers",
+        text: "Crest couldn’t find another browser. Not every browser can be found.");
+    public static readonly SetupLabel ChooseImportProfile = new(name: "chooseImportProfile", text: "Choose a Profile");
+    public static readonly SetupLabel ImportNoProfiles = new(name: "importNoProfiles", text: "Crest could not read %@ data there.");
+    public static readonly SetupLabel ImportReading = new(name: "importReading", text: "Reading…");
+    public static readonly SetupLabel ImportApplying = new(name: "importApplying", text: "Importing…");
+    public static readonly SetupLabel ImportRetry = new(name: "importRetry", text: "Try Again");
+    public static readonly SetupLabel ImportNewSpace = new(name: "importNewSpace", text: "New Space · %lld tabs");
+    public static readonly SetupLabel ImportJoinsSpace = new(name: "importJoinsSpace", text: "Joins your %@ · %lld tabs");
+    public static readonly SetupLabel ImportSubSpace = new(name: "importSubSpace", text: "Sub-Space of %@ · %lld tabs");
+    public static readonly SetupLabel ImportReady = new(name: "importReady", text: "%@ · %@");
+    public static readonly SetupLabel ImportFinished = new(name: "importFinished", text: "Imported %@ and %@.");
+    public static readonly SetupLabel ImportOneSpace = new(name: "importOneSpace", text: "%lld Space");
+    public static readonly SetupLabel ImportSpaces = new(name: "importSpaces", text: "%lld Spaces");
+    public static readonly SetupLabel ImportOneTab = new(name: "importOneTab", text: "%lld tab");
+    public static readonly SetupLabel ImportTabs = new(name: "importTabs", text: "%lld tabs");
+    public static readonly SetupLabel ImportNoSpaceRoom = new(name: "importNoSpaceRoom", text: "There’s no room for another Space.");
+
     public static IReadOnlyList<SetupLabel> All { get; } = [WelcomeTitle, WindowTitle, Steps, Starting, Preview,
         PreviewSpaceActions, PreviewHideSidebar, NoSpaceToEdit, UntitledSpace, SpaceName, SpaceColors, SpaceIcon,
-        AddSubSpace, AddSubSpaceTo, SubSpaceRow, SubSpacesExplained, NewSpace, SearchWith, Unexplained];
+        AddSubSpace, AddSubSpaceTo, SubSpaceRow, SubSpacesExplained, NewSpace, SearchWith, Unexplained,
+        FindBrowsers, NoBrowsers, ChooseImportProfile, ImportNoProfiles, ImportReading, ImportApplying, ImportRetry, ImportNewSpace,
+        ImportJoinsSpace, ImportSubSpace, ImportReady, ImportFinished, ImportOneSpace, ImportSpaces, ImportOneTab, ImportTabs,
+        ImportNoSpaceRoom];
 
     #endregion
 
@@ -90,7 +112,7 @@ public sealed class SetupLabel {
     public string Name { get; }
 
     /// The English words, which are also their catalog key.
-    [Localized]
+    [Localized(AllowsFormat = true)]
     public string Text { get; }
 
     #endregion

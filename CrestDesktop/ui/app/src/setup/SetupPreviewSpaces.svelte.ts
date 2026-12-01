@@ -1,8 +1,15 @@
 import { untrack } from "svelte";
 
-import { ApplyManualSetup, ImportPreview, type SetupDraft, type SpaceState } from "@crest/contracts";
+import {
+    ApplyManualSetup,
+    ImportPreview,
+    ImportReviewedSpaces,
+    type SetupDraft,
+    type SpaceState,
+} from "@crest/contracts";
 
 import type { Session } from "../Session";
+import type { SetupImportModel } from "./SetupImportModel.svelte";
 
 /**
  * The Spaces Setup will make, as the core would open them once it applies
@@ -21,9 +28,11 @@ export class SetupPreviewSpaces {
     // #region Variables
 
     private readonly session: Session;
+    private readonly importing: SetupImportModel;
     private readonly draft: SetupDraft | null;
     private last: number;
     private timer: number | null;
+    private request = 0;
 
     /** The Spaces, as the core last answered them. */
     public current: readonly SpaceState[];
@@ -33,14 +42,16 @@ export class SetupPreviewSpaces {
     // #region Constructors
 
     /** Follows `session`'s Setup draft. */
-    public constructor(session: Session) {
+    public constructor(session: Session, importing: SetupImportModel) {
         this.session = session;
+        this.importing = importing;
         this.draft = $derived.by(() => (session.coreVersion, session.core.state.setupDraft));
         this.last = 0;
         this.timer = null;
         this.current = $state.raw<readonly SpaceState[]>([]);
         $effect(() => {
-            if (this.draft) untrack(() => this.changed());
+            const review = this.importing.review;
+            if (this.draft || review) untrack(() => this.changed());
         });
         $effect(() => () => this.stop());
     }
@@ -61,24 +72,21 @@ export class SetupPreviewSpaces {
         const { session } = this;
         this.timer = null;
         this.last = performance.now();
+        const request = ++this.request;
+        const scope = { workspaceId: session.workspaceId, windowId: session.windowId };
+        const importing = this.importing.review?.hasIncludedSpaces === true;
         session.core
-            .query(
-                ImportPreview({
-                    import: ApplyManualSetup({
-                        workspaceId: session.workspaceId,
-                        windowId: session.windowId,
-                    }),
-                }),
-            )
+            .query(ImportPreview({ import: importing ? ImportReviewedSpaces(scope) : ApplyManualSetup(scope) }))
             .then(
                 (preview) => {
-                    this.current = preview.session.spaces;
+                    if (request === this.request) this.current = preview.session.spaces;
                 },
                 () => undefined,
             );
     }
 
     private stop(): void {
+        this.request++;
         if (this.timer !== null) clearTimeout(this.timer);
     }
 

@@ -28,7 +28,9 @@ import { Timed } from "../animation/Timed";
 import { KeyboardKey } from "../core/KeyboardKey";
 import type { Session } from "../Session";
 import { SurfaceFocus } from "../shell/SurfaceFocus";
+import { WindowNotices } from "../WindowNotices";
 import { SetupHandOver } from "./SetupHandOver";
+import { SetupImportModel } from "./SetupImportModel.svelte";
 import type { SetupLauncher } from "./SetupLauncher.svelte";
 import { SetupRefusal } from "./SetupRefusal";
 
@@ -53,6 +55,9 @@ export class SetupWindowModel implements SetupMovePerformer {
     private takingOver = $state(false);
     private active = true;
     private handOverFrame = 0;
+    private result: string | null = null;
+    public readonly importing: SetupImportModel;
+    public readonly holdsWalk = $derived.by(() => this.finishing || this.importing.working || this.importing.searching);
 
     /** The root that takes the keyboard and fades into the browser window. */
     public root = $state<HTMLDivElement>();
@@ -99,8 +104,12 @@ export class SetupWindowModel implements SetupMovePerformer {
     public readonly firstSpaceId = $derived(this.draft?.spaces[0]?.spaceId ?? null);
 
     /** The Space being edited, or the last edited Space kept in view on steps that edit none. */
-    public readonly shownSpaceId = $derived(
-        this.flow?.walk.editedSpaceId ?? this.lastEditedSpaceId ?? this.firstSpaceId,
+    public readonly shownSpaceId = $derived.by(
+        () =>
+            this.flow?.walk.editedSpaceId ??
+            this.importing.previewSpaceId ??
+            this.lastEditedSpaceId ??
+            this.firstSpaceId,
     );
 
     /** The look of the preview's Space, which colors the paper room. */
@@ -122,6 +131,7 @@ export class SetupWindowModel implements SetupMovePerformer {
         this.session = session;
         this.launcher = launcher;
         this.handOver = new SetupHandOver(session, launcher);
+        this.importing = new SetupImportModel(session);
         const held = launcher.shown?.held;
         void this.send(StartSetup({ workspaceId: session.workspaceId, entry })).then(
             (started) => (this.starting = !started),
@@ -157,7 +167,7 @@ export class SetupWindowModel implements SetupMovePerformer {
             const fade = untrack(() => PoseAnimation.play(root, { opacity: 1 }, { opacity: 0 }, this.handOverMotion));
             void fade.finished.then(
                 () => {
-                    if (this.active) this.launcher.close();
+                    if (this.active) this.completeHandOver();
                 },
                 () => undefined,
             );
@@ -171,17 +181,17 @@ export class SetupWindowModel implements SetupMovePerformer {
 
     /** Presses an offered button when it can be taken. */
     public press(button: SetupOfferedButton): void {
-        if (!this.moving && !this.finishing && button.isEnabled) performSetupMove(button.move, this);
+        if (!this.moving && !this.holdsWalk && button.isEnabled) performSetupMove(button.move, this);
     }
 
     /** Opens the place the core's chip names. */
     public openStep(chip: SetupWalkChip): void {
-        if (!this.moving && !this.finishing) void this.send(chip.open);
+        if (!this.moving && !this.holdsWalk) void this.send(chip.open);
     }
 
     /** Opens a draft Space's page. */
     public openSpace(spaceId: string): void {
-        if (!this.moving && !this.finishing) void this.send(ShowSetupPlace({ place: SetupSpacePlace({ spaceId }) }));
+        if (!this.moving && !this.holdsWalk) void this.send(ShowSetupPlace({ place: SetupSpacePlace({ spaceId }) }));
     }
 
     /** Presses the core's way on, including when Return acts as the default button. */
@@ -197,10 +207,9 @@ export class SetupWindowModel implements SetupMovePerformer {
 
     /** Finishes Setup and fades its paper room after the browser window draws underneath. */
     public setupFinishMove(move: SetupFinishMove): void {
-        const opening = this.handOver.finish(move);
         this.finishing = true;
         this.error = null;
-        void this.takeOver(opening);
+        void this.takeOver(move);
     }
 
     /** Closes Setup when the walk offers to leave. */
@@ -208,9 +217,11 @@ export class SetupWindowModel implements SetupMovePerformer {
         this.launcher.close();
     }
 
-    private async takeOver(opening: Promise<void>): Promise<void> {
+    private async takeOver(move: SetupFinishMove): Promise<void> {
         try {
-            await opening;
+            if (move.importsFirst) this.result = await this.importing.apply();
+            if (!this.active) return;
+            await this.handOver.finish();
             if (!this.active) return;
             this.handOverFrame = requestAnimationFrame(() => {
                 this.handOverFrame = requestAnimationFrame(() => {
@@ -222,6 +233,11 @@ export class SetupWindowModel implements SetupMovePerformer {
             this.error = SetupRefusal.of(failure).message;
             this.finishing = false;
         }
+    }
+
+    private completeHandOver(): void {
+        this.launcher.close();
+        if (this.result) WindowNotices.shared.post({ message: this.result, symbol: "checkmark.circle" });
     }
 
     private async send(intent: Intent): Promise<boolean> {

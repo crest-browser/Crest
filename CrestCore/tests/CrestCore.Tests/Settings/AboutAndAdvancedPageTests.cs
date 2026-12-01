@@ -104,7 +104,8 @@ public sealed partial class BrowserContractsTests {
         var advanced = SettingsPage(device, SettingsDestination.Advanced);
 
         AssertLayout([
-            (SettingsSection.Setup, [SettingsItem.RerunOnboarding, SettingsItem.ReviewAndCustomizeSetup]),
+            (SettingsSection.Setup,
+                [SettingsItem.RerunOnboarding, SettingsItem.ReviewAndCustomizeSetup, SettingsItem.ImportFromAnotherBrowser]),
             (SettingsSection.FeatureFlags, [SettingsItem.FeatureFlags]),
             (SettingsSection.ImportAndExport, [SettingsItem.DataPortability])
         ], advanced);
@@ -118,7 +119,8 @@ public sealed partial class BrowserContractsTests {
         var advanced = SettingsPage(device, SettingsDestination.Advanced);
 
         AssertLayout([
-            (SettingsSection.Setup, [SettingsItem.RerunOnboarding, SettingsItem.ReviewAndCustomizeSetup]),
+            (SettingsSection.Setup,
+                [SettingsItem.RerunOnboarding, SettingsItem.ReviewAndCustomizeSetup, SettingsItem.ImportFromAnotherBrowser]),
             (SettingsSection.ImportAndExport, [SettingsItem.DataPortability])
         ], advanced);
         Assert.DoesNotContain(advanced.Sections, section => section.Section == SettingsSection.FeatureFlags);

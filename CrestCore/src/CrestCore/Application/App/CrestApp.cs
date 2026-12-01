@@ -89,13 +89,13 @@ public sealed partial class CrestApp : IQueryAnswers, IDisposable {
     public CrestApp(AppConfiguration configuration) : this(configuration, new SystemClock(), new SystemIdSource()) { }
 
     /// A core that reads the time from `clock` and draws new identities from `ids`.
-    internal CrestApp(AppConfiguration configuration, IClock clock, IIdSource ids) {
+    internal CrestApp(AppConfiguration configuration, IClock clock, IIdSource ids, InstalledImportFolders? installedImports = null) {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(clock);
         ArgumentNullException.ThrowIfNull(ids);
         this.clock = clock;
         this.ids = ids;
-        portability = new(configuration.ImportNames, clock, ids);
+        portability = new(configuration.ImportNames, clock, ids, installedImports ?? InstalledImportFolders.For(configuration));
         dataDeletions = new(engines, ids, clock);
         siteDataReads = new(engines, ids);
         // One grant authority for the process: every session the device shows

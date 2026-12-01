@@ -13,28 +13,38 @@ namespace CrestCore.Application;
 internal sealed partial class InstalledBrowser {
     #region Static Variables
 
+    private const Environment.SpecialFolder Local = Environment.SpecialFolder.LocalApplicationData;
+    private const Environment.SpecialFolder Roaming = Environment.SpecialFolder.ApplicationData;
+
     public static readonly InstalledBrowser Arc = new(ImportSource.Arc, ArcProfiles, folder => ChromiumPasswordStores(folder.Child("User Data")),
-        ArcSidebar.Read, bookmarks: null, extensions: true);
-    public static readonly InstalledBrowser Zen = new(ImportSource.Zen, ZenProfiles, _ => [], ZenSessions.Read, bookmarks: null);
+        ArcSidebar.Read, bookmarks: null, extensions: true,
+        windowsLocations: [new(Local, "LocalCache/Local/Arc", "TheBrowserCompany.Arc_*"), new(Local, "Arc")]);
+    public static readonly InstalledBrowser Zen = new(ImportSource.Zen, ZenProfiles, _ => [], ZenSessions.Read, bookmarks: null,
+        windowsLocations: [new(Roaming, "zen/Profiles")]);
     public static readonly InstalledBrowser Chrome = new(ImportSource.Chrome, ChromiumProfiles, ChromiumPasswordStores,
         (contents, importedAt) => ChromiumSession.Read(contents, importedAt), ChromeBookmarks.Read, extensions: true,
-        sessionFiles: ChromiumSessionFiles, bookmarkFiles: ChromiumBookmarkFiles);
+        sessionFiles: ChromiumSessionFiles, bookmarkFiles: ChromiumBookmarkFiles,
+        windowsLocations: [new(Local, "Google/Chrome/User Data")]);
     public static readonly InstalledBrowser Safari = new(ImportSource.Safari, SafariProfiles, _ => [], SafariSession.Read,
         SafariBookmarks.Read);
     public static readonly InstalledBrowser Firefox = new(ImportSource.Firefox, FirefoxProfiles, _ => [], FirefoxSession.Read,
-        bookmarks: null);
-    public static readonly InstalledBrowser ChromeBeta = ChromiumFamily(ImportSource.ChromeBeta);
-    public static readonly InstalledBrowser ChromeDev = ChromiumFamily(ImportSource.ChromeDev);
-    public static readonly InstalledBrowser ChromeCanary = ChromiumFamily(ImportSource.ChromeCanary);
-    public static readonly InstalledBrowser Chromium = ChromiumFamily(ImportSource.Chromium);
-    public static readonly InstalledBrowser Brave = ChromiumFamily(ImportSource.Brave);
-    public static readonly InstalledBrowser Edge = ChromiumFamily(ImportSource.Edge);
-    public static readonly InstalledBrowser Vivaldi = ChromiumFamily(ImportSource.Vivaldi, ChromiumSessionDialect.Vivaldi);
-    public static readonly InstalledBrowser Opera = ChromiumFamily(ImportSource.Opera);
-    public static readonly InstalledBrowser Dia = ChromiumFamily(ImportSource.Dia);
-    public static readonly InstalledBrowser Comet = ChromiumFamily(ImportSource.Comet);
-    public static readonly InstalledBrowser Aside = ChromiumFamily(ImportSource.Aside);
-    public static readonly InstalledBrowser EgoLite = ChromiumFamily(ImportSource.EgoLite);
+        bookmarks: null, windowsLocations: [new(Roaming, "Mozilla/Firefox/Profiles"),
+            new(Local, "LocalCache/Roaming/Mozilla/Firefox/Profiles", "Mozilla.Firefox_*")]);
+    public static readonly InstalledBrowser ChromeBeta = ChromiumFamily(ImportSource.ChromeBeta, [new(Local, "Google/Chrome Beta/User Data")]);
+    public static readonly InstalledBrowser ChromeDev = ChromiumFamily(ImportSource.ChromeDev, [new(Local, "Google/Chrome Dev/User Data")]);
+    public static readonly InstalledBrowser ChromeCanary = ChromiumFamily(ImportSource.ChromeCanary, [new(Local, "Google/Chrome SxS/User Data")]);
+    public static readonly InstalledBrowser Chromium = ChromiumFamily(ImportSource.Chromium, [new(Local, "Chromium/User Data")]);
+    public static readonly InstalledBrowser Brave = ChromiumFamily(ImportSource.Brave, [new(Local, "BraveSoftware/Brave-Browser/User Data")]);
+    public static readonly InstalledBrowser Edge = ChromiumFamily(ImportSource.Edge, [new(Local, "Microsoft/Edge/User Data")]);
+    public static readonly InstalledBrowser Vivaldi = ChromiumFamily(ImportSource.Vivaldi, [new(Local, "Vivaldi/User Data")],
+        ChromiumSessionDialect.Vivaldi);
+    public static readonly InstalledBrowser Opera = ChromiumFamily(ImportSource.Opera, [new(Roaming, "Opera Software/Opera Stable")]);
+    public static readonly InstalledBrowser Dia = ChromiumFamily(ImportSource.Dia,
+        [new(Local, "LocalCache/Local/Dia/User Data", "TheBrowserCompany.Dia_*"), new(Local, "Dia/User Data")]);
+    public static readonly InstalledBrowser Comet = ChromiumFamily(ImportSource.Comet,
+        [new(Local, "Perplexity/Comet/User Data"), new(Local, "Comet/User Data")]);
+    public static readonly InstalledBrowser Aside = ChromiumFamily(ImportSource.Aside, [new(Local, "Aside/User Data")]);
+    public static readonly InstalledBrowser EgoLite = ChromiumFamily(ImportSource.EgoLite, [new(Local, "Citro Labs/ego lite/User Data")]);
     /// A browser Crest does not list, whose passwords it cannot open.
     public static readonly InstalledBrowser OtherChromium = new(ImportSource.OtherChromium, ChromiumProfiles, _ => [],
         (contents, importedAt) => ChromiumSession.Read(contents, importedAt), ChromeBookmarks.Read, extensions: true,
@@ -85,14 +95,16 @@ internal sealed partial class InstalledBrowser {
 
     public ImportSource Source { get; }
 
+    internal IReadOnlyList<InstalledImportLocation> WindowsLocations { get; }
+
     private readonly Func<ImportFolder, IReadOnlyList<ImportProfile>> profiles;
     private readonly Func<ImportFolder, IReadOnlyList<ImportPasswordStore>> passwordStores;
     private readonly SessionReader sessions;
     private readonly BookmarkReader? bookmarks;
     /// The session files a read tries for a profile's session, that one first,
     /// and the bookmark files it reads together for a profile's bookmarks.
-    private readonly Func<string, IReadOnlyList<string>> sessionFiles;
-    private readonly Func<string, IReadOnlyList<string>> bookmarkFiles;
+    private readonly Func<ImportFolder, string, IReadOnlyList<string>> sessionFiles;
+    private readonly Func<ImportFolder, string, IReadOnlyList<string>> bookmarkFiles;
     private readonly bool offersExtensions;
 
     #endregion
@@ -101,16 +113,18 @@ internal sealed partial class InstalledBrowser {
 
     private InstalledBrowser(ImportSource source, Func<ImportFolder, IReadOnlyList<ImportProfile>> profiles,
         Func<ImportFolder, IReadOnlyList<ImportPasswordStore>> passwordStores, SessionReader sessions, BookmarkReader? bookmarks,
-        bool extensions = false, Func<string, IReadOnlyList<string>>? sessionFiles = null,
-        Func<string, IReadOnlyList<string>>? bookmarkFiles = null) {
+        bool extensions = false, Func<ImportFolder, string, IReadOnlyList<string>>? sessionFiles = null,
+        Func<ImportFolder, string, IReadOnlyList<string>>? bookmarkFiles = null,
+        IReadOnlyList<InstalledImportLocation>? windowsLocations = null) {
         Source = source;
         offersExtensions = extensions;
         this.profiles = profiles;
         this.passwordStores = passwordStores;
         this.sessions = sessions;
         this.bookmarks = bookmarks;
-        this.sessionFiles = sessionFiles ?? (path => [path]);
-        this.bookmarkFiles = bookmarkFiles ?? (path => [path]);
+        this.sessionFiles = sessionFiles ?? ((_, path) => [path]);
+        this.bookmarkFiles = bookmarkFiles ?? ((_, path) => [path]);
+        WindowsLocations = windowsLocations ?? [];
     }
 
     #endregion
@@ -121,9 +135,11 @@ internal sealed partial class InstalledBrowser {
 
     /// A browser built on Chromium that keeps Chrome's layout, read as Chrome
     /// is, its session numbered as `dialect` numbers it.
-    private static InstalledBrowser ChromiumFamily(ImportSource source, ChromiumSessionDialect? dialect = null) =>
+    private static InstalledBrowser ChromiumFamily(ImportSource source, IReadOnlyList<InstalledImportLocation> windowsLocations,
+        ChromiumSessionDialect? dialect = null) =>
         new(source, ChromiumProfiles, ChromiumPasswordStores, (contents, importedAt) => ChromiumSession.Read(contents, importedAt, dialect),
-            ChromeBookmarks.Read, extensions: true, sessionFiles: ChromiumSessionFiles, bookmarkFiles: ChromiumBookmarkFiles);
+            ChromeBookmarks.Read, extensions: true, sessionFiles: ChromiumSessionFiles, bookmarkFiles: ChromiumBookmarkFiles,
+            windowsLocations: windowsLocations);
 
     #endregion
 
@@ -134,6 +150,9 @@ internal sealed partial class InstalledBrowser {
         var data = new ImportFolder(folder);
         return new(profiles(data), passwordStores(data));
     }
+
+    /// The profiles offered without looking for password stores.
+    internal IReadOnlyList<ImportProfile> FindProfiles(ImportFolder folder) => profiles(folder);
 
     private static IReadOnlyList<ImportProfile> ArcProfiles(ImportFolder folder) =>
         folder.File("StorableSidebar.json") is { } sidebar
@@ -194,7 +213,8 @@ internal sealed partial class InstalledBrowser {
         List<(string Id, string Name, ImportFolder Profile)> found = [];
         if (root.File(ChromiumPreferences) is not null)
             found.Add((root.Name, names.GetValueOrDefault(root.Name) ?? ChromiumDefaultName, root));
-        var directories = names.Keys.Where(key => !key.Contains('/', StringComparison.Ordinal) && key != root.Name)
+        var directories = names.Keys.Where(key => key != root.Name && !key.Contains('/', StringComparison.Ordinal)
+            && (root.Boundary is null || key is not ("." or "..") && key.IndexOfAny(['\\', ':']) < 0))
             .Union(root.Folders().Select(profile => profile.Name).Where(IsChromiumProfile), StringComparer.Ordinal);
         found.AddRange(directories.Order(ChromiumProfileOrder.Instance)
             .Select(directory => (directory, ChromiumProfileName(names, directory), root.Child(directory))));
@@ -225,18 +245,14 @@ internal sealed partial class InstalledBrowser {
 
     /// The Chromium session file at `path`, then the earlier sessions the
     /// browser keeps beside it, the newest first.
-    private static IReadOnlyList<string> ChromiumSessionFiles(string path) {
-        var folder = new ImportFolder(Path.GetDirectoryName(path) ?? path);
-        return [path, .. folder.Recent(name => name == ChromiumCurrentSession || name.StartsWith(ChromiumSessionPrefix, StringComparison.Ordinal))
+    private static IReadOnlyList<string> ChromiumSessionFiles(ImportFolder folder, string path) =>
+        [path, .. folder.Recent(name => name == ChromiumCurrentSession || name.StartsWith(ChromiumSessionPrefix, StringComparison.Ordinal))
             .Where(file => !IsSameFile(file, path))];
-    }
 
     /// The Chromium bookmark file at `path`, then the other a signed-in
     /// profile keeps beside it, where it keeps one.
-    private static IReadOnlyList<string> ChromiumBookmarkFiles(string path) {
-        var folder = new ImportFolder(Path.GetDirectoryName(path) ?? path);
-        return [path, .. ChromiumBookmarkNames.Select(folder.File).OfType<string>().Where(file => !IsSameFile(file, path))];
-    }
+    private static IReadOnlyList<string> ChromiumBookmarkFiles(ImportFolder folder, string path) =>
+        [path, .. ChromiumBookmarkNames.Select(folder.File).OfType<string>().Where(file => !IsSameFile(file, path))];
 
     private static bool IsSameFile(string first, string second) =>
         string.Equals(Path.GetFullPath(first), Path.GetFullPath(second), StringComparison.Ordinal);
@@ -247,7 +263,7 @@ internal sealed partial class InstalledBrowser {
     private static Dictionary<string, string> MozillaProfileNames(ImportFolder folder) {
         Dictionary<string, string> names = new(StringComparer.Ordinal);
         string? root = Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder.Path)));
-        if (root is null || new ImportFolder(root).File(MozillaProfileList) is not { } list) return names;
+        if (root is null || new ImportFolder(root, folder.Boundary).File(MozillaProfileList) is not { } list) return names;
         string text;
         try {
             text = Encoding.UTF8.GetString(ImportFile.Read(list, MaximumProfileListBytes, new FileUnreadable(), new FileUnreadable()));
@@ -295,7 +311,7 @@ internal sealed partial class InstalledBrowser {
     /// The Spaces `profiles` bring, up to the most a workspace holds, and what
     /// they leave out. See `ReadImport`.
     public ImportedSpaces Read(IReadOnlyList<ImportProfile> profiles, ImportSpaceNames names, IIdSource ids,
-        DateTimeOffset now) {
+        DateTimeOffset now, string? boundary = null, bool readsExtensions = true) {
         List<SpaceState> spaces = [];
         List<ImportSpaceExtensions> extensions = [];
         List<ImportLeftOut> leftOut = [];
@@ -305,19 +321,19 @@ internal sealed partial class InstalledBrowser {
                 if (profile.SessionPath is not { } path) continue;
                 IReadOnlyList<SessionDraft> drafts;
                 try {
-                    drafts = Sessions(path, now);
+                    drafts = Sessions(path, now, boundary);
                 } catch (Rejected rejected) {
                     leftOut.Add(new(profile.Name, rejected.Rejection));
                     continue;
                 }
                 var named = SessionDraft.Spaces(drafts, Source, names, ids, now, room, leftOut);
                 spaces.AddRange(named.Select(made => made.Space));
-                AddExtensions(extensions, profile, named.Select(made => (made.Space, made.Draft.Profile)));
+                if (readsExtensions) AddExtensions(extensions, profile, named.Select(made => (made.Space, made.Draft.Profile)), boundary);
             } else if (room == 0) {
                 leftOut.Add(new(profile.Name, new SessionOverLimits()));
-            } else if (ProfileSpace(profile, names, ids, now, leftOut) is { } space) {
+            } else if (ProfileSpace(profile, names, ids, now, leftOut, boundary) is { } space) {
                 spaces.Add(space);
-                AddExtensions(extensions, profile, [(space, null)]);
+                if (readsExtensions) AddExtensions(extensions, profile, [(space, null)], boundary);
             }
         }
         if (spaces.Count == 0) throw new Rejected(leftOut.LastOrDefault()?.Reason ?? new SessionHasNoTabs());
@@ -331,12 +347,12 @@ internal sealed partial class InstalledBrowser {
     /// a profile that brings nothing is left out with what went wrong last,
     /// or else as holding nothing.
     private SpaceState? ProfileSpace(ImportProfile profile, ImportSpaceNames names, IIdSource ids, DateTimeOffset now,
-        List<ImportLeftOut> leftOut) {
+        List<ImportLeftOut> leftOut, string? boundary) {
         List<Rejection> bookmarkProblems = [], sessionProblems = [];
         SpaceState? windows = null;
         if (profile.SessionPath is { } sessionPath) {
             try {
-                windows = SessionDraft.Merged(Sessions(sessionPath, now), Source, names, ids, now, out var problem);
+                windows = SessionDraft.Merged(Sessions(sessionPath, now, boundary), Source, names, ids, now, out var problem);
                 if (problem is not null) sessionProblems.Add(problem);
             } catch (Rejected rejected) {
                 sessionProblems.Add(rejected.Rejection);
@@ -345,7 +361,7 @@ internal sealed partial class InstalledBrowser {
         SpaceState? marks = null;
         if (profile.BookmarksPath is { } bookmarkPath && bookmarks is not null) {
             try {
-                marks = Bookmarks(bookmarkPath, now, bookmarkProblems).Space(Source, ids, now,
+                marks = Bookmarks(bookmarkPath, now, bookmarkProblems, boundary).Space(Source, ids, now,
                     SessionDraft.MaximumTabs - (windows?.Tabs.Count ?? 0), FolderTree.MaximumCount - (windows?.Folders.Count ?? 0), out bool cut);
                 if (cut) bookmarkProblems.Add(new BookmarksOverLimits());
             } catch (Rejected rejected) {
@@ -367,12 +383,12 @@ internal sealed partial class InstalledBrowser {
     /// profile has any. A Space that names a profile of its own reads the one
     /// beside `profile`'s, the way Arc keeps them; each profile is read once.
     private void AddExtensions(List<ImportSpaceExtensions> offers, ImportProfile profile,
-        IEnumerable<(SpaceState Space, string? Profile)> spaces) {
+        IEnumerable<(SpaceState Space, string? Profile)> spaces, string? boundary) {
         if (!offersExtensions || profile.ProfilePath is not { } path) return;
-        var first = new ImportFolder(path);
+        var first = new ImportFolder(path, boundary);
         Dictionary<string, IReadOnlyList<ImportExtension>> read = new(StringComparer.Ordinal);
         foreach (var (space, own) in spaces) {
-            var folder = own is null ? first : new ImportFolder(System.IO.Path.GetDirectoryName(first.Path) ?? first.Path).Child(own);
+            var folder = own is null ? first : new ImportFolder(Path.GetDirectoryName(first.Path) ?? first.Path, boundary).Child(own);
             if (!read.TryGetValue(folder.Path, out var installed)) read[folder.Path] = installed = ChromiumExtensions.Read(folder);
             if (installed.Count > 0) offers.Add(new ImportSpaceExtensions(space.Id, installed));
         }
@@ -382,10 +398,12 @@ internal sealed partial class InstalledBrowser {
     /// cannot be read or holds no tab, those of the newest earlier session the
     /// browser keeps beside it that does. Throws `Rejected` with what was
     /// wrong with the newest file when none can be read.
-    private IReadOnlyList<SessionDraft> Sessions(string path, DateTimeOffset now) {
+    private IReadOnlyList<SessionDraft> Sessions(string path, DateTimeOffset now, string? boundary) {
         Rejection? failure = null;
         IReadOnlyList<SessionDraft>? empty = null;
-        foreach (string file in sessionFiles(path)) {
+        var folder = new ImportFolder(Path.GetDirectoryName(path) ?? path, boundary);
+        if (!folder.Allows(folder.Path)) throw new Rejected(new FileUnreadable());
+        foreach (string file in sessionFiles(folder, path).Where(folder.Allows)) {
             try {
                 var drafts = Session(file, now);
                 if (drafts.Any(draft => draft.Tabs.Count > 0)) return drafts;
@@ -409,9 +427,11 @@ internal sealed partial class InstalledBrowser {
     /// The bookmarks of the file at `path` and of each other file the browser
     /// keeps them in beside it, as one. A file that cannot be read is skipped,
     /// with what was wrong with it in `problems`.
-    private BookmarkDraft Bookmarks(string path, DateTimeOffset now, ICollection<Rejection> problems) {
+    private BookmarkDraft Bookmarks(string path, DateTimeOffset now, ICollection<Rejection> problems, string? boundary) {
         var draft = new BookmarkDraft();
-        foreach (string file in bookmarkFiles(path)) {
+        var folder = new ImportFolder(Path.GetDirectoryName(path) ?? path, boundary);
+        if (!folder.Allows(folder.Path)) throw new Rejected(new FileUnreadable());
+        foreach (string file in bookmarkFiles(folder, path).Where(folder.Allows)) {
             try {
                 var contents = ImportFile.Read(file, BookmarkFile.MaximumBytes, new BookmarksTooLarge(), new FileUnreadable());
                 draft.BeginFile();
