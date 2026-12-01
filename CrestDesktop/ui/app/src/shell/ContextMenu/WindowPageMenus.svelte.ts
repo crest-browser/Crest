@@ -69,6 +69,7 @@ export class WindowPageMenus {
                         pageId: menu.page,
                         linkUrl: menu.params.linkUrl || null,
                         selectionText: menu.params.selectionText || null,
+                        isMainFrame: menu.params.isMainFrame,
                     }),
                 )
                 .catch(() => WindowPageMenus.noRows);

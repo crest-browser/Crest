@@ -11,7 +11,7 @@ namespace CrestCore.Contracts;
 /// New Quick Window. After them: Block Element. The engine's row that opens
 /// the link in a new tab leads the menu wherever the engine put it, on a page
 /// with a tab. A page the core doesn't host gets no rows.
-public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUrl, string? SelectionText)
+public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUrl, string? SelectionText, bool IsMainFrame)
     : Query<PageContentMenuAnswer> {
     #region Actions - Answering
 
@@ -24,8 +24,10 @@ public sealed record PageContentMenu(Guid? WindowId, Guid PageId, string? LinkUr
             .Add(PageContentMenuAction.SearchSelection.Row(subject))
             .Add(PageContentMenuAction.QuickWindow.Row(subject))
             .Build();
-        var trailing = new MenuBuilder().Add(PageContentMenuAction.BlockElement.Row(subject)).Build();
-        return new(leading.Rows, trailing.Rows, subject.HasTab);
+        var trailing = new MenuBuilder();
+        if (IsMainFrame || !subject.Platform.Pages.RequiresMainFrameForElementPicker)
+            trailing.Add(PageContentMenuAction.BlockElement.Row(subject));
+        return new(leading.Rows, trailing.Build().Rows, subject.HasTab);
     }
 
     #endregion

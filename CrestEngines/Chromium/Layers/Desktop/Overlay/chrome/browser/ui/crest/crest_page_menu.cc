@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/crest/crest_engine_binding.h"
 #include "chrome/browser/ui/crest/crest_engine_page.h"
 #include "components/renderer_context_menu/render_view_context_menu_base.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -282,8 +283,9 @@ class PendingMenu : public content::WebContentsObserver {
     size_t row = 0;
     if (base::StringToSizeT(choice, &row) && row < rows_.size()) {
       ui::MenuModel* model = rows_[row].model;
-      const size_t index = rows_[row].index;
-      if (index < model->GetItemCount() && model->IsVisibleAt(index) && model->IsEnabledAt(index) &&
+      size_t index = 0;
+      if (ui::MenuModel::GetModelAndIndexForCommandId(rows_[row].command_id, &model, &index) &&
+          model == rows_[row].model && model->IsVisibleAt(index) && model->IsEnabledAt(index) &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SEPARATOR &&
           model->GetTypeAt(index) != ui::MenuModel::TYPE_SUBMENU) {
         model->ActivatedAt(index, 0);
@@ -301,7 +303,7 @@ class PendingMenu : public content::WebContentsObserver {
  private:
   struct Row {
     raw_ptr<ui::MenuModel> model;
-    size_t index;
+    int command_id;
   };
 
   // How long the menu waits for Chromium's spelling suggestions, and how
@@ -340,7 +342,7 @@ class PendingMenu : public content::WebContentsObserver {
       }
       base::DictValue row;
       row.Set("token", base::NumberToString(rows_.size()));
-      rows_.push_back({model, index});
+      rows_.push_back({model, command_id});
       row.Set("commandId", command_id);
       row.Set("kind", KindName(type));
       if (type != ui::MenuModel::TYPE_SEPARATOR) {
@@ -436,6 +438,7 @@ bool PresentPageMenu(content::WebContents* contents, std::unique_ptr<RenderViewC
   }
   views::View::ConvertPointFromScreen(frame->web_view(), &point);
   base::DictValue described = Describe(params, point);
+  described.Set("isMainFrame", menu->GetRenderFrameHost() == contents->GetPrimaryMainFrame());
 
   static int tokens = 0;
   Showing() = std::make_unique<PendingMenu>(++tokens, contents, std::move(menu), bridge,

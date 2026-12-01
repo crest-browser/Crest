@@ -167,8 +167,12 @@ export class BrowserBoot {
         try {
             return await this.startSession(guests, shell, hello, quick);
         } catch (error) {
-            if (shell && hello && !hello.kind.isInWindowStack) await this.closeTransientFrame(shell, hello);
-            if (shell && error instanceof SessionStartupFailure) shell.onCloseRequested = () => void shell.close();
+            const recovering = error instanceof SessionStartupFailure;
+            if (shell && hello && !hello.kind.isInWindowStack) {
+                const retriesInPlace = recovering && WindowRole.of(hello.kind).workspaceKind.isPrivate;
+                if (!retriesInPlace) await this.closeTransientFrame(shell, hello);
+            }
+            if (shell && recovering) shell.onCloseRequested = () => void shell.close();
             throw error;
         }
     }
@@ -200,7 +204,6 @@ export class BrowserBoot {
         let workspaceKind = WorkspaceKind.practice;
         let launches = false;
         let role = WindowRole.browser;
-        let opens: readonly string[] = [];
         let blank: ShellBlankWindow | null = null;
         let shellWindowId: string;
         if (shell && hello) {
@@ -208,7 +211,6 @@ export class BrowserBoot {
             shellWindowId = windowId;
             role = WindowRole.of(hello.kind);
             launches = role.isInWindowStack && (hello.launch ?? false);
-            opens = hello.opens;
             blank = hello.blank;
             // A Quick Window opens its pages as the browser window it opens beside.
             if (!role.opensCoreWindow) {
@@ -453,7 +455,6 @@ export class BrowserBoot {
             role,
             shellWindowId,
             quick,
-            opens,
             closing: this.closing,
             setup,
             catalogs,

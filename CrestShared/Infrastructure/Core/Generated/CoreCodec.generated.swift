@@ -7,7 +7,7 @@ import Foundation
 enum CoreCodec {
     /// SHA-256 of the canonical contract schema. The core refuses any other.
     static let fingerprint: [UInt8] = [
-        0x89, 0x9b, 0x9c, 0x7d, 0x1b, 0xee, 0x1b, 0x9b, 0xb0, 0x68, 0x70, 0x64, 0x12, 0xda, 0xab, 0x1a, 0x81, 0x6f, 0x11, 0x57, 0xcf, 0x8d, 0x0e, 0xc1, 0x45, 0x38, 0x49, 0x61, 0x03, 0x3c, 0x68, 0xdd
+        0xba, 0x5f, 0x4b, 0x29, 0xc1, 0x70, 0x19, 0x8a, 0x24, 0x9e, 0xca, 0xa6, 0xd2, 0x3d, 0xfe, 0x20, 0x0c, 0x85, 0x4a, 0x29, 0x31, 0xcf, 0xf3, 0x1a, 0x15, 0xd5, 0xfc, 0x61, 0xa3, 0x90, 0xcf, 0x90
     ]
     /// SHA-256 of the engine contract alone, which an engine binding registers with.
     static let engineFingerprint: [UInt8] = [
@@ -22710,7 +22710,8 @@ extension PageContentMenu {
         } else {
             selectionText = nil
         }
-        self.init(windowID: windowID, pageID: pageID, linkURL: linkURL, selectionText: selectionText)
+        let isMainFrame = try reader.readBool()
+        self.init(windowID: windowID, pageID: pageID, linkURL: linkURL, selectionText: selectionText, isMainFrame: isMainFrame)
     }
 
     func encode(into writer: inout WireWriter) {
@@ -22733,6 +22734,7 @@ extension PageContentMenu {
         } else {
             writer.writePresence(false)
         }
+        writer.writeBool(isMainFrame)
     }
 
     func encodeQuery(into writer: inout WireWriter) {

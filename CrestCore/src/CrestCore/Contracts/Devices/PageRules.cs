@@ -43,6 +43,9 @@ internal sealed class PageRules {
     /// Whether finishing a load renews the renderer's automatic recovery budget.
     internal bool RenewsCrashBudgetOnLoadFinish { get; }
 
+    /// Whether an element picker opened from a context menu can reach only the main frame.
+    internal bool RequiresMainFrameForElementPicker { get; }
+
     #endregion
 
     #region Constructors
@@ -56,7 +59,8 @@ internal sealed class PageRules {
         bool startsAtDefaultZoom,
         bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs,
-        bool renewsCrashBudgetOnLoadFinish) {
+        bool renewsCrashBudgetOnLoadFinish,
+        bool requiresMainFrameForElementPicker) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
@@ -65,6 +69,7 @@ internal sealed class PageRules {
         RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
         RenewsCrashBudgetOnLoadFinish = renewsCrashBudgetOnLoadFinish;
+        RequiresMainFrameForElementPicker = requiresMainFrameForElementPicker;
     }
 
     #endregion

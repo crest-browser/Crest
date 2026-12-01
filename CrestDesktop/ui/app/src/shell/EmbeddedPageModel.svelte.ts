@@ -94,12 +94,16 @@ export class EmbeddedPageModel {
         const passive = this.source.passive;
         if (!id || !isLive) return;
         const cached = EmbeddedPageSurfaces.shared.known(id);
-        if (cached) this.embedded = { page: id, content: cached };
+        if (cached && untrack(() => this.currentSurface?.content !== cached)) {
+            this.embedded = { page: id, content: cached };
+        }
         if (passive && cached) return;
         const resolving = new AbortController();
         void EmbeddedPageSurfaces.shared.pageContentId(this.session, id, resolving.signal).then(
             (content) => {
-                if (content && !resolving.signal.aborted) this.embedded = { page: id, content };
+                if (content && !resolving.signal.aborted && this.currentSurface?.content !== content) {
+                    this.embedded = { page: id, content };
+                }
             },
             () => undefined,
         );
