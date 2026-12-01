@@ -85,13 +85,31 @@ export class WindowClosing {
             const { core, workspaceId } = this.session;
             const spaces = core.state.workspaces.get(workspaceId)?.spaces.values() ?? [];
             const profiles = [...spaces].map((space) => space.profileId);
-            void this.endPrivateBrowsing(pages)
+            void this.closeWorkspace(pages)
                 .catch(() => undefined)
                 .finally(() => void this.shell.close({ releasesProfiles: profiles }));
         };
     }
 
-    private async endPrivateBrowsing(pages: readonly string[]): Promise<void> {
+    /** Closing a blank window discards its records and leaves its borrowed profile in use. */
+    public endingBorrowedWorkspace(): void {
+        const { core, workspaceId, closing } = this.session;
+        const stop = core.state.subscribe(() => {
+            if (closing.current || core.state.workspaces.has(workspaceId)) return;
+            stop();
+            closing.current = true;
+            void this.shell.close();
+        });
+        this.shell.onCloseRequested = (_last, _stack, pages): void => {
+            stop();
+            closing.current = true;
+            void this.closeWorkspace(pages)
+                .catch(() => undefined)
+                .finally(() => void this.shell.close());
+        };
+    }
+
+    private async closeWorkspace(pages: readonly string[]): Promise<void> {
         const { core, windowId, workspaceId } = this.session;
         await this.releasePages(pages);
         await core.send(CloseWindow({ windowId }));

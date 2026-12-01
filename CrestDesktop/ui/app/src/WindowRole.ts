@@ -16,6 +16,7 @@ interface WindowRoleTraits {
     readonly opensCoreWindow: boolean;
     /** Whether the core saves the window for the next launch, as it does every browser window inside Crest. */
     readonly savesWindow: boolean;
+    readonly borrowsSpace?: boolean;
     /** Whether the window opens on a Start Page, as the Mac's private window does. */
     readonly startsOnStartPage: boolean;
     /** Has the window hear its close as its role ends it. */
@@ -79,8 +80,24 @@ export class WindowRole {
         hearsOpens: () => (): void => {},
     });
 
+    /** A browser window with a disposable workspace, as the Mac's temporary window. */
+    public static readonly blank = new WindowRole(ShellWindowKind.blank, {
+        workspaceKind: WorkspaceKind.persistent,
+        opensCoreWindow: true,
+        savesWindow: false,
+        borrowsSpace: true,
+        startsOnStartPage: false,
+        hearsClose: (closing) => closing.endingBorrowedWorkspace(),
+        hearsOpens: () => (): void => {},
+    });
+
     /** Every role a desktop window plays. */
-    public static readonly all: readonly WindowRole[] = [WindowRole.browser, WindowRole.private, WindowRole.quick];
+    public static readonly all: readonly WindowRole[] = [
+        WindowRole.browser,
+        WindowRole.private,
+        WindowRole.quick,
+        WindowRole.blank,
+    ];
 
     // #endregion
 
@@ -104,6 +121,11 @@ export class WindowRole {
     /** Whether the core saves the window for the next launch. */
     public get savesWindow(): boolean {
         return this.traits.savesWindow;
+    }
+
+    /** Whether the window opens over a borrowed Space. */
+    public get borrowsSpace(): boolean {
+        return this.traits.borrowsSpace ?? false;
     }
 
     /** Whether the window opens on a Start Page. */

@@ -23336,7 +23336,7 @@ struct DevicePlatform: Hashable, Sendable {
         importsBrowsers: false,
         downloadDestinations: [DownloadDestination.open, DownloadDestination.revealInExplorer],
         primaryDownloadDestination: DownloadDestination.open,
-        supportsBlankWindows: false,
+        supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: false,
         supportsTabSharing: true,

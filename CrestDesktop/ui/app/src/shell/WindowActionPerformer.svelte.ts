@@ -96,7 +96,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
+        this.parts.window.openBlank(action.spaceId);
     }
 
     /** A Quick Window over this window, in the Space the core names or the one the window shows. */

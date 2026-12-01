@@ -7,6 +7,7 @@ import {
     RefreshPageIcon,
 } from "@crest/contracts";
 
+import { HostWindow } from "../shell/HostWindow";
 import { PageDocuments } from "../shell/PageDocuments";
 import { PageZoom } from "../shell/PageZoom";
 import { WindowClipboard } from "../WindowClipboard";
@@ -278,7 +279,7 @@ export class QuickWindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
+        new HostWindow(this.window.session).openBlank(action.spaceId);
     }
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {

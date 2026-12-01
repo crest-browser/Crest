@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "id": "windows-blank-windows",
+      "category": "new",
+      "message": "Open a blank window in your current Space and discard its tabs when you close it.",
+      "platforms": [
+        "windows"
+      ]
+    }
+  ]
+}

@@ -9,6 +9,7 @@ import type { ShellNoticeKind } from "./ShellEngineNoticeKind";
 import type { ShellFetchPurpose } from "./ShellFetchKind";
 import { type ShellInstallReport, ShellInstallResult } from "./ShellInstallResult";
 import type {
+    ShellBlankWindow,
     ShellFetched,
     ShellFileFilter,
     ShellFrame,
@@ -36,6 +37,7 @@ interface HelloPayload {
     readonly kind?: string;
     readonly opens?: readonly string[];
     readonly quick?: string;
+    readonly blank?: ShellBlankWindow;
 }
 
 interface OpenFilesPayload {
@@ -207,6 +209,7 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
             kind: ShellWindowKind.named(payload.kind),
             opens: payload.opens ?? [],
             quick: payload.quick ?? null,
+            blank: payload.blank ?? null,
         };
     }
 
@@ -569,6 +572,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
      * `url` in a new tab when one is given, as the Mac's Open Page in Private
      * Window does.
      */
+    public openBlankWindow(spaceId: string, profileId: string): Promise<CoreReply> {
+        return this.channel.callMany(ShellRequest.window, [ShellWindowCommand.openBlank.name, spaceId, profileId]);
+    }
+
     public openPrivateWindow(url: string | null = null): Promise<CoreReply> {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.openPrivate.name, url ?? "");
     }

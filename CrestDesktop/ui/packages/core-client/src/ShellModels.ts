@@ -41,6 +41,12 @@ export interface ShellFrame {
     readonly active: boolean;
 }
 
+/** The Space and profile a blank window borrows. */
+export interface ShellBlankWindow {
+    readonly spaceId: string;
+    readonly profileId: string;
+}
+
 /** Who the shell says this interface is. */
 export interface ShellHello {
     readonly window: string;
@@ -56,6 +62,7 @@ export interface ShellHello {
     readonly opens: readonly string[];
     /** What a Quick Window shows, as the window that opened it described it (`openQuickWindow`), or null. */
     readonly quick: string | null;
+    readonly blank: ShellBlankWindow | null;
 }
 
 /**

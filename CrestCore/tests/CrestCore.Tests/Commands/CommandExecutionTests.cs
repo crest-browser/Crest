@@ -340,7 +340,8 @@ public sealed partial class BrowserContractsTests {
         // The page and file commands the Windows window performs, as the Mac does.
         IReadOnlyList<ShortcutCommand> builtOnWindows = [
             ShortcutCommand.OpenFile, ShortcutCommand.BlockElement, ShortcutCommand.ExportPDF,
-            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode
+            ShortcutCommand.SaveWebArchive, ShortcutCommand.PrintPage, ShortcutCommand.ShowPageQRCode,
+            ShortcutCommand.NewBlankWindow
         ];
         IReadOnlyList<SiteControlAction> siteActionsBuiltOnWindows = [
             SiteControlAction.BlockElement, SiteControlAction.ExportPDF, SiteControlAction.SaveWebArchive,
@@ -349,8 +350,8 @@ public sealed partial class BrowserContractsTests {
 
         var (windowsApp, window, pageId) = OpenPageOn(DevicePlatform.Windows);
         using (windowsApp) {
-            // Windows does not offer Blank Windows, System Share, or the three unbuilt desktop features.
-            foreach (var command in new[] { ShortcutCommand.NewBlankWindow, ShortcutCommand.SharePage }
+            // Windows still gates System Share and three desktop features.
+            foreach (var command in new[] { ShortcutCommand.SharePage }
                 .Concat(windowsUngatedOnMac)) {
                 Assert.False(command.SupportsPlatform(DevicePlatform.Windows));
                 Assert.Empty(windowsApp.Send(new PerformCommand(command, ContextFor(window, pageId))));

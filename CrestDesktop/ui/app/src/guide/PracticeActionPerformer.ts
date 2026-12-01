@@ -242,9 +242,7 @@ export class PracticeActionPerformer implements PlatformActionPerformer {
         this.neverOffered(action);
     }
 
-    public openBlankWindow(action: Actions.OpenBlankWindow): void {
-        this.neverOffered(action);
-    }
+    public openBlankWindow(_action: Actions.OpenBlankWindow): void {}
 
     public openExtensionSidePanel(action: Actions.OpenExtensionSidePanel): void {
         this.neverOffered(action);

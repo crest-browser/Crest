@@ -3,8 +3,10 @@ import {
     AdoptLegacySession,
     AdoptSetupCompletion,
     type AppConfiguration,
+    BorrowSpace,
     CatchUp,
     type Change,
+    CloseWorkspace,
     DevicePlatform,
     EngineCapability,
     EngineKind,
@@ -32,6 +34,7 @@ import {
     DevSocketTransport,
     type EngineBindingHandler,
     type RegisteredEngine,
+    type ShellBlankWindow,
     ShellTransport,
 } from "@crest/core-client";
 
@@ -161,6 +164,7 @@ export class BrowserBoot {
         let role = WindowRole.browser;
         let quick: QuickWindowRequest | null = null;
         let opens: readonly string[] = [];
+        let blank: ShellBlankWindow | null = null;
         let shellWindowId: string;
         if (shell) {
             const hello = await shell.hello();
@@ -169,6 +173,7 @@ export class BrowserBoot {
             role = WindowRole.of(hello.kind);
             launches = role.isInWindowStack && (hello.launch ?? false);
             opens = hello.opens;
+            blank = hello.blank;
             quick = QuickWindowRequest.read(hello.quick);
             // A Quick Window opens its pages as the browser window it opens beside.
             if (!role.opensCoreWindow) {
@@ -269,7 +274,10 @@ export class BrowserBoot {
         const workspace = new OpenedWorkspace().firstIn(opened);
         if (!workspace) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
         // A Quick Window browses the workspace of the page it came from.
-        const workspaceId = quick?.workspaceId ?? workspace.workspaceId;
+        const workspaceId =
+            blank && shell
+                ? await this.openBorrowedWindow(core, shell, windowId, workspace.workspaceId, blank)
+                : (quick?.workspaceId ?? workspace.workspaceId);
         // Only a session this launch had to create meets first-run Setup: Windows
         // had no Setup before, so a session it already kept counts as set up. The
         // core adopts this once for the device, and keeps what Setup decides after.
@@ -318,7 +326,7 @@ export class BrowserBoot {
             windowId = held.plan.startupWindowId;
             setup.current = held;
         }
-        if (!setup.current && role.opensCoreWindow) {
+        if (!setup.current && role.opensCoreWindow && !role.borrowsSpace) {
             // Crest's own browser windows are saved windows, which the next launch
             // reopens as they were; the private window and a development window
             // start afresh and are never remembered.
@@ -511,6 +519,43 @@ export class BrowserBoot {
     // #endregion
 
     // #region Actions - Workspaces
+
+    private async openBorrowedWindow(
+        core: CrestCore,
+        shell: ShellTransport,
+        windowId: string,
+        workspaceId: string,
+        blank: ShellBlankWindow,
+    ): Promise<string> {
+        let borrowedId: string | undefined;
+        try {
+            // The renderer may have reloaded while the window and its tabs lived on.
+            core.state.apply((await core.query(CatchUp())).changes);
+            const window = core.state.windows.get(windowId);
+            if (window) return window.workspaceId;
+            const opened = await core.send(BorrowSpace({ workspaceId, ...blank }));
+            borrowedId = new OpenedWorkspace().firstIn(opened)?.workspaceId;
+            if (!borrowedId) throw new Error(WindowChromeLabel.workspaceNotOpened.text);
+            await core.send(
+                OpenWindow({
+                    windowId,
+                    workspaceId: borrowedId,
+                    saved: false,
+                    copyingWindowId: null,
+                    showingSpaceId: blank.spaceId,
+                    showingTabs: [],
+                    restoresTabs: false,
+                }),
+            );
+            return borrowedId;
+        } catch (error) {
+            // A Space that disappeared or changed profiles while the window
+            // opened can no longer lend it a workspace.
+            if (borrowedId) await core.send(CloseWorkspace({ workspaceId: borrowedId })).catch(() => undefined);
+            await shell.close();
+            throw error;
+        }
+    }
 
     /**
      * Opens the workspace a window shows. The session the core keeps in its file

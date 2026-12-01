@@ -274,7 +274,7 @@ public sealed class DevicePlatform {
         engineConditions: ["env_chromium", "ext_ublock"],
         downloadDestinations: [DownloadDestination.Open, DownloadDestination.RevealInExplorer],
         primaryDownloadDestination: DownloadDestination.Open,
-        supportsBlankWindows: false,
+        supportsBlankWindows: true,
         supportsQuickWindows: true,
         supportsSystemShare: false,
         supportsTabSharing: true,
