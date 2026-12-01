@@ -69,7 +69,7 @@ export interface PaletteHost {
     /** Commits once at the pager handoff. */
     showSpace(move: PaletteSpaceMove): Promise<boolean>;
     /** Opens an address where only the window can, such as a Quick Window, and reports acceptance. */
-    openNatively(move: PaletteNativeOpenMove): boolean;
+    openNatively(move: PaletteNativeOpenMove): Promise<boolean>;
 }
 
 /** A native field that owns the DOM range and keyboard focus. */
@@ -625,9 +625,18 @@ export class PaletteInteraction implements PaletteMovePerformer {
 
     /** Opens the address where the window opens it natively, and remembers the pick once it has. */
     public paletteNativeOpenMove(move: PaletteNativeOpenMove): void {
-        if (!this.host.openNatively(move)) return;
-        this.dismiss();
-        void this.remember(move.remember);
+        void this.openNatively(move);
+    }
+
+    private async openNatively(move: PaletteNativeOpenMove): Promise<void> {
+        this.committing = true;
+        try {
+            if (!(await this.host.openNatively(move))) return;
+            this.dismiss();
+            await this.remember(move.remember);
+        } finally {
+            this.committing = false;
+        }
     }
 
     /** Advances selection within the frame. */

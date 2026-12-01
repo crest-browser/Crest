@@ -111,6 +111,38 @@
       "platforms": [
         "windows"
       ]
+    },
+    {
+      "id": "windows-palette-clipboard-unavailable",
+      "category": "fixed",
+      "message": "The address palette can still open when clipboard text is unavailable.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-palette-quick-window-refused",
+      "category": "fixed",
+      "message": "The address palette stays open if a Quick Window cannot open.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-open-file-error-notice",
+      "category": "fixed",
+      "message": "Crest tells you when it cannot open a file.",
+      "platforms": [
+        "windows"
+      ]
+    },
+    {
+      "id": "windows-app-menu-error-notice",
+      "category": "fixed",
+      "message": "The Crest menu remains available after a failed request, and Crest tells you what happened.",
+      "platforms": [
+        "windows"
+      ]
     }
   ]
 }

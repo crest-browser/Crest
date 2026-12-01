@@ -121,12 +121,11 @@ export class QuickWindowPalette implements PaletteHost {
     }
 
     /** Loads the pick in the window's page, the detached palette's one destination. */
-    public openNatively(move: PaletteNativeOpenMove): boolean {
+    public async openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
         const pageId = this.window.pageId;
         if (!pageId) return false;
         this.window.recordActivity();
-        void this.session.core.send(Navigate({ pageId, input: move.address })).catch(() => undefined);
-        return true;
+        return this.session.core.sendQuietly(Navigate({ pageId, input: move.address })).catch(() => false);
     }
 
     // #endregion

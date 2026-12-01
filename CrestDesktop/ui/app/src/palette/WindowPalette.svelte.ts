@@ -176,7 +176,10 @@ export class WindowPalette implements PaletteHost {
         const sources = state.workspaces.get(workspaceId)?.appPreferences.palette.sources ?? [];
         const offers = sources.some((entry) => entry.source === PaletteSource.pasteAndGo && entry.isEnabled);
         if (!shell || !offers) return;
-        void shell.readClipboardText().then((text) => model.offerPasteboard(text));
+        void shell
+            .readClipboardText()
+            .catch(() => null)
+            .then((text) => model.offerPasteboard(text));
     }
 
     /** Prepares a card's resting field while the pager keeps the card mounted. */
@@ -291,10 +294,8 @@ export class WindowPalette implements PaletteHost {
      * Opens the address in a Quick Window over this window, in the palette's
      * Space, the browser palette's one native opening, as the Mac's ⌥Return.
      */
-    public openNatively(move: PaletteNativeOpenMove): boolean {
-        if (!this.session.shell) return false;
-        this.window.openQuick(move.origin.spaceId, move.address);
-        return true;
+    public openNatively(move: PaletteNativeOpenMove): Promise<boolean> {
+        return this.window.openQuick(move.origin.spaceId, move.address);
     }
 
     /** Another Space or tab puts the overlay away. */

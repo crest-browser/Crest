@@ -105,7 +105,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     /** A Quick Window over this window, in the Space the core names or the one the window shows. */
     public openQuickWindow(action: Actions.OpenQuickWindow): void {
         const spaceId = action.spaceId ?? this.parts.contents.space?.id;
-        if (spaceId) this.parts.window.openQuick(spaceId, action.initialUrl);
+        if (spaceId) void this.parts.window.openQuick(spaceId, action.initialUrl);
     }
 
     public openPrivateWindow(action: Actions.OpenPrivateWindow): void {
@@ -149,7 +149,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public openLocalFile(_action: Actions.OpenLocalFile): void {
-        void this.parts.files.choose();
+        void this.parts.files.choose().catch(() => WindowNotices.shared.postFailure(WindowActionPerformer.unexplained));
     }
 
     /** A row of the standard menus the window's application menu holds, as AppKit performs the Mac's. */

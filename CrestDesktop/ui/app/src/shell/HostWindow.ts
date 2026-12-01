@@ -56,12 +56,12 @@ export class HostWindow {
      * Opens a Quick Window over this window, in `spaceId`, which loads `input`
      * or starts empty, as the Mac's `openQuickWindow` does.
      */
-    public openQuick(spaceId: string, input: string | null): void {
+    public async openQuick(spaceId: string, input: string | null): Promise<boolean> {
         const { shell, core, workspaceId, windowId } = this.session;
-        if (!shell) return;
+        if (!shell) return false;
         const isPrivate = core.state.workspaces.get(workspaceId)?.kind.isPrivate ?? false;
         const request = new QuickWindowRequest({ workspaceId, windowId, spaceId, isPrivate, pageId: null, input });
-        void request.open(shell);
+        return request.open(shell).catch(() => false);
     }
 
     /** Puts the window away in the taskbar, as the Window menu's Minimize does. */

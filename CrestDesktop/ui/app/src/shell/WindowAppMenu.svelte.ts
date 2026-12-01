@@ -1,8 +1,9 @@
-import { AppMenu } from "@crest/contracts";
+import { AppMenu, SetupLabel } from "@crest/contracts";
 
 import { SpecialKey } from "../core/SpecialKey";
 import type { Session } from "../Session";
 import { SoftwareUpdates } from "../updates/SoftwareUpdates.svelte";
+import { WindowNotices } from "../WindowNotices";
 import type { CoreMenuPresenter } from "./ContextMenu/CoreMenuPresenter";
 import type { WindowCommandContext } from "./WindowCommandContext";
 import type { WindowEditing } from "./WindowEditing";
@@ -124,6 +125,8 @@ export class WindowAppMenu {
                     },
                 },
             );
+        } catch {
+            if (!showing.signal.aborted) WindowNotices.shared.postFailure(SetupLabel.unexplained.text);
         } finally {
             if (this.showing === showing) {
                 this.showing = null;
