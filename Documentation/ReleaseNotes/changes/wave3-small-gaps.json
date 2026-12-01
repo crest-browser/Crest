@@ -29,6 +29,12 @@
       "category": "fixed",
       "message": "Saved tabs show a minus button that unloads the page and keeps the tab in your sidebar.",
       "platforms": ["windows"]
+    },
+    {
+      "id": "windows-steady-palette-results",
+      "category": "fixed",
+      "message": "The command palette updates as you type without flashing old results over the selected row.",
+      "platforms": ["windows"]
     }
   ]
 }
