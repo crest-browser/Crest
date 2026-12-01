@@ -27,6 +27,7 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     private struct AutomaticRequest {
         let id: UUID
         let candidate: FrameCandidate
+        var isCancelled = false
     }
 
     private protocol BridgeMessage: Decodable {
@@ -101,7 +102,6 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
     private var acceptsEvents = true
     private var automaticRequest: AutomaticRequest?
-    private var reconcileLateEntry: (@MainActor () -> Void)?
     private var completion: (@MainActor (Bool) -> Void)? {
         didSet { residencyProtectionMayHaveChanged() }
     }
@@ -145,9 +145,11 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
         residencyProtectionChanged?()
     }
 
-    func returnToTab(reconcileLateEntry: @escaping @MainActor () -> Void) {
+    func returnToTab(reconcileLateEntry _: @escaping @MainActor () -> Void) {
         coordinator.returnToSource(self)
-        if completion != nil { self.reconcileLateEntry = reconcileLateEntry }
+        // Keep the reservation until the bridge settles this request so a
+        // switch away can queue behind its return to inline playback.
+        cancelPendingAutomaticEntry()
         refreshCandidates()
     }
 
@@ -206,8 +208,15 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
 
     private func receiveRequestOutcome(documentID: String, requestID: String?, succeeded: Bool) {
-        guard requestID == automaticRequest?.id.uuidString else { return }
-        if succeeded { activeDocuments.insert(documentID) }
+        guard let request = automaticRequest, requestID == request.id.uuidString,
+            documentID == request.candidate.documentID
+        else { return }
+        if succeeded {
+            // A success already on its way back can arrive before the
+            // cancellation acknowledgement. Keep waiting for that reply.
+            guard !request.isCancelled else { return }
+            activeDocuments.insert(documentID)
+        }
         finish(succeeded: succeeded)
     }
 
@@ -276,27 +285,33 @@ final class BrowserPictureInPicturePageController: BrowserPagePictureInPictureCo
     }
 
     func cancelAutomaticPictureInPicture() {
-        reconcileLateEntry = nil
-        if let request = automaticRequest {
-            let id = request.id.uuidString
-            webView?.evaluateJavaScript(
-                "globalThis.__crestPictureInPicture?.cancel('\(id)'); null",
-                in: request.candidate.frame, in: BrowserPictureInPictureContentBridge.contentWorld
-            ) { _ in }
-        }
-        automaticRequest = nil
+        cancelPendingAutomaticEntry()
         finish(succeeded: false)
+    }
+
+    private func cancelPendingAutomaticEntry() {
+        guard let request = automaticRequest, !request.isCancelled else { return }
+        automaticRequest?.isCancelled = true
+        guard let webView else {
+            finish(succeeded: false)
+            return
+        }
+        webView.evaluateJavaScript(
+            "globalThis.__crestPictureInPicture?.cancel('\(request.id.uuidString)') ?? false",
+            in: request.candidate.frame, in: BrowserPictureInPictureContentBridge.contentWorld
+        ) { [weak self] result in
+            guard let self, automaticRequest?.id == request.id else { return }
+            if case .success(let value) = result, value as? Bool == true { return }
+            finish(succeeded: false)
+        }
     }
 
     private func finish(succeeded: Bool) {
         timeout?.cancel()
         timeout = nil
         let callback = completion
-        let reconcile = reconcileLateEntry
-        reconcileLateEntry = nil
         completion = nil
         automaticRequest = nil
         callback?(succeeded)
-        if succeeded { reconcile?() }
     }
 }

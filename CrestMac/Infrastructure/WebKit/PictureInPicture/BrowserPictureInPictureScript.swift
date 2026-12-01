@@ -34,7 +34,7 @@ enum BrowserPictureInPictureScript {
                 video.addEventListener(type, schedule);
               }
               video.addEventListener('leavepictureinpicture', () => {
-                if (automatic?.video === video) automatic = null;
+                if (automatic?.video === video && automatic.settled) automatic = null;
               });
               // Enabling or adding an audio track gives the video sound
               // without a volume change.
@@ -145,29 +145,39 @@ enum BrowserPictureInPictureScript {
               schedule();
             }
           });
+          const settle = (request, succeeded) => {
+            request.settled = true;
+            if (request.cancelled || automatic !== request) {
+              if (succeeded) request.video.webkitSetPresentationMode('inline');
+              succeeded = false;
+            }
+            if (!succeeded && automatic === request) automatic = null;
+            send({ kind: 'request', requestID: request.requestID, succeeded });
+            publish();
+          };
           const cancel = requestID => {
-            if (automatic?.requestID !== requestID) return;
-            automatic.cancelled = true;
-            if (isActive(automatic.video)) automatic.video.webkitSetPresentationMode('inline');
+            const request = automatic;
+            if (request?.requestID !== requestID) return false;
+            request.cancelled = true;
+            if (isActive(request.video)) request.video.webkitSetPresentationMode('inline');
+            if (request.settled) settle(request, false);
+            return true;
           };
           const enter = (expectedDocumentID, videoID, requestID, includesMuted) => {
-            if (expectedDocumentID !== documentID || document.pictureInPictureElement) return false;
+            if (expectedDocumentID !== documentID || document.pictureInPictureElement
+                || (automatic && !automatic.settled)) return false;
             const video = videos().find(video => idFor(video) === videoID);
             const current = video && candidate(video);
             if (!current?.eligible || !(current.sounded || includesMuted === true)) return false;
-            const request = { requestID, video, cancelled: false };
+            const request = { requestID, video, cancelled: false, settled: false };
             automatic = request;
             try {
-              video.requestPictureInPicture().then(() => {
-                if (request.cancelled) {
-                  video.webkitSetPresentationMode('inline');
-                  return;
-                }
-                send({ kind: 'request', requestID, succeeded: true });
-                publish();
-              }, () => send({ kind: 'request', requestID, succeeded: false }));
+              video.requestPictureInPicture().then(() => settle(request, true), () => settle(request, false));
               return true;
-            } catch (_) { return false; }
+            } catch (_) {
+              automatic = null;
+              return false;
+            }
           };
           const observeInteraction = event => {
             if (!event.isTrusted || (event.type === 'keydown' && ![' ', 'Enter', 'k', 'K'].includes(event.key))) return;
