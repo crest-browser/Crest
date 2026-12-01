@@ -5840,11 +5840,6 @@ struct DataErased: EngineEvent, Equatable, Sendable {
     let erased: Bool
 }
 
-struct DataPortabilityImport: Equatable, Sendable {
-    let spaces: [SpaceState]
-    let message: String
-}
-
 struct DataRetentionPreferences: Equatable, Sendable {
     var history: DataRetention
     var archive: DataRetention
@@ -10339,7 +10334,7 @@ struct ProtectedMediaUnplayable: CoreChange, Equatable, Sendable {
 
 struct ProtectedSpaceExportUnavailable: Equatable, Sendable {
     var message: LocalizedStringResource {
-        LocalizedStringResource("Windows can’t export a workspace with protected Spaces.")
+        LocalizedStringResource("Crest can’t export browser data or bookmarks while a Space is protected.")
     }
 }
 
@@ -10390,13 +10385,6 @@ struct ReadPageNetwork: PageRequest, Equatable, Sendable {
 
     let pageID: UUID
     let after: Int64
-}
-
-struct ReadPortabilityFile: Query, Equatable, Sendable {
-    typealias Answer = DataPortabilityImport
-
-    let action: PortabilityAction
-    let address: String
 }
 
 struct ReadSiteData: Equatable, Sendable {
@@ -31433,14 +31421,12 @@ struct PinLayout: Hashable, Sendable {
 }
 
 /// The members of the core's `PortabilityAction`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `read`, `report`.
 struct PortabilityAction: Hashable, Sendable {
     let tag: Int
     var name: String { facts.name }
     var title: LocalizedStringResource { facts.title }
     var fileDescription: LocalizedStringResource { facts.fileDescription }
     var fileExtension: String { facts.fileExtension }
-    var alternateExtension: String? { facts.alternateExtension }
     var exportFormat: ExportFormat? { facts.exportFormat }
     var failureMessage: LocalizedStringResource { facts.failureMessage }
     var progressMessage: LocalizedStringResource { facts.progressMessage }
@@ -31452,7 +31438,6 @@ struct PortabilityAction: Hashable, Sendable {
         title: LocalizedStringResource,
         fileDescription: LocalizedStringResource,
         fileExtension: String,
-        alternateExtension: String?,
         exportFormat: ExportFormat?,
         failureMessage: LocalizedStringResource,
         progressMessage: LocalizedStringResource
@@ -31463,7 +31448,6 @@ struct PortabilityAction: Hashable, Sendable {
             title: title,
             fileDescription: fileDescription,
             fileExtension: fileExtension,
-            alternateExtension: alternateExtension,
             exportFormat: exportFormat,
             failureMessage: failureMessage,
             progressMessage: progressMessage
@@ -31476,7 +31460,6 @@ struct PortabilityAction: Hashable, Sendable {
         title: LocalizedStringResource("Export Browser Data…"),
         fileDescription: LocalizedStringResource("Crest Browser Data"),
         fileExtension: "json",
-        alternateExtension: nil,
         exportFormat: ExportFormat.browserData,
         failureMessage: LocalizedStringResource("The browser-data file couldn’t be written."),
         progressMessage: LocalizedStringResource("Preparing browser data…")
@@ -31487,7 +31470,6 @@ struct PortabilityAction: Hashable, Sendable {
         title: LocalizedStringResource("Import Browser Data…"),
         fileDescription: LocalizedStringResource("Crest Browser Data"),
         fileExtension: "json",
-        alternateExtension: nil,
         exportFormat: nil,
         failureMessage: LocalizedStringResource("Crest could not import this browser-data file."),
         progressMessage: LocalizedStringResource("Reading browser data…")
@@ -31498,24 +31480,12 @@ struct PortabilityAction: Hashable, Sendable {
         title: LocalizedStringResource("Export Bookmarks as HTML…"),
         fileDescription: LocalizedStringResource("HTML Bookmarks"),
         fileExtension: "html",
-        alternateExtension: nil,
         exportFormat: ExportFormat.bookmarks,
         failureMessage: LocalizedStringResource("The bookmarks file couldn’t be written."),
         progressMessage: LocalizedStringResource("Preparing bookmarks…")
     )
-    static let importBookmarks = PortabilityAction(
-        tag: 3,
-        name: "importBookmarks",
-        title: LocalizedStringResource("Import Bookmarks from HTML…"),
-        fileDescription: LocalizedStringResource("HTML Bookmarks"),
-        fileExtension: "html",
-        alternateExtension: "htm",
-        exportFormat: nil,
-        failureMessage: LocalizedStringResource("Crest could not import this bookmarks file."),
-        progressMessage: LocalizedStringResource("Reading bookmarks…")
-    )
 
-    static let all: [PortabilityAction] = [exportBrowserData, importBrowserData, exportBookmarks, importBookmarks]
+    static let all: [PortabilityAction] = [exportBrowserData, importBrowserData, exportBookmarks]
 
     static func named(_ name: String?) -> PortabilityAction? {
         all.first { $0.name == name }
@@ -31534,7 +31504,6 @@ struct PortabilityAction: Hashable, Sendable {
         let title: LocalizedStringResource
         let fileDescription: LocalizedStringResource
         let fileExtension: String
-        let alternateExtension: String?
         let exportFormat: ExportFormat?
         let failureMessage: LocalizedStringResource
         let progressMessage: LocalizedStringResource
@@ -31544,7 +31513,6 @@ struct PortabilityAction: Hashable, Sendable {
             title: LocalizedStringResource,
             fileDescription: LocalizedStringResource,
             fileExtension: String,
-            alternateExtension: String?,
             exportFormat: ExportFormat?,
             failureMessage: LocalizedStringResource,
             progressMessage: LocalizedStringResource
@@ -31553,7 +31521,6 @@ struct PortabilityAction: Hashable, Sendable {
             self.title = title
             self.fileDescription = fileDescription
             self.fileExtension = fileExtension
-            self.alternateExtension = alternateExtension
             self.exportFormat = exportFormat
             self.failureMessage = failureMessage
             self.progressMessage = progressMessage
@@ -36191,6 +36158,11 @@ struct SettingsLabel: Hashable, Sendable {
         name: "removeProvider",
         text: LocalizedStringResource("Remove Provider")
     )
+    static let unlockSpacesToExport = SettingsLabel(
+        tag: 144,
+        name: "unlockSpacesToExport",
+        text: LocalizedStringResource("Unlock these Spaces to export their tabs and history.")
+    )
 
     static let all: [SettingsLabel] = [
         instant,
@@ -36336,7 +36308,8 @@ struct SettingsLabel: Hashable, Sendable {
         optional,
         providerColor,
         searchWordsPlaceholder,
-        removeProvider
+        removeProvider,
+        unlockSpacesToExport
     ]
 
     static func named(_ name: String?) -> SettingsLabel? {

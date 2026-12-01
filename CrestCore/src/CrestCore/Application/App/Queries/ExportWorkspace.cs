@@ -9,8 +9,8 @@ namespace CrestCore.Contracts;
 /// Refused with `SpaceLocked` while any of its Spaces is locked, since the
 /// file would carry that Space's tabs and history, and `ArchiveTooLarge` or
 /// `BookmarksTooLarge` when the file would be larger than an import reads.
-/// Windows also refuses with `ProtectedSpaceExportUnavailable` when its save
-/// dialog cannot revoke the bytes if an unlocked Space locks again.
+/// Refused with `ProtectedSpaceExportUnavailable` when the save flow cannot
+/// revoke prepared bytes if an unlocked Space locks before the save.
 public sealed record ExportWorkspace(Guid WorkspaceId, ExportFormat Format) : Query<ExportedDocument> {
     #region Variables
 
@@ -27,8 +27,8 @@ public sealed record ExportWorkspace(Guid WorkspaceId, ExportFormat Format) : Qu
         SessionState session;
         lock (app.Gate) {
             session = app.Device.Workspace(WorkspaceId).Exported();
-            // The desktop Save As host holds the bytes until the dialog returns and cannot revoke them on a lock.
-            if (app.Device.Platform == DevicePlatform.Windows && session.Spaces.Any(space => space.Settings.RequiresAuthentication))
+            if (!app.Device.Platform.CanRevokePreparedExportOnSpaceLock
+                && session.Spaces.Any(space => space.Settings.RequiresAuthentication))
                 throw new Rejected(new ProtectedSpaceExportUnavailable());
         }
         return app.Portability.Export(session, Format);

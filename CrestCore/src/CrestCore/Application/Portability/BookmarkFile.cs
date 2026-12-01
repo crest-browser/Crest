@@ -4,11 +4,11 @@ using CrestCore.Contracts;
 
 namespace CrestCore.Application;
 
-/// The Netscape bookmark file Crest reads and writes:
+/// The Netscape bookmark file an export writes, which every browser imports:
 /// each Space as a folder marked as a Crest Space, holding its pinned and
 /// saved tabs outside folders and then its saved folders with their saved
 /// tabs. Open tabs, the archive and history stay out of it.
-internal static partial class BookmarkFile {
+internal static class BookmarkFile {
     #region Static Variables
 
     /// The largest bookmark file an export writes or an import reads, in
@@ -17,7 +17,6 @@ internal static partial class BookmarkFile {
     public const int MaximumBytes = MaximumMegabytes * 1024 * 1024;
 
     private const string Indent = "    ";
-    private const string SpaceAttribute = "CREST_SPACE";
 
     #endregion
 
@@ -41,7 +40,7 @@ internal static partial class BookmarkFile {
 
     private static void WriteSpace(StringBuilder output, SpaceState space, DateTimeOffset exportedAt, int depth) {
         string prefix = string.Concat(Enumerable.Repeat(Indent, depth));
-        output.Append($"{prefix}<DT><H3 ADD_DATE=\"{UnixSeconds(exportedAt)}\" {SpaceAttribute}=\"true\">")
+        output.Append($"{prefix}<DT><H3 ADD_DATE=\"{UnixSeconds(exportedAt)}\" CREST_SPACE=\"true\">")
             .Append(Text(space.Settings.Name)).Append("</H3>\n")
             .Append($"{prefix}<DL><p>\n");
         WriteLinks(output, space.Tabs.Where(tab => tab.Placement.IsDurable && tab.FolderId is null), depth + 1);

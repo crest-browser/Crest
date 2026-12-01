@@ -4,12 +4,12 @@ namespace CrestCore.Contracts;
 
 #region Exports
 
-/// The Windows save dialog cannot revoke an export when a protected Space locks.
+/// The save flow cannot revoke an export when a protected Space locks.
 public sealed record ProtectedSpaceExportUnavailable : Rejection {
     #region Variables
 
     [Localized]
-    public string Message => "Windows can’t export a workspace with protected Spaces.";
+    public string Message => "Crest can’t export browser data or bookmarks while a Space is protected.";
 
     #endregion
 }

@@ -24,17 +24,6 @@ internal sealed class Portability(IReadOnlyList<ImportSpaceNames>? names, IClock
     /// The file `format` writes of `session`, exported now.
     public ExportedDocument Export(SessionState session, ExportFormat format) => ExportWriter.Of(format).Write(session, clock.Now);
 
-    internal IReadOnlyList<SpaceState> ReadArchive(string path) {
-        var contents = ImportFile.Read(path, BrowserDataFile.MaximumBytes, new ArchiveTooLarge(), new FileUnreadable());
-        var now = clock.Now;
-        return [.. BrowserDataFile.Read(contents).Select(space => space.Materialize(ids, now))];
-    }
-
-    internal IReadOnlyList<SpaceState> ReadBookmarks(string path) {
-        var contents = ImportFile.Read(path, BookmarkFile.MaximumBytes, new BookmarksTooLarge(), new FileUnreadable());
-        return BookmarkFile.Read(contents, ids, clock.Now);
-    }
-
     /// The names `source`'s Spaces take in the person's language, or its
     /// English names when the platform gave none.
     internal ImportSpaceNames Names(ImportSource source) =>

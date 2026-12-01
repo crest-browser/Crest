@@ -95,11 +95,6 @@ internal sealed class BookmarkDraft {
     /// `BookmarksUnrecognized` for anything else a Space would not keep.
     public SpaceState? Space(ImportSource source, IIdSource ids, DateTimeOffset now, int tabRoom, int folderRoom, out bool cut) {
         ArgumentNullException.ThrowIfNull(source);
-        return Space(source.Title, source.Symbol, source.Accent, ids, now, tabRoom, folderRoom, out cut);
-    }
-
-    internal SpaceState? Space(string name, string symbol, SpaceAccent accent, IIdSource ids, DateTimeOffset now, int tabRoom,
-        int folderRoom, out bool cut) {
         var keptFolders = folders.Take(Math.Max(0, folderRoom)).Select(folder => new BrowserDataFolder(folder.Id, TabPlacement.Saved,
             folder.Title, FolderState.DefaultSymbol, FolderState.DefaultColor, folder.Parent, IsCollapsed: true, OrderAnchorTabId: null)).ToArray();
         var byId = keptFolders.ToDictionary(folder => folder.Id);
@@ -116,8 +111,8 @@ internal sealed class BookmarkDraft {
         var tabs = keptBookmarks.Select(bookmark => new BrowserDataTab(Guid.NewGuid(), bookmark.Title, NativeContent: null,
             bookmark.Address.Spelling, bookmark.Address.Spelling, BookmarkSymbol, TabPlacement.Saved, bookmark.Folder, SplitGroupId: null,
             bookmark.AddedAt)).ToArray();
-        var space = new BrowserDataSpace(name, symbol,
-            accent, Branding: null, [.. ordered.Select(folder => byId[folder.Id])], tabs, Splits: [], ArchivedTabs: [], History: [],
+        var space = new BrowserDataSpace(source.Title, source.Symbol,
+            source.Accent, Branding: null, [.. ordered.Select(folder => byId[folder.Id])], tabs, Splits: [], ArchivedTabs: [], History: [],
             StoredSessionCodec.DefaultBrowsingPreferences, SelectedTabId: null);
         try {
             return space.Materialize(ids, now);

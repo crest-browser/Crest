@@ -94,10 +94,10 @@ public sealed partial class BrowserContractsTests {
         var exported = device.Query(new ExportWorkspace(device.Workspace, ExportFormat.BrowserData));
         string text = Encoding.UTF8.GetString(exported.Contents);
         using var folder = new BrowserDataFolder();
-        var file = folder.Write(ExportFormat.BrowserData.FileName, text);
+        var file = folder.Write("Crest Browser Data #1.json", text);
         using var windows = new TestDevice(session, platform: DevicePlatform.Windows);
         var existing = windows.Authority.Current.Spaces.Select(space => space.Id).ToArray();
-        var import = windows.Query(new ReadPortabilityFile(PortabilityAction.ImportBrowserData, new Uri(file).AbsoluteUri));
+        var import = windows.Query(new ReadArchive(new Uri(file).AbsoluteUri));
         windows.Send(new ImportSpaces(windows.Workspace, windows.Showing(session), import.Spaces));
         Assert.Equal(existing, windows.Authority.Current.Spaces.Take(existing.Length).Select(space => space.Id));
         var spaces = windows.Authority.Current.Spaces.Skip(existing.Length).ToArray();

@@ -6,7 +6,7 @@ import { WireReader, WireWriter } from "./wire";
 import { type PluralForms, TextFormat } from "./TextFormat";
 
 /** SHA-256 of the canonical contract schema, which the core refuses any other than. */
-export const fingerprint = Uint8Array.of(0xcc, 0xf0, 0xca, 0xb7, 0xf0, 0x2e, 0x24, 0x52, 0xe0, 0x78, 0xe4, 0x95, 0xd5, 0x29, 0x08, 0x50, 0xc2, 0x49, 0xa0, 0x95, 0xe0, 0x37, 0xe2, 0xf3, 0x3f, 0xcd, 0xe4, 0x61, 0x9f, 0xe6, 0xf4, 0x39);
+export const fingerprint = Uint8Array.of(0xdb, 0x72, 0x75, 0x27, 0x85, 0x80, 0x2a, 0x1b, 0x42, 0xd6, 0xbe, 0x52, 0x18, 0x20, 0x1a, 0x7e, 0xca, 0xe3, 0xdc, 0x49, 0x61, 0x11, 0xf6, 0xef, 0x54, 0x15, 0xfd, 0x27, 0x25, 0x36, 0x81, 0x75);
 /** SHA-256 of the engine contract alone, which an engine binding registers with. */
 export const engineFingerprint = Uint8Array.of(0x38, 0xa5, 0xc2, 0xb6, 0xbf, 0x99, 0xe1, 0x55, 0xe5, 0x43, 0x9a, 0xc5, 0xda, 0xd9, 0x8c, 0x18, 0x1d, 0x74, 0x0f, 0x51, 0x53, 0xc2, 0xf5, 0x2e, 0x09, 0x1b, 0xce, 0x24, 0x0f, 0x30, 0x76, 0xd0);
 
@@ -6764,22 +6764,19 @@ export interface PortabilityAction {
     readonly title: string;
     readonly fileDescription: string;
     readonly fileExtension: string;
-    readonly alternateExtension: string | null;
     readonly exportFormat: ExportFormat | null;
     readonly failureMessage: string;
     readonly progressMessage: string;
 }
 
-const PortabilityAction_ExportBrowserData: PortabilityAction = Object.freeze({ tag: 0, name: "exportBrowserData", title: "Export Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", alternateExtension: null, exportFormat: ExportFormat_BrowserData, failureMessage: "The browser-data file couldn’t be written.", progressMessage: "Preparing browser data…" });
-const PortabilityAction_ImportBrowserData: PortabilityAction = Object.freeze({ tag: 1, name: "importBrowserData", title: "Import Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", alternateExtension: null, exportFormat: null, failureMessage: "Crest could not import this browser-data file.", progressMessage: "Reading browser data…" });
-const PortabilityAction_ExportBookmarks: PortabilityAction = Object.freeze({ tag: 2, name: "exportBookmarks", title: "Export Bookmarks as HTML…", fileDescription: "HTML Bookmarks", fileExtension: "html", alternateExtension: null, exportFormat: ExportFormat_Bookmarks, failureMessage: "The bookmarks file couldn’t be written.", progressMessage: "Preparing bookmarks…" });
-const PortabilityAction_ImportBookmarks: PortabilityAction = Object.freeze({ tag: 3, name: "importBookmarks", title: "Import Bookmarks from HTML…", fileDescription: "HTML Bookmarks", fileExtension: "html", alternateExtension: "htm", exportFormat: null, failureMessage: "Crest could not import this bookmarks file.", progressMessage: "Reading bookmarks…" });
+const PortabilityAction_ExportBrowserData: PortabilityAction = Object.freeze({ tag: 0, name: "exportBrowserData", title: "Export Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", exportFormat: ExportFormat_BrowserData, failureMessage: "The browser-data file couldn’t be written.", progressMessage: "Preparing browser data…" });
+const PortabilityAction_ImportBrowserData: PortabilityAction = Object.freeze({ tag: 1, name: "importBrowserData", title: "Import Browser Data…", fileDescription: "Crest Browser Data", fileExtension: "json", exportFormat: null, failureMessage: "Crest could not import this browser-data file.", progressMessage: "Reading browser data…" });
+const PortabilityAction_ExportBookmarks: PortabilityAction = Object.freeze({ tag: 2, name: "exportBookmarks", title: "Export Bookmarks as HTML…", fileDescription: "HTML Bookmarks", fileExtension: "html", exportFormat: ExportFormat_Bookmarks, failureMessage: "The bookmarks file couldn’t be written.", progressMessage: "Preparing bookmarks…" });
 export const PortabilityAction = Object.freeze({
     exportBrowserData: PortabilityAction_ExportBrowserData,
     importBrowserData: PortabilityAction_ImportBrowserData,
     exportBookmarks: PortabilityAction_ExportBookmarks,
-    importBookmarks: PortabilityAction_ImportBookmarks,
-    all: [PortabilityAction_ExportBrowserData, PortabilityAction_ImportBrowserData, PortabilityAction_ExportBookmarks, PortabilityAction_ImportBookmarks] as readonly PortabilityAction[],
+    all: [PortabilityAction_ExportBrowserData, PortabilityAction_ImportBrowserData, PortabilityAction_ExportBookmarks] as readonly PortabilityAction[],
     named(name: string | null | undefined): PortabilityAction | undefined {
         return PortabilityAction.all.find(member => member.name === name);
     },
@@ -7804,6 +7801,7 @@ const SettingsLabel_Optional: SettingsLabel = Object.freeze({ tag: 140, name: "o
 const SettingsLabel_ProviderColor: SettingsLabel = Object.freeze({ tag: 141, name: "providerColor", text: "Color" });
 const SettingsLabel_SearchWordsPlaceholder: SettingsLabel = Object.freeze({ tag: 142, name: "searchWordsPlaceholder", text: "Use %@ where the search words go." });
 const SettingsLabel_RemoveProvider: SettingsLabel = Object.freeze({ tag: 143, name: "removeProvider", text: "Remove Provider" });
+const SettingsLabel_UnlockSpacesToExport: SettingsLabel = Object.freeze({ tag: 144, name: "unlockSpacesToExport", text: "Unlock these Spaces to export their tabs and history." });
 export const SettingsLabel = Object.freeze({
     instant: SettingsLabel_Instant,
     milliseconds: SettingsLabel_Milliseconds,
@@ -7949,7 +7947,8 @@ export const SettingsLabel = Object.freeze({
     providerColor: SettingsLabel_ProviderColor,
     searchWordsPlaceholder: SettingsLabel_SearchWordsPlaceholder,
     removeProvider: SettingsLabel_RemoveProvider,
-    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider] as readonly SettingsLabel[],
+    unlockSpacesToExport: SettingsLabel_UnlockSpacesToExport,
+    all: [SettingsLabel_Instant, SettingsLabel_Milliseconds, SettingsLabel_ClearLearnedChoicesQuestion, SettingsLabel_ClearLearnedChoicesMessage, SettingsLabel_ClearLearnedChoices, SettingsLabel_Customized, SettingsLabel_FilterListUpdateFailed, SettingsLabel_FilterListUpdating, SettingsLabel_FilterListNotYetUpdated, SettingsLabel_FilterListUpdateNow, SettingsLabel_FilterListAddress, SettingsLabel_AddFilterList, SettingsLabel_FilterListTooLarge, SettingsLabel_RemoveFilterList, SettingsLabel_CustomFilterListLimitReached, SettingsLabel_EnterHttpsAddress, SettingsLabel_Revert, SettingsLabel_Save, SettingsLabel_CustomFiltersTooLarge, SettingsLabel_SearchSites, SettingsLabel_NoBlockingSites, SettingsLabel_NoSitesFound, SettingsLabel_TurnOnBlockingForSite, SettingsLabel_SearchShortcuts, SettingsLabel_ResetAllEllipsis, SettingsLabel_CustomShortcut, SettingsLabel_ShortcutActions, SettingsLabel_ShortcutActionsForCommand, SettingsLabel_ShortcutAlreadyInUse, SettingsLabel_ReplaceExistingShortcut, SettingsLabel_ResetAllShortcutsQuestion, SettingsLabel_ResetAllShortcutsMessage, SettingsLabel_ResetCrestShortcuts, SettingsLabel_ShortcutGuidance, SettingsLabel_InvalidShortcutWithCommand, SettingsLabel_InvalidShortcutWithCtrl, SettingsLabel_TypeShortcut, SettingsLabel_ShortcutRecorderHelp, SettingsLabel_ShortcutForCommand, SettingsLabel_NoResultsForQuery, SettingsLabel_ShortcutAssignedSingle, SettingsLabel_ShortcutAssignedMultiple, SettingsLabel_FeatureFlagsUnavailable, SettingsLabel_ChromiumFeatureFlags, SettingsLabel_ResetSettingToDefault, SettingsLabel_ResetToDefault, SettingsLabel_Reset, SettingsLabel_ResetGroupToDefaults, SettingsLabel_Points, SettingsLabel_Borderless, SettingsLabel_Off, SettingsLabel_Full, SettingsLabel_Snap, SettingsLabel_NoneOfColor, SettingsLabel_Strong, SettingsLabel_Neutral, SettingsLabel_Accent, SettingsLabel_Thin, SettingsLabel_Compact, SettingsLabel_StandardSize, SettingsLabel_Comfortable, SettingsLabel_Large, SettingsLabel_Opaque, SettingsLabel_CustomValue, SettingsLabel_CustomAccent, SettingsLabel_ResetLookAndFeelQuestion, SettingsLabel_ResetLookAndFeelMessage, SettingsLabel_ResetAll, SettingsLabel_DefaultNamed, SettingsLabel_DefaultOn, SettingsLabel_DefaultOff, SettingsLabel_On, SettingsLabel_RetentionShorteningQuestion, SettingsLabel_RetentionShorteningMessage, SettingsLabel_UseRetention, SettingsLabel_OwnPinnedTabs, SettingsLabel_SharedPinnedTabs, SettingsLabel_RequireWindowsHello, SettingsLabel_UpdatingSpaceProtection, SettingsLabel_NoSavedPermissions, SettingsLabel_PermissionWithDetail, SettingsLabel_PermissionForSite, SettingsLabel_ResetPermissionsMessage, SettingsLabel_ResetGroupPermissionsMessage, SettingsLabel_SearchWebsites, SettingsLabel_NoWebsiteData, SettingsLabel_Remove, SettingsLabel_RemoveDataForSite, SettingsLabel_WebsiteDataNotAllRemoved, SettingsLabel_RemoveAllEllipsis, SettingsLabel_SomeSitesMissing, SettingsLabel_Loading, SettingsLabel_RemoveAllWebsiteDataQuestion, SettingsLabel_SignedOutOfSpace, SettingsLabel_SignedOutOfGroup, SettingsLabel_RemoveAll, SettingsLabel_TimeRange, SettingsLabel_ClearEllipsis, SettingsLabel_ClearBrowsingDataQuestion, SettingsLabel_ClearBrowsingDataMessage, SettingsLabel_Clear, SettingsLabel_SharedBySubSpaces, SettingsLabel_ChromiumVersion, SettingsLabel_SearchSettings, SettingsLabel_ArrangeSpaces, SettingsLabel_DoneArrangingSpaces, SettingsLabel_AddSpace, SettingsLabel_MoveSpaceUp, SettingsLabel_MoveSpaceDown, SettingsLabel_BackToPage, SettingsLabel_SubSpaces, SettingsLabel_LockedSpace, SettingsLabel_UnlockSpaceSettings, SettingsLabel_Authenticating, SettingsLabel_UnlockSpaceNamed, SettingsLabel_UnlockSpace, SettingsLabel_SpaceName, SettingsLabel_SpaceActions, SettingsLabel_SpaceSettings, SettingsLabel_DownloadsFolder, SettingsLabel_ChooseFolder, SettingsLabel_UseDownloads, SettingsLabel_ChooseDownloadFolderFor, SettingsLabel_AddProviderEllipsis, SettingsLabel_RestoreDefaultsEllipsis, SettingsLabel_RestoreProvidersQuestion, SettingsLabel_RestoreProvidersMessage, SettingsLabel_RestoreDefaults, SettingsLabel_EditEllipsis, SettingsLabel_EditShortcuts, SettingsLabel_Automatic, SettingsLabel_AddProvider, SettingsLabel_EditProvider, SettingsLabel_Shortcuts, SettingsLabel_UseBuiltInShortcuts, SettingsLabel_SeparateShortcutsWithCommas, SettingsLabel_ProviderKind, SettingsLabel_ProviderName, SettingsLabel_SearchUrl, SettingsLabel_SuggestionsUrl, SettingsLabel_Optional, SettingsLabel_ProviderColor, SettingsLabel_SearchWordsPlaceholder, SettingsLabel_RemoveProvider, SettingsLabel_UnlockSpacesToExport] as readonly SettingsLabel[],
     named(name: string | null | undefined): SettingsLabel | undefined {
         return SettingsLabel.all.find(member => member.name === name);
     },
@@ -14051,11 +14050,6 @@ export interface DataErased {
 }
 export function DataErased(fields: Omit<DataErased, "$kind">): DataErased {
     return { $kind: "DataErased", ...fields };
-}
-
-export interface DataPortabilityImport {
-    readonly spaces: readonly SpaceState[];
-    readonly message: string;
 }
 
 export interface DataRetentionPreferences {
@@ -20171,7 +20165,7 @@ export function ProtectedSpaceExportUnavailable(): ProtectedSpaceExportUnavailab
 }
 /** The English texts of a `ProtectedSpaceExportUnavailable`; `%lld` stands for the field each names. */
 export const ProtectedSpaceExportUnavailableTexts = Object.freeze({
-    message: Object.freeze({ text: "Windows can’t export a workspace with protected Spaces." }),
+    message: Object.freeze({ text: "Crest can’t export browser data or bookmarks while a Space is protected." }),
 });
 
 export interface PutAwayTabs {
@@ -20241,15 +20235,6 @@ export interface ReadPageNetwork {
 }
 export function ReadPageNetwork(fields: Omit<ReadPageNetwork, "$kind">): ReadPageNetwork {
     return { $kind: "ReadPageNetwork", ...fields };
-}
-
-export interface ReadPortabilityFile {
-    readonly $kind: "ReadPortabilityFile";
-    readonly action: PortabilityAction;
-    readonly address: string;
-}
-export function ReadPortabilityFile(fields: Omit<ReadPortabilityFile, "$kind">): ReadPortabilityFile {
-    return { $kind: "ReadPortabilityFile", ...fields };
 }
 
 export interface ReadSiteData {
@@ -26206,7 +26191,7 @@ export function messageOfRejection(value: Rejection): string | null {
         case "PrivateSpaceCannotLock": return "Private windows can't be locked.";
         case "PrivateSpaceCannotShare": return "Private windows can't have Sub-Spaces.";
         case "ProfileInUse": return "Another Space already uses this Space’s browsing data.";
-        case "ProtectedSpaceExportUnavailable": return "Windows can’t export a workspace with protected Spaces.";
+        case "ProtectedSpaceExportUnavailable": return "Crest can’t export browser data or bookmarks while a Space is protected.";
         case "SaveFailed": return "Crest couldn’t save this change. Try again.";
         case "SearchEngineLimitReached": return "You can add up to %lld search providers.".replace("%lld", value.limit.toLocaleString());
         case "SelectionChanged": return "The selected items changed. Select them again before continuing.";
@@ -26783,7 +26768,6 @@ export type Query =
     | ProfileNotificationDisplayCheck
     | ReadArchive
     | ReadImport
-    | ReadPortabilityFile
     | RecentTabs
     | RecordsToUpload
     | ResolveAddress
@@ -26971,7 +26955,6 @@ export interface QueryAnswers {
     ProfileNotificationDisplayCheck: NotificationDisplayVerdict;
     ReadArchive: ImportedSpaces;
     ReadImport: ImportedSpaces;
-    ReadPortabilityFile: DataPortabilityImport;
     RecentTabs: RecentTabList;
     RecordsToUpload: UploadBatch;
     ResolveAddress: ResolvedAddress;
@@ -27163,7 +27146,6 @@ const queryRefreshedBy: Readonly<Record<Query["$kind"], Readonly<Partial<Record<
     ProfileNotificationDisplayCheck: null,
     ReadArchive: null,
     ReadImport: null,
-    ReadPortabilityFile: null,
     RecentTabs: null,
     RecordsToUpload: null,
     ResolveAddress: null,
@@ -30457,60 +30439,59 @@ export function readQuery(reader: WireReader): Query {
         case 129: return readProfileNotificationDisplayCheck(reader);
         case 130: return readReadArchive(reader);
         case 131: return readReadImport(reader);
-        case 132: return readReadPortabilityFile(reader);
-        case 133: return readRecentTabs(reader);
-        case 134: return readRecordsToUpload(reader);
-        case 135: return readResolveAddress(reader);
-        case 136: return readRouteExternalLink(reader);
-        case 137: return readRouteLocalDocument(reader);
-        case 138: return readSamePage(reader);
-        case 139: return readSavedSiteZoom(reader);
-        case 140: return readSchemeHandling(reader);
-        case 141: return readSearchProviderPreview(reader);
-        case 142: return readSecureOriginCheck(reader);
-        case 143: return readSelectionContextMenu(reader);
-        case 144: return readSelectionPreview(reader);
-        case 145: return readSelectionSearch(reader);
-        case 146: return readSettingsCatalog(reader);
-        case 147: return readSettingsPageContent(reader);
-        case 148: return readSettingsSpaceTabContent(reader);
-        case 149: return readSetupRoom(reader);
-        case 150: return readSetupSpaceMenu(reader);
-        case 151: return readShortcutRowMenu(reader);
-        case 152: return readSidebarBackgroundMenu(reader);
-        case 153: return readSiteControls(reader);
-        case 154: return readSiteControlsPermissionMenu(reader);
-        case 155: return readSiteDecision(reader);
-        case 156: return readSitePermissionMenu(reader);
-        case 157: return readSitePermissionRecordMenu(reader);
-        case 158: return readSpaceGroupCrestMenu(reader);
-        case 159: return readSpaceHeaderMenu(reader);
-        case 160: return readSpacePageMenu(reader);
-        case 161: return readSpacePickerCrestMenu(reader);
-        case 162: return readSpaceSearch(reader);
-        case 163: return readSpaceSettingsMenu(reader);
-        case 164: return readSplitGroupContextMenu(reader);
-        case 165: return readSplitJoinCandidate(reader);
-        case 166: return readSpreadOneTimeCode(reader);
-        case 167: return readStoreListingExtension(reader);
-        case 168: return readStrongPassword(reader);
-        case 169: return readSwipeNeighbors(reader);
-        case 170: return readSystemPasswordOffer(reader);
-        case 171: return readSystemPasswordWriteThrough(reader);
-        case 172: return readTabContextMenu(reader);
-        case 173: return readTranslationChoice(reader);
-        case 174: return readUnavailableFeatureNotice(reader);
-        case 175: return readUpdateChannels(reader);
-        case 176: return readUpdateIsNewer(reader);
-        case 177: return readUtilityFilterMenu(reader);
-        case 178: return readUtilityList(reader);
-        case 179: return readUtilitySurfaceMenu(reader);
-        case 180: return readWearHouseCrest(reader);
-        case 181: return readWebsiteDataMenu(reader);
-        case 182: return readWebsiteDataRemoval(reader);
-        case 183: return readWindowPromptQueue(reader);
-        case 184: return readWindowToReopen(reader);
-        case 185: return readWriteCodeSetup(reader);
+        case 132: return readRecentTabs(reader);
+        case 133: return readRecordsToUpload(reader);
+        case 134: return readResolveAddress(reader);
+        case 135: return readRouteExternalLink(reader);
+        case 136: return readRouteLocalDocument(reader);
+        case 137: return readSamePage(reader);
+        case 138: return readSavedSiteZoom(reader);
+        case 139: return readSchemeHandling(reader);
+        case 140: return readSearchProviderPreview(reader);
+        case 141: return readSecureOriginCheck(reader);
+        case 142: return readSelectionContextMenu(reader);
+        case 143: return readSelectionPreview(reader);
+        case 144: return readSelectionSearch(reader);
+        case 145: return readSettingsCatalog(reader);
+        case 146: return readSettingsPageContent(reader);
+        case 147: return readSettingsSpaceTabContent(reader);
+        case 148: return readSetupRoom(reader);
+        case 149: return readSetupSpaceMenu(reader);
+        case 150: return readShortcutRowMenu(reader);
+        case 151: return readSidebarBackgroundMenu(reader);
+        case 152: return readSiteControls(reader);
+        case 153: return readSiteControlsPermissionMenu(reader);
+        case 154: return readSiteDecision(reader);
+        case 155: return readSitePermissionMenu(reader);
+        case 156: return readSitePermissionRecordMenu(reader);
+        case 157: return readSpaceGroupCrestMenu(reader);
+        case 158: return readSpaceHeaderMenu(reader);
+        case 159: return readSpacePageMenu(reader);
+        case 160: return readSpacePickerCrestMenu(reader);
+        case 161: return readSpaceSearch(reader);
+        case 162: return readSpaceSettingsMenu(reader);
+        case 163: return readSplitGroupContextMenu(reader);
+        case 164: return readSplitJoinCandidate(reader);
+        case 165: return readSpreadOneTimeCode(reader);
+        case 166: return readStoreListingExtension(reader);
+        case 167: return readStrongPassword(reader);
+        case 168: return readSwipeNeighbors(reader);
+        case 169: return readSystemPasswordOffer(reader);
+        case 170: return readSystemPasswordWriteThrough(reader);
+        case 171: return readTabContextMenu(reader);
+        case 172: return readTranslationChoice(reader);
+        case 173: return readUnavailableFeatureNotice(reader);
+        case 174: return readUpdateChannels(reader);
+        case 175: return readUpdateIsNewer(reader);
+        case 176: return readUtilityFilterMenu(reader);
+        case 177: return readUtilityList(reader);
+        case 178: return readUtilitySurfaceMenu(reader);
+        case 179: return readWearHouseCrest(reader);
+        case 180: return readWebsiteDataMenu(reader);
+        case 181: return readWebsiteDataRemoval(reader);
+        case 182: return readWindowPromptQueue(reader);
+        case 183: return readWindowToReopen(reader);
+        case 184: return readWriteCodeSetup(reader);
         default: throw new Error(`Unknown Query tag ${tag}.`);
     }
 }
@@ -30649,60 +30630,59 @@ export function writeQuery(writer: WireWriter, value: Query): void {
         case "ProfileNotificationDisplayCheck": writer.writeTag(129); writeProfileNotificationDisplayCheck(writer, value); break;
         case "ReadArchive": writer.writeTag(130); writeReadArchive(writer, value); break;
         case "ReadImport": writer.writeTag(131); writeReadImport(writer, value); break;
-        case "ReadPortabilityFile": writer.writeTag(132); writeReadPortabilityFile(writer, value); break;
-        case "RecentTabs": writer.writeTag(133); writeRecentTabs(writer, value); break;
-        case "RecordsToUpload": writer.writeTag(134); writeRecordsToUpload(writer, value); break;
-        case "ResolveAddress": writer.writeTag(135); writeResolveAddress(writer, value); break;
-        case "RouteExternalLink": writer.writeTag(136); writeRouteExternalLink(writer, value); break;
-        case "RouteLocalDocument": writer.writeTag(137); writeRouteLocalDocument(writer, value); break;
-        case "SamePage": writer.writeTag(138); writeSamePage(writer, value); break;
-        case "SavedSiteZoom": writer.writeTag(139); writeSavedSiteZoom(writer, value); break;
-        case "SchemeHandling": writer.writeTag(140); writeSchemeHandling(writer, value); break;
-        case "SearchProviderPreview": writer.writeTag(141); writeSearchProviderPreview(writer, value); break;
-        case "SecureOriginCheck": writer.writeTag(142); writeSecureOriginCheck(writer, value); break;
-        case "SelectionContextMenu": writer.writeTag(143); writeSelectionContextMenu(writer, value); break;
-        case "SelectionPreview": writer.writeTag(144); writeSelectionPreview(writer, value); break;
-        case "SelectionSearch": writer.writeTag(145); writeSelectionSearch(writer, value); break;
-        case "SettingsCatalog": writer.writeTag(146); writeSettingsCatalog(writer, value); break;
-        case "SettingsPageContent": writer.writeTag(147); writeSettingsPageContent(writer, value); break;
-        case "SettingsSpaceTabContent": writer.writeTag(148); writeSettingsSpaceTabContent(writer, value); break;
-        case "SetupRoom": writer.writeTag(149); writeSetupRoom(writer, value); break;
-        case "SetupSpaceMenu": writer.writeTag(150); writeSetupSpaceMenu(writer, value); break;
-        case "ShortcutRowMenu": writer.writeTag(151); writeShortcutRowMenu(writer, value); break;
-        case "SidebarBackgroundMenu": writer.writeTag(152); writeSidebarBackgroundMenu(writer, value); break;
-        case "SiteControls": writer.writeTag(153); writeSiteControls(writer, value); break;
-        case "SiteControlsPermissionMenu": writer.writeTag(154); writeSiteControlsPermissionMenu(writer, value); break;
-        case "SiteDecision": writer.writeTag(155); writeSiteDecision(writer, value); break;
-        case "SitePermissionMenu": writer.writeTag(156); writeSitePermissionMenu(writer, value); break;
-        case "SitePermissionRecordMenu": writer.writeTag(157); writeSitePermissionRecordMenu(writer, value); break;
-        case "SpaceGroupCrestMenu": writer.writeTag(158); writeSpaceGroupCrestMenu(writer, value); break;
-        case "SpaceHeaderMenu": writer.writeTag(159); writeSpaceHeaderMenu(writer, value); break;
-        case "SpacePageMenu": writer.writeTag(160); writeSpacePageMenu(writer, value); break;
-        case "SpacePickerCrestMenu": writer.writeTag(161); writeSpacePickerCrestMenu(writer, value); break;
-        case "SpaceSearch": writer.writeTag(162); writeSpaceSearch(writer, value); break;
-        case "SpaceSettingsMenu": writer.writeTag(163); writeSpaceSettingsMenu(writer, value); break;
-        case "SplitGroupContextMenu": writer.writeTag(164); writeSplitGroupContextMenu(writer, value); break;
-        case "SplitJoinCandidate": writer.writeTag(165); writeSplitJoinCandidate(writer, value); break;
-        case "SpreadOneTimeCode": writer.writeTag(166); writeSpreadOneTimeCode(writer, value); break;
-        case "StoreListingExtension": writer.writeTag(167); writeStoreListingExtension(writer, value); break;
-        case "StrongPassword": writer.writeTag(168); writeStrongPassword(writer, value); break;
-        case "SwipeNeighbors": writer.writeTag(169); writeSwipeNeighbors(writer, value); break;
-        case "SystemPasswordOffer": writer.writeTag(170); writeSystemPasswordOffer(writer, value); break;
-        case "SystemPasswordWriteThrough": writer.writeTag(171); writeSystemPasswordWriteThrough(writer, value); break;
-        case "TabContextMenu": writer.writeTag(172); writeTabContextMenu(writer, value); break;
-        case "TranslationChoice": writer.writeTag(173); writeTranslationChoice(writer, value); break;
-        case "UnavailableFeatureNotice": writer.writeTag(174); writeUnavailableFeatureNotice(writer, value); break;
-        case "UpdateChannels": writer.writeTag(175); writeUpdateChannels(writer, value); break;
-        case "UpdateIsNewer": writer.writeTag(176); writeUpdateIsNewer(writer, value); break;
-        case "UtilityFilterMenu": writer.writeTag(177); writeUtilityFilterMenu(writer, value); break;
-        case "UtilityList": writer.writeTag(178); writeUtilityList(writer, value); break;
-        case "UtilitySurfaceMenu": writer.writeTag(179); writeUtilitySurfaceMenu(writer, value); break;
-        case "WearHouseCrest": writer.writeTag(180); writeWearHouseCrest(writer, value); break;
-        case "WebsiteDataMenu": writer.writeTag(181); writeWebsiteDataMenu(writer, value); break;
-        case "WebsiteDataRemoval": writer.writeTag(182); writeWebsiteDataRemoval(writer, value); break;
-        case "WindowPromptQueue": writer.writeTag(183); writeWindowPromptQueue(writer, value); break;
-        case "WindowToReopen": writer.writeTag(184); writeWindowToReopen(writer, value); break;
-        case "WriteCodeSetup": writer.writeTag(185); writeWriteCodeSetup(writer, value); break;
+        case "RecentTabs": writer.writeTag(132); writeRecentTabs(writer, value); break;
+        case "RecordsToUpload": writer.writeTag(133); writeRecordsToUpload(writer, value); break;
+        case "ResolveAddress": writer.writeTag(134); writeResolveAddress(writer, value); break;
+        case "RouteExternalLink": writer.writeTag(135); writeRouteExternalLink(writer, value); break;
+        case "RouteLocalDocument": writer.writeTag(136); writeRouteLocalDocument(writer, value); break;
+        case "SamePage": writer.writeTag(137); writeSamePage(writer, value); break;
+        case "SavedSiteZoom": writer.writeTag(138); writeSavedSiteZoom(writer, value); break;
+        case "SchemeHandling": writer.writeTag(139); writeSchemeHandling(writer, value); break;
+        case "SearchProviderPreview": writer.writeTag(140); writeSearchProviderPreview(writer, value); break;
+        case "SecureOriginCheck": writer.writeTag(141); writeSecureOriginCheck(writer, value); break;
+        case "SelectionContextMenu": writer.writeTag(142); writeSelectionContextMenu(writer, value); break;
+        case "SelectionPreview": writer.writeTag(143); writeSelectionPreview(writer, value); break;
+        case "SelectionSearch": writer.writeTag(144); writeSelectionSearch(writer, value); break;
+        case "SettingsCatalog": writer.writeTag(145); writeSettingsCatalog(writer, value); break;
+        case "SettingsPageContent": writer.writeTag(146); writeSettingsPageContent(writer, value); break;
+        case "SettingsSpaceTabContent": writer.writeTag(147); writeSettingsSpaceTabContent(writer, value); break;
+        case "SetupRoom": writer.writeTag(148); writeSetupRoom(writer, value); break;
+        case "SetupSpaceMenu": writer.writeTag(149); writeSetupSpaceMenu(writer, value); break;
+        case "ShortcutRowMenu": writer.writeTag(150); writeShortcutRowMenu(writer, value); break;
+        case "SidebarBackgroundMenu": writer.writeTag(151); writeSidebarBackgroundMenu(writer, value); break;
+        case "SiteControls": writer.writeTag(152); writeSiteControls(writer, value); break;
+        case "SiteControlsPermissionMenu": writer.writeTag(153); writeSiteControlsPermissionMenu(writer, value); break;
+        case "SiteDecision": writer.writeTag(154); writeSiteDecision(writer, value); break;
+        case "SitePermissionMenu": writer.writeTag(155); writeSitePermissionMenu(writer, value); break;
+        case "SitePermissionRecordMenu": writer.writeTag(156); writeSitePermissionRecordMenu(writer, value); break;
+        case "SpaceGroupCrestMenu": writer.writeTag(157); writeSpaceGroupCrestMenu(writer, value); break;
+        case "SpaceHeaderMenu": writer.writeTag(158); writeSpaceHeaderMenu(writer, value); break;
+        case "SpacePageMenu": writer.writeTag(159); writeSpacePageMenu(writer, value); break;
+        case "SpacePickerCrestMenu": writer.writeTag(160); writeSpacePickerCrestMenu(writer, value); break;
+        case "SpaceSearch": writer.writeTag(161); writeSpaceSearch(writer, value); break;
+        case "SpaceSettingsMenu": writer.writeTag(162); writeSpaceSettingsMenu(writer, value); break;
+        case "SplitGroupContextMenu": writer.writeTag(163); writeSplitGroupContextMenu(writer, value); break;
+        case "SplitJoinCandidate": writer.writeTag(164); writeSplitJoinCandidate(writer, value); break;
+        case "SpreadOneTimeCode": writer.writeTag(165); writeSpreadOneTimeCode(writer, value); break;
+        case "StoreListingExtension": writer.writeTag(166); writeStoreListingExtension(writer, value); break;
+        case "StrongPassword": writer.writeTag(167); writeStrongPassword(writer, value); break;
+        case "SwipeNeighbors": writer.writeTag(168); writeSwipeNeighbors(writer, value); break;
+        case "SystemPasswordOffer": writer.writeTag(169); writeSystemPasswordOffer(writer, value); break;
+        case "SystemPasswordWriteThrough": writer.writeTag(170); writeSystemPasswordWriteThrough(writer, value); break;
+        case "TabContextMenu": writer.writeTag(171); writeTabContextMenu(writer, value); break;
+        case "TranslationChoice": writer.writeTag(172); writeTranslationChoice(writer, value); break;
+        case "UnavailableFeatureNotice": writer.writeTag(173); writeUnavailableFeatureNotice(writer, value); break;
+        case "UpdateChannels": writer.writeTag(174); writeUpdateChannels(writer, value); break;
+        case "UpdateIsNewer": writer.writeTag(175); writeUpdateIsNewer(writer, value); break;
+        case "UtilityFilterMenu": writer.writeTag(176); writeUtilityFilterMenu(writer, value); break;
+        case "UtilityList": writer.writeTag(177); writeUtilityList(writer, value); break;
+        case "UtilitySurfaceMenu": writer.writeTag(178); writeUtilitySurfaceMenu(writer, value); break;
+        case "WearHouseCrest": writer.writeTag(179); writeWearHouseCrest(writer, value); break;
+        case "WebsiteDataMenu": writer.writeTag(180); writeWebsiteDataMenu(writer, value); break;
+        case "WebsiteDataRemoval": writer.writeTag(181); writeWebsiteDataRemoval(writer, value); break;
+        case "WindowPromptQueue": writer.writeTag(182); writeWindowPromptQueue(writer, value); break;
+        case "WindowToReopen": writer.writeTag(183); writeWindowToReopen(writer, value); break;
+        case "WriteCodeSetup": writer.writeTag(184); writeWriteCodeSetup(writer, value); break;
         default: throw new Error(`Not a contract Query: ${(value as { $kind: string }).$kind}.`);
     }
 }
@@ -30842,7 +30822,6 @@ export function readQueryAnswer<Q extends Query>(question: Q, reader: WireReader
         case "ProfileNotificationDisplayCheck": return (readNotificationDisplayVerdict(reader)) as unknown as AnswerOfQuery<Q>;
         case "ReadArchive": return (readImportedSpaces(reader)) as unknown as AnswerOfQuery<Q>;
         case "ReadImport": return (readImportedSpaces(reader)) as unknown as AnswerOfQuery<Q>;
-        case "ReadPortabilityFile": return (readDataPortabilityImport(reader)) as unknown as AnswerOfQuery<Q>;
         case "RecentTabs": return (readRecentTabList(reader)) as unknown as AnswerOfQuery<Q>;
         case "RecordsToUpload": return (readUploadBatch(reader)) as unknown as AnswerOfQuery<Q>;
         case "ResolveAddress": return (readResolvedAddress(reader)) as unknown as AnswerOfQuery<Q>;
@@ -31530,11 +31509,6 @@ export function writeQueryAnswer<Q extends Query>(question: Q, writer: WireWrite
         case "ReadImport": {
             const answer = value as QueryAnswers["ReadImport"];
             writeImportedSpaces(writer, answer);
-            break;
-        }
-        case "ReadPortabilityFile": {
-            const answer = value as QueryAnswers["ReadPortabilityFile"];
-            writeDataPortabilityImport(writer, answer);
             break;
         }
         case "RecentTabs": {
@@ -38232,19 +38206,6 @@ export function readDataErased(reader: WireReader): DataErased {
 export function writeDataErased(writer: WireWriter, value: DataErased): void {
     writer.writeGuid(value.erasureId);
     writer.writeBool(value.erased);
-}
-
-export function readDataPortabilityImport(reader: WireReader): DataPortabilityImport {
-    const spaces = reader.readList(() => readSpaceState(reader));
-    const message = reader.readString();
-    return { spaces, message };
-}
-export function writeDataPortabilityImport(writer: WireWriter, value: DataPortabilityImport): void {
-    writer.writeCount(value.spaces.length);
-    for (const spacesItem of value.spaces) {
-        writeSpaceState(writer, spacesItem);
-    }
-    writer.writeString(value.message);
 }
 
 export function readDataRetentionPreferences(reader: WireReader): DataRetentionPreferences {
@@ -47534,16 +47495,6 @@ export function readReadPageNetwork(reader: WireReader): ReadPageNetwork {
 export function writeReadPageNetwork(writer: WireWriter, value: ReadPageNetwork): void {
     writer.writeGuid(value.pageId);
     writer.writeInt64(value.after);
-}
-
-export function readReadPortabilityFile(reader: WireReader): ReadPortabilityFile {
-    const action = readPortabilityAction(reader);
-    const address = reader.readString();
-    return { $kind: "ReadPortabilityFile", action, address };
-}
-export function writeReadPortabilityFile(writer: WireWriter, value: ReadPortabilityFile): void {
-    writePortabilityAction(writer, value.action);
-    writer.writeString(value.address);
 }
 
 export function readReadSiteData(reader: WireReader): ReadSiteData {
