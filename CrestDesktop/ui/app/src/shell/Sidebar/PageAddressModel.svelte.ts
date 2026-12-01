@@ -13,6 +13,7 @@ import type {
 import type { Session } from "../../Session";
 import { SpaceAccess } from "../../spaces/SpaceAccess";
 import { BlockedPopups, type PagePopupNotice } from "../BlockedPopups";
+import { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { SiteControlsPopover, type SiteControlsPopoverSource } from "../SiteControl/SiteControlsPopover.svelte";
 import { WindowCommands } from "../WindowCommands";
 
@@ -48,6 +49,13 @@ export class PageAddressModel implements SiteControlsPopoverSource {
 
     /** The popover controller preparing Site Controls answers and certificate review. */
     public readonly popover: SiteControlsPopover;
+
+    /** The Reader command belongs to the live, unlocked address this field shows. */
+    public readonly reader = $derived.by(() => {
+        const page = this.source.page;
+        const context = WindowCommands.of(this.session)?.context;
+        return page && context && !this.shownLocked ? new ReaderModeControl(this.session, context, page.id) : null;
+    });
 
     /** Whether the Space this address belongs to is currently locked. */
     public readonly shownLocked = $derived.by(() => {

@@ -3,6 +3,7 @@
 
     import { PaletteMorph } from "../../palette/PaletteMorph.svelte";
     import SymbolIcon from "../../SymbolIcon.svelte";
+    import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
     import { AddressSecurityButton, SiteControlTrigger } from "../SiteControl";
     import AddressSwap from "./AddressSwap.svelte";
     import type { AddressSiteSummary } from "./PageAddressModel.svelte";
@@ -24,6 +25,7 @@
         route,
         oneLine,
         site,
+        reader = null,
         secure,
         resident,
         loading,
@@ -40,6 +42,7 @@
         /** Whether the path stands beside the site rather than under it. */
         oneLine: boolean;
         site: AddressSiteSummary | null;
+        reader?: ReaderModeControl | null;
         secure: boolean;
         /** Whether the shown tab holds a page, which an address alone does not make it. */
         resident: boolean;
@@ -52,6 +55,7 @@
     const morph = PaletteMorph.withinWindow();
     // A Space showing only the prompt swaps nothing with another that does.
     const swap = $derived(address ? space : null);
+    const readerState = $derived(reader?.state);
 </script>
 
 <!-- The field fades out while the palette that grew out of it is open, keeping its place. -->
@@ -87,6 +91,20 @@
             {/if}
         </AddressSwap>
     </button>
+    <AddressSwap {swap} shows={readerState?.canToggle ?? false}>
+        {#if reader && readerState}
+            <button
+                type="button"
+                class="address-reader"
+                aria-label={readerState.actionTitle}
+                aria-pressed={readerState.isActive}
+                title={readerState.actionTitle}
+                onclick={() => reader.toggle()}
+            >
+                <SymbolIcon name={readerState.symbol} size={14} />
+            </button>
+        {/if}
+    </AddressSwap>
     <AddressSwap {swap} shows={!!site}>
         {#if site}
             <SiteControlTrigger open={site.open} notice={site.notice} waiting={site.waiting} controls={site.controls} />

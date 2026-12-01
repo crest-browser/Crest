@@ -16,7 +16,7 @@ namespace CrestCore.Contracts;
     typeof(SearchCatalogChanged), typeof(EnginesChanged), typeof(PageOpened), typeof(PageChanged), typeof(PageRemoved),
     typeof(TransientPagePromoted))]
 public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNarrowing Narrowing, bool AllowsCompletion,
-    string? Pasteboard, PaletteRemoteReply? Remote) : Query<PaletteFrame> {
+    string? Pasteboard, PaletteRemoteReply? Remote, CommandPageFacts? PageFacts = null) : Query<PaletteFrame> {
     #region Variables
 
     /// Only capture holds the app lock.
@@ -43,7 +43,7 @@ public sealed record PaletteMatches(PaletteOrigin Origin, string Text, PaletteNa
             var surface = Origin.Surface;
             var catalog = device.PaletteCatalog(app);
             var commands = surface.OffersCommands && (surface.OffersRestingCommands || !string.IsNullOrWhiteSpace(Text))
-                ? device.PaletteCommands(window, workspace, catalog) : [];
+                ? device.PaletteCommands(window, workspace, catalog, PageFacts) : [];
             var settings = surface.OffersSettings ? catalog.Pages : [];
             inputs = Narrowing.Apply(new PaletteRankingInput(Text, commands, settings, [], Provider: null, Scope: null,
                 AllowsCompletion, platform.Palette.SupportsPasteAndGo ? Pasteboard : null), device.SearchCatalog);

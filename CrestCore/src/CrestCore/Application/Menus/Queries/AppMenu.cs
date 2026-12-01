@@ -34,7 +34,9 @@ public sealed record AppMenu(Guid? WindowId, Guid? PageId, CommandPageFacts? Pag
         foreach (var shortcuts in ShortcutMenu.All) {
             menu.Submenu(new MenuShortcutMenuTitle(shortcuts), new SymbolMenuIcon(shortcuts.Symbol), commands => {
                 MainMenuBar.AddCommands(commands, shortcuts, subject);
-                if (shortcuts == ShortcutMenu.View) commands.Separator().Add(StandardMenuAction.ToggleFullScreen.Row(IsFullScreen));
+                if (shortcuts == ShortcutMenu.View) commands
+                    .Add(MenuCommandChoice.Row(app, subject.Context, ShortcutCommand.ToggleReaderMode))
+                    .Separator().Add(StandardMenuAction.ToggleFullScreen.Row(IsFullScreen));
             });
             if (shortcuts == ShortcutMenu.File) menu.Submenu(MenuLabel.Edit, "pencil", edit => AddEditing(edit, subject));
         }

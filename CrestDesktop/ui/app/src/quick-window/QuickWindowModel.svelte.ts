@@ -16,12 +16,14 @@ import {
     PeekDestinationMenu,
     PeekLabel,
     PromoteTransientPage,
+    readEnginePresentation,
     ReleaseQuickWindowPage,
     RememberQuickWindowSpace,
     type SpaceState,
     SpaceWell,
     TabPlacement,
     TextFormat,
+    WireReader,
 } from "@crest/contracts";
 import { CoreRejection, type ShellCloseReason, type ShellFrame, type ShellTransport } from "@crest/core-client";
 
@@ -32,7 +34,10 @@ import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
 import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
+import { PageExports } from "../shell/PageExports";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
+import { ReaderModeControl } from "../shell/ReaderMode/ReaderModeControl";
+import { WindowReaderMode } from "../shell/ReaderMode/WindowReaderMode.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
 import { QuickWindowPalette } from "./QuickWindowPalette.svelte";
@@ -85,6 +90,12 @@ export class QuickWindowModel {
     /** The palette its address edits in. */
     public readonly palette: QuickWindowPalette;
 
+    public readonly reader: WindowReaderMode;
+
+    public readonly readerControl = $derived.by(() =>
+        this.pageId ? new ReaderModeControl(this.session, this, this.pageId) : null,
+    );
+
     private readonly clock: TransientActivityClock;
     public pageHost: HTMLElement | undefined;
     private closing = false;
@@ -107,6 +118,9 @@ export class QuickWindowModel {
     public readonly page: PageState | null = $derived.by(() =>
         this.pageId ? (this.session.state.pages.get(this.pageId) ?? null) : null,
     );
+
+    /** The page this Quick Window still shows, until it becomes a tab. */
+    public readonly livePageIds = $derived(new Set(this.page?.tabId === null ? [this.page.id] : []));
 
     private readonly backdrop: readonly SpaceState[] = $derived(this.space ? [this.space] : []);
 
@@ -200,6 +214,7 @@ export class QuickWindowModel {
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
+        this.reader = new WindowReaderMode(session, this);
         this.clock = new TransientActivityClock(() => void this.close({ archives: true, returnsFocus: false }));
         $effect(() => this.clock.follow(this.session.state.links?.archivePolicy.lifetime ?? null));
         $effect(() => this.clock.use(this.frame.active));
@@ -230,9 +245,15 @@ export class QuickWindowModel {
         const closeRequested: NonNullable<ShellTransport["onCloseRequested"]> = (_last, _stack, _pages, reason) =>
             this.closeRequested(reason);
         this.shell.onCloseRequested = closeRequested;
+        this.shell.onPresentation = (bytes) => {
+            const presentation = readEnginePresentation(new WireReader(bytes));
+            this.reader.respond(presentation);
+            PageExports.shared.respond(presentation);
+        };
         if (!this.request.pageId) void this.openOwnPage();
         return (): void => {
             if (this.shell.onCloseRequested === closeRequested) this.shell.onCloseRequested = undefined;
+            this.shell.onPresentation = undefined;
         };
     }
 
@@ -324,19 +345,25 @@ export class QuickWindowModel {
 
     /** The context of a command run in the window now, which names its own window and page. */
     public current(): CommandContext {
-        const page = this.page;
+        return this.forPage(this.pageId);
+    }
+
+    /** The context for a control bound to the Quick Window's page. */
+    public forPage(pageId: string | null): CommandContext {
+        const page = pageId ? this.session.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
+        const reader = this.reader.state(pageId);
         return {
             windowId: this.session.shellWindowId,
-            pageId: this.pageId,
+            pageId,
             layoutDirection: document.documentElement.matches(":dir(rtl)")
                 ? InterfaceLayoutDirection.rightToLeft
                 : InterfaceLayoutDirection.leftToRight,
             pageFacts: {
                 hasDocument,
                 currentZoom: null,
-                canToggleReaderMode: false,
-                isReaderModeActive: false,
+                canToggleReaderMode: reader.canToggle,
+                isReaderModeActive: reader.isActive,
                 canFindAgain: false,
                 canSearchUtility: false,
                 hasDeveloperViewport: false,

@@ -133,6 +133,7 @@ public sealed class DevicePlatform {
             supportsPictureInPictureWindow: true,
             supportsPerformanceSettings: true,
             startsAtDefaultZoom: true,
+            requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false));
 
     /// iPhone and iPad hold on under warning pressure and give back one page
@@ -262,6 +263,7 @@ public sealed class DevicePlatform {
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: true,
+            requiresReaderFacts: false,
             tracksOfferedWindowHandoffs: false));
 
     /// A Windows PC runs Crest's Chromium as the Mac does, so it gives back
@@ -391,6 +393,7 @@ public sealed class DevicePlatform {
             supportsPictureInPictureWindow: false,
             supportsPerformanceSettings: false,
             startsAtDefaultZoom: false,
+            requiresReaderFacts: true,
             tracksOfferedWindowHandoffs: true),
         verifiesSpaceProtection: true);
 

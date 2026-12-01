@@ -3,6 +3,7 @@ import { type CommandContext, type CommandPageFacts, InterfaceLayoutDirection } 
 import type { Session } from "../Session";
 import type { UtilityPresentation } from "../utilities/UtilityPresentation.svelte";
 import type { PageZoom } from "./PageZoom";
+import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { WindowContents } from "./WindowContents.svelte";
 import type { WindowFindPages } from "./WindowFindPages.svelte";
@@ -25,6 +26,7 @@ export class WindowCommandContext {
     private readonly utilities: UtilityPresentation;
     private readonly finds: WindowFindPages;
     private readonly zoom: PageZoom;
+    private readonly reader: WindowReaderMode;
 
     /** Which way the window reads, as its document's direction says. */
     private get layoutDirection(): InterfaceLayoutDirection {
@@ -45,6 +47,7 @@ export class WindowCommandContext {
         utilities: UtilityPresentation,
         finds: WindowFindPages,
         zoom: PageZoom,
+        reader: WindowReaderMode,
     ) {
         this.session = session;
         this.contents = contents;
@@ -53,6 +56,7 @@ export class WindowCommandContext {
         this.utilities = utilities;
         this.finds = finds;
         this.zoom = zoom;
+        this.reader = reader;
     }
 
     // #endregion
@@ -61,12 +65,22 @@ export class WindowCommandContext {
 
     /** The context of a command run in the window now. */
     public current(): CommandContext {
-        const pageId = this.peek.commandPageId ?? this.contents.page?.id ?? null;
+        // Reader acts on the shown tab, even when a Peek receives other page commands.
+        const shownPageId = this.contents.page?.id ?? null;
+        return this.contextFor(this.peek.commandPageId ?? shownPageId, shownPageId);
+    }
+
+    /** The context for a control bound to a specific page. */
+    public forPage(pageId: string): CommandContext {
+        return this.contextFor(pageId, pageId);
+    }
+
+    private contextFor(pageId: string | null, readerPageId: string | null): CommandContext {
         return {
             windowId: this.session.windowId,
             pageId,
             layoutDirection: this.layoutDirection,
-            pageFacts: this.facts(pageId),
+            pageFacts: this.facts(pageId, readerPageId),
             selectionRevision: this.sidebar.selection.revision,
         };
     }
@@ -78,18 +92,19 @@ export class WindowCommandContext {
 
     /**
      * What only the window knows of the page `pageId` and of itself. Windows
-     * has no Reader, developer toolbar, Home Screen or collapsing toolbar, so
+     * has no developer toolbar, Home Screen or collapsing toolbar, so
      * those facts are always false; the page's engine can capture it, so the
      * core may ask, and the window says it has not built capture yet.
      */
-    private facts(pageId: string | null): CommandPageFacts {
+    private facts(pageId: string | null, readerPageId: string | null): CommandPageFacts {
         const page = pageId ? this.session.core.state.pages.get(pageId) : undefined;
         const hasDocument = !!page && page.live.url !== null;
+        const reader = this.reader.state(readerPageId);
         return {
             hasDocument,
             currentZoom: pageId ? this.zoom.factor(pageId) : null,
-            canToggleReaderMode: false,
-            isReaderModeActive: false,
+            canToggleReaderMode: reader.canToggle,
+            isReaderModeActive: reader.isActive,
             canFindAgain: pageId !== null && this.finds.canFindAgain(pageId),
             canSearchUtility: this.utilities.hasSearch,
             hasDeveloperViewport: false,

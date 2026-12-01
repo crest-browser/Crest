@@ -1605,6 +1605,7 @@ button {
 /* The lock and Site Controls: the Mac's chrome controls, 28 square, their
    glyphs in the primary colour, a surface under the pointer. */
 .address-security,
+.address-reader,
 .site-control-trigger {
     flex: none;
     display: grid;
@@ -1623,14 +1624,24 @@ button {
 }
 
 .address-security:not(:disabled):hover,
+.address-reader:hover,
 .site-control-trigger:hover,
 .site-control-trigger.open {
     background: rgb(var(--primary-rgb) / 0.07);
 }
 
 .address-security:not(:disabled):active,
+.address-reader:active,
 .site-control-trigger:active {
     background: rgb(var(--primary-rgb) / 0.12);
+}
+
+.address-reader {
+    -webkit-app-region: no-drag;
+}
+
+.address-reader[aria-pressed="true"] {
+    color: var(--field-accent);
 }
 
 /* A blocked pop-up puts a dot in the warning tone on the trigger. */
@@ -3532,6 +3543,10 @@ button {
     font-size: 11px;
     font-weight: 500;
     white-space: nowrap;
+}
+
+.site-reader-status {
+    color: var(--prompt-ink-secondary);
 }
 
 .site-control-divider {

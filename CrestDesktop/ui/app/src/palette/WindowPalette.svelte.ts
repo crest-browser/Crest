@@ -1,6 +1,7 @@
 import { untrack } from "svelte";
 
 import {
+    type CommandPageFacts,
     type PaletteNativeOpenMove,
     type PaletteOrigin,
     PaletteSource,
@@ -76,6 +77,10 @@ export class WindowPalette implements PaletteHost {
     /** The exact opening mask supplied by the window's held keys. */
     public get held(): ShortcutModifiers {
         return this.modifiers.mask;
+    }
+
+    public get pageFacts(): CommandPageFacts | null {
+        return this.windowCommands.pageFacts;
     }
 
     // #endregion

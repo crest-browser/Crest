@@ -21,6 +21,7 @@ import type { HostPages } from "./HostPages";
 import type { HostWindow } from "./HostWindow";
 import type { PageDocuments } from "./PageDocuments";
 import type { PageZoom } from "./PageZoom";
+import type { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import type { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import type { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
 import { StandardMenuWork } from "./StandardMenuWork";
@@ -52,6 +53,7 @@ export interface WindowParts {
     readonly files: LocalDocuments;
     readonly siteControls: SiteControlsRequests;
     readonly cosmetics: PageCosmetics;
+    readonly reader: WindowReaderMode;
     readonly editing: WindowEditing;
     readonly guide: WindowGuide;
 }
@@ -246,7 +248,7 @@ export class WindowActionPerformer implements PlatformActionPerformer {
     }
 
     public toggleReaderMode(action: Actions.ToggleReaderMode): void {
-        this.neverOffered(action);
+        this.parts.reader.toggle(action.pageId);
     }
 
     public startElementBlocking(action: Actions.StartElementBlocking): void {

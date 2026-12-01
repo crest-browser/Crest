@@ -61,6 +61,7 @@
     oneLine={model.inlinesRoute}
     address={model.address}
     site={model.addressSite}
+    reader={model.reader}
     secure={model.secure}
     resident={!!page}
     loading={model.loading}
@@ -73,6 +74,7 @@
         {space}
         popover={model.popover}
         page={model.siteControlPage}
+        reader={model.reader}
         notice={model.popupNotice}
     />
 {/if}

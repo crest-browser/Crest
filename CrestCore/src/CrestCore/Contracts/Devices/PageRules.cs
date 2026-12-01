@@ -33,6 +33,9 @@ internal sealed class PageRules {
     /// platform reads.
     internal bool StartsAtDefaultZoom { get; }
 
+    /// Whether Reader commands require affirmative document facts from the host.
+    internal bool RequiresReaderFacts { get; }
+
     /// Whether the native frame takes responsibility for an adopted popup after
     /// the opener's interface hands it over.
     internal bool TracksOfferedWindowHandoffs { get; }
@@ -48,12 +51,14 @@ internal sealed class PageRules {
         bool supportsPictureInPictureWindow,
         bool supportsPerformanceSettings,
         bool startsAtDefaultZoom,
+        bool requiresReaderFacts,
         bool tracksOfferedWindowHandoffs) {
         SupportsTranslation = supportsTranslation;
         SupportsSpellChecking = supportsSpellChecking;
         SupportsPictureInPictureWindow = supportsPictureInPictureWindow;
         SupportsPerformanceSettings = supportsPerformanceSettings;
         StartsAtDefaultZoom = startsAtDefaultZoom;
+        RequiresReaderFacts = requiresReaderFacts;
         TracksOfferedWindowHandoffs = tracksOfferedWindowHandoffs;
     }
 

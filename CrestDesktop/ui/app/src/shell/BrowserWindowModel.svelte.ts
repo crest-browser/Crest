@@ -33,6 +33,7 @@ import { WindowPrompts } from "./prompts/WindowPrompts.svelte";
 import { ProtectedMediaNotices } from "./ProtectedMediaNotices.svelte";
 import { PutAwayPages } from "./PutAwayPages.svelte";
 import { WindowQuestions } from "./questions/WindowQuestions.svelte";
+import { WindowReaderMode } from "./ReaderMode/WindowReaderMode.svelte";
 import { SidebarMenus } from "./Sidebar/SidebarMenus";
 import { WindowSidebar } from "./Sidebar/WindowSidebar.svelte";
 import { SiteControlsRequests } from "./SiteControl/SiteControlsRequests.svelte";
@@ -242,6 +243,9 @@ export class BrowserWindowModel implements CardHost {
         const pageFinds = new WindowFindPages(opened);
         const pageZoom = new PageZoom(opened.core);
         const spaceQuestions = new SpaceQuestions(opened, windowQuestions);
+        const processFailures = new WindowProcessFailures(opened);
+        const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
+        const reader = new WindowReaderMode(opened, projection);
         new PutAwayPages(opened);
         new WindowPrompts(opened, windowQuestions, downloads);
         const commandContext = new WindowCommandContext(
@@ -252,6 +256,7 @@ export class BrowserWindowModel implements CardHost {
             utilities,
             pageFinds,
             pageZoom,
+            reader,
         );
         const windowMenus = new CoreMenuPresenter(
             opened,
@@ -282,9 +287,7 @@ export class BrowserWindowModel implements CardHost {
             recentTabs,
             untrack(() => source.menuLayer),
         );
-        const processFailures = new WindowProcessFailures(opened);
         const infoBars = new WindowInfoBars(opened);
-        const projection = new WindowSpaceState(source, opened, contents, spaceQuestions, processFailures);
         new ProfilePlacements(opened, projection);
         // A window a page here asks for, such as a sign-in popup, opens as a
         // Quick Window over this one; a Quick Window presents its own page's.
@@ -310,6 +313,7 @@ export class BrowserWindowModel implements CardHost {
             files: new LocalDocuments(opened),
             siteControls: SiteControlsRequests.of(opened),
             cosmetics,
+            reader,
             editing,
             guide: new WindowGuide(opened, contents),
         });
@@ -334,7 +338,11 @@ export class BrowserWindowModel implements CardHost {
                 );
             },
         });
-        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [processFailures, infoBars]);
+        new WindowEngineReports(projection, pageFinds, linkHover, windowPeek, pictures, [
+            processFailures,
+            infoBars,
+            reader,
+        ]);
         new ProtectedMediaNotices(opened, projection, windowPeek);
 
         this.downloads = downloads;

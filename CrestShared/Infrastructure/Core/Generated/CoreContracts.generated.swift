@@ -383,6 +383,12 @@ extension PresentPage {
     }
 }
 
+extension ReaderModeBridge {
+    func isRefreshed(by change: Change) -> Bool {
+        false
+    }
+}
+
 extension SamePage {
     func isRefreshed(by change: Change) -> Bool {
         false
@@ -9642,6 +9648,7 @@ struct PaletteMatches: Query, Equatable, Sendable {
     let allowsCompletion: Bool
     let pasteboard: String?
     let remote: PaletteRemoteReply?
+    let pageFacts: CommandPageFacts?
 }
 
 struct PaletteNativeOpenMove: Equatable, Sendable {
@@ -10422,6 +10429,25 @@ struct ReadWebsiteData: Intent, Equatable, Sendable {
     let profileID: UUID
     let ephemeral: Bool
     let host: String?
+}
+
+struct ReaderModeBridge: Query, Equatable, Sendable {
+    typealias Answer = ReaderModeSteps
+
+}
+
+struct ReaderModeStep: Equatable, Sendable {
+    let source: String
+    let pending: ReaderModeState
+    let success: ReaderModeState
+    let failure: ReaderModeState
+    let failureMessage: String?
+}
+
+struct ReaderModeSteps: Equatable, Sendable {
+    let probe: ReaderModeStep
+    let show: ReaderModeStep
+    let hide: ReaderModeStep
 }
 
 struct ReassignShortcut: Intent, ShortcutIntent, Equatable, Sendable {
@@ -32572,6 +32598,134 @@ struct QuickWindowArchivePolicy: Hashable, Sendable {
     }
 }
 
+/// The members of the core's `ReaderModeState`. A member's wire tag is its index in `all`.
+struct ReaderModeState: Hashable, Sendable {
+    let tag: Int
+    var name: String { facts.name }
+    var canToggle: Bool { facts.canToggle }
+    var isActive: Bool { facts.isActive }
+    var actionTitle: LocalizedStringResource { facts.actionTitle }
+    var symbol: String { facts.symbol }
+    var siteControlsTitle: LocalizedStringResource { facts.siteControlsTitle }
+    var siteControlsStatus: LocalizedStringResource { facts.siteControlsStatus }
+    private let facts: Facts
+
+    private init(
+        tag: Int,
+        name: String,
+        canToggle: Bool,
+        isActive: Bool,
+        actionTitle: LocalizedStringResource,
+        symbol: String,
+        siteControlsTitle: LocalizedStringResource,
+        siteControlsStatus: LocalizedStringResource
+    ) {
+        self.tag = tag
+        facts = Facts(
+            name: name,
+            canToggle: canToggle,
+            isActive: isActive,
+            actionTitle: actionTitle,
+            symbol: symbol,
+            siteControlsTitle: siteControlsTitle,
+            siteControlsStatus: siteControlsStatus
+        )
+    }
+
+    static let unavailable = ReaderModeState(
+        tag: 0,
+        name: "unavailable",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let checking = ReaderModeState(
+        tag: 1,
+        name: "checking",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let available = ReaderModeState(
+        tag: 2,
+        name: "available",
+        canToggle: true,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let activating = ReaderModeState(
+        tag: 3,
+        name: "activating",
+        canToggle: false,
+        isActive: false,
+        actionTitle: LocalizedStringResource("Show Reader"),
+        symbol: "doc.plaintext",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("Off")
+    )
+    static let active = ReaderModeState(
+        tag: 4,
+        name: "active",
+        canToggle: true,
+        isActive: true,
+        actionTitle: LocalizedStringResource("Hide Reader"),
+        symbol: "doc.plaintext.fill",
+        siteControlsTitle: LocalizedStringResource("Reader"),
+        siteControlsStatus: LocalizedStringResource("On")
+    )
+
+    static let all: [ReaderModeState] = [unavailable, checking, available, activating, active]
+
+    static func named(_ name: String?) -> ReaderModeState? {
+        all.first { $0.name == name }
+    }
+
+    static func == (lhs: ReaderModeState, rhs: ReaderModeState) -> Bool {
+        lhs.tag == rhs.tag
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(tag)
+    }
+
+    private final class Facts: Sendable {
+        let name: String
+        let canToggle: Bool
+        let isActive: Bool
+        let actionTitle: LocalizedStringResource
+        let symbol: String
+        let siteControlsTitle: LocalizedStringResource
+        let siteControlsStatus: LocalizedStringResource
+
+        init(
+            name: String,
+            canToggle: Bool,
+            isActive: Bool,
+            actionTitle: LocalizedStringResource,
+            symbol: String,
+            siteControlsTitle: LocalizedStringResource,
+            siteControlsStatus: LocalizedStringResource
+        ) {
+            self.name = name
+            self.canToggle = canToggle
+            self.isActive = isActive
+            self.actionTitle = actionTitle
+            self.symbol = symbol
+            self.siteControlsTitle = siteControlsTitle
+            self.siteControlsStatus = siteControlsStatus
+        }
+    }
+}
+
 /// The members of the core's `RecentTabLabel`. A member's wire tag is its index in `all`.
 struct RecentTabLabel: Hashable, Sendable {
     static let position = "%@, %lld of %lld"
@@ -37946,7 +38100,7 @@ extension SetupWalkStep {
 }
 
 /// The members of the core's `ShortcutCommand`. A member's wire tag is its index in `all`.
-/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `perform`.
+/// Core-only behavior, not emitted: `supportedOn`, `availableWhen`, `pageToggle`, `perform`.
 struct ShortcutCommand: Hashable, Sendable {
     enum Kinds: Sendable {
         case newWindow

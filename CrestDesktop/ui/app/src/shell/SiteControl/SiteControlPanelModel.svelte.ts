@@ -11,6 +11,7 @@ import type { Session } from "../../Session";
 import type { PagePopupNotice } from "../BlockedPopups";
 import type { CoreMenuPresenter } from "../ContextMenu/CoreMenuPresenter";
 import type { WaitingPermission } from "../prompts/WaitingPermission";
+import type { ReaderModeControl } from "../ReaderMode/ReaderModeControl";
 import { AcceptedSiteAction } from "./AcceptedSiteAction";
 import { SiteControlPanelActions } from "./SiteControlPanelActions";
 import type { SiteControlsPopover } from "./SiteControlsPopover.svelte";
@@ -23,6 +24,7 @@ export interface SiteControlPanelSource {
     readonly menus: CoreMenuPresenter;
     readonly space: SpaceState;
     readonly page: PageState;
+    readonly reader: ReaderModeControl | null;
     readonly notice: PagePopupNotice | null;
     readonly popover: SiteControlsPopover;
 }

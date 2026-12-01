@@ -1,4 +1,5 @@
 import {
+    type CommandPageFacts,
     type Intent,
     NumberedSelectionTarget,
     PerformCommand,
@@ -43,7 +44,7 @@ export class WindowCommands {
     // #region Variables
 
     private readonly session: Session;
-    private readonly context: WindowCommandContext;
+    public readonly context: WindowCommandContext;
     private readonly peek: WindowPeek;
     private readonly settings: WindowSettings;
     private readonly recentTabs: RecentTabHold;
@@ -51,6 +52,11 @@ export class WindowCommands {
 
     /** The window's command palette, which lists and runs these commands. */
     public readonly palette: WindowPalette;
+
+    /** What the current page offers the core's command palette. */
+    public get pageFacts(): CommandPageFacts | null {
+        return this.context.current().pageFacts;
+    }
 
     // #endregion
 

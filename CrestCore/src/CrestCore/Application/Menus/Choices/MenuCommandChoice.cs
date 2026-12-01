@@ -17,10 +17,16 @@ public sealed record MenuCommandChoice(ShortcutCommand Command) : MenuChoice {
     /// The row that runs `command` titled `title`, as `Row` makes it.
     internal static MenuRow? Row(CrestApp app, CommandContext context, ShortcutCommand command, MenuTitle title) {
         var engines = app.RegisteredEngines();
-        if (!command.IsOffered(app.Device.Platform, engines.Offered.Contains)) return null;
-        var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines, app.Device.Platform))?.Keys;
+        var platform = app.Device.Platform;
+        if (!command.IsOffered(platform, engines.Offered.Contains)) return null;
+        var keys = app.Device.ShortcutBinding(command, Engines.OfferedCommands(engines, platform))?.Keys;
         var run = CommandExecution.Create(app, context, new ChangeFeed());
-        return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), new MenuCommandChoice(command), run.Allows(command),
+        var choice = new MenuCommandChoice(command);
+        if (command.PageToggle(platform, context.PageFacts) is { } toggle) {
+            return new MenuToggleRow(new MenuLiteralTitle(toggle.ActionTitle), new SymbolMenuIcon(toggle.Symbol),
+                choice, toggle.IsActive, toggle.CanRun && run.Allows(command), keys);
+        }
+        return new MenuActionRow(title, new SymbolMenuIcon(command.Symbol), choice, run.Allows(command),
             IsDestructive: false, keys, command.IsOptionAlternate);
     }
 
