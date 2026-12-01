@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "id": "picture-in-picture-display-refresh",
+      "category": "fixed",
+      "message": "Picture in Picture updates its video when you switch desktops, move between displays, or wake a display.",
+      "platforms": ["mac"]
+    }
+  ]
+}

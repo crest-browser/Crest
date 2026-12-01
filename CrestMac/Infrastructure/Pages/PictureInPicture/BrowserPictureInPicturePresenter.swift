@@ -185,7 +185,7 @@ final class BrowserPictureInPicturePresenter {
         typealias Aspect = @convention(c) (NSViewController, Selector) -> NSSize
         let aspect = unsafeBitCast(presenter.method(for: aspectSelector), to: Aspect.self)(presenter, aspectSelector)
         let window = BrowserPictureInPictureWindow(
-            videoSize: aspect, restingFrame: restingFrame, sourceScreen: inlineWindow?.screen)
+            videoSize: aspect, restingFrame: restingFrame, sourceWindow: inlineWindow)
         let record = playback.object(forKey: presenter)
         if let report = record?.report { window.playback.receive(report) }
         window.playback.setPlaying(record?.isPlaying ?? false)

@@ -179,12 +179,12 @@ final class BrowserPictureInPictureWindow: NSPanel {
 
     // MARK: - Initializers
 
-    init(videoSize: CGSize, restingFrame: CGRect?, sourceScreen: NSScreen?) {
+    init(videoSize: CGSize, restingFrame: CGRect?, sourceWindow: NSWindow?) {
         let workArea =
             NSScreen.screens.first {
                 guard let restingFrame else { return false }
                 return $0.frame.contains(CGPoint(x: restingFrame.midX, y: restingFrame.midY))
-            }?.visibleFrame ?? sourceScreen?.visibleFrame ?? NSScreen.main?.visibleFrame
+            }?.visibleFrame ?? sourceWindow?.screen?.visibleFrame ?? NSScreen.main?.visibleFrame
             ?? CGRect(x: 0, y: 0, width: 960, height: 640)
         let aspect = Self.aspect(of: videoSize)
         let appearance = BrowserDeviceAppearanceStore.shared.pictureInPictureAppearance
@@ -240,6 +240,7 @@ final class BrowserPictureInPictureWindow: NSPanel {
         layoutContent()
         observeAppearance()
         observePlayback()
+        observeVideoSurface(sourceWindow: sourceWindow)
     }
 
     // MARK: - Actions - Presentation
@@ -286,23 +287,58 @@ final class BrowserPictureInPictureWindow: NSPanel {
         video = nil
     }
 
-    func refreshVideoSurface() {
+    private func observeVideoSurface(sourceWindow: NSWindow?) {
+        let center = NotificationCenter.default
+        for name in [NSWindow.didChangeScreenNotification, NSWindow.didChangeBackingPropertiesNotification] {
+            center.addObserver(self, selector: #selector(refreshVideoSurface), name: name, object: self)
+        }
+        center.addObserver(
+            self, selector: #selector(videoSurfaceOcclusionDidChange),
+            name: NSWindow.didChangeOcclusionStateNotification,
+            object: self)
+        if let sourceWindow {
+            // The source can become occluded while the floating panel stays visible.
+            center.addObserver(
+                self, selector: #selector(refreshVideoSurface), name: NSWindow.didChangeOcclusionStateNotification,
+                object: sourceWindow)
+        }
+        center.addObserver(
+            self, selector: #selector(refreshVideoSurface), name: NSApplication.didChangeScreenParametersNotification,
+            object: NSApp)
+        let workspace = NSWorkspace.shared
+        workspace.notificationCenter.addObserver(
+            self, selector: #selector(refreshVideoSurface), name: NSWorkspace.screensDidWakeNotification,
+            object: workspace)
+    }
+
+    @objc private func videoSurfaceOcclusionDidChange() {
+        if occlusionState.contains(.visible) { refreshVideoSurface() }
+    }
+
+    @objc func refreshVideoSurface() {
         guard !refreshPending, video != nil else { return }
         refreshPending = true
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             refreshPending = false
-            guard let video, video.window === self else { return }
+            // The animation refreshes the video when it reaches its destination.
+            guard let video, video.window === self, isVisible, screen != nil, !isPresenting, frameAnimation == nil
+            else { return }
             CATransaction.begin()
             CATransaction.setDisableActions(true)
-            layoutContent()
+            // Display changes can replace the backing store at the same size.
+            // Reapply the panel frame and hosted view bounds as a resize does.
+            applyFrameWithoutActions(frame)
+            video.needsLayout = true
             videoContainer.layoutSubtreeIfNeeded()
-            video.setFrameSize(videoContainer.bounds.size)
-            video.resize(withOldSuperviewSize: videoContainer.bounds.size)
+            let size = videoContainer.bounds.size
+            video.setFrameSize(size)
+            video.resize(withOldSuperviewSize: size)
             video.layer?.setNeedsLayout()
             video.layer?.layoutIfNeeded()
             video.needsDisplay = true
             CATransaction.commit()
+            displayIfNeeded()
         }
     }
 
