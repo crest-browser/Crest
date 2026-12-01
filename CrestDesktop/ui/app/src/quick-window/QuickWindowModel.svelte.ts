@@ -6,6 +6,7 @@ import {
     type CommandContext,
     InterfaceLayoutDirection,
     MovePage,
+    MovePageToWindow,
     Navigate,
     OpenPage,
     type PageState,
@@ -28,6 +29,7 @@ import type { Session } from "../Session";
 import { CoreMenuPresenter } from "../shell/ContextMenu/CoreMenuPresenter";
 import type { MenuLayer } from "../shell/ContextMenu/MenuLayer.svelte";
 import { DocumentFocus } from "../shell/DocumentFocus";
+import { EmbeddedPageSurfaces } from "../shell/EmbeddedPageSurfaces";
 import { PopupWindowPresentation } from "../shell/PopupWindowPresentation.svelte";
 import { WindowFrameState } from "../shell/WindowFrameState";
 import { QuickWindowActionPerformer } from "./QuickWindowActionPerformer";
@@ -85,6 +87,7 @@ export class QuickWindowModel {
     private closing = false;
     private promoted = false;
     private promoting = false;
+    private attachingAdoptedPage = false;
 
     /** The window's page: the one the core adopted for a popup, or one of its own once it has opened. */
     public pageId = $state<string | null>(null);
@@ -105,7 +108,7 @@ export class QuickWindowModel {
 
     /** A page that closed itself, or that its engine closed, which takes the window with it. */
     private readonly pageGone: boolean = $derived.by(() => {
-        const pageId = this.pageId;
+        const pageId = this.pageId ?? this.request.pageId;
         if (!pageId) return false;
         const state = this.session.state;
         return state.closedTransientPages.has(pageId) || !state.pages.has(pageId);
@@ -190,7 +193,6 @@ export class QuickWindowModel {
         this.request = request;
         this.shell = shell;
         this.spaceId = request.spaceId;
-        this.pageId = request.pageId;
         this.browsing = new Browsing(session);
         this.menus = new CoreMenuPresenter(session, this, menuLayer);
         this.palette = new QuickWindowPalette(this);
@@ -203,6 +205,7 @@ export class QuickWindowModel {
         });
         $effect(() => () => this.clock.stop());
         $effect(() => untrack(() => this.start()));
+        $effect(() => this.followAdoption());
         $effect(() => {
             if (this.pageGone) untrack(() => void this.close({ archives: false, returnsFocus: this.frame.active }));
         });
@@ -225,6 +228,33 @@ export class QuickWindowModel {
         return (): void => {
             if (this.shell.onCloseRequested === closedByPerson) this.shell.onCloseRequested = undefined;
         };
+    }
+
+    private followAdoption(): void {
+        const pageId = this.request.pageId;
+        if (!pageId || this.attachingAdoptedPage) return;
+        const frame = this.session.state.adoptedWindows.get(pageId)?.shellWindowId;
+        if (!frame) return;
+        this.attachingAdoptedPage = true;
+        untrack(() => {
+            if (frame !== this.session.shellWindowId) {
+                // The opener reloaded during the handoff and another frame took the page.
+                void this.close({ archives: false, returnsFocus: false });
+                return;
+            }
+            void this.showAdoptedPage(pageId);
+        });
+    }
+
+    private async showAdoptedPage(pageId: string): Promise<void> {
+        const surface = await EmbeddedPageSurfaces.shared.pageContentId(this.session, pageId).catch(() => null);
+        if (this.closing) return;
+        if (surface) {
+            this.pageId = pageId;
+            return;
+        }
+        this.release(pageId);
+        await this.close({ archives: false, returnsFocus: false });
     }
 
     /** Opens the window's own page, which loads what the person asked for, or starts in its address when empty. */
@@ -357,12 +387,7 @@ export class QuickWindowModel {
                 void core.send(RememberQuickWindowSpace({ url, spaceId })).catch(() => undefined);
             }
             if (outcome.adoptsPage) {
-                const moved = await core
-                    .send(MovePage({ pageId, workspaceId, spaceId, tabId: outcome.tabId, windowId }))
-                    .then(
-                        () => true,
-                        () => false,
-                    );
+                const moved = await this.moveToTab(pageId, workspaceId, spaceId, outcome.tabId, windowId);
                 if (moved) this.pageId = null;
             }
             await this.shell.focusWindow(windowId.toUpperCase()).catch(() => undefined);
@@ -376,6 +401,23 @@ export class QuickWindowModel {
                 this.clock.recordActivity();
                 if (this.pageGone) await this.close({ archives: false, returnsFocus: this.frame.active });
             }
+        }
+    }
+
+    private async moveToTab(
+        pageId: string,
+        workspaceId: string,
+        spaceId: string,
+        tabId: string,
+        windowId: string,
+    ): Promise<boolean> {
+        const { core } = this.session;
+        try {
+            if (this.request.pageId && !(await core.request(MovePageToWindow({ pageId, windowId })))) return false;
+            await core.send(MovePage({ pageId, workspaceId, spaceId, tabId, windowId }));
+            return true;
+        } catch {
+            return false;
         }
     }
 

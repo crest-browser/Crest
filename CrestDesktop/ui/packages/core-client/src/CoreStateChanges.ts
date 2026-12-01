@@ -287,11 +287,13 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
     /** Replaces a page's state snapshot. */
     public pageChanged(change: PageChanged): void {
         this.state.pages.set(change.page.id, change.page);
+        if (change.page.tabId !== null) this.state.adoptedWindows.delete(change.page.id);
     }
 
     /** Removes a closed page from the read model. */
     public pageRemoved(change: PageRemoved): void {
         this.state.pages.delete(change.pageId);
+        this.state.adoptedWindows.delete(change.pageId);
     }
 
     /** Records a transient page closed by its page or engine. */
@@ -299,7 +301,7 @@ export class CoreStateChanges implements ChangePerformer<ChangeApplication> {
         this.state.closedTransientPages.add(change.pageId);
     }
 
-    /** Records a window a page asked for, which the core adopted as a Quick Window's page, until a window presents it. */
+    /** Records a popup adoption or updates it with the frame that took the page. */
     public offeredWindowAdopted(change: OfferedWindowAdopted): void {
         this.state.adoptedWindows.set(change.pageId, change);
     }

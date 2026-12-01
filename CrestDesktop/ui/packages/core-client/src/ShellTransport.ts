@@ -598,9 +598,10 @@ export class ShellTransport implements CoreTransport, ShellHostReceiver {
         return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.reopen.name, window);
     }
 
-    /** Brings the open window `window` in front of the others, and Crest with it. */
-    public focusWindow(window: string): Promise<CoreReply> {
-        return this.channel.callTwo(ShellRequest.window, ShellWindowCommand.focus.name, window);
+    /** Brings the window in front, answering whether the shell still has it. */
+    public async focusWindow(window: string): Promise<boolean> {
+        const reply = await this.channel.callTwo(ShellRequest.window, ShellWindowCommand.focus.name, window);
+        return ReplyStatus.from(reply.status).isOk;
     }
 
     /**
